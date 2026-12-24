@@ -1,0 +1,62 @@
+
+% A comment, and an email: someone@example.com
+@comment{jabref-meta: databaseType:biblatex;}
+@preamble{"\newcommand{\noop}[1]{}"}
+@string{jtp = "Journal of Things"}
+@string{ pre = {Proceedings of } }
+
+@article{doe2020,
+  author = {Doe, Jane and van Beethoven, Ludwig and {World Health Organization}},
+  title = {The {NASA} Study of Caf\'e Culture},
+  subtitle = {A Second Look},
+  journaltitle = jtp,
+  date = {2020-05-04},
+  volume = 12, number = {3},
+  pages = {1--10},
+  doi = {10.1000/abc_def},
+  url = {https://example.com/a_b?x=1%20},
+  urldate = {2024-01-02},
+  keywords = {climate; policy},
+  file = {Full Text:papers/doe2020.pdf:PDF;Scan:C\:\\Users\\x\\scan.pdf:PDF},
+  langid = {english},
+  shorttitle = {NASA Study},
+  note = {Read twice.},
+}
+
+@inproceedings{roe1999,
+  author = "Rick Roe and Mary {de la} Cruz",
+  title = "Talk",
+  booktitle = pre # "the Meeting",
+  year = 1999, month = mar,
+  address = {Paris},
+  publisher = {ACM},
+}
+
+@book{broken2001,
+  title = {Unclosed {brace},
+  year = {2001}
+
+@book{after2002,
+  title = {After the Broken One},
+  author = {Poe, Edgar},
+  year = {2002},
+  isbn = {978-0-14-312837-3},
+  howpublished = {\url{https://example.com/book}},
+}
+
+@book{doe2020,
+  title = {Duplicate key},
+}
+
+@thingamajig{odd,
+  title = {Odd Type},
+  year = {20xx},
+  eprint = {2303.08774}, eprinttype = {arxiv},
+}
+
+@misc{
+  title = {No Key Here},
+  year = 2010,
+}
+
+@article{macro2003, title = {Uses an undefined} # nomacro, year = 2003}
