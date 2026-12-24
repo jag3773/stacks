@@ -1,5 +1,7 @@
 //! Front matter (YAML header): where it ends, its keys and values, list pages, aliases.
 
+use crate::front::{PropertyValue, get_property, properties, remove_property, set_property, typed};
+
 /// Length of the front matter block, its closing line and that line's line ending
 /// included; zero if there is none. It starts on line 1 with `---` and closes with `---`
 /// or `...`; without a closing line, it is not a block.
@@ -80,45 +82,30 @@ pub fn list_table(notes: &[&str]) -> (Vec<String>, Vec<Vec<String>>) {
     (keys, rows)
 }
 
-/// The note once key `key` of its front matter is set to `value`; nothing else changes
-/// in the file. A missing key is added at the end of the front matter, created if needed; an empty
-/// value removes the key, and the front matter if nothing is left in it. A list (`[a, b]` or dashed) stays
-/// a list, written inline.
+/// The note once a cell of a list page is typed: key `key` of its front matter becomes `value`, and nothing
+/// else changes in the file. An empty value removes the key, and the front matter with its last key. A list
+/// stays a list, its values separated by commas. The key is given as `front_keys` found it, quotes included.
+/// `front::set_property` does the writing; a front matter it cannot edit safely is left as it is.
 pub fn set_front(text: &str, key: &str, value: &str) -> String {
+    let named = properties(&format!("---\n{key}:\n---\n")).into_iter().next();
+    let key = named.map_or_else(|| key.to_string(), |(name, _)| name);
     let value = value.trim();
-    let block = front_matter(text);
-    if block == 0 {
-        return if value.is_empty() { text.to_string() } else { format!("---\n{key}: {value}\n---\n{text}") };
+    if value.is_empty() {
+        return remove_property(text, &key);
     }
-    let lines: Vec<&str> = text[..block].split_inclusive('\n').collect();
-    let rest_of = |line: &str| Some(line.strip_prefix(key)?.strip_prefix(':')?.trim().to_string());
-    // The key spans its line, plus those of its dash list.
-    let (first, rest) = match lines.iter().enumerate().skip(1).find_map(|(i, line)| Some((i, rest_of(line)?))) {
-        Some(found) => found,
-        None if value.is_empty() => return text.to_string(),
-        None => {
-            let close = block - lines[lines.len() - 1].len();
-            return format!("{}{key}: {value}\n{}", &text[..close], &text[close..]);
+    let new = match (get_property(text, &key), typed(value)) {
+        (Some(PropertyValue::List(old)), _) => {
+            // A cell confirmed as it was: a value that holds a comma is not cut in two.
+            if old.join(", ") == value {
+                return text.to_string();
+            }
+            PropertyValue::List(value.split(',').map(str::trim).filter(|v| !v.is_empty()).map(String::from).collect())
         }
+        // `"2020"` in quotes was meant as a text: so is the year typed over it.
+        (Some(PropertyValue::Text(old)), _) if !matches!(typed(&old), PropertyValue::Text(_)) => value.into(),
+        (_, typed) => typed,
     };
-    let dashes = if rest.is_empty() {
-        lines[first + 1..].iter().take_while(|line| line.trim_start().starts_with("- ")).count()
-    } else {
-        0
-    };
-    let end = if lines[first].ends_with("\r\n") { "\r\n" } else { "\n" };
-    let written = match (value.is_empty(), dashes > 0 || rest.starts_with('[')) {
-        (true, _) => String::new(),
-        (_, true) => format!(
-            "{key}: [{}]{end}",
-            value.split(',').map(str::trim).filter(|v| !v.is_empty()).collect::<Vec<_>>().join(", ")
-        ),
-        (_, false) => format!("{key}: {value}{end}"),
-    };
-    let head: String = lines[..first].concat() + &written + &lines[first + 1 + dashes..].concat();
-    // Only the opening and closing lines are left: no more front matter.
-    let emptied = head.lines().count() == 2;
-    format!("{}{}", if emptied { "" } else { &head }, &text[block..])
+    set_property(text, &key, &new)
 }
 
 /// A table row passes the filter: the text is searched in all its cells, or,
@@ -147,4 +134,36 @@ pub fn cell_order(a: &str, b: &str) -> std::cmp::Ordering {
 /// target it by one of them.
 pub fn aliases(text: &str) -> Vec<String> {
     front_values(text, "aliases")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cell_is_written_safely() {
+        // What the plain text edit did wrong: a second block before the mark, invalid YAML, lines left behind,
+        // a lost comment, one LF line in a CRLF note.
+        assert_eq!(set_front("\u{feff}---\na: 1\n---\n", "a", "2"), "\u{feff}---\na: 2\n---\n");
+        assert_eq!(set_front("---\na: x # c\n---\n", "a", "Title: sub"), "---\na: \"Title: sub\" # c\n---\n");
+        assert_eq!(set_front("---\na: |\n  one\n  two\n---\n", "a", "x"), "---\na: x\n---\n");
+        assert_eq!(set_front("---\r\na: 1\r\n---\r\n", "b", "2"), "---\r\na: 1\r\nb: 2\r\n---\r\n");
+        // The key as `front_keys` gives it.
+        assert_eq!(set_front("---\n\"a b\": 1\n---\n", "\"a b\"", "2"), "---\n\"a b\": 2\n---\n");
+        // A text stays a text, and a comma inside a value is no reason to cut it when nothing was typed.
+        assert_eq!(set_front("---\na: \"2020\"\n---\n", "a", "2021"), "---\na: \"2021\"\n---\n");
+        let list = "---\na: [x, \"y, z\"]\n---\n";
+        assert_eq!(set_front(list, "a", "x, y, z"), list);
+        // Not safe to edit: left as it is.
+        assert_eq!(set_front("---\na: 1\na: 2\n---\n", "a", "3"), "---\na: 1\na: 2\n---\n");
+    }
+
+    #[test]
+    fn what_is_typed_has_a_type() {
+        use PropertyValue::*;
+        assert_eq!((typed("9"), typed("-1.5"), typed("true")), (Number(9.), Number(-1.5), Bool(true)));
+        for text in ["1.10", "007", "1e3", "null", "", "2026-01-31", "[a]", "x"] {
+            assert_eq!(typed(text), text.into());
+        }
+    }
 }

@@ -3,10 +3,10 @@
 use std::ops::Range;
 
 use saphyr::{Scalar, ScalarStyle, Yaml, YamlLoader};
-use saphyr_parser::{BufferedInput, Parser};
+use saphyr_parser::{BufferedInput, Event, Parser, SpannedEventReceiver};
 
 use super::PropertyValue;
-use crate::markdown::front_matter;
+use crate::{lang::tr, markdown::front_matter};
 
 /// Where the YAML of the note is: the bytes between its opening and closing lines, without them.
 /// `None` when the note has no block. A byte-order mark before the block does not hide it.
@@ -19,13 +19,29 @@ pub fn block(note: &str) -> Option<Range<usize>> {
     (start <= close).then_some(mark + start..mark + close)
 }
 
+/// Lists inside lists, at most. The tree is walked by functions that call themselves: a file of thousands of
+/// dashes would end the program.
+const DEEPEST: usize = 100;
+
 /// The top of the YAML block, or why it cannot be read.
 fn load(yaml: &str) -> Result<Option<Yaml<'_>>, String> {
     let mut loader = YamlLoader::<Yaml>::default();
     // Scalars are resolved in `scalar`, which still sees how they were written.
     loader.early_parse(false);
+    let mut depth = 0;
     let mut parser = Parser::new(BufferedInput::new(yaml.chars()));
-    parser.load(&mut loader, true).map_err(|e| e.to_string())?;
+    while let Some(event) = parser.next_event() {
+        let (event, span) = event.map_err(|e| e.to_string())?;
+        match event {
+            Event::SequenceStart(..) | Event::MappingStart(..) => depth += 1,
+            Event::SequenceEnd | Event::MappingEnd => depth -= 1,
+            _ => {}
+        }
+        if depth > DEEPEST {
+            return Err(tr("the lists are nested too deep", "les listes sont trop imbriquées").to_string());
+        }
+        loader.on_event(event, span);
+    }
     if let Some(e) = loader.error() {
         return Err(e.to_string());
     }
@@ -55,6 +71,26 @@ pub fn properties(note: &str) -> Vec<(String, PropertyValue)> {
 /// The property `key`, its name matched as written. `None` when the note does not have it.
 pub fn get_property(note: &str, key: &str) -> Option<PropertyValue> {
     properties(note).into_iter().find(|(k, _)| k == key).map(|(_, v)| v)
+}
+
+/// What someone who types `text` in a cell means: a number or yes/no when it is spelled as we write them, a
+/// text otherwise. `1.10` and `007` stay texts, since a number would change them.
+pub fn typed(text: &str) -> PropertyValue {
+    match scalar(&Yaml::Representation(text.into(), ScalarStyle::Plain, None)) {
+        Some(value @ (PropertyValue::Number(_) | PropertyValue::Bool(_))) if value.text() == text => value,
+        _ => PropertyValue::Text(text.to_string()),
+    }
+}
+
+/// Every item of the list `key` holds, the empty ones included, in the order they are written. `None` when it
+/// is not a list.
+pub(super) fn raw_items(yaml: &str, key: &str) -> Option<Vec<String>> {
+    let Ok(Some(Yaml::Mapping(map))) = load(yaml) else { return None };
+    let (_, node) = map.iter().find(|(k, _)| inline(k) == key)?;
+    match node {
+        Yaml::Sequence(items) if is_link(node).is_none() => Some(items.iter().map(inline).collect()),
+        _ => None,
+    }
 }
 
 fn value(node: &Yaml) -> PropertyValue {
@@ -179,5 +215,9 @@ mod tests {
         assert_eq!(problem("# only a comment"), None);
         assert_eq!(read_problem("no block"), None);
         assert!(properties("---\na: 1\na: 2\n---\n").is_empty());
+        for (open, close) in [("- ", ""), ("[", "]"), ("{a: ", "}")] {
+            let deep = |n: usize| problem(&format!("a:\n  {}{}", open.repeat(n), close.repeat(n)));
+            assert!(deep(50).is_none() && deep(5_000).is_some() && deep(50_000).is_some(), "{open}");
+        }
     }
 }

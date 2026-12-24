@@ -3,9 +3,14 @@
 //! Reading goes through a YAML parser. Writing never does: `edit` replaces the lines of one key and
 //! leaves every other byte alone, comments and order included.
 
+mod edit;
+mod list;
+mod locate;
 mod read;
+mod write;
 
-pub use read::{block, get_property, properties, read_problem};
+pub use edit::{front_matter_problem, remove_property, rename_property, set_property};
+pub use read::{block, get_property, properties, read_problem, typed};
 
 /// The value of a property.
 #[derive(Clone, Debug, PartialEq)]

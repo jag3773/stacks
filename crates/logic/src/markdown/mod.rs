@@ -969,9 +969,9 @@ mod tests {
             note.replacen("auteur: Herbert", "auteur: Frank Herbert", 1)
         );
         assert_eq!(set_front(note, "auteur", "Herbert"), note);
-        // A list stays a list, inline.
+        // A list stays a list, in the style it was written.
         assert_eq!(set_front(note, "tags", "sf,classique"), note.replace("[sf, roman]", "[sf, classique]"));
-        assert_eq!(set_front(note, "lu", "2024"), note.replace("lu:\n  - 2020\n  - 2023\n", "lu: [2024]\n"));
+        assert_eq!(set_front(note, "lu", "2024"), note.replace("  - 2020\n  - 2023\n", "  - 2024\n"));
         // Missing key: added at the end of the front matter, created if there is none; empty: nothing.
         assert_eq!(set_front(note, "note", "9"), note.replace("---\n# Dune", "note: 9\n---\n# Dune"));
         assert_eq!(set_front("# Emma\n", "note", "10"), "---\nnote: 10\n---\n# Emma\n");
