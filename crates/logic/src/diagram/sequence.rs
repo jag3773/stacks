@@ -263,6 +263,7 @@ impl Diagram {
         let x_of =
             |on: u32, depth: usize| self.shape(on).map_or(0., |s| s.x + s.w / 2. - BAR / 2. + NEST * depth as f32);
         // The alts the message is in, each with its branch and what was open when it was entered.
+        #[allow(clippy::type_complexity)] // read a few lines below, and nowhere else
         let mut alts: Vec<(u32, u32, Vec<(u32, f32, Option<u32>)>)> = Vec::new();
         let is_alt =
             |id: u32| self.shape(id).is_some_and(|s| s.text.lines().next().is_some_and(|op| op.trim() == "alt"));
@@ -747,7 +748,7 @@ mod tests {
         branches(&mut d, &links[1..3], "alt\n[ok]\n[else]", 1);
         assert_eq!(bars(&d, lives[1]), [(y(&d, links[0]), y(&d, links[2]), 0)]);
         // The answer of the [else] leaves from the bar's edge, and after the alt nothing is open any more.
-        let bar = d.marks().bars[0].clone();
+        let bar = d.marks().bars[0];
         assert_eq!(d.trace(d.link(links[2]).unwrap()).unwrap().points[0].0, bar.x);
         assert!(bar.y1 < y(&d, links[3]));
 

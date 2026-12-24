@@ -69,6 +69,7 @@ impl<T> History<T> {
     }
 
     #[cfg(any(test, feature = "testing"))]
+    #[allow(clippy::len_without_is_empty)] // for the tests, which only count
     pub fn len(&self) -> usize {
         self.undo.len()
     }

@@ -7,6 +7,8 @@
 //!
 //! Nothing but JSON-RPC goes to stdout, one message per line. Logs, if any, go to stderr.
 
+#![cfg_attr(test, allow(clippy::disallowed_methods))] // tests build their own folders
+
 mod draw;
 mod guide;
 mod notes;

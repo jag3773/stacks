@@ -1,0 +1,27 @@
+[package]
+name = "library"
+description = "The research library: lookups, citekeys, inbox, annotations, importers, citations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The Rust backend of `zip`, so the crate builds for the web too.
+flate2.workspace = true
+futures.workspace = true
+logic.workspace = true
+regex.workspace = true
+roxmltree.workspace = true
+scraper.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+logic = { workspace = true, features = ["testing"] }
