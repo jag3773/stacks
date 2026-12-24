@@ -1,12 +1,34 @@
 //! The file formats the inbox files beside notes, and what a file says about itself.
 //!
-//! This is the registry and the shape every reader fills. The readers themselves (EPUB, Kindle, Word and
-//! OpenDocument) are not ported yet: each will be a function from the file's bytes to a `FileInfo`, and
-//! PDFs are read by `crates/pdf`. Kindle's KFX is not read: its format is not documented.
+//! This is the registry, and the shape every reader fills from the file's bytes, without the network:
+//!
+//! - EPUB, Kobo's included: the package's metadata, and the text of the first and last pages, where a
+//!   copyright page names the ISBN when the metadata does not;
+//! - Kindle: the header of the book. It is never encrypted, so protected books are known too;
+//! - Word and OpenDocument: the document's properties, and its text.
+//!
+//! PDFs are read by `crates/pdf` (see `pdf`). Kindle's KFX is not read: its format is not documented.
+//! These files may come from anywhere: one that is damaged, or made to harm, is an error.
+
+mod archive;
+mod epub;
+mod markup;
+mod mobi;
+mod office;
+
+pub use archive::{MAX_ENTRY_BYTES, zip_complete};
+pub use epub::read_epub;
+pub use markup::{decode_xml, markup_text};
+pub use mobi::{mobi_complete, read_mobi};
+pub use office::{read_docx, read_odt};
 
 use logic::lang::tr;
 
-use crate::identifiers::{Identifier, find_identifier_in_text};
+use crate::{
+    identifiers::{Identifier, IdentifierKind, find_identifier_in_text, normalize_doi, normalize_isbn},
+    js::{re, trim},
+    traits::LibraryError,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum InboxFormat {
@@ -76,5 +98,63 @@ pub struct FileInfo {
 pub fn identifiers_of(info: &FileInfo) -> Vec<Identifier> {
     let mut out = info.identifiers.clone();
     out.extend(find_identifier_in_text(&info.text).filter(|found| !info.identifiers.contains(found)));
+    out
+}
+
+/// Whether a file has arrived whole: a copy, or a synchronization, may still be writing it. For a PDF,
+/// ask `network::looks_complete`; here it is never whole.
+pub fn file_complete(format: InboxFormat, bytes: &[u8]) -> bool {
+    match format {
+        InboxFormat::Pdf => false,
+        InboxFormat::Mobi => mobi_complete(bytes),
+        InboxFormat::Epub | InboxFormat::Docx | InboxFormat::Odt => zip_complete(bytes),
+    }
+}
+
+/// Reads any file of the inbox but a PDF. An error when it is not what its extension says.
+pub fn read_file(format: InboxFormat, bytes: &[u8]) -> Result<FileInfo, LibraryError> {
+    match format {
+        InboxFormat::Pdf => Err(refused("a PDF is read elsewhere", "un PDF se lit ailleurs")),
+        InboxFormat::Epub => read_epub(bytes),
+        InboxFormat::Mobi => read_mobi(bytes),
+        InboxFormat::Docx => read_docx(bytes),
+        InboxFormat::Odt => read_odt(bytes),
+    }
+}
+
+fn refused(en: &'static str, fr: &'static str) -> LibraryError {
+    LibraryError::Invalid(tr(en, fr).to_string())
+}
+
+/// How much text is kept to look for an identifier in, in characters.
+const MAX_TEXT: usize = 200_000;
+
+/// A value of the file's metadata as an ISBN or a DOI, when it is one. `scheme` is what the file says it is.
+fn identifier_from(value: &str, scheme: &str) -> Option<Identifier> {
+    let value = decode_xml(value);
+    let value = trim(&value);
+    let bare = re!(r"(?i)^(?:urn:)?isbn:?\s*").replace(value, "");
+    if (re!("(?i)isbn").is_match(scheme)
+        || re!("(?i)^(?:urn:)?isbn").is_match(value)
+        || re!(r"(?i)^[\d\s-]{9,17}[\dX]$").is_match(&bare))
+        && let Some(isbn) = normalize_isbn(&bare)
+    {
+        return Some(Identifier::new(IdentifierKind::Isbn, &isbn));
+    }
+    if re!("(?i)doi").is_match(scheme) || re!(r"(?i)^(?:urn:)?doi:|^10\.\d{4,}/|doi\.org/").is_match(value) {
+        let doi = normalize_doi(&re!("(?i)^urn:doi:").replace(value, ""))?;
+        return Some(Identifier::new(IdentifierKind::Doi, &doi));
+    }
+    None
+}
+
+/// Those that are there, each one once.
+fn unique(found: impl Iterator<Item = Option<Identifier>>) -> Vec<Identifier> {
+    let mut out: Vec<Identifier> = Vec::new();
+    for id in found.flatten() {
+        if !out.contains(&id) {
+            out.push(id);
+        }
+    }
     out
 }

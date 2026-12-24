@@ -2,7 +2,7 @@
 //! links when duplicate sources are merged. Wikilinks and Markdown links are found in the whole text,
 //! properties included; links inside code are skipped.
 
-mod code;
+pub(crate) mod code;
 mod destination;
 
 use crate::js::{decode_uri, encode_uri, re, trim};

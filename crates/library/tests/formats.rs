@@ -1,5 +1,5 @@
-//! The formats the inbox files, ported from the plugin's `formats.test.ts`. The tests of the file
-//! readers come with the readers.
+//! The formats the inbox files, ported from the plugin's `formats.test.ts`. The readers are tested in
+//! `format_readers.rs`.
 
 use library::{
     formats::{FileInfo, InboxFormat, identifiers_of, inbox_format},

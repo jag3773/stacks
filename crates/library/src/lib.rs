@@ -38,6 +38,7 @@ pub mod merge;
 pub mod metadata;
 pub mod names;
 pub mod network;
+pub mod pdf;
 pub mod pdf_front;
 pub mod properties;
 pub mod roundtrip;
