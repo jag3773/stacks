@@ -23,7 +23,8 @@ pub enum Mode {
 }
 
 impl Mode {
-    pub const ALL: [Mode; 7] = [Mode::Tree, Mode::Recent, Mode::Graph, Mode::Tags, Mode::Links, Mode::Calendar, Mode::Search];
+    pub const ALL: [Mode; 7] =
+        [Mode::Tree, Mode::Recent, Mode::Graph, Mode::Tags, Mode::Links, Mode::Calendar, Mode::Search];
 
     /// As written in the `layout` file.
     pub fn name(self) -> &'static str {
@@ -195,9 +196,18 @@ mod tests {
         assert_eq!(read("tags split 300 0\n"), (vec![Tags], vec![], vec![]));
         // A tool on both sides keeps the left; an unknown one is dropped; one shown on the right that
         // does not live there is not shown.
-        assert_eq!(read("graph split 300 0 right=links,bogus,graph,links show=tags width=250\n"), (vec![Graph], vec![Links], vec![]));
-        assert_eq!(read("tree rail 260 0 width=x right=calendar show=calendar\n"), (vec![Tree], vec![Calendar], vec![Calendar]));
-        assert_eq!(read("tree split 260 0 left=links,tree,links right=links,tags show=tags,recent fold=links,zzz\n"), (vec![Links, Tree], vec![Tags], vec![Tags]));
+        assert_eq!(
+            read("graph split 300 0 right=links,bogus,graph,links show=tags width=250\n"),
+            (vec![Graph], vec![Links], vec![])
+        );
+        assert_eq!(
+            read("tree rail 260 0 width=x right=calendar show=calendar\n"),
+            (vec![Tree], vec![Calendar], vec![Calendar])
+        );
+        assert_eq!(
+            read("tree split 260 0 left=links,tree,links right=links,tags show=tags,recent fold=links,zzz\n"),
+            (vec![Links, Tree], vec![Tags], vec![Tags])
+        );
         // Empty or absent: the defaults.
         assert_eq!(read(""), (vec![Tree], vec![], vec![]));
     }

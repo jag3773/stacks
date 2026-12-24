@@ -92,7 +92,9 @@ impl Canvas {
                 // The menu is open: `k` closes it, a letter picks a relationship.
                 _ if self.relations && text.eq_ignore_ascii_case(Self::RELATIONS) => self.toggle_relations(cx),
                 _ if self.relations => {
-                    let relation = Relation::ALL.iter().find(|r| text.chars().next().is_some_and(|c| c.eq_ignore_ascii_case(&r.key())));
+                    let relation = Relation::ALL
+                        .iter()
+                        .find(|r| text.chars().next().is_some_and(|c| c.eq_ignore_ascii_case(&r.key())));
                     match relation {
                         Some(relation) => self.choose_relation(*relation, cx),
                         None if text.eq_ignore_ascii_case(Self::NARY) => self.set_tool(Tool::Shape(Form::Branch), cx),
@@ -145,7 +147,11 @@ impl Canvas {
             None if down => writing.field.text.len(),
             None => 0,
         };
-        if select { writing.field.extend(to) } else { writing.field.place(to) }
+        if select {
+            writing.field.extend(to)
+        } else {
+            writing.field.place(to)
+        }
         cx.notify();
     }
 
@@ -255,7 +261,8 @@ impl Canvas {
             writing.field.select_all();
             return cx.notify();
         }
-        self.selected = self.diagram.shapes.iter().map(|s| s.id).chain(self.diagram.links.iter().map(|l| l.id)).collect();
+        self.selected =
+            self.diagram.shapes.iter().map(|s| s.id).chain(self.diagram.links.iter().map(|l| l.id)).collect();
         cx.notify();
     }
 
@@ -292,7 +299,11 @@ impl Canvas {
     }
 
     /// Applies a setting to the selected elements.
-    pub(super) fn style(&mut self, cx: &mut Context<Self>, set: impl Fn(Option<&mut diagram::Shape>, Option<&mut diagram::Link>)) {
+    pub(super) fn style(
+        &mut self,
+        cx: &mut Context<Self>,
+        set: impl Fn(Option<&mut diagram::Shape>, Option<&mut diagram::Link>),
+    ) {
         self.remember();
         for id in self.selected.clone() {
             if self.diagram.shape(id).is_some() {

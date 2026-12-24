@@ -28,7 +28,8 @@ pub enum Shortcut {
 pub fn capture_shortcut(exe: &Path) -> Shortcut {
     let exe = exe.to_string_lossy();
     let command = if exe.contains(' ') { format!("'{exe}' --capture") } else { format!("{exe} --capture") };
-    let gnome = !cfg!(any(test, feature = "testing")) && env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| desktop.contains("GNOME"));
+    let gnome = !cfg!(any(test, feature = "testing"))
+        && env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| desktop.contains("GNOME"));
     gnome.then(|| gnome_shortcut(&command)).flatten().unwrap_or(Shortcut::Manual(command))
 }
 
@@ -49,11 +50,19 @@ fn gnome_shortcut(command: &str) -> Option<Shortcut> {
         gsettings(&["set", &entry, "command", &quoted(command)])?;
         let keys = gsettings(&["get", &entry, "binding"])?;
         let keys = keys.trim_matches('\'');
-        return Some(if keys.is_empty() { Shortcut::Unbound(spell_keys(CAPTURE_KEYS)) } else { Shortcut::Bound(spell_keys(keys)) });
+        return Some(if keys.is_empty() {
+            Shortcut::Unbound(spell_keys(CAPTURE_KEYS))
+        } else {
+            Shortcut::Bound(spell_keys(keys))
+        });
     };
     // Taken: by a system shortcut, or by another custom shortcut.
     let wanted = format!("'{}'", CAPTURE_KEYS.to_lowercase());
-    let others = list.split('\'').skip(1).step_by(2).filter_map(|path| gsettings(&["get", &format!("{GNOME_KEYS}.custom-keybinding:{path}"), "binding"]));
+    let others = list
+        .split('\'')
+        .skip(1)
+        .step_by(2)
+        .filter_map(|path| gsettings(&["get", &format!("{GNOME_KEYS}.custom-keybinding:{path}"), "binding"]));
     let taken = gsettings(&["list-recursively"]).is_some_and(|all| all.to_lowercase().contains(&wanted))
         || others.into_iter().any(|keys| keys.to_lowercase() == wanted);
     gsettings(&["set", &entry, "name", &quoted(tr("Stacks: capture", "Stacks : capture"))])?;
@@ -91,15 +100,18 @@ fn spell_keys(keys: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use crate::scratch::TempDir;
     use super::*;
+    use crate::scratch::TempDir;
     use std::fs;
 
     #[test]
     fn gnome_shortcut_list_gains_the_capture_once() {
         let path = "/org/gnome/x/stacks-capture/";
         assert_eq!(with_keybinding("@as []", path).as_deref(), Some("['/org/gnome/x/stacks-capture/']"));
-        assert_eq!(with_keybinding("['/org/gnome/x/custom0/', '/org/gnome/x/custom1/']", path).as_deref(), Some("['/org/gnome/x/custom0/', '/org/gnome/x/custom1/', '/org/gnome/x/stacks-capture/']"));
+        assert_eq!(
+            with_keybinding("['/org/gnome/x/custom0/', '/org/gnome/x/custom1/']", path).as_deref(),
+            Some("['/org/gnome/x/custom0/', '/org/gnome/x/custom1/', '/org/gnome/x/stacks-capture/']")
+        );
         // Already there: nothing to add, the request can repeat without doubling anything.
         assert_eq!(with_keybinding("['/org/gnome/x/custom0/', '/org/gnome/x/stacks-capture/']", path), None);
     }
@@ -125,11 +137,17 @@ mod tests {
         }
         assert_eq!(gnome_shortcut("/usr/bin/stacks --capture"), Some(Shortcut::Bound("Super+Maj+N".into())));
         let saved = fs::read_to_string(dir.join("glib-2.0/settings/keyfile")).unwrap();
-        assert!(saved.contains("command='/usr/bin/stacks --capture'") && saved.contains("binding='<Super><Shift>n'"), "{saved}");
+        assert!(
+            saved.contains("command='/usr/bin/stacks --capture'") && saved.contains("binding='<Super><Shift>n'"),
+            "{saved}"
+        );
         // Asked again after the binary moved: the command follows, the chosen key stays.
         gsettings(&["set", &format!("{GNOME_KEYS}.custom-keybinding:{GNOME_PATH}"), "binding", "<Super>F9"]).unwrap();
         assert_eq!(gnome_shortcut("/opt/stacks --capture"), Some(Shortcut::Bound("Super+F9".into())));
         let saved = fs::read_to_string(dir.join("glib-2.0/settings/keyfile")).unwrap();
-        assert!(saved.contains("command='/opt/stacks --capture'") && saved.matches("stacks-capture").count() == 2, "{saved}");
+        assert!(
+            saved.contains("command='/opt/stacks --capture'") && saved.matches("stacks-capture").count() == 2,
+            "{saved}"
+        );
     }
 }

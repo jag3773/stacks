@@ -43,7 +43,10 @@ impl Fail {
                 "a merge or a rebase is in progress in this repository: finish it or abort it with git first.",
                 "une fusion ou un rebase est en cours dans ce dépôt : termine-le ou abandonne-le avec git d'abord.",
             ),
-            Fail::Odd(Odd::Detached) => tr("the repository is not on a branch (detached HEAD).", "le dépôt n'est sur aucune branche (HEAD détachée)."),
+            Fail::Odd(Odd::Detached) => tr(
+                "the repository is not on a branch (detached HEAD).",
+                "le dépôt n'est sur aucune branche (HEAD détachée).",
+            ),
             Fail::Odd(Odd::NoUpstream) => tr(
                 "the branch follows no branch of the server: run « git push -u origin <branch> » once.",
                 "la branche ne suit aucune branche du serveur : lance « git push -u origin <branche> » une fois.",
@@ -99,7 +102,12 @@ fn unmerged(out: &str) -> Vec<(String, [bool; 3])> {
     let mut files: Vec<(String, [bool; 3])> = Vec::new();
     for entry in out.split('\0').filter(|entry| !entry.is_empty()) {
         let Some((meta, path)) = entry.split_once('\t') else { continue };
-        let Some(stage) = meta.rsplit(' ').next().and_then(|stage| stage.parse::<usize>().ok()).filter(|stage| (1..=3).contains(stage)) else {
+        let Some(stage) = meta
+            .rsplit(' ')
+            .next()
+            .and_then(|stage| stage.parse::<usize>().ok())
+            .filter(|stage| (1..=3).contains(stage))
+        else {
             continue;
         };
         match files.iter_mut().find(|(known, _)| known == path) {
@@ -139,15 +147,32 @@ pub fn free_conflict_path(path: &Path, date: &str, host: &str) -> PathBuf {
 pub fn explain(stderr: &str) -> String {
     let low = stderr.to_lowercase();
     let has = |parts: &[&str]| parts.iter().any(|part| low.contains(part));
-    if has(&["authentication failed", "permission denied", "could not read username", "terminal prompts disabled", "invalid username or password"]) {
+    if has(&[
+        "authentication failed",
+        "permission denied",
+        "could not read username",
+        "terminal prompts disabled",
+        "invalid username or password",
+    ]) {
         return tr(
             "the server refused the sign-in: check the key or the password git uses for this repository.",
             "le serveur a refusé la connexion : vérifiez la clé ou le mot de passe que git utilise pour ce dépôt.",
         )
         .to_string();
     }
-    if has(&["could not resolve host", "unable to access", "timed out", "network is unreachable", "connection refused", "could not read from remote"]) {
-        return tr("the server cannot be reached: check the network.", "le serveur est injoignable : vérifiez le réseau.").to_string();
+    if has(&[
+        "could not resolve host",
+        "unable to access",
+        "timed out",
+        "network is unreachable",
+        "connection refused",
+        "could not read from remote",
+    ]) {
+        return tr(
+            "the server cannot be reached: check the network.",
+            "le serveur est injoignable : vérifiez le réseau.",
+        )
+        .to_string();
     }
     let last = stderr.lines().rev().map(str::trim).find(|line| !line.is_empty()).unwrap_or("git failed");
     last.trim_start_matches("fatal: ").trim_start_matches("error: ").to_string()
@@ -284,7 +309,8 @@ pub fn merge(root: &Path, date: &str, host: &str) -> Result<Merged, Fail> {
     save(root)?;
     let count = |range: &str| run(root, &["diff", "--name-only", range]).map(|out| out.lines().count());
     let (sent, received) = (count("@{u}...HEAD")?, count("HEAD...@{u}")?);
-    let (ahead, behind) = counts(&run(root, &["rev-list", "--left-right", "--count", "HEAD...@{u}"])?).unwrap_or_default();
+    let (ahead, behind) =
+        counts(&run(root, &["rev-list", "--left-right", "--count", "HEAD...@{u}"])?).unwrap_or_default();
     let mut conflicts = Vec::new();
     if behind > 0 && ahead == 0 {
         run(root, &["merge", "-q", "--ff-only", "@{u}"])?;
@@ -297,7 +323,10 @@ pub fn merge(root: &Path, date: &str, host: &str) -> Result<Merged, Fail> {
         if !out.status.success() && files.is_empty() {
             return Err(Fail::Told(explain(&String::from_utf8_lossy(&out.stderr))));
         }
-        if !files.iter().all(|(_, stages)| matches!(stages, [_, true, true] | [true, true, false] | [true, false, true])) {
+        if !files
+            .iter()
+            .all(|(_, stages)| matches!(stages, [_, true, true] | [true, true, false] | [true, false, true]))
+        {
             run(root, &["merge", "--abort"])?;
             return Err(Fail::Odd(Odd::Unsettled));
         }
@@ -321,7 +350,8 @@ pub fn merge(root: &Path, date: &str, host: &str) -> Result<Merged, Fail> {
             commit(root, &["--no-edit"])?;
         }
     }
-    let ahead = counts(&run(root, &["rev-list", "--left-right", "--count", "HEAD...@{u}"])?).is_some_and(|(ahead, _)| ahead > 0);
+    let ahead = counts(&run(root, &["rev-list", "--left-right", "--count", "HEAD...@{u}"])?)
+        .is_some_and(|(ahead, _)| ahead > 0);
     Ok(Merged { sent, received, conflicts, ahead })
 }
 
@@ -331,7 +361,9 @@ pub fn push(root: &Path) -> Result<Pushed, Fail> {
     let stderr = String::from_utf8_lossy(&out.stderr).to_lowercase();
     match out.status.success() {
         true => Ok(Pushed::Done),
-        false if ["rejected", "non-fast-forward", "fetch first"].iter().any(|mark| stderr.contains(mark)) => Ok(Pushed::Rejected),
+        false if ["rejected", "non-fast-forward", "fetch first"].iter().any(|mark| stderr.contains(mark)) => {
+            Ok(Pushed::Rejected)
+        }
         false => Err(Fail::Told(explain(&stderr))),
     }
 }
@@ -339,7 +371,8 @@ pub fn push(root: &Path) -> Result<Pushed, Fail> {
 /// Links the vault to an empty remote repository: `git init` if needed, the trash ignored, a
 /// first commit, a first push. A server that already has a history is not overwritten.
 pub fn connect(root: &Path, url: &str) -> Result<(), Fail> {
-    if !call(root, &["rev-parse", "--show-toplevel"])?.status.success() && !holds(root, &["init", "-q", "-b", "main"])? {
+    if !call(root, &["rev-parse", "--show-toplevel"])?.status.success() && !holds(root, &["init", "-q", "-b", "main"])?
+    {
         run(root, &["init", "-q"])?;
     }
     if linked(root).is_err() {
@@ -378,8 +411,8 @@ pub fn clone(url: &str, into: &Path) -> Result<(), Fail> {
 
 #[cfg(test)]
 mod tests {
-    use crate::scratch::TempDir;
     use super::*;
+    use crate::scratch::TempDir;
     use std::fs;
 
     #[test]
@@ -389,15 +422,24 @@ mod tests {
         assert_eq!(counts("fatal: no upstream"), None);
         // `ls-files -u -z`: one entry per version (1: the ancestor, 2: ours, 3: theirs).
         let listed = "100644 f0f2 1\tNé.md\x00100644 3b18 2\tNé.md\x00100644 c995 3\tNé.md\x00100644 587b 1\tdir/gone.md\x00100644 cf76 3\tdir/gone.md\0";
-        assert_eq!(unmerged(listed), [("Né.md".to_string(), [true, true, true]), ("dir/gone.md".to_string(), [true, false, true])]);
+        assert_eq!(
+            unmerged(listed),
+            [("Né.md".to_string(), [true, true, true]), ("dir/gone.md".to_string(), [true, false, true])]
+        );
         assert!(unmerged("").is_empty());
     }
 
     #[test]
     fn names_the_other_version() {
-        assert_eq!(conflict_path(Path::new("dir/Note.md"), "2026-10-09", "laptop"), Path::new("dir/Note (conflict 2026-10-09 laptop).md"));
+        assert_eq!(
+            conflict_path(Path::new("dir/Note.md"), "2026-10-09", "laptop"),
+            Path::new("dir/Note (conflict 2026-10-09 laptop).md")
+        );
         assert_eq!(conflict_path(Path::new("Note.md"), "2026-10-09", ""), Path::new("Note (conflict 2026-10-09).md"));
-        assert_eq!(conflict_path(Path::new("sans extension"), "2026-10-09", "pc"), Path::new("sans extension (conflict 2026-10-09 pc)"));
+        assert_eq!(
+            conflict_path(Path::new("sans extension"), "2026-10-09", "pc"),
+            Path::new("sans extension (conflict 2026-10-09 pc)")
+        );
         // Vault health knows these copies by their name: keep the two in step.
         for (host, stem) in [("laptop", "Note"), ("", "Mon (projet)")] {
             let copy = conflict_path(&Path::new("dir").join(format!("{stem}.md")), "2026-10-09", host);
@@ -409,13 +451,27 @@ mod tests {
 
     #[test]
     fn explains_a_failure() {
-        let auth = explain("remote: Invalid username or password.\nfatal: Authentication failed for 'https://example.org/notes.git/'\n");
-        assert_eq!(auth, explain("git@example.org: Permission denied (publickey).\nfatal: Could not read from remote repository.\n"));
-        let network = explain("fatal: unable to access 'https://example.org/notes.git/': Could not resolve host: example.org\n");
-        assert_eq!(network, explain("ssh: connect to host example.org port 22: Connection timed out\nfatal: Could not read from remote repository.\n"));
+        let auth = explain(
+            "remote: Invalid username or password.\nfatal: Authentication failed for 'https://example.org/notes.git/'\n",
+        );
+        assert_eq!(
+            auth,
+            explain("git@example.org: Permission denied (publickey).\nfatal: Could not read from remote repository.\n")
+        );
+        let network =
+            explain("fatal: unable to access 'https://example.org/notes.git/': Could not resolve host: example.org\n");
+        assert_eq!(
+            network,
+            explain(
+                "ssh: connect to host example.org port 22: Connection timed out\nfatal: Could not read from remote repository.\n"
+            )
+        );
         assert_ne!(auth, network);
         // The rest: git's last line, without its prefix.
-        assert_eq!(explain("hint: a\nfatal: refusing to merge unrelated histories\n\n"), "refusing to merge unrelated histories");
+        assert_eq!(
+            explain("hint: a\nfatal: refusing to merge unrelated histories\n\n"),
+            "refusing to merge unrelated histories"
+        );
     }
 
     #[test]
@@ -471,7 +527,9 @@ mod tests {
                 .unwrap()
                 .flatten()
                 .filter(|entry| entry.path().is_file())
-                .map(|entry| (entry.file_name().to_string_lossy().to_string(), fs::read_to_string(entry.path()).unwrap()))
+                .map(|entry| {
+                    (entry.file_name().to_string_lossy().to_string(), fs::read_to_string(entry.path()).unwrap())
+                })
                 .collect();
             files.sort();
             files

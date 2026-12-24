@@ -89,7 +89,10 @@ pub fn paste_grid(text: &str) -> Option<Vec<Vec<String>>> {
 /// first row is the header, a line of dashes follows it. A cell keeps a single
 /// line and its `|` escaped, so pasting the result rebuilds the same cells.
 pub fn grid_markdown(cells: &[Vec<String>]) -> String {
-    let block: Vec<String> = cells.iter().map(|row| format!("| {} |", row.iter().map(|c| cell_text(c)).collect::<Vec<_>>().join(" | "))).collect();
+    let block: Vec<String> = cells
+        .iter()
+        .map(|row| format!("| {} |", row.iter().map(|c| cell_text(c)).collect::<Vec<_>>().join(" | ")))
+        .collect();
     if block.is_empty() {
         return String::new();
     }
@@ -230,7 +233,8 @@ impl Scope {
         let plain = quoted.find("\": ").map(|i| (i, i + 3, None));
         let numbered = quoted.match_indices("\" (").find_map(|(i, _)| {
             let after = i + 3 + digits(&quoted[i + 3..]);
-            (after > i + 3 && quoted[after..].starts_with("): ")).then(|| (i, after + 3, quoted[i + 3..after].parse().ok()))
+            (after > i + 3 && quoted[after..].starts_with("): "))
+                .then(|| (i, after + 3, quoted[i + 3..after].parse().ok()))
         });
         let (i, rest, nth) = [plain, numbered].into_iter().flatten().min_by_key(|(i, ..)| *i)?;
         Some((make(Label::Text(quoted[..i].to_string(), nth)), &quoted[rest..]))
@@ -243,7 +247,9 @@ impl Scope {
 /// the content, not from a position: a sort leaves the comment with its row.
 pub fn scopes(rows: &[Vec<String>]) -> Scopes {
     let first = |v: usize| rows[if v == 0 { 0 } else { v + 1 }].first().map_or("", |c| c.as_str());
-    let named = |text: &str, place: usize, nth: Option<usize>| if text.is_empty() { Label::Place(place) } else { Label::Text(text.to_string(), nth) };
+    let named = |text: &str, place: usize, nth: Option<usize>| {
+        if text.is_empty() { Label::Place(place) } else { Label::Text(text.to_string(), nth) }
+    };
     let tall = if rows.len() > 1 { visible_rows(rows) } else { rows.len() };
     // How many rows begin with each text, and how many of those came before.
     let mut total: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
@@ -256,7 +262,9 @@ pub fn scopes(rows: &[Vec<String>]) -> Scopes {
             Scope::Row(named(first(v), v + 1, (total[first(v)] > 1).then_some(*nth)))
         })
         .collect();
-    let cols = rows.first().map_or(Vec::new(), |head| head.iter().enumerate().map(|(c, text)| Scope::Column(named(text, c + 1, None))).collect());
+    let cols = rows.first().map_or(Vec::new(), |head| {
+        head.iter().enumerate().map(|(c, text)| Scope::Column(named(text, c + 1, None))).collect()
+    });
     (names, cols)
 }
 
@@ -398,7 +406,13 @@ pub fn sort_rows(rows: &[Vec<String>], c: usize, ascending: bool) -> Vec<Vec<Str
             (true, true) => std::cmp::Ordering::Equal,
             (true, false) => std::cmp::Ordering::Greater,
             (false, true) => std::cmp::Ordering::Less,
-            _ => if ascending { order } else { order.reverse() },
+            _ => {
+                if ascending {
+                    order
+                } else {
+                    order.reverse()
+                }
+            }
         }
     });
     join_grid(visible, dashes).unwrap_or_default()
@@ -407,8 +421,9 @@ pub fn sort_rows(rows: &[Vec<String>], c: usize, ascending: bool) -> Vec<Vec<Str
 /// Rows become columns: the first row becomes the first column, and the header.
 pub fn transpose(rows: &[Vec<String>]) -> Vec<Vec<String>> {
     let (visible, dashes) = split_grid(rows);
-    let flipped: Vec<Vec<String>> =
-        (0..dashes.len()).map(|c| visible.iter().map(|row| row.get(c).cloned().unwrap_or_default()).collect()).collect();
+    let flipped: Vec<Vec<String>> = (0..dashes.len())
+        .map(|c| visible.iter().map(|row| row.get(c).cloned().unwrap_or_default()).collect())
+        .collect();
     let cols = flipped.first().map_or(0, Vec::len);
     join_grid(flipped, vec!["---".to_string(); cols]).unwrap_or_default()
 }

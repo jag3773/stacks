@@ -19,7 +19,10 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::{config::{self, File}, signal::Signal};
+use super::{
+    config::{self, File},
+    signal::Signal,
+};
 
 /// The answer to an agent: a sentence when the window could not show the file.
 type Answer = Result<(), String>;
@@ -123,8 +126,8 @@ fn show_at(file: &Path, path: &Path) -> Answer {
 
 #[cfg(test)]
 mod tests {
-    use crate::scratch::TempDir;
     use super::*;
+    use crate::scratch::TempDir;
 
     /// A window that answers each request with `answer`, through a door in `dir`.
     fn window(dir: &Path, answer: fn(&Path) -> Answer) -> PathBuf {
@@ -147,13 +150,19 @@ mod tests {
     #[test]
     fn the_window_answers_through_the_door() {
         let dir = TempDir::new("link");
-        let file = window(&dir.join("a"), |path| if path.ends_with("Note é.md") { Ok(()) } else { Err(format!("no file {}", path.display())) });
+        let file = window(&dir.join("a"), |path| {
+            if path.ends_with("Note é.md") { Ok(()) } else { Err(format!("no file {}", path.display())) }
+        });
         assert_eq!(show_at(&file, Path::new("/vault/Note é.md")), Ok(()));
         assert_eq!(show_at(&file, Path::new("/vault/Other.md")), Err("no file /vault/Other.md".into()));
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600, "the secret is the user's alone");
+            assert_eq!(
+                fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+                0o600,
+                "the secret is the user's alone"
+            );
         }
 
         // A wrong secret, a broken line, a line without end: refused, and the door still answers.

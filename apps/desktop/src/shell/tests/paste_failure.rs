@@ -18,7 +18,9 @@ fn a_picture_that_cannot_be_saved_is_told(cx: &mut TestAppContext) {
     fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
     // Running as root nothing is refused: the picture is then saved and nothing to tell.
     if locked {
-        assert!(shell.read_with(cx, |s, _| s.toasts.iter().any(|t| t.tone == Tone::Failed && t.text.contains("Image non collée"))));
+        assert!(shell.read_with(cx, |s, _| {
+            s.toasts.iter().any(|t| t.tone == Tone::Failed && t.text.contains("Image non collée"))
+        }));
         assert!(!fs::read_dir(&root).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with("image-")));
     }
     let _ = fs::remove_dir_all(root);

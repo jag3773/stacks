@@ -25,22 +25,40 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // leaves the pairing alone (the note ends with an unclosed block, the cursor on each fence in turn).
     {
         use markdown::Kind::Code;
-        let is_code = |cx: &mut gpui::VisualTestContext, note: &str, probe: &str| j.kind(cx, note.find(probe).unwrap()) == Some(Code);
+        let is_code = |cx: &mut gpui::VisualTestContext, note: &str, probe: &str| {
+            j.kind(cx, note.find(probe).unwrap()) == Some(Code)
+        };
         let odd = "a\n```\nx\n```\nb\n```\ny\n```\nc\n```\nz";
         let fences: Vec<usize> = odd.match_indices("```").map(|(i, _)| i).collect();
         for cursor in fences.iter().copied().chain([0, odd.len()]) {
             j.load(cx, odd, cursor);
-            let seen = [is_code(cx, odd, "x"), is_code(cx, odd, "b"), is_code(cx, odd, "y"), is_code(cx, odd, "c"), is_code(cx, odd, "z")];
+            let seen = [
+                is_code(cx, odd, "x"),
+                is_code(cx, odd, "b"),
+                is_code(cx, odd, "y"),
+                is_code(cx, odd, "c"),
+                is_code(cx, odd, "z"),
+            ];
             assert_eq!(seen, [true, false, true, false, false], "cursor {cursor}");
         }
         // Even: every fence pairs, wherever the cursor is.
         let even = "```\nx\n```\nb\n```\ny\n```";
         for cursor in even.match_indices("```").map(|(i, _)| i) {
             j.load(cx, even, cursor);
-            assert_eq!([is_code(cx, even, "x"), is_code(cx, even, "b"), is_code(cx, even, "y")], [true, false, true], "cursor {cursor}");
+            assert_eq!(
+                [is_code(cx, even, "x"), is_code(cx, even, "b"), is_code(cx, even, "y")],
+                [true, false, true],
+                "cursor {cursor}"
+            );
         }
         // One fence alone, with or without text after it; indented; in a quote or a list it is not a fence.
-        for (note, probe, want) in [("```", "```", false), ("```\nsuite", "suite", false), ("a\n  ```\nsuite", "suite", false), ("> ```\n> x\n> ```\ny", "y", false), ("- ```\n- x", "x", false)] {
+        for (note, probe, want) in [
+            ("```", "```", false),
+            ("```\nsuite", "suite", false),
+            ("a\n  ```\nsuite", "suite", false),
+            ("> ```\n> x\n> ```\ny", "y", false),
+            ("- ```\n- x", "x", false),
+        ] {
             for cursor in [0, note.find("```").unwrap(), note.len()] {
                 j.load(cx, note, cursor);
                 assert_eq!(is_code(cx, note, probe), want, "{note:?} at {cursor}");
@@ -64,11 +82,19 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // drawn in a system font, upright (the glyph and its width are looked at in a capture: the test platform measures every
     // character alike). The caret and the selection follow the characters: positions grow with each one, the run cut is invisible.
     for (note, probe) in [
-        ("*ab中文cd*", "中"), ("`ab漢字cd`", "漢"), ("```\nab漢字cd\n```", "漢"), ("# ab中文cd", "中"), ("> ab中文cd", "中"),
-        ("| a |\n| - |\n| *ab한글cd* |", "한"), ("*かな😀*", "か"), ("***ab中文cd***", "中"),
+        ("*ab中文cd*", "中"),
+        ("`ab漢字cd`", "漢"),
+        ("```\nab漢字cd\n```", "漢"),
+        ("# ab中文cd", "中"),
+        ("> ab中文cd", "中"),
+        ("| a |\n| - |\n| *ab한글cd* |", "한"),
+        ("*かな😀*", "か"),
+        ("***ab中文cd***", "中"),
     ] {
         j.load(cx, note, 0);
-        let x = |cx: &mut gpui::VisualTestContext, i: usize| shell.read_with(cx, |s, cx| f32::from(s.pane().editor.read(cx).point_of(i).unwrap().x));
+        let x = |cx: &mut gpui::VisualTestContext, i: usize| {
+            shell.read_with(cx, |s, cx| f32::from(s.pane().editor.read(cx).point_of(i).unwrap().x))
+        };
         let at = note.find(probe).unwrap();
         let (letter, cjk) = (x(cx, at) - x(cx, at - 1), x(cx, at + probe.len()) - x(cx, at));
         assert!(letter > 0. && cjk > 0., "{note:?}: a letter {letter}, a wide character {cjk}");
@@ -137,9 +163,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     watch(cx);
     cx.simulate_keystrokes("secondary-g");
     cx.run_until_parked();
-    let (images, notes, nodes) = shell.read_with(cx, |s, cx| {
-        (s.images.len(), s.notes.len(), s.graph.read(cx).size().0)
-    });
+    let (images, notes, nodes) =
+        shell.read_with(cx, |s, cx| (s.images.len(), s.notes.len(), s.graph.read(cx).size().0));
     assert_eq!((images, nodes), (2, notes + 2));
     // An image no note displays also has its node, without a link.
     fs::write(root.join("seule.svg"), svg).unwrap();
@@ -148,7 +173,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // Browsed, an image shows in the preview tab; the note keeps its own tab.
     let note = shell.read_with(cx, |s, _| s.pane().path.clone().unwrap());
     shell.update_in(cx, |s, window, cx| s.preview_note(&root.join("carré.svg"), window, cx));
-    assert_eq!(shell.read_with(cx, |s, _| (s.pane().file_path().cloned(), s.pane().path.clone())), (Some(root.join("carré.svg")), None));
+    assert_eq!(
+        shell.read_with(cx, |s, _| (s.pane().file_path().cloned(), s.pane().path.clone())),
+        (Some(root.join("carré.svg")), None)
+    );
     // Going back to the note, then to the image: one selection each, their tabs are shown.
     shell.update_in(cx, |s, window, cx| {
         s.preview_note(&note, window, cx);
@@ -218,7 +246,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.run_until_parked();
     };
     settle(cx);
-    let viewer = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().viewer().map(|v| v.read(cx).state()));
+    let viewer =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().viewer().map(|v| v.read(cx).state()));
     let (loaded, failed, fit, _) = viewer(cx).unwrap();
     assert!(loaded && !failed && fit > 0. && fit <= 1., "{:?}", viewer(cx));
     cx.simulate_keystrokes("secondary-=");
@@ -228,13 +257,16 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(viewer(cx).unwrap().2, fit);
     cx.simulate_keystrokes("secondary-w");
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.pane().file().is_none() && s.pane().viewer().is_none() && s.pane().path.as_ref() == Some(&note)));
+    assert!(shell.read_with(cx, |s, _| s.pane().file().is_none()
+        && s.pane().viewer().is_none()
+        && s.pane().path.as_ref() == Some(&note)));
     // A Mermaid block's magnifier shows the diagram large, in place of the note; + and -
     // zoom; Escape returns to the note.
     let button = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).view_button("```mermaid")).unwrap();
     cx.simulate_click(button, gpui::Modifiers::none());
     settle(cx);
-    let figure = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().figure().map(|f| f.read(cx).state()));
+    let figure =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().figure().map(|f| f.read(cx).state()));
     let (loaded, failed, fit, _) = figure(cx).unwrap();
     assert!(loaded && !failed && fit > 0., "{:?}", figure(cx));
     assert!(text(cx).contains("```mermaid\nflowchart LR"), "the note did not move");

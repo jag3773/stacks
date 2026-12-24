@@ -1,7 +1,10 @@
 //! Diagrams and figures. A diagram file is written only by `Diagram::to_svg`: its version
 //! stays, and a line this version cannot read is kept.
 
-use std::{collections::{HashMap, HashSet}, fs};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+};
 
 use serde_json::{Value, json};
 
@@ -13,11 +16,14 @@ use {
         import, library, mermaid,
         relation::Relation,
     },
-    store::vault as files,
     platform::{figure, svg},
+    store::vault as files,
 };
 
-use super::{Outcome, Server, arg_opt, arg_str, disk, vault::{self, Vault}};
+use super::{
+    Outcome, Server, arg_opt, arg_str, disk,
+    vault::{self, Vault},
+};
 
 const FLOW: &str = "this Mermaid diagram cannot become a canvas (only classDiagram, sequenceDiagram and stateDiagram can). Put it in a note as a ```mermaid block, then render that block.";
 const NEWER: &str = "this diagram was written by a newer version of Stacks and is read-only";
@@ -282,18 +288,39 @@ fn mermaid_kind(source: &str) -> &'static str {
         Some(mermaid::Kind::Sequence) => "sequence",
         Some(mermaid::Kind::State) => "state",
         None => {
-            let word = source.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with("%%")).unwrap_or("");
+            let word =
+                source.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with("%%")).unwrap_or("");
             let word = word.split(|c: char| c.is_whitespace() || c == ';').next().unwrap_or("");
-            if word.eq_ignore_ascii_case("flowchart") || word.eq_ignore_ascii_case("graph") { "flowchart" } else { "other" }
+            if word.eq_ignore_ascii_case("flowchart") || word.eq_ignore_ascii_case("graph") {
+                "flowchart"
+            } else {
+                "other"
+            }
         }
     }
 }
 
 fn look(dark: bool) -> figure::Look {
     if dark {
-        figure::Look { dark: true, bg: "#1e1e1e".into(), fill: "#2a2a2a".into(), text: "#e6e6e6".into(), line: "#9a9a9a".into(), font: "sans-serif".into(), fonts: APP_FONTS }
+        figure::Look {
+            dark: true,
+            bg: "#1e1e1e".into(),
+            fill: "#2a2a2a".into(),
+            text: "#e6e6e6".into(),
+            line: "#9a9a9a".into(),
+            font: "sans-serif".into(),
+            fonts: APP_FONTS,
+        }
     } else {
-        figure::Look { dark: false, bg: "#ffffff".into(), fill: "#f3f3f3".into(), text: "#1c1c1c".into(), line: "#5c5c5c".into(), font: "sans-serif".into(), fonts: APP_FONTS }
+        figure::Look {
+            dark: false,
+            bg: "#ffffff".into(),
+            fill: "#f3f3f3".into(),
+            text: "#1c1c1c".into(),
+            line: "#5c5c5c".into(),
+            font: "sans-serif".into(),
+            fonts: APP_FONTS,
+        }
     }
 }
 
@@ -302,7 +329,13 @@ fn ink(dark: bool) -> u32 {
 }
 
 /// The SVG to draw, what kind it is, and the vault path when it came from a file.
-fn picture(vault: &Vault, path: Option<&str>, note: Option<&str>, args: &Value, dark: bool) -> Result<(String, &'static str, Option<String>), Outcome> {
+fn picture(
+    vault: &Vault,
+    path: Option<&str>,
+    note: Option<&str>,
+    args: &Value,
+    dark: bool,
+) -> Result<(String, &'static str, Option<String>), Outcome> {
     if let Some(note) = note {
         let block = super::arg_usize(args, "block").ok_or_else(|| Outcome::err("`block` is missing"))?;
         if block == 0 {
@@ -363,7 +396,8 @@ fn raster(svg: &str, width: Option<f32>, dark: bool) -> Result<(Vec<u8>, u32, u3
     let (w, h) = (tree.size().width().max(1.), tree.size().height().max(1.));
     let want = width.map(|px| px / w).unwrap_or(2.).max(0.05);
     let scale = svg::scale_for(w, h, want);
-    let png = figure::png(svg, APP_FONTS, scale, if dark { 0x1e1e1e } else { 0xffffff }).ok_or("the picture could not be drawn")?;
+    let png = figure::png(svg, APP_FONTS, scale, if dark { 0x1e1e1e } else { 0xffffff })
+        .ok_or("the picture could not be drawn")?;
     let (pw, ph) = png_size(&png);
     Ok((png, pw, ph))
 }
@@ -440,14 +474,16 @@ fn lay_out(diagram: &mut Diagram, unplaced: &[u32]) {
     if unplaced.is_empty() {
         return;
     }
-    let lives: Vec<u32> = unplaced.iter().copied().filter(|id| diagram.shape(*id).is_some_and(|s| s.form == Form::Lifeline)).collect();
+    let lives: Vec<u32> =
+        unplaced.iter().copied().filter(|id| diagram.shape(*id).is_some_and(|s| s.form == Form::Lifeline)).collect();
     let roots: Vec<u32> = unplaced
         .iter()
         .copied()
         .filter(|id| diagram.shape(*id).is_some_and(|s| s.parent.is_none() && s.form != Form::Lifeline))
         .collect();
     if !roots.is_empty() {
-        let sizes: Vec<(f32, f32)> = roots.iter().map(|id| diagram.shape(*id).map(|s| (s.w, s.h)).unwrap_or((80., 40.))).collect();
+        let sizes: Vec<(f32, f32)> =
+            roots.iter().map(|id| diagram.shape(*id).map(|s| (s.w, s.h)).unwrap_or((80., 40.))).collect();
         // A link to a shape held by a package or a node places the holder: `agent → mcp`
         // with `mcp` in `Poste` puts `Poste` after `agent`.
         let top = |mut id: u32| {
@@ -462,7 +498,10 @@ fn lay_out(diagram: &mut Diagram, unplaced: &[u32]) {
         let mut edges = Vec::new();
         for link in &diagram.links {
             let (Some(a), Some(b)) = (link.from.shape().map(top), link.to.shape().map(top)) else { continue };
-            let (Some(i), Some(j)) = (roots.iter().position(|id| *id == a), roots.iter().position(|id| *id == b)) else { continue };
+            let (Some(i), Some(j)) = (roots.iter().position(|id| *id == a), roots.iter().position(|id| *id == b))
+            else {
+                continue;
+            };
             if i != j {
                 edges.push((i, j));
             }
@@ -647,7 +686,11 @@ fn form_of(name: &str) -> Result<Form, String> {
 }
 
 fn head_of(name: &str) -> Result<Head, String> {
-    Head::ALL.iter().find(|(_, known)| *known == name).map(|(head, _)| *head).ok_or_else(|| format!("unknown head `{name}`"))
+    Head::ALL
+        .iter()
+        .find(|(_, known)| *known == name)
+        .map(|(head, _)| *head)
+        .ok_or_else(|| format!("unknown head `{name}`"))
 }
 
 fn head_name(head: Head) -> &'static str {
@@ -656,7 +699,11 @@ fn head_name(head: Head) -> &'static str {
 
 fn route_of(name: Option<&str>) -> Result<Route, String> {
     let name = name.unwrap_or("straight");
-    Route::ALL.iter().find(|(_, known)| *known == name).map(|(route, _)| *route).ok_or_else(|| format!("unknown route `{name}`"))
+    Route::ALL
+        .iter()
+        .find(|(_, known)| *known == name)
+        .map(|(route, _)| *route)
+        .ok_or_else(|| format!("unknown route `{name}`"))
 }
 
 fn route_name(route: Route) -> &'static str {
@@ -671,10 +718,19 @@ fn relation_of(name: &str) -> Result<Relation, String> {
         "async" => return Ok(Relation::Navigable),
         _ => {}
     }
-    Relation::ALL.into_iter().find(|relation| relation_key(*relation) == name).ok_or_else(|| format!("unknown relation `{name}`"))
+    Relation::ALL
+        .into_iter()
+        .find(|relation| relation_key(*relation) == name)
+        .ok_or_else(|| format!("unknown relation `{name}`"))
 }
 
-fn apply(diagram: &mut Diagram, op: &Value, keys: &mut HashMap<String, u32>, shapes: &mut Vec<u32>, links: &mut Vec<u32>) -> Result<(), String> {
+fn apply(
+    diagram: &mut Diagram,
+    op: &Value,
+    keys: &mut HashMap<String, u32>,
+    shapes: &mut Vec<u32>,
+    links: &mut Vec<u32>,
+) -> Result<(), String> {
     let name = op.get("op").and_then(|v| v.as_str()).ok_or("`op` is missing")?;
     match name {
         "add_shape" => {
@@ -748,7 +804,11 @@ fn apply(diagram: &mut Diagram, op: &Value, keys: &mut HashMap<String, u32>, sha
 /// branch, the messages of each (`messages` when there is one branch); together they are every message
 /// from the first to the last, in order.
 fn wrap(diagram: &mut Diagram, spec: &Value, keys: &HashMap<String, u32>) -> Result<u32, String> {
-    let text = spec.get("text").and_then(|v| v.as_str()).filter(|t| !t.trim().is_empty()).ok_or("`text` is the operator, then one [guard] line per branch: alt\n[ok]\n[else]")?;
+    let text = spec
+        .get("text")
+        .and_then(|v| v.as_str())
+        .filter(|t| !t.trim().is_empty())
+        .ok_or("`text` is the operator, then one [guard] line per branch: alt\n[ok]\n[else]")?;
     let groups: Vec<&Value> = match (spec.get("operands").and_then(|v| v.as_array()), spec.get("messages")) {
         (Some(groups), _) => groups.iter().collect(),
         (None, Some(messages)) => vec![messages],
@@ -760,7 +820,10 @@ fn wrap(diagram: &mut Diagram, spec: &Value, keys: &HashMap<String, u32>) -> Res
         let mut ids = Vec::new();
         for value in group.as_array().ok_or("each operand is a list of messages")? {
             let id = resolve_id(value, keys, diagram)?;
-            let rank = order.iter().position(|m| *m == id).ok_or_else(|| format!("`{value}` is not a message (an arrow with a lifeline at an end)"))?;
+            let rank = order
+                .iter()
+                .position(|m| *m == id)
+                .ok_or_else(|| format!("`{value}` is not a message (an arrow with a lifeline at an end)"))?;
             ids.push((rank, id));
         }
         if ids.is_empty() {
@@ -770,17 +833,24 @@ fn wrap(diagram: &mut Diagram, spec: &Value, keys: &HashMap<String, u32>) -> Res
         ranked.push(ids);
     }
     if ranked.windows(2).any(|w| w[0].last().map(|m| m.0) >= w[1].first().map(|m| m.0)) {
-        return Err("the operands follow one another: every message of a branch comes after those of the branch before".into());
+        return Err(
+            "the operands follow one another: every message of a branch comes after those of the branch before".into(),
+        );
     }
     let all: Vec<u32> = ranked.iter().flatten().map(|(_, id)| *id).collect();
     let (first, last) = (ranked[0][0].0, ranked.last().and_then(|g| g.last()).map_or(0, |m| m.0));
     if last - first + 1 != all.len() {
         return Err("list every message from the first to the last: a fragment cannot skip one".into());
     }
-    let id = diagram.wrap(&all, text).ok_or("these messages cannot be wrapped: they must be in the same fragment and branch, and a ref holds no message")?;
+    let id = diagram.wrap(&all, text).ok_or(
+        "these messages cannot be wrapped: they must be in the same fragment and branch, and a ref holds no message",
+    )?;
     let branches = diagram.shape(id).map_or(1, Diagram::operands) as usize;
     if ranked.len() > branches {
-        return Err(format!("{} operands but {branches} guard line(s) in `text`: write one [guard] line per branch", ranked.len()));
+        return Err(format!(
+            "{} operands but {branches} guard line(s) in `text`: write one [guard] line per branch",
+            ranked.len()
+        ));
     }
     for (k, group) in ranked.iter().enumerate() {
         for (_, m) in group {
@@ -943,7 +1013,13 @@ fn open_file(vault: &Vault, args: &Value) -> Result<std::path::PathBuf, Outcome>
     vault.find_file(name).map_err(Outcome::err)
 }
 
-fn write_diagram(vault: &mut Vault, name: &str, folder: Option<&str>, diagram: &Diagram, skipped: usize) -> Result<Outcome, Outcome> {
+fn write_diagram(
+    vault: &mut Vault,
+    name: &str,
+    folder: Option<&str>,
+    diagram: &Diagram,
+    skipped: usize,
+) -> Result<Outcome, Outcome> {
     let Some(clean) = files::clean_name(name) else {
         return Err(Outcome::err("invalid name"));
     };
@@ -953,7 +1029,10 @@ fn write_diagram(vault: &mut Vault, name: &str, folder: Option<&str>, diagram: &
     };
     fs::create_dir_all(&dir).map_err(disk).map_err(Outcome::err)?;
     if let Some(taken) = vault::name_taken(&dir, &clean, "svg") {
-        return Err(Outcome::err(format!("a file already has the name `{clean}` ({})", vault::rel(&vault.root, &taken))));
+        return Err(Outcome::err(format!(
+            "a file already has the name `{clean}` ({})",
+            vault::rel(&vault.root, &taken)
+        )));
     }
     let path = dir.join(format!("{clean}.svg"));
     files::write(&path, &diagram.to_svg(diagram::COLORS[0])).map_err(disk).map_err(Outcome::err)?;

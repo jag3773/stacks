@@ -1,30 +1,30 @@
 //! The whole app driven by simulated keystrokes, chapter by chapter. The chapters run in order,
 //! as one session: each starts from the vault, panel and settings the previous one left.
 
-mod writing;
-mod settings;
-mod panel;
-mod files;
-mod media;
-mod vault_views;
-mod diagrams;
-mod md_tables;
 mod blocks;
-mod outline;
 mod boards;
+mod csv;
 mod cursors_comments;
 mod dates_lists;
+mod diagrams;
+mod embeds;
+mod files;
+mod find_mouse;
+mod git_sync;
+mod history_panes;
+mod md_tables;
+mod media;
+mod outline;
+mod panel;
+mod settings;
+mod table_formulas;
 mod table_handles;
 mod table_styles;
-mod table_formulas;
-mod embeds;
-mod find_mouse;
-mod csv;
-mod history_panes;
-mod git_sync;
+mod vault_views;
+mod writing;
 
-use platform::config;
 use super::*;
+use platform::config;
 
 /// What every chapter works on: the window's shell and the vault on disk.
 pub(super) struct Journey {
@@ -58,7 +58,8 @@ impl Journey {
 /// Runs one chapter; a panic (a failed assertion) is kept with the chapter's name instead of ending the test.
 fn chapter(failed: &mut Vec<(&'static str, String)>, name: &'static str, run: impl FnOnce()) {
     if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)) {
-        let why = panic.downcast_ref::<String>().cloned().or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()));
+        let why =
+            panic.downcast_ref::<String>().cloned().or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()));
         failed.push((name, why.unwrap_or_else(|| "panicked".into())));
     }
 }

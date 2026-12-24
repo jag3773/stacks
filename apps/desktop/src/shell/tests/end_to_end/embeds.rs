@@ -5,8 +5,10 @@ use super::*;
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let (shell, root) = (&j.shell, &j.root);
     let text = |cx: &mut gpui::VisualTestContext| j.text(cx);
-    let embeds = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).embeds_shown());
-    let section = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).first_section(cx));
+    let embeds =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).embeds_shown());
+    let section =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).first_section(cx));
     let note = |name: &str| root.join(format!("{name}.md"));
     let open = |cx: &mut gpui::VisualTestContext, path: &Path| {
         shell.update_in(cx, |s, window, cx| s.open_from_nav(path, window, cx));
@@ -21,9 +23,22 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // Each embed alone on its line has its frame: the section, or why there is none. One inside a sentence is only text.
     let shown = embeds(cx);
     let written: Vec<&str> = shown.iter().map(|(w, ..)| w.as_str()).collect();
-    assert_eq!(written, ["Projet emb#Objectifs", "Projet emb#^obj", "Projet emb#Absent", "Projet emb#^zzz", "Inconnue emb", "Projet emb"]);
+    assert_eq!(
+        written,
+        [
+            "Projet emb#Objectifs",
+            "Projet emb#^obj",
+            "Projet emb#Absent",
+            "Projet emb#^zzz",
+            "Inconnue emb",
+            "Projet emb"
+        ]
+    );
     let messages: Vec<Option<&str>> = shown.iter().map(|(_, m, _)| m.as_deref()).collect();
-    assert_eq!(messages, [None, None, Some("titre introuvable"), Some("bloc introuvable"), Some("note introuvable"), None]);
+    assert_eq!(
+        messages,
+        [None, None, Some("titre introuvable"), Some("bloc introuvable"), Some("note introuvable"), None]
+    );
     assert!(shown[0].2 > 100. && shown[1].2 > 20. && shown[2].2 == 0.);
     assert_eq!(section(cx).as_deref(), Some("## Objectifs\n\n- vite\n- simple ^obj\n\n### Détail\n\ndétail."));
     // The note itself is untouched, and typing in it goes on as before.
@@ -76,7 +91,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let none = gpui::Modifiers::none();
     cx.simulate_click(points[0].1, none);
     let at_contacts = |cx: &mut gpui::VisualTestContext, heading: &str| {
-        let opened = shell.read_with(cx, |s, cx| (s.pane().path.clone(), s.pane().editor.read(cx).caret(), s.pane().editor.read(cx).text().to_string()));
+        let opened = shell.read_with(cx, |s, cx| {
+            (s.pane().path.clone(), s.pane().editor.read(cx).caret(), s.pane().editor.read(cx).text().to_string())
+        });
         (opened.0, opened.2[opened.1..].starts_with(heading))
     };
     assert_eq!(at_contacts(cx, "## Objectifs"), (Some(note("Projet emb")), true));
@@ -84,7 +101,13 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes(back);
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(note("Semaine emb")));
     let points = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).embed_points());
-    cx.simulate_event(gpui::MouseDownEvent { position: points[1].0, modifiers: none, button: MouseButton::Left, click_count: 2, first_mouse: false });
+    cx.simulate_event(gpui::MouseDownEvent {
+        position: points[1].0,
+        modifiers: none,
+        button: MouseButton::Left,
+        click_count: 2,
+        first_mouse: false,
+    });
     assert_eq!(at_contacts(cx, "simple ^obj").0, Some(note("Projet emb")));
     cx.simulate_keystrokes(back);
     // A single click in the frame only puts the cursor on its line.
@@ -109,7 +132,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(embeds(cx), []);
     // Completion after `#`: the headings of the note, then after `^` its blocks.
     j.load(cx, "![[Projet emb#", 14);
-    let offered = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).completions());
+    let offered =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).completions());
     assert_eq!(offered(cx), ["#Projet", "#Objectifs", "#Détail", "#Contacts"]);
     cx.simulate_input("d");
     assert_eq!(offered(cx), ["#Détail"]);
@@ -123,7 +147,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     open(cx, &note("Projet emb"));
     let at = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().find("Objectifs").unwrap());
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.place_cursor(at, cx)));
-    cx.simulate_keystrokes("shift-right shift-right shift-right shift-right shift-right shift-right shift-right shift-right shift-right");
+    cx.simulate_keystrokes(
+        "shift-right shift-right shift-right shift-right shift-right shift-right shift-right shift-right shift-right",
+    );
     cx.simulate_input("Buts");
     shell.update(cx, |s, cx| s.flush(cx));
     cx.run_until_parked();
@@ -136,5 +162,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("backspace");
     shell.update(cx, |s, cx| s.flush(cx));
     cx.run_until_parked();
-    assert!(fs::read_to_string(note("Semaine emb")).unwrap().contains("![[Projet emb#Buts]]"), "an emptied heading renames nothing");
+    assert!(
+        fs::read_to_string(note("Semaine emb")).unwrap().contains("![[Projet emb#Buts]]"),
+        "an emptied heading renames nothing"
+    );
 }

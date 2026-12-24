@@ -1,14 +1,12 @@
 //! The kanban board of a note, drawn and edited in place of its text.
 
-use gpui::{
-    App, ClickEvent, Context, CursorStyle, DragMoveEvent, Focusable, Window, canvas, div, prelude::*, px,
-};
+use crate::views::editor::{Redo, Undo};
+use gpui::{App, ClickEvent, Context, CursorStyle, DragMoveEvent, Focusable, Window, canvas, div, prelude::*, px};
 use logic::lang::tr;
-use crate::{views::editor::{Redo, Undo}};
 
 use super::*;
-use crate::views::kanban::*;
 use crate::views::field::{Field, FieldEvent};
+use crate::views::kanban::*;
 
 impl Shell {
     /// The open note is shown as a board: it is one, and its text was not asked for.
@@ -171,11 +169,18 @@ impl Shell {
         let keys = self.pane().board.at();
         let lit = |spot: (usize, usize)| keys == Some(spot);
         // The slot the held card would take: its exact size, empty.
-        let held = drag.and_then(|(from, _)| all.get(from.0)?.cards.get(from.1)).map(|card| (card.text.to_string(), card.done));
+        let held = drag
+            .and_then(|(from, _)| all.get(from.0)?.cards.get(from.1))
+            .map(|card| (card.text.to_string(), card.done));
         let place = || {
             let (text, done) = held.as_ref()?;
             let empty = card_box(t).bg(t.accent.opacity(0.08)).border_dashed().border_color(t.accent.opacity(0.6));
-            Some(empty.child(check_box(*done, t).invisible()).child(card_text(text, *done, t).invisible()).into_any_element())
+            Some(
+                empty
+                    .child(check_box(*done, t).invisible())
+                    .child(card_text(text, *done, t).invisible())
+                    .into_any_element(),
+            )
         };
         /// A double-click opens the input field at this spot.
         fn twice(slot: Slot, cx: &mut Context<Shell>) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
@@ -202,10 +207,12 @@ impl Shell {
                     cards.push(card_box(t).shadow(t.lifted()).border_color(t.accent).child(field).into_any_element());
                     continue;
                 }
-                let check = check_box(card.done, t).id(("tick", c * 10_000 + i)).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.board_edit(|text| tick(text, from), cx)
-                }));
+                let check = check_box(card.done, t).id(("tick", c * 10_000 + i)).cursor_pointer().on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.board_edit(|text| tick(text, from), cx)
+                    }),
+                );
                 let card = card_box(t)
                     .shadow(t.lifted())
                     .id(("card", c * 10_000 + i))
@@ -216,7 +223,17 @@ impl Shell {
                     .child(check)
                     .child(card_text(card.text, card.done, t))
                     .on_click(twice(Slot::Card(c, i), cx))
-                    .on_drag(Dragged { pane, from, text: card.text.to_string(), done: card.done, width: self.pane().board.card().get(), theme: t }, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+                    .on_drag(
+                        Dragged {
+                            pane,
+                            from,
+                            text: card.text.to_string(),
+                            done: card.done,
+                            width: self.pane().board.card().get(),
+                            theme: t,
+                        },
+                        |dragged, _, _, cx| cx.new(|_| dragged.clone()),
+                    )
                     .on_drag_move(aim(pane, c, i, true, cx))
                     .into_any_element();
                 cards.push(card);
@@ -255,10 +272,21 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, window, cx| this.board_write(Slot::New(c), window, cx)))
                     .into_any_element(),
             };
-            let head = div().flex().items_center().gap_2().child(title).child(div().flex_none().text_color(t.soft).child(logic::lang::number(count))).child(div().flex_1());
+            let head = div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(title)
+                .child(div().flex_none().text_color(t.soft).child(logic::lang::number(count)))
+                .child(div().flex_1());
             // The width of a card, measured when drawing: the held one keeps its own.
             let width = self.pane().board.card().clone();
-            let measure = canvas(move |bounds, _, _| width.set(bounds.size.width), |_, _, _, _| ()).absolute().top_0().left_2().right_2().h_0();
+            let measure = canvas(move |bounds, _, _| width.set(bounds.size.width), |_, _, _, _| ())
+                .absolute()
+                .top_0()
+                .left_2()
+                .right_2()
+                .h_0();
             // The column fills the board's height: its cards scroll inside it, and the room under them
             // is part of it, so a card dropped there lands in this column.
             let body = div()
@@ -273,7 +301,11 @@ impl Shell {
                 .overflow_y_scroll()
                 .children(cards)
                 .child(div().child(add).on_drag_move(aim(pane, c, count, false, cx)));
-            let rest = div().debug_selector(|| format!("column-rest-{c}")).flex_1().min_h(px(24.)).on_drag_move(aim(pane, c, count, false, cx));
+            let rest = div()
+                .debug_selector(|| format!("column-rest-{c}"))
+                .flex_1()
+                .min_h(px(24.))
+                .on_drag_move(aim(pane, c, count, false, cx));
             shown.push(
                 crate::ui::widgets::band(t)
                     .debug_selector(|| format!("column-{c}"))
@@ -293,7 +325,17 @@ impl Shell {
             );
         }
         let more = match field_at(Slot::NewColumn) {
-            Some(field) => crate::ui::widgets::band(t).flex_1().min_w(px(NARROW)).max_w(px(COLUMN)).h(px(36.)).p_2().border_1().border_color(t.accent).flex().child(field).into_any_element(),
+            Some(field) => crate::ui::widgets::band(t)
+                .flex_1()
+                .min_w(px(NARROW))
+                .max_w(px(COLUMN))
+                .h(px(36.))
+                .p_2()
+                .border_1()
+                .border_color(t.accent)
+                .flex()
+                .child(field)
+                .into_any_element(),
             // No column at all: a lone « + » would float in the empty page, so the board says what it lacks.
             None if all.is_empty() => div()
                 .debug_selector(|| "board-empty".into())
@@ -326,7 +368,10 @@ impl Shell {
         };
         // The title, and what is left to do: the pattern a table's header takes too.
         let (open, done) = tally(&all);
-        let name = heading(&text).map(str::to_string).or_else(|| self.pane().path.as_deref().map(store::vault::stem)).unwrap_or_else(|| tr("Board", "Tableau").to_string());
+        let name = heading(&text)
+            .map(str::to_string)
+            .or_else(|| self.pane().path.as_deref().map(store::vault::stem))
+            .unwrap_or_else(|| tr("Board", "Tableau").to_string());
         let header = crate::ui::widgets::page_head(t, "board", 26., name, summary(open, done));
         div()
             .id("board")
@@ -350,7 +395,11 @@ impl Shell {
             .on_action(cx.listener(|this, _: &CardRemove, _, cx| this.board_remove(cx)))
             // Space is a key, not a shortcut: typed in a card being written, it is a space.
             .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, window, cx| {
-                if e.keystroke.key == "space" && !e.keystroke.modifiers.modified() && this.pane().board.focus().is_focused(window) && this.board_tick(cx) {
+                if e.keystroke.key == "space"
+                    && !e.keystroke.modifiers.modified()
+                    && this.pane().board.focus().is_focused(window)
+                    && this.board_tick(cx)
+                {
                     cx.stop_propagation();
                 }
             }))
@@ -369,7 +418,13 @@ impl Shell {
                 // ponytail: it scrolls as the pointer moves; held still at the edge, it waits for the
                 // next move. A timer would keep it going.
                 let (x, edge) = (e.event.position.x, px(48.));
-                let step = if x < e.bounds.left() + edge { (e.bounds.left() + edge - x).min(edge) } else if x > e.bounds.right() - edge { -(x - e.bounds.right() + edge).min(edge) } else { px(0.) };
+                let step = if x < e.bounds.left() + edge {
+                    (e.bounds.left() + edge - x).min(edge)
+                } else if x > e.bounds.right() - edge {
+                    -(x - e.bounds.right() + edge).min(edge)
+                } else {
+                    px(0.)
+                };
                 if step != px(0.) && e.bounds.contains(&e.event.position) {
                     let scroll = &this.panes[pane].board.scroll();
                     let max = scroll.max_offset().width;
@@ -387,10 +442,13 @@ impl Shell {
             .flex_col()
             .gap(px(16.))
             // A click elsewhere confirms what was being written; the keys' spot goes with the mouse.
-            .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, _, window, cx| {
-                this.pane_mut().board.set_at(None);
-                this.board_commit(false, window, cx)
-            }))
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    this.pane_mut().board.set_at(None);
+                    this.board_commit(false, window, cx)
+                }),
+            )
             // The dropped card, wherever on the board, goes to the slot opened for it.
             .on_drop(cx.listener(move |this, dragged: &Dragged, _, cx| {
                 if dragged.pane == pane && pane < this.panes.len() {
@@ -403,12 +461,29 @@ impl Shell {
                 cx.notify();
             }))
             .child(header)
-            .child(div().id("board-columns").flex_1().min_h_0().flex().gap_3().overflow_x_scroll().track_scroll(self.pane().board.scroll()).children(shown).child(more))
+            .child(
+                div()
+                    .id("board-columns")
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .gap_3()
+                    .overflow_x_scroll()
+                    .track_scroll(self.pane().board.scroll())
+                    .children(shown)
+                    .child(more),
+            )
     }
 }
 /// While a card is held, the pointer over this zone says where it would land: before the
 /// card of rank `i` in column `c`, or after it if it is in its lower half (`halves`).
-pub(super) fn aim(pane: usize, c: usize, i: usize, halves: bool, cx: &mut Context<Shell>) -> impl Fn(&DragMoveEvent<Dragged>, &mut Window, &mut App) + 'static {
+pub(super) fn aim(
+    pane: usize,
+    c: usize,
+    i: usize,
+    halves: bool,
+    cx: &mut Context<Shell>,
+) -> impl Fn(&DragMoveEvent<Dragged>, &mut Window, &mut App) + 'static {
     cx.listener(move |this, e: &DragMoveEvent<Dragged>, window, cx| {
         let at = e.event.position;
         if !e.bounds.contains(&at) || e.drag(cx).pane != pane || pane >= this.panes.len() {

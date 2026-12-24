@@ -33,7 +33,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(text(cx), "un chat\nX chien\nun rat");
     j.load(cx, "ab\ncd", 0);
     let middle = cx.update(|window, _| window.viewport_size());
-    cx.simulate_mouse_down(point(middle.width / 2., middle.height / 2.), MouseButton::Left, gpui::Modifiers { alt: true, ..Default::default() });
+    cx.simulate_mouse_down(
+        point(middle.width / 2., middle.height / 2.),
+        MouseButton::Left,
+        gpui::Modifiers { alt: true, ..Default::default() },
+    );
     cx.simulate_mouse_up(point(middle.width / 2., middle.height / 2.), MouseButton::Left, gpui::Modifiers::none());
     cx.simulate_input("X");
     assert_eq!((text(cx).matches('X').count(), cursors(cx)), (2, 2));
@@ -83,7 +87,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("down enter");
     cx.simulate_input("revoir");
     cx.simulate_keystrokes("enter");
-    assert!(shell.read_with(cx, |s, cx| s.palette.is_none() && !s.comments_shut && s.pane().editor.read(cx).position() == 5));
+    assert!(
+        shell
+            .read_with(cx, |s, cx| s.palette.is_none() && !s.comments_shut && s.pane().editor.read(cx).position() == 5)
+    );
     cx.simulate_keystrokes("secondary-shift-m");
     assert_eq!(text(cx), "- un mot ici\n{==fin==}{>>ok<<}");
     cx.simulate_keystrokes("secondary-z");
@@ -92,19 +99,30 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // left (its right edge does not move), stays in the window and away from the copy button,
     // and its height does not change.
     let kept = text(cx);
-    let many = |n: usize| format!("# T\n\n{}\n", (0..n).map(|i| format!("mot{{=={i}==}}{{>>c{i}<<}}")).collect::<Vec<_>>().join(" "));
+    let many = |n: usize| {
+        format!("# T\n\n{}\n", (0..n).map(|i| format!("mot{{=={i}==}}{{>>c{i}<<}}")).collect::<Vec<_>>().join(" "))
+    };
     let mut seen = Vec::new();
     for n in [1, 9, 10, 12, 120] {
         j.load(cx, &many(n), 0);
         let (badge, toggle) = (cx.debug_bounds("comments-badge").unwrap(), cx.debug_bounds("comments-toggle").unwrap());
         let window = cx.update(|window, _| window.viewport_size());
         assert!(badge.right() <= window.width - px(47.), "{n}: the badge touches the copy button {badge:?}");
-        assert!(badge.left() >= toggle.left() - px(12.) && badge.top() >= toggle.top() - px(4.) && badge.size.height == px(15.), "{n}: {badge:?} {toggle:?}");
+        assert!(
+            badge.left() >= toggle.left() - px(12.)
+                && badge.top() >= toggle.top() - px(4.)
+                && badge.size.height == px(15.),
+            "{n}: {badge:?} {toggle:?}"
+        );
         seen.push(badge);
     }
     // One digit: round; "9+": wider, at the same right edge, likewise for 10, 12 and 120.
     assert!(seen[0].size.width == seen[1].size.width && seen[2].size.width > seen[1].size.width, "{seen:?}");
-    assert!(seen.iter().all(|b| b.right() == seen[0].right()) && seen[2..].iter().all(|b| b.size.width == seen[2].size.width), "{seen:?}");
+    assert!(
+        seen.iter().all(|b| b.right() == seen[0].right())
+            && seen[2..].iter().all(|b| b.size.width == seen[2].size.width),
+        "{seen:?}"
+    );
     j.load(cx, &kept, 0);
     // Narrow window or panel too wide: nothing slips under its neighbor or out of the
     // window. The note keeps 200 px, the panel then the comments column give way to it.
@@ -120,13 +138,24 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.run_until_parked();
     };
     let within = |cx: &mut gpui::VisualTestContext, part: &'static str, zone: &'static str| {
-        let (part_at, zone_at) = (cx.debug_bounds(part).unwrap_or_else(|| panic!("{part} absent")), cx.debug_bounds(zone).unwrap());
-        assert!(part_at.left() >= zone_at.left() && part_at.right() <= zone_at.right(), "{part} overflows {zone}: {part_at:?} outside {zone_at:?}");
+        let (part_at, zone_at) =
+            (cx.debug_bounds(part).unwrap_or_else(|| panic!("{part} absent")), cx.debug_bounds(zone).unwrap());
+        assert!(
+            part_at.left() >= zone_at.left() && part_at.right() <= zone_at.right(),
+            "{part} overflows {zone}: {part_at:?} outside {zone_at:?}"
+        );
     };
     // A 600 px panel in an 860 window: it gives back room to the note and the comments.
     lay(cx, 860., Mode::Tree, Panel::Split, 600.);
-    let (panel, pane, said) = (cx.debug_bounds("nav-panel").unwrap(), cx.debug_bounds("pane-0").unwrap(), cx.debug_bounds("comments").unwrap());
-    assert!(pane.size.width >= px(199.) && said.size.width == px(270.) && said.right() <= px(860.), "{pane:?} {said:?}");
+    let (panel, pane, said) = (
+        cx.debug_bounds("nav-panel").unwrap(),
+        cx.debug_bounds("pane-0").unwrap(),
+        cx.debug_bounds("comments").unwrap(),
+    );
+    assert!(
+        pane.size.width >= px(199.) && said.size.width == px(270.) && said.right() <= px(860.),
+        "{pane:?} {said:?}"
+    );
     assert!(panel.right() <= pane.left() && pane.right() <= said.left(), "{panel:?} {pane:?} {said:?}");
     // 420 px with the panel: no more room for the comments, the note keeps its own.
     lay(cx, 420., Mode::Tree, Panel::Split, 600.);
@@ -135,14 +164,26 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // Panel collapsed: the column comes back, narrower; search and the counter fit in the note.
     lay(cx, 420., Mode::Tree, Panel::Rail, 600.);
     let (pane, said) = (cx.debug_bounds("pane-0").unwrap(), cx.debug_bounds("comments").unwrap());
-    assert!(pane.size.width >= px(199.) && said.size.width == px(172.) && said.right() <= px(420. - 8.), "{pane:?} {said:?}");
+    assert!(
+        pane.size.width >= px(199.) && said.size.width == px(172.) && said.right() <= px(420. - 8.),
+        "{pane:?} {said:?}"
+    );
     // The column lies on the ground: 8 px after the note's sheet, its cards 8 px apart and inside it, at every width.
     for width in [420., 860., 1600.] {
         lay(cx, width, Mode::Tree, Panel::Rail, 260.);
         let (pane, said) = (cx.debug_bounds("pane-0").unwrap(), cx.debug_bounds("comments").unwrap());
-        let cards: Vec<_> = ["comment-0", "comment-1"].map(|id| cx.debug_bounds(id).unwrap_or_else(|| panic!("{width}: {id} absent"))).into();
-        assert!(said.left() == pane.right() && cards[0].left() - pane.right() == px(8.), "{width}: {pane:?} {said:?} {cards:?}");
-        assert!(cards[1].top() - cards[0].bottom() == px(8.) && cards.iter().all(|c| c.right() <= said.right() && c.size.height > px(30.)), "{width}: {said:?} {cards:?}");
+        let cards: Vec<_> = ["comment-0", "comment-1"]
+            .map(|id| cx.debug_bounds(id).unwrap_or_else(|| panic!("{width}: {id} absent")))
+            .into();
+        assert!(
+            said.left() == pane.right() && cards[0].left() - pane.right() == px(8.),
+            "{width}: {pane:?} {said:?} {cards:?}"
+        );
+        assert!(
+            cards[1].top() - cards[0].bottom() == px(8.)
+                && cards.iter().all(|c| c.right() <= said.right() && c.size.height > px(30.)),
+            "{width}: {said:?} {cards:?}"
+        );
     }
     lay(cx, 420., Mode::Tree, Panel::Rail, 600.);
     cx.simulate_keystrokes("secondary-f");

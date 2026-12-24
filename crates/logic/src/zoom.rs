@@ -45,7 +45,10 @@ mod tests {
             // The content point under (200, 100) before and after.
             let before = ((200. - pan.0) / zoom, (100. - pan.1) / zoom);
             let after = ((200. - p.0) / z, (100. - p.1) / z);
-            assert!((before.0 - after.0).abs() < 1e-3 && (before.1 - after.1).abs() < 1e-3, "{target}: {before:?} {after:?}");
+            assert!(
+                (before.0 - after.0).abs() < 1e-3 && (before.1 - after.1).abs() < 1e-3,
+                "{target}: {before:?} {after:?}"
+            );
         }
     }
 

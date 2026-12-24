@@ -1,9 +1,9 @@
 //! Shortcuts: the binding table, what the user changed in it, conflicts, the
 //! `keys` file, and what the help panel shows and searches (pure functions).
 
-use logic::lang::tr;
-use logic::lang::fold;
 use gpui::{Action, App, Keystroke};
+use logic::lang::fold;
+use logic::lang::tr;
 use std::collections::BTreeMap;
 
 /// Shortcut key, as displayed: Cmd on macOS, Ctrl elsewhere.
@@ -53,7 +53,9 @@ pub fn bind(keys: &str, action: &dyn Action, context: Option<&'static str>) -> B
 pub fn of(cx: &App, action: &dyn Action) -> String {
     let keymap = cx.key_bindings();
     let keymap = keymap.borrow();
-    let first = keymap.bindings_for_action(action).find_map(|binding| binding.keystrokes().first().map(|stroke| spell(stroke.inner())));
+    let first = keymap
+        .bindings_for_action(action)
+        .find_map(|binding| binding.keystrokes().first().map(|stroke| spell(stroke.inner())));
     first.map(|keys| show(&keys)).unwrap_or_default()
 }
 
@@ -85,8 +87,24 @@ impl Row {
 /// Help panel sections: (title, lines).
 pub type Sections = Vec<(&'static str, Vec<Row>)>;
 
-const NAMED: [&str; 16] =
-    ["enter", "tab", "escape", "space", "backspace", "delete", "insert", "home", "end", "pageup", "pagedown", "left", "right", "up", "down", "menu"];
+const NAMED: [&str; 16] = [
+    "enter",
+    "tab",
+    "escape",
+    "space",
+    "backspace",
+    "delete",
+    "insert",
+    "home",
+    "end",
+    "pageup",
+    "pagedown",
+    "left",
+    "right",
+    "up",
+    "down",
+    "menu",
+];
 
 fn parse(keys: &str) -> Option<Keystroke> {
     let stroke = Keystroke::parse(keys).ok()?;
@@ -102,7 +120,13 @@ pub fn spell(stroke: &Keystroke) -> String {
     let mac = cfg!(target_os = "macos");
     let (secondary, other) = if mac { (m.platform, m.control) } else { (m.control, m.platform) };
     let mut parts = Vec::new();
-    for (held, name) in [(secondary, "secondary"), (other, if mac { "ctrl" } else { "cmd" }), (m.alt, "alt"), (m.shift, "shift"), (m.function, "fn")] {
+    for (held, name) in [
+        (secondary, "secondary"),
+        (other, if mac { "ctrl" } else { "cmd" }),
+        (m.alt, "alt"),
+        (m.shift, "shift"),
+        (m.function, "fn"),
+    ] {
         if held {
             parts.push(name);
         }
@@ -123,7 +147,13 @@ pub fn show(keys: &str) -> String {
     let mac = cfg!(target_os = "macos");
     let (secondary, other) = if mac { (m.platform, m.control) } else { (m.control, m.platform) };
     let mut parts: Vec<String> = Vec::new();
-    for (held, name) in [(secondary, MOD), (other, if mac { "Ctrl" } else { "Super" }), (m.alt, "Alt"), (m.shift, tr("Shift", "Maj")), (m.function, "Fn")] {
+    for (held, name) in [
+        (secondary, MOD),
+        (other, if mac { "Ctrl" } else { "Super" }),
+        (m.alt, "Alt"),
+        (m.shift, tr("Shift", "Maj")),
+        (m.function, "Fn"),
+    ] {
         if held {
             parts.push(name.to_string());
         }
@@ -155,7 +185,9 @@ pub fn show(keys: &str) -> String {
 /// arrows and a diagram's), except an input field with the view that carries it.
 pub fn meets(a: Option<&str>, b: Option<&str>) -> bool {
     let everywhere = |c: Option<&str>| matches!(c, None | Some(context::SHELL));
-    let field = |a: Option<&str>, b: Option<&str>| a == Some(context::LINE) && b.is_some_and(|b| context::LINE_HOSTS.contains(&b));
+    let field = |a: Option<&str>, b: Option<&str>| {
+        a == Some(context::LINE) && b.is_some_and(|b| context::LINE_HOSTS.contains(&b))
+    };
     everywhere(a) || everywhere(b) || a == b || field(a, b) || field(b, a)
 }
 
@@ -189,7 +221,8 @@ pub fn effective(defaults: &[Bind], changes: &Changes, open: &dyn Fn(&str) -> bo
                 }
             }
             None => {
-                let lost = open(bind.action) && taken.iter().any(|(keys, context)| *keys == bind.keys && meets(*context, bind.context));
+                let lost = open(bind.action)
+                    && taken.iter().any(|(keys, context)| *keys == bind.keys && meets(*context, bind.context));
                 if !lost {
                     out.push(bind.clone());
                 }
@@ -227,7 +260,11 @@ pub fn clashes(bound: &[Bind], defaults: &[Bind], action: &str, keys: &str) -> V
     let at = contexts(defaults, action);
     let mut found = Vec::new();
     for bind in bound {
-        if bind.keys == keys && bind.action != action && at.iter().any(|context| meets(*context, bind.context)) && !found.contains(&bind.action) {
+        if bind.keys == keys
+            && bind.action != action
+            && at.iter().any(|context| meets(*context, bind.context))
+            && !found.contains(&bind.action)
+        {
             found.push(bind.action);
         }
     }
@@ -311,8 +348,14 @@ mod tests {
 
     fn sample() -> Sections {
         vec![
-            ("Notes", vec![Row::text("Ctrl+P", "Chercher, créer"), Row::text("Ctrl+Shift+F", "Chercher dans le texte")]),
-            ("Navigation", vec![Row::text("Ctrl+G", "Graphe des notes"), Row::text("Ctrl+clic", "Sélection à étendre")]),
+            (
+                "Notes",
+                vec![Row::text("Ctrl+P", "Chercher, créer"), Row::text("Ctrl+Shift+F", "Chercher dans le texte")],
+            ),
+            (
+                "Navigation",
+                vec![Row::text("Ctrl+G", "Graphe des notes"), Row::text("Ctrl+clic", "Sélection à étendre")],
+            ),
         ]
     }
 
@@ -330,9 +373,15 @@ mod tests {
         // The keys, ignoring case.
         assert_eq!(filter(all.clone(), "ctrl+p"), vec![("Notes", vec![Row::text("Ctrl+P", "Chercher, créer")])]);
         // The text, without accents; a section with no line disappears.
-        assert_eq!(filter(all.clone(), "selection"), vec![("Navigation", vec![Row::text("Ctrl+clic", "Sélection à étendre")])]);
+        assert_eq!(
+            filter(all.clone(), "selection"),
+            vec![("Navigation", vec![Row::text("Ctrl+clic", "Sélection à étendre")])]
+        );
         // Each word must be there, keys and text together.
-        assert_eq!(filter(all.clone(), "ctrl graphe"), vec![("Navigation", vec![Row::text("Ctrl+G", "Graphe des notes")])]);
+        assert_eq!(
+            filter(all.clone(), "ctrl graphe"),
+            vec![("Navigation", vec![Row::text("Ctrl+G", "Graphe des notes")])]
+        );
         assert!(filter(all, "zzz").is_empty());
     }
 
@@ -389,7 +438,11 @@ mod tests {
 
     #[test]
     fn composite_contexts_are_a_host_and_the_line() {
-        for (host, edited) in [(context::PALETTE, context::PALETTE_LINE), (context::CANVAS, context::CANVAS_LINE), (context::SHEET, context::SHEET_LINE)] {
+        for (host, edited) in [
+            (context::PALETTE, context::PALETTE_LINE),
+            (context::CANVAS, context::CANVAS_LINE),
+            (context::SHEET, context::SHEET_LINE),
+        ] {
             assert_eq!(edited, format!("{host} {}", context::LINE));
             assert!(context::LINE_HOSTS.contains(&host));
         }
@@ -418,8 +471,14 @@ mod tests {
         changes.insert("nav::Graph".into(), String::new());
         let now = effective(&base, &changes, &open);
         // Both contexts follow, at the place the binding held (the order decides who wins).
-        assert_eq!(of(&now, "editor::Find"), [("secondary-shift-g", Some("Editor")), ("secondary-shift-g", Some("Find"))]);
-        assert_eq!(now.iter().position(|b| b.action == "editor::Find"), base.iter().position(|b| b.action == "editor::Find").map(|i| i - 2));
+        assert_eq!(
+            of(&now, "editor::Find"),
+            [("secondary-shift-g", Some("Editor")), ("secondary-shift-g", Some("Find"))]
+        );
+        assert_eq!(
+            now.iter().position(|b| b.action == "editor::Find"),
+            base.iter().position(|b| b.action == "editor::Find").map(|i| i - 2)
+        );
         // Two default keys: only one after the choice.
         assert_eq!(of(&now, "app::Help"), [("f9", None)]);
         // No shortcut.
@@ -497,7 +556,18 @@ mod tests {
         let text = "# à la main\n\napp::Help=f9\nno::Such=f8\neditor::Type=f7\napp::Palette=ctrl-foo\nnav::Graph=a\nsans égal\neditor::Find=enter\nsheet::Undo=f9\n";
         let (kept, faults) = read(text, &base, &open);
         assert_eq!(kept, Changes::from([("app::Help".to_string(), "f9".to_string())]));
-        assert_eq!(faults, ["no::Such=f8", "editor::Type=f7", "app::Palette=ctrl-foo", "nav::Graph=a", "sans égal", "editor::Find=enter", "sheet::Undo=f9"]);
+        assert_eq!(
+            faults,
+            [
+                "no::Such=f8",
+                "editor::Type=f7",
+                "app::Palette=ctrl-foo",
+                "nav::Graph=a",
+                "sans égal",
+                "editor::Find=enter",
+                "sheet::Undo=f9"
+            ]
+        );
     }
 
     #[test]

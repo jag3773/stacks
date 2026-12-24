@@ -4,8 +4,8 @@
 //! top of the rail). Taking one off the list never touches its folder; one whose folder is gone stays listed,
 //! faded, to be found again.
 
-use logic::vaults::{self, COLORS, Known, Session};
 use crate::ui::theme::highlight_tint;
+use logic::vaults::{self, COLORS, Known, Session};
 
 use super::*;
 
@@ -56,7 +56,14 @@ impl Shell {
         }
         // A sync works in the folder it started in; it ends before another vault takes the window.
         if self.syncing {
-            return self.say(Tone::Info, tr("The vault is syncing: switch once it is done", "Le coffre se synchronise : changez une fois terminé"), cx);
+            return self.say(
+                Tone::Info,
+                tr(
+                    "The vault is syncing: switch once it is done",
+                    "Le coffre se synchronise : changez une fois terminé",
+                ),
+                cx,
+            );
         }
         // Unsaved work stops the switch, as it stops closing the window.
         if !self.may_close_window(window, cx) {
@@ -115,7 +122,8 @@ impl Shell {
 
     /// The switcher, row `at` selected, or the open vault's.
     fn show_vaults(&mut self, at: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
-        let current = at.unwrap_or_else(|| self.vaults.iter().position(|k| Some(&k.path) == self.vault.as_ref()).unwrap_or(0));
+        let current =
+            at.unwrap_or_else(|| self.vaults.iter().position(|k| Some(&k.path) == self.vault.as_ref()).unwrap_or(0));
         let entries = self.vault_entries();
         let theme = self.theme;
         let label = tr("Switch to the vault…", "Passer au coffre…");
@@ -155,10 +163,15 @@ impl Shell {
             .map(|k| {
                 let here = Some(&k.path) == self.vault.as_ref();
                 let gone = !here && !k.path.is_dir();
-                let notes = k.notes.map(|n| format!("{} {}", logic::lang::number(n), if n == 1 { "note" } else { "notes" }));
+                let notes =
+                    k.notes.map(|n| format!("{} {}", logic::lang::number(n), if n == 1 { "note" } else { "notes" }));
                 let said = match (here, gone) {
                     (_, true) => tr("not found: Enter to find it", "introuvable : Entrée").to_string(),
-                    (true, _) => [Some(tr("open", "ouvert").to_string()), notes].into_iter().flatten().collect::<Vec<_>>().join(" · "),
+                    (true, _) => [Some(tr("open", "ouvert").to_string()), notes]
+                        .into_iter()
+                        .flatten()
+                        .collect::<Vec<_>>()
+                        .join(" · "),
                     _ => notes.unwrap_or_default(),
                 };
                 let days = (k.used > 0).then(|| now.saturating_sub(k.used) / 86_400);
@@ -166,7 +179,11 @@ impl Shell {
                 Entry { name, path: k.path.clone(), days, said, faded: gone, ..Entry::default() }
             })
             .collect();
-        entries.push(Entry { name: tr("Open another folder…", "Ouvrir un autre dossier…").to_string(), said: tr("a vault not in the list", "un coffre absent de la liste").to_string(), ..Entry::default() });
+        entries.push(Entry {
+            name: tr("Open another folder…", "Ouvrir un autre dossier…").to_string(),
+            said: tr("a vault not in the list", "un coffre absent de la liste").to_string(),
+            ..Entry::default()
+        });
         entries
     }
 
@@ -174,13 +191,26 @@ impl Shell {
     fn forget_vault(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(known) = self.vaults.get(at).cloned() else { return };
         if Some(&known.path) == self.vault.as_ref() {
-            return self.say(Tone::Info, tr("The open vault stays in the list", "Le coffre ouvert reste dans la liste"), cx);
+            return self.say(
+                Tone::Info,
+                tr("The open vault stays in the list", "Le coffre ouvert reste dans la liste"),
+                cx,
+            );
         }
         self.vaults.remove(at);
         self.save_vaults();
         config::forget(config::File::Session(known.id));
         self.histories.remove(&known.path);
-        self.say(Tone::Done, format!("{} « {} » ({})", tr("Taken off the list:", "Retiré de la liste :"), known.label(), tr("its folder is untouched", "son dossier est intact")), cx);
+        self.say(
+            Tone::Done,
+            format!(
+                "{} « {} » ({})",
+                tr("Taken off the list:", "Retiré de la liste :"),
+                known.label(),
+                tr("its folder is untouched", "son dossier est intact")
+            ),
+            cx,
+        );
         self.reopen_vaults(at.min(self.vaults.len().saturating_sub(1)), window, cx);
     }
 
@@ -264,10 +294,13 @@ impl Shell {
         let Some(known) = self.known_vault() else { return };
         let before = known.color;
         let none = tr("No colour", "Aucune couleur");
-        let options: Vec<String> = std::iter::once(none.to_string()).chain(color_names().iter().map(|n| n.to_string())).collect();
+        let options: Vec<String> =
+            std::iter::once(none.to_string()).chain(color_names().iter().map(|n| n.to_string())).collect();
         let current = before.map_or(none.to_string(), |c| color_names()[c].to_string());
         let theme = self.theme;
-        let palette = cx.new(|cx| Palette::choose(tr("Colour of this vault", "Couleur de ce coffre"), options, &current, theme, cx));
+        let palette = cx.new(|cx| {
+            Palette::choose(tr("Colour of this vault", "Couleur de ce coffre"), options, &current, theme, cx)
+        });
         cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
             let picked = palette.read(cx).chosen().map(|i| i.checked_sub(1));
             let color = match event {
@@ -296,7 +329,13 @@ impl Shell {
     /// click. Its room is kept, empty, for a vault without a colour: the rail's buttons never move on a switch.
     pub(super) fn vault_band(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
-        let slot = div().id("vault-band-slot").debug_selector(|| "vault-band-slot".into()).flex_none().w(t.px(22.)).h(t.px(4.)).mb_1();
+        let slot = div()
+            .id("vault-band-slot")
+            .debug_selector(|| "vault-band-slot".into())
+            .flex_none()
+            .w(t.px(22.))
+            .h(t.px(4.))
+            .mb_1();
         let Some((known, color)) = self.known_vault().and_then(|k| Some((k, k.color?))) else {
             return slot;
         };

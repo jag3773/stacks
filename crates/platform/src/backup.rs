@@ -71,10 +71,22 @@ fn tar_entry(out: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
 
 /// A ustar header; preceded by a pax one (UTF-8 by definition) when the name, the link
 /// or the size does not fit in its field.
-fn tar_header(out: &mut impl Write, name: &str, kind: u8, mode: u32, size: u64, mtime: u64, link: &str) -> io::Result<()> {
+fn tar_header(
+    out: &mut impl Write,
+    name: &str,
+    kind: u8,
+    mode: u32,
+    size: u64,
+    mtime: u64,
+    link: &str,
+) -> io::Result<()> {
     let fits = |s: &str, n: usize| s.is_ascii() && s.len() <= n;
     let mut pax = String::new();
-    for (key, value, needed) in [("path", name, !fits(name, 100)), ("linkpath", link, !fits(link, 100)), ("size", &size.to_string(), size >= 1 << 33)] {
+    for (key, value, needed) in [
+        ("path", name, !fits(name, 100)),
+        ("linkpath", link, !fits(link, 100)),
+        ("size", &size.to_string(), size >= 1 << 33),
+    ] {
         if needed {
             // Each record starts with its own length, digits included.
             let body = format!(" {key}={value}\n");
@@ -114,8 +126,8 @@ fn tar_header(out: &mut impl Write, name: &str, kind: u8, mode: u32, size: u64, 
 
 #[cfg(test)]
 mod tests {
-    use crate::scratch::TempDir;
     use super::*;
+    use crate::scratch::TempDir;
 
     #[test]
     fn backs_up_the_vault() {
@@ -133,7 +145,12 @@ mod tests {
         let mut listed = Vec::new();
         io::Read::read_to_end(&mut flate2::read::GzDecoder::new(fs::File::open(&first).unwrap()), &mut listed).unwrap();
         let listed = String::from_utf8_lossy(&listed);
-        assert!(listed.contains("Mon coffre/A.md") && listed.contains("Mon coffre/.trash/Vieux.md") && listed.contains("jeté"), "{listed}");
+        assert!(
+            listed.contains("Mon coffre/A.md")
+                && listed.contains("Mon coffre/.trash/Vieux.md")
+                && listed.contains("jeté"),
+            "{listed}"
+        );
         // A name outside the ANSI code page goes in a pax header: Windows' `tar` crashed on it.
         assert!(listed.contains("path=Mon coffre/abz文cd.md\n"), "{listed}");
         // Inside the vault, the archive would contain itself: refused, nothing is written.

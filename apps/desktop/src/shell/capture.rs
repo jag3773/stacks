@@ -1,7 +1,7 @@
 //! Quick capture: a one-line window (`stacks --capture`) and its system shortcut.
 
-use platform::{config, shortcut};
 use super::*;
+use platform::{config, shortcut};
 
 /// The capture window (`stacks --capture`, to bind to a desktop shortcut): one input
 /// line, nothing else. Enter appends it to the daily note and closes; Escape closes. The vault
@@ -24,18 +24,26 @@ impl Capture {
     }
 
     /// The input field: the palette's, announcing `label` and starting from `text`.
-    pub(super) fn ask(label: String, text: &str, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> Entity<Palette> {
+    pub(super) fn ask(
+        label: String,
+        text: &str,
+        theme: Theme,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<Palette> {
         let field = cx.new(|cx| Palette::prompt(label, text, theme, cx).at_top());
         cx.subscribe_in(&field, window, |this, _, event, window, cx| match event {
-            PaletteEvent::Submit(text) if !text.is_empty() => match vault::capture(&this.root, &date_name(today()), text) {
-                Ok(_) => window.remove_window(),
-                // Nothing is lost: the line stays, with the reason.
-                Err(e) => {
-                    let label = format!("{} : {}", tr("Not saved", "Non enregistré"), logic::lang::io_reason(&e));
-                    this.field = Self::ask(label, text, this.theme, window, cx);
-                    cx.notify();
+            PaletteEvent::Submit(text) if !text.is_empty() => {
+                match vault::capture(&this.root, &date_name(today()), text) {
+                    Ok(_) => window.remove_window(),
+                    // Nothing is lost: the line stays, with the reason.
+                    Err(e) => {
+                        let label = format!("{} : {}", tr("Not saved", "Non enregistré"), logic::lang::io_reason(&e));
+                        this.field = Self::ask(label, text, this.theme, window, cx);
+                        cx.notify();
+                    }
                 }
-            },
+            }
             PaletteEvent::Submit(_) | PaletteEvent::Dismiss => window.remove_window(),
             _ => {}
         })
@@ -62,14 +70,24 @@ impl Shell {
             let made = cx.background_executor().spawn(async move { shortcut::capture_shortcut(&exe) }).await;
             this.update(cx, |this, cx| {
                 let told = match made {
-                    shortcut::Shortcut::Bound(keys) => format!("{} : {keys}", tr("Quick capture, from anywhere", "Capture rapide, depuis n'importe où")),
+                    shortcut::Shortcut::Bound(keys) => format!(
+                        "{} : {keys}",
+                        tr("Quick capture, from anywhere", "Capture rapide, depuis n'importe où")
+                    ),
                     shortcut::Shortcut::Unbound(keys) => format!(
                         "{keys} {}",
-                        tr("is taken: choose the keys of “Stacks: capture” in Settings › Keyboard", "est pris : choisir les touches de « Stacks : capture » dans Réglages › Clavier")
+                        tr(
+                            "is taken: choose the keys of “Stacks: capture” in Settings › Keyboard",
+                            "est pris : choisir les touches de « Stacks : capture » dans Réglages › Clavier"
+                        )
                     ),
                     shortcut::Shortcut::Manual(command) => {
                         cx.write_to_clipboard(ClipboardItem::new_string(command));
-                        tr("Capture command copied: paste it into a new shortcut of your system settings", "Commande de capture copiée : la coller dans un nouveau raccourci des réglages du système").to_string()
+                        tr(
+                            "Capture command copied: paste it into a new shortcut of your system settings",
+                            "Commande de capture copiée : la coller dans un nouveau raccourci des réglages du système",
+                        )
+                        .to_string()
                     }
                 };
                 this.say(Tone::Done, told, cx);

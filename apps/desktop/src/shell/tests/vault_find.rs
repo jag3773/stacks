@@ -90,7 +90,11 @@ fn the_vault_search(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\nun zèbre\ndeux zèbres\n");
     assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nle Zèbre\n");
     // Replace in one note only, from its header: Beta is the second note.
-    assert_eq!(state(&shell, cx).map(|s| (s.1, s.2, s.3)), Some((2, 2, 4)), "the dismissed match stays aside after the undo");
+    assert_eq!(
+        state(&shell, cx).map(|s| (s.1, s.2, s.3)),
+        Some((2, 2, 4)),
+        "the dismissed match stays aside after the undo"
+    );
     click(cx, "vault-note-replace-2");
     assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nle okapi\n");
     assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\nun zèbre\ndeux zèbres\n");
@@ -172,13 +176,20 @@ fn the_vault_search_holds_its_place(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-find-measures");
     let long = format!("{} mot {}", "début ".repeat(30), "x".repeat(200));
     for i in 0..12 {
-        fs::write(root.join(format!("Note {i} avec un nom assez long pour déborder.md")), format!("# N\n\n{long}\nmot\n")).unwrap();
+        fs::write(
+            root.join(format!("Note {i} avec un nom assez long pour déborder.md")),
+            format!("# N\n\n{long}\nmot\n"),
+        )
+        .unwrap();
     }
     shell.update(cx, |s, cx| s.rescan(&root, cx));
     cx.simulate_keystrokes("secondary-shift-f");
     cx.simulate_input("mot");
     cx.simulate_keystrokes("secondary-r");
-    let zooms = ["secondary-0", "secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-="];
+    let zooms = [
+        "secondary-0",
+        "secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-=",
+    ];
     for zoom in zooms {
         cx.simulate_keystrokes(zoom);
         for list_w in [260., 600.] {
@@ -192,7 +203,17 @@ fn the_vault_search_holds_its_place(cx: &mut TestAppContext) {
                 cx.run_until_parked();
                 let what = format!("zoom {zoom:.12}, panel {list_w}, {width} px");
                 let panel = cx.debug_bounds("nav-panel").unwrap();
-                let parts = ["vault-chevron", "vault-query", "vault-case", "vault-word", "vault-regex", "vault-with", "vault-replace-all", "vault-count"].map(|id| (id, cx.debug_bounds(id).unwrap()));
+                let parts = [
+                    "vault-chevron",
+                    "vault-query",
+                    "vault-case",
+                    "vault-word",
+                    "vault-regex",
+                    "vault-with",
+                    "vault-replace-all",
+                    "vault-count",
+                ]
+                .map(|id| (id, cx.debug_bounds(id).unwrap()));
                 for (i, (id, part)) in parts.iter().enumerate() {
                     assert!(inside(*part, panel), "{what}: {id} {part:?} in {panel:?}");
                     for (other, them) in &parts[i + 1..] {
@@ -213,7 +234,11 @@ fn the_vault_search_holds_its_place(cx: &mut TestAppContext) {
 fn the_vault_search_of_5000_notes(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-find-5000");
     for i in 0..5_000 {
-        fs::write(root.join(format!("Note {i}.md")), format!("# Note {i}\n\nUn texte de quelques mots, le numéro {i}.\nEt une autre ligne.\n")).unwrap();
+        fs::write(
+            root.join(format!("Note {i}.md")),
+            format!("# Note {i}\n\nUn texte de quelques mots, le numéro {i}.\nEt une autre ligne.\n"),
+        )
+        .unwrap();
     }
     shell.update(cx, |s, cx| s.rescan(&root, cx));
     cx.run_until_parked();

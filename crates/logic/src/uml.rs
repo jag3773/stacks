@@ -25,7 +25,12 @@ pub enum Visibility {
 }
 
 impl Visibility {
-    const ALL: [(Visibility, char); 4] = [(Visibility::Public, '+'), (Visibility::Private, '-'), (Visibility::Protected, '#'), (Visibility::Package, '~')];
+    const ALL: [(Visibility, char); 4] = [
+        (Visibility::Public, '+'),
+        (Visibility::Private, '-'),
+        (Visibility::Protected, '#'),
+        (Visibility::Package, '~'),
+    ];
 
     pub fn sign(self) -> char {
         Visibility::ALL.iter().find(|(v, _)| *v == self).map_or('+', |(_, c)| *c)
@@ -120,7 +125,10 @@ impl Member {
             rest = rest[end + 1..].trim_start();
         }
         if let Some(after) = rest.strip_prefix('=') {
-            let end = after.rfind('{').filter(|at| after.trim_end().ends_with('}') && !after[..*at].trim().is_empty()).unwrap_or(after.len());
+            let end = after
+                .rfind('{')
+                .filter(|at| after.trim_end().ends_with('}') && !after[..*at].trim().is_empty())
+                .unwrap_or(after.len());
             m.default = Some(after[..end].trim().to_string());
             rest = after[end..].trim_start();
         }
@@ -214,13 +222,17 @@ impl Member {
 /// The name of a stereotype line: `«interface»` or `<<interface>>`.
 pub fn stereotype(line: &str) -> Option<&str> {
     let line = line.trim();
-    let inner = line.strip_prefix('«').and_then(|l| l.strip_suffix('»')).or_else(|| line.strip_prefix("<<")?.strip_suffix(">>"))?;
+    let inner = line
+        .strip_prefix('«')
+        .and_then(|l| l.strip_suffix('»'))
+        .or_else(|| line.strip_prefix("<<")?.strip_suffix(">>"))?;
     Some(inner.trim()).filter(|name| !name.is_empty())
 }
 
 /// An *object* (an instance) is written `name : Type`, or `: Type` when it has no name (a class name has no single colon).
 fn is_object(name: &str) -> bool {
-    let mut colons = name.match_indices(':').filter(|(i, _)| !name[..*i].ends_with(':') && !name[i + 1..].starts_with(':'));
+    let mut colons =
+        name.match_indices(':').filter(|(i, _)| !name[..*i].ends_with(':') && !name[i + 1..].starts_with(':'));
     colons.next().is_some_and(|(i, _)| !name[i + 1..].trim().is_empty())
 }
 
@@ -302,15 +314,30 @@ mod tests {
     #[test]
     fn reads_attributes_and_operations() {
         let m = member("- /total: Map<String, List<T>>[0..*] = {1, 2} {readOnly, ordered}");
-        assert_eq!((m.visibility, m.derived, m.name.as_str(), m.params.as_ref()), (Some(Visibility::Private), true, "total", None));
-        assert_eq!((m.ty.as_deref(), m.multiplicity.as_deref(), m.default.as_deref()), (Some("Map<String, List<T>>"), Some("0..*"), Some("{1, 2}")));
+        assert_eq!(
+            (m.visibility, m.derived, m.name.as_str(), m.params.as_ref()),
+            (Some(Visibility::Private), true, "total", None)
+        );
+        assert_eq!(
+            (m.ty.as_deref(), m.multiplicity.as_deref(), m.default.as_deref()),
+            (Some("Map<String, List<T>>"), Some("0..*"), Some("{1, 2}"))
+        );
         assert_eq!(m.props, ["readOnly", "ordered"]);
         let m = member("# static abstract area(width: int = 2, h: List<T>): f32 {query}");
-        assert_eq!((m.visibility, m.is_static, m.is_abstract, m.is_operation()), (Some(Visibility::Protected), true, true, true));
-        assert_eq!((m.params.as_deref(), m.ty.as_deref(), m.props.as_slice()), (Some("width: int = 2, h: List<T>"), Some("f32"), &["query".to_string()][..]));
+        assert_eq!(
+            (m.visibility, m.is_static, m.is_abstract, m.is_operation()),
+            (Some(Visibility::Protected), true, true, true)
+        );
+        assert_eq!(
+            (m.params.as_deref(), m.ty.as_deref(), m.props.as_slice()),
+            (Some("width: int = 2, h: List<T>"), Some("f32"), &["query".to_string()][..])
+        );
         // The properties `static` and `abstract` are styles too; `[]` is an array, not a multiplicity.
         let m = member("~ items: int[] {static}");
-        assert_eq!((m.visibility, m.ty.as_deref(), m.multiplicity.as_deref(), m.is_static, m.props.is_empty()), (Some(Visibility::Package), Some("int[]"), None, true, true));
+        assert_eq!(
+            (m.visibility, m.ty.as_deref(), m.multiplicity.as_deref(), m.is_static, m.props.is_empty()),
+            (Some(Visibility::Package), Some("int[]"), None, true, true)
+        );
         // Nothing but a name is a member (an attribute with no type); the sign can be missing.
         assert_eq!((member("count").name.as_str(), member("count").visibility), ("count", None));
         assert_eq!(member("+ draw()").shown(), "+ draw()");
@@ -340,7 +367,19 @@ mod tests {
     #[test]
     fn round_trips_a_hundred_lines() {
         let mut dice = Dice(7);
-        let names = ["x", "solde", "Ünï", "日本語", "名前😀", "a|b", "a\\b", "snake_case", "veryLong".repeat(40).leak(), "é", "n1"];
+        let names = [
+            "x",
+            "solde",
+            "Ünï",
+            "日本語",
+            "名前😀",
+            "a|b",
+            "a\\b",
+            "snake_case",
+            "veryLong".repeat(40).leak(),
+            "é",
+            "n1",
+        ];
         let types = ["int", "List<T>", "Map<String, List<Ünï>>", "日本", "int[]", "(a, b)", "Σ", "T"];
         let mults = ["", "[0..*]", "[1]", "[*]", "[2..5]"];
         let defaults = ["", " = 0", " = \"a|b\"", " = {1, 2}", " = 日本", " = x == y"];
@@ -353,8 +392,13 @@ mod tests {
             let name = dice.pick(&names);
             let op = dice.pick(&["", "()", "(a: int)", "(a: int, b: List<T>)", "(日本: Σ = 2)"]);
             let ty = dice.pick(&types);
-            let tail = if dice.pick(&["a", "b"]) == "a" { format!(": {ty}{}", dice.pick(&mults)) } else { String::new() };
-            lines.push(format!("{vis}{keywords}{derived}{name}{op}{tail}{}{}", dice.pick(&defaults), dice.pick(&props)));
+            let tail =
+                if dice.pick(&["a", "b"]) == "a" { format!(": {ty}{}", dice.pick(&mults)) } else { String::new() };
+            lines.push(format!(
+                "{vis}{keywords}{derived}{name}{op}{tail}{}{}",
+                dice.pick(&defaults),
+                dice.pick(&props)
+            ));
         }
         assert_eq!(lines.len(), 100);
         for line in &lines {
@@ -370,9 +414,40 @@ mod tests {
     fn never_panics_whatever_the_line() {
         // Tens of thousands of strange lines: no panic, and a member always writes back to a member.
         let mut dice = Dice(99);
-        let bits = ["+", "-", "#", "~", " ", "static ", "abstract ", "/", "(", ")", "[", "]", "{", "}", ":", "=", ",", "x", "日本", "é", "😀", "<", ">", "|", "\\", "«", "»", "0..*", "a b"];
+        let bits = [
+            "+",
+            "-",
+            "#",
+            "~",
+            " ",
+            "static ",
+            "abstract ",
+            "/",
+            "(",
+            ")",
+            "[",
+            "]",
+            "{",
+            "}",
+            ":",
+            "=",
+            ",",
+            "x",
+            "日本",
+            "é",
+            "😀",
+            "<",
+            ">",
+            "|",
+            "\\",
+            "«",
+            "»",
+            "0..*",
+            "a b",
+        ];
         for _ in 0..30_000 {
-            let line: String = (0..dice.pick(&["1", "3", "6", "12"]).parse().unwrap()).map(|_| dice.pick(&bits)).collect();
+            let line: String =
+                (0..dice.pick(&["1", "3", "6", "12"]).parse().unwrap()).map(|_| dice.pick(&bits)).collect();
             if let Some(m) = Member::parse(&line) {
                 assert!(Member::parse(&m.written()).is_some(), "{line:?} -> {:?}", m.written());
             }
@@ -381,17 +456,37 @@ mod tests {
 
     #[test]
     fn reads_stereotypes_names_and_objects() {
-        assert_eq!((stereotype("«interface»"), stereotype("<<enumeration>>"), stereotype(" « a b » ")), (Some("interface"), Some("enumeration"), Some("a b")));
-        assert_eq!((stereotype("«»"), stereotype("<<>>"), stereotype("Name"), stereotype("«open")), (None, None, None, None));
-        assert!(is_object("order : Order") && is_object("a:B") && is_object(": B") && is_object(":pkg::Order") && is_object("pkg::order : Order"));
-        assert!(!is_object("Order") && !is_object("pkg::Order") && !is_object("a :") && !is_object(":") && !is_object(""));
+        assert_eq!(
+            (stereotype("«interface»"), stereotype("<<enumeration>>"), stereotype(" « a b » ")),
+            (Some("interface"), Some("enumeration"), Some("a b"))
+        );
+        assert_eq!(
+            (stereotype("«»"), stereotype("<<>>"), stereotype("Name"), stereotype("«open")),
+            (None, None, None, None)
+        );
+        assert!(
+            is_object("order : Order")
+                && is_object("a:B")
+                && is_object(": B")
+                && is_object(":pkg::Order")
+                && is_object("pkg::order : Order")
+        );
+        assert!(
+            !is_object("Order") && !is_object("pkg::Order") && !is_object("a :") && !is_object(":") && !is_object("")
+        );
     }
 
     fn describe(runs: &[Span]) -> String {
         runs.iter()
             .map(|s| {
                 let st = s.style;
-                format!("{}{}{}{}", s.text, if st.bold { "·b" } else { "" }, if st.italic { "·i" } else { "" }, if st.under { "·u" } else { "" })
+                format!(
+                    "{}{}{}{}",
+                    s.text,
+                    if st.bold { "·b" } else { "" },
+                    if st.italic { "·i" } else { "" },
+                    if st.under { "·u" } else { "" }
+                )
             })
             .collect::<Vec<_>>()
             .join("|")

@@ -54,7 +54,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // menu and the palette, to the wanted kind; the selection stays on its text, a gesture undoes in one go.
     j.load(cx, "un\ndeux\ntrois\n\nfin", 0);
     cx.simulate_keystrokes("shift-down shift-down shift-end");
-    for want in ["- un\n- deux\n- trois\n\nfin", "1. un\n2. deux\n3. trois\n\nfin", "- [ ] un\n- [ ] deux\n- [ ] trois\n\nfin", "un\ndeux\ntrois\n\nfin"] {
+    for want in [
+        "- un\n- deux\n- trois\n\nfin",
+        "1. un\n2. deux\n3. trois\n\nfin",
+        "- [ ] un\n- [ ] deux\n- [ ] trois\n\nfin",
+        "un\ndeux\ntrois\n\nfin",
+    ] {
         cx.simulate_keystrokes("secondary-shift-b");
         assert_eq!(text(cx), want);
     }

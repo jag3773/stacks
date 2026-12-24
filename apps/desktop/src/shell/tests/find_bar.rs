@@ -52,7 +52,11 @@ fn inside(a: Bounds<Pixels>, b: Bounds<Pixels>) -> bool {
     a.left() >= b.left() && a.right() <= b.right() && a.top() >= b.top() && a.bottom() <= b.bottom()
 }
 
-fn opened<'a>(cx: &'a mut TestAppContext, name: &str, text: &str) -> (TempDir, Entity<Shell>, &'a mut Cx, platform::config::Isolated) {
+fn opened<'a>(
+    cx: &'a mut TestAppContext,
+    name: &str,
+    text: &str,
+) -> (TempDir, Entity<Shell>, &'a mut Cx, platform::config::Isolated) {
     let (root, shell, cx, config) = start(cx, name);
     fs::write(root.join("Note.md"), text).unwrap();
     shell.update(cx, |s, cx| {
@@ -75,9 +79,18 @@ fn one_bar_two_modes(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("alt-c enter");
     let kept = finding(&shell, cx);
     assert_eq!(kept, Some(("été".into(), 2, 2)));
-    for (key, replace, field) in [("secondary-r", true, "with"), ("secondary-f", false, "query"), ("secondary-r", true, "with"), ("secondary-f", false, "query")] {
+    for (key, replace, field) in [
+        ("secondary-r", true, "with"),
+        ("secondary-f", false, "query"),
+        ("secondary-r", true, "with"),
+        ("secondary-f", false, "query"),
+    ] {
         cx.simulate_keystrokes(key);
-        assert_eq!((finding(&shell, cx), replacing(&shell, cx), keys_in(&shell, cx)), (kept.clone(), Some(replace), field), "{key}");
+        assert_eq!(
+            (finding(&shell, cx), replacing(&shell, cx), keys_in(&shell, cx)),
+            (kept.clone(), Some(replace), field),
+            "{key}"
+        );
     }
     // Twice quickly: still open, on the same search.
     cx.simulate_keystrokes("secondary-f secondary-f");
@@ -90,7 +103,10 @@ fn one_bar_two_modes(cx: &mut TestAppContext) {
     for (replace, field) in [(false, "query"), (true, "with")] {
         let at = cx.debug_bounds("find-chevron").unwrap().center();
         cx.simulate_click(at, gpui::Modifiers::none());
-        assert_eq!((replacing(&shell, cx), keys_in(&shell, cx), finding(&shell, cx)), (Some(replace), field, kept.clone()));
+        assert_eq!(
+            (replacing(&shell, cx), keys_in(&shell, cx), finding(&shell, cx)),
+            (Some(replace), field, kept.clone())
+        );
     }
     // Replace all: one undo step, redone whole.
     cx.simulate_keystrokes("secondary-enter");
@@ -122,13 +138,17 @@ fn the_search_takes_an_input_method(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-f");
     let query = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).find_fields().unwrap().0);
     // Japanese: « とうきょう » composed, then committed as « 東京 ».
-    cx.update(|window, cx| query.update(cx, |field, cx| field.replace_and_mark_text_in_range(None, "とうきょう", Some(5..5), window, cx)));
+    cx.update(|window, cx| {
+        query.update(cx, |field, cx| field.replace_and_mark_text_in_range(None, "とうきょう", Some(5..5), window, cx))
+    });
     assert_eq!(cx.update(|window, cx| query.update(cx, |field, cx| field.marked_text_range(window, cx))), Some(0..5));
     cx.update(|window, cx| query.update(cx, |field, cx| field.replace_text_in_range(None, "東京", window, cx)));
     assert_eq!(finding(&shell, cx), Some(("東京".into(), 1, 1)));
     // A dead key: « ^ » marked, then « ô » in its place.
     cx.simulate_keystrokes("secondary-a backspace");
-    cx.update(|window, cx| query.update(cx, |field, cx| field.replace_and_mark_text_in_range(None, "^", None, window, cx)));
+    cx.update(|window, cx| {
+        query.update(cx, |field, cx| field.replace_and_mark_text_in_range(None, "^", None, window, cx))
+    });
     cx.update(|window, cx| query.update(cx, |field, cx| field.replace_text_in_range(None, "ô", window, cx)));
     cx.simulate_input("t");
     assert_eq!(finding(&shell, cx), Some(("ôt".into(), 1, 1)));
@@ -148,8 +168,19 @@ fn the_bar_holds_its_place(cx: &mut TestAppContext) {
     let check = |cx: &mut Cx, what: &str| {
         let (bar, pane) = (cx.debug_bounds("find-bar").unwrap(), cx.debug_bounds("pane-0").unwrap());
         assert!(inside(bar, pane), "{what}: the bar {bar:?} in the pane {pane:?}");
-        let parts = ["find-chevron", "find-query", "find-count", "find-case", "find-word", "find-regex", "find-with", "replace-one", "replace-all", "replace-vault"]
-            .map(|id| (id, cx.debug_bounds(id).unwrap()));
+        let parts = [
+            "find-chevron",
+            "find-query",
+            "find-count",
+            "find-case",
+            "find-word",
+            "find-regex",
+            "find-with",
+            "replace-one",
+            "replace-all",
+            "replace-vault",
+        ]
+        .map(|id| (id, cx.debug_bounds(id).unwrap()));
         for (i, (id, part)) in parts.iter().enumerate() {
             assert!(inside(*part, bar), "{what}: {id} {part:?} in the bar {bar:?}");
             for (other, them) in &parts[i + 1..] {
@@ -157,7 +188,12 @@ fn the_bar_holds_its_place(cx: &mut TestAppContext) {
             }
         }
     };
-    let geometries = [(nav::Panel::Rail, 260., "secondary-0"), (nav::Panel::Split, 260., "secondary-0"), (nav::Panel::Split, 600., "secondary-0"), (nav::Panel::Rail, 260., &"secondary-= ".repeat(16))];
+    let geometries = [
+        (nav::Panel::Rail, 260., "secondary-0"),
+        (nav::Panel::Split, 260., "secondary-0"),
+        (nav::Panel::Split, 600., "secondary-0"),
+        (nav::Panel::Rail, 260., &"secondary-= ".repeat(16)),
+    ];
     for (i, (panel, list_w, zoom)) in geometries.into_iter().enumerate() {
         shell.update(cx, |s, cx| {
             s.nav.set_panel(panel);
@@ -299,6 +335,7 @@ fn the_bar_belongs_to_its_pane(cx: &mut TestAppContext) {
     cx.simulate_input("b");
     let found = |cx: &mut Cx, pane: usize| shell.read_with(cx, |s, cx| s.panes[pane].editor.read(cx).finding(cx));
     assert_eq!((found(cx, 0), found(cx, 1)), (None, Some(("b".into(), 1, 1))));
-    let (bar, left, right) = (cx.debug_bounds("find-bar").unwrap(), cx.debug_bounds("pane-0").unwrap(), cx.debug_bounds("pane-1").unwrap());
+    let (bar, left, right) =
+        (cx.debug_bounds("find-bar").unwrap(), cx.debug_bounds("pane-0").unwrap(), cx.debug_bounds("pane-1").unwrap());
     assert!(inside(bar, right) && apart(bar, left), "{bar:?} in {right:?}");
 }

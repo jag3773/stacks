@@ -49,9 +49,13 @@ impl Shell {
             return;
         };
         let dir = match &aim {
-            Aim::Note { pane, .. } => {
-                self.panes.get(*pane).and_then(|p| p.path.as_deref()).and_then(Path::parent).map(Path::to_path_buf).unwrap_or_else(|| root.clone())
-            }
+            Aim::Note { pane, .. } => self
+                .panes
+                .get(*pane)
+                .and_then(|p| p.path.as_deref())
+                .and_then(Path::parent)
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| root.clone()),
             Aim::Folder(dir) => dir.clone(),
             Aim::Root => root.clone(),
         };
@@ -73,7 +77,15 @@ impl Shell {
 
     /// What the copy filed: the new files in the tree, their links in the note, a word about what
     /// was left out.
-    pub(super) fn dropped(&mut self, done: Vec<vault::Imported>, problems: Vec<String>, root: &Path, dir: &Path, aim: Aim, cx: &mut Context<Self>) {
+    pub(super) fn dropped(
+        &mut self,
+        done: Vec<vault::Imported>,
+        problems: Vec<String>,
+        root: &Path,
+        dir: &Path,
+        aim: Aim,
+        cx: &mut Context<Self>,
+    ) {
         self.toasts.retain(|t| t.tone != Tone::Busy);
         if done.is_empty() {
             let why = problems.first().cloned().unwrap_or_default();
@@ -89,12 +101,18 @@ impl Shell {
             let lines: Vec<String> = done
                 .iter()
                 // A type the vault does not list (`.exe`…) is copied, but has no link that opens.
-                .filter(|item| item.dir || vault::is_file_shown(&item.to) || item.to.extension().is_some_and(|e| e.eq_ignore_ascii_case("md")))
+                .filter(|item| {
+                    item.dir
+                        || vault::is_file_shown(&item.to)
+                        || item.to.extension().is_some_and(|e| e.eq_ignore_ascii_case("md"))
+                })
                 .map(|item| {
                     let name = item.to.file_name().unwrap_or_default().to_string_lossy();
                     match (item.dir, vault::is_image(&item.to)) {
                         (false, true) => format!("![[{name}]]"),
-                        (false, false) if item.to.extension().is_some_and(|e| e.eq_ignore_ascii_case("md")) => format!("[[{}]]", vault::stem(&item.to)),
+                        (false, false) if item.to.extension().is_some_and(|e| e.eq_ignore_ascii_case("md")) => {
+                            format!("[[{}]]", vault::stem(&item.to))
+                        }
                         _ => format!("[[{name}]]"),
                     }
                 })
@@ -112,7 +130,15 @@ impl Shell {
             Ok(rel) if !rel.as_os_str().is_empty() => rel.display().to_string(),
             _ => tr("the vault", "le coffre").to_string(),
         };
-        let mut said = format!("{} {} {} {place}", tr("Copied", "Copié"), files, tr(if files == 1 { "file into" } else { "files into" }, if files == 1 { "fichier dans" } else { "fichiers dans" }));
+        let mut said = format!(
+            "{} {} {} {place}",
+            tr("Copied", "Copié"),
+            files,
+            tr(
+                if files == 1 { "file into" } else { "files into" },
+                if files == 1 { "fichier dans" } else { "fichiers dans" }
+            )
+        );
         if !problems.is_empty() {
             said.push_str(&format!(" · {} {}", problems.len(), tr("left out", "laissés de côté")));
         }
@@ -125,7 +151,11 @@ impl Shell {
         let editor = shown.editor.read(cx);
         let board = kanban::is_board(editor.text()) && !shown.board.shows_text();
         let writes = shown.shows_note() && !board && self.vault.is_some();
-        writes.then(|| DropAim { aim: Aim::Note { pane, at: editor.drop_point(at), version: editor.revision() }, items, pointer: at })
+        writes.then(|| DropAim {
+            aim: Aim::Note { pane, at: editor.drop_point(at), version: editor.revision() },
+            items,
+            pointer: at,
+        })
     }
 
     /// The label that follows the pointer while files are dragged over the window.
@@ -134,21 +164,40 @@ impl Shell {
         let name = |path: &Path| path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let (verb, place) = match &aim.aim {
             Aim::Note { pane, .. } => {
-                let title = self.panes.get(*pane).and_then(|p| p.path.as_deref()).map(vault::stem).unwrap_or_else(|| tr("New note", "Nouvelle note").to_string());
+                let title = self
+                    .panes
+                    .get(*pane)
+                    .and_then(|p| p.path.as_deref())
+                    .map(vault::stem)
+                    .unwrap_or_else(|| tr("New note", "Nouvelle note").to_string());
                 (tr("Insert in", "Insérer dans"), title)
             }
             Aim::Folder(dir) => (tr("Copy into", "Copier dans"), name(dir)),
             Aim::Root => (tr("Copy into", "Copier dans"), tr("the vault", "le coffre").to_string()),
         };
-        let count = format!("{} {}", aim.items, tr(if aim.items == 1 { "item" } else { "items" }, if aim.items == 1 { "élément" } else { "éléments" }));
+        let count = format!(
+            "{} {}",
+            aim.items,
+            tr(if aim.items == 1 { "item" } else { "items" }, if aim.items == 1 { "élément" } else { "éléments" })
+        );
         // Near an edge, the label moves to the other side of the pointer: it stays in the window.
         let (left, above) = (aim.pointer.x > view.width * 0.6, aim.pointer.y > view.height - px(70.));
         Some(
             div()
                 .debug_selector(|| "drop-chip".into())
                 .absolute()
-                .map(|d| if left { d.right(view.width - aim.pointer.x + px(14.)) } else { d.left(aim.pointer.x + px(14.)) })
-                .map(|d| if above { d.bottom(view.height - aim.pointer.y + px(14.)) } else { d.top(aim.pointer.y + px(18.)) })
+                .map(
+                    |d| {
+                        if left {
+                            d.right(view.width - aim.pointer.x + px(14.))
+                        } else {
+                            d.left(aim.pointer.x + px(14.))
+                        }
+                    },
+                )
+                .map(|d| {
+                    if above { d.bottom(view.height - aim.pointer.y + px(14.)) } else { d.top(aim.pointer.y + px(18.)) }
+                })
                 .max_w(px(420.))
                 .truncate()
                 .px_2()

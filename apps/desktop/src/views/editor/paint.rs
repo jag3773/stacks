@@ -52,7 +52,13 @@ impl gpui::Asset for Job {
 /// The figure of `job` if it is ready; otherwise it is drawn (`waiting`), and the note will be
 /// laid out again. Only one at a time per source (`before`: the ones being waited for): going
 /// quickly through themes does not start one drawing per theme.
-pub(super) fn drawn(job: Job, before: &[Job], waiting: &mut Vec<Job>, window: &mut Window, cx: &mut App) -> Option<Drawing> {
+pub(super) fn drawn(
+    job: Job,
+    before: &[Job],
+    waiting: &mut Vec<Job>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<Drawing> {
     if let Some(running) = before.iter().find(|j| j.family == job.family && j.id() != job.id()) {
         if window.use_asset::<Job>(running, cx).is_none() {
             waiting.push(running.clone());
@@ -169,9 +175,7 @@ impl Editor {
                 underline: None,
                 strikethrough: None,
             };
-            window
-                .text_system()
-                .shape_line(SharedString::from(text.to_string()), px(14.), &[run], None)
+            window.text_system().shape_line(SharedString::from(text.to_string()), px(14.), &[run], None)
         };
         for (i, row) in self.rows.iter().enumerate() {
             let top = o.y + row.y;
@@ -182,21 +186,27 @@ impl Editor {
             let end = row.start + row.len;
             let has_cursor = (row.start..=end).contains(&cursor);
             let clear = t.px(3.);
-            let block = |x: Pixels, y: Pixels, w: Pixels, h: Pixels| {
-                Bounds::new(point(o.x + x, y), size(w, h))
-            };
+            let block = |x: Pixels, y: Pixels, w: Pixels, h: Pixels| Bounds::new(point(o.x + x, y), size(w, h));
             match row.kind {
                 Kind::Code | Kind::Fence => {
                     let (y, h) = shape_span(row, top, clear);
-                    window.paint_quad(fill(block(px(-12.), y, w + px(24.), h), t.code_bg).corner_radii(corners(t.band(), row)))
+                    window.paint_quad(
+                        fill(block(px(-12.), y, w + px(24.), h), t.code_bg).corner_radii(corners(t.band(), row)),
+                    )
                 }
                 Kind::Quote => {
                     // A callout is its tinted shape alone, lined up with the code blocks; a plain quote keeps a thin neutral bar.
                     if let Some(tint) = row.tint {
                         let (y, h) = shape_span(row, top, clear);
-                        window.paint_quad(fill(block(px(-12.), y, w + px(24.), h), tint.opacity(0.1)).corner_radii(corners(t.band(), row)));
+                        window.paint_quad(
+                            fill(block(px(-12.), y, w + px(24.), h), tint.opacity(0.1))
+                                .corner_radii(corners(t.band(), row)),
+                        );
                     } else {
-                        window.paint_quad(fill(block(px(-14.), top, px(3.), row.height), t.border).corner_radii(corners(px(1.5), row)))
+                        window.paint_quad(
+                            fill(block(px(-14.), top, px(3.), row.height), t.border)
+                                .corner_radii(corners(px(1.5), row)),
+                        )
                     }
                 }
                 Kind::Rule if !has_cursor => {
@@ -207,9 +217,13 @@ impl Editor {
                 _ => {}
             }
             // A table wider than the page is cut at its edges.
-            let frame = (row.kind == Kind::Table).then(|| self.tables.iter().find(|(range, _)| range.contains(&row.start)).map(|(_, frame)| *frame)).flatten();
+            let frame = (row.kind == Kind::Table)
+                .then(|| self.tables.iter().find(|(range, _)| range.contains(&row.start)).map(|(_, frame)| *frame))
+                .flatten();
             let (left, wide) = frame.map_or((o.x, w), |f| (f.left(), f.size.width));
-            let mask = (row.kind == Kind::Table).then(|| ContentMask { bounds: Bounds::new(point(left - px(2.), top), size(wide + px(4.), row.height)) });
+            let mask = (row.kind == Kind::Table).then(|| ContentMask {
+                bounds: Bounds::new(point(left - px(2.), top), size(wide + px(4.), row.height)),
+            });
             if row.hidden() {
                 continue;
             }
@@ -219,7 +233,13 @@ impl Editor {
                 if let Some(grid) = &row.grid {
                     // The table ends here when nothing but dash lines follows.
                     let ends = self.rows[i + 1..].iter().take_while(|r| r.kind == Kind::Table).all(Row::hidden);
-                    grid.paint_back(Bounds::new(point(left, top), size(wide, row.height - row.gap)), t.band(), ends, &t, window);
+                    grid.paint_back(
+                        Bounds::new(point(left, top), size(wide, row.height - row.gap)),
+                        t.band(),
+                        ends,
+                        &t,
+                        window,
+                    );
                 }
                 // Background of a passage of text on this line: the selection, the found passages.
                 // `edge`: a 1 px outline around it, for the current found passage.
@@ -230,13 +250,25 @@ impl Editor {
                     // Rounded at the ends of the passage only: the lines of a passage over several lines join.
                     let r = t.small();
                     let (none, all) = (px(0.), Corners::all(r));
-                    let (first, last) = (Corners { bottom_left: none, bottom_right: none, ..all }, Corners { top_left: none, top_right: none, ..all });
+                    let (first, last) = (
+                        Corners { bottom_left: none, bottom_right: none, ..all },
+                        Corners { top_left: none, top_right: none, ..all },
+                    );
                     let mut rect = |x: Pixels, y: Pixels, w: Pixels, h: Pixels, round: Corners<Pixels>| match edge {
-                        Some(edge) => window.paint_quad(quad(block(x, text_top + y, w, h), round, color, px(1.), edge, BorderStyle::default())),
+                        Some(edge) => window.paint_quad(quad(
+                            block(x, text_top + y, w, h),
+                            round,
+                            color,
+                            px(1.),
+                            edge,
+                            BorderStyle::default(),
+                        )),
                         None => window.paint_quad(fill(block(x, text_top + y, w, h), color).corner_radii(round)),
                     };
                     if let Some(grid) = &row.grid {
-                        for (x, y, w) in grid.spans(range.start.max(row.start) - row.start, range.end.min(end) - row.start, row.lh) {
+                        for (x, y, w) in
+                            grid.spans(range.start.max(row.start) - row.start, range.end.min(end) - row.start, row.lh)
+                        {
                             rect(x - row.dx, y, w, row.lh, all);
                         }
                     } else if a.y == b.y {
@@ -247,7 +279,8 @@ impl Editor {
                         rect(px(0.), b.y, b.x + tail, row.lh, last);
                     }
                 };
-                let mark = |range: &Range<usize>, color: Hsla, window: &mut Window| mark_edged(range, color, None, window);
+                let mark =
+                    |range: &Range<usize>, color: Hsla, window: &mut Window| mark_edged(range, color, None, window);
                 // Tags are pills: the accent at 10 % behind the text, a little wider and shorter than the line, so
                 // that the text and the line's height stay where they are. A tag cut by a wrap is one pill per line.
                 if !matches!(row.kind, Kind::Code | Kind::Fence | Kind::Meta | Kind::Rule) {
@@ -263,7 +296,15 @@ impl Editor {
                             b
                         } else {
                             let before = row.pos(r.end.saturating_sub(2));
-                            point(last.x + if before.y == last.y && last.x > before.x { last.x - before.x } else { t.px(8.) }, last.y)
+                            point(
+                                last.x
+                                    + if before.y == last.y && last.x > before.x {
+                                        last.x - before.x
+                                    } else {
+                                        t.px(8.)
+                                    },
+                                last.y,
+                            )
                         };
                         let spans: Vec<(Pixels, Pixels, Pixels)> = if let Some(grid) = &row.grid {
                             grid.spans(r.start, r.end, row.lh).into_iter().map(|(x, y, w)| (x - row.dx, y, w)).collect()
@@ -273,7 +314,10 @@ impl Editor {
                             vec![(a.x, a.y, w - a.x), (px(0.), b.y, b.x)]
                         };
                         for (x, y, width) in spans {
-                            window.paint_quad(fill(block(x - pad, text_top + y + lift, width + pad * 2., tall), t.pill_tint()).corner_radii(t.small()));
+                            window.paint_quad(
+                                fill(block(x - pad, text_top + y + lift, width + pad * 2., tall), t.pill_tint())
+                                    .corner_radii(t.small()),
+                            );
                         }
                     }
                 }
@@ -286,14 +330,22 @@ impl Editor {
                 if !sel.is_empty() && sel.start <= end && sel.end > row.start {
                     mark(sel, t.selection, window);
                 }
-                for (other, _) in self.more.iter().filter(|(other, _)| !other.is_empty() && other.start <= end && other.end > row.start) {
+                for (other, _) in self
+                    .more
+                    .iter()
+                    .filter(|(other, _)| !other.is_empty() && other.start <= end && other.end > row.start)
+                {
                     mark(other, t.selection, window);
                 }
                 // Text that carries a comment is tinted, stronger when the caret is in that comment.
                 if !matches!(row.kind, Kind::Code | Kind::Fence) {
                     for (whole, noted, _) in md::comments(&self.content[row.start..end]) {
                         let on = (row.start + whole.start..=row.start + whole.end).contains(&cursor);
-                        mark(&(row.start + noted.start..row.start + noted.end), crate::ui::widgets::passage_tint(t, on), window);
+                        mark(
+                            &(row.start + noted.start..row.start + noted.end),
+                            crate::ui::widgets::passage_tint(t, on),
+                            window,
+                        );
                     }
                 }
                 if let Some(find) = &self.find {
@@ -308,11 +360,12 @@ impl Editor {
                 } else if let Some(line) = &row.shaped.line {
                     let lead = row.shaped.lead.as_ref();
                     if let Some(lead) = lead {
-                        lead.line.paint(point(o.x - row.dx, text_top + lead.dy), row.lh, TextAlign::Left, None, window, cx).ok();
+                        lead.line
+                            .paint(point(o.x - row.dx, text_top + lead.dy), row.lh, TextAlign::Left, None, window, cx)
+                            .ok();
                     }
                     let at = lead.map_or(px(0.), |l| l.width);
-                    line.paint(point(o.x - row.dx + at, text_top), row.lh, TextAlign::Left, None, window, cx)
-                        .ok();
+                    line.paint(point(o.x - row.dx + at, text_top), row.lh, TextAlign::Left, None, window, cx).ok();
                 }
                 if focused && sel.is_empty() && has_cursor {
                     let p = row.pos(cursor - row.start);
@@ -343,7 +396,12 @@ impl Editor {
                 && let Some(bounds) = self.big_bounds(row)
             {
                 let over = bounds.contains(&self.pointer);
-                window.paint_quad(fill(bounds, if over { t.border } else { t.panel }).corner_radii(px(6.)).border_widths(px(1.)).border_color(t.border));
+                window.paint_quad(
+                    fill(bounds, if over { t.border } else { t.panel })
+                        .corner_radii(px(6.))
+                        .border_widths(px(1.))
+                        .border_color(t.border),
+                );
                 let inset = (COPY_SIZE - px(16.)) / 2.;
                 let at = Bounds::new(bounds.origin + point(inset, inset), size(px(16.), px(16.)));
                 window.paint_svg(at, "c-zoom-in.svg".into(), TransformationMatrix::unit(), t.text, cx).ok();
@@ -389,13 +447,22 @@ impl Editor {
         // The line where files dragged onto the note would land.
         // The edge of each table: a hairline in the header's tint, rounded like it, over the lines.
         for (meta, (_, frame)) in self.table_meta.iter().zip(&self.tables) {
-            let (Some(first), Some(last)) = (self.rows.get(meta.rows.start), self.rows.get(meta.rows.end - 1)) else { continue };
+            let (Some(first), Some(last)) = (self.rows.get(meta.rows.start), self.rows.get(meta.rows.end - 1)) else {
+                continue;
+            };
             let (top, bottom) = (o.y + first.y, o.y + last.y + last.height - last.gap);
             if first.grid.is_none() || bottom < self.viewport.top() || top > self.viewport.bottom() {
                 continue;
             }
             let area = Bounds::new(point(frame.left(), top), size(frame.size.width, bottom - top));
-            window.paint_quad(quad(area, t.band(), Hsla::transparent_black(), px(1.), t.code_bg, BorderStyle::default()));
+            window.paint_quad(quad(
+                area,
+                t.band(),
+                Hsla::transparent_black(),
+                px(1.),
+                t.code_bg,
+                BorderStyle::default(),
+            ));
         }
         if let Some(mark) = self.drop_mark
             && let Some(last) = self.rows.last()
@@ -430,7 +497,14 @@ impl Editor {
             let (near, pick) = (geo.near(self.pointer), self.live_pick(geo.start));
             if let Some(pick) = pick {
                 let area = geo.cells(&pick.rows, &pick.cols).intersect(&geo.frame);
-                window.paint_quad(quad(area, px(2.), t.selection, px(1.), t.accent.opacity(0.7), BorderStyle::default()));
+                window.paint_quad(quad(
+                    area,
+                    px(2.),
+                    t.selection,
+                    px(1.),
+                    t.accent.opacity(0.7),
+                    BorderStyle::default(),
+                ));
             }
             // What carries a comment: a cell is tinted and marked in its corner, a row, a column or the
             // table is outlined; the comment the cursor is in is drawn stronger.
@@ -453,8 +527,16 @@ impl Editor {
                     let dot = Bounds::new(point(area.right() - px(9.), area.top() + px(3.)), size(px(6.), px(6.)));
                     window.paint_quad(fill(dot, t.accent).corner_radii(px(3.)));
                 } else {
-                    let (back, width) = if active { (t.accent.opacity(0.1), px(2.)) } else { (t.accent.opacity(0.), px(1.)) };
-                    window.paint_quad(quad(area, px(2.), back, width, t.accent.opacity(if active { 0.9 } else { 0.55 }), BorderStyle::default()));
+                    let (back, width) =
+                        if active { (t.accent.opacity(0.1), px(2.)) } else { (t.accent.opacity(0.), px(1.)) };
+                    window.paint_quad(quad(
+                        area,
+                        px(2.),
+                        back,
+                        width,
+                        t.accent.opacity(if active { 0.9 } else { 0.55 }),
+                        BorderStyle::default(),
+                    ));
                 }
             }
             let held = |part: Part| {
@@ -489,13 +571,24 @@ impl Editor {
                 } else {
                     (t.bg, t.border, t.soft)
                 };
-                window.paint_quad(quad(zone, zone.size.width.min(zone.size.height) / 2., back, px(1.), edge, BorderStyle::default()));
+                window.paint_quad(quad(
+                    zone,
+                    zone.size.width.min(zone.size.height) / 2.,
+                    back,
+                    px(1.),
+                    edge,
+                    BorderStyle::default(),
+                ));
                 // Three dots along the handle; the corner has none.
                 if part != Part::Corner {
                     let lengthwise = zone.size.width > zone.size.height;
                     for k in [-1., 0., 1.] {
                         let step = px(4.) * k;
-                        let center = if lengthwise { zone.center() + point(step, px(0.)) } else { zone.center() + point(px(0.), step) };
+                        let center = if lengthwise {
+                            zone.center() + point(step, px(0.))
+                        } else {
+                            zone.center() + point(px(0.), step)
+                        };
                         let dot = Bounds::new(center - point(px(1.), px(1.)), size(px(2.), px(2.)));
                         window.paint_quad(fill(dot, dots).corner_radii(px(1.)));
                     }
@@ -529,17 +622,20 @@ impl Editor {
         if let Some(reason) = &self.reason {
             let line = label(reason, t.text, window);
             let box_w = line.width + px(16.);
-            let left = (self.pointer.x + px(12.)).min(self.viewport.right() - box_w - px(4.)).max(self.viewport.left() + px(4.));
+            let left = (self.pointer.x + px(12.))
+                .min(self.viewport.right() - box_w - px(4.))
+                .max(self.viewport.left() + px(4.));
             let area = Bounds::new(point(left, self.pointer.y + px(18.)), size(box_w, px(26.)));
             window.paint_quad(quad(area, px(6.), t.panel, px(1.), t.border, BorderStyle::default()));
             line.paint(area.origin + point(px(8.), px(3.)), px(20.), window, cx).ok();
         }
         // The block being dragged: tinted, and a line where it would land.
         if let Some(drag) = self.handles.drag.as_ref().filter(|drag| drag.moved)
-            && let Some(y) = drag.to.and_then(|to| self.line_top(to)) {
-                let line = Bounds::new(point(self.origin.x - px(8.), y - px(1.)), size(self.width + px(16.), px(2.)));
-                window.paint_quad(fill(line, t.accent).corner_radii(px(1.)));
-            }
+            && let Some(y) = drag.to.and_then(|to| self.line_top(to))
+        {
+            let line = Bounds::new(point(self.origin.x - px(8.), y - px(1.)), size(self.width + px(16.), px(2.)));
+            window.paint_quad(fill(line, t.accent).corner_radii(px(1.)));
+        }
         // The handle of the block under the pointer, and its "+".
         if let Some((grip, plus)) = self.handle_bounds().filter(|_| !self.readonly) {
             let on = |b: Bounds<Pixels>| b.contains(&self.pointer) || (self.handles.drag.is_some() && b == grip);
@@ -549,10 +645,21 @@ impl Editor {
                     window.paint_quad(fill(spot, t.border).corner_radii(px(4.)));
                 }
                 let mark = Bounds::new(spot.center() - point(px(7.), px(7.)), size(px(14.), px(14.)));
-                window.paint_svg(mark, icon.into(), TransformationMatrix::unit(), if on(spot) { t.text } else { t.soft }, cx).ok();
+                window
+                    .paint_svg(
+                        mark,
+                        icon.into(),
+                        TransformationMatrix::unit(),
+                        if on(spot) { t.text } else { t.soft },
+                        cx,
+                    )
+                    .ok();
             }
             if let Some((grip, plus)) = &self.handles.hitboxes {
-                window.set_cursor_style(if self.handles.drag.is_some() { CursorStyle::ClosedHand } else { CursorStyle::OpenHand }, grip);
+                window.set_cursor_style(
+                    if self.handles.drag.is_some() { CursorStyle::ClosedHand } else { CursorStyle::OpenHand },
+                    grip,
+                );
                 if let Some(plus) = plus {
                     window.set_cursor_style(CursorStyle::PointingHand, plus);
                 }

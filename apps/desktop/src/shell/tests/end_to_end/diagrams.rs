@@ -10,7 +10,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // shape to the other attaches to them.
     cx.simulate_keystrokes("secondary-shift-d");
     cx.run_until_parked();
-    let (file, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+    let (file, canvas) =
+        shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
     assert_eq!(file.file_name().unwrap(), "Schéma.svg");
     let drag = |cx: &mut gpui::VisualTestContext, from: (f32, f32), to: (f32, f32)| {
         let (from, to) = canvas.read_with(cx, |c, _| (c.spot(from.0, from.1), c.spot(to.0, to.1)));
@@ -38,7 +39,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let pinned = saved().links[1].clone();
     assert_eq!((pinned.from, pinned.route), (diagram::End::Pin(drawn.shapes[0].id, 1., 0.5), diagram::Route::Elbow));
     // "+" and "-" zoom, "0" fits everything.
-    let span = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| f32::from(c.spot(100., 0.).x - c.spot(0., 0.).x));
+    let span = |cx: &mut gpui::VisualTestContext| {
+        canvas.read_with(cx, |c, _| f32::from(c.spot(100., 0.).x - c.spot(0., 0.).x))
+    };
     cx.simulate_input("+");
     assert_eq!(span(cx), 125.);
     cx.simulate_input("-");
@@ -112,10 +115,18 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_click(column, gpui::Modifiers::none());
     cx.simulate_input("Ville");
     // Each keystroke realigns the columns; erasing too.
-    assert!(text(cx).contains("| Nom    | Âge | Ville |\n| ------ | --- | ----- |\n| Élodie | 31  |       |"), "{}", text(cx));
+    assert!(
+        text(cx).contains("| Nom    | Âge | Ville |\n| ------ | --- | ----- |\n| Élodie | 31  |       |"),
+        "{}",
+        text(cx)
+    );
     cx.simulate_input("s x");
     cx.simulate_keystrokes("backspace backspace backspace");
-    assert!(text(cx).contains("| Nom    | Âge | Ville |\n| ------ | --- | ----- |\n| Élodie | 31  |       |"), "{}", text(cx));
+    assert!(
+        text(cx).contains("| Nom    | Âge | Ville |\n| ------ | --- | ----- |\n| Élodie | 31  |       |"),
+        "{}",
+        text(cx)
+    );
     cx.run_until_parked();
     let [row, _] = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).plus_buttons().unwrap());
     cx.simulate_click(row, gpui::Modifiers::none());
@@ -123,7 +134,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("enter");
     cx.simulate_input("fin");
     let empty = "|        |     |       |";
-    let table = format!("| Nom    | Âge | Ville |\n| ------ | --- | ----- |\n| Élodie | 31  |       |\n{empty}\n{empty}\n{empty}");
+    let table = format!(
+        "| Nom    | Âge | Ville |\n| ------ | --- | ----- |\n| Élodie | 31  |       |\n{empty}\n{empty}\n{empty}"
+    );
     assert!(text(cx).ends_with(&format!("\n\n{table}\nfin")), "{}", text(cx));
     // With the mouse: the hovered cell of the grid gives the table's size.
     cx.simulate_keystrokes("enter");
@@ -157,7 +170,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         window.focus(&viewer.focus_handle(cx));
     });
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.pane().drawing().is_none() && s.pane().viewer().is_some() && s.told(Tone::Info, "Stacks plus récent")));
+    assert!(shell.read_with(cx, |s, _| s.pane().drawing().is_none()
+        && s.pane().viewer().is_some()
+        && s.told(Tone::Info, "Stacks plus récent")));
     cx.simulate_keystrokes("+ - 0 delete secondary-z secondary-a backspace");
     assert_eq!(fs::read_to_string(&newer).unwrap(), future);
     // One of this version keeps the lines it cannot read, and does not reuse their ids.
@@ -191,7 +206,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // stars until it is asked, and what is typed is shown as typed.
     cx.simulate_keystrokes("secondary-shift-d");
     cx.run_until_parked();
-    let (styled, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+    let (styled, canvas) =
+        shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
     let rows = |cx: &mut gpui::VisualTestContext, canvas: &Entity<Canvas>, from: (f32, f32), to: (f32, f32)| {
         let (from, to) = canvas.read_with(cx, |c, _| (c.spot(from.0, from.1), c.spot(to.0, to.1)));
         cx.simulate_mouse_down(from, MouseButton::Left, gpui::Modifiers::none());
@@ -204,14 +220,25 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_input("*abstract()* <u>count</u> a * b");
     let saved = |file: &Path| fs::read_to_string(file).unwrap();
     // While it is written, the marks are text: the file has them, the drawing has not drawn them yet.
-    assert!(saved(&styled).contains("*abstract()* &lt;u&gt;count&lt;/u&gt; a * b\n") && saved(&styled).contains("rich 1"));
+    assert!(
+        saved(&styled).contains("*abstract()* &lt;u&gt;count&lt;/u&gt; a * b\n") && saved(&styled).contains("rich 1")
+    );
     cx.simulate_keystrokes("escape");
     let svg = saved(&styled);
-    assert!(svg.contains("<tspan font-style=\"italic\">abstract()</tspan>") && svg.contains("<tspan text-decoration=\"underline\">count</tspan>") && svg.contains("> a * b</tspan>"), "{svg}");
+    assert!(
+        svg.contains("<tspan font-style=\"italic\">abstract()</tspan>")
+            && svg.contains("<tspan text-decoration=\"underline\">count</tspan>")
+            && svg.contains("> a * b</tspan>"),
+        "{svg}"
+    );
     assert!(!svg.contains(">*abstract()*"));
     // A diagram of a note's age: its stars stay, until the bar's button is used (and undone).
     let old = j.root.join("Ancien.svg");
-    fs::write(&old, "<svg><metadata id=\"bref-diagram\">\nversion 1\nshape 1 rect 0 0 200 60 0 0 0 a *b* c\n</metadata></svg>\n").unwrap();
+    fs::write(
+        &old,
+        "<svg><metadata id=\"bref-diagram\">\nversion 1\nshape 1 rect 0 0 200 60 0 0 0 a *b* c\n</metadata></svg>\n",
+    )
+    .unwrap();
     let canvas = shell.update_in(cx, |s, window, cx| {
         s.load_note(&old, cx);
         let canvas = s.pane().drawing().cloned().unwrap();
@@ -236,7 +263,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // three; a text can be dragged along the stroke.
     cx.simulate_keystrokes("secondary-shift-d");
     cx.run_until_parked();
-    let (ends, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+    let (ends, canvas) =
+        shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
     cx.simulate_input("r");
     rows(cx, &canvas, (0., 0.), (140., 60.));
     cx.simulate_input("r");
@@ -285,8 +313,19 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // A double click on the text writes in it; emptied, the arrow has no text at that end.
     let at = canvas.read_with(cx, |c, _| c.spot(on.0, on.1));
     cx.simulate_click(at, gpui::Modifiers::none());
-    cx.simulate_event(gpui::MouseDownEvent { position: at, modifiers: gpui::Modifiers::none(), button: MouseButton::Left, click_count: 2, first_mouse: false });
-    cx.simulate_event(gpui::MouseUpEvent { position: at, modifiers: gpui::Modifiers::none(), button: MouseButton::Left, click_count: 2 });
+    cx.simulate_event(gpui::MouseDownEvent {
+        position: at,
+        modifiers: gpui::Modifiers::none(),
+        button: MouseButton::Left,
+        click_count: 2,
+        first_mouse: false,
+    });
+    cx.simulate_event(gpui::MouseUpEvent {
+        position: at,
+        modifiers: gpui::Modifiers::none(),
+        button: MouseButton::Left,
+        click_count: 2,
+    });
     cx.simulate_keystrokes("backspace backspace backspace backspace backspace backspace escape");
     assert_eq!(drawn(cx).links[0].end_text, "");
     cx.simulate_keystrokes("escape escape");
@@ -295,11 +334,13 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // A class: typed as UML notation, it grows to hold its lines and is drawn with its styles.
     cx.simulate_keystrokes("secondary-shift-d");
     cx.run_until_parked();
-    let (class, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+    let (class, canvas) =
+        shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
     cx.simulate_input("r");
     rows(cx, &canvas, (0., 0.), (60., 40.));
     cx.simulate_keystrokes("enter");
-    let long = "- veryLongMemberNameWithoutAnySpaceToMakeTheBoxGrow(argument: List<String>): Map<String, List<Integer>>";
+    let long =
+        "- veryLongMemberNameWithoutAnySpaceToMakeTheBoxGrow(argument: List<String>): Map<String, List<Integer>>";
     for line in ["«interface»", "Shape", "---", "+ static count: int", "---", "+ abstract area(): f32", long] {
         cx.simulate_input(line);
         cx.simulate_keystrokes("enter");
@@ -308,7 +349,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let shape = canvas.read_with(cx, |c, _| c.diagram().shapes[0].clone());
     assert!(shape.w >= 600. && shape.h >= 130. && shape.text.ends_with(long), "{shape:?}");
     let svg = saved(&class);
-    assert!(svg.contains("font-weight=\"bold\" fill") && svg.contains("text-decoration=\"underline\" fill=\"#7d8590\" stroke=\"none\">+ count: int</text>") && svg.contains("font-style=\"italic\" fill=\"#7d8590\" stroke=\"none\">+ area(): f32</text>"), "{svg}");
+    assert!(
+        svg.contains("font-weight=\"bold\" fill")
+            && svg.contains("text-decoration=\"underline\" fill=\"#7d8590\" stroke=\"none\">+ count: int</text>")
+            && svg.contains("font-style=\"italic\" fill=\"#7d8590\" stroke=\"none\">+ area(): f32</text>"),
+        "{svg}"
+    );
     // Typing a text with a lone `---` and nothing else makes no class of it: it is drawn as typed.
     cx.simulate_keystrokes("escape escape");
     cx.run_until_parked();
@@ -319,7 +365,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         use logic::relation::Relation;
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (rel, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (rel, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let tool = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.tool());
         cx.simulate_input("r");
         rows(cx, &canvas, (0., 0.), (140., 400.));
@@ -343,7 +390,13 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             cx.simulate_keystrokes("escape");
         }
         let svg = saved(&rel);
-        assert!(svg.contains("version 7\nrich 1\n") && svg.contains(" ball ") && svg.contains(" socket ") && svg.contains(" cross "), "{svg}");
+        assert!(
+            svg.contains("version 7\nrich 1\n")
+                && svg.contains(" ball ")
+                && svg.contains(" socket ")
+                && svg.contains(" cross "),
+            "{svg}"
+        );
         // Escape closes the menu: the next letter is a tool, not a relationship.
         cx.simulate_input("k");
         cx.simulate_keystrokes("escape");
@@ -376,7 +429,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         use logic::relation::Relation;
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (ac, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (ac, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         for (from, to) in [((0., 0.), (100., 60.)), ((300., 0.), (400., 60.)), ((150., 200.), (250., 260.))] {
             cx.simulate_input("r");
             rows(cx, &canvas, from, to);
@@ -420,7 +474,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     {
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (hold, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (hold, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let drawn = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().clone());
         cx.simulate_input("g");
         rows(cx, &canvas, (0., 0.), (400., 300.));
@@ -483,7 +538,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         use logic::relation::Relation;
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (pk, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (pk, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let drawn = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().clone());
         let write = |cx: &mut gpui::VisualTestContext, lines: &[&str]| {
             cx.simulate_keystrokes("enter");
@@ -513,10 +569,22 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let (billing, shipping, invoices) = (d.shapes[0].clone(), d.shapes[1].clone(), d.shapes[2].clone());
         assert_eq!((invoices.parent, shipping.parent), (Some(billing.id), None));
         let import = d.links[0].clone();
-        assert_eq!((Relation::of(&import), import.dashed, import.text.as_str()), (Some(Relation::Import), true, "«import»"));
-        assert_eq!((import.from, import.to), (diagram::End::Pin(billing.id, 1., 0.5), diagram::End::Pin(shipping.id, 0., 0.5)));
+        assert_eq!(
+            (Relation::of(&import), import.dashed, import.text.as_str()),
+            (Some(Relation::Import), true, "«import»")
+        );
+        assert_eq!(
+            (import.from, import.to),
+            (diagram::End::Pin(billing.id, 1., 0.5), diagram::End::Pin(shipping.id, 0., 0.5))
+        );
         let svg = saved(&pk);
-        assert!(svg.contains(">billing</text>") && svg.contains(">pkg::billing</text>") && svg.contains(">invoices</text>") && svg.contains("version 5\n"), "{svg}");
+        assert!(
+            svg.contains(">billing</text>")
+                && svg.contains(">pkg::billing</text>")
+                && svg.contains(">invoices</text>")
+                && svg.contains("version 5\n"),
+            "{svg}"
+        );
         // An object diagram: instances are underlined, their slots are not; one has no name; they are linked.
         cx.simulate_keystrokes("escape");
         cx.simulate_input("r");
@@ -532,8 +600,17 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_input("placed by");
         cx.simulate_keystrokes("escape");
         let svg = saved(&pk);
-        assert!(svg.contains("text-decoration=\"underline\" fill=\"#7d8590\" stroke=\"none\">order1 : Order</text>"), "{svg}");
-        assert!(svg.contains(">: Customer</text>") && svg.contains(">total = 12</text>") && svg.contains(">name = \"Ann\"</text>") && svg.contains(">placed by</text>"), "{svg}");
+        assert!(
+            svg.contains("text-decoration=\"underline\" fill=\"#7d8590\" stroke=\"none\">order1 : Order</text>"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains(">: Customer</text>")
+                && svg.contains(">total = 12</text>")
+                && svg.contains(">name = \"Ann\"</text>")
+                && svg.contains(">placed by</text>"),
+            "{svg}"
+        );
         let underlined = svg.matches("text-decoration=\"underline\"").count();
         assert_eq!(underlined, 2, "only the two instances: {svg}");
         cx.simulate_keystrokes("escape escape");
@@ -545,7 +622,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         use logic::relation::Relation;
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (uc, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (uc, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let drawn = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().clone());
         let write = |cx: &mut gpui::VisualTestContext, lines: &[&str]| {
             cx.simulate_keystrokes("enter");
@@ -560,7 +638,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_input("f");
         rows(cx, &canvas, (100., 0.), (500., 300.));
         write(cx, &["Shop"]);
-        for (from, to, text) in [((150., 60.), (310., 140.), vec!["Pay", "---", "extension points", "by card"]), ((150., 180.), (310., 260.), vec!["Invoice"]), ((340., 60.), (480., 140.), vec!["Discount"])] {
+        for (from, to, text) in [
+            ((150., 60.), (310., 140.), vec!["Pay", "---", "extension points", "by card"]),
+            ((150., 180.), (310., 260.), vec!["Invoice"]),
+            ((340., 60.), (480., 140.), vec!["Discount"]),
+        ] {
             cx.simulate_input("o");
             rows(cx, &canvas, from, to);
             write(cx, &text);
@@ -571,7 +653,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             write(cx, &[text]);
         }
         cx.simulate_keystrokes("escape");
-        let links = [("line", (20., 140.), (230., 100.)), ("l", (230., 100.), (230., 220.)), ("e", (410., 100.), (230., 100.)), ("h", (20., 260.), (20., 140.))];
+        let links = [
+            ("line", (20., 140.), (230., 100.)),
+            ("l", (230., 100.), (230., 220.)),
+            ("e", (410., 100.), (230., 100.)),
+            ("h", (20., 260.), (20., 140.)),
+        ];
         for (letter, from, to) in links {
             if letter == "line" {
                 cx.simulate_input("l");
@@ -587,7 +674,15 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let held: Vec<bool> = d.shapes.iter().skip(1).map(|s| s.parent == Some(frame)).collect();
         assert_eq!(held, [true, true, true, false, false], "use cases are in the boundary, actors are not");
         let kinds: Vec<Option<Relation>> = d.links.iter().map(Relation::of).collect();
-        assert_eq!(kinds, [Some(Relation::Association), Some(Relation::Include), Some(Relation::Extend), Some(Relation::Generalization)]);
+        assert_eq!(
+            kinds,
+            [
+                Some(Relation::Association),
+                Some(Relation::Include),
+                Some(Relation::Extend),
+                Some(Relation::Generalization)
+            ]
+        );
         let svg = saved(&uc);
         // The extension points are under the name, behind a separator that stays inside the ellipse.
         let pay = &d.shapes[1];
@@ -598,13 +693,21 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             let (from, to) = d.split_once('L')?;
             let (x0, y0) = from.split_once(' ')?;
             let (x1, y1) = to.split_once(' ')?;
-            let (x0, y0, x1, y1) = (x0.parse::<f32>().ok()?, y0.parse::<f32>().ok()?, x1.parse::<f32>().ok()?, y1.parse::<f32>().ok()?);
-            (y0 == y1 && y0 > pay.y && y0 < pay.y + pay.h && x0 > pay.x && x1 < pay.x + pay.w && x0 < x1).then_some((x0, x1, y0))
+            let (x0, y0, x1, y1) =
+                (x0.parse::<f32>().ok()?, y0.parse::<f32>().ok()?, x1.parse::<f32>().ok()?, y1.parse::<f32>().ok()?);
+            (y0 == y1 && y0 > pay.y && y0 < pay.y + pay.h && x0 > pay.x && x1 < pay.x + pay.w && x0 < x1)
+                .then_some((x0, x1, y0))
         };
         let rule = svg.lines().find(|l| segment(l).is_some()).unwrap();
         let (x0, x1, _) = segment(rule).unwrap();
         assert!(x0 > pay.x && x1 < pay.x + pay.w, "{rule}");
-        assert!(svg.contains(">«include»</text>") && svg.contains(">«extend»</text>") && svg.contains(">Customer</text>") && svg.contains(">Shop</text>"), "{svg}");
+        assert!(
+            svg.contains(">«include»</text>")
+                && svg.contains(">«extend»</text>")
+                && svg.contains(">Customer</text>")
+                && svg.contains(">Shop</text>"),
+            "{svg}"
+        );
         cx.simulate_keystrokes("escape escape");
         cx.run_until_parked();
         fs::remove_file(&uc).unwrap();
@@ -615,8 +718,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         use logic::library;
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (lib, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
-        let query = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.library_query().map(str::to_string));
+        let (lib, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let query =
+            |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.library_query().map(str::to_string));
         let tool = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.tool());
         assert_eq!(query(cx), None);
         cx.simulate_input("s");
@@ -654,7 +759,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let actor = library::presets().iter().position(|p| p.form == diagram::Form::Actor).unwrap();
         canvas.update(cx, |c, cx| c.drop_preset(actor, at, cx));
         let d = canvas.read_with(cx, |c, _| c.diagram().clone());
-        assert_eq!((d.shapes[2].form, d.shapes[2].parent, d.shapes[2].x), (diagram::Form::Actor, Some(d.shapes[1].id), 380.));
+        assert_eq!(
+            (d.shapes[2].form, d.shapes[2].parent, d.shapes[2].x),
+            (diagram::Form::Actor, Some(d.shapes[1].id), 380.)
+        );
         cx.simulate_input("s");
         cx.simulate_input("|\\ é 日本語 😀");
         assert_eq!(query(cx).as_deref(), Some("|\\ é 日本語 😀"));
@@ -665,7 +773,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         canvas.update(cx, |c, cx| c.start_template(0, cx));
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
-        let (new, fresh) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (new, fresh) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         assert_ne!(new, lib);
         assert_eq!(saved(&lib), before);
         let d = fresh.read_with(cx, |c, _| c.diagram().clone());
@@ -680,7 +789,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     {
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (way, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (way, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let drawn = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().clone());
         for (from, to) in [((0., 100.), (100., 160.)), ((400., 100.), (500., 160.)), ((190., 0.), (250., 300.))] {
             cx.simulate_input("r");
@@ -697,7 +807,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
                 x0 < wall.x + wall.w && x1 > wall.x && y0 < wall.y + wall.h && y1 > wall.y
             })
         };
-        assert!(!through(&d) && d.trace(&d.links[0]).unwrap().points.len() >= 5, "{:?}", d.trace(&d.links[0]).unwrap().points);
+        assert!(
+            !through(&d) && d.trace(&d.links[0]).unwrap().points.len() >= 5,
+            "{:?}",
+            d.trace(&d.links[0]).unwrap().points
+        );
         // Take the wall away (drag it far below): the arrow is straight again.
         cx.simulate_keystrokes("escape");
         rows(cx, &canvas, (220., 150.), (220., 20.));
@@ -714,18 +828,28 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         use logic::library;
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (sm, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (sm, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let drawn = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().clone());
         let presets = library::presets();
-        let pick = |form: diagram::Form, name: &str| presets.iter().position(|p| p.form == form && (name.is_empty() || p.name == name)).unwrap();
-        let (initial, state, last) = (pick(diagram::Form::Dot, tr("Initial state", "État initial")), pick(diagram::Form::Round, ""), pick(diagram::Form::Final, ""));
+        let pick = |form: diagram::Form, name: &str| {
+            presets.iter().position(|p| p.form == form && (name.is_empty() || p.name == name)).unwrap()
+        };
+        let (initial, state, last) = (
+            pick(diagram::Form::Dot, tr("Initial state", "État initial")),
+            pick(diagram::Form::Round, ""),
+            pick(diagram::Form::Final, ""),
+        );
         for (preset, at) in [(initial, (20., 100.)), (state, (200., 100.)), (last, (460., 100.))] {
             let at = canvas.read_with(cx, |c, _| c.spot(at.0, at.1));
             canvas.update(cx, |c, cx| c.drop_preset(preset, at, cx));
         }
         cx.simulate_keystrokes("escape");
         let d = drawn(cx);
-        assert_eq!(d.shapes.iter().map(|s| s.form).collect::<Vec<_>>(), [diagram::Form::Dot, diagram::Form::Round, diagram::Form::Final]);
+        assert_eq!(
+            d.shapes.iter().map(|s| s.form).collect::<Vec<_>>(),
+            [diagram::Form::Dot, diagram::Form::Round, diagram::Form::Final]
+        );
         let at = |d: &diagram::Diagram, i: usize| d.shapes[i].center();
         for (from, to, label) in [(0, 1, ""), (1, 2, "stop [ready] / log()")] {
             cx.simulate_input("a");
@@ -746,10 +870,21 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_keystrokes("escape");
         let d = drawn(cx);
         let own = d.links.last().unwrap();
-        assert_eq!((own.from, own.to, own.text.as_str()), (diagram::End::Shape(d.shapes[1].id), diagram::End::Shape(d.shapes[1].id), "tick / n++"));
+        assert_eq!(
+            (own.from, own.to, own.text.as_str()),
+            (diagram::End::Shape(d.shapes[1].id), diagram::End::Shape(d.shapes[1].id), "tick / n++")
+        );
         let svg = saved(&sm);
-        assert!(svg.contains("version 6\n") && svg.contains("<tspan font-style=\"italic\">[ready]</tspan>") && svg.contains(">tick / n++</text>"), "{svg}");
-        assert!(svg.contains("fill=\"#7d8590\" stroke") || svg.matches(" fill=\"#").count() >= 2, "the dot is filled: {svg}");
+        assert!(
+            svg.contains("version 6\n")
+                && svg.contains("<tspan font-style=\"italic\">[ready]</tspan>")
+                && svg.contains(">tick / n++</text>"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("fill=\"#7d8590\" stroke") || svg.matches(" fill=\"#").count() >= 2,
+            "the dot is filled: {svg}"
+        );
         // One step of undo takes the loop away; the label is not left behind.
         cx.simulate_keystrokes("secondary-z");
         assert_eq!(drawn(cx).links.len(), 2);
@@ -766,7 +901,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         use logic::{library, relation::Relation};
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (sq, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (sq, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let drawn = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().clone());
         let life = library::presets().iter().position(|p| p.form == diagram::Form::Lifeline).unwrap();
         for x in [100., 350., 600.] {
@@ -796,8 +932,15 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         // They are between the lifelines, at 44 from each other from the first, under the heads (10 + 36).
         let ys: Vec<f32> = d.messages().iter().map(|id| d.message_y(*id).unwrap()).collect();
         assert_eq!(ys, [82., 126., 170., 214.]);
-        assert!(d.links.iter().all(|l| matches!((l.from, l.to), (diagram::End::Life(_), diagram::End::Life(_)))), "{:?}", d.links.iter().map(|l| (l.from, l.to)).collect::<Vec<_>>());
-        assert_eq!(d.links.iter().map(Relation::of).collect::<Vec<_>>(), [Some(Relation::Sync), Some(Relation::Sync), Some(Relation::Dependency), Some(Relation::Dependency)]);
+        assert!(
+            d.links.iter().all(|l| matches!((l.from, l.to), (diagram::End::Life(_), diagram::End::Life(_)))),
+            "{:?}",
+            d.links.iter().map(|l| (l.from, l.to)).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            d.links.iter().map(Relation::of).collect::<Vec<_>>(),
+            [Some(Relation::Sync), Some(Relation::Sync), Some(Relation::Dependency), Some(Relation::Dependency)]
+        );
         // The lifelines go to the last message and a little more.
         assert!(d.shapes.iter().all(|s| s.y == 10. && s.y + s.h >= 214. + 44.), "{:?}", d.shapes);
         // The third message, dragged up above the first, takes the first place; one step of undo puts it back.
@@ -821,7 +964,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         assert!(before.contains("version 7\n") && !before.contains("numbered") && !before.contains(">1: login()"));
         canvas.update(cx, |c, cx| c.toggle_numbers(cx));
         let numbered = saved(&sq);
-        assert!(numbered.contains("numbered 1\n") && numbered.contains(">1: login()</text>") && numbered.contains(">5: check()</text>"), "{numbered}");
+        assert!(
+            numbered.contains("numbered 1\n")
+                && numbered.contains(">1: login()</text>")
+                && numbered.contains(">5: check()</text>"),
+            "{numbered}"
+        );
         assert_eq!(drawn(cx).links[0].text, "login()");
         cx.simulate_keystrokes("secondary-z");
         assert_eq!(saved(&sq), before);
@@ -838,7 +986,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         use logic::library;
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (fr, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (fr, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let drawn = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().clone());
         let life = library::presets().iter().position(|p| p.form == diagram::Form::Lifeline).unwrap();
         for x in [100., 350., 600.] {
@@ -867,7 +1016,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         };
         // Nothing selected: the fragment is a tool, drawn by hand, and nothing is wrapped.
         choose(cx, "ref");
-        assert_eq!(canvas.read_with(cx, |c, _| c.tool()), canvas::Tool::Preset(library::presets().iter().position(|p| p.text.starts_with("ref")).unwrap()));
+        assert_eq!(
+            canvas.read_with(cx, |c, _| c.tool()),
+            canvas::Tool::Preset(library::presets().iter().position(|p| p.text.starts_with("ref")).unwrap())
+        );
         cx.simulate_keystrokes("escape");
         assert!(drawn(cx).shapes.iter().all(|s| s.form != diagram::Form::Fragment));
         // The second and third messages selected, "alt" wraps them: room above the first, the frame around both.
@@ -882,12 +1034,19 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let ys: Vec<f32> = m.iter().map(|id| d.message_y(*id).unwrap()).collect();
         assert_eq!(ys, [82., 172., 216., 274.]);
         assert_eq!((frag.y, frag.y + frag.h), (132., 242.));
-        assert!(m[1..3].iter().all(|id| d.link(*id).unwrap().holder == Some(frag.id)) && d.link(m[0]).unwrap().holder.is_none() && d.link(m[3]).unwrap().holder.is_none());
+        assert!(
+            m[1..3].iter().all(|id| d.link(*id).unwrap().holder == Some(frag.id))
+                && d.link(m[0]).unwrap().holder.is_none()
+                && d.link(m[3]).unwrap().holder.is_none()
+        );
         // The lifelines go under the foot of the fragment and the last message.
         assert!(d.shapes.iter().filter(|s| s.form == diagram::Form::Lifeline).all(|s| s.y + s.h >= 274. + 44.));
         // A click on a message inside the fragment picks the message, not the fragment.
         pick(cx, 475., 172., gpui::Modifiers::none());
-        assert_eq!((canvas.read_with(cx, |c, _| c.picked()), canvas.read_with(cx, |c, _| c.selected_ids())), (1, vec![m[1]]));
+        assert_eq!(
+            (canvas.read_with(cx, |c, _| c.picked()), canvas.read_with(cx, |c, _| c.selected_ids())),
+            (1, vec![m[1]])
+        );
         // The last message dragged up into the fragment joins it; one step of undo puts it back out.
         rows(cx, &canvas, (225., 274.), (225., 205.));
         let d = drawn(cx);
@@ -913,7 +1072,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         assert_eq!(canvas.read_with(cx, |c, _| c.selected_ids()), vec![frag.id]);
         cx.simulate_keystrokes("delete");
         let gone = drawn(cx);
-        assert!(gone.shapes.iter().all(|s| s.form != diagram::Form::Fragment) && gone.messages().len() == 4 && gone.links.iter().all(|l| l.holder.is_none()));
+        assert!(
+            gone.shapes.iter().all(|s| s.form != diagram::Form::Fragment)
+                && gone.messages().len() == 4
+                && gone.links.iter().all(|l| l.holder.is_none())
+        );
         cx.simulate_keystrokes("secondary-z");
         assert!(drawn(cx).shapes.iter().any(|s| s.form == diagram::Form::Fragment));
         cx.simulate_keystrokes("secondary-a delete escape escape");
@@ -926,10 +1089,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         use logic::library;
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (act, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (act, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let drawn = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().clone());
         let family = tr("Activity", "Activité");
-        let preset = |form: diagram::Form| library::presets().iter().position(|p| p.family == family && p.form == form).unwrap();
+        let preset =
+            |form: diagram::Form| library::presets().iter().position(|p| p.family == family && p.form == form).unwrap();
         let drop = |cx: &mut gpui::VisualTestContext, form: diagram::Form, x: f32, y: f32| {
             let at = canvas.read_with(cx, |c, _| c.spot(x, y));
             canvas.update(cx, |c, cx| c.drop_preset(preset(form), at, cx));
@@ -951,7 +1116,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         rows(cx, &canvas, (150., 85.), (150., 125.));
         let d = drawn(cx);
         let (moved, pin) = (by(&d, diagram::Form::Round), by(&d, diagram::Form::Pin));
-        assert_eq!((moved.y, pin.center(), pin.parent, moved.parent), (action.y + 40., (250., 147.), Some(action.id), Some(row.id)));
+        assert_eq!(
+            (moved.y, pin.center(), pin.parent, moved.parent),
+            (action.y + 40., (250., 147.), Some(action.id), Some(row.id))
+        );
         // Resized by its corner, the pin stays on the border.
         rows(cx, &canvas, (250., moved.y + moved.h), (210., moved.y + moved.h));
         let d = drawn(cx);
@@ -987,7 +1155,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         use logic::{library, relation::Relation};
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (dep, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (dep, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let drawn = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().clone());
         let family = tr("Component", "Composant");
         let preset = |name: &str| library::presets().iter().position(|p| p.family == family && p.name == name).unwrap();
@@ -1000,11 +1169,17 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         drop(cx, tr("Component", "Composant"), 360., 100.);
         let d = drawn(cx);
         let by = |d: &Diagram, form: diagram::Form| d.shapes.iter().find(|s| s.form == form).unwrap().clone();
-        let (node, artifact, component) = (by(&d, diagram::Form::Node), by(&d, diagram::Form::Rect), by(&d, diagram::Form::Component));
+        let (node, artifact, component) =
+            (by(&d, diagram::Form::Node), by(&d, diagram::Form::Rect), by(&d, diagram::Form::Component));
         assert_eq!((artifact.parent, component.parent), (Some(node.id), None));
         assert!(node.text.starts_with("«device»") && artifact.text.starts_with("«artifact»"));
         // The port, let go a little inside the left border of the component, is on it.
-        drop(cx, tr("Port (on the border of a component)", "Port (sur le bord d'un composant)"), component.x + 4., component.y + component.h / 2.);
+        drop(
+            cx,
+            tr("Port (on the border of a component)", "Port (sur le bord d'un composant)"),
+            component.x + 4.,
+            component.y + component.h / 2.,
+        );
         let port = by(&drawn(cx), diagram::Form::Pin);
         assert_eq!((port.parent, port.center().0), (Some(component.id), component.x));
         // `K` then `J`: a dashed arrow with its stereotype, from the artifact to the component; then `V` changes it.
@@ -1013,7 +1188,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         rows(cx, &canvas, (100., 160.), (400., 100.));
         let d = drawn(cx);
         let arrow = d.links.last().unwrap();
-        assert_eq!((Relation::of(arrow), arrow.text.as_str(), arrow.dashed), (Some(Relation::Deploy), "«deploy»", true));
+        assert_eq!(
+            (Relation::of(arrow), arrow.text.as_str(), arrow.dashed),
+            (Some(Relation::Deploy), "«deploy»", true)
+        );
         cx.simulate_keystrokes("escape");
         let id = arrow.id;
         let (mx, my) = (262., 123.);
@@ -1060,17 +1238,28 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         // A sequence diagram, one line of which is not understood.
         show(cx, "sequenceDiagram\nA->>B: hi\nB-->>A: ho\nNote over A,B: x");
         ask(cx);
-        let (path, canvas, figure) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned(), s.pane().drawing().cloned(), s.pane().figure().is_some()));
+        let (path, canvas, figure) = shell.read_with(cx, |s, _| {
+            (s.pane().file_path().cloned(), s.pane().drawing().cloned(), s.pane().figure().is_some())
+        });
         let (path, canvas) = (path.unwrap(), canvas.unwrap());
         assert!(!figure, "the diagram takes the figure's place");
         let d = canvas.read_with(cx, |c, _| c.diagram().clone());
         assert_eq!((d.shapes.len(), d.messages().len()), (2, 2));
         assert_eq!(d.shapes[0].text, "A");
-        assert!(path.starts_with(&root) && path.extension().is_some_and(|e| e == "svg") && path.file_name().unwrap().to_string_lossy().contains(tr("diagram", "schéma")), "{path:?}");
+        assert!(
+            path.starts_with(&root)
+                && path.extension().is_some_and(|e| e == "svg")
+                && path.file_name().unwrap().to_string_lossy().contains(tr("diagram", "schéma")),
+            "{path:?}"
+        );
         assert_eq!(Diagram::from_svg(&fs::read_to_string(&path).unwrap()).unwrap(), d);
         assert_eq!(files(&root), count + 1);
         // What was not understood is said: one line.
-        assert!(shell.read_with(cx, |s, _| s.toasts.iter().any(|t| t.text.starts_with("1 ") && t.text.contains(tr("not understood", "pas été comprise")))));
+        assert!(shell.read_with(cx, |s, _| {
+            s.toasts
+                .iter()
+                .any(|t| t.text.starts_with("1 ") && t.text.contains(tr("not understood", "pas été comprise")))
+        }));
         // The same again makes a second file under another name: nothing is overwritten.
         show(cx, "sequenceDiagram\nA->>B: hi\nB-->>A: ho");
         ask(cx);
@@ -1097,7 +1286,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             s.new_diagram(window, cx);
         });
         cx.run_until_parked();
-        let made: Vec<_> = fs::read_dir(&root).unwrap().flatten().map(|e| e.path()).filter(|p| !before.contains(p)).collect();
+        let made: Vec<_> =
+            fs::read_dir(&root).unwrap().flatten().map(|e| e.path()).filter(|p| !before.contains(p)).collect();
         assert!(made.len() == 1 && made[0].extension().is_some_and(|e| e == "svg") && made[0].is_file(), "{made:?}");
         // The same for a new note.
         shell.update_in(cx, |s, window, cx| {
@@ -1117,8 +1307,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         use logic::library;
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (drag, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
-        let centre = |cx: &mut gpui::VisualTestContext, selector: &'static str| cx.debug_bounds(selector).map(|b| b.center());
+        let (drag, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let centre =
+            |cx: &mut gpui::VisualTestContext, selector: &'static str| cx.debug_bounds(selector).map(|b| b.center());
         // From the dock: the rectangle, in the menu of shapes.
         let opener = centre(cx, "d-shapes").expect("the shapes button");
         cx.simulate_click(opener, gpui::Modifiers::none());
@@ -1126,7 +1318,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let from = centre(cx, "d-tool-r").expect("the rectangle row");
         let to = canvas.read_with(cx, |c, _| c.spot(250., 150.));
         cx.simulate_mouse_down(from, MouseButton::Left, gpui::Modifiers::none());
-        cx.simulate_mouse_move(from + gpui::point(gpui::px(10.), gpui::px(10.)), MouseButton::Left, gpui::Modifiers::none());
+        cx.simulate_mouse_move(
+            from + gpui::point(gpui::px(10.), gpui::px(10.)),
+            MouseButton::Left,
+            gpui::Modifiers::none(),
+        );
         cx.simulate_mouse_move(to, MouseButton::Left, gpui::Modifiers::none());
         let ghost = |cx: &mut gpui::VisualTestContext| {
             cx.update(|window, _| window.refresh());
@@ -1137,23 +1333,40 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_mouse_up(to, MouseButton::Left, gpui::Modifiers::none());
         cx.run_until_parked();
         let d = canvas.read_with(cx, |c, _| c.diagram().clone());
-        let spot = |cx: &mut gpui::VisualTestContext, s: &diagram::Shape| canvas.read_with(cx, |c, _| c.spot(s.x + s.w / 2., s.y + s.h / 2.));
+        let spot = |cx: &mut gpui::VisualTestContext, s: &diagram::Shape| {
+            canvas.read_with(cx, |c, _| c.spot(s.x + s.w / 2., s.y + s.h / 2.))
+        };
         let rect = spot(cx, &d.shapes[0]);
-        let near = |a: gpui::Point<gpui::Pixels>, b: gpui::Point<gpui::Pixels>| f32::from((a.x - b.x).abs()).max(f32::from((a.y - b.y).abs()));
+        let near = |a: gpui::Point<gpui::Pixels>, b: gpui::Point<gpui::Pixels>| {
+            f32::from((a.x - b.x).abs()).max(f32::from((a.y - b.y).abs()))
+        };
         assert!(near(rect, to) <= 5., "bar: the shape is at {rect:?}, the pointer at {to:?}");
         if let Some(g) = bar_ghost {
-            assert!(near(g, to) <= 3., "bar: the picture under the pointer is at {g:?}, the pointer at {to:?}, the button was at {from:?}, bounds {:?}", cx.debug_bounds("d-placing"));
+            assert!(
+                near(g, to) <= 3.,
+                "bar: the picture under the pointer is at {g:?}, the pointer at {to:?}, the button was at {from:?}, bounds {:?}",
+                cx.debug_bounds("d-placing")
+            );
         }
         // From the library: a class, from the middle of its row, and from the left end of it.
         cx.simulate_input("s");
-        let class = library::presets().iter().position(|p| p.form == diagram::Form::Rect && p.text.starts_with("NomDeClasse") || p.text.starts_with("ClassName")).unwrap();
+        let class = library::presets()
+            .iter()
+            .position(|p| {
+                p.form == diagram::Form::Rect && p.text.starts_with("NomDeClasse") || p.text.starts_with("ClassName")
+            })
+            .unwrap();
         for (k, grab) in [0.5f32, 0.05].into_iter().enumerate() {
             let selector: &'static str = Box::leak(format!("d-preset-{class}").into_boxed_str());
             let bounds = cx.debug_bounds(selector).expect("the class row");
             let from = gpui::point(bounds.origin.x + bounds.size.width * grab, bounds.center().y);
             let to = canvas.read_with(cx, |c, _| c.spot(250., 150. + 80. * (k as f32 + 1.)));
             cx.simulate_mouse_down(from, MouseButton::Left, gpui::Modifiers::none());
-            cx.simulate_mouse_move(from + gpui::point(gpui::px(10.), gpui::px(10.)), MouseButton::Left, gpui::Modifiers::none());
+            cx.simulate_mouse_move(
+                from + gpui::point(gpui::px(10.), gpui::px(10.)),
+                MouseButton::Left,
+                gpui::Modifiers::none(),
+            );
             cx.simulate_mouse_move(to, MouseButton::Left, gpui::Modifiers::none());
             let library_ghost = ghost(cx);
             cx.simulate_mouse_up(to, MouseButton::Left, gpui::Modifiers::none());
@@ -1163,7 +1376,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             let at = spot(cx, &shape);
             assert!(near(at, to) <= 5., "library, grab {grab}: the shape is at {at:?}, the pointer at {to:?}");
             if let Some(g) = library_ghost {
-                assert!(near(g, to) <= 3., "library, grab {grab}: the picture under the pointer is at {g:?}, the pointer at {to:?}");
+                assert!(
+                    near(g, to) <= 3.,
+                    "library, grab {grab}: the picture under the pointer is at {g:?}, the pointer at {to:?}"
+                );
             }
             // The library is still open for the next one.
             if k == 0 {
@@ -1176,11 +1392,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     }
     // The chrome of the canvas: a dock at the bottom, menus that name what they hold, a bar over the selection.
     {
-        use logic::relation::Relation;
         use gpui::{Bounds, Pixels};
+        use logic::relation::Relation;
         cx.simulate_keystrokes("secondary-shift-d");
         cx.run_until_parked();
-        let (chrome, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+        let (chrome, canvas) =
+            shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let window = cx.update(|w, _| w.viewport_size());
         let bounds = |cx: &mut gpui::VisualTestContext, selector: String| -> Option<Bounds<Pixels>> {
             let selector: &'static str = Box::leak(selector.into_boxed_str());
@@ -1189,21 +1406,41 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             cx.run_until_parked();
             cx.debug_bounds(selector)
         };
-        let inside = |b: Bounds<Pixels>| b.origin.x >= gpui::px(0.) && b.origin.y >= gpui::px(0.) && b.origin.x + b.size.width <= window.width && b.origin.y + b.size.height <= window.height;
+        let inside = |b: Bounds<Pixels>| {
+            b.origin.x >= gpui::px(0.)
+                && b.origin.y >= gpui::px(0.)
+                && b.origin.x + b.size.width <= window.width
+                && b.origin.y + b.size.height <= window.height
+        };
         let click = |cx: &mut gpui::VisualTestContext, selector: String| {
             let at = bounds(cx, selector.clone()).unwrap_or_else(|| panic!("{selector} is not on the screen")).center();
             cx.simulate_click(at, gpui::Modifiers::none());
             cx.run_until_parked();
         };
         // The dock: one row, in the lower half of the window, nothing on anything else.
-        let dock: Vec<Bounds<Pixels>> = ["d-tool-v", "d-shapes", "d-relations", "d-tool-t", "d-library"].iter().map(|s| bounds(cx, s.to_string()).unwrap_or_else(|| panic!("{s}: no button"))).collect();
-        assert!(dock.iter().all(|b| inside(*b) && b.center().y > window.height / 2. && (b.center().y - dock[0].center().y).abs() < gpui::px(2.)), "{dock:?}");
+        let dock: Vec<Bounds<Pixels>> = ["d-tool-v", "d-shapes", "d-relations", "d-tool-t", "d-library"]
+            .iter()
+            .map(|s| bounds(cx, s.to_string()).unwrap_or_else(|| panic!("{s}: no button")))
+            .collect();
+        assert!(
+            dock.iter().all(|b| inside(*b)
+                && b.center().y > window.height / 2.
+                && (b.center().y - dock[0].center().y).abs() < gpui::px(2.)),
+            "{dock:?}"
+        );
         assert!(dock.iter().enumerate().all(|(i, a)| dock.iter().skip(i + 1).all(|b| !a.intersects(b))), "{dock:?}");
         // The menu of shapes names ten, one under the other, inside the window, and picking one is the tool.
         click(cx, "d-shapes".into());
         let keys = ["r", "u", "o", "d", "c", "p", "n", "g", "f", "w"];
-        let rows: Vec<Bounds<Pixels>> = keys.iter().map(|k| bounds(cx, format!("d-tool-{k}")).unwrap_or_else(|| panic!("no row for {k}"))).collect();
-        assert!(rows.iter().all(|b| inside(*b)) && rows.windows(2).all(|w| w[0].origin.y + w[0].size.height <= w[1].origin.y + gpui::px(0.5)), "{rows:?}");
+        let rows: Vec<Bounds<Pixels>> = keys
+            .iter()
+            .map(|k| bounds(cx, format!("d-tool-{k}")).unwrap_or_else(|| panic!("no row for {k}")))
+            .collect();
+        assert!(
+            rows.iter().all(|b| inside(*b))
+                && rows.windows(2).all(|w| w[0].origin.y + w[0].size.height <= w[1].origin.y + gpui::px(0.5)),
+            "{rows:?}"
+        );
         click(cx, "d-tool-o".into());
         assert_eq!(canvas.read_with(cx, |c, _| c.tool()), canvas::Tool::Shape(diagram::Form::Ellipse));
         // (The bounds of what is not drawn any more stay in the table: the state is what is read.)
@@ -1212,7 +1449,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         // The menu of relationships: the 24 of them and the n-ary association, none on another, all in the window.
         cx.simulate_keystrokes("escape");
         click(cx, "d-relations".into());
-        let all: Vec<Bounds<Pixels>> = Relation::ALL.iter().map(|r| bounds(cx, format!("d-relation-{}", *r as usize)).unwrap_or_else(|| panic!("no row for {r:?}"))).collect();
+        let all: Vec<Bounds<Pixels>> = Relation::ALL
+            .iter()
+            .map(|r| bounds(cx, format!("d-relation-{}", *r as usize)).unwrap_or_else(|| panic!("no row for {r:?}")))
+            .collect();
         assert!(all.iter().all(|b| inside(*b)), "{all:?}");
         assert!(all.iter().enumerate().all(|(i, a)| all.iter().skip(i + 1).all(|b| !a.intersects(b))), "rows overlap");
         click(cx, format!("d-relation-{}", Relation::Generalization as usize));
@@ -1255,14 +1495,28 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             cx.run_until_parked();
             let narrow = cx.update(|w, _| w.viewport_size());
             let (bar, dock) = (bounds(cx, "d-selection-bar".into()).unwrap(), bounds(cx, "d-library".into()).unwrap());
-            let fits = |b: Bounds<Pixels>| b.origin.x >= gpui::px(0.) && b.origin.y >= gpui::px(0.) && b.origin.x + b.size.width <= narrow.width && b.origin.y + b.size.height <= narrow.height;
+            let fits = |b: Bounds<Pixels>| {
+                b.origin.x >= gpui::px(0.)
+                    && b.origin.y >= gpui::px(0.)
+                    && b.origin.x + b.size.width <= narrow.width
+                    && b.origin.y + b.size.height <= narrow.height
+            };
             assert!(fits(bar) && fits(dock), "{width}: bar {bar:?}, dock {dock:?}, window {narrow:?}");
             let menu = bounds(cx, "d-delete".into()).unwrap();
-            assert!(bar.contains(&menu.center()) && fits(menu), "{width}: the last button of the bar is outside it: {menu:?}");
+            assert!(
+                bar.contains(&menu.center()) && fits(menu),
+                "{width}: the last button of the bar is outside it: {menu:?}"
+            );
             // The zoom is not on the dock.
             let zoom = [bounds(cx, "d-zoom-in".into()).unwrap(), bounds(cx, "d-zoom-out".into()).unwrap()];
-            let row: Vec<_> = ["d-tool-v", "d-shapes", "d-relations", "d-tool-t", "d-library"].iter().map(|s| bounds(cx, s.to_string()).unwrap()).collect();
-            assert!(zoom.iter().all(|z| fits(*z) && row.iter().all(|d| !z.intersects(d))), "{width}: the zoom {zoom:?} is on the dock {row:?}");
+            let row: Vec<_> = ["d-tool-v", "d-shapes", "d-relations", "d-tool-t", "d-library"]
+                .iter()
+                .map(|s| bounds(cx, s.to_string()).unwrap())
+                .collect();
+            assert!(
+                zoom.iter().all(|z| fits(*z) && row.iter().all(|d| !z.intersects(d))),
+                "{width}: the zoom {zoom:?} is on the dock {row:?}"
+            );
         }
         cx.simulate_resize(window);
         cx.update(|window, _| window.refresh());
@@ -1281,13 +1535,19 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         assert!(!chrome_of(cx).2);
         // Pointing at a shape lights it and shows the handles an arrow is drawn from; dragging one to another shape
         // draws it, with the look of the last arrow picked (the key `A` made it a plain arrow).
-        let (rect, ellipse) = canvas.read_with(cx, |c, _| (c.diagram().shapes[0].clone(), c.diagram().shapes[1].clone()));
-        let (before, over) = canvas.read_with(cx, |c, _| (c.diagram().links.len(), c.spot(rect.x + rect.w / 2., rect.y + rect.h / 2.)));
+        let (rect, ellipse) =
+            canvas.read_with(cx, |c, _| (c.diagram().shapes[0].clone(), c.diagram().shapes[1].clone()));
+        let (before, over) =
+            canvas.read_with(cx, |c, _| (c.diagram().links.len(), c.spot(rect.x + rect.w / 2., rect.y + rect.h / 2.)));
         cx.simulate_mouse_move(over, None, gpui::Modifiers::none());
         assert_eq!(canvas.read_with(cx, |c, _| c.pointed().0), Some(rect.id));
         let handle = canvas.read_with(cx, |c, _| c.handle_spot(rect.id, 1)).unwrap();
         cx.simulate_mouse_move(handle, None, gpui::Modifiers::none());
-        assert_eq!(canvas.read_with(cx, |c, _| c.pointed().0), Some(rect.id), "the handle is part of the shape it belongs to");
+        assert_eq!(
+            canvas.read_with(cx, |c, _| c.pointed().0),
+            Some(rect.id),
+            "the handle is part of the shape it belongs to"
+        );
         let target = canvas.read_with(cx, |c, _| c.spot(ellipse.x + ellipse.w / 2., ellipse.y + ellipse.h / 2.));
         cx.simulate_mouse_down(handle, MouseButton::Left, gpui::Modifiers::none());
         cx.simulate_mouse_move(target, MouseButton::Left, gpui::Modifiers::none());
@@ -1320,7 +1580,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.run_until_parked();
         let drawn = canvas.read_with(cx, |c, _| c.diagram().clone());
         let made = drawn.links.last().unwrap();
-        assert_eq!((drawn.links.len(), made.from, made.to.shape()), (before + 1, diagram::End::Pin(rect.id, 0.25, 0.), Some(ellipse.id)), "{made:?}");
+        assert_eq!(
+            (drawn.links.len(), made.from, made.to.shape()),
+            (before + 1, diagram::End::Pin(rect.id, 0.25, 0.), Some(ellipse.id)),
+            "{made:?}"
+        );
         // The shapes did not move: the gesture drew, it did not drag.
         assert_eq!((drawn.shapes[0].x, drawn.shapes[0].y), (rect.x, rect.y));
         // One step of undo takes it back.
@@ -1350,7 +1614,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         click(cx, "d-cm-duplicate".into());
         assert_eq!((shapes(cx), canvas.read_with(cx, |c, _| c.pointed().1)), (count + 1, false));
         // On an arrow: turn it around.
-        let (link, mid) = canvas.read_with(cx, |c, _| (c.diagram().links.last().unwrap().clone(), c.diagram().mid(c.diagram().links.last().unwrap().id).unwrap()));
+        let (link, mid) = canvas.read_with(cx, |c, _| {
+            (c.diagram().links.last().unwrap().clone(), c.diagram().mid(c.diagram().links.last().unwrap().id).unwrap())
+        });
         let on = canvas.read_with(cx, |c, _| c.spot(mid.0, mid.1));
         right(cx, on);
         click(cx, "d-cm-reverse".into());
@@ -1403,7 +1669,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         assert_eq!(canvas.read_with(cx, |c, _| c.diagram().shape(rect.id).unwrap().x), x);
         cx.simulate_keystrokes("escape");
         // Fill and dashes agree on a mixed selection: on, unless all are on already.
-        let fills = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().shapes.iter().map(|s| s.fill).collect::<Vec<_>>());
+        let fills = |cx: &mut gpui::VisualTestContext| {
+            canvas.read_with(cx, |c, _| c.diagram().shapes.iter().map(|s| s.fill).collect::<Vec<_>>())
+        };
         cx.simulate_keystrokes("secondary-a");
         click(cx, "d-fill".into());
         assert!(fills(cx).iter().all(|f| *f), "{:?}", fills(cx));
@@ -1423,7 +1691,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_mouse_move(to, MouseButton::Left, gpui::Modifiers::none());
         cx.simulate_mouse_up(dock, MouseButton::Left, gpui::Modifiers::none());
         cx.run_until_parked();
-        assert!(!canvas.read_with(cx, |c, _| c.gesture().0), "the drag is still on after the button was let go over the dock");
+        assert!(
+            !canvas.read_with(cx, |c, _| c.gesture().0),
+            "the drag is still on after the button was let go over the dock"
+        );
         let last = canvas.read_with(cx, |c, _| c.diagram().shapes.last().unwrap().clone());
         assert_eq!((last.w, last.h), (120., 50.), "{last:?}");
         cx.simulate_keystrokes("escape");
@@ -1438,7 +1709,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_keystrokes("escape");
         cx.simulate_input("k");
         cx.simulate_keystrokes("up enter");
-        assert_eq!(canvas.read_with(cx, |c, _| c.tool()), canvas::Tool::Link(Relation::Lost), "the cursor goes round: up from the first row is the last");
+        assert_eq!(
+            canvas.read_with(cx, |c, _| c.tool()),
+            canvas::Tool::Link(Relation::Lost),
+            "the cursor goes round: up from the first row is the last"
+        );
         cx.simulate_keystrokes("escape");
         // In the menu of a right click: delete is the third row of a shape's.
         let count = shapes(cx);

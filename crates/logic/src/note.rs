@@ -83,7 +83,10 @@ mod tests {
     #[test]
     fn from_text_derives_everything() {
         let n = note(TEXT, false);
-        assert_eq!((&n.tags[..], &n.links[..], &n.aliases[..]), (&["étiquette".to_string()][..], &[NoteKey::of("cible")][..], &["Pseudo".to_string()][..]));
+        assert_eq!(
+            (&n.tags[..], &n.links[..], &n.aliases[..]),
+            (&["étiquette".to_string()][..], &[NoteKey::of("cible")][..], &["Pseudo".to_string()][..])
+        );
         // A template keeps the text and nothing derived from it; empty text is fine.
         let t = note(TEXT, true);
         assert!(t.tags.is_empty() && t.links.is_empty() && t.aliases.is_empty() && *t.body == *TEXT);

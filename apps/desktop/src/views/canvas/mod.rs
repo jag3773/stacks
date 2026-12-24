@@ -20,20 +20,31 @@ const ZOOM: zoom::Limits = zoom::Limits::new(0.2, 4.);
 use gpui::{
     App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, ElementInputHandler, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, FontStyle, FontWeight, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, PathBuilder, Pixels, Point, ScrollWheelEvent, SharedString, StrikethroughStyle, TextRun, UTF16Selection, UnderlineStyle,
-    Window, actions, canvas, div, fill, font, point, prelude::*, px, quad, rgb, size, svg,
+    MouseUpEvent, PathBuilder, Pixels, Point, ScrollWheelEvent, SharedString, StrikethroughStyle, TextRun,
+    UTF16Selection, UnderlineStyle, Window, actions, canvas, div, fill, font, point, prelude::*, px, quad, rgb, size,
+    svg,
 };
 
+use crate::{
+    ui::line::{self as input, Line as Input, To},
+    ui::theme::Theme,
+    ui::widgets::{button, tip},
+};
 use logic::diagram::{self, Anchor, Cmd, Diagram, End, Form, Route, Slot};
+use logic::lang::tr;
 use logic::library::{self, Preset};
 use logic::relation::Relation;
+use logic::richtext::{self, Span};
 use logic::undo::History;
 use logic::zoom;
-use logic::richtext::{self, Span};
-use logic::lang::tr;
-use crate::{ui::theme::Theme, ui::line::{self as input, Line as Input, To}, ui::widgets::{button, tip}};
 
-actions!(canvas, [ZoomIn, ZoomOut, ZoomFit, Erase, EraseNext, Duplicate, SelectAll, Undo, Redo, Confirm, Cancel, Left, Right, Up, Down, SelectUp, SelectDown, Paste, NextText]);
+actions!(
+    canvas,
+    [
+        ZoomIn, ZoomOut, ZoomFit, Erase, EraseNext, Duplicate, SelectAll, Undo, Redo, Confirm, Cancel, Left, Right, Up,
+        Down, SelectUp, SelectDown, Paste, NextText
+    ]
+);
 
 pub enum CanvasEvent {
     /// The diagram changed: it needs saving.
@@ -111,7 +122,10 @@ fn tool_label(tool: Tool) -> &'static str {
         Tool::Shape(Form::Note) => "Note",
         Tool::Shape(Form::Text) => tr("Text", "Texte"),
         Tool::Shape(Form::Package) => tr("Package (holds shapes)", "Paquetage (contient des formes)"),
-        Tool::Shape(Form::Frame) => tr("Frame: a system boundary, a composite state (holds shapes)", "Cadre : frontière d'un système, état composite (contient des formes)"),
+        Tool::Shape(Form::Frame) => tr(
+            "Frame: a system boundary, a composite state (holds shapes)",
+            "Cadre : frontière d'un système, état composite (contient des formes)",
+        ),
         Tool::Shape(Form::Lane) => tr("Swimlane (holds shapes)", "Couloir (contient des formes)"),
         Tool::Shape(Form::Branch) => tr("N-ary association (a small diamond)", "Association n-aire (un petit losange)"),
         // The shapes of state machines and the like come from the library, by their preset.
@@ -175,7 +189,12 @@ impl Render for Placing {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let (dx, dy) = self.shift();
         // A margin on the root itself is ignored: the picture is moved inside it.
-        div().child(div().ml(px(dx)).mt(px(dy)).child(button("d-placing", self.1, true, self.2).debug_selector(|| "d-placing".into())))
+        div().child(
+            div()
+                .ml(px(dx))
+                .mt(px(dy))
+                .child(button("d-placing", self.1, true, self.2).debug_selector(|| "d-placing".into())),
+        )
     }
 }
 
@@ -202,18 +221,42 @@ fn made_by(tool: Tool) -> Option<(Form, Option<Preset>)> {
 enum Drag {
     None,
     /// Moving the selection, from `last`; `begun` once it has moved.
-    Move { last: (f32, f32), begun: bool },
+    Move {
+        last: (f32, f32),
+        begun: bool,
+    },
     /// Dragged corner of a shape: the opposite corner, `fixed`, does not move.
-    Resize { id: u32, fixed: (f32, f32) },
-    Marquee { from: (f32, f32), to: (f32, f32) },
-    Create { id: u32, from: (f32, f32) },
+    Resize {
+        id: u32,
+        fixed: (f32, f32),
+    },
+    Marquee {
+        from: (f32, f32),
+        to: (f32, f32),
+    },
+    Create {
+        id: u32,
+        from: (f32, f32),
+    },
     /// End of an arrow (`to`: its head) being dragged.
-    Tip { id: u32, to: bool },
+    Tip {
+        id: u32,
+        to: bool,
+    },
     /// A message of a sequence diagram dragged up or down: it takes the place among the others its height gives it.
-    Reorder { id: u32, begun: bool },
+    Reorder {
+        id: u32,
+        begun: bool,
+    },
     /// Text at an end of an arrow being dragged along its stroke; `begun` once it has moved.
-    Along { id: u32, slot: Slot, begun: bool },
-    Pan { last: Point<Pixels> },
+    Along {
+        id: u32,
+        slot: Slot,
+        begun: bool,
+    },
+    Pan {
+        last: Point<Pixels>,
+    },
     /// Selecting in the text being written, from where the button went down.
     Text,
 }
@@ -473,7 +516,10 @@ impl Canvas {
         match color {
             0 => self.theme.text,
             // Darkened on a light theme, lightened on a dark one, until it reads.
-            i => crate::ui::theme::legible(rgb(diagram::COLORS[i as usize % diagram::COLORS.len()]).into(), self.theme.bg),
+            i => crate::ui::theme::legible(
+                rgb(diagram::COLORS[i as usize % diagram::COLORS.len()]).into(),
+                self.theme.bg,
+            ),
         }
     }
 
@@ -547,7 +593,9 @@ impl Canvas {
         let wrapper = library::presets().into_iter().nth(preset).filter(|p| p.form == Form::Fragment);
         let messages = self.diagram.messages();
         let ids: Vec<u32> = self.selected.iter().copied().filter(|id| messages.contains(id)).collect();
-        if let (Some(wrapper), false, true) = (wrapper, ids.is_empty(), self.editing.is_none() && self.tool == Tool::Select) {
+        if let (Some(wrapper), false, true) =
+            (wrapper, ids.is_empty(), self.editing.is_none() && self.tool == Tool::Select)
+        {
             let mut next = self.diagram.clone();
             if let Some(id) = next.wrap(&ids, wrapper.text) {
                 self.remember();
@@ -589,11 +637,16 @@ impl Canvas {
     }
 }
 
-
 // The text and the selection an input method works on are those of the label being written; outside
 // writing, a composition does nothing (a dead key must not pick a tool) and committed text goes to `typed`.
 impl EntityInputHandler for Canvas {
-    fn text_for_range(&mut self, range: Range<usize>, _: &mut Option<Range<usize>>, _: &mut Window, _: &mut Context<Self>) -> Option<String> {
+    fn text_for_range(
+        &mut self,
+        range: Range<usize>,
+        _: &mut Option<Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<String> {
         self.editing.as_ref().map(|w| w.field.text_utf16(range))
     }
 
@@ -612,7 +665,13 @@ impl EntityInputHandler for Canvas {
         }
     }
 
-    fn replace_text_in_range(&mut self, range: Option<Range<usize>>, text: &str, _: &mut Window, cx: &mut Context<Self>) {
+    fn replace_text_in_range(
+        &mut self,
+        range: Option<Range<usize>>,
+        text: &str,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match &mut self.editing {
             Some(writing) => {
                 writing.field.commit(range, text);
@@ -622,7 +681,14 @@ impl EntityInputHandler for Canvas {
         }
     }
 
-    fn replace_and_mark_text_in_range(&mut self, range: Option<Range<usize>>, text: &str, selected: Option<Range<usize>>, _: &mut Window, cx: &mut Context<Self>) {
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        range: Option<Range<usize>>,
+        text: &str,
+        selected: Option<Range<usize>>,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(writing) = &mut self.editing {
             writing.field.compose(range, text, selected);
             self.wrote(cx);
@@ -630,7 +696,13 @@ impl EntityInputHandler for Canvas {
     }
 
     /// The candidate window opens under the character, where its line was last drawn.
-    fn bounds_for_range(&mut self, range: Range<usize>, _: Bounds<Pixels>, _: &mut Window, _: &mut Context<Self>) -> Option<Bounds<Pixels>> {
+    fn bounds_for_range(
+        &mut self,
+        range: Range<usize>,
+        _: Bounds<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
         let at = self.editing.as_ref()?.field.text_utf16(0..range.start).len();
         let row = self.rows.iter().rev().find(|r| r.start <= at)?;
         Some(Bounds::new(point(row.x(at.min(row.end())), row.origin.y), size(px(2.), px(diagram::LINE * self.zoom))))
@@ -642,14 +714,12 @@ impl EntityInputHandler for Canvas {
     }
 }
 
-
 /// Theme text colour as `0xrrggbb`, for the neutral stroke of a diagram
 /// drawn outside the canvas.
 pub fn neutral(theme: Theme) -> u32 {
     let [r, g, b] = crate::ui::theme::rgb8(theme.text);
     (r as u32) << 16 | (g as u32) << 8 | b as u32
 }
-
 
 #[cfg(test)]
 mod ghost_tests {
@@ -659,7 +729,15 @@ mod ghost_tests {
     fn the_picture_dragged_is_centred_on_the_pointer_wherever_it_was_taken_hold_of() {
         // gpui draws it at pointer - grab; moved by `shift`, its centre is the pointer, for a button and for a wide row.
         for grab in [(0., 0.), (14., 14.), (3., 25.), (240., 12.), (600., 30.), (-4., -2.)] {
-            let placing = Placing(Tool::Select, "d-rect.svg", crate::ui::theme::Theme::of(&logic::prefs::Prefs::parse("theme=Stacks Light\n"), gpui::WindowAppearance::Light), point(px(grab.0), px(grab.1)));
+            let placing = Placing(
+                Tool::Select,
+                "d-rect.svg",
+                crate::ui::theme::Theme::of(
+                    &logic::prefs::Prefs::parse("theme=Stacks Light\n"),
+                    gpui::WindowAppearance::Light,
+                ),
+                point(px(grab.0), px(grab.1)),
+            );
             let (dx, dy) = placing.shift();
             let (left, top) = (-grab.0 + dx, -grab.1 + dy);
             assert_eq!((left + GHOST / 2., top + GHOST / 2.), (0., 0.), "{grab:?}");
@@ -669,7 +747,11 @@ mod ghost_tests {
     #[test]
     fn every_head_and_every_route_has_an_icon_the_assets_know() {
         use gpui::AssetSource;
-        let icons = diagram::Head::ALL.iter().map(|(h, _)| head_icon(*h).0).chain(Route::ALL.iter().map(|(r, _)| route_icon(*r))).chain(["d-reverse.svg"]);
+        let icons = diagram::Head::ALL
+            .iter()
+            .map(|(h, _)| head_icon(*h).0)
+            .chain(Route::ALL.iter().map(|(r, _)| route_icon(*r)))
+            .chain(["d-reverse.svg"]);
         for icon in icons {
             assert!(crate::ui::assets::Assets.load(icon).unwrap().is_some(), "{icon} is not an asset");
         }

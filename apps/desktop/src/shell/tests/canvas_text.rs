@@ -4,8 +4,8 @@
 //! clipboard.
 
 use super::*;
-use logic::diagram::{Diagram, End, Head, Route, Slot};
 use gpui::{Modifiers, MouseButton};
+use logic::diagram::{Diagram, End, Head, Route, Slot};
 
 #[gpui::test]
 fn label_editing_goes_by_displayed_character(cx: &mut TestAppContext) {
@@ -75,7 +75,13 @@ fn open(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, path: &Path) ->
 }
 
 fn press(cx: &mut gpui::VisualTestContext, at: Point<Pixels>, modifiers: gpui::Modifiers, clicks: usize) {
-    cx.simulate_event(gpui::MouseDownEvent { position: at, modifiers, button: MouseButton::Left, click_count: clicks, first_mouse: false });
+    cx.simulate_event(gpui::MouseDownEvent {
+        position: at,
+        modifiers,
+        button: MouseButton::Left,
+        click_count: clicks,
+        first_mouse: false,
+    });
     cx.simulate_event(gpui::MouseUpEvent { position: at, modifiers, button: MouseButton::Left, click_count: clicks });
     cx.run_until_parked();
 }
@@ -89,10 +95,14 @@ fn a_label_is_edited_like_text(cx: &mut TestAppContext) {
     let path = root.join("Labels.svg");
     fs::write(&path, drawing.to_svg(diagram::COLORS[0])).unwrap();
     let canvas = open(&shell, cx, &path);
-    let writing = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.label().map(|(t, r)| (t.to_string(), r)));
-    let text = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().shape(rect).unwrap().text.clone());
+    let writing =
+        |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.label().map(|(t, r)| (t.to_string(), r)));
+    let text =
+        |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().shape(rect).unwrap().text.clone());
     // A point on the line of byte `at` of the text being written, at the left of that character.
-    let byte = |cx: &mut gpui::VisualTestContext, at: usize| canvas.read_with(cx, |c, _| c.spot_of_byte(at).unwrap()) + point(px(0.), px(8.));
+    let byte = |cx: &mut gpui::VisualTestContext, at: usize| {
+        canvas.read_with(cx, |c, _| c.spot_of_byte(at).unwrap()) + point(px(0.), px(8.))
+    };
     let clipboard = |cx: &mut gpui::VisualTestContext| cx.read_from_clipboard().and_then(|c| c.text());
     let centre = canvas.read_with(cx, |c, _| c.spot(80., 30.));
     press(cx, centre, gpui::Modifiers::none(), 1);
@@ -200,7 +210,8 @@ fn the_cursor_follows_the_glyphs_in_classes_arrows_and_at_any_zoom(cx: &mut Test
     let path = root.join("Classes.svg");
     fs::write(&path, drawing.to_svg(diagram::COLORS[0])).unwrap();
     let canvas = open(&shell, cx, &path);
-    let writing = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.label().map(|(t, r)| (t.to_string(), r)));
+    let writing =
+        |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.label().map(|(t, r)| (t.to_string(), r)));
     let byte = |cx: &mut gpui::VisualTestContext, at: usize| canvas.read_with(cx, |c, _| c.spot_of_byte(at).unwrap());
 
     for zoom in ["-", "0", "+"] {
@@ -209,14 +220,26 @@ fn the_cursor_follows_the_glyphs_in_classes_arrows_and_at_any_zoom(cx: &mut Test
             cx.simulate_input(zoom);
         }
         let inside = canvas.read_with(cx, |c, _| c.spot(100., 60.));
-        cx.simulate_event(gpui::ScrollWheelEvent { position: inside, delta: gpui::ScrollDelta::Pixels(point(px(37.), px(-21.))), modifiers: gpui::Modifiers::none(), touch_phase: gpui::TouchPhase::Moved });
+        cx.simulate_event(gpui::ScrollWheelEvent {
+            position: inside,
+            delta: gpui::ScrollDelta::Pixels(point(px(37.), px(-21.))),
+            modifiers: gpui::Modifiers::none(),
+            touch_phase: gpui::TouchPhase::Moved,
+        });
         cx.run_until_parked();
         let scale = canvas.read_with(cx, |c, _| f32::from(c.spot(1., 0.).x - c.spot(0., 0.).x));
         press(cx, canvas.read_with(cx, |c, _| c.spot(100., 60.)), gpui::Modifiers::none(), 2);
-        assert_eq!(writing(cx).map(|(t, _)| t), Some("Client\n---\n+ nom: Texte\n---\n+ payer()".into()), "zoom {scale}");
+        assert_eq!(
+            writing(cx).map(|(t, _)| t),
+            Some("Client\n---\n+ nom: Texte\n---\n+ payer()".into()),
+            "zoom {scale}"
+        );
         // The title is centred on the class; a member starts 8 units in from its left edge.
         let (left, right, middle) = (byte(cx, 0), byte(cx, 6), canvas.read_with(cx, |c, _| c.spot(100., 0.)));
-        assert!((f32::from(left.x + right.x) / 2. - f32::from(middle.x)).abs() < 1., "zoom {scale}: {left:?} {right:?} {middle:?}");
+        assert!(
+            (f32::from(left.x + right.x) / 2. - f32::from(middle.x)).abs() < 1.,
+            "zoom {scale}: {left:?} {right:?} {middle:?}"
+        );
         let (member, edge) = (byte(cx, 11), canvas.read_with(cx, |c, _| c.spot(8., 0.)));
         assert!((f32::from(member.x - edge.x)).abs() < 0.5, "zoom {scale}");
         // A click on a member puts the cursor in it; Enter there adds a line to the compartment.
@@ -277,8 +300,11 @@ fn an_input_method_composes_in_a_label(cx: &mut TestAppContext) {
     let path = root.join("Composition.svg");
     fs::write(&path, drawing.to_svg(diagram::COLORS[0])).unwrap();
     let canvas = open(&shell, cx, &path);
-    let text = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().shape(rect).unwrap().text.clone());
-    let marked = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| canvas.update(cx, |c, cx| c.marked_text_range(window, cx)));
+    let text =
+        |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().shape(rect).unwrap().text.clone());
+    let marked = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| canvas.update(cx, |c, cx| c.marked_text_range(window, cx)))
+    };
     let compose = |cx: &mut gpui::VisualTestContext, range: Option<std::ops::Range<usize>>, s: &str| {
         cx.update(|window, cx| canvas.update(cx, |c, cx| c.replace_and_mark_text_in_range(range, s, None, window, cx)));
         cx.run_until_parked();
@@ -287,13 +313,22 @@ fn an_input_method_composes_in_a_label(cx: &mut TestAppContext) {
         cx.update(|window, cx| canvas.update(cx, |c, cx| c.replace_text_in_range(range, s, window, cx)));
         cx.run_until_parked();
     };
-    let selection = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| canvas.update(cx, |c, cx| c.selected_text_range(false, window, cx).map(|s| s.range)));
-    let read = |cx: &mut gpui::VisualTestContext, range: std::ops::Range<usize>| cx.update(|window, cx| canvas.update(cx, |c, cx| c.text_for_range(range, &mut None, window, cx)));
-    let candidates = |cx: &mut gpui::VisualTestContext, at: usize| cx.update(|window, cx| canvas.update(cx, |c, cx| c.bounds_for_range(at..at, Bounds::default(), window, cx)));
+    let selection = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| canvas.update(cx, |c, cx| c.selected_text_range(false, window, cx).map(|s| s.range)))
+    };
+    let read = |cx: &mut gpui::VisualTestContext, range: std::ops::Range<usize>| {
+        cx.update(|window, cx| canvas.update(cx, |c, cx| c.text_for_range(range, &mut None, window, cx)))
+    };
+    let candidates = |cx: &mut gpui::VisualTestContext, at: usize| {
+        cx.update(|window, cx| canvas.update(cx, |c, cx| c.bounds_for_range(at..at, Bounds::default(), window, cx)))
+    };
 
     // Outside writing, a composition neither writes nor picks a tool.
     compose(cx, None, "r");
-    assert_eq!((canvas.read_with(cx, |c, _| c.tool()), marked(cx), text(cx)), (crate::views::canvas::Tool::Select, None, "Alpha\nBeta".into()));
+    assert_eq!(
+        (canvas.read_with(cx, |c, _| c.tool()), marked(cx), text(cx)),
+        (crate::views::canvas::Tool::Select, None, "Alpha\nBeta".into())
+    );
 
     press(cx, canvas.read_with(cx, |c, _| c.spot(100., 30.)), Modifiers::none(), 1);
     cx.simulate_keystrokes("enter");
@@ -307,7 +342,10 @@ fn an_input_method_composes_in_a_label(cx: &mut TestAppContext) {
     // The candidate window opens on the composed text, on its line (the second).
     let (spot, first) = canvas.read_with(cx, |c, _| (c.spot_of_byte(10).unwrap(), c.spot_of_byte(0).unwrap()));
     let window = candidates(cx, 10).unwrap();
-    assert!((window.origin.x - spot.x).abs() < px(0.5) && window.origin.y == spot.y && spot.y > first.y, "{window:?} {spot:?}");
+    assert!(
+        (window.origin.x - spot.x).abs() < px(0.5) && window.origin.y == spot.y && spot.y > first.y,
+        "{window:?} {spot:?}"
+    );
     commit(cx, None, "漢");
     assert_eq!((text(cx), marked(cx), selection(cx)), ("Alpha\nBeta漢".into(), None, Some(11..11)));
 
@@ -349,7 +387,12 @@ fn an_input_method_composes_in_a_label(cx: &mut TestAppContext) {
         cx.simulate_input("+");
     }
     let inside = canvas.read_with(cx, |c, _| c.spot(100., 30.));
-    cx.simulate_event(gpui::ScrollWheelEvent { position: inside, delta: gpui::ScrollDelta::Pixels(point(px(-53.), px(17.))), modifiers: Modifiers::none(), touch_phase: gpui::TouchPhase::Moved });
+    cx.simulate_event(gpui::ScrollWheelEvent {
+        position: inside,
+        delta: gpui::ScrollDelta::Pixels(point(px(-53.), px(17.))),
+        modifiers: Modifiers::none(),
+        touch_phase: gpui::TouchPhase::Moved,
+    });
     cx.run_until_parked();
     canvas.update(cx, |c, cx| c.write_in(link, Slot::Start, cx));
     cx.run_until_parked();

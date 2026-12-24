@@ -6,45 +6,45 @@ mod benches;
 mod board_header;
 mod calendar_head;
 mod canvas_nesting;
-mod sheet_header;
-mod sheet_widths;
-mod table_open;
+mod canvas_text;
+mod current_file;
 mod docks;
 mod drops;
 mod editing;
-mod export_pdf;
-mod enlarge;
 mod end_to_end;
+mod enlarge;
+mod export_pdf;
 mod feedback;
-mod floating;
 mod find_bar;
-mod vault_find;
-mod vault_health;
-mod vault_switch;
+mod floating;
 mod keyboard;
 mod keycaps;
 mod layers;
 mod layout;
 mod motion;
-mod settings_page;
-mod shortcuts_page;
 mod palette_commands;
 mod panel_rows;
-mod canvas_text;
-mod current_file;
 mod panes;
-mod render_pure;
 #[cfg(unix)]
 mod paste_failure;
-mod tabs;
+mod render_pure;
 mod save_close;
+mod settings_page;
 mod sharing;
+mod sheet_header;
+mod sheet_widths;
+mod shortcuts_page;
+mod table_open;
+mod tabs;
+mod vault_find;
+mod vault_health;
+mod vault_switch;
 mod window;
 
 use super::*;
-use logic::block;
 use crate::{ui::theme::contrast, views::editor::grid};
 use gpui::{Hsla, TestAppContext};
+use logic::block;
 
 /// The vault watcher looks at the disk every 2 s (`shell/library.rs`): a little more than one round.
 // ponytail: copied from library.rs, whose timers are not exported; export them there and use them here.
@@ -78,7 +78,12 @@ impl Shell {
     }
 
     /// Shows `mode` alone in the panel, in `panel` mode.
-    pub(super) fn show_panel(&mut self, mode: crate::views::nav::Mode, panel: crate::views::nav::Panel, cx: &mut Context<Self>) {
+    pub(super) fn show_panel(
+        &mut self,
+        mode: crate::views::nav::Mode,
+        panel: crate::views::nav::Panel,
+        cx: &mut Context<Self>,
+    ) {
         self.nav.show_alone(mode);
         self.nav.set_panel(panel);
         cx.notify();
@@ -95,9 +100,25 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 /// writes a raw radius, a raw shadow or a hover in the colour of the lines brings back the drift of seven radii.
 #[test]
 fn shapes_come_from_the_theme() {
-    let banned = [".rounded(px(", ".rounded(t.px(", "BoxShadow", ".shadow_sm", ".shadow_md", ".shadow_lg", ".shadow_xs", ".shadow_2xs", ".shadow_none", "s.bg(t.border)"];
-    for path in files(Path::new("src/views")).into_iter().chain(files(Path::new("src/shell"))).chain(files(Path::new("src/ui"))) {
-        if path.starts_with("src/shell/tests") || path.ends_with("theme.rs") || path.extension().is_none_or(|e| e != "rs") {
+    let banned = [
+        ".rounded(px(",
+        ".rounded(t.px(",
+        "BoxShadow",
+        ".shadow_sm",
+        ".shadow_md",
+        ".shadow_lg",
+        ".shadow_xs",
+        ".shadow_2xs",
+        ".shadow_none",
+        "s.bg(t.border)",
+    ];
+    for path in
+        files(Path::new("src/views")).into_iter().chain(files(Path::new("src/shell"))).chain(files(Path::new("src/ui")))
+    {
+        if path.starts_with("src/shell/tests")
+            || path.ends_with("theme.rs")
+            || path.extension().is_none_or(|e| e != "rs")
+        {
             continue;
         }
         let code = fs::read_to_string(&path).unwrap();
@@ -114,8 +135,32 @@ fn shapes_come_from_the_theme() {
 /// a text of the app. Action labels stay in the infinitive.
 #[test]
 fn french_says_vous() {
-    let tu = [" tes ", " ton ", " ta ", "Tes ", "Ton ", " tu ", "Tu ", "-toi", " t'", "réessaie", "vérifie ", "installe-le", "Tape ", "Écris ", " écris ", "Ouvre ", "Choisis ", " fais ", "Rouvre-", "commence-"];
-    for path in files(Path::new("src")).into_iter().filter(|p| !p.starts_with("src/shell/tests") && p.extension().is_some_and(|e| e == "rs")) {
+    let tu = [
+        " tes ",
+        " ton ",
+        " ta ",
+        "Tes ",
+        "Ton ",
+        " tu ",
+        "Tu ",
+        "-toi",
+        " t'",
+        "réessaie",
+        "vérifie ",
+        "installe-le",
+        "Tape ",
+        "Écris ",
+        " écris ",
+        "Ouvre ",
+        "Choisis ",
+        " fais ",
+        "Rouvre-",
+        "commence-",
+    ];
+    for path in files(Path::new("src"))
+        .into_iter()
+        .filter(|p| !p.starts_with("src/shell/tests") && p.extension().is_some_and(|e| e == "rs"))
+    {
         let code = fs::read_to_string(&path).unwrap();
         // The texts only: what is between quotes, outside comments and tests.
         let code = code.split("#[cfg(test)]\nmod tests").next().unwrap();
@@ -138,7 +183,10 @@ fn isolated_config(root: &Path) -> platform::config::Isolated {
 pub(super) use platform::scratch::TempDir;
 
 /// A shell on a fresh vault in a temporary folder.
-pub(super) fn start<'a>(cx: &'a mut TestAppContext, name: &str) -> (TempDir, Entity<Shell>, &'a mut gpui::VisualTestContext, platform::config::Isolated) {
+pub(super) fn start<'a>(
+    cx: &'a mut TestAppContext,
+    name: &str,
+) -> (TempDir, Entity<Shell>, &'a mut gpui::VisualTestContext, platform::config::Isolated) {
     let root = TempDir::new(name);
     let config = isolated_config(&root);
     cx.update(bind_keys);

@@ -1,14 +1,15 @@
 //! Typing, lists, autosave, the palette, recent notes, update checks, wikilinks.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let (shell, root) = (&j.shell, &j.root);
     let text = |cx: &mut gpui::VisualTestContext| j.text(cx);
     cx.simulate_input("# Test");
     // Footer: the counter follows typing, then counts only the selection.
-    let counts = |cx: &mut gpui::VisualTestContext| shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, _| e.counts()));
+    let counts =
+        |cx: &mut gpui::VisualTestContext| shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, _| e.counts()));
     assert_eq!(counts(cx), "1 mot · 6 caractères");
     cx.simulate_keystrokes("shift-left shift-left");
     assert_eq!(counts(cx), "Sélection : 1 mot · 2 caractères");
@@ -22,10 +23,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("secondary-enter enter");
     cx.simulate_input("suite");
     cx.simulate_keystrokes("tab");
-    assert_eq!(
-        text(cx),
-        "# Test\n1. un\n2. deux\n- [x] tâche\n    - [ ] suite"
-    );
+    assert_eq!(text(cx), "# Test\n1. un\n2. deux\n- [x] tâche\n    - [ ] suite");
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), "# Test\n1. un\n2. deux\n- [x] tâche\n- [ ] suite");
 
@@ -44,9 +42,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let recent = shell.read_with(cx, |s, _| s.recent.clone());
     assert_eq!(recent, [root.join("Courses.md"), root.join("Test.md")]);
     assert_eq!(config::load_config(), (Some(root.to_path_buf()), recent));
-    let names = shell.read_with(cx, |s, _| {
-        s.by_recency().iter().map(|n| n.name.clone()).collect::<Vec<_>>()
-    });
+    let names = shell.read_with(cx, |s, _| s.by_recency().iter().map(|n| n.name.clone()).collect::<Vec<_>>());
     assert_eq!(names, ["Courses", "Test", "Plan"]);
 
     // Palette: the text of notes is searched too (« deux » is in no name),
@@ -75,7 +71,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
 
     // Install the new version: the palette offers it when the app can do it alone.
     // Tests install nothing: the failure leaves the app in place, with its message.
-    let release = update::Release { version: "9.9.9".into(), asset: Some("file:///absent".into()), ..Default::default() };
+    let release =
+        update::Release { version: "9.9.9".into(), asset: Some("file:///absent".into()), ..Default::default() };
     shell.update(cx, |s, _| s.update = Some(release));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("mettre à jour");
@@ -96,7 +93,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     shell.update(cx, |s, cx| s.checked(None, cx));
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "GitHub")));
     shell.update(cx, |s, cx| s.checked(version("9.9.9"), cx));
-    assert!(shell.read_with(cx, |s, _| !s.told(Tone::Busy, "") && s.update.as_ref().is_some_and(|r| r.version == "9.9.9")));
+    assert!(
+        shell.read_with(cx, |s, _| !s.told(Tone::Busy, "") && s.update.as_ref().is_some_and(|r| r.version == "9.9.9"))
+    );
     shell.update(cx, |s, _| (s.update, s.toasts) = (None, Vec::new()));
 
     // Wikilink completed then new note created from the palette.

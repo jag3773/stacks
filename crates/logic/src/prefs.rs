@@ -24,8 +24,17 @@ impl Prefs {
     pub const SIZE: f32 = 16.;
 
     pub fn parse(text: &str) -> Self {
-        let mut prefs =
-            Self { theme: String::new(), font: String::new(), mono: String::new(), size: Self::SIZE, updates: true, page: String::new(), wide: String::new(), bar: String::new(), motion: String::new() };
+        let mut prefs = Self {
+            theme: String::new(),
+            font: String::new(),
+            mono: String::new(),
+            size: Self::SIZE,
+            updates: true,
+            page: String::new(),
+            wide: String::new(),
+            bar: String::new(),
+            motion: String::new(),
+        };
         for (key, value) in text.lines().filter_map(|line| line.split_once('=')) {
             match key {
                 "theme" => prefs.theme = value.into(),

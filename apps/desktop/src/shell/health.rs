@@ -7,10 +7,10 @@ use std::collections::HashSet;
 
 use gpui::{AnyElement, Context, FocusHandle, Window, div, prelude::*};
 
-use logic::lang::tr;
+use crate::ui::widgets::{group_header, page_head, pill};
 use logic::health::{self, File, FileKind, Finding, Kind};
+use logic::lang::tr;
 use store::vault;
-use crate::{ui::widgets::{group_header, page_head, pill}};
 
 use super::*;
 
@@ -89,7 +89,12 @@ impl Shell {
             Some(tab) => self.focus_pane(tab, window, cx),
             None => {
                 self.fresh_tab(window, cx);
-                let page = HealthPage { found: None, folded: HashSet::new(), focus: cx.focus_handle(), scroll: Default::default() };
+                let page = HealthPage {
+                    found: None,
+                    folded: HashSet::new(),
+                    focus: cx.focus_handle(),
+                    scroll: Default::default(),
+                };
                 window.focus(&page.focus);
                 self.pane_mut().peek = false;
                 self.pane_mut().set_cover(Cover::Health(page));
@@ -111,7 +116,8 @@ impl Shell {
         let (notes, images, dirs) = (self.notes.clone(), self.images.clone(), self.dirs.clone());
         let scanned = root.clone();
         cx.spawn(async move |this, cx| {
-            let (found, broken) = cx.background_executor().spawn(async move { scan(&scanned, &notes, &images, &dirs) }).await;
+            let (found, broken) =
+                cx.background_executor().spawn(async move { scan(&scanned, &notes, &images, &dirs) }).await;
             this.update(cx, |this, cx| {
                 this.health_running = false;
                 if this.vault.as_ref() != Some(&root) {
@@ -191,7 +197,15 @@ impl Shell {
             }
         }
         self.graph_changed(cx);
-        self.say(Tone::Done, format!("{} {links} · {} {notes}", tr("Links relinked:", "Liens corrigés :"), tr("notes rewritten:", "notes réécrites :")), cx);
+        self.say(
+            Tone::Done,
+            format!(
+                "{} {links} · {} {notes}",
+                tr("Links relinked:", "Liens corrigés :"),
+                tr("notes rewritten:", "notes réécrites :")
+            ),
+            cx,
+        );
     }
 
     fn apply_fix(&mut self, fix: Fix, window: &mut Window, cx: &mut Context<Self>) {
@@ -226,7 +240,10 @@ impl Shell {
                         Ok(()) => {
                             self.relocate(&copy, &original, true, cx);
                             let name = original.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                            let said = tr("Copy kept; the original is in the trash, to restore under another name if needed:", "Copie gardée ; l'original est dans la corbeille, à restaurer sous un autre nom au besoin :");
+                            let said = tr(
+                                "Copy kept; the original is in the trash, to restore under another name if needed:",
+                                "Copie gardée ; l'original est dans la corbeille, à restaurer sous un autre nom au besoin :",
+                            );
                             self.say(Tone::Done, format!("{said} « {name} »"), cx);
                         }
                         Err(e) => self.fail(tr("Not renamed", "Renommage impossible"), &copy, e, cx),
@@ -272,14 +289,28 @@ impl Shell {
         let name = |path: &Path| vault::stem(path);
         match finding {
             Finding::BrokenLink { note, row, target, closest } => {
-                let mut fixes = vec![(open(), Fix::Open(note.clone(), *row)), (format!("{} « {target} »", tr("Create", "Créer")), Fix::Create(target.clone()))];
-                fixes.extend(closest.iter().take(3).map(|near| (format!("{} « {near} »", tr("Relink to", "Relier à")), Fix::Relink(note.clone(), target.clone(), near.clone()))));
-                fixes.push((tr("Remove the brackets", "Retirer les crochets").to_string(), Fix::Unbracket(note.clone(), *row, target.clone())));
+                let mut fixes = vec![
+                    (open(), Fix::Open(note.clone(), *row)),
+                    (format!("{} « {target} »", tr("Create", "Créer")), Fix::Create(target.clone())),
+                ];
+                fixes.extend(closest.iter().take(3).map(|near| {
+                    (
+                        format!("{} « {near} »", tr("Relink to", "Relier à")),
+                        Fix::Relink(note.clone(), target.clone(), near.clone()),
+                    )
+                }));
+                fixes.push((
+                    tr("Remove the brackets", "Retirer les crochets").to_string(),
+                    Fix::Unbracket(note.clone(), *row, target.clone()),
+                ));
                 (format!("{} · [[{target}]] · {} {}", name(note), tr("line", "ligne"), row + 1), fixes)
             }
             Finding::TemplateLink { note, row, target, template } => (
                 format!("{} · [[{target}]] · {} {}", name(note), tr("line", "ligne"), row + 1),
-                vec![(open(), Fix::Open(note.clone(), *row)), (tr("Open the template", "Ouvrir le modèle").to_string(), Fix::Open(template.clone(), 0))],
+                vec![
+                    (open(), Fix::Open(note.clone(), *row)),
+                    (tr("Open the template", "Ouvrir le modèle").to_string(), Fix::Open(template.clone(), 0)),
+                ],
             ),
             Finding::SameName { name, notes } => {
                 let mut fixes = Vec::new();
@@ -288,27 +319,51 @@ impl Shell {
                     fixes.push((format!("{} {shown}", tr("Open", "Ouvrir")), Fix::Open(path.clone(), 0)));
                     fixes.push((format!("{} {shown}", tr("Rename", "Renommer")), Fix::Rename(path.clone())));
                 }
-                (format!("« {name} » · {}", notes.iter().map(|p| self.shown_path(p)).collect::<Vec<_>>().join(", ")), fixes)
+                (
+                    format!("« {name} » · {}", notes.iter().map(|p| self.shown_path(p)).collect::<Vec<_>>().join(", ")),
+                    fixes,
+                )
             }
             Finding::Conflict { copy, original: Some(original) } => (
                 self.shown_path(copy),
                 vec![
-                    (tr("Compare side by side", "Comparer côte à côte").to_string(), Fix::Compare(original.clone(), copy.clone())),
-                    (tr("Keep this copy", "Garder cette copie").to_string(), Fix::KeepCopy(original.clone(), copy.clone())),
+                    (
+                        tr("Compare side by side", "Comparer côte à côte").to_string(),
+                        Fix::Compare(original.clone(), copy.clone()),
+                    ),
+                    (
+                        tr("Keep this copy", "Garder cette copie").to_string(),
+                        Fix::KeepCopy(original.clone(), copy.clone()),
+                    ),
                     (tr("Keep the original", "Garder l'original").to_string(), Fix::Trash(copy.clone())),
                 ],
             ),
-            Finding::Conflict { copy, original: None } => (self.shown_path(copy), vec![(open(), Fix::Open(copy.clone(), 0)), (trash(), Fix::Trash(copy.clone()))]),
-            Finding::BadFrontMatter { note, row } => (format!("{} · {} {}", name(note), tr("line", "ligne"), row + 1), vec![(open(), Fix::Open(note.clone(), *row))]),
-            Finding::Empty { note } => (self.shown_path(note), vec![(open(), Fix::Open(note.clone(), 0)), (trash(), Fix::Trash(note.clone()))]),
-            Finding::Unused { path } => (self.shown_path(path), vec![(open(), Fix::Open(path.clone(), 0)), (trash(), Fix::Trash(path.clone()))]),
+            Finding::Conflict { copy, original: None } => {
+                (self.shown_path(copy), vec![(open(), Fix::Open(copy.clone(), 0)), (trash(), Fix::Trash(copy.clone()))])
+            }
+            Finding::BadFrontMatter { note, row } => (
+                format!("{} · {} {}", name(note), tr("line", "ligne"), row + 1),
+                vec![(open(), Fix::Open(note.clone(), *row))],
+            ),
+            Finding::Empty { note } => {
+                (self.shown_path(note), vec![(open(), Fix::Open(note.clone(), 0)), (trash(), Fix::Trash(note.clone()))])
+            }
+            Finding::Unused { path } => {
+                (self.shown_path(path), vec![(open(), Fix::Open(path.clone(), 0)), (trash(), Fix::Trash(path.clone()))])
+            }
             Finding::Heavy { path, bytes } => (
                 format!("{} · {}", self.shown_path(path), megabytes(*bytes)),
-                vec![(open(), Fix::Open(path.clone(), 0)), (tr("Show the folder", "Montrer le dossier").to_string(), Fix::Folder(path.clone()))],
+                vec![
+                    (open(), Fix::Open(path.clone(), 0)),
+                    (tr("Show the folder", "Montrer le dossier").to_string(), Fix::Folder(path.clone())),
+                ],
             ),
             Finding::Orphan { note } => (
                 self.shown_path(note),
-                vec![(open(), Fix::Open(note.clone(), 0)), (tr("Show in the graph", "Montrer dans le graphe").to_string(), Fix::Graph(note.clone()))],
+                vec![
+                    (open(), Fix::Open(note.clone(), 0)),
+                    (tr("Show in the graph", "Montrer dans le graphe").to_string(), Fix::Graph(note.clone())),
+                ],
             ),
         }
     }
@@ -333,7 +388,10 @@ impl Shell {
             .debug_selector(|| "health-fix-all".into())
             .h(t.px(26.))
             .cursor_pointer()
-            .child(format!("{} ({safe})", tr("Fix all: relink to the only close name", "Tout corriger : relier au seul nom proche")))
+            .child(format!(
+                "{} ({safe})",
+                tr("Fix all: relink to the only close name", "Tout corriger : relier au seul nom proche")
+            ))
             .on_click(cx.listener(|this, _, _, cx| this.fix_all(cx)));
         let mut body: Vec<AnyElement> = Vec::new();
         for (kind, count) in health::counts(found) {
@@ -387,7 +445,14 @@ impl Shell {
                 );
             }
             if count > SHOWN {
-                body.push(div().pl(t.px(22.)).py_1().text_color(t.soft).child(format!("… {} {}", count - SHOWN, tr("more", "de plus"))).into_any_element());
+                body.push(
+                    div()
+                        .pl(t.px(22.))
+                        .py_1()
+                        .text_color(t.soft)
+                        .child(format!("… {} {}", count - SHOWN, tr("more", "de plus")))
+                        .into_any_element(),
+                );
             }
         }
         let empty = page.found.is_some() && found.is_empty();
@@ -440,7 +505,8 @@ fn link_dirs(root: &Path, dirs: &[PathBuf]) -> Vec<PathBuf> {
 
 /// The broken links the palette's dot counts, from the index alone: no file is read.
 fn broken_count(root: &Path, notes: &[Note], images: &[PathBuf], dirs: &[PathBuf]) -> usize {
-    let files: Vec<File> = images.iter().map(|path| File { path: path.clone(), bytes: 0, kind: kind_of(path, false) }).collect();
+    let files: Vec<File> =
+        images.iter().map(|path| File { path: path.clone(), bytes: 0, kind: kind_of(path, false) }).collect();
     let template = |n: &Note| vault::in_templates(root, &n.path);
     health::broken_count(&health::Vault { notes, files: &files, dirs: &link_dirs(root, dirs), template: &template })
 }
@@ -450,9 +516,14 @@ fn broken_count(root: &Path, notes: &[Note], images: &[PathBuf], dirs: &[PathBuf
 fn scan(root: &Path, notes: &[Note], images: &[PathBuf], dirs: &[PathBuf]) -> (Vec<Finding>, usize) {
     let files: Vec<File> = images
         .iter()
-        .map(|path| File { path: path.clone(), bytes: fs::metadata(path).map_or(0, |m| m.len()), kind: kind_of(path, true) })
+        .map(|path| File {
+            path: path.clone(),
+            bytes: fs::metadata(path).map_or(0, |m| m.len()),
+            kind: kind_of(path, true),
+        })
         .collect();
     let template = |n: &Note| vault::in_templates(root, &n.path);
-    let found = health::scan(&health::Vault { notes, files: &files, dirs: &link_dirs(root, dirs), template: &template });
+    let found =
+        health::scan(&health::Vault { notes, files: &files, dirs: &link_dirs(root, dirs), template: &template });
     (found, broken_count(root, notes, images, dirs))
 }

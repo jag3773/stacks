@@ -48,7 +48,10 @@ const PROMPTS: &[(&str, &str, &str, &[(&str, &str, bool)])] = &[
         "uml_from_code",
         "UML diagram from code",
         "One UML diagram of the given kind, drawn from the code in scope and checked with render.",
-        &[("scope", "The code the diagram describes", true), ("kind", "class, sequence, state, component, package, activity, use-case or deployment", true)],
+        &[
+            ("scope", "The code the diagram describes", true),
+            ("kind", "class, sequence, state, component, package, activity, use-case or deployment", true),
+        ],
     ),
     (
         "review_note",
@@ -134,13 +137,19 @@ pub fn read(server: &mut Server, uri: &str) -> Result<Vec<Value>, String> {
         if body.is_error {
             return Err(sentence(&body));
         }
-        return Ok(vec![text_content(&shown, "application/json", &body.structured.to_string()), text_content(&shown, "image/svg+xml", &svg)]);
+        return Ok(vec![
+            text_content(&shown, "application/json", &body.structured.to_string()),
+            text_content(&shown, "image/svg+xml", &svg),
+        ]);
     }
     Err(format!("no resource `{uri}`"))
 }
 
 pub fn prompts() -> Vec<Value> {
-    PROMPTS.iter().map(|(name, title, description, arguments)| prompt_info(name, title, description, arguments)).collect()
+    PROMPTS
+        .iter()
+        .map(|(name, title, description, arguments)| prompt_info(name, title, description, arguments))
+        .collect()
 }
 
 pub fn prompt(name: &str, args: &Value) -> Result<Value, String> {
@@ -311,7 +320,10 @@ fn decode(uri: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() && let Ok(byte) = u8::from_str_radix(&uri[i + 1..i + 3], 16) {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(byte) = u8::from_str_radix(&uri[i + 1..i + 3], 16)
+        {
             out.push(byte);
             i += 3;
         } else {

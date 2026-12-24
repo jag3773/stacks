@@ -25,7 +25,8 @@ pub fn document(pages: &[Sheet], (w, h): (f32, f32), title: &str) -> Result<(Vec
             Ok(made) => made,
             Err(_) => {
                 outlined.push(n + 1);
-                svg2pdf::to_chunk(drawing, svg2pdf::ConversionOptions { embed_text: false, ..options }).map_err(|e| e.to_string())?
+                svg2pdf::to_chunk(drawing, svg2pdf::ConversionOptions { embed_text: false, ..options })
+                    .map_err(|e| e.to_string())?
             }
         };
         let mut map = HashMap::new();
@@ -69,9 +70,15 @@ mod tests {
 
     #[test]
     fn pages_and_links_are_written() {
-        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="10" height="10"/></svg>"#;
+        let svg =
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="10" height="10"/></svg>"#;
         let tree = || Tree::from_str(svg, &Default::default()).unwrap();
-        let (pdf, outlined) = document(&[(tree(), vec![([1., 2., 3., 4.], "https://ex.fr".into())]), (tree(), vec![])], (100., 50.), "Titre").unwrap();
+        let (pdf, outlined) = document(
+            &[(tree(), vec![([1., 2., 3., 4.], "https://ex.fr".into())]), (tree(), vec![])],
+            (100., 50.),
+            "Titre",
+        )
+        .unwrap();
         assert!(outlined.is_empty());
         let text = String::from_utf8_lossy(&pdf);
         assert!(text.starts_with("%PDF-"));

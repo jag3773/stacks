@@ -8,12 +8,7 @@ use serde_json::{Value, json};
 
 use {
     logic::lang::{date_name, time_name},
-    logic::{
-        embed, markdown,
-        embed::Anchor,
-        markdown::Link,
-        rank,
-    },
+    logic::{embed, embed::Anchor, markdown, markdown::Link, rank},
     platform::{clock, link},
     store::vault as files,
 };
@@ -37,7 +32,8 @@ pub fn vault_info(vault: &Vault) -> Outcome {
     tags.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     tags.truncate(12);
     let folders: Vec<String> = {
-        let mut dirs: Vec<String> = vault.dirs.iter().map(|dir| vault::rel(&vault.root, dir)).filter(|dir| !dir.is_empty()).collect();
+        let mut dirs: Vec<String> =
+            vault.dirs.iter().map(|dir| vault::rel(&vault.root, dir)).filter(|dir| !dir.is_empty()).collect();
         dirs.sort();
         dirs
     };
@@ -78,14 +74,18 @@ pub fn list_notes(vault: &Vault, args: &Value) -> Outcome {
             if !kept(vault, &note.path, &note.tags, args) {
                 continue;
             }
-            rows.push((note.name.clone(), vault::unix(note.mtime), json!({
-                "path": vault::rel(&vault.root, &note.path),
-                "title": note.name,
-                "folder": vault::folder(&vault.root, &note.path),
-                "tags": note.tags,
-                "modified": vault::unix(note.mtime),
-                "kind": "note",
-            })));
+            rows.push((
+                note.name.clone(),
+                vault::unix(note.mtime),
+                json!({
+                    "path": vault::rel(&vault.root, &note.path),
+                    "title": note.name,
+                    "folder": vault::folder(&vault.root, &note.path),
+                    "tags": note.tags,
+                    "modified": vault::unix(note.mtime),
+                    "kind": "note",
+                }),
+            ));
         }
     }
     let files: [(&str, &[std::path::PathBuf]); 4] = [
@@ -104,14 +104,18 @@ pub fn list_notes(vault: &Vault, args: &Value) -> Outcome {
             }
             let modified = path.metadata().and_then(|m| m.modified()).map(vault::unix).unwrap_or(0);
             let title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            rows.push((title.clone(), modified, json!({
-                "path": vault::rel(&vault.root, path),
-                "title": title,
-                "folder": vault::folder(&vault.root, path),
-                "tags": [],
-                "modified": modified,
-                "kind": file_kind,
-            })));
+            rows.push((
+                title.clone(),
+                modified,
+                json!({
+                    "path": vault::rel(&vault.root, path),
+                    "title": title,
+                    "folder": vault::folder(&vault.root, path),
+                    "tags": [],
+                    "modified": modified,
+                    "kind": file_kind,
+                }),
+            ));
         }
     }
     if sort == "recent" {
@@ -162,11 +166,8 @@ pub fn search_notes(vault: &Vault, args: &Value) -> Outcome {
     for &(_, i) in &scored {
         named[i] = true;
     }
-    let mut hits: Vec<Value> = scored
-        .into_iter()
-        .take(limit)
-        .map(|(_, i)| hit(vault, &vault.notes[i], "name", ""))
-        .collect();
+    let mut hits: Vec<Value> =
+        scored.into_iter().take(limit).map(|(_, i)| hit(vault, &vault.notes[i], "name", "")).collect();
     if hits.len() < limit && q.chars().count() >= 2 {
         for (i, note) in vault.notes.iter().enumerate() {
             if named[i] || vault.is_template(note) || !kept(vault, &note.path, &note.tags, args) {
@@ -320,7 +321,9 @@ pub fn list_tags(vault: &Vault) -> Outcome {
         }
     }
     tags.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    Outcome::ok(json!({"tags": tags.into_iter().map(|(tag, count)| json!({"tag": tag, "count": count})).collect::<Vec<_>>()}))
+    Outcome::ok(
+        json!({"tags": tags.into_iter().map(|(tag, count)| json!({"tag": tag, "count": count})).collect::<Vec<_>>()}),
+    )
 }
 
 fn open<'a>(vault: &'a Vault, args: &Value) -> Result<&'a logic::note::Note, Outcome> {
@@ -436,7 +439,12 @@ pub fn edit_note(vault: &mut Vault, args: &Value) -> Outcome {
 
 /// A changed `# title` renames the file and the links, unless the new name is taken:
 /// the text is kept and the file keeps its name, as the app does.
-fn follow_title(vault: &mut Vault, path: &Path, before: &str, after: &str) -> (std::path::PathBuf, bool, Option<String>, (usize, usize)) {
+fn follow_title(
+    vault: &mut Vault,
+    path: &Path,
+    before: &str,
+    after: &str,
+) -> (std::path::PathBuf, bool, Option<String>, (usize, usize)) {
     let was = files::h1_of(before);
     let now = files::h1_of(after);
     let Some(title) = now.filter(|title| was.as_ref() != Some(title)) else {
@@ -502,14 +510,20 @@ fn append_under(text: &str, heading: &str, extra: &str) -> Result<String, String
     let heads = markdown::headings(text);
     let at = heads.iter().position(|(_, label, _)| *label == heading).or_else(|| {
         let want = heading.to_lowercase();
-        let found: Vec<usize> = heads.iter().enumerate().filter(|(_, (_, label, _))| label.to_lowercase() == want).map(|(i, _)| i).collect();
+        let found: Vec<usize> = heads
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, label, _))| label.to_lowercase() == want)
+            .map(|(i, _)| i)
+            .collect();
         (found.len() == 1).then(|| found[0])
     });
     let Some(at) = at else {
         return Err(format!("no heading `{heading}`"));
     };
     let level = heads[at].0;
-    let end = heads[at + 1..].iter().find(|(next, _, _)| *next <= level).map(|(_, _, start)| *start).unwrap_or(text.len());
+    let end =
+        heads[at + 1..].iter().find(|(next, _, _)| *next <= level).map(|(_, _, start)| *start).unwrap_or(text.len());
     let mut out = text[..end].trim_end().to_string();
     out.push_str("\n\n");
     out.push_str(extra.trim());
@@ -533,7 +547,10 @@ pub fn rename_note(vault: &mut Vault, args: &Value) -> Outcome {
     };
     let old_file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let old_stem = files::stem(&path);
-    let image = files::is_image(&path) || files::is_table(&path) || files::is_attachment(&path) || vault.diagrams.iter().any(|p| p == &path);
+    let image = files::is_image(&path)
+        || files::is_table(&path)
+        || files::is_attachment(&path)
+        || vault.diagrams.iter().any(|p| p == &path);
     let name = arg_opt(args, "name").map(|n| n.to_string());
     let folder = arg_opt(args, "folder").map(|n| n.to_string());
     if name.is_none() && folder.is_none() {
@@ -570,7 +587,11 @@ pub fn rename_note(vault: &mut Vault, args: &Value) -> Outcome {
     };
     let dest = dir.join(&file_name);
     if dest != path && files::taken_by_other(&path, &dest) {
-        return Outcome::err(format!("a file already has the name `{}` ({})", files::stem(&dest), vault::rel(&vault.root, &dest)));
+        return Outcome::err(format!(
+            "a file already has the name `{}` ({})",
+            files::stem(&dest),
+            vault::rel(&vault.root, &dest)
+        ));
     }
     if dest != path
         && let Err(message) = files::rename(&path, &dest).map_err(disk)
@@ -595,8 +616,14 @@ pub fn rename_note(vault: &mut Vault, args: &Value) -> Outcome {
         return Outcome::err(disk(error));
     }
     let icons = if dest != path { files::relocate_icons(&vault.root, &path, &dest).err().map(disk) } else { None };
-    let (rewritten, relink_errors) = if old_link != new_link { vault::relink(vault, &old_link, &new_link) } else { vault.rescan(); (0, 0) };
-    let left = old_link != new_link && rewritten == 0 && vault.notes.iter().any(|n| n.name.eq_ignore_ascii_case(&old_link));
+    let (rewritten, relink_errors) = if old_link != new_link {
+        vault::relink(vault, &old_link, &new_link)
+    } else {
+        vault.rescan();
+        (0, 0)
+    };
+    let left =
+        old_link != new_link && rewritten == 0 && vault.notes.iter().any(|n| n.name.eq_ignore_ascii_case(&old_link));
     Outcome::ok(json!({
         "path": vault::rel(&vault.root, &dest),
         "rewritten": rewritten,
@@ -705,7 +732,8 @@ fn parse_date(text: &str) -> Result<(i32, u32, u32), String> {
     match (year, month, day, parts.next()) {
         // A day the calendar has comes back unchanged from a day number: 2026-02-30 does not.
         (Some(year), Some(month), Some(day), None)
-            if (1..=12).contains(&month) && logic::dates::day_of(logic::dates::day_number((year, month, day))) == (year, month, day) =>
+            if (1..=12).contains(&month)
+                && logic::dates::day_of(logic::dates::day_number((year, month, day))) == (year, month, day) =>
         {
             Ok((year, month, day))
         }
@@ -787,7 +815,8 @@ pub mod wiki {
             .into_iter()
             .map(|note| {
                 let aimed = vault.notes.iter().find(|n| n.path == path);
-                let line = aimed.and_then(|aimed| logic::wiki::link_line(&note.body, aimed)).unwrap_or("").trim().to_string();
+                let line =
+                    aimed.and_then(|aimed| logic::wiki::link_line(&note.body, aimed)).unwrap_or("").trim().to_string();
                 json!({"path": vault::rel(&vault.root, &note.path), "title": note.name, "line": line})
             })
             .collect()

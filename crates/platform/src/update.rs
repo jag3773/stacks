@@ -13,8 +13,8 @@ use std::{
 use sha2::{Digest, Sha256};
 
 use super::config;
-use logic::lang::tr;
 use crate::command;
+use logic::lang::tr;
 
 const DAY: u64 = 24 * 3600;
 /// A release's files arrive a quarter of an hour after it: check again sooner.
@@ -170,7 +170,11 @@ fn verify(file: &Path, expected: &str) -> Result<(), String> {
     if format!("{:x}", hasher.finalize()).eq_ignore_ascii_case(expected) {
         Ok(())
     } else {
-        Err(tr("the download does not match its checksum", "le fichier téléchargé ne correspond pas à sa somme de contrôle").into())
+        Err(tr(
+            "the download does not match its checksum",
+            "le fichier téléchargé ne correspond pas à sa somme de contrôle",
+        )
+        .into())
     }
 }
 
@@ -269,7 +273,10 @@ fn replace_app(dmg: &Path, app: &Path) -> Result<(), String> {
     let (fresh, old) = (dir.join(".Stacks.app.new"), dir.join(".Stacks.app.old"));
     let mount = std::env::temp_dir().join(format!("stacks-update-mount-{}", std::process::id()));
     std::fs::create_dir_all(&mount).map_err(|e| e.to_string())?;
-    run(Command::new("hdiutil").args(["attach", "-nobrowse", "-readonly", "-noverify", "-mountpoint"]).arg(&mount).arg(dmg))?;
+    run(Command::new("hdiutil")
+        .args(["attach", "-nobrowse", "-readonly", "-noverify", "-mountpoint"])
+        .arg(&mount)
+        .arg(dmg))?;
     let swapped = (|| {
         let _ = std::fs::remove_dir_all(&fresh);
         let _ = std::fs::remove_dir_all(&old);
@@ -385,7 +392,8 @@ mod tests {
 
     #[test]
     fn keeps_the_file_only_for_an_installable_app() {
-        let found = Release { version: "0.2.0".into(), asset: Some("https://x/a.dmg".into()), sha256: Some("ab12".into()) };
+        let found =
+            Release { version: "0.2.0".into(), asset: Some("https://x/a.dmg".into()), sha256: Some("ab12".into()) };
         assert_eq!(only_if_installable(found.clone(), true), found);
         assert_eq!(only_if_installable(found, false), Release { version: "0.2.0".into(), ..Default::default() });
     }
@@ -438,7 +446,8 @@ mod tests {
 
     #[test]
     fn reads_the_saved_check() {
-        let found = Release { version: "0.2.0".into(), asset: Some("https://x/a.dmg".into()), sha256: Some("ab12".into()) };
+        let found =
+            Release { version: "0.2.0".into(), asset: Some("https://x/a.dmg".into()), sha256: Some("ab12".into()) };
         assert_eq!(parse_state(&state_text(1_730_000_000, &found)), (1_730_000_000, found));
         let bare = Release { version: "0.2.0".into(), ..Default::default() };
         assert_eq!(parse_state(&state_text(5, &bare)), (5, bare));
@@ -462,8 +471,10 @@ mod tests {
         };
         write(&dir.join("image"), "nouvelle");
         let dmg = dir.join("new.dmg");
-        run(Command::new("hdiutil").args(["create", "-volname", "Stacks", "-format", "UDZO", "-srcfolder"])
-            .arg(dir.join("image")).arg(&dmg))
+        run(Command::new("hdiutil")
+            .args(["create", "-volname", "Stacks", "-format", "UDZO", "-srcfolder"])
+            .arg(dir.join("image"))
+            .arg(&dmg))
         .unwrap();
         write(&dir.join("Applications"), "ancienne");
         let installed = dir.join("Applications/Stacks.app");

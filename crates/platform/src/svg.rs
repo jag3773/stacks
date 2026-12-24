@@ -94,7 +94,9 @@ pub fn bmp(tree: &usvg::Tree, scale: f32, (x, y, w, h): (u32, u32, u32, u32), bg
 /// The SVG where `light-dark()` takes the theme color (`dark`), `var(--x, default)` its default,
 /// and where each `<foreignObject>` becomes SVG text.
 pub fn readable(svg: &str, dark: bool) -> String {
-    let svg = resolve(&resolve(svg, "light-dark(", |args| args.get(dark as usize).copied()), "var(", |args| args.get(1).copied());
+    let svg = resolve(&resolve(svg, "light-dark(", |args| args.get(dark as usize).copied()), "var(", |args| {
+        args.get(1).copied()
+    });
     if !svg.contains("<foreignObject") {
         return svg;
     }
@@ -201,7 +203,8 @@ fn css(node: Node, key: &str) -> Option<String> {
 /// A CSS length in pixels (`12px`, `12pt`, `12`); `base` for `em` and `%`.
 fn length(value: &str, base: f32) -> Option<f32> {
     let value = value.trim();
-    let (number, unit) = value.find(|c: char| c.is_ascii_alphabetic() || c == '%').map_or((value, ""), |i| value.split_at(i));
+    let (number, unit) =
+        value.find(|c: char| c.is_ascii_alphabetic() || c == '%').map_or((value, ""), |i| value.split_at(i));
     let n: f32 = number.trim().parse().ok()?;
     Some(match unit {
         "pt" => n * 4. / 3.,
@@ -243,13 +246,17 @@ fn foreign(node: Node) -> String {
                 "padding-top" => block.y += length(value, 0.).unwrap_or(0.),
                 "margin-left" => block.x += length(value, 0.).unwrap_or(0.),
                 "width" if div.parent().is_some_and(|p| p == node) => block.width = length(value, 0.),
-                "height" if div.parent().is_some_and(|p| p == node) => block.height = length(value, 0.).unwrap_or(block.height),
+                "height" if div.parent().is_some_and(|p| p == node) => {
+                    block.height = length(value, 0.).unwrap_or(block.height)
+                }
                 "max-width" => block.width = length(value, 0.).or(block.width),
                 "align-items" => block.down = place(value),
                 "justify-content" => block.across = place(value),
                 "text-align" => block.align = place(value),
                 "white-space" => block.wrap = !value.starts_with("nowrap") && !value.starts_with("pre"),
-                "line-height" => block.line_height = value.parse().ok().or_else(|| Some(length(value, 16.)? / 16.)).unwrap_or(1.2),
+                "line-height" => {
+                    block.line_height = value.parse().ok().or_else(|| Some(length(value, 16.)? / 16.)).unwrap_or(1.2)
+                }
                 _ => {}
             }
         }
@@ -276,7 +283,8 @@ fn foreign(node: Node) -> String {
     let widest = lines.iter().map(|l| l.iter().map(|(_, _, w)| w).sum::<f32>()).fold(0f32, f32::max);
     let room = block.width.unwrap_or(widest);
     let left = block.x + (room - widest) * block.across;
-    let mut top = if drawio { block.y - total * block.down } else { block.y + (block.height - total).max(0.) * block.down };
+    let mut top =
+        if drawio { block.y - total * block.down } else { block.y + (block.height - total).max(0.) * block.down };
     let mut out = String::new();
     for line in &lines {
         let height = lh(line);
@@ -367,7 +375,9 @@ fn walk(node: Node, style: &Style, out: &mut Vec<Piece>) {
         for (key, value) in child.attribute("style").map(declarations).into_iter().flatten() {
             match key.as_str() {
                 "font-size" => s.size = length(value, style.size).filter(|n| *n > 0.).unwrap_or(s.size),
-                "font-weight" => s.bold = value == "bold" || value == "bolder" || value.parse::<u32>().is_ok_and(|w| w >= 600),
+                "font-weight" => {
+                    s.bold = value == "bold" || value == "bolder" || value.parse::<u32>().is_ok_and(|w| w >= 600)
+                }
                 "font-style" => s.italic = value != "normal",
                 "font-family" => s.family = value.replace('"', "'"),
                 "color" => s.color = value.into(),
@@ -379,7 +389,10 @@ fn walk(node: Node, style: &Style, out: &mut Vec<Piece>) {
             }
         }
         // draw.io's text is in a `div` with `font-size: 0`: only the one it contains counts.
-        let block = matches!(tag.as_str(), "div" | "p" | "li" | "tr" | "ul" | "ol" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "pre" | "table");
+        let block = matches!(
+            tag.as_str(),
+            "div" | "p" | "li" | "tr" | "ul" | "ol" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "pre" | "table"
+        );
         let inline_block = css(child, "display").is_some_and(|d| d.starts_with("inline"));
         let breaks = block && !inline_block;
         if breaks && out.last().is_some_and(|p| p.is_some()) {
@@ -471,15 +484,27 @@ fn measure<'a>(words: impl Iterator<Item = &'a (String, Style)>) -> Vec<f32> {
     let words: Vec<_> = words.collect();
     let key = |c: char, s: &Style| (c, s.family.clone(), s.bold, s.italic);
     let mut widths = WIDTHS.lock().unwrap_or_else(|e| e.into_inner());
-    let mut missing: Vec<Key> = words.iter().flat_map(|(t, s)| t.chars().map(|c| key(c, s))).filter(|k| !widths.contains_key(k)).collect();
+    let mut missing: Vec<Key> =
+        words.iter().flat_map(|(t, s)| t.chars().map(|c| key(c, s))).filter(|k| !widths.contains_key(k)).collect();
     missing.sort();
     missing.dedup();
     if !missing.is_empty() {
         // Each character followed by a marker: the marker's position gives its width.
         let mut svg = String::from(r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">"#);
         for (n, (c, family, bold, italic)) in missing.iter().enumerate() {
-            let style = Style { size: 100., bold: *bold, italic: *italic, underline: false, strike: false, color: "#000".into(), family: family.clone() };
-            svg.push_str(&format!(r#"<text id="m{n}" x="0" y="100" xml:space="preserve">{}</text>"#, tspan(&format!("{c}|"), &style)));
+            let style = Style {
+                size: 100.,
+                bold: *bold,
+                italic: *italic,
+                underline: false,
+                strike: false,
+                color: "#000".into(),
+                family: family.clone(),
+            };
+            svg.push_str(&format!(
+                r#"<text id="m{n}" x="0" y="100" xml:space="preserve">{}</text>"#,
+                tspan(&format!("{c}|"), &style)
+            ));
         }
         svg.push_str("</svg>");
         let mut found = vec![None; missing.len()];
@@ -506,7 +531,12 @@ mod tests {
     #[test]
     fn fonts_are_rebuilt_only_when_the_setting_changes() {
         let (mut slot, mut built) = (None, 0);
-        let mut get = |key| super::refreshed(&mut slot, key, || { built += 1; built });
+        let mut get = |key| {
+            super::refreshed(&mut slot, key, || {
+                built += 1;
+                built
+            })
+        };
         assert_eq!((get(("a", "m")), get(("a", "m"))), (1, 1));
         assert_eq!(get(("b", "m")), 2);
         assert_eq!(get(("b", "n")), 3);
@@ -546,7 +576,10 @@ mod tests {
 
     #[test]
     fn turns_html_into_text() {
-        let svg = readable(&drawio("<b>Titre</b><br />Un texte assez long pour passer à la ligne dans la boîte", "normal"), true);
+        let svg = readable(
+            &drawio("<b>Titre</b><br />Un texte assez long pour passer à la ligne dans la boîte", "normal"),
+            true,
+        );
         assert!(!svg.contains("foreignObject") && !svg.contains("light-dark"));
         let found = lines(&svg);
         assert_eq!(found[0].2, "Titre");
@@ -563,8 +596,14 @@ mod tests {
             }
         }
         // Bold and dark theme color, without the "Text is not SVG" fallback.
-        assert!(svg.contains(r#"font-weight="bold" font-style="normal" fill="\#ffffff">Titre"#.replace('\\', "").as_str()));
-        assert_eq!(found.iter().filter(|l| l.2.contains("not SVG")).count(), 1, "the fallback stays, but `switch` takes the first");
+        assert!(
+            svg.contains(r#"font-weight="bold" font-style="normal" fill="\#ffffff">Titre"#.replace('\\', "").as_str())
+        );
+        assert_eq!(
+            found.iter().filter(|l| l.2.contains("not SVG")).count(),
+            1,
+            "the fallback stays, but `switch` takes the first"
+        );
     }
 
     #[test]
@@ -612,4 +651,3 @@ mod tests {
         assert!(super::bmp(&tree, 1., (0, 0, 0, 0), [0; 3]).is_none());
     }
 }
-

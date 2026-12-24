@@ -32,7 +32,9 @@ pub fn find(text: &str, query: &str, case: bool, word: bool) -> Vec<Range<usize>
     while !query.is_empty() && at < text.len() {
         let step = text[at..].chars().next().map_or(1, char::len_utf8);
         match matched(&text[at..]) {
-            Some(len) if !word || !(inside(text[..at].chars().next_back()) || inside(text[at + len..].chars().next())) => {
+            Some(len)
+                if !word || !(inside(text[..at].chars().next_back()) || inside(text[at + len..].chars().next())) =>
+            {
                 found.push(at..at + len);
                 at += len.max(step);
             }
@@ -45,7 +47,12 @@ pub fn find(text: &str, query: &str, case: bool, word: bool) -> Vec<Range<usize>
 /// The spans of `text` that `query` names, and the text that replaces each. With `regex`,
 /// `query` is a regular expression (`^` and `$` apply to each line) and `with` can
 /// reuse its groups (`$1`, `${name}`); a badly written expression finds nothing.
-pub fn replacements(text: &str, query: &str, with: &str, FindOptions { case, word, regex }: FindOptions) -> Vec<(Range<usize>, String)> {
+pub fn replacements(
+    text: &str,
+    query: &str,
+    with: &str,
+    FindOptions { case, word, regex }: FindOptions,
+) -> Vec<(Range<usize>, String)> {
     if !regex {
         return find(text, query, case, word).into_iter().map(|hit| (hit, with.to_string())).collect();
     }
@@ -155,7 +162,12 @@ pub fn hits(text: &str, swap: &Swap) -> Vec<Hit> {
 /// of the match (« … » says so); the match's place in it. A match over several lines is shown on its first.
 pub fn excerpt(text: &str, hit: &Hit, before: usize) -> (String, Range<usize>) {
     let ahead = text[hit.span.start..hit.at.start].trim_start();
-    let cut = ahead.char_indices().rev().nth(before.saturating_sub(1)).filter(|_| ahead.chars().count() > before).map(|(i, _)| i);
+    let cut = ahead
+        .char_indices()
+        .rev()
+        .nth(before.saturating_sub(1))
+        .filter(|_| ahead.chars().count() > before)
+        .map(|(i, _)| i);
     let ahead = match cut {
         Some(i) => format!("…{}", &ahead[i..]),
         None => ahead.to_string(),
@@ -178,7 +190,8 @@ pub fn recount(old: &str, was: (usize, usize), new: &str) -> (usize, usize) {
     let (a, b) = (old.as_bytes(), new.as_bytes());
     // By blocks first (a memory comparison), then byte by byte in the block that differs.
     const BLOCK: usize = 4096;
-    let blocks = a.as_chunks::<BLOCK>().0.iter().zip(b.as_chunks::<BLOCK>().0).take_while(|(x, y)| x == y).count() * BLOCK;
+    let blocks =
+        a.as_chunks::<BLOCK>().0.iter().zip(b.as_chunks::<BLOCK>().0).take_while(|(x, y)| x == y).count() * BLOCK;
     let same = blocks + a[blocks..].iter().zip(&b[blocks..]).take_while(|(x, y)| x == y).count();
     // The common start stops after a line ending, the common end starts after another.
     let head = a[..same].iter().rposition(|&c| c == b'\n').map_or(0, |i| i + 1);
@@ -207,10 +220,15 @@ mod tests {
         assert_eq!(found.iter().map(|h| h.line).collect::<Vec<_>>(), [1, 3, 5]);
         for hit in &found {
             assert_eq!(text[hit.at.clone()].to_lowercase(), "été");
-            assert!(hit.span.start <= hit.at.start && hit.at.end <= hit.span.end && !text[hit.span.clone()].contains('\n'));
+            assert!(
+                hit.span.start <= hit.at.start && hit.at.end <= hit.span.end && !text[hit.span.clone()].contains('\n')
+            );
         }
         // Two on a line, the last line without a line ending, none, an empty match.
-        assert_eq!(hits("a a\nb", &swap("a", "", false)).iter().map(|h| (h.line, h.span.clone())).collect::<Vec<_>>(), [(1, 0..3), (1, 0..3)]);
+        assert_eq!(
+            hits("a a\nb", &swap("a", "", false)).iter().map(|h| (h.line, h.span.clone())).collect::<Vec<_>>(),
+            [(1, 0..3), (1, 0..3)]
+        );
         assert_eq!(hits("x\nfin", &swap("fin", "", false))[0].span, 2..5);
         assert!(hits("abc", &swap("z", "", false)).is_empty() && hits("abc", &swap("^", "", true)).is_empty());
         // A match over two lines keeps to its first line.
@@ -269,7 +287,22 @@ mod tests {
         assert_eq!(counts("# Été\n\nl'idée, **déjà** 2 fois\n"), (5, 28));
         assert_eq!(counts("👨‍👩‍👧 ok"), (1, 4));
         // Recounting only the changed lines gives the counts of the whole text.
-        let texts = ["", "a", "un mot\n", "un mot\ndeux\n", "un mot\r\ndeux\r\n", "un mot\ndeux mots\n", "un\n\ndeux\n", "été\nl'idée 👨‍👩‍👧\nfin", "un mot\ndeux\ntrois\n", "x\r", "x\r\n", "\n", "\n\n", "deux\n"];
+        let texts = [
+            "",
+            "a",
+            "un mot\n",
+            "un mot\ndeux\n",
+            "un mot\r\ndeux\r\n",
+            "un mot\ndeux mots\n",
+            "un\n\ndeux\n",
+            "été\nl'idée 👨‍👩‍👧\nfin",
+            "un mot\ndeux\ntrois\n",
+            "x\r",
+            "x\r\n",
+            "\n",
+            "\n\n",
+            "deux\n",
+        ];
         for old in texts {
             for new in texts {
                 assert_eq!(recount(old, counts(old), new), counts(new), "{old:?} -> {new:?}");
@@ -314,33 +347,58 @@ mod tests {
         assert_eq!(l[2].1, Link::Url("https://a.b/c".into()));
         assert!(links("a#b et #123").is_empty());
         // List page: front matter keys make the columns, in order of appearance.
-        let (dune, emma) = ("---\nauteur: Herbert\nnote: 9\ntags: [sf, désert]\n---\n# Dune", "---\nnote: 10\nlu: oui\n---\n");
+        let (dune, emma) =
+            ("---\nauteur: Herbert\nnote: 9\ntags: [sf, désert]\n---\n# Dune", "---\nnote: 10\nlu: oui\n---\n");
         assert_eq!(front_keys(dune), ["auteur", "note", "tags"]);
         let (keys, rows) = list_table(&[dune, emma, "# Sans en-tête"]);
         assert_eq!(keys, ["auteur", "note", "tags", "lu"]);
         assert_eq!(rows, [vec!["Herbert", "9", "sf, désert", ""], vec!["", "10", "", "oui"], vec![""; 4]]);
         use std::cmp::Ordering::{Greater, Less};
-        assert_eq!((cell_order("9", "10"), cell_order("b", "A"), cell_order("", "z"), cell_order("1,5", "1.25")), (Less, Greater, Greater, Greater));
+        assert_eq!(
+            (cell_order("9", "10"), cell_order("b", "A"), cell_order("", "z"), cell_order("1,5", "1.25")),
+            (Less, Greater, Greater, Greater)
+        );
         // Replacements: the text as is, or a regular expression and its groups.
-        let put = |query: &str, with: &str, word, regex| replacements("Le chat, le chien.\nle rat", query, with, FindOptions { word, regex, ..Default::default() });
-        assert_eq!(put("le", "un", true, false), [(0..2, "un".to_string()), (9..11, "un".into()), (19..21, "un".into())]);
-        assert_eq!(put(r"le (\w+)", "$1 (le)", false, true), [(0..7, "chat (le)".to_string()), (9..17, "chien (le)".into()), (19..25, "rat (le)".into())]);
+        let put = |query: &str, with: &str, word, regex| {
+            replacements("Le chat, le chien.\nle rat", query, with, FindOptions { word, regex, ..Default::default() })
+        };
+        assert_eq!(
+            put("le", "un", true, false),
+            [(0..2, "un".to_string()), (9..11, "un".into()), (19..21, "un".into())]
+        );
+        assert_eq!(
+            put(r"le (\w+)", "$1 (le)", false, true),
+            [(0..7, "chat (le)".to_string()), (9..17, "chien (le)".into()), (19..25, "rat (le)".into())]
+        );
         assert_eq!(put("^le", "x", false, true).len(), 2);
         assert_eq!(put("ch|ra", "", true, true), []);
         assert!(put("(", "", false, true).is_empty() && put("x*", "", false, true).is_empty());
-        assert_eq!(replacements("A a", "a", "b", FindOptions { case: true, regex: true, ..Default::default() }), [(2..3, "b".to_string())]);
+        assert_eq!(
+            replacements("A a", "a", "b", FindOptions { case: true, regex: true, ..Default::default() }),
+            [(2..3, "b".to_string())]
+        );
         // A regular expression that does not compile is said; text is never one, nor an empty search.
         let opts = |word, regex| FindOptions { word, regex, ..Default::default() };
-        assert!(broken("(", opts(false, true)) && broken("[a", opts(true, true)) && !broken("a*", opts(false, true)) && !broken("(", opts(false, false)) && !broken("", opts(false, true)));
+        assert!(
+            broken("(", opts(false, true))
+                && broken("[a", opts(true, true))
+                && !broken("a*", opts(false, true))
+                && !broken("(", opts(false, false))
+                && !broken("", opts(false, true))
+        );
         // Replacing with what contains the search does not loop; `$1` without a group is empty.
         assert_eq!(put("le", "lele", true, false).len(), 3);
         assert_eq!(put("le", "${1}x", true, true)[0].1, "x");
-        let all = Swap { query: "le".into(), with: "un".into(), options: FindOptions { word: true, ..Default::default() } };
+        let all =
+            Swap { query: "le".into(), with: "un".into(), options: FindOptions { word: true, ..Default::default() } };
         assert_eq!(swap_except("Le chat, le chien.", &all, &[]), Some(("un chat, un chien.".into(), 2)));
         assert_eq!(swap_except("rien", &all, &[]), None);
         // Comment names: by content, numbered when the first cells are alike, by position when empty.
-        let grid = |rows: &[&[&str]]| rows.iter().map(|r| r.iter().map(|c| c.to_string()).collect::<Vec<_>>()).collect::<Vec<_>>();
-        let rows = grid(&[&["Nom", "", "Âge"], &["---", "---", "---"], &["Léa", "", "1"], &["Léa", "", "2"], &["", "", ""]]);
+        let grid = |rows: &[&[&str]]| {
+            rows.iter().map(|r| r.iter().map(|c| c.to_string()).collect::<Vec<_>>()).collect::<Vec<_>>()
+        };
+        let rows =
+            grid(&[&["Nom", "", "Âge"], &["---", "---", "---"], &["Léa", "", "1"], &["Léa", "", "2"], &["", "", ""]]);
         let (names, cols) = scopes(&rows);
         let written = |list: &[Scope]| list.iter().map(Scope::written).collect::<Vec<_>>();
         assert_eq!(written(&names), ["Row \"Nom\"", "Row \"Léa\" (1)", "Row \"Léa\" (2)", "Row 4"]);
@@ -364,14 +422,31 @@ mod tests {
         let old = (names.clone(), cols.clone());
         let after = grid(&[&["Nom", "", "Âge"], &["---", "---", "---"], &["Léa", "", "2"], &["", "", ""]]);
         let new = scopes(&after);
-        let lines = ["{>>Row \"Léa\" (1): a<<}", "{>>Row \"Léa\" (2): b<<}", "{>>Column 2: c<<}", "{>>Table: d<<}", "{>>libre<<}", "  {>>Row 4: e<<}"];
+        let lines = [
+            "{>>Row \"Léa\" (1): a<<}",
+            "{>>Row \"Léa\" (2): b<<}",
+            "{>>Column 2: c<<}",
+            "{>>Table: d<<}",
+            "{>>libre<<}",
+            "  {>>Row 4: e<<}",
+        ];
         let moved = [Some(0), None, Some(1), Some(2)];
         let kept = [Some(0), Some(1), Some(2)];
         assert_eq!(
             retarget(&lines, &old, &new, (&moved, &kept), false),
-            [None, Some("{>>Row \"Léa\": b<<}".to_string()), Some(lines[2].to_string()), Some(lines[3].to_string()), Some(lines[4].to_string()), Some("  {>>Row 3: e<<}".to_string())]
+            [
+                None,
+                Some("{>>Row \"Léa\": b<<}".to_string()),
+                Some(lines[2].to_string()),
+                Some(lines[3].to_string()),
+                Some(lines[4].to_string()),
+                Some("  {>>Row 3: e<<}".to_string())
+            ]
         );
-        assert_eq!(retarget(&lines, &old, &new, (&[None; 4], &[None; 3]), true), [None, None, None, None, Some(lines[4].to_string()), None]);
+        assert_eq!(
+            retarget(&lines, &old, &new, (&[None; 4], &[None; 3]), true),
+            [None, None, None, None, Some(lines[4].to_string()), None]
+        );
         // Comments: the text, the comment, and where the whole starts; not in code.
         let line = "un {==mot **fort**==}{>>à revoir<<} et {==deux==}{>><<} {==seul==}";
         assert_eq!(comments(line), [(3..36, 6..18, 24..33), (40..56, 43..47, 53..53)]);
@@ -385,7 +460,14 @@ mod tests {
         let table = "| a | b |\n| - | - |\n| {==x==}{>>1<<} | y |\n| u | {==v==}{>>2<<} |\n\n{>>Row \"x\" (2): trois<<}\n\n{>>Column 2: quatre<<}\n\n{>>Table: cinq<<}\n\n{>>libre<<}";
         let scopes: Vec<_> = all_comments(table).into_iter().map(|n| (n.scope, n.said)).collect();
         let scopes: Vec<_> = scopes.into_iter().map(|(scope, said)| (scope.map(|s| s.to_string()), said)).collect();
-        assert_eq!(scopes, [("Cell A1", "1"), ("Cell B2", "2"), ("Row x (2)", "trois"), ("Column 2", "quatre"), ("Table", "cinq")].map(|(s, w)| (Some(s.to_string()), w)).into_iter().chain([(None, "libre")]).collect::<Vec<_>>());
+        assert_eq!(
+            scopes,
+            [("Cell A1", "1"), ("Cell B2", "2"), ("Row x (2)", "trois"), ("Column 2", "quatre"), ("Table", "cinq")]
+                .map(|(s, w)| (Some(s.to_string()), w))
+                .into_iter()
+                .chain([(None, "libre")])
+                .collect::<Vec<_>>()
+        );
         assert_eq!(Scope::parse("Row \"a\": b\": c"), Some((Scope::Row(Label::Text("a".into(), None)), "b\": c")));
         assert_eq!(Scope::parse("Column \"\": x"), Some((Scope::Column(Label::Text("".into(), None)), "x")));
         assert_eq!((Scope::parse("Row x: y"), Scope::parse("Rowing: y"), Scope::parse("Table:x")), (None, None, None));
@@ -393,18 +475,31 @@ mod tests {
         let commented = comment_on("a b", "x|y");
         assert_eq!(comments(&commented), [(0..commented.len(), 3..6, 12..15)]);
         assert_eq!(comments(&comment_on("a", "")).len(), 1);
-        assert_eq!((column_letters(0), column_letters(25), column_letters(26), column_letters(701), column_letters(702)), ("A".into(), "Z".into(), "AA".into(), "ZZ".into(), "AAA".into()));
+        assert_eq!(
+            (column_letters(0), column_letters(25), column_letters(26), column_letters(701), column_letters(702)),
+            ("A".into(), "Z".into(), "AA".into(), "ZZ".into(), "AAA".into())
+        );
         let mut flags = vec![0u16; line.len()];
         inline(line, 0, &mut flags);
         assert!(flags[3..6].iter().all(|f| *f == DIM) && flags[6] == 0 && flags[12] == BOLD);
-        assert!(flags[18..24].iter().all(|f| *f == DIM) && flags[24..33].iter().all(|f| *f == DIM | ITALIC | QUIET) && flags[36] == 0);
+        assert!(
+            flags[18..24].iter().all(|f| *f == DIM)
+                && flags[24..33].iter().all(|f| *f == DIM | ITALIC | QUIET)
+                && flags[36] == 0
+        );
         // Dates after `@`. October 9, 2026 is a Friday.
         let today = (2026, 10, 9);
-        assert_eq!((day_number((1970, 1, 1)), day_number((2000, 3, 1)), day_of(day_number((2024, 2, 29)))), (0, 11_017, (2024, 2, 29)));
+        assert_eq!(
+            (day_number((1970, 1, 1)), day_number((2000, 3, 1)), day_of(day_number((2024, 2, 29)))),
+            (0, 11_017, (2024, 2, 29))
+        );
         assert_eq!(day_of(day_number((2026, 12, 31)) + 1), (2027, 1, 1));
         // October 2026 starts on a Thursday and has 31 days; February 2024 has 29.
         assert_eq!((month(2026, 10, true), month(2026, 10, false), month(2024, 2, true)), ((3, 31), (4, 31), (3, 29)));
-        assert_eq!((add_months((2026, 1, 31), 1), add_months((2026, 12, 5), 1), add_months((2026, 1, 5), -1)), ((2026, 2, 28), (2027, 1, 5), (2025, 12, 5)));
+        assert_eq!(
+            (add_months((2026, 1, 31), 1), add_months((2026, 12, 5), 1), add_months((2026, 1, 5), -1)),
+            ((2026, 2, 28), (2027, 1, 5), (2025, 12, 5))
+        );
         let found = |q: &str| dates(q, today).into_iter().map(|(_, fr, date)| (fr, date)).collect::<Vec<_>>();
         assert_eq!(found("").len(), 10);
         assert_eq!(found("dem"), [("demain", (2026, 10, 10))]);
@@ -425,8 +520,14 @@ mod tests {
         assert!(is_url("https://a.b") && !is_url("https://") && !is_url("https://a b") && !is_url("a.b"));
         let mut flags = vec![0u16; 31];
         inline("lire [la doc](https://a.b/c#d).", 0, &mut flags);
-        assert!(flags[5] == DIM && flags[6..12].iter().all(|f| *f == LINK) && flags[12..14] == [DIM; 2]
-            && flags[14..29].iter().all(|f| *f == DIM | QUIET) && flags[29] == DIM && flags[30] == 0);
+        assert!(
+            flags[5] == DIM
+                && flags[6..12].iter().all(|f| *f == LINK)
+                && flags[12..14] == [DIM; 2]
+                && flags[14..29].iter().all(|f| *f == DIM | QUIET)
+                && flags[29] == DIM
+                && flags[30] == 0
+        );
         assert_eq!(index("```\n#b [[z]]").1, ["z"]);
         let (tags, wikis) = index("#A\n```\n#b [[z]]\n```\n#a #c [[X]] [[x|alias]] [[Y]]");
         assert_eq!(tags, vec!["a", "c"]);

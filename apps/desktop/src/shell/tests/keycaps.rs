@@ -17,12 +17,14 @@ impl Render for Probe {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let (width, on) = (self.width, self.on);
         let t = Theme::of(&Prefs::parse(""), gpui::WindowAppearance::Light);
-        div().w(width).flex().flex_col().items_start().gap_2().children(CASES.iter().enumerate().map(move |(i, keys)| {
-            keycaps(keys, t, on).flex_wrap().debug_selector(move || format!("probe-{i}"))
-        }))
+        div().w(width).flex().flex_col().items_start().gap_2().children(
+            CASES
+                .iter()
+                .enumerate()
+                .map(move |(i, keys)| keycaps(keys, t, on).flex_wrap().debug_selector(move || format!("probe-{i}"))),
+        )
     }
 }
-
 
 fn bounds_of(cx: &mut gpui::VisualTestContext, name: &'static str) -> Bounds<Pixels> {
     cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} absent"))
@@ -38,7 +40,8 @@ fn keycaps_widget(cx: &mut TestAppContext) {
         let empty = cx.debug_bounds("probe-0").map(|b| b.size);
         assert!(empty.is_none_or(|s| s.height == px(0.)), "{empty:?}");
         let one = bounds_of(cx, "probe-1");
-        let [two, three, plus_chord, plus, long, f10] = [2, 3, 4, 5, 6, 7].map(|i| bounds_of(cx, leak(format!("probe-{i}"))));
+        let [two, three, plus_chord, plus, long, f10] =
+            [2, 3, 4, 5, 6, 7].map(|i| bounds_of(cx, leak(format!("probe-{i}"))));
         // Too narrow for the badges side by side: they wrap, and none leaves the box.
         if width < px(100.) {
             for b in [two, three, plus_chord, long] {
@@ -80,10 +83,18 @@ fn keycaps_in_help(cx: &mut TestAppContext) {
         for (_, rows) in help_sections(&[], &keys::Changes::new()) {
             for row in rows {
                 let Some(action) = row.action else { continue };
-                let (Some(column), Some(button)) = (cx.debug_bounds(leak(format!("key-column-{action}"))), cx.debug_bounds(leak(format!("key-{action}")))) else { continue };
+                let (Some(column), Some(button)) = (
+                    cx.debug_bounds(leak(format!("key-column-{action}"))),
+                    cx.debug_bounds(leak(format!("key-{action}"))),
+                ) else {
+                    continue;
+                };
                 seen += 1;
                 assert!(column.size.width <= px(156.5), "{action}: {column:?}");
-                assert!(button.left() >= column.left() && button.right() <= column.right() + px(0.5), "{action} ({width}px): {button:?} outside {column:?}");
+                assert!(
+                    button.left() >= column.left() && button.right() <= column.right() + px(0.5),
+                    "{action} ({width}px): {button:?} outside {column:?}"
+                );
                 assert!(button.size.height < px(80.), "{action}: {button:?}");
             }
         }
@@ -141,17 +152,28 @@ fn keycaps_in_menu(cx: &mut TestAppContext) {
         cx.executor().advance_clock(Duration::from_millis(300));
         cx.run_until_parked();
         let mut with_keys = 0;
-        for label in [tr("Open", "Ouvrir"), tr("Rename", "Renommer"), tr("Move to the trash", "Mettre à la corbeille"), tr("Duplicate", "Dupliquer")] {
+        for label in [
+            tr("Open", "Ouvrir"),
+            tr("Rename", "Renommer"),
+            tr("Move to the trash", "Mettre à la corbeille"),
+            tr("Duplicate", "Dupliquer"),
+        ] {
             let Some(entry) = cx.debug_bounds(leak(format!("menu-entry-{label}"))) else { continue };
             let caps = bounds_of(cx, leak(format!("menu-keys-{label}")));
             if caps.size.width == px(0.) {
                 continue;
             }
             with_keys += 1;
-            assert!(caps.right() <= entry.right() + px(0.5) && caps.left() >= entry.left(), "{label}: {caps:?} outside {entry:?}");
+            assert!(
+                caps.right() <= entry.right() + px(0.5) && caps.left() >= entry.left(),
+                "{label}: {caps:?} outside {entry:?}"
+            );
             assert!(caps.size.height <= entry.size.height, "{label}: {caps:?} {entry:?}");
             // Nothing from the label's own text runs under the badges: the entry is wide enough for both.
-            assert!(entry.size.width >= px(200.) && entry.right() <= px(width) + px(0.5), "{label}: {entry:?} in {width}px");
+            assert!(
+                entry.size.width >= px(200.) && entry.right() <= px(width) + px(0.5),
+                "{label}: {entry:?} in {width}px"
+            );
         }
         assert!(with_keys >= 1, "no entry shows a shortcut at {width}px");
         shell.update(cx, |s, cx| {
@@ -183,7 +205,12 @@ fn keycaps_in_palette_and_empty_page(cx: &mut TestAppContext) {
     // The vault's commands, each a row with its badges at the right.
     let mut shown = 0;
     for action in ["app::OpenVault", "app::SyncVault", "app::BackupVault", "app::CloneVault", "app::OpenTerminal"] {
-        let (Some(row), Some(caps)) = (cx.debug_bounds(leak(format!("command-{action}"))), cx.debug_bounds(leak(format!("command-keys-{action}")))) else { continue };
+        let (Some(row), Some(caps)) = (
+            cx.debug_bounds(leak(format!("command-{action}"))),
+            cx.debug_bounds(leak(format!("command-keys-{action}"))),
+        ) else {
+            continue;
+        };
         shown += 1;
         assert!(caps.left() >= row.left() && caps.right() <= row.right() + px(0.5), "{caps:?} outside {row:?}");
         assert!(caps.size.height <= row.size.height, "{caps:?} {row:?}");

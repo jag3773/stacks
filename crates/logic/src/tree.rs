@@ -95,12 +95,7 @@ pub fn tree_rows(
             }
         }
         for (path, name) in files.get(dir).into_iter().flatten() {
-            rows.push(Row {
-                path: path.to_path_buf(),
-                name: name.clone(),
-                depth,
-                dir: None,
-            });
+            rows.push(Row { path: path.to_path_buf(), name: name.clone(), depth, dir: None });
         }
     }
     walk(root, 0, &folders, &files, open, &mut rows);
@@ -176,7 +171,8 @@ mod tests {
         assert_eq!(shown(&["a", "a/c"]), ["a/", "  c/", "    d", "  vide/", "  B", "  Photo.png", "Z/", "A", "b"]);
 
         // Tags: in alphabetical order; an expanded tag shows its notes.
-        let tagged = |rel: &str, tags: &[&str]| Note { tags: tags.iter().map(|t| t.to_string()).collect(), ..note(rel) };
+        let tagged =
+            |rel: &str, tags: &[&str]| Note { tags: tags.iter().map(|t| t.to_string()).collect(), ..note(rel) };
         let notes = [tagged("b.md", &["zoo", "ami"]), tagged("A.md", &["zoo"]), note("sans.md")];
         let shown = |open: &[&str]| -> Vec<String> {
             let open = open.iter().map(|t| tag_path(t)).collect();

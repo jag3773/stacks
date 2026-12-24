@@ -49,8 +49,7 @@ impl Editor {
     /// The centered formatting toggle and the right corner button need separate rows.
     /// Their edges meet at width / 2 + 15 = width - 16 - 30; rem margins scale with the UI.
     pub fn crowded_footer(&self) -> bool {
-        self.theme.bar && self.viewport.size.width > px(0.)
-            && self.viewport.size.width < self.theme.px(122.)
+        self.theme.bar && self.viewport.size.width > px(0.) && self.viewport.size.width < self.theme.px(122.)
     }
 
     /// The color badges are open.
@@ -110,7 +109,8 @@ impl Editor {
         // At the interface's scale, like the counter and the buttons around.
         let (u, bar) = (self.theme.ui, BAR_WIDTH * self.theme.ui);
         let counts = (self.counts().chars().count() as f32 * 7.4 + 16.) * u;
-        let x = (width / 2. - bar / 2.).min(width - (12. + 34. * self.chrome.corner as f32) * u - counts - 8. * u - bar);
+        let x =
+            (width / 2. - bar / 2.).min(width - (12. + 34. * self.chrome.corner as f32) * u - counts - 8. * u - bar);
         Some(if x >= 8. * u { Bar::Inline(x) } else { Bar::Compact })
     }
 
@@ -131,7 +131,10 @@ impl Editor {
         let styles = if parts.is_empty() || parts.len() > 2000 {
             0
         } else {
-            md::STYLES.into_iter().filter(|&flag| parts.iter().all(|part| self.cut(part, flag).is_some())).fold(0, |all, flag| all | flag)
+            md::STYLES
+                .into_iter()
+                .filter(|&flag| parts.iter().all(|part| self.cut(part, flag).is_some()))
+                .fold(0, |all, flag| all | flag)
         };
         let list = match md::classify(&self.content[line], false).0 {
             Kind::Bullet => Some(ListStyle::Bullet),
@@ -153,7 +156,13 @@ impl Editor {
     /// The highlight color badges, above the bar; `aligned`: under the H button.
     pub(super) fn swatches(&mut self, aligned: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = self.theme;
-        let names = [tr("Yellow", "Jaune"), tr("Green", "Vert"), tr("Blue", "Bleu"), tr("Pink", "Rose"), tr("Purple", "Violet")];
+        let names = [
+            tr("Yellow", "Jaune"),
+            tr("Green", "Vert"),
+            tr("Blue", "Bleu"),
+            tr("Pink", "Rose"),
+            tr("Purple", "Violet"),
+        ];
         div()
             .debug_selector(|| "format-swatches".into())
             .ml(t.px(if aligned { 4. + 4. * 27. } else { 0. }))
@@ -251,7 +260,14 @@ impl Editor {
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(face)
         };
-        let icon = |path: &'static str, lit: bool| gpui::svg().path(path).size(t.px(16.)).flex_none().text_color(if lit { t.accent } else { t.soft }).into_any_element();
+        let icon = |path: &'static str, lit: bool| {
+            gpui::svg()
+                .path(path)
+                .size(t.px(16.))
+                .flex_none()
+                .text_color(if lit { t.accent } else { t.soft })
+                .into_any_element()
+        };
         let lit = |flag: u16| on & flag != 0;
         let styled = |i: usize, flag: u16, face: gpui::AnyElement| {
             button(i, face, lit(flag)).on_click(cx.listener(move |this, _, window, cx| {
@@ -318,7 +334,17 @@ impl Editor {
             .child(styled(1, md::ITALIC, div().italic().child("I").into_any_element()))
             .child(styled(2, md::UNDER, div().underline().child("U").into_any_element()))
             .child(styled(3, md::STRIKE, div().line_through().child("S").into_any_element()))
-            .child(styled(4, md::HIGHLIGHT, div().px(t.px(4.)).rounded(t.small()).bg(t.highlight(0)).text_color(t.text).child("H").into_any_element()))
+            .child(styled(
+                4,
+                md::HIGHLIGHT,
+                div()
+                    .px(t.px(4.))
+                    .rounded(t.small())
+                    .bg(t.highlight(0))
+                    .text_color(t.text)
+                    .child("H")
+                    .into_any_element(),
+            ))
             // Picking the color: badges above the bar.
             .child(
                 div()
@@ -353,7 +379,17 @@ impl Editor {
             .children(last);
         // The color badges above the bar, all anchored to the bottom of the note.
         // Collapsed, the bar opens above the button (30 px, 16 px from the bottom, 6 px apart).
-        div().absolute().bottom(if inline { px(16.) } else { px(16.) + t.px(36.) }).left(px(left)).when(!inline, |d| d.w(px(wide))).flex().flex_col().items_start().gap(t.px(6.)).children(swatches).child(bar)
+        div()
+            .absolute()
+            .bottom(if inline { px(16.) } else { px(16.) + t.px(36.) })
+            .left(px(left))
+            .when(!inline, |d| d.w(px(wide)))
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(t.px(6.))
+            .children(swatches)
+            .child(bar)
     }
 
     /// The button that collapses the bar: bottom middle, it opens the bar above it and closes it.
@@ -383,6 +419,10 @@ impl Editor {
                 this.bar.swatches = false;
                 cx.notify();
             }))
-            .child(gpui::svg().path("format.svg").size(t.px(16.)).flex_none().text_color(if open { t.accent } else { t.soft }))
+            .child(gpui::svg().path("format.svg").size(t.px(16.)).flex_none().text_color(if open {
+                t.accent
+            } else {
+                t.soft
+            }))
     }
 }

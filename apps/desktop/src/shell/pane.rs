@@ -29,7 +29,8 @@ pub(super) enum Place {
 /// Whether `many` panes at `rects` (shares of `area`) leave one less than half its minimum size;
 /// not measured yet (at startup), they are not.
 pub(super) fn crowded(many: bool, rects: &[layout::Rect], area: Size<Pixels>) -> bool {
-    many && area.width > px(0.) && rects.iter().any(|r| area.width * r.w < MIN_PANE / 2. || area.height * r.h < MIN_PANE_H / 2.)
+    many && area.width > px(0.)
+        && rects.iter().any(|r| area.width * r.w < MIN_PANE / 2. || area.height * r.h < MIN_PANE_H / 2.)
 }
 
 /// What one tab holds: a note and its editor, what is shown in its place (image, diagram,
@@ -86,7 +87,10 @@ pub(super) struct Pane {
 // One per pane, built once and never copied: boxing the page would cost an indirection on every read.
 #[allow(clippy::large_enum_variant)]
 pub(super) enum Shown {
-    Page { base: Base, cover: Option<Cover> },
+    Page {
+        base: Base,
+        cover: Option<Cover>,
+    },
     Tool(Mode),
     /// The settings page (`shell/settings_page.rs`): one tab at most in the window.
     Settings,
@@ -281,7 +285,9 @@ impl Pane {
     /// figure can still cover it; callers that care test it too.)
     pub(super) fn shows_note(&self) -> bool {
         match &self.shown {
-            Shown::Page { base, cover } => matches!(base, Base::Note) && !matches!(cover, Some(Cover::Listing(_) | Cover::Health(_))),
+            Shown::Page { base, cover } => {
+                matches!(base, Base::Note) && !matches!(cover, Some(Cover::Listing(_) | Cover::Health(_)))
+            }
             // A tool tab shows its panel, not the note: drops, templates and the note's lists leave it alone.
             Shown::Tool(_) | Shown::Settings => false,
         }
@@ -347,7 +353,9 @@ impl Shell {
 
     /// The pane already showing this file, as a note (even hidden by an image) or in its place.
     pub(super) fn pane_showing(&self, path: &Path) -> Option<usize> {
-        self.panes.iter().position(|pane| pane.path.as_deref() == Some(path) || pane.file_path().map(PathBuf::as_path) == Some(path))
+        self.panes
+            .iter()
+            .position(|pane| pane.path.as_deref() == Some(path) || pane.file_path().map(PathBuf::as_path) == Some(path))
     }
 
     /// Gives input to the pane: to its grid, to its list, to its note, otherwise to the pane itself.
@@ -485,7 +493,14 @@ impl Shell {
             return true;
         }
         if !fits {
-            self.say(Tone::Info, tr("No room for another pane there: make the window bigger, or close a pane", "Pas de place pour un volet de plus ici : agrandissez la fenêtre, ou fermez un volet"), cx);
+            self.say(
+                Tone::Info,
+                tr(
+                    "No room for another pane there: make the window bigger, or close a pane",
+                    "Pas de place pour un volet de plus ici : agrandissez la fenêtre, ou fermez un volet",
+                ),
+                cx,
+            );
         }
         fits
     }
@@ -505,7 +520,10 @@ impl Shell {
         let (from, tab) = (self.group(), self.active);
         let to = match self.layout.neighbour(from, side).filter(|_| self.zoomed.is_none()) {
             // Right of the tab it shows.
-            Some(to) => Place::Bar(to, self.groups[to].tabs.iter().position(|t| *t == self.groups[to].shown).map_or(0, |at| at + 1)),
+            Some(to) => Place::Bar(
+                to,
+                self.groups[to].tabs.iter().position(|t| *t == self.groups[to].shown).map_or(0, |at| at + 1),
+            ),
             None => Place::Split(from, side),
         };
         self.place_tab(tab, to, window, cx);
@@ -528,10 +546,20 @@ impl Shell {
 
     /// A tab dropped on `group`: in its middle, it joins it (right of the tab shown; on its own
     /// pane, nothing changes); near an edge, a new pane split off there takes it.
-    pub(super) fn drop_tab_on_pane(&mut self, tab: usize, group: usize, zone: Zone, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn drop_tab_on_pane(
+        &mut self,
+        tab: usize,
+        group: usize,
+        zone: Zone,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let to = match zone {
             Zone::Center if self.group_of(tab) == group => return,
-            Zone::Center => Place::Bar(group, self.groups[group].tabs.iter().position(|t| *t == self.groups[group].shown).map_or(0, |at| at + 1)),
+            Zone::Center => Place::Bar(
+                group,
+                self.groups[group].tabs.iter().position(|t| *t == self.groups[group].shown).map_or(0, |at| at + 1),
+            ),
             Zone::Edge(side) => Place::Split(group, side),
         };
         self.place_tab(tab, to, window, cx);
@@ -539,11 +567,24 @@ impl Shell {
 
     /// Follows a drag over `group` (`tab` dragged, or a file from the tree): the zone under the
     /// pointer, none where the drop would be refused; redrawn only when it changes.
-    pub(super) fn aim_pane(&mut self, group: usize, tab: Option<usize>, bounds: Bounds<Pixels>, at: Point<Pixels>, cx: &mut Context<Self>) {
+    pub(super) fn aim_pane(
+        &mut self,
+        group: usize,
+        tab: Option<usize>,
+        bounds: Bounds<Pixels>,
+        at: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
         let inside = bounds.contains(&at);
         let zone = inside.then(|| {
             let p = at - bounds.origin;
-            layout::zone(f32::from(p.x), f32::from(p.y), f32::from(bounds.size.width), f32::from(bounds.size.height), 80.)
+            layout::zone(
+                f32::from(p.x),
+                f32::from(p.y),
+                f32::from(bounds.size.width),
+                f32::from(bounds.size.height),
+                80.,
+            )
         });
         let aim = zone
             .filter(|zone| match (*zone, tab) {
@@ -621,7 +662,13 @@ impl Shell {
         }
         match self.alone() {
             Some(group) => group,
-            None => self.layout.rects().into_iter().filter(|(_, r)| r.y < 1e-3).max_by(|a, b| a.1.right().total_cmp(&b.1.right())).map_or(0, |(g, _)| g),
+            None => self
+                .layout
+                .rects()
+                .into_iter()
+                .filter(|(_, r)| r.y < 1e-3)
+                .max_by(|a, b| a.1.right().total_cmp(&b.1.right()))
+                .map_or(0, |(g, _)| g),
         }
     }
 
@@ -644,7 +691,12 @@ impl Shell {
     /// what opens next takes its place instead of a tab of its own, and an emptied note's file goes.
     pub(super) fn spare_tab(&self, cx: &App) -> bool {
         let pane = self.pane();
-        pane.page() && (pane.preview || (pane.path.is_none() || pane.fresh) && pane.file().is_none() && !pane.listed() && pane.editor.read(cx).text().is_empty())
+        pane.page()
+            && (pane.preview
+                || (pane.path.is_none() || pane.fresh)
+                    && pane.file().is_none()
+                    && !pane.listed()
+                    && pane.editor.read(cx).text().is_empty())
     }
 
     /// A tab for what is about to open: the active one if it is spare, otherwise a new one.
@@ -713,7 +765,9 @@ impl Shell {
         // Its last tab gone, the pane goes: the neighbour that takes its room gets input.
         let mut group = group;
         if self.groups[group].tabs.len() == 1 && self.groups.len() > 1 {
-            let heir = [Side::Left, Side::Right, Side::Up, Side::Down].into_iter().find_map(|side| self.layout.neighbour(group, side));
+            let heir = [Side::Left, Side::Right, Side::Up, Side::Down]
+                .into_iter()
+                .find_map(|side| self.layout.neighbour(group, side));
             self.layout.remove(group);
             self.zoomed = None;
             group = heir.map_or(0, |heir| if heir > group { heir - 1 } else { heir });
@@ -765,7 +819,14 @@ impl Shell {
 
     /// A file from the tree dropped on a pane: it opens there (a folder: its list page), or
     /// in a second pane if it is dropped on the right half of the only pane.
-    pub(super) fn drop_on_pane(&mut self, group: usize, zone: Zone, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn drop_on_pane(
+        &mut self,
+        group: usize,
+        zone: Zone,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(shown) = self.groups.get(group).map(|group| group.shown) else { return };
         // Already open: its tab gets input, wherever it is (a note is open once).
         if !path.is_dir()
@@ -814,7 +875,13 @@ impl Shell {
     /// and the others close all the same. Input goes to `keep`, or to the first tab that could not
     /// close. The window keeps one tab: the last one closed gives way to a new empty note. A
     /// closed file is never deleted (only an empty new note leaves nothing behind, as with Ctrl+W).
-    pub(super) fn close_tabs(&mut self, tabs: &[usize], keep: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_tabs(
+        &mut self,
+        tabs: &[usize],
+        keep: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // Indices shift as tabs go: each one is followed by its editor.
         let id = |this: &Self, tab: usize| this.panes.get(tab).map(|pane| pane.editor.entity_id());
         let find = |this: &Self, id| this.panes.iter().position(|pane: &Pane| pane.editor.entity_id() == id);
@@ -870,14 +937,30 @@ impl Shell {
     /// Opens the tabs saved last time (`read_panes`), those whose file is still in the vault; a
     /// first pane left without any shows the most recent note, as before tabs, unless the window
     /// was saved (`current`, the format of now) with all its files closed: a new empty note then.
-    pub(super) fn restore_panes(&mut self, tree: Option<Node>, saved: Vec<(Vec<PathBuf>, usize)>, current: bool, root: &Path, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn restore_panes(
+        &mut self,
+        tree: Option<Node>,
+        saved: Vec<(Vec<PathBuf>, usize)>,
+        current: bool,
+        root: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let mut seen = std::collections::HashSet::new();
         let mut groups: Vec<(Vec<PathBuf>, usize)> = saved
             .into_iter()
             .map(|(tabs, shown)| {
                 let want = tabs.get(shown).cloned();
                 // A file open twice (edited by hand) keeps its first tab: a note is open once.
-                let tabs: Vec<PathBuf> = tabs.into_iter().filter(|p| (p.is_file() && p.starts_with(root) || tool_of(p).is_some() || p.as_os_str() == settings_page::TAB) && seen.insert(p.clone())).collect();
+                let tabs: Vec<PathBuf> = tabs
+                    .into_iter()
+                    .filter(|p| {
+                        (p.is_file() && p.starts_with(root)
+                            || tool_of(p).is_some()
+                            || p.as_os_str() == settings_page::TAB)
+                            && seen.insert(p.clone())
+                    })
+                    .collect();
                 let shown = want.and_then(|want| tabs.iter().position(|p| *p == want)).unwrap_or(0);
                 (tabs, shown)
             })
@@ -889,7 +972,8 @@ impl Shell {
             groups[0].0.extend(self.recent.iter().find(|p| !seen.contains(*p)).cloned());
         }
         // A tree that does not match the panes (edited by hand) gives way to a row of them.
-        let mut tree = tree.filter(|tree| tree.panes().len() == groups.len()).unwrap_or_else(|| Node::row(groups.len(), 0.5));
+        let mut tree =
+            tree.filter(|tree| tree.panes().len() == groups.len()).unwrap_or_else(|| Node::row(groups.len(), 0.5));
         let mut kept = 0;
         for (n, (tabs, shown)) in groups.into_iter().enumerate() {
             if n > 0 {
@@ -1022,14 +1106,26 @@ mod tests {
         assert_eq!(read("0.4\n\n"), (Some("0".into()), vec![]));
         assert_eq!(read("0.4\n/v/B.md\n"), (Some("row(0.4 0, 0.6 1)".into()), vec![(vec![], 0), one("/v/B.md")]));
         // Tabs in a row of panes: a share out of range gives way to halves, the tabs stay.
-        assert_eq!(read("v2 7\n/v/A.md\t*/v/B c.md\n*/v/D.md\n"), (Some("row(0.5 0, 0.5 1)".into()), vec![(vec![PathBuf::from("/v/A.md"), PathBuf::from("/v/B c.md")], 1), one("/v/D.md")]));
+        assert_eq!(
+            read("v2 7\n/v/A.md\t*/v/B c.md\n*/v/D.md\n"),
+            (
+                Some("row(0.5 0, 0.5 1)".into()),
+                vec![(vec![PathBuf::from("/v/A.md"), PathBuf::from("/v/B c.md")], 1), one("/v/D.md")]
+            )
+        );
         // No mark: the first tab is shown; an empty line is a pane whose notes were all new.
         assert_eq!(read("v2 0.5\n/v/A.md\n\n"), (Some("row(0.5 0, 0.5 1)".into()), vec![one("/v/A.md"), (vec![], 0)]));
         // The tree: read as written; one that does not match the panes, or does not read, is none.
         let three = "/v/A.md\n/v/B.md\n/v/C.md\n";
-        assert_eq!(read(&format!("v3 row(0.5 0, 0.5 col(0.3 1, 0.7 2))\n{three}")).0, Some("row(0.5 0, 0.5 col(0.3 1, 0.7 2))".into()));
+        assert_eq!(
+            read(&format!("v3 row(0.5 0, 0.5 col(0.3 1, 0.7 2))\n{three}")).0,
+            Some("row(0.5 0, 0.5 col(0.3 1, 0.7 2))".into())
+        );
         assert_eq!(read(&format!("v3 row(0.5 0, 0.5 1)\n{three}")).0, None);
-        assert_eq!(read(&format!("v3 grid(0.5 0, 0.5 1, 2)\n{three}")), (None, vec![one("/v/A.md"), one("/v/B.md"), one("/v/C.md")]));
+        assert_eq!(
+            read(&format!("v3 grid(0.5 0, 0.5 1, 2)\n{three}")),
+            (None, vec![one("/v/A.md"), one("/v/B.md"), one("/v/C.md")])
+        );
         // Shares that do not sum to one are brought back.
         assert_eq!(read("v3 row(0.3 0, 0.1 1)\n/v/A.md\n/v/B.md\n").0, Some("row(0.75 0, 0.25 1)".into()));
     }

@@ -1,7 +1,7 @@
 //! Settings: theme, fonts, text size and the other choices of the palette.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 impl Shell {
     /// Applies the appearance settings to the whole window.
@@ -28,7 +28,10 @@ impl Shell {
         }
         // The theme's default is not one of the list: it follows the system, light or dark.
         let default = match setting {
-            Setting::Theme => tr("Default: Stacks, light or dark like the system", "Par défaut : Stacks, clair ou sombre comme le système"),
+            Setting::Theme => tr(
+                "Default: Stacks, light or dark like the system",
+                "Par défaut : Stacks, clair ou sombre comme le système",
+            ),
             _ => tr("Default", "Par défaut"),
         };
         // Page width and big tables: a short fixed list, without "Default"; the
@@ -41,10 +44,20 @@ impl Shell {
             _ => None,
         };
         let (mut options, current): (Vec<String>, &str) = match (setting, &fixed) {
-            (Setting::Page, Some(list)) => (list.iter().map(|o| o.1.to_string()).collect(), Page::of(&self.prefs.page).label()),
-            (Setting::Wide, Some(list)) => (list.iter().map(|o| o.1.to_string()).collect(), Wide::of(&self.prefs.wide).label()),
-            (Setting::Bar, Some(list)) => (list.iter().map(|o| o.1.to_string()).collect(), if self.prefs.bar == "off" { list[1].1 } else { list[0].1 }),
-            (Setting::Motion, Some(list)) => (list.iter().map(|o| o.1.to_string()).collect(), if self.prefs.motion == "off" { list[1].1 } else { list[0].1 }),
+            (Setting::Page, Some(list)) => {
+                (list.iter().map(|o| o.1.to_string()).collect(), Page::of(&self.prefs.page).label())
+            }
+            (Setting::Wide, Some(list)) => {
+                (list.iter().map(|o| o.1.to_string()).collect(), Wide::of(&self.prefs.wide).label())
+            }
+            (Setting::Bar, Some(list)) => (
+                list.iter().map(|o| o.1.to_string()).collect(),
+                if self.prefs.bar == "off" { list[1].1 } else { list[0].1 },
+            ),
+            (Setting::Motion, Some(list)) => (
+                list.iter().map(|o| o.1.to_string()).collect(),
+                if self.prefs.motion == "off" { list[1].1 } else { list[0].1 },
+            ),
             (Setting::Theme, _) => (THEMES.iter().map(|t| t.0.to_string()).collect(), &self.prefs.theme),
             _ => (
                 FAMILIES.get().into_iter().flatten().map(|f| f.to_string()).collect(),
@@ -69,7 +82,8 @@ impl Shell {
                 PaletteEvent::Preview(name) | PaletteEvent::Submit(name) => {
                     let value = if name == default { String::new() } else { name.clone() };
                     // The chosen label becomes the key that is saved again.
-                    let key = fixed.iter().flatten().find(|o| o.1 == name).map_or_else(String::new, |o| o.0.to_string());
+                    let key =
+                        fixed.iter().flatten().find(|o| o.1 == name).map_or_else(String::new, |o| o.0.to_string());
                     match setting {
                         Setting::Theme => this.prefs.theme = value,
                         Setting::Font => this.prefs.font = value,

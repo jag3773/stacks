@@ -7,7 +7,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let text = |cx: &mut gpui::VisualTestContext| j.text(cx);
     // The rows of the table, cells trimmed, as `a|b/c|d`.
     let flat = |cx: &mut gpui::VisualTestContext| {
-        text(cx).lines().filter(|l| l.starts_with('|') && !l.contains("---")).map(|l| markdown::cells(l).into_iter().map(|r| l[r].to_string()).collect::<Vec<_>>().join("|")).collect::<Vec<_>>().join("/")
+        text(cx)
+            .lines()
+            .filter(|l| l.starts_with('|') && !l.contains("---"))
+            .map(|l| markdown::cells(l).into_iter().map(|r| l[r].to_string()).collect::<Vec<_>>().join("|"))
+            .collect::<Vec<_>>()
+            .join("/")
     };
     // Every line of the table has the same width: the table stayed aligned.
     let aligned = |cx: &mut gpui::VisualTestContext| {
@@ -15,8 +20,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let w: Vec<usize> = t.lines().filter(|l| l.starts_with('|')).map(|l| l.chars().count()).collect();
         w.windows(2).all(|p| p[0] == p[1])
     };
-    let center = |cx: &mut gpui::VisualTestContext, part: editor::Part| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).part_center(part).unwrap());
-    let styles = |cx: &mut gpui::VisualTestContext| shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, _| e.styles()));
+    let center = |cx: &mut gpui::VisualTestContext, part: editor::Part| {
+        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).part_center(part).unwrap())
+    };
+    let styles =
+        |cx: &mut gpui::VisualTestContext| shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, _| e.styles()));
     let none = gpui::Modifiers::none();
     use editor::Part;
     let grid = "| Nom | Âge |\n| --- | --- |\n| Léa | 31  |\n| Max | 7   |\n\nsuite";
@@ -95,7 +103,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let signs = "| a | b |\n| --- | --- |\n| ==Léa== | ==31== |\n| ==Max== | 7 |";
     j.load(cx, signs, signs.find("==").unwrap());
     cx.run_until_parked();
-    cx.simulate_keystrokes("shift-right shift-right secondary-d secondary-d secondary-d secondary-d secondary-d delete");
+    cx.simulate_keystrokes(
+        "shift-right shift-right secondary-d secondary-d secondary-d secondary-d secondary-d delete",
+    );
     assert_eq!(flat(cx), "a|b/Léa|31/Max|7", "{:?}", text(cx));
     assert!(aligned(cx));
     // The cursors stayed where the signs were: Backspace takes the last letter of each text, never a `|`.
@@ -147,10 +157,16 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_click(at, none);
     cx.simulate_keystrokes("secondary-shift-m");
     cx.simulate_input("en années");
-    assert_eq!(text(cx), format!("{}\n\n{{>>Column \"Âge\": en années<<}}\n\nsuite", grid.trim_end_matches("\n\nsuite")));
+    assert_eq!(
+        text(cx),
+        format!("{}\n\n{{>>Column \"Âge\": en années<<}}\n\nsuite", grid.trim_end_matches("\n\nsuite"))
+    );
     let note = text(cx);
     let said = markdown::all_comments(&note);
-    assert_eq!((said[0].noted, said[0].scope.as_ref().map(ToString::to_string), said[0].said), ("", Some("Column Âge".to_string()), "en années"));
+    assert_eq!(
+        (said[0].noted, said[0].scope.as_ref().map(ToString::to_string), said[0].said),
+        ("", Some("Column Âge".to_string()), "en années")
+    );
     cx.simulate_keystrokes("secondary-shift-m");
     assert_eq!(text(cx), grid, "resolving a comment on its own removes its line");
     start(cx, grid);
@@ -175,11 +191,18 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // comment; a sort leaves it with its row; deleting the row, the column or the table deletes it,
     // in one undo step.
     let note = "| Nom | Âge |\n| --- | --- |\n| Léa | 31  |\n| Max | 7   |\n\n{>>Row \"Léa\": a<<}\n\n{>>Column \"Âge\": b<<}\n\n{>>Table: c<<}\n\n{>>libre<<}\n\nsuite";
-    let comments = |cx: &mut gpui::VisualTestContext| text(cx).lines().filter(|l| l.starts_with("{>>")).collect::<Vec<_>>().join(" ");
+    let comments = |cx: &mut gpui::VisualTestContext| {
+        text(cx).lines().filter(|l| l.starts_with("{>>")).collect::<Vec<_>>().join(" ")
+    };
     j.load(cx, note, note.find("Léa").unwrap());
     cx.simulate_keystrokes("shift-right shift-right shift-right");
     cx.simulate_input("Zoé");
-    assert_eq!(comments(cx), "{>>Row \"Zoé\": a<<} {>>Column \"Âge\": b<<} {>>Table: c<<} {>>libre<<}", "{:?}", text(cx));
+    assert_eq!(
+        comments(cx),
+        "{>>Row \"Zoé\": a<<} {>>Column \"Âge\": b<<} {>>Table: c<<} {>>libre<<}",
+        "{:?}",
+        text(cx)
+    );
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), note, "typing and the renaming are one undo");
     j.load(cx, note, note.find("Léa").unwrap());
@@ -193,7 +216,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     j.load(cx, note, note.find("Âge").unwrap());
     cx.simulate_keystrokes("shift-right shift-right shift-right");
     cx.simulate_input("Années");
-    assert!(comments(cx).contains("{>>Column \"Années\": b<<}") && comments(cx).contains("{>>Row \"Léa\": a<<}"), "{}", comments(cx));
+    assert!(
+        comments(cx).contains("{>>Column \"Années\": b<<}") && comments(cx).contains("{>>Row \"Léa\": a<<}"),
+        "{}",
+        comments(cx)
+    );
     j.load(cx, note, note.find("Léa").unwrap());
     cx.run_until_parked();
     let op = |cx: &mut gpui::VisualTestContext, op: editor::TableOp| {
@@ -225,14 +252,22 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let at = center(cx, Part::Col(1));
     cx.simulate_click(at, none);
     cx.simulate_keystrokes("delete");
-    assert!(comments(cx).contains("{>>Column 2: b<<}") && comments(cx).contains("{>>Row \"Léa\": a<<}"), "{}", comments(cx));
+    assert!(
+        comments(cx).contains("{>>Column 2: b<<}") && comments(cx).contains("{>>Row \"Léa\": a<<}"),
+        "{}",
+        comments(cx)
+    );
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), note, "one undo for the clearing and the renaming");
     cx.run_until_parked();
     let at = center(cx, Part::Col(0));
     cx.simulate_click(at, none);
     cx.simulate_keystrokes("delete");
-    assert!(comments(cx).starts_with("{>>Row 3: a<<}") || comments(cx).starts_with("{>>Row 2: a<<}"), "{}", comments(cx));
+    assert!(
+        comments(cx).starts_with("{>>Row 3: a<<}") || comments(cx).starts_with("{>>Row 2: a<<}"),
+        "{}",
+        comments(cx)
+    );
     cx.simulate_keystrokes("secondary-z");
     let at = center(cx, Part::Corner);
     cx.simulate_click(at, none);
@@ -257,7 +292,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     j.load(cx, note, note.find("Léa").unwrap());
     cx.run_until_parked();
     op(cx, editor::TableOp::Transpose);
-    assert_eq!(comments(cx), "{>>Column \"Léa\": a<<} {>>Row \"Âge\": b<<} {>>Table: c<<} {>>libre<<}", "{:?}", text(cx));
+    assert_eq!(
+        comments(cx),
+        "{>>Column \"Léa\": a<<} {>>Row \"Âge\": b<<} {>>Table: c<<} {>>libre<<}",
+        "{:?}",
+        text(cx)
+    );
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), note);
     // A row inserted above does not take the comment of the one that was there.
@@ -274,7 +314,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(comments(cx), "{>>Row \"x\": n<<}", "{:?}", text(cx));
     // What is drawn: the parts that carry a comment, and the one the cursor is in the comment of.
     use editor::Target::*;
-    let notes = |cx: &mut gpui::VisualTestContext| shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, _| e.first_notes()));
+    let notes =
+        |cx: &mut gpui::VisualTestContext| shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, _| e.first_notes()));
     let marked = "| Nom | {==Âge==}{>>a<<} | Ville |\n| --- | --- | --- |\n| Léa | 31 | {==Lyon==}{>>b<<} |\n| Max | {==7==}{>>c<<} é | x |\n\n{>>Row \"Max\": d<<}\n\n{>>Column \"Ville\": e<<}\n\n{>>Table: f<<}\n\n{>>Row 9: g<<}\n\nsuite";
     j.load(cx, marked, 0);
     cx.run_until_parked();
@@ -282,7 +323,13 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // `7 é` is more than the comment: the words only are highlighted, the cell is not tinted.
     assert_eq!(n.found, [Row(2), Col(2), Table, Cell(0, 1), Cell(1, 2)], "{n:?}");
     assert_eq!(n.active, None);
-    for (at, want) in [("Row \"Max\": d", Row(2)), ("Column \"Ville\": e", Col(2)), ("Table: f", Table), ("Lyon", Cell(1, 2)), ("Âge", Cell(0, 1))] {
+    for (at, want) in [
+        ("Row \"Max\": d", Row(2)),
+        ("Column \"Ville\": e", Col(2)),
+        ("Table: f", Table),
+        ("Lyon", Cell(1, 2)),
+        ("Âge", Cell(0, 1)),
+    ] {
         j.load(cx, marked, marked.find(at).unwrap() + 2);
         cx.run_until_parked();
         assert_eq!(notes(cx).active, Some(want), "cursor in {at:?}");
@@ -296,7 +343,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(notes(cx).found.is_empty());
     // A comment on its own: resolving takes its line, at the start of the note, between two
     // paragraphs, at the end; in the middle of a line, only its markup goes.
-    for (note, at, left) in [("{>>a<<}\nsuite", 3, "suite"), ("avant\n\n{>>a<<}\n\nsuite", 10, "avant\n\nsuite"), ("avant\n\n{>>a<<}", 10, "avant"), ("un {>>a<<} deux", 6, "un  deux")] {
+    for (note, at, left) in [
+        ("{>>a<<}\nsuite", 3, "suite"),
+        ("avant\n\n{>>a<<}\n\nsuite", 10, "avant\n\nsuite"),
+        ("avant\n\n{>>a<<}", 10, "avant"),
+        ("un {>>a<<} deux", 6, "un  deux"),
+    ] {
         j.load(cx, note, at);
         cx.simulate_keystrokes("secondary-shift-m");
         assert_eq!(text(cx), left, "{note:?}");

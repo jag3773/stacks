@@ -1,7 +1,7 @@
 //! Notes: opening, previewing, creating, saving, renaming with their title, links and wikilinks.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 /// How long typing must pause before the note is saved.
 pub(super) const SAVE_DELAY: Duration = Duration::from_millis(400);
@@ -11,7 +11,10 @@ impl Shell {
     /// Copies the note; with `block`, only the code block the cursor is in,
     /// if there is one.
     pub(super) fn copy_all(&mut self, block: bool, cx: &mut Context<Self>) {
-        if self.pane().file().is_some() || !self.pane().page() || self.pane().listed() || self.pane().figure().is_some() { return; }
+        if self.pane().file().is_some() || !self.pane().page() || self.pane().listed() || self.pane().figure().is_some()
+        {
+            return;
+        }
         let editor = self.pane().editor.read(cx);
         let code = editor.code_at_cursor().filter(|_| block);
         let text = code.unwrap_or(editor.text()).to_string();
@@ -81,7 +84,10 @@ impl Shell {
                             Some(FileKind::Svg(viewer)) => FileKind::Svg(viewer),
                             _ => {
                                 if text.as_deref().is_some_and(Diagram::newer) {
-                                    let notice = tr("Made by a newer Stacks: shown read-only", "Fait par un Stacks plus récent : en lecture seule");
+                                    let notice = tr(
+                                        "Made by a newer Stacks: shown read-only",
+                                        "Fait par un Stacks plus récent : en lecture seule",
+                                    );
                                     self.say(Tone::Info, notice, cx);
                                 }
                                 let source = viewer::Source::File(path.to_path_buf(), None);
@@ -326,7 +332,9 @@ impl Shell {
 
     /// Brings the disk up to date: each pane writes what is waiting in it.
     pub(super) fn flush(&mut self, cx: &mut Context<Self>) {
-        self.each_pane(|this| { this.flush_one(cx); });
+        self.each_pane(|this| {
+            this.flush_one(cx);
+        });
         // What was just written may be shown in an embed, in this window.
         for pane in &self.panes {
             pane.editor.update(cx, |e, cx| e.refresh_embeds(cx));
@@ -350,11 +358,21 @@ impl Shell {
                     let date = date_name(today());
                     let copy = git::free_conflict_path(path, &date, "");
                     if let Err(e) = vault::write(&copy, &disk) {
-                        let what = tr("Changed here and elsewhere, and the other version could not be kept:", "Modifiée ici et ailleurs, et l'autre version n'a pas pu être gardée :");
-                        self.say(Tone::Failed, format!("{what} « {} » : {}", path.display(), logic::lang::io_reason(&e)), cx);
+                        let what = tr(
+                            "Changed here and elsewhere, and the other version could not be kept:",
+                            "Modifiée ici et ailleurs, et l'autre version n'a pas pu être gardée :",
+                        );
+                        self.say(
+                            Tone::Failed,
+                            format!("{what} « {} » : {}", path.display(), logic::lang::io_reason(&e)),
+                            cx,
+                        );
                         return false;
                     }
-                    let what = tr("Changed here and elsewhere on the same lines: the other version is in", "Modifiée ici et ailleurs sur les mêmes lignes : l'autre version est dans");
+                    let what = tr(
+                        "Changed here and elsewhere on the same lines: the other version is in",
+                        "Modifiée ici et ailleurs sur les mêmes lignes : l'autre version est dans",
+                    );
                     self.say(Tone::Info, format!("{what} {}", vault::stem(&copy)), cx);
                 }
             }
@@ -397,7 +415,13 @@ impl Shell {
                 self.pane_mut().base = content.clone();
                 self.calm();
                 let old = self.pane().path.clone();
-                let fresh = Note::from_text(vault::stem(&path), path.clone(), SystemTime::now(), Arc::from(content), vault::in_templates(&root, &path));
+                let fresh = Note::from_text(
+                    vault::stem(&path),
+                    path.clone(),
+                    SystemTime::now(),
+                    Arc::from(content),
+                    vault::in_templates(&root, &path),
+                );
                 // The text as it was last saved, to see which heading was renamed. Only a rename
                 // pushes the names, and only a new link or alias refreshes the graph: a save per
                 // keystroke pause must stay cheap, so this does not go through `index_changed`.
@@ -425,7 +449,15 @@ impl Shell {
             }
             Err(e) => {
                 let name = self.pane().path.as_deref().map_or_else(|| vault::title_of(&content), vault::stem);
-                self.say(Tone::Failed, format!("{} « {name} » : {}", tr("Note not saved", "Note non enregistrée"), logic::lang::io_reason(&e)), cx)
+                self.say(
+                    Tone::Failed,
+                    format!(
+                        "{} « {name} » : {}",
+                        tr("Note not saved", "Note non enregistrée"),
+                        logic::lang::io_reason(&e)
+                    ),
+                    cx,
+                )
             }
         }
         cx.notify();
@@ -497,10 +529,12 @@ impl Shell {
             Link::Url(url) => cx.open_url(url),
             Link::Tag(tag) => self.show_palette(&format!("#{tag}"), window, cx),
             // A folder reads as a list page, when no note bears its name.
-            Link::Wiki(name) if self.wiki_path(name).is_none() && self.wiki_file(name).is_none() => match self.wiki_dir(name) {
-                Some(dir) => self.open_listing(dir, window, cx),
-                None => self.open_wiki(name, window, cx),
-            },
+            Link::Wiki(name) if self.wiki_path(name).is_none() && self.wiki_file(name).is_none() => {
+                match self.wiki_dir(name) {
+                    Some(dir) => self.open_listing(dir, window, cx),
+                    None => self.open_wiki(name, window, cx),
+                }
+            }
             Link::Wiki(name) => self.open_wiki(name, window, cx),
         }
     }
@@ -523,13 +557,22 @@ impl Shell {
     /// The vault file (picture, table, attachment) that `[[name.ext]]` points to, case-insensitive.
     pub(super) fn wiki_file(&self, name: &str) -> Option<PathBuf> {
         let wanted = name.to_lowercase();
-        self.images.iter().find(|path| path.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == wanted)).cloned()
+        self.images
+            .iter()
+            .find(|path| path.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == wanted))
+            .cloned()
     }
 
     /// The vault folder that `[[Name]]` points to, except the templates folder.
     pub(super) fn wiki_dir(&self, name: &str) -> Option<PathBuf> {
         let (root, wanted) = (self.vault.as_ref()?, name.to_lowercase());
-        self.dirs.iter().find(|dir| !vault::in_templates(root, &dir.join("x")) && dir.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == wanted)).cloned()
+        self.dirs
+            .iter()
+            .find(|dir| {
+                !vault::in_templates(root, &dir.join("x"))
+                    && dir.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == wanted)
+            })
+            .cloned()
     }
 
     /// Daily note: the note named after the local date, wherever it is in the

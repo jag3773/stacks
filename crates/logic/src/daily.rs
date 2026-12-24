@@ -13,10 +13,7 @@ fn is_daily_name(stem: &str) -> bool {
 
 /// The daily template among these `(path, file name)` pairs, the first whose name counts.
 pub fn pick<'a, T>(templates: impl IntoIterator<Item = (T, &'a str)>) -> Option<T> {
-    templates
-        .into_iter()
-        .find(|(_, stem)| is_daily_name(stem))
-        .map(|(item, _)| item)
+    templates.into_iter().find(|(_, stem)| is_daily_name(stem)).map(|(item, _)| item)
 }
 
 #[cfg(test)]
@@ -29,11 +26,7 @@ mod tests {
         assert!(is_daily_name("Note du jour") && is_daily_name("Today"));
         assert!(!is_daily_name("Réunion") && !is_daily_name("Notes du jour"));
         let paths = ["/v/Templates/Réunion.md", "/v/Templates/Journal.md"];
-        let found = pick(
-            paths
-                .iter()
-                .map(|p| (*p, p.rsplit(['/', '.']).nth(1).unwrap())),
-        );
+        let found = pick(paths.iter().map(|p| (*p, p.rsplit(['/', '.']).nth(1).unwrap())));
         assert_eq!(found, Some("/v/Templates/Journal.md"));
         assert!(pick([("/v/Templates/Réunion.md", "Réunion")]).is_none());
     }

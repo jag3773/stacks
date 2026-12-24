@@ -91,7 +91,9 @@ impl Relation {
             Composition => (Head::DiamondFull, Head::None, false),
             Generalization => (Head::None, Head::Triangle, false),
             Realization => (Head::None, Head::Triangle, true),
-            Dependency | Use | Import | Access | Include | Extend | Merge | Deploy | Manifest => (Head::None, Head::Arrow, true),
+            Dependency | Use | Import | Access | Include | Extend | Merge | Deploy | Manifest => {
+                (Head::None, Head::Arrow, true)
+            }
             AssociationClass => (Head::None, Head::None, true),
             Ball => (Head::None, Head::Ball, false),
             Socket => (Head::None, Head::Socket, false),
@@ -207,7 +209,10 @@ impl Relation {
             Merge => "«merge»",
             Deploy => "«deploy»",
             Manifest => "«manifest»",
-            AssociationClass => tr("Association class (dotted line to the middle of an association)", "Classe d'association (pointillés vers le milieu d'une association)"),
+            AssociationClass => tr(
+                "Association class (dotted line to the middle of an association)",
+                "Classe d'association (pointillés vers le milieu d'une association)",
+            ),
             Ball => tr("Provided interface (ball)", "Interface fournie (boule)"),
             Socket => tr("Required interface (socket)", "Interface requise (prise)"),
             Sync => tr("Synchronous call (filled triangle)", "Appel synchrone (triangle plein)"),
@@ -245,9 +250,13 @@ impl Relation {
     pub fn group(self) -> &'static str {
         use Relation::*;
         match self {
-            Association | Navigable | NonNavigable | Aggregation | Composition | AssociationClass => tr("Associations", "Associations"),
+            Association | Navigable | NonNavigable | Aggregation | Composition | AssociationClass => {
+                tr("Associations", "Associations")
+            }
             Generalization | Realization | Ball | Socket => tr("Inheritance and interfaces", "Héritage et interfaces"),
-            Dependency | Use | Import | Access | Include | Extend | Merge | Deploy | Manifest => tr("Dependencies", "Dépendances"),
+            Dependency | Use | Import | Access | Include | Extend | Merge | Deploy | Manifest => {
+                tr("Dependencies", "Dépendances")
+            }
             Sync | Create | Destroy | Found | Lost => tr("Messages", "Messages"),
         }
     }
@@ -396,7 +405,11 @@ mod tests {
     fn every_relationship_has_a_short_name_and_a_family_for_the_menu() {
         let families: Vec<&str> = Relation::ALL.iter().map(|r| r.group()).collect();
         for relation in Relation::ALL {
-            assert!(!relation.label().is_empty() && relation.label().chars().count() <= 24, "{relation:?}: {}", relation.label());
+            assert!(
+                !relation.label().is_empty() && relation.label().chars().count() <= 24,
+                "{relation:?}: {}",
+                relation.label()
+            );
         }
         // Four families, each with at least one relationship; the menu lists them in this order.
         let mut seen: Vec<&str> = Vec::new();
@@ -410,7 +423,13 @@ mod tests {
 
     #[test]
     fn a_labelled_create_or_destroy_stays_one() {
-        for (relation, label) in [(Relation::Create, "start"), (Relation::Destroy, "close"), (Relation::Create, ""), (Relation::Create, "a\nb"), (Relation::Create, "«create»\nagain")] {
+        for (relation, label) in [
+            (Relation::Create, "start"),
+            (Relation::Destroy, "close"),
+            (Relation::Create, ""),
+            (Relation::Create, "a\nb"),
+            (Relation::Create, "«create»\nagain"),
+        ] {
             let mut d = Diagram::default();
             let id = d.add_link(End::Point(0., 0.), End::Point(100., 0.), Head::None, Route::Straight);
             let link = d.link_mut(id).unwrap();
@@ -425,8 +444,8 @@ mod tests {
             assert_eq!(link.text, once);
         }
         let mut d = Diagram::default();
-            let id = d.add_link(End::Point(0., 0.), End::Point(100., 0.), Head::None, Route::Straight);
-            let link = d.link_mut(id).unwrap();
+        let id = d.add_link(End::Point(0., 0.), End::Point(100., 0.), Head::None, Route::Straight);
+        let link = d.link_mut(id).unwrap();
         link.text = "start".into();
         Relation::Create.apply(link);
         assert_eq!(link.text, "«create»\nstart");

@@ -1,6 +1,5 @@
 //! Line-by-line Markdown analysis: pure functions, no dependency on the UI.
 
-
 mod front;
 mod lists;
 mod tables;
@@ -72,7 +71,13 @@ pub fn is_fence(line: &str) -> bool {
 
 /// The line opens (or closes) a Mermaid block: a fence whose first word is `mermaid`, in any case.
 pub fn is_mermaid_fence(line: &str) -> bool {
-    is_fence(line) && line.trim_start().trim_start_matches('`').split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("mermaid"))
+    is_fence(line)
+        && line
+            .trim_start()
+            .trim_start_matches('`')
+            .split_whitespace()
+            .next()
+            .is_some_and(|w| w.eq_ignore_ascii_case("mermaid"))
 }
 
 /// The line is a table line: `classify(line, false)` calls it `Kind::Table`, without the rest of the work.
@@ -140,9 +145,7 @@ pub fn classify(line: &str, in_code: bool) -> (Kind, usize) {
         return (Kind::Bullet, indent + 2);
     }
     let digits = b.iter().take_while(|c| c.is_ascii_digit()).count();
-    if (1..=9).contains(&digits)
-        && (rest[digits..].starts_with(". ") || rest[digits..].starts_with(") "))
-    {
+    if (1..=9).contains(&digits) && (rest[digits..].starts_with(". ") || rest[digits..].starts_with(") ")) {
         return (Kind::Ordered, indent + digits + 2);
     }
     (Kind::Para, 0)
@@ -150,7 +153,8 @@ pub fn classify(line: &str, in_code: bool) -> (Kind, usize) {
 
 /// An address that can be opened: a known protocol, then something, without a space.
 pub fn is_url(text: &str) -> bool {
-    let known = ["http://", "https://", "mailto:", "file://"].iter().any(|p| text.len() > p.len() && text.starts_with(p));
+    let known =
+        ["http://", "https://", "mailto:", "file://"].iter().any(|p| text.len() > p.len() && text.starts_with(p));
     known && !text.contains(char::is_whitespace)
 }
 
@@ -183,7 +187,8 @@ pub fn links(line: &str) -> Vec<(Range<usize>, Link)> {
             continue;
         }
         // `![…](…)` is an image, not a link.
-        if b[i] == b'[' && (i == 0 || b[i - 1] != b'!')
+        if b[i] == b'['
+            && (i == 0 || b[i - 1] != b'!')
             && let Some((_, url)) = web_link(rest)
         {
             out.push((i..i + url.end + 1, Link::Url(rest[url.clone()].to_string())));
@@ -191,9 +196,7 @@ pub fn links(line: &str) -> Vec<(Range<usize>, Link)> {
             continue;
         }
         if rest.starts_with("http://") || rest.starts_with("https://") {
-            let end = rest
-                .find(|c: char| c.is_whitespace() || c == ')')
-                .unwrap_or(rest.len());
+            let end = rest.find(|c: char| c.is_whitespace() || c == ')').unwrap_or(rest.len());
             out.push((i..i + end, Link::Url(rest[..end].to_string())));
             i += end;
             continue;
@@ -300,7 +303,9 @@ pub fn emphasis(line: &str, from: usize, flags: &mut [u16]) {
             (2, BOLD)
         } else if rest.starts_with("~~") {
             (2, STRIKE)
-        } else if let Some(n) = if active & HIGHLIGHT != 0 { mark_tag(rest, true).filter(|_| tagged) } else { mark_tag(rest, false) } {
+        } else if let Some(n) =
+            if active & HIGHLIGHT != 0 { mark_tag(rest, true).filter(|_| tagged) } else { mark_tag(rest, false) }
+        {
             (n, HIGHLIGHT)
         } else if rest.starts_with("==") && !(tagged && active & HIGHLIGHT != 0) {
             (2, HIGHLIGHT)
@@ -396,7 +401,8 @@ pub fn highlights(line: &str, table: bool) -> Vec<(Range<usize>, usize)> {
     if !line.contains("==") && !line.contains("<mark") {
         return found;
     }
-    let pieces: Vec<Range<usize>> = if table { cells(line) } else { std::iter::once(classify(line, false).1..line.len()).collect() };
+    let pieces: Vec<Range<usize>> =
+        if table { cells(line) } else { std::iter::once(classify(line, false).1..line.len()).collect() };
     for piece in pieces {
         let f = flags(&line[piece.clone()], 0);
         let mut i = 0;
@@ -416,7 +422,8 @@ pub fn highlights(line: &str, table: bool) -> Vec<(Range<usize>, usize)> {
             }
             if end > i {
                 let before = &line[piece.start..piece.start + i];
-                let color = before.rfind("<mark").filter(|_| before.ends_with('>')).map_or(0, |m| mark_color(&before[m..]));
+                let color =
+                    before.rfind("<mark").filter(|_| before.ends_with('>')).map_or(0, |m| mark_color(&before[m..]));
                 found.push((piece.start + i..piece.start + end, color));
             }
             i = j;
@@ -432,7 +439,8 @@ pub fn tags(line: &str, table: bool) -> Vec<Range<usize>> {
     if !line.contains('#') {
         return found;
     }
-    let pieces: Vec<Range<usize>> = if table { cells(line) } else { std::iter::once(classify(line, false).1..line.len()).collect() };
+    let pieces: Vec<Range<usize>> =
+        if table { cells(line) } else { std::iter::once(classify(line, false).1..line.len()).collect() };
     for piece in pieces {
         let f = flags(&line[piece.clone()], 0);
         let mut i = 0;
@@ -488,7 +496,8 @@ pub fn unmark(line: &str, flags: &[u16], sel: Range<usize>, flag: u16) -> Option
             None => {
                 // `**|**`: an empty span, the cursor between its marks.
                 return delimiters(flag).iter().find_map(|(open, close)| {
-                    (line[..at].ends_with(open) && line[at..].starts_with(close)).then(|| (at - open.len()..at, at..at + close.len()))
+                    (line[..at].ends_with(open) && line[at..].starts_with(close))
+                        .then(|| (at - open.len()..at, at..at + close.len()))
                 });
             }
         }
@@ -507,7 +516,8 @@ pub fn unmark(line: &str, flags: &[u16], sel: Range<usize>, flag: u16) -> Option
     while e < line.len() && has(e) {
         e += 1;
     }
-    let mut signs: Vec<(String, &str)> = delimiters(flag).iter().map(|(open, close)| (open.to_string(), *close)).collect();
+    let mut signs: Vec<(String, &str)> =
+        delimiters(flag).iter().map(|(open, close)| (open.to_string(), *close)).collect();
     // A color highlight is written `<mark class="…">…</mark>`.
     if flag == HIGHLIGHT
         && let Some(m) = line[..s].rfind("<mark")
@@ -517,22 +527,96 @@ pub fn unmark(line: &str, flags: &[u16], sel: Range<usize>, flag: u16) -> Option
     }
     signs.iter().find_map(|(open, close)| {
         // The closing mark carries the style of the bytes it closes: it is in the span, or just after.
-        let inside = e >= close.len() && line[..e].ends_with(close) && flags[e - close.len()..e].iter().all(|f| f & DIM != 0);
+        let inside =
+            e >= close.len() && line[..e].ends_with(close) && flags[e - close.len()..e].iter().all(|f| f & DIM != 0);
         [inside.then(|| e - close.len()), Some(e)].into_iter().flatten().find_map(|end| {
-            (line[..s].ends_with(open.as_str()) && line[end..].starts_with(close)).then(|| (s - open.len()..s, end..end + close.len()))
+            (line[..s].ends_with(open.as_str()) && line[end..].starts_with(close))
+                .then(|| (s - open.len()..s, end..end + close.len()))
         })
     })
 }
 
 const KEYWORDS: &[&str] = &[
-    "False", "None", "Self", "True", "and", "as", "async", "await", "break", "case", "catch",
-    "class", "const", "continue", "def", "default", "defer", "do", "done", "elif", "else", "end",
-    "enum", "except", "export", "extends", "false", "fi", "final", "finally", "fn", "for", "from",
-    "func", "function", "go", "if", "impl", "import", "in", "interface", "is", "lambda", "let",
-    "loop", "match", "mod", "mut", "namespace", "new", "nil", "not", "null", "or", "package",
-    "private", "protected", "pub", "public", "return", "self", "static", "struct", "super",
-    "switch", "then", "this", "throw", "trait", "true", "try", "type", "use", "using", "var",
-    "void", "where", "while", "with", "yield",
+    "False",
+    "None",
+    "Self",
+    "True",
+    "and",
+    "as",
+    "async",
+    "await",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "def",
+    "default",
+    "defer",
+    "do",
+    "done",
+    "elif",
+    "else",
+    "end",
+    "enum",
+    "except",
+    "export",
+    "extends",
+    "false",
+    "fi",
+    "final",
+    "finally",
+    "fn",
+    "for",
+    "from",
+    "func",
+    "function",
+    "go",
+    "if",
+    "impl",
+    "import",
+    "in",
+    "interface",
+    "is",
+    "lambda",
+    "let",
+    "loop",
+    "match",
+    "mod",
+    "mut",
+    "namespace",
+    "new",
+    "nil",
+    "not",
+    "null",
+    "or",
+    "package",
+    "private",
+    "protected",
+    "pub",
+    "public",
+    "return",
+    "self",
+    "static",
+    "struct",
+    "super",
+    "switch",
+    "then",
+    "this",
+    "throw",
+    "trait",
+    "true",
+    "try",
+    "type",
+    "use",
+    "using",
+    "var",
+    "void",
+    "where",
+    "while",
+    "with",
+    "yield",
 ];
 
 /// Colors a line of code: comments, strings, numbers and keywords.
@@ -541,9 +625,8 @@ const KEYWORDS: &[&str] = &[
 // Move to a grammar per language (tree-sitter) if coloring becomes wrong.
 pub fn code(line: &str, lang: &str, flags: &mut [u16]) {
     let comment = match lang {
-        "py" | "python" | "sh" | "bash" | "zsh" | "fish" | "shell" | "yaml" | "yml" | "toml"
-        | "rb" | "ruby" | "r" | "perl" | "make" | "makefile" | "dockerfile" | "conf" | "ini"
-        | "nix" | "elixir" => "#",
+        "py" | "python" | "sh" | "bash" | "zsh" | "fish" | "shell" | "yaml" | "yml" | "toml" | "rb" | "ruby" | "r"
+        | "perl" | "make" | "makefile" | "dockerfile" | "conf" | "ini" | "nix" | "elixir" => "#",
         "sql" | "lua" | "haskell" | "hs" | "elm" | "ada" => "--",
         _ => "//",
     };
@@ -568,9 +651,7 @@ pub fn code(line: &str, lang: &str, flags: &mut [u16]) {
             }
             match end {
                 // In Rust, `'a` is a lifetime: only `'x'` or `'\n'` is a character.
-                Some(n) if rust && c == '\'' && rest[..n].chars().count() > 3 && !rest[1..].starts_with('\\') => {
-                    (1, 0)
-                }
+                Some(n) if rust && c == '\'' && rest[..n].chars().count() > 3 && !rest[1..].starts_with('\\') => (1, 0),
                 Some(n) => (n, STRING),
                 None if c == '"' => (rest.len(), STRING),
                 None => (1, 0),
@@ -579,9 +660,7 @@ pub fn code(line: &str, lang: &str, flags: &mut [u16]) {
             let n = rest.find(|x: char| !x.is_alphanumeric() && x != '_').unwrap_or(rest.len());
             (n, if KEYWORDS.contains(&&rest[..n]) { KEYWORD } else { 0 })
         } else if c.is_ascii_digit() {
-            let n = rest
-                .find(|x: char| !x.is_ascii_alphanumeric() && x != '.' && x != '_')
-                .unwrap_or(rest.len());
+            let n = rest.find(|x: char| !x.is_ascii_alphanumeric() && x != '.' && x != '_').unwrap_or(rest.len());
             (n, NUMBER)
         } else {
             (c.len_utf8(), 0)
@@ -609,16 +688,8 @@ pub fn code_block(text: &str, at: usize) -> Option<Range<usize>> {
     None
 }
 
-const SYMBOLS: &[(&str, &str)] = &[
-    ("<->", "↔"),
-    ("<=>", "⇔"),
-    ("->", "→"),
-    ("<-", "←"),
-    ("=>", "⇒"),
-    ("!=", "≠"),
-    ("<=", "≤"),
-    (">=", "≥"),
-];
+const SYMBOLS: &[(&str, &str)] =
+    &[("<->", "↔"), ("<=>", "⇔"), ("->", "→"), ("<-", "←"), ("=>", "⇒"), ("!=", "≠"), ("<=", "≤"), (">=", "≥")];
 
 /// Symbols to display in place of their ASCII spelling (`->` becomes `→`), outside
 /// code and links: (start byte, replaced length, symbol). The text does not change.
@@ -730,7 +801,8 @@ pub fn index(text: &str) -> (Vec<String>, Vec<String>) {
 pub fn relink(text: &str, old: &str, new: &str) -> Option<String> {
     let old = old.to_lowercase();
     let meta = front_matter(text);
-    let (body, _) = rewrite_wikilinks(&text[meta..], |w| (w.target().to_lowercase() == old).then(|| w.with(new, w.anchor)));
+    let (body, _) =
+        rewrite_wikilinks(&text[meta..], |w| (w.target().to_lowercase() == old).then(|| w.with(new, w.anchor)));
     let out = format!("{}{}", &text[..meta], reembed(&body, &old, new));
     (out != text).then_some(out)
 }
@@ -861,11 +933,21 @@ pub fn all_comments(text: &str) -> Vec<Note<'_>> {
             row = line.trim_start().starts_with('|').then(|| row.map_or(0, |r| r + 1));
             let cells = row.map(|_| cells(line));
             for (whole, noted, said) in comments(line) {
-                let mut note = Note { noted: &line[noted.clone()], said: &line[said.clone()], at: at + whole.start, inside: at + said.start, end: at + whole.end, scope: None };
+                let mut note = Note {
+                    noted: &line[noted.clone()],
+                    said: &line[said.clone()],
+                    at: at + whole.start,
+                    inside: at + said.start,
+                    end: at + whole.end,
+                    scope: None,
+                };
                 if let Some(cells) = &cells {
                     let c = cells.iter().rposition(|cell| cell.start <= whole.start).unwrap_or(0);
-                    note.scope = row.map(|r| if r == 0 { Scope::Header(c) } else { Scope::Cell(c, r.saturating_sub(1)) });
-                } else if noted.start == whole.start && let Some((scope, rest)) = Scope::parse(note.said) {
+                    note.scope =
+                        row.map(|r| if r == 0 { Scope::Header(c) } else { Scope::Cell(c, r.saturating_sub(1)) });
+                } else if noted.start == whole.start
+                    && let Some((scope, rest)) = Scope::parse(note.said)
+                {
                     note.scope = Some(scope);
                     note.said = rest;
                 }
@@ -882,7 +964,10 @@ mod tests {
     fn sets_a_front_matter_key() {
         let note = "---\nauteur: Herbert\ntags: [sf, roman]\nlu:\n  - 2020\n  - 2023\n---\n# Dune\n\nauteur: pas ici\n";
         // Only one key changes, the rest of the file is the same to the byte.
-        assert_eq!(set_front(note, "auteur", " Frank Herbert "), note.replacen("auteur: Herbert", "auteur: Frank Herbert", 1));
+        assert_eq!(
+            set_front(note, "auteur", " Frank Herbert "),
+            note.replacen("auteur: Herbert", "auteur: Frank Herbert", 1)
+        );
         assert_eq!(set_front(note, "auteur", "Herbert"), note);
         // A list stays a list, inline.
         assert_eq!(set_front(note, "tags", "sf,classique"), note.replace("[sf, roman]", "[sf, classique]"));
@@ -899,7 +984,9 @@ mod tests {
         let keys = ["Note".to_string(), "auteur".into(), "note".into()];
         let row = ["Dune".to_string(), "Herbert".into(), "9".into()];
         assert!(row_kept(&keys, &row, "") && row_kept(&keys, &row, "herb") && row_kept(&keys, &row, " Auteur: HER "));
-        assert!(!row_kept(&keys, &row, "note:herb") && !row_kept(&keys, &row, "austen") && row_kept(&keys, &row, "note:9"));
+        assert!(
+            !row_kept(&keys, &row, "note:herb") && !row_kept(&keys, &row, "austen") && row_kept(&keys, &row, "note:9")
+        );
     }
 
     use super::*;
@@ -966,17 +1053,41 @@ mod tests {
         let on = |line: &str| flags(line, 0);
         // `==text==`: marks dimmed, text highlighted; `<u>text</u>`: underlined.
         let f = on("a ==b c== d");
-        assert!(f[2..4].iter().all(|x| *x == DIM) && f[4..7].iter().all(|x| *x == HIGHLIGHT) && f[7..9].iter().all(|x| *x == DIM | HIGHLIGHT) && f[9] == 0 && f[0] == 0);
+        assert!(
+            f[2..4].iter().all(|x| *x == DIM)
+                && f[4..7].iter().all(|x| *x == HIGHLIGHT)
+                && f[7..9].iter().all(|x| *x == DIM | HIGHLIGHT)
+                && f[9] == 0
+                && f[0] == 0
+        );
         let f = on("a <u>b</u> c");
-        assert!(f[2..5].iter().all(|x| *x == DIM) && f[5] == UNDER && f[6..10].iter().all(|x| *x == DIM | UNDER) && f[10] == 0);
+        assert!(
+            f[2..5].iter().all(|x| *x == DIM)
+                && f[5] == UNDER
+                && f[6..10].iter().all(|x| *x == DIM | UNDER)
+                && f[10] == 0
+        );
         // Not an operator `==`, nor a single `==`, nor a `<u>` never closed, nor a lone `</u>`.
-        for line in ["a == b == c", "a ==b", "x==y==z", "====", "a === b ===", "<u>ouvert", "fermé</u>", "base64 abc== et def== fin", "?q==a&r==b"] {
+        for line in [
+            "a == b == c",
+            "a ==b",
+            "x==y==z",
+            "====",
+            "a === b ===",
+            "<u>ouvert",
+            "fermé</u>",
+            "base64 abc== et def== fin",
+            "?q==a&r==b",
+        ] {
             assert!(on(line).iter().all(|x| x & (HIGHLIGHT | UNDER) == 0 && *x & DIM == 0), "{line}: {:?}", on(line));
         }
         // The `{==`…`==}` of a comment stay a comment, even next to a highlight.
         let line = "==a== puis {==mot==}{>>note<<} et ==b==";
         let f = on(line);
-        assert!(f[2] == HIGHLIGHT && f[line.find("mot").unwrap()] == 0 && f[line.find("b==").unwrap()] == HIGHLIGHT, "{f:?}");
+        assert!(
+            f[2] == HIGHLIGHT && f[line.find("mot").unwrap()] == 0 && f[line.find("b==").unwrap()] == HIGHLIGHT,
+            "{f:?}"
+        );
         let f = on("==a {==mot==}{>>n<<}");
         assert!(f.iter().all(|x| x & HIGHLIGHT == 0), "an opener without a clean closer: {f:?}");
         // In inline code, nothing changes; with other styles, flags add up.
@@ -988,7 +1099,8 @@ mod tests {
 
     #[test]
     fn tags_are_found_outside_code() {
-        let found = |line: &str, table: bool| tags(line, table).into_iter().map(|r| line[r].to_string()).collect::<Vec<_>>();
+        let found =
+            |line: &str, table: bool| tags(line, table).into_iter().map(|r| line[r].to_string()).collect::<Vec<_>>();
         assert_eq!(found("un #test et #a/b-c, #é", false), ["#test", "#a/b-c", "#é"]);
         assert_eq!(found("#seul", false), ["#seul"]);
         assert_eq!(found("`#code` et #vrai", false), ["#vrai"]);
@@ -1005,9 +1117,21 @@ mod tests {
         for line in ["a <mark>b c</mark> d", "a <mark class=\"green\">b c</mark> d"] {
             let f = on(line);
             let at = line.find("b c").unwrap();
-            assert!(f[at..at + 3].iter().all(|x| *x == HIGHLIGHT) && f[at - 1] == DIM && f[0] == 0 && *f.last().unwrap() == 0, "{line} {f:?}");
+            assert!(
+                f[at..at + 3].iter().all(|x| *x == HIGHLIGHT)
+                    && f[at - 1] == DIM
+                    && f[0] == 0
+                    && *f.last().unwrap() == 0,
+                "{line} {f:?}"
+            );
         }
-        for line in ["<mark class=\"rouge\">x</mark>", "<mark>jamais fermé", "</mark> seul", "<markdown>x</mark>", "<mark class=\"green>x</mark>"] {
+        for line in [
+            "<mark class=\"rouge\">x</mark>",
+            "<mark>jamais fermé",
+            "</mark> seul",
+            "<markdown>x</mark>",
+            "<mark class=\"green>x</mark>",
+        ] {
             assert!(on(line).iter().all(|x| x & HIGHLIGHT == 0), "{line}");
         }
         // A highlight opened by `==` does not close with `</mark>`, nor the reverse.
@@ -1081,7 +1205,13 @@ mod tests {
         // Non-ASCII text around: bytes, not characters.
         let line = "日本 ==語 é🙂== fin";
         let at = line.find("é").unwrap();
-        assert_eq!(cut(line, at..at, HIGHLIGHT), Some((line.find("==").unwrap()..line.find("==").unwrap() + 2, line.rfind("==").unwrap()..line.rfind("==").unwrap() + 2)));
+        assert_eq!(
+            cut(line, at..at, HIGHLIGHT),
+            Some((
+                line.find("==").unwrap()..line.find("==").unwrap() + 2,
+                line.rfind("==").unwrap()..line.rfind("==").unwrap() + 2
+            ))
+        );
         // An unclosed span is not one.
         assert_eq!(cut("a **bc d", 5..5, BOLD), None);
         assert_eq!(cut("", 0..0, BOLD), None);
@@ -1172,7 +1302,10 @@ mod tests {
         assert_eq!(index(inline).0, ["projet", "idée", "corps"]);
         assert_eq!(aliases(inline), ["Stacks app", "Stacks"]);
         let dashes = "---\naliases:\n  - \"Un nom\"\n  - Autre\ntags:\n- a\n---\n";
-        assert_eq!((aliases(dashes), index(dashes).0), (vec!["Un nom".to_string(), "Autre".to_string()], vec!["a".to_string()]));
+        assert_eq!(
+            (aliases(dashes), index(dashes).0),
+            (vec!["Un nom".to_string(), "Autre".to_string()], vec!["a".to_string()])
+        );
         assert!(aliases("aliases: [hors bloc]\n").is_empty() && aliases("---\naliases:\n---\n").is_empty());
     }
 
@@ -1182,7 +1315,12 @@ mod tests {
         let third = text.find("###").unwrap();
         assert_eq!(
             headings(text),
-            [(1, "Un", 0), (3, "Trois ##", third), (2, "Deux", text.find("## Deux").unwrap()), (1, "après un bloc jamais fermé", text.rfind("# ").unwrap())]
+            [
+                (1, "Un", 0),
+                (3, "Trois ##", third),
+                (2, "Deux", text.find("## Deux").unwrap()),
+                (1, "après un bloc jamais fermé", text.rfind("# ").unwrap())
+            ]
         );
         assert!(headings("```\n# a\n```\n```\n# b\n```").is_empty());
     }
@@ -1243,8 +1381,14 @@ mod tests {
         assert_eq!(to(block, ListStyle::Ordered), "# T\n\n```\ncode\n```\n| a |\n> q\n1. texte\n\n2. suite");
         assert_eq!(to("# T\n```\n- a\n```", ListStyle::Ordered), "# T\n```\n- a\n```");
         // Four levels, and tabs for indent: one counter per level, which restarts when going back up.
-        assert_eq!(to("- a\n\t- b\n\t\t- c\n\t\t\t- d\n\t\t- e\n- f", ListStyle::Ordered), "1. a\n\t1. b\n\t\t1. c\n\t\t\t1. d\n\t\t2. e\n2. f");
-        assert_eq!(to("1. a\n    1. b\n        1. c\n            1. d", ListStyle::Task), "- [ ] a\n    - [ ] b\n        - [ ] c\n            - [ ] d");
+        assert_eq!(
+            to("- a\n\t- b\n\t\t- c\n\t\t\t- d\n\t\t- e\n- f", ListStyle::Ordered),
+            "1. a\n\t1. b\n\t\t1. c\n\t\t\t1. d\n\t\t2. e\n2. f"
+        );
+        assert_eq!(
+            to("1. a\n    1. b\n        1. c\n            1. d", ListStyle::Task),
+            "- [ ] a\n    - [ ] b\n        - [ ] c\n            - [ ] d"
+        );
         // A single line, empty or made of spaces; a one-character text.
         assert_eq!(to("", ListStyle::Bullet), "");
         assert_eq!(to("   ", ListStyle::Bullet), "   ");
@@ -1296,8 +1440,23 @@ mod tests {
     #[test]
     fn tables_survive_random_content() {
         const PIECES: &[&str] = &[
-            "a", "é", "Élodie", "日本語", "😀", "x y", r"\|", "[[note|alias]]", "`code`", "**gras**", "12,5", "-", ":",
-            "http://a.b/c?d=e", "", "", "très long texte de cellule qui ne tient sur aucune page raisonnable ",
+            "a",
+            "é",
+            "Élodie",
+            "日本語",
+            "😀",
+            "x y",
+            r"\|",
+            "[[note|alias]]",
+            "`code`",
+            "**gras**",
+            "12,5",
+            "-",
+            ":",
+            "http://a.b/c?d=e",
+            "",
+            "",
+            "très long texte de cellule qui ne tient sur aucune page raisonnable ",
         ];
         let mut seed = 0x2545F4914F6CDD1Du64;
         let mut next = move |n: usize| {
@@ -1333,7 +1492,9 @@ mod tests {
             let (again, added) = table(&text);
             assert!(!added, "case {case}");
             // The dash line reads back at its written width; the rest identically.
-            let data = |g: &[Vec<String>]| g.iter().enumerate().filter(|(i, _)| *i != 1).map(|(_, r)| r.clone()).collect::<Vec<_>>();
+            let data = |g: &[Vec<String>]| {
+                g.iter().enumerate().filter(|(i, _)| *i != 1).map(|(_, r)| r.clone()).collect::<Vec<_>>()
+            };
             assert_eq!(data(&again), data(&grid), "case {case}");
             assert_eq!(format_table(&again, ""), text, "case {case}");
             // Pasted from another table, it stays a grid of the same shape.
@@ -1419,7 +1580,10 @@ mod tests {
                 };
                 let Some(next_grid) = done else { break };
                 g = next_grid;
-                assert!(g.len() >= 2 && is_dashes(&g[1]) && g.iter().all(|row| row.len() == g[0].len() && !row.is_empty()), "case {case} geste {step}: {g:?}");
+                assert!(
+                    g.len() >= 2 && is_dashes(&g[1]) && g.iter().all(|row| row.len() == g[0].len() && !row.is_empty()),
+                    "case {case} geste {step}: {g:?}"
+                );
                 // Written then read back, it does not change shape.
                 let again = table(&format_table(&g, "")).0;
                 assert_eq!((again.len(), again[0].len()), (g.len(), g[0].len()), "case {case} geste {step}");
@@ -1436,7 +1600,10 @@ mod tests {
         assert_eq!(cell_text("a\tb"), "a b");
         assert_eq!(paste_grid("texte\nsur deux lignes"), None);
         assert_eq!(paste_grid("a|b"), None);
-        assert_eq!(paste_grid("a\tb\n\nc\t\n"), Some(vec![vec!["a".into(), "b".into()], vec!["c".into(), String::new()]]));
+        assert_eq!(
+            paste_grid("a\tb\n\nc\t\n"),
+            Some(vec![vec!["a".into(), "b".into()], vec!["c".into(), String::new()]])
+        );
         assert_eq!(paste_grid("1\t2\r\n3\t4"), Some(vec![vec!["1".into(), "2".into()], vec!["3".into(), "4".into()]]));
         // The dashes of a Markdown table are not data.
         assert_eq!(paste_grid("| a | b |\n| :-- | --: |\n| c | d |").unwrap().len(), 2);
@@ -1446,17 +1613,24 @@ mod tests {
 
     #[test]
     fn copied_cells_are_a_markdown_table_that_pastes_back() {
-        let g = |rows: &[&[&str]]| rows.iter().map(|r| r.iter().map(|c| c.to_string()).collect::<Vec<_>>()).collect::<Vec<_>>();
+        let g = |rows: &[&[&str]]| {
+            rows.iter().map(|r| r.iter().map(|c| c.to_string()).collect::<Vec<_>>()).collect::<Vec<_>>()
+        };
         assert_eq!(grid_markdown(&[]), "");
         assert_eq!(grid_markdown(&g(&[&["a"]])), "| a   |\n| --- |");
-        assert_eq!(grid_markdown(&g(&[&["Nom", "Âge"], &["Léa", "31"]])), "| Nom | Âge |\n| --- | --- |\n| Léa | 31  |");
+        assert_eq!(
+            grid_markdown(&g(&[&["Nom", "Âge"], &["Léa", "31"]])),
+            "| Nom | Âge |\n| --- | --- |\n| Léa | 31  |"
+        );
         let cases: Vec<Vec<Vec<String>>> = vec![
             g(&[&["a"], &["b"]]),
             g(&[&["", ""], &["", "x"]]),
             g(&[&["a|b", "c\\d"], &["l1\nl2", " pad "], &["😀", "日本語"], &["é", "[[x|y]]"]]),
             g(&[&["h1", "h2"]]),
             vec![(0..30).map(|i| format!("c{i}")).collect(), (0..30).map(|i| i.to_string()).collect()],
-            std::iter::once(vec!["k".to_string(), "v".to_string()]).chain((0..1000).map(|i| vec![format!("n{i}"), i.to_string()])).collect(),
+            std::iter::once(vec!["k".to_string(), "v".to_string()])
+                .chain((0..1000).map(|i| vec![format!("n{i}"), i.to_string()]))
+                .collect(),
         ];
         for (n, cells) in cases.iter().enumerate() {
             let text = grid_markdown(cells);
@@ -1467,7 +1641,11 @@ mod tests {
             let unescaped = |c: &str| c.replace("\\|", "|");
             for (row, want) in back.iter().zip(cells) {
                 let want: Vec<String> = want.iter().map(|c| cell_text(c)).collect();
-                assert_eq!(row.iter().map(|c| unescaped(c)).collect::<Vec<_>>(), want.iter().map(|c| unescaped(c)).collect::<Vec<_>>(), "case {n}");
+                assert_eq!(
+                    row.iter().map(|c| unescaped(c)).collect::<Vec<_>>(),
+                    want.iter().map(|c| unescaped(c)).collect::<Vec<_>>(),
+                    "case {n}"
+                );
             }
             // Outside a table, it is a table again.
             if cells.len() > 1 {
@@ -1529,10 +1707,34 @@ mod tests {
     #[test]
     fn shortcuts_agree_with_the_line_by_line_scan() {
         let lines = [
-            "", "|", "| a |", "  | a |", "\t| a |", "- | x", "# | x", "|---|", "```", "  ```rust", "x ```", "``````", "$$", " $$ ",
-            "a $$ b", "$$$$", "> | q", "~~~", "---", "|-", "1. | x",
+            "",
+            "|",
+            "| a |",
+            "  | a |",
+            "\t| a |",
+            "- | x",
+            "# | x",
+            "|---|",
+            "```",
+            "  ```rust",
+            "x ```",
+            "``````",
+            "$$",
+            " $$ ",
+            "a $$ b",
+            "$$$$",
+            "> | q",
+            "~~~",
+            "---",
+            "|-",
+            "1. | x",
         ];
-        for text in [lines.join("\n"), lines.join("\n\n"), lines.iter().rev().cloned().collect::<Vec<_>>().join("\n"), "```\n```".to_string()] {
+        for text in [
+            lines.join("\n"),
+            lines.join("\n\n"),
+            lines.iter().rev().cloned().collect::<Vec<_>>().join("\n"),
+            "```\n```".to_string(),
+        ] {
             let (fences, dollars) = (
                 text.split('\n').filter(|l| is_fence(l)).count(),
                 text.split('\n').filter(|l| l.trim() == "$$").count(),

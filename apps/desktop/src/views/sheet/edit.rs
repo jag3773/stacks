@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 /// An edit gesture, and its inverse: undo applies the inverse and gets the gesture back.
 pub(super) enum Change {
     /// Values to set: (row, column, text).
@@ -94,7 +93,8 @@ impl Sheet {
                 Change::Remove(at..at + n)
             }
             Change::Remove(range) => {
-                let rows = range.clone().map(|r| self.table.row(r).into_iter().map(|c| c.into_owned()).collect()).collect();
+                let rows =
+                    range.clone().map(|r| self.table.row(r).into_iter().map(|c| c.into_owned()).collect()).collect();
                 let at = range.start;
                 self.table.remove_rows(range);
                 Change::Insert(at, rows)
@@ -185,8 +185,11 @@ impl Sheet {
     /// Clears the cells of the selection.
     pub(super) fn clear(&mut self, cx: &mut Context<Self>) {
         // Two selections can overlap: each cell only once.
-        let all: std::collections::BTreeSet<(usize, usize)> =
-            self.selections().into_iter().flat_map(|(rows, cols)| rows.flat_map(move |r| cols.clone().map(move |c| (r, c)))).collect();
+        let all: std::collections::BTreeSet<(usize, usize)> = self
+            .selections()
+            .into_iter()
+            .flat_map(|(rows, cols)| rows.flat_map(move |r| cols.clone().map(move |c| (r, c))))
+            .collect();
         let cells: Vec<_> = all
             .into_iter()
             .filter(|&(r, c)| !self.table.cell(r, c).is_empty())
@@ -218,7 +221,8 @@ impl Sheet {
     pub(super) fn whole_cols(&self) -> bool {
         let (tall, wide) = (self.table.rows(), self.cols());
         let all = self.selections();
-        all.iter().all(|(rows, _)| rows.start == 0 && rows.end >= tall) && !all.iter().any(|(_, cols)| cols.start == 0 && cols.end >= wide)
+        all.iter().all(|(rows, _)| rows.start == 0 && rows.end >= tall)
+            && !all.iter().any(|(_, cols)| cols.start == 0 && cols.end >= wide)
     }
 
     /// The whole rows or columns of the selection: Shift+Space and Ctrl+Space, as in a spreadsheet.
@@ -239,7 +243,8 @@ impl Sheet {
             return self.delete_rows(cx);
         }
         self.finish(cx);
-        let cols: std::collections::BTreeSet<usize> = self.selections().into_iter().flat_map(|(_, cols)| cols).collect();
+        let cols: std::collections::BTreeSet<usize> =
+            self.selections().into_iter().flat_map(|(_, cols)| cols).collect();
         let mut ranges: Vec<Range<usize>> = Vec::new();
         for c in cols {
             match ranges.last_mut() {
@@ -274,12 +279,15 @@ impl Sheet {
                 (self.anchor, self.cursor) = ((r, at), (r, at));
             }
             TableOp::DuplicateRow => {
-                let copies = rows.clone().map(|r| self.table.row(r).into_iter().map(|c| c.into_owned()).collect()).collect();
+                let copies =
+                    rows.clone().map(|r| self.table.row(r).into_iter().map(|c| c.into_owned()).collect()).collect();
                 self.commit(vec![Change::Insert(rows.end, copies)], cx);
                 self.select_to((rows.end, c), false, cx);
             }
             TableOp::DuplicateCol => {
-                let saved = (0..tall).map(|r| self.table.cells(r, cols.clone()).into_iter().map(|c| c.into_owned()).collect()).collect();
+                let saved = (0..tall)
+                    .map(|r| self.table.cells(r, cols.clone()).into_iter().map(|c| c.into_owned()).collect())
+                    .collect();
                 self.commit(vec![Change::InsertCols(cols.end, cols.len(), saved, Vec::new())], cx);
                 (self.anchor, self.cursor) = ((r, cols.end), (r, cols.end));
             }
@@ -319,15 +327,13 @@ impl Sheet {
         let (first, tall) = (self.first(), self.table.rows());
         let keys: Vec<String> = (first..tall).map(|r| self.table.cell(r, col).into_owned()).collect();
         let mut perm: Vec<usize> = (0..keys.len()).collect();
-        perm.sort_by(|&a, &b| {
-            match (keys[a].trim().is_empty(), keys[b].trim().is_empty()) {
-                (true, true) => std::cmp::Ordering::Equal,
-                (true, false) => std::cmp::Ordering::Greater,
-                (false, true) => std::cmp::Ordering::Less,
-                _ => {
-                    let order = logic::markdown::cell_order(&keys[a], &keys[b]);
-                    if ascending { order } else { order.reverse() }
-                }
+        perm.sort_by(|&a, &b| match (keys[a].trim().is_empty(), keys[b].trim().is_empty()) {
+            (true, true) => std::cmp::Ordering::Equal,
+            (true, false) => std::cmp::Ordering::Greater,
+            (false, true) => std::cmp::Ordering::Less,
+            _ => {
+                let order = logic::markdown::cell_order(&keys[a], &keys[b]);
+                if ascending { order } else { order.reverse() }
             }
         });
         if perm.iter().enumerate().any(|(i, &p)| i != p) {
@@ -339,7 +345,8 @@ impl Sheet {
         self.finish(cx);
         // The rows of all selections, grouped into ranges and removed from bottom to
         // top: each removal leaves in place the rows still to remove.
-        let rows: std::collections::BTreeSet<usize> = self.selections().into_iter().flat_map(|(rows, _)| rows).collect();
+        let rows: std::collections::BTreeSet<usize> =
+            self.selections().into_iter().flat_map(|(rows, _)| rows).collect();
         let mut ranges: Vec<Range<usize>> = Vec::new();
         for r in rows.iter().copied() {
             match ranges.last_mut() {

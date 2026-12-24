@@ -23,8 +23,19 @@ fn failed_close_of_an_inactive_tab_shows_it_in_its_pane(cx: &mut TestAppContext)
     cx.simulate_input("autre ajout");
     // Middle-click on an inactive tab must bring its failed editor into view.
     let at = cx.debug_bounds(leak(format!("tab-{tab}"))).unwrap().center();
-    cx.simulate_event(gpui::MouseDownEvent { button: MouseButton::Middle, position: at, modifiers: gpui::Modifiers::none(), click_count: 1, first_mouse: false });
-    cx.simulate_event(gpui::MouseUpEvent { button: MouseButton::Middle, position: at, modifiers: gpui::Modifiers::none(), click_count: 1 });
+    cx.simulate_event(gpui::MouseDownEvent {
+        button: MouseButton::Middle,
+        position: at,
+        modifiers: gpui::Modifiers::none(),
+        click_count: 1,
+        first_mouse: false,
+    });
+    cx.simulate_event(gpui::MouseUpEvent {
+        button: MouseButton::Middle,
+        position: at,
+        modifiers: gpui::Modifiers::none(),
+        click_count: 1,
+    });
     assert_eq!(shell.read_with(cx, |s, _| (s.active, s.groups[0].shown)), (tab, tab));
     assert!(editor.read_with(cx, |e, _| e.text().ends_with(" ajout")));
     // Another dirty note can still close successfully while Alpha cannot save.
@@ -34,7 +45,9 @@ fn failed_close_of_an_inactive_tab_shows_it_in_its_pane(cx: &mut TestAppContext)
     assert!(shell.read_with(cx, |s, _| s.panes.iter().any(|p| p.editor == editor && p.dirty)));
 
     // The same failure in the other pane keeps that pane and moves input to it.
-    shell.update_in(cx, |s, window, cx| { s.add_pane(Side::Right, window, cx); });
+    shell.update_in(cx, |s, window, cx| {
+        s.add_pane(Side::Right, window, cx);
+    });
     let before = shell.read_with(cx, |s, _| s.panes.len());
     shell.update_in(cx, |s, window, cx| s.close_tab(tab, window, cx));
     shell.read_with(cx, |s, _| {
@@ -70,7 +83,9 @@ fn failed_close_preserves_empty_files_drafts_and_title_renames(cx: &mut TestAppC
     fs::remove_dir(&dir).unwrap();
     cx.simulate_input("# Brouillon\n\ntexte");
     cx.simulate_keystrokes("secondary-w");
-    assert!(shell.read_with(cx, |s, cx| s.pane().path.is_none() && s.pane().dirty && s.pane().editor.read(cx).text().contains("texte")));
+    assert!(shell.read_with(cx, |s, cx| s.pane().path.is_none()
+        && s.pane().dirty
+        && s.pane().editor.read(cx).text().contains("texte")));
     fs::create_dir(&dir).unwrap();
     cx.simulate_keystrokes("secondary-w");
     assert_eq!(fs::read_to_string(dir.join("Brouillon.md")).unwrap(), "# Brouillon\n\ntexte");
@@ -128,7 +143,9 @@ fn failed_close_keeps_csv_and_tsv_edits_until_the_final_write(cx: &mut TestAppCo
         assert!(fs::read_to_string(&path).unwrap().contains("modifié"));
         assert!(shell.read_with(cx, |s, _| s.panes.iter().all(|p| p.sheet() != Some(&sheet))));
         cx.simulate_keystrokes("secondary-alt-t");
-        assert!(shell.read_with(cx, |s, cx| s.shown_sheet().unwrap().read(cx).table().row(0).join("|").contains("modifié")));
+        assert!(
+            shell.read_with(cx, |s, cx| s.shown_sheet().unwrap().read(cx).table().row(0).join("|").contains("modifié"))
+        );
         cx.simulate_keystrokes("secondary-w");
     }
 }
@@ -153,9 +170,18 @@ fn failed_canvas_close_keeps_the_live_diagram_through_rescan(cx: &mut TestAppCon
     assert_eq!(canvas.read_with(cx, |c, _| c.diagram().shapes.len()), 1);
     cx.simulate_keystrokes("secondary-w");
     assert_eq!(fs::read_to_string(&path).unwrap(), original);
-    assert!(shell.read_with(cx, |s, _| s.pane().canvas_dirty && s.pane().drawing() == Some(&canvas) && s.told(Tone::Failed, "Drawing.svg")));
+    assert!(shell.read_with(cx, |s, _| s.pane().canvas_dirty
+        && s.pane().drawing() == Some(&canvas)
+        && s.told(Tone::Failed, "Drawing.svg")));
     shell.update(cx, |s, cx| s.rescan(&root, cx));
-    assert_eq!(shell.read_with(cx, |s, _| s.toasts.iter().filter(|t| t.tone == Tone::Failed && t.text.contains("Drawing.svg")).count()), 1);
+    assert_eq!(
+        shell.read_with(cx, |s, _| s
+            .toasts
+            .iter()
+            .filter(|t| t.tone == Tone::Failed && t.text.contains("Drawing.svg"))
+            .count()),
+        1
+    );
     assert_eq!(canvas.read_with(cx, |c, _| c.diagram().shapes.len()), 1);
     cx.simulate_keystrokes("secondary-z secondary-shift-z");
     assert_eq!(canvas.read_with(cx, |c, _| c.diagram().shapes.len()), 1);
@@ -178,7 +204,11 @@ fn failed_close_button_and_window_close_keep_the_failed_document(cx: &mut TestAp
     cx.simulate_input("à garder");
     let (tab, editor) = shell.read_with(cx, |s, _| (s.active, s.pane().editor.clone()));
     // Hover exposes the close cross even while the tab is dirty.
-    shell.update(cx, |s, cx| { s.tab_hover = Some(tab); s.client = true; cx.notify(); });
+    shell.update(cx, |s, cx| {
+        s.tab_hover = Some(tab);
+        s.client = true;
+        cx.notify();
+    });
     open(&shell, cx, &beta);
     let cross = cx.debug_bounds(leak(format!("tab-close-{tab}"))).unwrap().center();
     cx.simulate_click(cross, gpui::Modifiers::none());
@@ -247,7 +277,8 @@ fn failed_config_save_is_told(cx: &mut TestAppContext) {
     let settings = config::path(config::File::Settings);
     store::vault::refuse_writes(&settings, true);
     shell.update_in(cx, |s, window, cx| s.resize_text(Some(1.0), window, cx));
-    let told = shell.read_with(cx, |s, _| s.toasts.iter().any(|t| t.tone == Tone::Failed && t.text.contains("settings")));
+    let told =
+        shell.read_with(cx, |s, _| s.toasts.iter().any(|t| t.tone == Tone::Failed && t.text.contains("settings")));
     store::vault::refuse_writes(&settings, false);
     assert!(told);
 }

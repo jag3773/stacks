@@ -1,7 +1,7 @@
 //! New versions: the daily check, the banner, installing.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 impl Shell {
     /// Looks in the background for a newer version (at most one request per day).
@@ -40,13 +40,21 @@ impl Shell {
     /// Rest of the check: the banner if `latest` is newer, otherwise a word.
     pub(super) fn checked(&mut self, latest: Option<update::Release>, cx: &mut Context<Self>) {
         match latest {
-            None => self.say(Tone::Failed, tr("No answer from GitHub: check the connection", "GitHub ne répond pas : vérifier la connexion"), cx),
+            None => self.say(
+                Tone::Failed,
+                tr("No answer from GitHub: check the connection", "GitHub ne répond pas : vérifier la connexion"),
+                cx,
+            ),
             Some(release) if update::is_new(&release) => {
                 self.toasts.retain(|t| t.tone != Tone::Busy);
                 self.update = Some(release);
                 cx.notify();
             }
-            Some(_) => self.say(Tone::Done, format!("{} ({})", tr("Stacks is up to date", "Stacks est à jour"), env!("CARGO_PKG_VERSION")), cx),
+            Some(_) => self.say(
+                Tone::Done,
+                format!("{} ({})", tr("Stacks is up to date", "Stacks est à jour"), env!("CARGO_PKG_VERSION")),
+                cx,
+            ),
         }
     }
 
@@ -92,9 +100,15 @@ impl Shell {
     pub(super) fn render_update_banner(&self, cx: &mut Context<Self>) -> Option<Div> {
         let t = self.theme;
         self.update.clone().map(|release| {
-            let banner = status_card(t).max_w_full().flex_wrap().justify_center().gap_y_1().debug_selector(|| "update-banner".into());
+            let banner = status_card(t)
+                .max_w_full()
+                .flex_wrap()
+                .justify_center()
+                .gap_y_1()
+                .debug_selector(|| "update-banner".into());
             // A row of the window, under the panes: it takes room instead of floating over the note.
-            let row = |card: Div| div().flex_none().w_full().flex().justify_center().px_4().py_2().bg(t.ground).child(card);
+            let row =
+                |card: Div| div().flex_none().w_full().flex().justify_center().px_4().py_2().bg(t.ground).child(card);
             if self.updating {
                 return row(banner.pr_3().child(tr("Updating, Stacks restarts…", "Mise à jour, Stacks redémarre…")));
             }
@@ -106,21 +120,12 @@ impl Shell {
             row(banner
                 .child(format!("{} {}", tr("New version:", "Nouvelle version :"), release.version))
                 .child(
-                    div()
-                        .cursor_pointer()
-                        .text_color(t.accent)
-                        .hover(|s| s.underline())
-                        .child(action)
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |this, _, _, cx| {
-                                if install {
-                                    this.install_update(cx)
-                                } else {
-                                    cx.open_url(&update::releases_url())
-                                }
-                            }),
-                        ),
+                    div().cursor_pointer().text_color(t.accent).hover(|s| s.underline()).child(action).on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            if install { this.install_update(cx) } else { cx.open_url(&update::releases_url()) }
+                        }),
+                    ),
                 )
                 .child(
                     // A 24 px target around the 14 px cross.

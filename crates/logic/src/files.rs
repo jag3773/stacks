@@ -31,16 +31,15 @@ pub fn natural(name: &str) -> Vec<Chunk> {
 /// The file is an image the app can display.
 pub fn is_image(path: &Path) -> bool {
     let known = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "tif", "tiff", "avif"];
-    path.extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| known.iter().any(|k| e.eq_ignore_ascii_case(k)))
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| known.iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
 
 /// Files kept in the vault without being read: they are listed in the tree, found in
 /// the palette, targeted by `[[name.pdf]]` and opened in the system's application.
 const ATTACHMENTS: [&str; 34] = [
-    "pdf", "mp4", "m4v", "mov", "mkv", "webm", "avi", "mp3", "m4a", "wav", "ogg", "opus", "flac", "zip", "7z", "tar", "gz", "rar",
-    "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "epub", "txt", "json", "xml", "html", "rtf", "log",
+    "pdf", "mp4", "m4v", "mov", "mkv", "webm", "avi", "mp3", "m4a", "wav", "ogg", "opus", "flac", "zip", "7z", "tar",
+    "gz", "rar", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "epub", "txt", "json", "xml",
+    "html", "rtf", "log",
 ];
 
 pub fn is_attachment(path: &Path) -> bool {
@@ -81,8 +80,13 @@ mod tests {
         for name in ["a.md", "b", "c.exe", ".pdf", ""] {
             assert!(!is_attachment(Path::new(name)) && !is_file_shown(Path::new(name)), "{name}");
         }
-        assert!(is_image(Path::new("x/Photo.JPG")) && is_file_shown(Path::new("p.svg")) && !is_image(Path::new("a.csv")));
+        assert!(
+            is_image(Path::new("x/Photo.JPG")) && is_file_shown(Path::new("p.svg")) && !is_image(Path::new("a.csv"))
+        );
         assert!(is_table(Path::new("a.TSV")) && is_file_shown(Path::new("a.csv")) && !is_table(Path::new("csv")));
-        assert_eq!(pictures(&["a.png".into(), "b.md".into(), "c.GIF".into()]), [PathBuf::from("a.png"), PathBuf::from("c.GIF")]);
+        assert_eq!(
+            pictures(&["a.png".into(), "b.md".into(), "c.GIF".into()]),
+            [PathBuf::from("a.png"), PathBuf::from("c.GIF")]
+        );
     }
 }

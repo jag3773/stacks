@@ -85,7 +85,8 @@ impl CommandSpec {
         self
     }
     fn key_in(mut self, keys: impl AsRef<str>, context: &'static str) -> Self {
-        self.keys.push(Key { keys: keys::canon(keys.as_ref()).expect("default keys unreadable"), context: Some(context) });
+        self.keys
+            .push(Key { keys: keys::canon(keys.as_ref()).expect("default keys unreadable"), context: Some(context) });
         self
     }
     /// A key that exists on macOS only.
@@ -95,7 +96,19 @@ impl CommandSpec {
 }
 
 fn s<A: Action>() -> CommandSpec {
-    CommandSpec { action: A::name_for_type(), label: None, icon: "", group: None, help: None, editable: false, pinned: false, also: "", keys: Vec::new(), handler: None, bind: bind::<A> }
+    CommandSpec {
+        action: A::name_for_type(),
+        label: None,
+        icon: "",
+        group: None,
+        help: None,
+        editable: false,
+        pinned: false,
+        also: "",
+        keys: Vec::new(),
+        handler: None,
+        bind: bind::<A>,
+    }
 }
 
 /// Every command, in the palette's order: group by group, then the actions it does not offer.
@@ -1013,7 +1026,8 @@ pub(super) fn specs() -> Vec<CommandSpec> {
     ];
     // The gestures of a block and of a table carry their help line in the view that knows them.
     let mut help = |action: Box<dyn Action>, text: &'static str| {
-        let spec = all.iter_mut().find(|spec| spec.action == action.name()).expect("a gesture of the view has no entry");
+        let spec =
+            all.iter_mut().find(|spec| spec.action == action.name()).expect("a gesture of the view has no entry");
         (spec.help, spec.editable) = (Some(text), true);
     };
     BlockOp::ALL.into_iter().for_each(|op| help(op.action(), op.effect()));
@@ -1025,13 +1039,18 @@ pub(super) fn specs() -> Vec<CommandSpec> {
 pub(super) fn register(element: Div, cx: &Context<Shell>) -> Div {
     // The table does not change: its handlers are gathered once, not at every frame.
     static HANDLERS: std::sync::OnceLock<Vec<(Bind, Handler)>> = std::sync::OnceLock::new();
-    let all = HANDLERS.get_or_init(|| specs().into_iter().filter_map(|spec| Some((spec.bind, spec.handler?))).collect());
+    let all =
+        HANDLERS.get_or_init(|| specs().into_iter().filter_map(|spec| Some((spec.bind, spec.handler?))).collect());
     all.iter().fold(element, |element, (bind, handler)| bind(element, cx, *handler))
 }
 
 /// The label of an action, from the table (it panics if the entry has none: a bug in the table).
 pub(super) fn label<A: Action>() -> &'static str {
-    specs().into_iter().find(|spec| spec.action == A::name_for_type()).and_then(|spec| spec.label).expect("an action the menus use has no label")
+    specs()
+        .into_iter()
+        .find(|spec| spec.action == A::name_for_type())
+        .and_then(|spec| spec.label)
+        .expect("an action the menus use has no label")
 }
 
 /// The default shortcuts. For the same keys, the last binding wins at equal depth, and one with
@@ -1040,7 +1059,13 @@ pub(super) fn label<A: Action>() -> &'static str {
 pub(super) fn bindings() -> Vec<keys::Bind> {
     let mut all: Vec<keys::Bind> = specs()
         .into_iter()
-        .flat_map(|spec| spec.keys.into_iter().map(move |key| keys::Bind { keys: key.keys, action: spec.action, context: key.context }))
+        .flat_map(|spec| {
+            spec.keys.into_iter().map(move |key| keys::Bind {
+                keys: key.keys,
+                action: spec.action,
+                context: key.context,
+            })
+        })
         .collect();
     let rank = |bind: &keys::Bind| match bind.context {
         None => 0,
@@ -1064,9 +1089,17 @@ mod tests {
     fn a_palette_command_has_all_it_needs_and_an_editable_one_its_help() {
         for spec in specs() {
             assert!(spec.group.is_none() || spec.label.is_some(), "{}: a palette command needs a label", spec.action);
-            assert!(spec.group.is_none() || spec.icon.ends_with(".svg"), "{}: a palette command has an icon", spec.action);
+            assert!(
+                spec.group.is_none() || spec.icon.ends_with(".svg"),
+                "{}: a palette command has an icon",
+                spec.action
+            );
             assert!(!spec.editable || spec.help.is_some(), "{}: editable without a help line", spec.action);
-            assert!(spec.label.is_none_or(|label| !label.is_empty()) && spec.help.is_none_or(|help| !help.is_empty()), "{}", spec.action);
+            assert!(
+                spec.label.is_none_or(|label| !label.is_empty()) && spec.help.is_none_or(|help| !help.is_empty()),
+                "{}",
+                spec.action
+            );
         }
     }
 
@@ -1074,20 +1107,41 @@ mod tests {
     #[test]
     fn the_menu_s_commands_have_their_label() {
         let labels = [
-            label::<editor::Copy>(), label::<editor::Cut>(), label::<editor::Paste>(), label::<editor::Comment>(), label::<editor::Bold>(),
-            label::<editor::Italic>(), label::<editor::Underline>(), label::<editor::Strike>(), label::<editor::Highlight>(),
-            label::<editor::InlineCode>(), label::<NewFromTemplate>(), label::<nav::NewFolder>(),
+            label::<editor::Copy>(),
+            label::<editor::Cut>(),
+            label::<editor::Paste>(),
+            label::<editor::Comment>(),
+            label::<editor::Bold>(),
+            label::<editor::Italic>(),
+            label::<editor::Underline>(),
+            label::<editor::Strike>(),
+            label::<editor::Highlight>(),
+            label::<editor::InlineCode>(),
+            label::<NewFromTemplate>(),
+            label::<nav::NewFolder>(),
         ];
         assert!(labels.iter().all(|label| !label.is_empty()));
-        assert_eq!(label::<editor::Highlight>(), tr("Highlight", "Surligner"), "one word for the toolbar's and the menu's command");
+        assert_eq!(
+            label::<editor::Highlight>(),
+            tr("Highlight", "Surligner"),
+            "one word for the toolbar's and the menu's command"
+        );
     }
 
     #[test]
     fn every_default_binding_comes_from_the_table_but_the_input_line_s() {
         let table = specs();
         for bind in keymap::defaults().into_iter().filter(|bind| bind.context != Some(ctx::LINE)) {
-            let spec = table.iter().find(|spec| spec.action == bind.action).unwrap_or_else(|| panic!("{} is bound but not in the table", bind.action));
-            assert!(spec.keys.iter().any(|key| key.keys == bind.keys && key.context == bind.context), "{} {}", bind.action, bind.keys);
+            let spec = table
+                .iter()
+                .find(|spec| spec.action == bind.action)
+                .unwrap_or_else(|| panic!("{} is bound but not in the table", bind.action));
+            assert!(
+                spec.keys.iter().any(|key| key.keys == bind.keys && key.context == bind.context),
+                "{} {}",
+                bind.action,
+                bind.keys
+            );
         }
     }
 
@@ -1104,13 +1158,17 @@ mod tests {
                 (keys.to_string(), action.to_string(), (context != "-").then(|| context.to_string()))
             })
             .collect();
-        let now: Vec<(String, String, Option<String>)> =
-            keymap::defaults().into_iter().map(|bind| (bind.keys, bind.action.to_string(), bind.context.map(str::to_string))).collect();
+        let now: Vec<(String, String, Option<String>)> = keymap::defaults()
+            .into_iter()
+            .map(|bind| (bind.keys, bind.action.to_string(), bind.context.map(str::to_string)))
+            .collect();
         let (mut a, mut b) = (frozen.clone(), now.clone());
         a.sort();
         b.sort();
         assert_eq!(a, b, "not the same bindings");
-        let position = |list: &[(String, String, Option<String>)], bind: &(String, String, Option<String>)| list.iter().position(|other| other == bind).unwrap();
+        let position = |list: &[(String, String, Option<String>)], bind: &(String, String, Option<String>)| {
+            list.iter().position(|other| other == bind).unwrap()
+        };
         for (i, first) in frozen.iter().enumerate() {
             for second in &frozen[i + 1..] {
                 if first.0 == second.0 && keys::meets(first.2.as_deref(), second.2.as_deref()) {

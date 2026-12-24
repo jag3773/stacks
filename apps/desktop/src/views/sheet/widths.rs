@@ -56,14 +56,20 @@ pub(super) fn parse(field: &str) -> Vec<Option<f32>> {
     }
     field
         .split(',')
-        .map(|v| v.trim().parse::<f32>().ok().filter(|w| w.is_finite() && *w > 0.).map(|w| w.clamp(NARROWEST, MOST_CHARS)))
+        .map(|v| {
+            v.trim().parse::<f32>().ok().filter(|w| w.is_finite() && *w > 0.).map(|w| w.clamp(NARROWEST, MOST_CHARS))
+        })
         .collect()
 }
 
 /// The widths field: automatic columns left empty, none after the last chosen one.
 pub(super) fn write(widths: &[Option<f32>]) -> String {
     let last = widths.iter().rposition(Option::is_some).map_or(0, |i| i + 1);
-    widths[..last].iter().map(|w| w.map(|w| format!("{}", (w * 10.).round() / 10.)).unwrap_or_default()).collect::<Vec<_>>().join(",")
+    widths[..last]
+        .iter()
+        .map(|w| w.map(|w| format!("{}", (w * 10.).round() / 10.)).unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 /// Columns put at `at`, with their widths.

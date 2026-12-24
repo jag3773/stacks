@@ -12,7 +12,12 @@ use std::{
 /// by a number if taken, `name 2.extension`, `name 3.extension`… Nothing is overwritten. Case is
 /// ignored (see `name_taken`), and a dangling link counts as taken.
 pub fn free_path(dir: &Path, name: &str, extension: &str) -> PathBuf {
-    let taken: HashSet<String> = fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_lowercase()).collect();
+    let taken: HashSet<String> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_lowercase())
+        .collect();
     let dot = if extension.is_empty() { "" } else { "." };
     (1..)
         .map(|n| if n == 1 { format!("{name}{dot}{extension}") } else { format!("{name} {n}{dot}{extension}") })
@@ -109,7 +114,6 @@ pub fn staging(path: &Path) -> io::Result<(PathBuf, fs::File)> {
         }
     }
 }
-
 
 #[cfg(all(test, unix))]
 mod tests {

@@ -1,6 +1,11 @@
 //! Publish a local document copy atomically, without replacing an occupied destination.
 
-use std::{fs, io::{self, Write}, path::Path, sync::atomic::{AtomicU64, Ordering}};
+use std::{
+    fs,
+    io::{self, Write},
+    path::Path,
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 /// Stage beside the destination, then link it into place. Unlike rename, a hard link
 /// refuses an existing name (including a symlink), even if it appeared during the write.
@@ -27,8 +32,8 @@ pub fn save(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use crate::scratch::TempDir;
     use super::*;
+    use crate::scratch::TempDir;
 
     #[test]
     fn copies_never_replace_an_occupied_name() {
@@ -42,10 +47,12 @@ mod tests {
         save(&dir.join("empty.txt"), b"").unwrap();
         // Two writers racing for the same name cannot both publish or mix their bytes.
         let race = dir.join("race.txt");
-        let writers: Vec<_> = (0..8).map(|i| {
-            let path = race.clone();
-            std::thread::spawn(move || save(&path, format!("writer {i}").as_bytes()).is_ok())
-        }).collect();
+        let writers: Vec<_> = (0..8)
+            .map(|i| {
+                let path = race.clone();
+                std::thread::spawn(move || save(&path, format!("writer {i}").as_bytes()).is_ok())
+            })
+            .collect();
         assert_eq!(writers.into_iter().filter_map(|w| w.join().unwrap().then_some(())).count(), 1);
         assert!(fs::read_to_string(race).unwrap().starts_with("writer "));
         #[cfg(unix)]
@@ -62,6 +69,12 @@ mod tests {
             assert!(save(&link, b"replacement").is_err());
             assert_eq!(fs::read_to_string(&path).unwrap(), "é😀\nline");
         }
-        assert!(fs::read_dir(&dir).unwrap().all(|p| !p.unwrap().file_name().to_string_lossy().starts_with(".stacks-export-")));
+        assert!(
+            fs::read_dir(&dir).unwrap().all(|p| !p
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".stacks-export-"))
+        );
     }
 }

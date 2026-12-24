@@ -10,7 +10,9 @@ type Cx = gpui::VisualTestContext;
 /// The tabs of the window, by name, and the vault open.
 fn tabs(shell: &Entity<Shell>, cx: &mut Cx) -> (Option<PathBuf>, Vec<String>) {
     cx.run_until_parked();
-    shell.read_with(cx, |s, cx| (s.vault.clone(), s.groups.iter().flat_map(|g| g.tabs.clone()).map(|t| s.tab_name(t, cx)).collect()))
+    shell.read_with(cx, |s, cx| {
+        (s.vault.clone(), s.groups.iter().flat_map(|g| g.tabs.clone()).map(|t| s.tab_name(t, cx)).collect())
+    })
 }
 
 /// What the switcher lists, row by row.
@@ -68,7 +70,8 @@ fn several_vaults(cx: &mut TestAppContext) {
     // Up, Enter: the work vault, its two tabs, the one shown, its recent notes and its back and forward.
     cx.simulate_keystrokes("up enter");
     assert_eq!(tabs(&shell, cx), (Some(root.clone()), vec!["Réunion".to_string(), "Budget".to_string()]));
-    let (shown, recent, back) = shell.read_with(cx, |s, _| (s.pane().path.clone(), s.recent.first().cloned(), s.history.can_back()));
+    let (shown, recent, back) =
+        shell.read_with(cx, |s, _| (s.pane().path.clone(), s.recent.first().cloned(), s.history.can_back()));
     assert_eq!((shown, recent, back), (Some(root.join("Réunion.md")), Some(root.join("Réunion.md")), true));
     assert_eq!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tags);
     // And back: the personal vault on its note.
@@ -95,7 +98,10 @@ fn several_vaults(cx: &mut TestAppContext) {
     assert_eq!(cx.debug_bounds("nav-commands"), logo);
     // The list is on disk, name and colour included.
     let saved = read(&config::load(config::File::Vaults));
-    assert_eq!(saved.iter().map(|k| (k.label(), k.color)).collect::<Vec<_>>(), [(work.clone(), None), ("Perso".to_string(), Some(1))]);
+    assert_eq!(
+        saved.iter().map(|k| (k.label(), k.color)).collect::<Vec<_>>(),
+        [(work.clone(), None), ("Perso".to_string(), Some(1))]
+    );
 
     // Alt+Up moves the open vault to the top; Shift+Delete takes the work vault off the list, not off the disk.
     cx.simulate_keystrokes("secondary-o alt-up");

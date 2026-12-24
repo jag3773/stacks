@@ -13,7 +13,9 @@ impl Render for Editor {
         let folded = self.bar.at == Some(Bar::Compact);
         let bar = match self.bar.at {
             Some(Bar::Inline(_)) => self.bar.at.map(|mode| self.format_bar(mode, cx).into_any_element()),
-            Some(Bar::Compact) if self.bar.open => Some(crate::ui::widgets::fade_in(self.format_bar(Bar::Compact, cx), "bar-in", &t)),
+            Some(Bar::Compact) if self.bar.open => {
+                Some(crate::ui::widgets::fade_in(self.format_bar(Bar::Compact, cx), "bar-in", &t))
+            }
             _ => None,
         };
         let toggle = folded.then(|| self.bar_toggle(cx));
@@ -45,7 +47,11 @@ impl Render for Editor {
             .h(FOOTER)
             .rounded_bl(t.sheet())
             .rounded_br(t.sheet())
-            .bg(gpui::linear_gradient(0., gpui::linear_color_stop(t.bg, 0.7), gpui::linear_color_stop(t.bg.opacity(0.), 1.)));
+            .bg(gpui::linear_gradient(
+                0.,
+                gpui::linear_color_stop(t.bg, 0.7),
+                gpui::linear_color_stop(t.bg.opacity(0.), 1.),
+            ));
         // Before drawing: matches follow a note changed while the bar is open.
         self.refresh_find(cx);
         let find_bar = self.find_bar(window, cx);
@@ -76,8 +82,14 @@ impl Render for Editor {
         )
         .on_action(cx.listener(|this, _: &Backspace, _, cx| this.each(cx, |this, cx| this.delete(Motion::Left, cx))))
         .on_action(cx.listener(|this, _: &Delete, _, cx| this.each(cx, |this, cx| this.delete(Motion::Right, cx))))
-        .on_action(cx.listener(|this, _: &DeleteWordLeft, _, cx| this.each(cx, |this, cx| this.delete(Motion::WordLeft, cx))))
-        .on_action(cx.listener(|this, _: &DeleteWordRight, _, cx| this.each(cx, |this, cx| this.delete(Motion::WordRight, cx))))
+        .on_action(
+            cx.listener(|this, _: &DeleteWordLeft, _, cx| this.each(cx, |this, cx| this.delete(Motion::WordLeft, cx))),
+        )
+        .on_action(
+            cx.listener(|this, _: &DeleteWordRight, _, cx| {
+                this.each(cx, |this, cx| this.delete(Motion::WordRight, cx))
+            }),
+        )
         .on_action(cx.listener(|this, _: &SelectNext, _, cx| this.select_next(cx)))
         .on_action(cx.listener(|this, _: &SelectAll, _, cx| {
             this.more.clear();
@@ -106,9 +118,15 @@ impl Render for Editor {
         .on_action(cx.listener(|this, _: &TableDeleteRow, _, cx| this.table_op(TableOp::DeleteRow, cx)))
         .on_action(cx.listener(|this, _: &TableDeleteSpan, _, cx| this.table_delete_span(cx)))
         .on_action(cx.listener(|this, _: &BlockText, _, cx| this.block_op(BlockOp::Turn(block::Turn::Text), cx)))
-        .on_action(cx.listener(|this, _: &BlockHeading1, _, cx| this.block_op(BlockOp::Turn(block::Turn::Heading(1)), cx)))
-        .on_action(cx.listener(|this, _: &BlockHeading2, _, cx| this.block_op(BlockOp::Turn(block::Turn::Heading(2)), cx)))
-        .on_action(cx.listener(|this, _: &BlockHeading3, _, cx| this.block_op(BlockOp::Turn(block::Turn::Heading(3)), cx)))
+        .on_action(
+            cx.listener(|this, _: &BlockHeading1, _, cx| this.block_op(BlockOp::Turn(block::Turn::Heading(1)), cx)),
+        )
+        .on_action(
+            cx.listener(|this, _: &BlockHeading2, _, cx| this.block_op(BlockOp::Turn(block::Turn::Heading(2)), cx)),
+        )
+        .on_action(
+            cx.listener(|this, _: &BlockHeading3, _, cx| this.block_op(BlockOp::Turn(block::Turn::Heading(3)), cx)),
+        )
         .on_action(cx.listener(|this, _: &BlockBullet, _, cx| this.block_op(BlockOp::Turn(block::Turn::Bullet), cx)))
         .on_action(cx.listener(|this, _: &BlockOrdered, _, cx| this.block_op(BlockOp::Turn(block::Turn::Ordered), cx)))
         .on_action(cx.listener(|this, _: &BlockTask, _, cx| this.block_op(BlockOp::Turn(block::Turn::Task), cx)))
@@ -188,7 +206,9 @@ impl Render for Editor {
         .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
         .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
         .on_mouse_move(cx.listener(Self::mouse_move))
-        .on_modifiers_changed(cx.listener(|this, e: &gpui::ModifiersChangedEvent, _, cx| this.aim_hand(this.pointer, e.modifiers, cx)))
+        .on_modifiers_changed(
+            cx.listener(|this, e: &gpui::ModifiersChangedEvent, _, cx| this.aim_hand(this.pointer, e.modifiers, cx)),
+        )
         .on_scroll_wheel(cx.listener(Self::scroll))
         .child(EditorElement(cx.entity()))
         .child(band)

@@ -15,11 +15,15 @@ use gpui::{
 };
 use resvg::usvg;
 
+use crate::{
+    ui::theme::Theme,
+    ui::widgets::{button, tip},
+    views::canvas::{Cancel, Down, Left, Right, Up, ZoomFit, ZoomIn, ZoomOut},
+};
+use logic::lang::tr;
 use logic::zoom;
 use platform::figure;
 use platform::svg;
-use logic::lang::tr;
-use crate::{ui::theme::Theme, views::canvas::{Cancel, Down, Left, Right, Up, ZoomFit, ZoomIn, ZoomOut}, ui::widgets::{button, tip}};
 
 /// What the viewer asks of the window.
 pub enum ViewerEvent {
@@ -457,7 +461,11 @@ impl Render for Viewer {
             .border_1()
             .border_color(t.border)
             .occlude()
-            .child(button("v-zoom-out", "minimize.svg", false, t).tooltip(tip(tr("Zoom out", "Dézoomer"), "-".into(), t)).on_click(cx.listener(|this, _, _, cx| this.zoom_by(0.8, cx))))
+            .child(
+                button("v-zoom-out", "minimize.svg", false, t)
+                    .tooltip(tip(tr("Zoom out", "Dézoomer"), "-".into(), t))
+                    .on_click(cx.listener(|this, _, _, cx| this.zoom_by(0.8, cx))),
+            )
             .child(
                 div()
                     .id("v-zoom-fit")
@@ -472,12 +480,22 @@ impl Render for Viewer {
                         cx.notify();
                     })),
             )
-            .child(button("v-zoom-in", "plus.svg", false, t).tooltip(tip(tr("Zoom in", "Zoomer"), "+".into(), t)).on_click(cx.listener(|this, _, _, cx| this.zoom_by(1.25, cx))))
-            .when(matches!(self.source, Source::File(..)), |d| d.child(
-                button("v-share", "export.svg", false, t)
-                    .tooltip(tip(tr("Share / Export", "Partager / Exporter"), crate::ui::keys::of(cx, &crate::actions::ShareDocument), t))
-                    .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::ShareDocument), cx))
-            ));
+            .child(
+                button("v-zoom-in", "plus.svg", false, t)
+                    .tooltip(tip(tr("Zoom in", "Zoomer"), "+".into(), t))
+                    .on_click(cx.listener(|this, _, _, cx| this.zoom_by(1.25, cx))),
+            )
+            .when(matches!(self.source, Source::File(..)), |d| {
+                d.child(
+                    button("v-share", "export.svg", false, t)
+                        .tooltip(tip(
+                            tr("Share / Export", "Partager / Exporter"),
+                            crate::ui::keys::of(cx, &crate::actions::ShareDocument),
+                            t,
+                        ))
+                        .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)),
+                )
+            });
         // A Mermaid class, sequence or state diagram can be carried on by hand, on the canvas.
         let edit = matches!(&self.source, Source::Mermaid(text) if logic::mermaid::kind(text).is_some()).then(|| {
             div()
@@ -490,9 +508,15 @@ impl Render for Viewer {
                 .border_1()
                 .border_color(t.border)
                 .occlude()
-                .child(button("v-to-canvas", "pencil.svg", false, t).tooltip(tip(tr("Edit on the canvas", "Modifier sur le canevas"), String::new(), t)).on_click(cx.listener(|this, _, _, cx| this.edit_on_canvas(cx))))
+                .child(
+                    button("v-to-canvas", "pencil.svg", false, t)
+                        .tooltip(tip(tr("Edit on the canvas", "Modifier sur le canevas"), String::new(), t))
+                        .on_click(cx.listener(|this, _, _, cx| this.edit_on_canvas(cx))),
+                )
         });
-        let note = |text: &'static str| div().absolute().inset_0().flex().items_center().justify_center().text_color(t.soft).child(text);
+        let note = |text: &'static str| {
+            div().absolute().inset_0().flex().items_center().justify_center().text_color(t.soft).child(text)
+        };
         let shown = self.doc.is_some() || self.picture.is_some();
         let status = match (shown, self.failed) {
             (false, true) => Some(note(tr("This drawing cannot be read", "Ce dessin ne peut pas être lu"))),

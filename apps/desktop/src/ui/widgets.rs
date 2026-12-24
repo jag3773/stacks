@@ -2,11 +2,13 @@
 //! buttons, pills and toggles, tooltips and keycaps, titles, find options, fades, and the window-drag
 //! handle.
 
-use gpui::{AnyView, App, Context, Div, InteractiveElement, MouseButton, SharedString, Stateful, Window, div, prelude::*, svg};
+use gpui::{
+    AnyView, App, Context, Div, InteractiveElement, MouseButton, SharedString, Stateful, Window, div, prelude::*, svg,
+};
 
+use crate::ui::theme::Theme;
 use logic::lang::tr;
 use logic::search::{FindOption, FindOptions};
-use crate::{ui::theme::Theme};
 
 gpui::actions!(widgets, [Press]);
 
@@ -17,7 +19,13 @@ pub fn button(id: impl Into<gpui::ElementId>, icon: &'static str, active: bool, 
 }
 
 /// The same, its icon turned half a way round: one drawing for the two ends of an arrow.
-pub fn button_turned(id: impl Into<gpui::ElementId>, icon: &'static str, active: bool, turned: bool, t: Theme) -> Stateful<Div> {
+pub fn button_turned(
+    id: impl Into<gpui::ElementId>,
+    icon: &'static str,
+    active: bool,
+    turned: bool,
+    t: Theme,
+) -> Stateful<Div> {
     div()
         .id(id)
         .size(t.px(28.))
@@ -42,7 +50,9 @@ pub fn button_turned(id: impl Into<gpui::ElementId>, icon: &'static str, active:
                 .path(icon)
                 .size(t.px(16.))
                 .flex_none()
-                .when(turned, |s| s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI))))
+                .when(turned, |s| {
+                    s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI)))
+                })
                 .text_color(if active { t.accent } else { t.soft }),
         )
 }
@@ -95,7 +105,11 @@ impl Render for Tip {
 }
 
 /// To put on a button: `.tooltip(tip(label, keys, theme))`.
-pub fn tip(label: impl Into<SharedString>, keys: String, theme: Theme) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+pub fn tip(
+    label: impl Into<SharedString>,
+    keys: String,
+    theme: Theme,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let label = label.into();
     move |_, cx| cx.new(|_| Tip { label: label.clone(), keys: keys.clone(), theme }).into()
 }
@@ -208,7 +222,10 @@ const PASSAGE_ON: f32 = 0.12;
 /// A title in the serif (Plex Serif SemiBold, the only weight bundled), in the text colour, `size` at scale 1:
 /// the header of a panel or a tool, the title of a board or a table, the month of the calendar.
 pub fn serif_title<E: gpui::Styled>(e: E, t: Theme, size: f32) -> E {
-    e.font_family(crate::ui::assets::SERIF).font_weight(gpui::FontWeight::SEMIBOLD).text_size(t.px(size)).text_color(t.text)
+    e.font_family(crate::ui::assets::SERIF)
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .text_size(t.px(size))
+        .text_color(t.text)
 }
 
 /// The head of a page: the title in the serif, then what it holds in `soft` ("6 open · 2 done", "6 rows · 5 columns").
@@ -219,7 +236,9 @@ pub fn page_head(t: Theme, id: &'static str, size: f32, title: String, summary: 
         .flex()
         .items_baseline()
         .gap_3()
-        .child(serif_title(div().debug_selector(move || format!("{id}-title")).min_w_0().truncate(), t, size).child(title))
+        .child(
+            serif_title(div().debug_selector(move || format!("{id}-title")).min_w_0().truncate(), t, size).child(title),
+        )
         .child(div().debug_selector(move || format!("{id}-summary")).flex_none().text_color(t.soft).child(summary))
 }
 
@@ -251,18 +270,21 @@ pub fn icon_button(id: &'static str, icon: &'static str, over: gpui::Hsla, t: Th
 pub fn drag_window<E: InteractiveElement>(element: E) -> E {
     element
         .on_mouse_down(MouseButton::Left, |e, window, _| {
-            if e.click_count == 2 {
-                window.zoom_window()
-            } else {
-                window.start_window_move()
-            }
+            if e.click_count == 2 { window.zoom_window() } else { window.start_window_move() }
         })
         .on_mouse_down(MouseButton::Right, |e, window, _| window.show_window_menu(e.position))
 }
 
 /// The frame of a one-line field (the find bar, the vault search): `accent` border when it has the keys, the
 /// hint in `soft` while it is empty.
-pub fn field_frame(id: &'static str, field: impl IntoElement, on: bool, empty: bool, hint: &'static str, t: Theme) -> Div {
+pub fn field_frame(
+    id: &'static str,
+    field: impl IntoElement,
+    on: bool,
+    empty: bool,
+    hint: &'static str,
+    t: Theme,
+) -> Div {
     div()
         .debug_selector(move || id.to_string())
         .flex_1()
@@ -282,7 +304,14 @@ pub fn field_frame(id: &'static str, field: impl IntoElement, on: bool, empty: b
 }
 
 /// A search setting shown as its sign (`Aa`, `.*`): lit when on, its name and keys in the tooltip.
-pub fn toggle(id: &'static str, label: &'static str, on: bool, name: &'static str, keys: String, t: Theme) -> Stateful<Div> {
+pub fn toggle(
+    id: &'static str,
+    label: &'static str,
+    on: bool,
+    name: &'static str,
+    keys: String,
+    t: Theme,
+) -> Stateful<Div> {
     div()
         .id(id)
         .debug_selector(move || id.to_string())
@@ -305,19 +334,37 @@ pub fn toggle(id: &'static str, label: &'static str, on: bool, name: &'static st
 /// The three search settings as toggles (case, whole words, regular expression), in that order: the find
 /// bar of a note and the vault search share them. `ids` and `keys` follow the same order; `flip` makes the
 /// click handler of a setting.
-pub fn find_toggles<F>(ids: [&'static str; 3], options: FindOptions, keys: [String; 3], t: Theme, flip: impl Fn(FindOption) -> F) -> [Stateful<Div>; 3]
+pub fn find_toggles<F>(
+    ids: [&'static str; 3],
+    options: FindOptions,
+    keys: [String; 3],
+    t: Theme,
+    flip: impl Fn(FindOption) -> F,
+) -> [Stateful<Div>; 3]
 where
     F: Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
 {
     use FindOption::*;
-    let [case, word, regex] = [(Case, "Aa", tr("Match case", "Respecter la casse")), (Word, "\u{201c}ab\u{201d}", tr("Whole words", "Mots entiers")), (Regex, ".*", tr("Regular expression", "Expression régulière"))];
+    let [case, word, regex] = [
+        (Case, "Aa", tr("Match case", "Respecter la casse")),
+        (Word, "\u{201c}ab\u{201d}", tr("Whole words", "Mots entiers")),
+        (Regex, ".*", tr("Regular expression", "Expression régulière")),
+    ];
     let mut keys = keys.into_iter();
-    [(case, ids[0]), (word, ids[1]), (regex, ids[2])].map(|((option, label, name), id)| toggle(id, label, options.is(option), name, keys.next().unwrap(), t).on_click(flip(option)))
+    [(case, ids[0]), (word, ids[1]), (regex, ids[2])].map(|((option, label, name), id)| {
+        toggle(id, label, options.is(option), name, keys.next().unwrap(), t).on_click(flip(option))
+    })
 }
 
 /// The header of a group of rows (a note of the vault search, later a group of a collection): a chevron that
 /// folds it, its name, how many rows it holds in `soft`.
-pub fn group_header(id: impl Into<gpui::ElementId>, name: impl Into<SharedString>, count: usize, folded: bool, t: Theme) -> Stateful<Div> {
+pub fn group_header(
+    id: impl Into<gpui::ElementId>,
+    name: impl Into<SharedString>,
+    count: usize,
+    folded: bool,
+    t: Theme,
+) -> Stateful<Div> {
     div()
         .id(id)
         .w_full()
@@ -330,7 +377,13 @@ pub fn group_header(id: impl Into<gpui::ElementId>, name: impl Into<SharedString
         .cursor_pointer()
         .text_size(t.font_body())
         .hover(|s| s.bg(t.hover))
-        .child(svg().path(if folded { "chevron-right.svg" } else { "chevron-down.svg" }).size(t.px(14.)).flex_none().text_color(t.soft))
+        .child(
+            svg()
+                .path(if folded { "chevron-right.svg" } else { "chevron-down.svg" })
+                .size(t.px(14.))
+                .flex_none()
+                .text_color(t.soft),
+        )
         .child(div().flex_1().min_w_0().truncate().text_color(t.text).child(name.into()))
         .child(div().flex_none().text_size(t.px(11.5)).text_color(t.soft).child(count.to_string()))
 }
@@ -343,7 +396,11 @@ pub const FLASH: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// `element` fades in when it first appears under `id` (the state lives as long as it is drawn);
 /// with `motion=off` it is drawn as is. Opacity only, so the layout never moves.
-pub fn fade_in(element: impl IntoElement + Styled + 'static, id: impl Into<gpui::ElementId>, t: &Theme) -> gpui::AnyElement {
+pub fn fade_in(
+    element: impl IntoElement + Styled + 'static,
+    id: impl Into<gpui::ElementId>,
+    t: &Theme,
+) -> gpui::AnyElement {
     use gpui::{Animation, AnimationExt, ease_out_quint};
     match t.motion {
         true => element

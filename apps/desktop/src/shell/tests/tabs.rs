@@ -1,7 +1,7 @@
 //! Tabs: several files open in a pane, one shown, reached and closed from the keys, kept at restart.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 /// The tabs of pane `group`, by file, and the index of the one shown.
 fn tabs(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, group: usize) -> (Vec<Option<PathBuf>>, usize) {
@@ -51,8 +51,16 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Beta", "Gamma"]), 2));
     // The bar sits over the note, inside the pane, and never over its text.
     let (bar, pane) = (cx.debug_bounds("tabs-0").unwrap(), cx.debug_bounds("pane-0").unwrap());
-    assert!(bar.bottom() <= pane.top() + px(0.5) && bar.left() >= pane.left() - px(0.5) && bar.right() <= pane.right() + px(0.5), "{bar:?} over {pane:?}");
-    assert!((bar.top() - top).abs() < px(0.5) && (pane.top() - top - px(34. + 6.)).abs() < px(1.), "the bar takes 34 px at the top, then 6 of ground: {bar:?} {pane:?}");
+    assert!(
+        bar.bottom() <= pane.top() + px(0.5)
+            && bar.left() >= pane.left() - px(0.5)
+            && bar.right() <= pane.right() + px(0.5),
+        "{bar:?} over {pane:?}"
+    );
+    assert!(
+        (bar.top() - top).abs() < px(0.5) && (pane.top() - top - px(34. + 6.)).abs() < px(1.),
+        "the bar takes 34 px at the top, then 6 of ground: {bar:?} {pane:?}"
+    );
     assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Alpha", "Beta", "Gamma"]);
 
     // Ctrl+Tab goes round; Ctrl+Shift+Tab back.
@@ -94,8 +102,19 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     // Closing a tab that is not shown, with the middle button: the shown one keeps the keys.
     let gamma = shell.read_with(cx, |s, _| s.groups[0].tabs[0]);
     let at = cx.debug_bounds(leak(format!("tab-{gamma}"))).unwrap().center();
-    cx.simulate_event(gpui::MouseDownEvent { button: MouseButton::Middle, position: at, modifiers: gpui::Modifiers::none(), click_count: 1, first_mouse: false });
-    cx.simulate_event(gpui::MouseUpEvent { button: MouseButton::Middle, position: at, modifiers: gpui::Modifiers::none(), click_count: 1 });
+    cx.simulate_event(gpui::MouseDownEvent {
+        button: MouseButton::Middle,
+        position: at,
+        modifiers: gpui::Modifiers::none(),
+        click_count: 1,
+        first_mouse: false,
+    });
+    cx.simulate_event(gpui::MouseUpEvent {
+        button: MouseButton::Middle,
+        position: at,
+        modifiers: gpui::Modifiers::none(),
+        click_count: 1,
+    });
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Beta"]), 1));
     // Down to one tab: the bar goes, and Ctrl+W on the last tab of the last pane does nothing.
     cx.simulate_keystrokes("secondary-w");
@@ -135,13 +154,20 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
         cx.run_until_parked();
         let tab = shell.read_with(cx, |s, _| s.groups[0].tabs[which]);
         let shown = cx.debug_bounds(leak(format!("tab-{tab}"))).unwrap();
-        assert!(shown.left() >= bar.left() - px(0.5) && shown.right() <= bar.right() + px(0.5), "tab {which} {shown:?} out of {bar:?}");
+        assert!(
+            shown.left() >= bar.left() - px(0.5) && shown.right() <= bar.right() + px(0.5),
+            "tab {which} {shown:?} out of {bar:?}"
+        );
     }
 
     // The tabs come back at the next start, in their order, the shown one shown; a file gone
     // since is dropped without a word.
     let saved = config::load(config::File::Panes);
-    assert!(saved.starts_with("v3 0\n") && saved.contains(&format!("{}\t{}", note("Alpha").display(), root.join("Ici/Plan.md").display())), "{saved}");
+    assert!(
+        saved.starts_with("v3 0\n")
+            && saved.contains(&format!("{}\t{}", note("Alpha").display(), root.join("Ici/Plan.md").display())),
+        "{saved}"
+    );
     fs::remove_file(root.join("Ici/Plan.md")).unwrap();
     let recent = vec![note("Gamma")];
     let (again, cx2) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), recent, window, cx));
@@ -168,8 +194,11 @@ fn the_tree_previews_in_a_single_tab(cx: &mut TestAppContext) {
     shell.update(cx, |s, cx| s.rescan(&root, cx));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note("Alpha"), window, cx));
     let all = |names: &[&str]| names.iter().map(|n| Some(note(n))).collect::<Vec<_>>();
-    let preview = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.pane().preview);
-    let browse = |name: &str, cx: &mut gpui::VisualTestContext| shell.update_in(cx, |s, window, cx| s.preview_note(&note(name), window, cx));
+    let preview =
+        |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.pane().preview);
+    let browse = |name: &str, cx: &mut gpui::VisualTestContext| {
+        shell.update_in(cx, |s, window, cx| s.preview_note(&note(name), window, cx))
+    };
 
     // Beta, then Gamma, browsed from the tree: one preview tab, the opened note stays where it was.
     shell.update_in(cx, |s, window, _| window.focus(s.nav.focus()));
@@ -240,33 +269,59 @@ fn tabs_are_pills_that_stay_clear_of_the_window_buttons(cx: &mut TestAppContext)
             cx.run_until_parked();
         }
     };
-    for (keys, zoom) in [("secondary-- ".repeat(5), 11.), ("secondary-0 ".into(), 16.), ("secondary-= ".repeat(16), 32.)] {
+    for (keys, zoom) in
+        [("secondary-- ".repeat(5), 11.), ("secondary-0 ".into(), 16.), ("secondary-= ".repeat(16), 32.)]
+    {
         cx.simulate_keystrokes(keys.trim_end());
         assert_eq!(shell.read_with(cx, |s, _| s.theme.size), zoom);
-        let scale = if zoom < 16. { 0.85 } else if zoom > 16. { 1.5 } else { 1. };
+        let scale = if zoom < 16. {
+            0.85
+        } else if zoom > 16. {
+            1.5
+        } else {
+            1.
+        };
         for width in [420., 860., 1600.] {
             cx.simulate_resize(size(px(width), px(600.)));
             settle(cx);
             let what = format!("{width} px at zoom {zoom}");
-            let (bar, row, buttons) = (cx.debug_bounds("tabs-0").unwrap(), cx.debug_bounds("tabs-row-0").unwrap(), cx.debug_bounds("window-pill").unwrap());
-            assert!(row.right() <= buttons.left() + px(0.5), "{what}: the row {row:?} runs under the buttons {buttons:?}");
+            let (bar, row, buttons) = (
+                cx.debug_bounds("tabs-0").unwrap(),
+                cx.debug_bounds("tabs-row-0").unwrap(),
+                cx.debug_bounds("window-pill").unwrap(),
+            );
+            assert!(
+                row.right() <= buttons.left() + px(0.5),
+                "{what}: the row {row:?} runs under the buttons {buttons:?}"
+            );
             assert!(row.size.width > px(0.), "{what}: no room for a tab");
             let shown = shell.read_with(cx, |s, _| s.groups[0].shown);
             let mut drawn = 0;
             for tab in 0..12 {
                 // Tabs scrolled out of the row do not count: only the ones that show at least in part.
-                let Some(pill) = cx.debug_bounds(leak(format!("tab-{tab}"))).filter(|b| b.right() > row.left() && b.left() < row.right()) else { continue };
+                let Some(pill) = cx
+                    .debug_bounds(leak(format!("tab-{tab}")))
+                    .filter(|b| b.right() > row.left() && b.left() < row.right())
+                else {
+                    continue;
+                };
                 drawn += 1;
                 assert!((f32::from(pill.size.height) - 30. * scale).abs() < 1., "{what}: tab {tab} is {pill:?} high");
                 assert!(f32::from(pill.size.width) <= 200. * scale + 1., "{what}: tab {tab} is {pill:?} wide");
-                assert!(pill.top() >= bar.top() && pill.bottom() <= bar.bottom(), "{what}: tab {tab} {pill:?} out of the bar {bar:?}");
+                assert!(
+                    pill.top() >= bar.top() && pill.bottom() <= bar.bottom(),
+                    "{what}: tab {tab} {pill:?} out of the bar {bar:?}"
+                );
             }
             assert!(drawn >= 1, "{what}: no tab in view");
             let pill = cx.debug_bounds(leak(format!("tab-{shown}"))).expect("the tab shown is drawn");
             assert!(pill.size.width >= px(60.), "{what}: the tab shown is squeezed to {pill:?}");
             // The buttons and the pills share their middle (at zoom 16: the buttons do not scale).
             if zoom == 16. {
-                assert!((pill.center().y - buttons.center().y).abs() < px(1.), "{what}: pill {pill:?} and buttons {buttons:?} are not level");
+                assert!(
+                    (pill.center().y - buttons.center().y).abs() < px(1.),
+                    "{what}: pill {pill:?} and buttons {buttons:?} are not level"
+                );
             }
         }
     }
@@ -310,7 +365,10 @@ fn failed_save_keeps_the_tab_and_its_edits(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(&alpha).unwrap(), format!("{original} UNSAVED CHANGES"));
     assert!(!shell.read_with(cx, |s, _| s.panes.iter().any(|p| p.editor == editor)));
     cx.simulate_keystrokes("secondary-alt-t");
-    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), format!("{original} UNSAVED CHANGES"));
+    assert_eq!(
+        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()),
+        format!("{original} UNSAVED CHANGES")
+    );
 }
 
 /// Right click on a tab, or the palette: close it, the others, the pane or every file. Each tab is
@@ -342,11 +400,24 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
         let at = cx.debug_bounds(leak(format!("tab-{tab}"))).unwrap().center();
-        cx.simulate_event(gpui::MouseDownEvent { button: MouseButton::Right, position: at, modifiers: gpui::Modifiers::none(), click_count: 1, first_mouse: false });
-        cx.simulate_event(gpui::MouseUpEvent { button: MouseButton::Right, position: at, modifiers: gpui::Modifiers::none(), click_count: 1 });
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: MouseButton::Right,
+            position: at,
+            modifiers: gpui::Modifiers::none(),
+            click_count: 1,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: MouseButton::Right,
+            position: at,
+            modifiers: gpui::Modifiers::none(),
+            click_count: 1,
+        });
         cx.run_until_parked();
     };
-    let menu = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.menu_groups(cx).concat().iter().map(|(label, _)| *label).collect::<Vec<_>>());
+    let menu = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, cx| s.menu_groups(cx).concat().iter().map(|(label, _)| *label).collect::<Vec<_>>())
+    };
 
     // The menu of an inactive tab: it opens on that tab without showing it; Escape closes it, nothing else.
     let beta = shell.read_with(cx, |s, _| s.groups[0].tabs[1]);
@@ -374,7 +445,9 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     assert_eq!(names(cx, 0), vec!["Beta", "Données"]);
 
     // Two panes: closing every tab of one, from the keys of its menu, leaves the other as it was.
-    shell.update_in(cx, |s, window, cx| { s.add_pane(Side::Right, window, cx); });
+    shell.update_in(cx, |s, window, cx| {
+        s.add_pane(Side::Right, window, cx);
+    });
     open(cx, &note("Delta"));
     let first = shell.read_with(cx, |s, _| s.groups[0].tabs[0]);
     right_click(cx, first);
@@ -396,19 +469,32 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-n");
     cx.simulate_input("# Brouillon\n\ntexte");
     cx.simulate_keystrokes("secondary-n");
-    shell.update_in(cx, |s, window, cx| { s.add_pane(Side::Right, window, cx); });
+    shell.update_in(cx, |s, window, cx| {
+        s.add_pane(Side::Right, window, cx);
+    });
     open(cx, &note("Gamma"));
     store::vault::refuse_writes(&root.join("Gamma.md"), true);
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input("aussi");
     let gamma = shell.read_with(cx, |s, _| s.pane().editor.clone());
-    let files = |root: &Path| fs::read_dir(root).unwrap().map(|e| e.unwrap().file_name()).filter(|n| !n.to_string_lossy().starts_with('.')).collect::<std::collections::BTreeSet<_>>();
+    let files = |root: &Path| {
+        fs::read_dir(root)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .filter(|n| !n.to_string_lossy().starts_with('.'))
+            .collect::<std::collections::BTreeSet<_>>()
+    };
     let before = files(&root);
     cx.dispatch_action(CloseAllFiles);
     cx.run_until_parked();
     shell.update_in(cx, |s, window, cx| {
         // Both failed tabs stay, each in its pane; input goes to the first.
-        assert_eq!((s.panes.len(), s.groups.len()), (2, 2), "{:?}", s.panes.iter().map(|p| p.path.clone()).collect::<Vec<_>>());
+        assert_eq!(
+            (s.panes.len(), s.groups.len()),
+            (2, 2),
+            "{:?}",
+            s.panes.iter().map(|p| p.path.clone()).collect::<Vec<_>>()
+        );
         assert!(s.panes.iter().any(|p| p.editor == gamma && p.dirty));
         assert_eq!(s.pane().editor, editor);
         assert!(editor.read(cx).text().ends_with("non enregistré"));

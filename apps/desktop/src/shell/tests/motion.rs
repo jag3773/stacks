@@ -1,7 +1,7 @@
 //! Motion: short fades when the panel, the format bar or a folder opens; `motion=off` makes them instant.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 #[gpui::test]
 fn fades_never_move_or_delay_anything(cx: &mut TestAppContext) {
@@ -75,7 +75,9 @@ fn fades_never_move_or_delay_anything(cx: &mut TestAppContext) {
 
 #[test]
 fn the_setting_reads_absent_empty_and_unknown() {
-    for (text, motion) in [("", true), ("motion=\n", true), ("motion=banana\n", true), ("motion=on\n", true), ("motion=off\n", false)] {
+    for (text, motion) in
+        [("", true), ("motion=\n", true), ("motion=banana\n", true), ("motion=on\n", true), ("motion=off\n", false)]
+    {
         let prefs = logic::prefs::Prefs::parse(text);
         assert_eq!(crate::ui::theme::Theme::of(&prefs, gpui::WindowAppearance::Light).motion, motion, "{text:?}");
     }

@@ -18,7 +18,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext, here: &Path) {
     cx.simulate_input("kanban");
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
-    let on_board = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| shell.read(cx).pane().board.focus().is_focused(window));
+    let on_board = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| shell.read(cx).pane().board.focus().is_focused(window))
+    };
     assert!(shell.read_with(cx, |s, cx| s.board_shown(cx)) && on_board(cx));
     assert_eq!(text(cx), "---\nkanban: true\n---\n# Tableau\n\n## À faire\n\n## En cours\n\n## Fait\n");
     shell.update_in(cx, |s, window, cx| s.board_write(kanban::Slot::New(0), window, cx));
@@ -27,7 +29,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext, here: &Path) {
     cx.simulate_input("Relire");
     cx.simulate_keystrokes("backspace enter escape");
     cx.run_until_parked();
-    assert!(text(cx).contains("## À faire\n- [ ] Écrire\n- [ ] Relir\n\n## En cours") && shell.read_with(cx, |s, cx| s.pane().board.field().is_none() && s.board_shown(cx)) && on_board(cx));
+    assert!(
+        text(cx).contains("## À faire\n- [ ] Écrire\n- [ ] Relir\n\n## En cours")
+            && shell.read_with(cx, |s, cx| s.pane().board.field().is_none() && s.board_shown(cx))
+            && on_board(cx)
+    );
     shell.update_in(cx, |s, window, cx| s.board_write(kanban::Slot::Card(0, 1), window, cx));
     cx.simulate_input("e");
     cx.simulate_keystrokes("enter");
@@ -37,7 +43,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext, here: &Path) {
     shell.update_in(cx, |s, window, cx| s.board_write(kanban::Slot::NewColumn, window, cx));
     cx.simulate_input("Plus tard");
     cx.simulate_keystrokes("enter");
-    assert!(text(cx).contains("- [ ] Relire\n\n## En cours de route\n") && text(cx).ends_with("## Fait\n\n## Plus tard\n"));
+    assert!(
+        text(cx).contains("- [ ] Relire\n\n## En cours de route\n") && text(cx).ends_with("## Fait\n\n## Plus tard\n")
+    );
     // A card is written in a real input line: a word deleted at once, the cursor
     // going to the start, a selection replaced, everything copied then pasted at the end.
     shell.update_in(cx, |s, window, cx| s.board_write(kanban::Slot::New(3), window, cx));

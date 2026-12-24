@@ -1,7 +1,7 @@
 //! The help panel: every shortcut by section, searchable, and editable in place.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 /// The help panel: open or not, its search field, the row picked with the keyboard, and the
 /// shortcut being typed.
@@ -134,7 +134,10 @@ impl Shell {
                         "A key alone types text: add Ctrl, Alt or Cmd.",
                         "Une touche seule écrit du texte : ajouter Ctrl, Alt ou Cmd.",
                     ))),
-                    Some(_) => Some(KeyIssue::Refused(tr("These keys cannot be a shortcut.", "Ces touches ne peuvent pas servir de raccourci."))),
+                    Some(_) => Some(KeyIssue::Refused(tr(
+                        "These keys cannot be a shortcut.",
+                        "Ces touches ne peuvent pas servir de raccourci.",
+                    ))),
                     None if others.iter().any(|other| !open.contains(other)) => Some(KeyIssue::Refused(tr(
                         "Kept for typing and moving in the text and the views.",
                         "Réservées à la saisie et au déplacement dans le texte et les vues.",
@@ -160,8 +163,15 @@ impl Shell {
     }
 
     /// Gives `keys` to `action` (empty: no shortcut) and takes them from `losers`.
-    pub(super) fn key_set(&mut self, action: &'static str, keys: String, losers: &[&'static str], cx: &mut Context<Self>) {
-        let mut usual: Vec<String> = defaults().into_iter().filter(|bind| bind.action == action).map(|bind| bind.keys).collect();
+    pub(super) fn key_set(
+        &mut self,
+        action: &'static str,
+        keys: String,
+        losers: &[&'static str],
+        cx: &mut Context<Self>,
+    ) {
+        let mut usual: Vec<String> =
+            defaults().into_iter().filter(|bind| bind.action == action).map(|bind| bind.keys).collect();
         usual.dedup();
         // Back to its original keys: nothing left to remember for this action.
         if usual == [keys.clone()] {
@@ -174,7 +184,11 @@ impl Shell {
         }
         self.help.edit = None;
         if keys::system(&keys) {
-            self.say(Tone::Info, tr("The system may keep these keys for itself.", "Le système garde peut-être ces touches pour lui."), cx);
+            self.say(
+                Tone::Info,
+                tr("The system may keep these keys for itself.", "Le système garde peut-être ces touches pour lui."),
+                cx,
+            );
         }
         self.rebind(cx);
         self.keep(config::File::Keys, &keys::write(&self.changes), cx);
@@ -271,7 +285,12 @@ impl Shell {
                 .hover(|s| s.bg(t.hover).text_color(t.text))
                 .child(text)
         };
-        let hint = div().absolute().left_0().top_0().text_color(t.soft).child(tr("Search the shortcuts…", "Chercher un raccourci…"));
+        let hint = div()
+            .absolute()
+            .left_0()
+            .top_0()
+            .text_color(t.soft)
+            .child(tr("Search the shortcuts…", "Chercher un raccourci…"));
         let find = div()
             .flex_none()
             .px_5()
@@ -294,11 +313,16 @@ impl Shell {
             )
             .when(!self.changes.is_empty(), |d| {
                 d.child(
-                    small("keys-reset".into(), tr("Reset all", "Tout rétablir")).on_click(cx.listener(|this, _, _, cx| this.key_reset(None, cx))),
+                    small("keys-reset".into(), tr("Reset all", "Tout rétablir"))
+                        .on_click(cx.listener(|this, _, _, cx| this.key_reset(None, cx))),
                 )
             });
         let label = |action: &str| {
-            help_sections(&[], &keys::Changes::new()).into_iter().flat_map(|(_, rows)| rows).find(|row| row.action == Some(action)).map_or("", |row| row.effect)
+            help_sections(&[], &keys::Changes::new())
+                .into_iter()
+                .flat_map(|(_, rows)| rows)
+                .find(|row| row.action == Some(action))
+                .map_or("", |row| row.effect)
         };
         // Table of contents: one link per section, which scrolls the list to it; and how a shortcut is changed.
         let titles: Vec<&'static str> = rows.iter().map(|(title, _)| *title).collect();
@@ -306,7 +330,13 @@ impl Shell {
         // others are boxes of the height they had. Their heights are those of the frame before, so
         // everything is built again when the sections, the search or the width changed.
         let view = self.help.scroll.bounds();
-        let lazy = !asked && self.help.laid.borrow().as_ref().is_some_and(|(seen, width)| *seen == titles && *width == view.size.width);
+        let lazy = !asked
+            && self
+                .help
+                .laid
+                .borrow()
+                .as_ref()
+                .is_some_and(|(seen, width)| *seen == titles && *width == view.size.width);
         *self.help.laid.borrow_mut() = (!asked).then(|| (titles.clone(), view.size.width));
         let margin = view.size.height / 2.;
         let contents = (!asked && !none).then(|| {
@@ -323,11 +353,13 @@ impl Shell {
                 .gap_x_1()
                 .text_size(t.font_small())
                 .children(titles.into_iter().enumerate().map(|(i, title)| {
-                    small(format!("help-to-{i}"), title).text_color(t.accent).on_click(cx.listener(move |this, _, _, cx| {
-                        this.help.scroll.scroll_to_item(i);
-                        *this.help.laid.borrow_mut() = None;
-                        cx.notify();
-                    }))
+                    small(format!("help-to-{i}"), title).text_color(t.accent).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            this.help.scroll.scroll_to_item(i);
+                            *this.help.laid.borrow_mut() = None;
+                            cx.notify();
+                        },
+                    ))
                 }))
                 .child(div().flex_1().min_w(t.px(200.)).text_right().text_color(t.soft).child(tr(
                     "Click the keys of a line to change them",
@@ -335,10 +367,17 @@ impl Shell {
                 )))
         });
         let sections = rows.into_iter().enumerate().map(|(i, (title, rows))| {
-            let busy = rows.iter().any(|row| row.action.is_some() && (row.action == self.help.sel || self.help.edit.as_ref().is_some_and(|edit| Some(edit.action) == row.action)));
+            let busy = rows.iter().any(|row| {
+                row.action.is_some()
+                    && (row.action == self.help.sel
+                        || self.help.edit.as_ref().is_some_and(|edit| Some(edit.action) == row.action))
+            });
             // An item's bounds are where it lies unscrolled: the offset brings them to the window.
             let shift = self.help.scroll.offset().y;
-            if let Some(far) = self.help.scroll.bounds_for_item(i).filter(|at| lazy && !busy && (at.bottom() + shift < view.top() - margin || at.top() + shift > view.bottom() + margin)) {
+            if let Some(far) = self.help.scroll.bounds_for_item(i).filter(|at| {
+                lazy && !busy
+                    && (at.bottom() + shift < view.top() - margin || at.top() + shift > view.bottom() + margin)
+            }) {
                 return div().w(t.px(370.)).max_w_full().h(far.size.height);
             }
             div()
@@ -355,12 +394,20 @@ impl Shell {
                     let keys = match row.action {
                         // Badges for real keys; a line of words ("Drag from the tree") or of
                         // alternatives ("F3 / Enter") stays text.
-                        None if row.keys.contains(' ') => div().w(t.px(156.)).flex_none().font_family(t.mono).text_size(t.font_small()).child(row.keys.clone()),
+                        None if row.keys.contains(' ') => div()
+                            .w(t.px(156.))
+                            .flex_none()
+                            .font_family(t.mono)
+                            .text_size(t.font_small())
+                            .child(row.keys.clone()),
                         None => div().w(t.px(156.)).flex_none().child(keycaps(&row.keys, t, false).flex_wrap()),
                         Some(action) => {
                             let color = if edit.is_some() || row.changed { t.accent } else { t.text };
                             let shown = if edit.is_some() {
-                                div().font_family(t.mono).text_size(t.font_small()).child(tr("Press the keys…", "Tapez les touches…"))
+                                div()
+                                    .font_family(t.mono)
+                                    .text_size(t.font_small())
+                                    .child(tr("Press the keys…", "Tapez les touches…"))
                             } else if row.keys.is_empty() {
                                 div().font_family(t.mono).text_size(t.font_small()).child("—")
                             } else {
@@ -397,7 +444,9 @@ impl Shell {
                             "Backspace: no shortcut · Esc: cancel",
                             "Retour arrière : aucun raccourci · Échap : annuler",
                         )),
-                        Some(KeyIssue::Refused(why)) => div().text_size(t.font_small()).child(format!("{} : {why}", keys::show(&edit.keys))),
+                        Some(KeyIssue::Refused(why)) => {
+                            div().text_size(t.font_small()).child(format!("{} : {why}", keys::show(&edit.keys)))
+                        }
                         Some(KeyIssue::Taken(others)) => div()
                             .text_size(t.font_small())
                             .flex()
@@ -415,10 +464,12 @@ impl Shell {
                                     .text_color(t.text)
                                     .on_click(cx.listener(|this, _, _, cx| this.key_replace(cx))),
                             )
-                            .child(small("key-keep".into(), tr("Cancel (Esc)", "Annuler (Échap)")).on_click(cx.listener(|this, _, _, cx| {
-                                this.help.edit = None;
-                                cx.notify();
-                            }))),
+                            .child(small("key-keep".into(), tr("Cancel (Esc)", "Annuler (Échap)")).on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    this.help.edit = None;
+                                    cx.notify();
+                                }),
+                            )),
                     });
                     div()
                         .flex()
@@ -426,7 +477,9 @@ impl Shell {
                         .gap_1()
                         .rounded(t.small())
                         .when(chosen, |d| d.bg(t.selection_idle()))
-                        .child(div().flex().gap_3().child(keys).child(div().flex_1().min_w_0().text_color(if chosen { t.text } else { t.soft }).child(row.effect)))
+                        .child(div().flex().gap_3().child(keys).child(
+                            div().flex_1().min_w_0().text_color(if chosen { t.text } else { t.soft }).child(row.effect),
+                        ))
                         .children(note)
                 }))
         });
@@ -474,10 +527,7 @@ impl Shell {
             // Pinned at the top: the search field does not move when the list gets shorter.
             .items_start()
             .justify_center()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, window, cx| this.set_help(false, window, cx)),
-            )
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| this.set_help(false, window, cx)))
             .child(
                 crate::ui::widgets::floating(t)
                     .id("help")
@@ -509,7 +559,11 @@ impl Shell {
                             .gap_y_4()
                             .children(sections)
                             .when(none, |d| {
-                                d.child(div().text_color(t.soft).child(tr("No shortcut matches.", "Aucun raccourci ne correspond.")))
+                                d.child(
+                                    div()
+                                        .text_color(t.soft)
+                                        .child(tr("No shortcut matches.", "Aucun raccourci ne correspond.")),
+                                )
                             })
                             .children(inside),
                     )

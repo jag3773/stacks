@@ -49,7 +49,13 @@ pub fn front_values(text: &str, key: &str) -> Vec<String> {
     };
     let values: Vec<String> = match rest.is_empty() {
         true => lines.map_while(|line| line.trim_start().strip_prefix("- ")).map(clean).collect(),
-        false => rest.strip_prefix('[').and_then(|list| list.strip_suffix(']')).unwrap_or(rest).split(',').map(clean).collect(),
+        false => rest
+            .strip_prefix('[')
+            .and_then(|list| list.strip_suffix(']'))
+            .unwrap_or(rest)
+            .split(',')
+            .map(clean)
+            .collect(),
     };
     values.into_iter().filter(|value| !value.is_empty()).collect()
 }
@@ -95,11 +101,18 @@ pub fn set_front(text: &str, key: &str, value: &str) -> String {
             return format!("{}{key}: {value}\n{}", &text[..close], &text[close..]);
         }
     };
-    let dashes = if rest.is_empty() { lines[first + 1..].iter().take_while(|line| line.trim_start().starts_with("- ")).count() } else { 0 };
+    let dashes = if rest.is_empty() {
+        lines[first + 1..].iter().take_while(|line| line.trim_start().starts_with("- ")).count()
+    } else {
+        0
+    };
     let end = if lines[first].ends_with("\r\n") { "\r\n" } else { "\n" };
     let written = match (value.is_empty(), dashes > 0 || rest.starts_with('[')) {
         (true, _) => String::new(),
-        (_, true) => format!("{key}: [{}]{end}", value.split(',').map(str::trim).filter(|v| !v.is_empty()).collect::<Vec<_>>().join(", ")),
+        (_, true) => format!(
+            "{key}: [{}]{end}",
+            value.split(',').map(str::trim).filter(|v| !v.is_empty()).collect::<Vec<_>>().join(", ")
+        ),
         (_, false) => format!("{key}: {value}{end}"),
     };
     let head: String = lines[..first].concat() + &written + &lines[first + 1 + dashes..].concat();
@@ -112,7 +125,9 @@ pub fn set_front(text: &str, key: &str, value: &str) -> String {
 /// written `key:text`, in that key's column; ignoring case.
 pub fn row_kept(keys: &[String], cells: &[String], filter: &str) -> bool {
     let filter = filter.trim().to_lowercase();
-    let column = filter.split_once(':').and_then(|(key, word)| Some((keys.iter().rposition(|k| k.to_lowercase() == key.trim())?, word.trim().to_string())));
+    let column = filter.split_once(':').and_then(|(key, word)| {
+        Some((keys.iter().rposition(|k| k.to_lowercase() == key.trim())?, word.trim().to_string()))
+    });
     match column {
         Some((at, word)) => cells.get(at).is_some_and(|cell| cell.to_lowercase().contains(&word)),
         None => cells.iter().any(|cell| cell.to_lowercase().contains(&filter)),

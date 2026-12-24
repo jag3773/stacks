@@ -1,12 +1,12 @@
 //! File operations from the side panel: new folder, move, rename, trash, and what follows on disk.
 
-use platform::config;
-use std::path::{Path, PathBuf};
-use gpui::{Context, Window};
-use logic::lang::tr;
-use store::vault;
 use super::*;
 use crate::views::nav::*;
+use gpui::{Context, Window};
+use logic::lang::tr;
+use platform::config;
+use std::path::{Path, PathBuf};
+use store::vault;
 
 impl Shell {
     /// Ctrl+Shift+N: new folder in the tree, next to the selection.
@@ -98,7 +98,12 @@ impl Shell {
         // What is kept for a table goes with it, and comes back with it.
         crate::views::sheet::move_tables(path, &trashed);
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        self.say_undoable(Tone::Done, format!("{} « {name} »", tr("Moved to the trash:", "Mis à la corbeille :")), Some((trashed, path.to_path_buf())), cx);
+        self.say_undoable(
+            Tone::Done,
+            format!("{} « {name} »", tr("Moved to the trash:", "Mis à la corbeille :")),
+            Some((trashed, path.to_path_buf())),
+            cx,
+        );
         self.history.remove(path);
         let gone = |p: &PathBuf| p.starts_with(path);
         self.forget_notes(gone);
@@ -125,7 +130,15 @@ impl Shell {
         match made.and_then(|()| vault::rename(from, to)) {
             Ok(()) => {
                 crate::views::sheet::move_tables(from, to);
-                self.say(Tone::Done, format!("{} « {} »", tr("Put back:", "Remis en place :"), to.file_name().unwrap_or_default().to_string_lossy()), cx);
+                self.say(
+                    Tone::Done,
+                    format!(
+                        "{} « {} »",
+                        tr("Put back:", "Remis en place :"),
+                        to.file_name().unwrap_or_default().to_string_lossy()
+                    ),
+                    cx,
+                );
                 self.files_changed(cx);
             }
             Err(e) => self.fail(tr("Not put back", "Remise en place impossible"), to, e, cx),

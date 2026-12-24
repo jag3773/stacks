@@ -10,7 +10,8 @@ fn the_board_header_stays_above_the_columns(cx: &mut TestAppContext) {
     cx.update(init_fonts);
     let cards: String = (0..1000).map(|i| format!("- [{}] Carte {i}\n", if i % 3 == 0 { 'x' } else { ' ' })).collect();
     let big = root.join("Mille.md");
-    fs::write(&big, format!("---\nkanban: true\n---\n# {}\n\n## Tout\n\n{cards}\n## Rien\n", "Titre".repeat(20))).unwrap();
+    fs::write(&big, format!("---\nkanban: true\n---\n# {}\n\n## Tout\n\n{cards}\n## Rien\n", "Titre".repeat(20)))
+        .unwrap();
     let (shell, cx) = cx.add_window_view(|window, cx| {
         let mut shell = Shell::new(Some(root.clone()), vec![big.clone()], window, cx);
         shell.client = true;
@@ -24,7 +25,9 @@ fn the_board_header_stays_above_the_columns(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
     };
-    for (keys, zoom) in [("secondary-- ".repeat(5), 11.), ("secondary-0 ".into(), 16.), ("secondary-= ".repeat(16), 32.)] {
+    for (keys, zoom) in
+        [("secondary-- ".repeat(5), 11.), ("secondary-0 ".into(), 16.), ("secondary-= ".repeat(16), 32.)]
+    {
         cx.simulate_keystrokes(keys.trim_end());
         assert_eq!(shell.read_with(cx, |s, _| s.theme.size), zoom);
         for width in [420., 860., 1600.] {
@@ -38,8 +41,14 @@ fn the_board_header_stays_above_the_columns(cx: &mut TestAppContext) {
                 cx.debug_bounds("board-summary").unwrap(),
                 cx.debug_bounds("column-0").unwrap(),
             );
-            assert!(head.left() >= sheet.left() && head.right() <= sheet.right() + px(0.5), "{what}: header {head:?} leaves the sheet {sheet:?}");
-            assert!(title.right() <= summary.left() + px(0.5), "{what}: title {title:?} runs under the summary {summary:?}");
+            assert!(
+                head.left() >= sheet.left() && head.right() <= sheet.right() + px(0.5),
+                "{what}: header {head:?} leaves the sheet {sheet:?}"
+            );
+            assert!(
+                title.right() <= summary.left() + px(0.5),
+                "{what}: title {title:?} runs under the summary {summary:?}"
+            );
             assert!(summary.right() <= sheet.right() + px(0.5), "{what}: summary {summary:?} leaves the sheet");
             assert!(head.bottom() <= column.top(), "{what}: header {head:?} overlaps the columns {column:?}");
             assert!(column.bottom() <= sheet.bottom(), "{what}: column {column:?} leaves the sheet");

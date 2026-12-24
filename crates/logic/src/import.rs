@@ -37,7 +37,8 @@ pub struct Imported {
 pub fn excalidraw(json: &str) -> Result<Imported, String> {
     let unreadable = || tr("not an Excalidraw file", "ce n'est pas un fichier Excalidraw").to_string();
     let file: Value = serde_json::from_str(json).map_err(|_| unreadable())?;
-    let elements: Vec<&Value> = file["elements"].as_array().ok_or_else(unreadable)?.iter().filter(|e| e["isDeleted"] != true).collect();
+    let elements: Vec<&Value> =
+        file["elements"].as_array().ok_or_else(unreadable)?.iter().filter(|e| e["isDeleted"] != true).collect();
     let n = |e: &Value, key: &str| e[key].as_f64().unwrap_or(0.) as f32;
     let mut diagram = Diagram::default();
     // Excalidraw identifier → that of the created shape or arrow.
@@ -66,7 +67,9 @@ pub fn excalidraw(json: &str) -> Result<Imported, String> {
         if !matches!(e["type"].as_str(), Some("arrow" | "line")) {
             continue;
         }
-        let point = |i: usize| e["points"][i].as_array().map(|p| (p[0].as_f64().unwrap_or(0.) as f32, p[1].as_f64().unwrap_or(0.) as f32));
+        let point = |i: usize| {
+            e["points"][i].as_array().map(|p| (p[0].as_f64().unwrap_or(0.) as f32, p[1].as_f64().unwrap_or(0.) as f32))
+        };
         let last = e["points"].as_array().map_or(0, |p| p.len().saturating_sub(1));
         let end = |binding: &str, i: usize| match e[binding]["elementId"].as_str().and_then(|id| made.get(id)) {
             Some(id) => Some(End::Shape(*id)),
@@ -128,7 +131,12 @@ fn plain(label: &str) -> String {
     if !rest.contains('<') {
         out.push_str(rest);
     }
-    let out = out.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&");
+    let out = out
+        .replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&amp;", "&");
     out.lines().map(str::trim).collect::<Vec<_>>().join("\n").trim().to_string()
 }
 
@@ -141,7 +149,8 @@ fn geometry<'a, 'i>(cell: &roxmltree::Node<'a, 'i>) -> Option<roxmltree::Node<'a
 // base64); we then ask to save it again without compression. Add
 // decompression (`flate2`, `base64`) if such files are common.
 pub fn drawio(xml: &str) -> Result<Imported, String> {
-    let file = roxmltree::Document::parse(xml).map_err(|_| tr("not a draw.io file", "ce n'est pas un fichier draw.io").to_string())?;
+    let file = roxmltree::Document::parse(xml)
+        .map_err(|_| tr("not a draw.io file", "ce n'est pas un fichier draw.io").to_string())?;
     let cells: Vec<roxmltree::Node> = file.descendants().filter(|n| n.has_tag_name("mxCell")).collect();
     if cells.is_empty() {
         return Err(tr(
@@ -159,10 +168,13 @@ pub fn drawio(xml: &str) -> Result<Imported, String> {
     };
     // The label and identifier are sometimes carried by an `<object>` around the cell.
     let around = |cell: &roxmltree::Node, name: &str| {
-        cell.attribute(name).or_else(|| cell.parent().filter(|p| !p.has_tag_name("root")).and_then(|p| p.attribute(name))).map(str::to_string)
+        cell.attribute(name)
+            .or_else(|| cell.parent().filter(|p| !p.has_tag_name("root")).and_then(|p| p.attribute(name)))
+            .map(str::to_string)
     };
     let id_of = |cell: &roxmltree::Node| around(cell, "id").unwrap_or_default();
-    let label = |cell: &roxmltree::Node| plain(&around(cell, "value").or_else(|| around(cell, "label")).unwrap_or_default());
+    let label =
+        |cell: &roxmltree::Node| plain(&around(cell, "value").or_else(|| around(cell, "label")).unwrap_or_default());
     let n = |node: &roxmltree::Node, key: &str| node.attribute(key).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
     let by_id: HashMap<String, &roxmltree::Node> = cells.iter().map(|c| (id_of(c), c)).collect();
     // A container's cells are placed relative to it.
@@ -225,7 +237,10 @@ pub fn drawio(xml: &str) -> Result<Imported, String> {
         let (ox, oy) = origin(cell);
         let end = |attached: &str, loose: &str| match cell.attribute(attached).and_then(|id| made.get(id)) {
             Some(id) => Some(End::Shape(*id)),
-            None => geometry(cell)?.children().find(|p| p.attribute("as") == Some(loose)).map(|p| End::Point(ox + n(&p, "x"), oy + n(&p, "y"))),
+            None => geometry(cell)?
+                .children()
+                .find(|p| p.attribute("as") == Some(loose))
+                .map(|p| End::Point(ox + n(&p, "x"), oy + n(&p, "y"))),
         };
         // Without an indication, a draw.io arrow has a head at its end.
         let head = |key: &str, fill: &str, default: &str| {
@@ -284,10 +299,16 @@ mod tests {
         assert_eq!(d.skipped, 0);
         let d = d.diagram;
         let a = &d.shapes[0];
-        assert_eq!((d.shapes.len(), a.form, a.text.as_str(), a.color, a.fill, a.dashed), (2, Form::Round, "Client", 1, true, true));
+        assert_eq!(
+            (d.shapes.len(), a.form, a.text.as_str(), a.color, a.fill, a.dashed),
+            (2, Form::Round, "Client", 1, true, true)
+        );
         assert_eq!((d.shapes[1].form, d.shapes[1].color), (Form::Ellipse, 0));
         let l = &d.links[0];
-        assert_eq!((l.from, l.to, l.end, l.color, l.text.as_str()), (End::Shape(a.id), End::Point(300., 60.), Head::Triangle, 4, "appelle"));
+        assert_eq!(
+            (l.from, l.to, l.end, l.color, l.text.as_str()),
+            (End::Shape(a.id), End::Point(300., 60.), Head::Triangle, 4, "appelle")
+        );
         assert!(excalidraw("{}").is_err());
     }
 
@@ -306,7 +327,10 @@ mod tests {
         let got = excalidraw(json).unwrap();
         assert_eq!((got.diagram.shapes.len(), got.skipped), (1, 5));
         // Nothing but strokes: an empty diagram and every item counted; an empty file: nothing left out.
-        let strokes = format!(r##"{{"elements":[{}]}}"##, (0..1000).map(|i| format!(r##"{{"id":"s{i}","type":"freedraw"}}"##)).collect::<Vec<_>>().join(","));
+        let strokes = format!(
+            r##"{{"elements":[{}]}}"##,
+            (0..1000).map(|i| format!(r##"{{"id":"s{i}","type":"freedraw"}}"##)).collect::<Vec<_>>().join(",")
+        );
         let got = excalidraw(&strokes).unwrap();
         assert_eq!((got.diagram.shapes.len(), got.skipped), (0, 1000));
         assert_eq!(excalidraw(r#"{"elements":[]}"#).unwrap().skipped, 0);
@@ -341,12 +365,21 @@ mod tests {
         assert_eq!(d.skipped, 0);
         let d = d.diagram;
         assert_eq!(d.shapes.len(), 2);
-        assert_eq!((d.shapes[0].form, d.shapes[0].text.as_str()), (Form::Rect, "Compte\n---\n+ solde: f32\n---\n+ cr&eacute;diter()"));
+        assert_eq!(
+            (d.shapes[0].form, d.shapes[0].text.as_str()),
+            (Form::Rect, "Compte\n---\n+ solde: f32\n---\n+ cr&eacute;diter()")
+        );
         let db = &d.shapes[1];
-        assert_eq!((db.form, db.text.as_str(), db.color, db.fill, db.x), (Form::Cylinder, "Base\nclients", 3, true, 300.));
+        assert_eq!(
+            (db.form, db.text.as_str(), db.color, db.fill, db.x),
+            (Form::Cylinder, "Base\nclients", 3, true, 300.)
+        );
         // An arrow dragged from a line of the class starts from the class.
         let e = &d.links[0];
-        assert_eq!((e.from, e.to, e.end, e.dashed, e.text.as_str()), (End::Shape(d.shapes[0].id), End::Shape(db.id), Head::Triangle, true, "lit"));
+        assert_eq!(
+            (e.from, e.to, e.end, e.dashed, e.text.as_str()),
+            (End::Shape(d.shapes[0].id), End::Shape(db.id), Head::Triangle, true, "lit")
+        );
         assert_eq!((d.links[1].from, d.links[1].end), (End::Point(10., 200.), Head::None));
         assert!(drawio("<mxfile><diagram>dVHBcoMg</diagram></mxfile>").err().unwrap().contains("compress"));
         assert!(drawio("pas du xml").is_err());

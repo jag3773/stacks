@@ -113,16 +113,18 @@ fn resolve(path: Vec<String>, module: &[String]) -> Vec<String> {
         base.pop();
         at += 1;
     }
-    if at == 0 {
-        path
-    } else {
-        base.into_iter().chain(path.into_iter().skip(at)).collect()
-    }
+    if at == 0 { path } else { base.into_iter().chain(path.into_iter().skip(at)).collect() }
 }
 
 /// The module path of a file: `src/logic/markdown/mod.rs` is `logic::markdown`.
 fn module_of(path: &Path) -> Vec<String> {
-    let mut parts: Vec<String> = path.strip_prefix("src").unwrap_or(path).with_extension("").iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    let mut parts: Vec<String> = path
+        .strip_prefix("src")
+        .unwrap_or(path)
+        .with_extension("")
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
     if parts.last().is_some_and(|p| p == "mod") {
         parts.pop();
     }
@@ -238,10 +240,17 @@ fn the_layers_scan_lets_allowed_code_through() {
         "use serde::{Deserialize, Serialize as S};",
         "#[cfg(test)]\nmod tests {\n    use super::*;\n}",
     ] {
-        assert!(violations(fine, &logic, &banned).is_empty(), "false alarm: {fine}: {:?}", violations(fine, &logic, &banned));
+        assert!(
+            violations(fine, &logic, &banned).is_empty(),
+            "false alarm: {fine}: {:?}",
+            violations(fine, &logic, &banned)
+        );
     }
     // A shell file may use anything but the server.
-    assert!(violations("use crate::{ui, views, platform};", &module("src/shell/mod.rs"), &[concat!("crate::", "mcp")]).is_empty());
+    assert!(
+        violations("use crate::{ui, views, platform};", &module("src/shell/mod.rs"), &[concat!("crate::", "mcp")])
+            .is_empty()
+    );
 }
 
 #[test]

@@ -154,7 +154,8 @@ impl Shell {
         // While a tab is dragged over this bar: a line where it would land.
         let aim = self.tab_aim.filter(|(over, _)| *over == group).map(|(_, at)| at);
         let count = tabs.len();
-        let line = move || div().absolute().top_0().bottom_0().w(t.px(2.)).bg(t.accent).debug_selector(|| "tab-aim".into());
+        let line =
+            move || div().absolute().top_0().bottom_0().w(t.px(2.)).bg(t.accent).debug_selector(|| "tab-aim".into());
         let cells = tabs.iter().zip(labels).enumerate().map(|(at, (&tab, label))| {
             let pane = &self.panes[tab];
             let (on, over) = (tab == shown, hovered == Some(tab));
@@ -219,13 +220,22 @@ impl Shell {
                         cx.notify();
                     }
                 }))
-                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, window, cx| this.focus_pane(tab, window, cx)))
-                .on_mouse_down(MouseButton::Middle, cx.listener(move |this, _, window, cx| this.close_tab(tab, window, cx)))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, window, cx| this.focus_pane(tab, window, cx)),
+                )
+                .on_mouse_down(
+                    MouseButton::Middle,
+                    cx.listener(move |this, _, window, cx| this.close_tab(tab, window, cx)),
+                )
                 // Right click: what to close, this tab, the others or the whole pane.
-                .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, window, cx| {
-                    cx.stop_propagation();
-                    this.show_menu(nav::Menu::on_tab(e.position, tab), window, cx);
-                }))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, e: &gpui::MouseDownEvent, window, cx| {
+                        cx.stop_propagation();
+                        this.show_menu(nav::Menu::on_tab(e.position, tab), window, cx);
+                    }),
+                )
         });
         // The window buttons sit over the top right corner: the right pane's bar stops before them,
         // so that no tab scrolls under them.
@@ -268,7 +278,13 @@ impl Shell {
                         .track_scroll(&self.groups[group].scroll)
                         .children(cells)
                         // Past the last tab: a handle to move the window, where the app draws its title bar.
-                        .child(div().debug_selector(move || format!("tabs-free-{group}")).flex_1().h_full().when(client, |d| d.map(crate::ui::widgets::drag_window))),
+                        .child(
+                            div()
+                                .debug_selector(move || format!("tabs-free-{group}"))
+                                .flex_1()
+                                .h_full()
+                                .when(client, |d| d.map(crate::ui::widgets::drag_window)),
+                        ),
                 ),
         )
     }

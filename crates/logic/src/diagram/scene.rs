@@ -59,7 +59,9 @@ impl Diagram {
     pub fn scene(&self, writing: Option<(u32, Slot)>) -> Scene {
         let (traces, flow) = self.traces();
         let mut items = Vec::new();
-        let path = |items: &mut Vec<Item>, path: Vec<Cmd>, ink: u8, dashed: bool, fill: Fill| items.push(Item::Path(Stroke { path, ink, dashed, fill }));
+        let path = |items: &mut Vec<Item>, path: Vec<Cmd>, ink: u8, dashed: bool, fill: Fill| {
+            items.push(Item::Path(Stroke { path, ink, dashed, fill }))
+        };
         for shape in &self.shapes {
             for (i, outline) in shape.outline().into_iter().enumerate() {
                 let fill = if shape.solid().contains(&i) {
@@ -75,24 +77,54 @@ impl Diagram {
             for y in rules {
                 let (x0, x1) = shape.rule_span(y);
                 // Between the operands of a combined fragment: dashed.
-                path(&mut items, vec![Cmd::Move(x0, y), Cmd::Line(x1, y)], shape.color, shape.form == Form::Fragment, Fill::None);
+                path(
+                    &mut items,
+                    vec![Cmd::Move(x0, y), Cmd::Line(x1, y)],
+                    shape.color,
+                    shape.form == Form::Fragment,
+                    Fill::None,
+                );
             }
             let plain = writing.is_some_and(|(id, _)| id == shape.id);
             for (line, spans) in lines.iter().zip(self.runs(shape, plain)) {
                 // A line is found in the text by its place in it (separator strokes are not text lines).
-                let start = (line.text.as_ptr() as usize).checked_sub(shape.text.as_ptr() as usize).filter(|at| at + line.text.len() <= shape.text.len());
-                let written = start.filter(|_| plain).map(|start| Written { start, text: line.text.to_string(), bold: line.bold });
-                items.push(Item::Text(Label { x: line.x, y: line.y, spans, anchor: line.centered.into(), ink: shape.color, written }));
+                let start = (line.text.as_ptr() as usize)
+                    .checked_sub(shape.text.as_ptr() as usize)
+                    .filter(|at| at + line.text.len() <= shape.text.len());
+                let written = start.filter(|_| plain).map(|start| Written {
+                    start,
+                    text: line.text.to_string(),
+                    bold: line.bold,
+                });
+                items.push(Item::Text(Label {
+                    x: line.x,
+                    y: line.y,
+                    spans,
+                    anchor: line.centered.into(),
+                    ink: shape.color,
+                    written,
+                }));
             }
         }
         // What the messages add: the bars of the lifelines that are busy, the cross of one that is destroyed.
         for bar in &flow.marks.bars {
             let (x, y, w, h) = bar.rect();
             let ink = self.shape(bar.life).map_or(0, |s| s.color);
-            path(&mut items, vec![Cmd::Move(x, y), Cmd::Line(x + w, y), Cmd::Line(x + w, y + h), Cmd::Line(x, y + h), Cmd::Close], ink, false, Fill::Tint);
+            path(
+                &mut items,
+                vec![Cmd::Move(x, y), Cmd::Line(x + w, y), Cmd::Line(x + w, y + h), Cmd::Line(x, y + h), Cmd::Close],
+                ink,
+                false,
+                Fill::Tint,
+            );
         }
         for &(x, y) in &flow.marks.crosses {
-            let cross = vec![Cmd::Move(x - 10., y - 10.), Cmd::Line(x + 10., y + 10.), Cmd::Move(x + 10., y - 10.), Cmd::Line(x - 10., y + 10.)];
+            let cross = vec![
+                Cmd::Move(x - 10., y - 10.),
+                Cmd::Line(x + 10., y + 10.),
+                Cmd::Move(x + 10., y - 10.),
+                Cmd::Line(x - 10., y + 10.),
+            ];
             path(&mut items, cross, 0, false, Fill::None);
         }
         for (link, drawn) in self.links.iter().zip(&traces) {
@@ -114,7 +146,9 @@ impl Diagram {
                 start += text.len() + 1;
             }
             // The texts at the ends: a role, a multiplicity.
-            for (tip, slot, along) in [(drawn.tips[0], Slot::Start, link.start_along), (drawn.tips[1], Slot::End, link.end_along)] {
+            for (tip, slot, along) in
+                [(drawn.tips[0], Slot::Start, link.start_along), (drawn.tips[1], Slot::End, link.end_along)]
+            {
                 let lines: Vec<&str> = link.text_of(slot).split('\n').collect();
                 let mut start = 0;
                 for (i, text) in lines.iter().enumerate() {
@@ -151,7 +185,8 @@ mod tests {
         assert!(labels(&quiet).iter().all(|l| l.written.is_none()) && labels(&quiet)[0].spans[0].style.italic);
         // The shape written: as typed (marks kept), its lines at their byte in the text.
         let scene = d.scene(Some((a, Slot::Middle)));
-        let lines: Vec<_> = labels(&scene).iter().filter_map(|l| l.written.as_ref().map(|w| (w.start, w.text.clone()))).collect();
+        let lines: Vec<_> =
+            labels(&scene).iter().filter_map(|l| l.written.as_ref().map(|w| (w.start, w.text.clone()))).collect();
         assert_eq!(lines, [(0, "*one*".to_string()), (6, "two".to_string())]);
         assert!(!labels(&scene)[0].spans[0].style.italic);
         // The start end of an arrow, empty and written: one empty line to put the cursor on.

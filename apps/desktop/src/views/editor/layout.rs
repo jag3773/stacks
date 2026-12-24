@@ -61,7 +61,13 @@ pub(super) struct Plan {
 }
 
 /// Reuses `count` lines of the old layout, placed from `y`, their text shifted by `delta`.
-pub(super) fn reuse(old: &mut std::vec::IntoIter<Row>, count: usize, delta: isize, y: &mut Pixels, rows: &mut Vec<Row>) {
+pub(super) fn reuse(
+    old: &mut std::vec::IntoIter<Row>,
+    count: usize,
+    delta: isize,
+    y: &mut Pixels,
+    rows: &mut Vec<Row>,
+) {
     let mut by = None;
     for mut row in old.by_ref().take(count) {
         let by = *by.get_or_insert(*y - row.y);
@@ -122,13 +128,18 @@ impl Geo {
         let f = self.frame;
         // The last line counts for the last column (or row): its "+" shows there.
         let along = |lines: &[Pixels], v: Pixels| {
-            (0..lines.len() - 1).find(|&i| v >= lines[i] && (v < lines[i + 1] || (i + 2 == lines.len() && v <= lines[i + 1])))
+            (0..lines.len() - 1)
+                .find(|&i| v >= lines[i] && (v < lines[i + 1] || (i + 2 == lines.len() && v <= lines[i + 1])))
         };
-        let (above, aside) = (at.y >= f.top() - GRIP_REACH && at.y <= f.bottom(), at.x >= f.left() - GRIP_REACH && at.x <= f.right());
+        let (above, aside) =
+            (at.y >= f.top() - GRIP_REACH && at.y <= f.bottom(), at.x >= f.left() - GRIP_REACH && at.x <= f.right());
         Near {
             col: along(&self.xs, at.x).filter(|_| above && at.x >= f.left() && at.x <= f.right()),
             row: along(&self.ys, at.y).filter(|_| aside && at.y >= f.top() && at.y <= f.bottom()),
-            corner: at.x >= f.left() - GRIP_REACH && at.x <= f.left() + px(16.) && at.y >= f.top() - GRIP_REACH && at.y <= f.top() + px(16.),
+            corner: at.x >= f.left() - GRIP_REACH
+                && at.x <= f.left() + px(16.)
+                && at.y >= f.top() - GRIP_REACH
+                && at.y <= f.top() + px(16.),
         }
     }
 
@@ -137,7 +148,8 @@ impl Geo {
         let f = self.frame;
         let shown = |x: Pixels| x >= f.left() - px(1.) && x <= f.right() + px(1.);
         // The corner first: it wins over the "+" of the first line, which brushes it.
-        let mut parts = vec![(Part::Corner, Bounds::new(f.origin - point(GRIP + GRIP_GAP, GRIP + GRIP_GAP), size(GRIP, GRIP)))];
+        let mut parts =
+            vec![(Part::Corner, Bounds::new(f.origin - point(GRIP + GRIP_GAP, GRIP + GRIP_GAP), size(GRIP, GRIP)))];
         for (b, &x) in self.xs.iter().enumerate().filter(|(_, x)| shown(**x)) {
             parts.push((Part::JoinCol(b), Bounds::new(point(x - px(6.), f.top() - px(18.)), size(px(12.), px(16.)))));
         }
@@ -150,7 +162,10 @@ impl Geo {
             let long = GRIP_LONG.min(to - from - px(12.));
             if long >= px(10.) {
                 let mid = (from + to) / 2.;
-                parts.push((Part::Col(c), Bounds::new(point(mid - long / 2., f.top() - GRIP - GRIP_GAP), size(long, GRIP))));
+                parts.push((
+                    Part::Col(c),
+                    Bounds::new(point(mid - long / 2., f.top() - GRIP - GRIP_GAP), size(long, GRIP)),
+                ));
             }
         }
         for r in 0..self.tall() {
@@ -158,7 +173,10 @@ impl Geo {
             let long = GRIP_LONG.min(to - from - px(8.));
             if long >= px(10.) {
                 let mid = (from + to) / 2.;
-                parts.push((Part::Row(r), Bounds::new(point(f.left() - GRIP - GRIP_GAP, mid - long / 2.), size(GRIP, long))));
+                parts.push((
+                    Part::Row(r),
+                    Bounds::new(point(f.left() - GRIP - GRIP_GAP, mid - long / 2.), size(GRIP, long)),
+                ));
             }
         }
         parts
@@ -166,7 +184,8 @@ impl Geo {
 
     /// Handle `part` shows: the pointer is on its column or row, or it holds what was grabbed.
     pub(super) fn visible(&self, part: Part, near: Near, pick: Option<&Pick>) -> bool {
-        let (all_rows, all_cols) = pick.map_or((false, false), |p| (p.rows.len() == self.tall(), p.cols.len() == self.cols()));
+        let (all_rows, all_cols) =
+            pick.map_or((false, false), |p| (p.rows.len() == self.tall(), p.cols.len() == self.cols()));
         let held = |hold: bool, n: usize, range: Option<&Range<usize>>| hold && range.is_some_and(|r| r.contains(&n));
         match part {
             Part::Col(c) => near.col == Some(c) || held(all_rows, c, pick.map(|p| &p.cols)),
@@ -238,7 +257,11 @@ impl Row {
                 Some(lead) if i < lead.len => lead.line.position_for_index(i, self.lh).unwrap_or_default(),
                 lead => {
                     let (skip, at) = lead.as_ref().map_or((0, px(0.)), |l| (l.len, l.width));
-                    let p = self.shaped.line.as_ref().and_then(|l| l.position_for_index(self.shown(i.min(self.len)) - skip, self.lh));
+                    let p = self
+                        .shaped
+                        .line
+                        .as_ref()
+                        .and_then(|l| l.position_for_index(self.shown(i.min(self.len)) - skip, self.lh));
                     p.map_or_else(Default::default, |p| point(p.x + at, p.y))
                 }
             },
@@ -320,7 +343,10 @@ impl Row {
     pub(super) fn content_width(&self) -> Pixels {
         match &self.grid {
             Some(grid) => grid.total(),
-            None => self.shaped.line.as_ref().map_or(px(0.), |l| l.width()) + self.shaped.lead.as_ref().map_or(px(0.), |l| l.width),
+            None => {
+                self.shaped.line.as_ref().map_or(px(0.), |l| l.width())
+                    + self.shaped.lead.as_ref().map_or(px(0.), |l| l.width)
+            }
         }
     }
 }
@@ -416,7 +442,13 @@ pub(super) type Figures = FastMap<u64, (u64, Drawing)>;
 /// The figure with key `key`, reused from the previous frame or drawn by `make`; if `lazy`,
 /// only reused. As long as `make` has nothing (drawing in a background task), the previous version
 /// of the same source (`family`), if there is one.
-pub(super) fn cached(old: &mut Figures, kept: &mut Figures, (key, family): (u64, u64), lazy: bool, make: impl FnOnce() -> Option<Drawing>) -> Drawing {
+pub(super) fn cached(
+    old: &mut Figures,
+    kept: &mut Figures,
+    (key, family): (u64, u64),
+    lazy: bool,
+    make: impl FnOnce() -> Option<Drawing>,
+) -> Drawing {
     if let Some(entry) = old.remove(&key).or_else(|| kept.get(&key).cloned()) {
         kept.insert(key, entry.clone());
         return entry.1;
@@ -452,7 +484,13 @@ pub struct RunStyle {
 
 /// The styles of the line `text`, `flags` (one flag word per byte), in one piece
 /// as long as nothing changes; `marked`: the byte is in the text being composed.
-pub fn text_runs(t: &Theme, text: &str, flags: &[u16], marked: impl Fn(usize) -> bool, style: &RunStyle) -> Vec<TextRun> {
+pub fn text_runs(
+    t: &Theme,
+    text: &str,
+    flags: &[u16],
+    marked: impl Fn(usize) -> bool,
+    style: &RunStyle,
+) -> Vec<TextRun> {
     let mut runs: Vec<TextRun> = Vec::new();
     let mut i = 0;
     while i < flags.len() {
@@ -469,7 +507,9 @@ pub fn text_runs(t: &Theme, text: &str, flags: &[u16], marked: impl Fn(usize) ->
             t.string
         } else if f & md::NUMBER != 0 {
             t.number
-        } else if f & md::MARK != 0 && let Some(tint) = style.tint {
+        } else if f & md::MARK != 0
+            && let Some(tint) = style.tint
+        {
             t.callout_label(tint)
         } else if f & (md::LINK | md::TAG | md::MARK | md::KEYWORD) != 0 {
             t.accent
@@ -481,7 +521,11 @@ pub fn text_runs(t: &Theme, text: &str, flags: &[u16], marked: impl Fn(usize) ->
         let (code, slanted) = (style.mono || f & md::CODE != 0, f & md::ITALIC != 0 || style.italic);
         let underline = (m || f & (md::LINK | md::UNDER) != 0).then_some(UnderlineStyle {
             thickness: px(1.),
-            color: Some(if f & md::LINK != 0 { t.accent } else { color }.opacity(if f & md::UNDER != 0 { 1. } else { 0.5 })),
+            color: Some(if f & md::LINK != 0 { t.accent } else { color }.opacity(if f & md::UNDER != 0 {
+                1.
+            } else {
+                0.5
+            })),
             wavy: false,
         });
         // `upright`: the characters the app's fonts lack, in the sans, not italic.
@@ -490,7 +534,13 @@ pub fn text_runs(t: &Theme, text: &str, flags: &[u16], marked: impl Fn(usize) ->
             TextRun {
                 len,
                 font: Font {
-                    weight: if style.heading { FontWeight::SEMIBOLD } else if f & md::BOLD != 0 { FontWeight::BOLD } else { FontWeight::NORMAL },
+                    weight: if style.heading {
+                        FontWeight::SEMIBOLD
+                    } else if f & md::BOLD != 0 {
+                        FontWeight::BOLD
+                    } else {
+                        FontWeight::NORMAL
+                    },
                     style: if slanted { FontStyle::Italic } else { FontStyle::Normal },
                     // Titles follow the chosen font, in semibold (code spans stay mono).
                     ..font(if code { t.mono } else { t.sans })
@@ -501,7 +551,8 @@ pub fn text_runs(t: &Theme, text: &str, flags: &[u16], marked: impl Fn(usize) ->
                 // a bit of underline in the margin if the underline changes style
                 // right at a wrap.
                 underline,
-                strikethrough: (f & md::STRIKE != 0).then_some(StrikethroughStyle { thickness: px(1.), color: Some(color) }),
+                strikethrough: (f & md::STRIKE != 0)
+                    .then_some(StrikethroughStyle { thickness: px(1.), color: Some(color) }),
             }
         };
         if (code || slanted) && text.get(i..j).is_some_and(|s| s.chars().any(needs_system_font)) {
@@ -651,7 +702,8 @@ impl Editor {
                 }
                 let text = &self.content[start..stop];
                 let last = text.rsplit('\n').next().unwrap_or("");
-                if r.end < n && rows[r.end].kind == Kind::Table && md::is_table_line(last) && !inside(r.end - 1, r.end) {
+                if r.end < n && rows[r.end].kind == Kind::Table && md::is_table_line(last) && !inside(r.end - 1, r.end)
+                {
                     whole(r, block_of(r.end));
                 }
                 if r.start > 0 && rows[r.start - 1].kind == Kind::Quote {
@@ -668,7 +720,10 @@ impl Editor {
                 }
                 // The line after a table gives it its margin: it is redone with it, whether it always was
                 // one or becomes one.
-                if r.end < n && (rows[r.end - 1].kind == Kind::Table || md::is_table_line(last)) && rows[r.end].kind != Kind::Table {
+                if r.end < n
+                    && (rows[r.end - 1].kind == Kind::Table || md::is_table_line(last))
+                    && rows[r.end].kind != Kind::Table
+                {
                     r.end += 1;
                 }
                 grown |= *r != before;
@@ -698,12 +753,20 @@ impl Editor {
                 }
             }
             // A table going back under the threshold is laid out like a small one: redo everything.
-            if let Some(b) = block.filter(|_| big.is_some()) && b.rows.len() + lines <= r.len() + grid::BIG {
+            if let Some(b) = block.filter(|_| big.is_some())
+                && b.rows.len() + lines <= r.len() + grid::BIG
+            {
                 return None;
             }
             regions.push(Region { old: r, start, stop, big, check });
         }
-        Some(Plan { regions, fences: laid.fences, dollars: laid.dollars, after: if touched { q } else { usize::MAX }, delta })
+        Some(Plan {
+            regions,
+            fences: laid.fences,
+            dollars: laid.dollars,
+            after: if touched { q } else { usize::MAX },
+            delta,
+        })
     }
 
     /// What describes each laid out line, to compare two layouts.
@@ -711,7 +774,10 @@ impl Editor {
     #[allow(clippy::type_complexity)]
     pub(super) fn signature(&self) -> Vec<(usize, usize, i64, i64, i64, bool, Kind, i64, (bool, bool))> {
         let px = |v: Pixels| (f32::from(v) * 100.).round() as i64;
-        self.rows.iter().map(|r| (r.start, r.len, px(r.y), px(r.height), px(r.pad), r.opens, r.kind, px(r.gap), (r.head, r.foot))).collect()
+        self.rows
+            .iter()
+            .map(|r| (r.start, r.len, px(r.y), px(r.height), px(r.pad), r.opens, r.kind, px(r.gap), (r.head, r.foot)))
+            .collect()
     }
 
     /// Each frame: the heavy layout is only redone if the text, the width, the theme
@@ -742,7 +808,12 @@ impl Editor {
                     let n = self.rows[i..].iter().take_while(|r| r.kind == Kind::Table).count();
                     if n > 0 {
                         let registered = self.big.iter().any(|b| b.rows == (i..i + n));
-                        assert_eq!(registered, n > grid::BIG, "table of {n} lines at line {i}, register {:?}", self.big.iter().map(|b| b.rows.clone()).collect::<Vec<_>>());
+                        assert_eq!(
+                            registered,
+                            n > grid::BIG,
+                            "table of {n} lines at line {i}, register {:?}",
+                            self.big.iter().map(|b| b.rows.clone()).collect::<Vec<_>>()
+                        );
                     }
                     i += n.max(1);
                 }
@@ -759,7 +830,15 @@ impl Editor {
                 let near = |a: i64, b: i64| (a - b).abs() <= 20;
                 for (i, (a, b)) in reused.iter().zip(self.signature()).enumerate() {
                     assert!(
-                        a.0 == b.0 && a.1 == b.1 && near(a.2, b.2) && near(a.3, b.3) && near(a.4, b.4) && a.5 == b.5 && a.6 == b.6 && near(a.7, b.7) && a.8 == b.8,
+                        a.0 == b.0
+                            && a.1 == b.1
+                            && near(a.2, b.2)
+                            && near(a.3, b.3)
+                            && near(a.4, b.4)
+                            && a.5 == b.5
+                            && a.6 == b.6
+                            && near(a.7, b.7)
+                            && a.8 == b.8,
                         "line {i}: {a:?} against {b:?}"
                     );
                 }
@@ -820,9 +899,7 @@ impl Editor {
         fences -= orphan.is_some() as usize;
         // A font without `≠` composes it from a `=` and a misplaced bar: might as well
         // leave `!=`.
-        let has_unequal = text_system
-            .advance(text_system.resolve_font(&font(t.sans)), px(16.), '≠')
-            .is_ok();
+        let has_unequal = text_system.advance(text_system.resolve_font(&font(t.sans)), px(16.), '≠').is_ok();
         let mut lang = String::new();
         // Mermaid diagrams and LaTeX formulas: drawn once, reused afterwards.
         let (rgb, hex) = (crate::ui::theme::rgb8, crate::ui::theme::hex);
@@ -843,10 +920,20 @@ impl Editor {
         // Figures are drawn at the page's largest width, for this screen.
         let job = {
             let (room, density, bg) = (f32::from(t.page.measure(t.size)), window.scale_factor(), rgb(t.bg));
-            move |(key, family): (u64, u64), make: Arc<dyn Fn() -> Option<String> + Send + Sync>| Job { key, family, make, room, density, bg, fonts: (t.sans, t.mono) }
+            move |(key, family): (u64, u64), make: Arc<dyn Fn() -> Option<String> + Send + Sync>| Job {
+                key,
+                family,
+                make,
+                room,
+                density,
+                bg,
+                fonts: (t.sans, t.mono),
+            }
         };
         let vector = |figure: Option<figure::Figure>| {
-            Some(figure.map(|(svg, w, h)| (Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes())), size(px(w), px(h)))))
+            Some(figure.map(|(svg, w, h)| {
+                (Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes())), size(px(w), px(h)))
+            }))
         };
         let mut cells = std::mem::take(&mut self.cells);
         cells.next_frame();
@@ -888,17 +975,28 @@ impl Editor {
         let (old_total, old_big) = (self.rows.len(), std::mem::take(&mut self.big));
         let mut old_rows = std::mem::take(&mut self.rows).into_iter();
         let (after, delta) = plan.as_ref().map_or((usize::MAX, 0), |p| (p.after, p.delta));
-        let regions = plan.map_or_else(|| vec![Region { old: 0..0, start: 0, stop: text_len, big: None, check: false }], |p| p.regions);
+        let regions = plan.map_or_else(
+            || vec![Region { old: 0..0, start: 0, stop: text_len, big: None, check: false }],
+            |p| p.regions,
+        );
         // Very big tables reused as they are: their columns, and the place of their first line.
         let mut carried: Vec<(Rc<grid::Geometry>, usize)> = Vec::new();
         let mut next_old = 0;
         let mut regions = regions.into_iter();
         // Reused lines: first those before the zone, then, at the end, those after it.
-        let keep = |upto: usize, next_old: &mut usize, old_rows: &mut std::vec::IntoIter<Row>, y: &mut Pixels, rows: &mut Vec<Row>, carried: &mut Vec<(Rc<grid::Geometry>, usize)>| {
+        let keep = |upto: usize,
+                    next_old: &mut usize,
+                    old_rows: &mut std::vec::IntoIter<Row>,
+                    y: &mut Pixels,
+                    rows: &mut Vec<Row>,
+                    carried: &mut Vec<(Rc<grid::Geometry>, usize)>| {
             let count = upto - *next_old;
             let shift = if old_rows.as_slice().first().is_some_and(|r| r.start > after) { delta } else { 0 };
             carried.extend(
-                old_big.iter().filter(|b| (*next_old..upto).contains(&b.rows.start)).map(|b| (b.geom.clone(), rows.len() + b.rows.start - *next_old)),
+                old_big
+                    .iter()
+                    .filter(|b| (*next_old..upto).contains(&b.rows.start))
+                    .map(|b| (b.geom.clone(), rows.len() + b.rows.start - *next_old)),
             );
             reuse(old_rows, count, shift, y, rows);
             *next_old = upto;
@@ -906,7 +1004,14 @@ impl Editor {
         while let Some(region) = {
             let next = regions.next();
             if incremental {
-                keep(next.as_ref().map_or(old_total, |r| r.old.start), &mut next_old, &mut old_rows, &mut y, &mut rows, &mut carried);
+                keep(
+                    next.as_ref().map_or(old_total, |r| r.old.start),
+                    &mut next_old,
+                    &mut old_rows,
+                    &mut y,
+                    &mut rows,
+                    &mut carried,
+                );
             }
             next
         } {
@@ -921,404 +1026,467 @@ impl Editor {
                 carried.push((geom.clone(), first_new));
             }
             while offset <= region.stop {
-            let line = &self.content[offset..self.content[offset..].find('\n').map_or(text_len, |i| offset + i)];
-            // Inside a very big table, each line stands alone: same height, no cells.
-            if let Some((geom, rank, _)) = &region.big {
-                let (pad, height) = geom.metrics(rank + rows.len() - first_new, false, grid::line_height(&t));
-                rows.push(Row {
+                let line = &self.content[offset..self.content[offset..].find('\n').map_or(text_len, |i| offset + i)];
+                // Inside a very big table, each line stands alone: same height, no cells.
+                if let Some((geom, rank, _)) = &region.big {
+                    let (pad, height) = geom.metrics(rank + rows.len() - first_new, false, grid::line_height(&t));
+                    rows.push(Row {
+                        start: offset,
+                        len: line.len(),
+                        y,
+                        pad,
+                        lh: grid::line_height(&t),
+                        height,
+                        kind: Kind::Table,
+                        shaped: empty.clone(),
+                        image: None,
+                        enlarge: None,
+                        opens: false,
+                        gap: px(0.),
+                        head: false,
+                        foot: false,
+                        tint: None,
+                        dx: px(0.),
+                        grid: None,
+                        embed: None,
+                        broken: None,
+                    });
+                    y += height;
+                    offset += line.len() + 1;
+                    continue;
+                }
+                let (mut kind, mut marker) = if offset < meta { (Kind::Meta, 0) } else { md::classify(line, in_code) };
+                let mut opens = false;
+                let mut drawing = None;
+                let mut broken = None;
+                let mut enlarge = None;
+                let was_in_code = in_code;
+                if kind == Kind::Fence && orphan != Some(offset) {
+                    opens = !in_code && fences > 1;
+                    in_code = opens;
+                    fences -= 1;
+                    if opens {
+                        lang = line.trim_start()[3..].trim().to_lowercase();
+                        block = md::is_mermaid_fence(line).then(|| (offset, String::new()));
+                    } else if let Some((start, source)) = block.take() {
+                        // A diagram is drawn once the cursor has left the block, in a background task.
+                        let editing = (start..=offset + line.len()).contains(&cursor);
+                        let (k, look) = (key(0, &source), look.clone());
+                        drawing = cached(&mut old, &mut kept, k, editing, || {
+                            drawn(
+                                job(k, Arc::new(move || figure::mermaid(&source, &look).ok())),
+                                &before,
+                                &mut waiting,
+                                window,
+                                cx,
+                            )
+                        });
+                        broken = failed(&kept, k.0).then(|| tr("Unreadable figure", "Figure illisible"));
+                    }
+                }
+                let code = matches!(kind, Kind::Code | Kind::Fence | Kind::Meta);
+                // Formula over several lines, between two `$$` lines.
+                let mut math = false;
+                if kind == Kind::Code {
+                    if let Some((_, source)) = &mut block {
+                        source.push_str(line);
+                        source.push('\n');
+                    }
+                } else if !code && line.trim() == "$$" {
+                    math = true;
+                    dollars -= 1;
+                    match block.take() {
+                        Some((_, source)) => {
+                            let k = key(1, &source);
+                            drawing = cached(&mut old, &mut kept, k, false, || {
+                                vector(figure::latex(&source, true, rgb(t.text), t.size * MATH_SCALE))
+                            });
+                            broken = failed(&kept, k.0).then(|| tr("Unreadable formula", "Formule illisible"));
+                            enlarge = drawing.is_some().then_some(Source::Formula(source, true));
+                        }
+                        // As for ```: a `$$` without a closing one opens nothing.
+                        None if dollars > 0 => block = Some((offset, String::new())),
+                        None => {}
+                    }
+                } else if !code && let Some((_, source)) = &mut block {
+                    math = true;
+                    source.push_str(line);
+                    source.push('\n');
+                }
+                if math {
+                    (kind, marker) = (Kind::Para, 0);
+                }
+                // Callout: the `> [!TYPE]` quote and the ones that follow it.
+                let own_tint = (kind == Kind::Quote).then(|| md::callout(line)).flatten().map(|r| tint_of(&line[r]));
+                tint = own_tint.or(tint).filter(|_| kind == Kind::Quote);
+                let tinted = tint.is_some();
+                let last: Option<&mut Row> = rows.last_mut();
+                let after_table = last.as_ref().is_some_and(|r| r.kind == Kind::Table);
+                let header = kind == Kind::Table && !after_table;
+                // A table is laid out in one block, at its first line: its columns
+                // depend on all its cells.
+                if header {
+                    let mut at = offset;
+                    let block: Vec<(usize, &str)> = self.content[offset..]
+                        .split('\n')
+                        .take_while(|l| md::is_table_line(l))
+                        .map(|l| {
+                            at += l.len() + 1;
+                            (at - l.len() - 1, l)
+                        })
+                        .collect();
+                    // A very big table: lines all of the same height, no styling yet.
+                    if block.len() > grid::BIG {
+                        let look = grid::Look { theme: &t, style };
+                        let geom =
+                            Rc::new(grid::geometry(&mut cells, &text_system, &look, room, &block[..grid::SAMPLE]));
+                        let (first, n, lh) = (rows.len(), block.len(), grid::line_height(&t));
+                        for (k, &(at, text)) in block.iter().enumerate() {
+                            let (pad, height) = geom.metrics(k, k + 1 == n, lh);
+                            rows.push(Row {
+                                start: at,
+                                len: text.len(),
+                                y,
+                                pad,
+                                lh,
+                                height,
+                                kind: Kind::Table,
+                                shaped: empty.clone(),
+                                image: None,
+                                enlarge: None,
+                                opens: false,
+                                gap: px(0.),
+                                head: false,
+                                foot: false,
+                                tint: None,
+                                dx: px(0.),
+                                grid: None,
+                                embed: None,
+                                broken: None,
+                            });
+                            y += height;
+                        }
+                        big.push(BigBlock { rows: first..first + n, geom, mat: Vec::new(), rescan: false });
+                        offset = block[n - 1].0 + block[n - 1].1.len() + 1;
+                        continue;
+                    }
+                    let look = grid::Look { theme: &t, style };
+                    pending = grid::build(&mut cells, &text_system, &look, room, &block, cursor, marked.as_ref())
+                        .iter()
+                        .cloned()
+                        .collect();
+                }
+                let grid_row = if kind == Kind::Table { pending.pop_front().flatten() } else { None };
+                if kind != Kind::Table
+                    && after_table
+                    && let Some(last) = last
+                {
+                    last.gap = TABLE_GAP;
+                    last.height += TABLE_GAP;
+                    y += TABLE_GAP;
+                }
+                // Titles: a scale of about 1.2, about one body line of room above the first two levels
+                // and two thirds of it above the others.
+                let (font_size, pad) = match kind {
+                    Kind::Heading(1) => (px(31.), px(24.)),
+                    Kind::Heading(2) => (px(23.), px(24.)),
+                    Kind::Heading(3) => (px(19.), px(16.)),
+                    Kind::Heading(4) => (px(17.), px(16.)),
+                    Kind::Heading(_) => (px(16.), px(16.)),
+                    Kind::Code | Kind::Fence | Kind::Table | Kind::Meta => (px(14.), px(0.)),
+                    _ => (px(16.), px(0.)),
+                };
+                // The sizes above hold for a 16 px body text.
+                let font_size = font_size * (t.size / 16.);
+                let pad = if offset == 0 { px(0.) } else { pad * (t.size / 16.) };
+
+                // An unchanged line, in the same context, reuses its styling from
+                // the previous frame: typing only reprocesses the touched line.
+                let has_cursor = (offset..=offset + line.len()).contains(&cursor);
+                let composed = marked.clone().filter(|m| m.start <= offset + line.len() && m.end >= offset);
+                let id = {
+                    let near = composed.as_ref().map(|m| (m.start.wrapping_sub(offset), m.end.wrapping_sub(offset)));
+                    let lang = (kind == Kind::Code).then_some(&lang);
+                    let mut hasher = Fast::default();
+                    (
+                        style,
+                        line,
+                        kind,
+                        marker,
+                        math,
+                        lang,
+                        has_cursor,
+                        near,
+                        f32::from(width).to_bits(),
+                        f32::from(room).to_bits(),
+                        header,
+                        tinted,
+                    )
+                        .hash(&mut hasher);
+                    hasher.finish()
+                };
+                // A title's lines are closer than the body's, so that it belongs to what follows.
+                let lh = (font_size * if matches!(kind, Kind::Heading(_)) { 1.35 } else { 1.65 }).round();
+                let made = if grid_row.is_some() {
+                    empty.clone()
+                } else {
+                    cached_shape(&mut shaped, id, frame, || {
+                        let mut formula = None;
+                        let mut flags = vec![0u16; line.len()];
+                        let list = matches!(kind, Kind::Bullet | Kind::Ordered | Kind::Task(_));
+                        flags[..marker].fill(if list { md::MARK } else { md::DIM });
+                        if kind == Kind::Meta {
+                            flags.fill(md::DIM | md::QUIET);
+                        } else if math {
+                            flags.fill(if line.trim() == "$$" { md::DIM } else { md::CODE });
+                        } else if kind == Kind::Code {
+                            // With no language given, in plain text or in Mermaid, the block stays as it is.
+                            if !matches!(lang.as_str(), "" | "text" | "txt" | "plain" | "mermaid") {
+                                md::code(line, &lang, &mut flags);
+                            }
+                        } else if !code && kind != Kind::Rule {
+                            md::inline(line, marker, &mut flags);
+                            // Formula on the line: its source stays readable, like code.
+                            if let Some((range, source, display)) = md::math(line)
+                                && range.start >= marker
+                                && flags[range.start] & md::CODE == 0
+                            {
+                                flags[range].fill(md::CODE);
+                                formula = Some((source.to_string(), display));
+                            }
+                        }
+                        if kind == Kind::Task(true) {
+                            flags[marker..].iter_mut().for_each(|f| *f |= md::STRIKE | md::DIM);
+                            // Checked, its checkbox is bold, like a checkbox in the text or a table.
+                            if let Some(at) = line[..marker].find('[') {
+                                flags[at..(at + 3).min(marker)].iter_mut().for_each(|f| *f |= md::BOLD);
+                            }
+                        }
+                        if let Some(label) = md::callout(line).filter(|_| own_tint.is_some()) {
+                            // The type is tinted, its `[!` and `]` are markers like any other.
+                            let (open, close) = (label.start + 2, label.end - 1);
+                            flags[label.clone()].fill(md::DIM);
+                            flags[open..close].fill(md::MARK);
+                        }
+                        // Table: header in bold, `|` and dashes dimmed.
+                        // A line never wraps, which would break the grid: a
+                        // table wider than the page scrolls horizontally.
+                        if kind == Kind::Table {
+                            if header {
+                                flags.iter_mut().for_each(|f| *f |= md::BOLD);
+                            }
+                            md::bars(line).into_iter().for_each(|bar| flags[bar] = md::DIM);
+                            if line.chars().all(|c| matches!(c, '|' | '-' | ':' | ' ')) {
+                                flags.fill(md::DIM);
+                            }
+                        }
+                        let picture = (!code).then(|| md::image(line)).flatten().map(|(range, path)| {
+                            flags[range].iter_mut().for_each(|f| *f |= md::DIM);
+                            path
+                        });
+                        // Outside the cursor's line, `->`, `!=`… display as signs;
+                        // the text itself does not change.
+                        let mut signs = if code || has_cursor || matches!(kind, Kind::Rule | Kind::Table) {
+                            Vec::new()
+                        } else {
+                            md::symbols(line, marker, &flags)
+                        };
+                        signs.retain(|(_, _, sign)| has_unequal || *sign != "≠");
+                        let mut shown = Cow::Borrowed(line);
+                        let mut subs = Vec::new();
+                        if !signs.is_empty() {
+                            let (mut text, mut styles, mut done) = (String::new(), Vec::new(), 0);
+                            for (at, len, sign) in signs {
+                                text.push_str(&line[done..at]);
+                                styles.extend_from_slice(&flags[done..at]);
+                                text.push_str(sign);
+                                styles.resize(text.len(), flags[at]);
+                                subs.push((at, len, sign.len()));
+                                done = at + len;
+                            }
+                            text.push_str(&line[done..]);
+                            styles.extend_from_slice(&flags[done..]);
+                            shown = Cow::Owned(text);
+                            flags = styles;
+                        }
+                        let is_marked = |i: usize| composed.as_ref().is_some_and(|m| m.contains(&(offset + i)));
+
+                        let style = RunStyle {
+                            heading: matches!(kind, Kind::Heading(_)),
+                            soft: kind == Kind::Heading(6),
+                            italic: kind == Kind::Quote && !tinted,
+                            mono: code || kind == Kind::Table,
+                            tint: own_tint,
+                        };
+                        // A title's `#` marker is at the body size, `dim`, on the title's baseline.
+                        let cut = if matches!(kind, Kind::Heading(_)) { marker } else { 0 };
+                        let runs = text_runs(&t, &shown[cut..], &flags[cut..], |i| is_marked(i + cut), &style);
+                        let shape = |text: &str, size: Pixels, runs: &[TextRun], wrap: Option<Pixels>| {
+                            window
+                                .text_system()
+                                .shape_text(text.to_string().into(), size, runs, wrap, None)
+                                .ok()
+                                .and_then(|lines| lines.into_iter().next())
+                        };
+                        let marker_style =
+                            RunStyle { heading: false, soft: false, italic: false, mono: false, tint: None };
+                        let mut lead = (cut > 0)
+                            .then(|| {
+                                shape(
+                                    &shown[..cut],
+                                    px(t.size),
+                                    &text_runs(&t, &shown[..cut], &flags[..cut], is_marked, &marker_style),
+                                    None,
+                                )
+                            })
+                            .flatten()
+                            .map(|line| Lead {
+                                width: line.position_for_index(cut, lh).map_or(px(0.), |p| p.x),
+                                line,
+                                len: cut,
+                                dy: px(0.),
+                            });
+                        let wrap = (kind != Kind::Table).then(|| width - lead.as_ref().map_or(px(0.), |l| l.width));
+                        let line = shape(&shown[cut..], font_size, &runs, wrap);
+                        if let Some(lead) = &mut lead {
+                            // An empty title has no metrics of its own: those of a letter will do.
+                            let probe = if shown[cut..].is_empty() {
+                                shape("x", font_size, &text_runs(&t, "x", &[0], |_| false, &style), None)
+                            } else {
+                                None
+                            };
+                            if let Some(title) = probe.as_ref().or(line.as_ref()) {
+                                let baseline = |l: &WrappedLine| (lh - (l.ascent() + l.descent())) / 2. + l.ascent();
+                                lead.dy = baseline(title) - baseline(&lead.line);
+                            }
+                        }
+                        Rc::new(Shaped { line, lead, subs, formula, picture })
+                    })
+                };
+                if let Some((source, display)) = &made.formula {
+                    drawing = cached(&mut old, &mut kept, key(1 + *display as u8, source), false, || {
+                        vector(figure::latex(source, *display, rgb(t.text), t.size * MATH_SCALE))
+                    });
+                }
+                // ponytail: one picture per line, looked up in the note's folder, at the
+                // vault root, then by its name in the whole vault; inline
+                // pictures (http) are not loaded.
+                let file = made.picture.as_ref().and_then(|path| find_picture(&self.dirs, &self.vault.images, path));
+                let has_file = file.is_some();
+                let svg = file.as_ref().is_some_and(|f| f.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")));
+                // The picture wins over a formula on the same line: it is what is drawn.
+                enlarge = file
+                    .as_ref()
+                    .map(|f| if svg { Source::File(f.clone(), None) } else { Source::Raster(f.clone()) })
+                    .or(enlarge)
+                    .or_else(|| made.formula.clone().map(|(source, display)| Source::Formula(source, display)));
+                // An SVG is redrawn in the theme's colors, and every time its file
+                // changes: its date is part of its key. A Stacks diagram takes the ink of the
+                // text; an SVG from elsewhere is made readable (HTML text, `light-dark()`).
+                if svg
+                    && let Some(file) = &file
+                    && let Ok(stamp) = fs::metadata(file).and_then(|m| m.modified())
+                {
+                    let (k, family) =
+                        (key(3, &format!("{}{stamp:?}", file.display())).0, key(3, &file.display().to_string()).1);
+                    let (path, ink, dark) = (file.clone(), crate::views::canvas::neutral(t), look.dark);
+                    let own = cached(&mut old, &mut kept, (k, family), false, || {
+                        let make = move || {
+                            let text = fs::read_to_string(&path).ok()?;
+                            Some(Diagram::from_svg(&text).map_or_else(|| svg::readable(&text, dark), |d| d.to_svg(ink)))
+                        };
+                        drawn(job((k, family), Arc::new(make)), &before, &mut waiting, window, cx)
+                    });
+                    broken = broken.or(failed(&kept, k).then(|| tr("Unreadable figure", "Figure illisible")));
+                    drawing = own.or(drawing);
+                }
+                let image = file.filter(|_| drawing.is_none() && !svg).and_then(|file| {
+                    let loaded = window.use_asset::<ImgResourceLoader>(&Resource::Path(file.into()), cx);
+                    loading |= loaded.is_none();
+                    let image = match loaded? {
+                        Ok(image) => image,
+                        Err(_) => {
+                            broken = Some(tr("Unreadable image", "Image illisible"));
+                            return None;
+                        }
+                    };
+                    let natural = |d: gpui::DevicePixels| d.0 as f32;
+                    let (w, h) = (natural(image.size(0).width), natural(image.size(0).height));
+                    let scale = (f32::from(width) / w.max(1.)).min(1.);
+                    Some((image, size(px(w * scale), px(h * scale))))
+                });
+                let image = image.or_else(|| {
+                    let (image, s) = drawing?;
+                    let rendered = image.use_render_image(window, cx);
+                    loading |= rendered.is_none();
+                    let image = rendered?;
+                    let scale = (width / s.width).min(1.);
+                    Some((image, size(s.width * scale, s.height * scale)))
+                });
+                let enlarge = enlarge.filter(|_| image.is_some());
+                // `![[Note#Heading]]` alone on a line, that is no picture and no other file: the section it points at,
+                // framed under it.
+                let embed = (!code && !has_file && made.picture.is_some())
+                    .then(|| logic::embed::parse(line))
+                    .flatten()
+                    .filter(|target| !vault::is_file_shown(Path::new(&target.note)))
+                    .map(|target| Rc::new(embeds.row(&target, width, self, frame as u64, window, cx)));
+
+                let text_height = made.line.as_ref().map_or(lh, |l| l.size(lh).height);
+                // A code block and a callout have room inside their fill, above the first line and under the last.
+                let (head, foot) = match kind {
+                    Kind::Fence => (!was_in_code, was_in_code || !opens),
+                    Kind::Quote => {
+                        let next = self
+                            .content
+                            .get(offset + line.len() + 1..)
+                            .and_then(|rest| rest.split('\n').next())
+                            .unwrap_or("");
+                        (
+                            own_tint.is_some() || !rows.last().is_some_and(|r| r.kind == Kind::Quote),
+                            md::classify(next, false).0 != Kind::Quote || md::callout(next).is_some(),
+                        )
+                    }
+                    _ => (false, false),
+                };
+                let room = if matches!(kind, Kind::Code | Kind::Fence) || tinted {
+                    BLOCK_ROOM * (t.size / 16.)
+                } else {
+                    px(0.)
+                };
+                let (above, below) = (if head { room } else { px(0.) }, if foot { room } else { px(0.) });
+                let (pad, lh, height) = match &grid_row {
+                    Some(grid) => {
+                        let lh = grid::line_height(&t);
+                        (grid.pad(), lh, grid.height(lh))
+                    }
+                    None => (pad + above, lh, pad + above + text_height),
+                };
+                let row = Row {
                     start: offset,
                     len: line.len(),
                     y,
                     pad,
-                    lh: grid::line_height(&t),
+                    lh,
                     height,
-                    kind: Kind::Table,
-                    shaped: empty.clone(),
-                    image: None,
-                    enlarge: None,
-                    opens: false,
-                    gap: px(0.),
-                    head: false,
-                    foot: false,
-                    tint: None,
+                    kind,
+                    shaped: made,
+                    image,
+                    enlarge,
+                    opens,
+                    gap: below,
+                    head,
+                    foot,
+                    tint,
                     dx: px(0.),
-                    grid: None,
+                    grid: grid_row,
                     embed: None,
-                    broken: None,
-                });
+                    broken,
+                };
+                let height = row.height + row.image_height() + embed.as_ref().map_or(px(0.), |e| e.height()) + row.gap;
+                rows.push(Row { height, embed, ..row });
                 y += height;
                 offset += line.len() + 1;
-                continue;
-            }
-            let (mut kind, mut marker) = if offset < meta { (Kind::Meta, 0) } else { md::classify(line, in_code) };
-            let mut opens = false;
-            let mut drawing = None;
-            let mut broken = None;
-            let mut enlarge = None;
-            let was_in_code = in_code;
-            if kind == Kind::Fence && orphan != Some(offset) {
-                opens = !in_code && fences > 1;
-                in_code = opens;
-                fences -= 1;
-                if opens {
-                    lang = line.trim_start()[3..].trim().to_lowercase();
-                    block = md::is_mermaid_fence(line).then(|| (offset, String::new()));
-                } else if let Some((start, source)) = block.take() {
-                    // A diagram is drawn once the cursor has left the block, in a background task.
-                    let editing = (start..=offset + line.len()).contains(&cursor);
-                    let (k, look) = (key(0, &source), look.clone());
-                    drawing = cached(&mut old, &mut kept, k, editing, || {
-                        drawn(job(k, Arc::new(move || figure::mermaid(&source, &look).ok())), &before, &mut waiting, window, cx)
-                    });
-                    broken = failed(&kept, k.0).then(|| tr("Unreadable figure", "Figure illisible"));
-                }
-            }
-            let code = matches!(kind, Kind::Code | Kind::Fence | Kind::Meta);
-            // Formula over several lines, between two `$$` lines.
-            let mut math = false;
-            if kind == Kind::Code {
-                if let Some((_, source)) = &mut block {
-                    source.push_str(line);
-                    source.push('\n');
-                }
-            } else if !code && line.trim() == "$$" {
-                math = true;
-                dollars -= 1;
-                match block.take() {
-                    Some((_, source)) => {
-                        let k = key(1, &source);
-                        drawing = cached(&mut old, &mut kept, k, false, || {
-                            vector(figure::latex(&source, true, rgb(t.text), t.size * MATH_SCALE))
-                        });
-                        broken = failed(&kept, k.0).then(|| tr("Unreadable formula", "Formule illisible"));
-                        enlarge = drawing.is_some().then_some(Source::Formula(source, true));
-                    }
-                    // As for ```: a `$$` without a closing one opens nothing.
-                    None if dollars > 0 => block = Some((offset, String::new())),
-                    None => {}
-                }
-            } else if !code && let Some((_, source)) = &mut block {
-                math = true;
-                source.push_str(line);
-                source.push('\n');
-            }
-            if math {
-                (kind, marker) = (Kind::Para, 0);
-            }
-            // Callout: the `> [!TYPE]` quote and the ones that follow it.
-            let own_tint = (kind == Kind::Quote).then(|| md::callout(line)).flatten().map(|r| tint_of(&line[r]));
-            tint = own_tint.or(tint).filter(|_| kind == Kind::Quote);
-            let tinted = tint.is_some();
-            let last: Option<&mut Row> = rows.last_mut();
-            let after_table = last.as_ref().is_some_and(|r| r.kind == Kind::Table);
-            let header = kind == Kind::Table && !after_table;
-            // A table is laid out in one block, at its first line: its columns
-            // depend on all its cells.
-            if header {
-                let mut at = offset;
-                let block: Vec<(usize, &str)> = self.content[offset..]
-                    .split('\n')
-                    .take_while(|l| md::is_table_line(l))
-                    .map(|l| {
-                        at += l.len() + 1;
-                        (at - l.len() - 1, l)
-                    })
-                    .collect();
-                // A very big table: lines all of the same height, no styling yet.
-                if block.len() > grid::BIG {
-                    let look = grid::Look { theme: &t, style };
-                    let geom = Rc::new(grid::geometry(&mut cells, &text_system, &look, room, &block[..grid::SAMPLE]));
-                    let (first, n, lh) = (rows.len(), block.len(), grid::line_height(&t));
-                    for (k, &(at, text)) in block.iter().enumerate() {
-                        let (pad, height) = geom.metrics(k, k + 1 == n, lh);
-                        rows.push(Row {
-                            start: at,
-                            len: text.len(),
-                            y,
-                            pad,
-                            lh,
-                            height,
-                            kind: Kind::Table,
-                            shaped: empty.clone(),
-                            image: None,
-                            enlarge: None,
-                            opens: false,
-                            gap: px(0.),
-                            head: false,
-                            foot: false,
-                            tint: None,
-                            dx: px(0.),
-                            grid: None,
-                            embed: None,
-                            broken: None,
-                        });
-                        y += height;
-                    }
-                    big.push(BigBlock { rows: first..first + n, geom, mat: Vec::new(), rescan: false });
-                    offset = block[n - 1].0 + block[n - 1].1.len() + 1;
-                    continue;
-                }
-                let look = grid::Look { theme: &t, style };
-                pending = grid::build(&mut cells, &text_system, &look, room, &block, cursor, marked.as_ref()).iter().cloned().collect();
-            }
-            let grid_row = if kind == Kind::Table { pending.pop_front().flatten() } else { None };
-            if kind != Kind::Table && after_table && let Some(last) = last {
-                last.gap = TABLE_GAP;
-                last.height += TABLE_GAP;
-                y += TABLE_GAP;
-            }
-            // Titles: a scale of about 1.2, about one body line of room above the first two levels
-            // and two thirds of it above the others.
-            let (font_size, pad) = match kind {
-                Kind::Heading(1) => (px(31.), px(24.)),
-                Kind::Heading(2) => (px(23.), px(24.)),
-                Kind::Heading(3) => (px(19.), px(16.)),
-                Kind::Heading(4) => (px(17.), px(16.)),
-                Kind::Heading(_) => (px(16.), px(16.)),
-                Kind::Code | Kind::Fence | Kind::Table | Kind::Meta => (px(14.), px(0.)),
-                _ => (px(16.), px(0.)),
-            };
-            // The sizes above hold for a 16 px body text.
-            let font_size = font_size * (t.size / 16.);
-            let pad = if offset == 0 { px(0.) } else { pad * (t.size / 16.) };
-
-            // An unchanged line, in the same context, reuses its styling from
-            // the previous frame: typing only reprocesses the touched line.
-            let has_cursor = (offset..=offset + line.len()).contains(&cursor);
-            let composed = marked.clone().filter(|m| m.start <= offset + line.len() && m.end >= offset);
-            let id = {
-                let near = composed.as_ref().map(|m| (m.start.wrapping_sub(offset), m.end.wrapping_sub(offset)));
-                let lang = (kind == Kind::Code).then_some(&lang);
-                let mut hasher = Fast::default();
-                (style, line, kind, marker, math, lang, has_cursor, near, f32::from(width).to_bits(), f32::from(room).to_bits(), header, tinted)
-                    .hash(&mut hasher);
-                hasher.finish()
-            };
-            // A title's lines are closer than the body's, so that it belongs to what follows.
-            let lh = (font_size * if matches!(kind, Kind::Heading(_)) { 1.35 } else { 1.65 }).round();
-            let made = if grid_row.is_some() { empty.clone() } else { cached_shape(&mut shaped, id, frame, || {
-                let mut formula = None;
-                let mut flags = vec![0u16; line.len()];
-                let list = matches!(kind, Kind::Bullet | Kind::Ordered | Kind::Task(_));
-                flags[..marker].fill(if list { md::MARK } else { md::DIM });
-                if kind == Kind::Meta {
-                    flags.fill(md::DIM | md::QUIET);
-                } else if math {
-                    flags.fill(if line.trim() == "$$" { md::DIM } else { md::CODE });
-                } else if kind == Kind::Code {
-                    // With no language given, in plain text or in Mermaid, the block stays as it is.
-                    if !matches!(lang.as_str(), "" | "text" | "txt" | "plain" | "mermaid") {
-                        md::code(line, &lang, &mut flags);
-                    }
-                } else if !code && kind != Kind::Rule {
-                    md::inline(line, marker, &mut flags);
-                    // Formula on the line: its source stays readable, like code.
-                    if let Some((range, source, display)) = md::math(line)
-                        && range.start >= marker
-                        && flags[range.start] & md::CODE == 0
-                    {
-                        flags[range].fill(md::CODE);
-                        formula = Some((source.to_string(), display));
-                    }
-                }
-                if kind == Kind::Task(true) {
-                    flags[marker..].iter_mut().for_each(|f| *f |= md::STRIKE | md::DIM);
-                    // Checked, its checkbox is bold, like a checkbox in the text or a table.
-                    if let Some(at) = line[..marker].find('[') {
-                        flags[at..(at + 3).min(marker)].iter_mut().for_each(|f| *f |= md::BOLD);
-                    }
-                }
-                if let Some(label) = md::callout(line).filter(|_| own_tint.is_some()) {
-                    // The type is tinted, its `[!` and `]` are markers like any other.
-                    let (open, close) = (label.start + 2, label.end - 1);
-                    flags[label.clone()].fill(md::DIM);
-                    flags[open..close].fill(md::MARK);
-                }
-                // Table: header in bold, `|` and dashes dimmed.
-                // A line never wraps, which would break the grid: a
-                // table wider than the page scrolls horizontally.
-                if kind == Kind::Table {
-                    if header {
-                        flags.iter_mut().for_each(|f| *f |= md::BOLD);
-                    }
-                    md::bars(line).into_iter().for_each(|bar| flags[bar] = md::DIM);
-                    if line.chars().all(|c| matches!(c, '|' | '-' | ':' | ' ')) {
-                        flags.fill(md::DIM);
-                    }
-                }
-                let picture = (!code).then(|| md::image(line)).flatten().map(|(range, path)| {
-                    flags[range].iter_mut().for_each(|f| *f |= md::DIM);
-                    path
-                });
-                // Outside the cursor's line, `->`, `!=`… display as signs;
-                // the text itself does not change.
-                let mut signs = if code || has_cursor || matches!(kind, Kind::Rule | Kind::Table) {
-                    Vec::new()
-                } else {
-                    md::symbols(line, marker, &flags)
-                };
-                signs.retain(|(_, _, sign)| has_unequal || *sign != "≠");
-                let mut shown = Cow::Borrowed(line);
-                let mut subs = Vec::new();
-                if !signs.is_empty() {
-                    let (mut text, mut styles, mut done) = (String::new(), Vec::new(), 0);
-                    for (at, len, sign) in signs {
-                        text.push_str(&line[done..at]);
-                        styles.extend_from_slice(&flags[done..at]);
-                        text.push_str(sign);
-                        styles.resize(text.len(), flags[at]);
-                        subs.push((at, len, sign.len()));
-                        done = at + len;
-                    }
-                    text.push_str(&line[done..]);
-                    styles.extend_from_slice(&flags[done..]);
-                    shown = Cow::Owned(text);
-                    flags = styles;
-                }
-                let is_marked = |i: usize| composed.as_ref().is_some_and(|m| m.contains(&(offset + i)));
-
-                let style = RunStyle {
-                    heading: matches!(kind, Kind::Heading(_)),
-                    soft: kind == Kind::Heading(6),
-                    italic: kind == Kind::Quote && !tinted,
-                    mono: code || kind == Kind::Table,
-                    tint: own_tint,
-                };
-                // A title's `#` marker is at the body size, `dim`, on the title's baseline.
-                let cut = if matches!(kind, Kind::Heading(_)) { marker } else { 0 };
-                let runs = text_runs(&t, &shown[cut..], &flags[cut..], |i| is_marked(i + cut), &style);
-                let shape = |text: &str, size: Pixels, runs: &[TextRun], wrap: Option<Pixels>| {
-                    window.text_system().shape_text(text.to_string().into(), size, runs, wrap, None).ok().and_then(|lines| lines.into_iter().next())
-                };
-                let marker_style = RunStyle { heading: false, soft: false, italic: false, mono: false, tint: None };
-                let mut lead = (cut > 0)
-                    .then(|| shape(&shown[..cut], px(t.size), &text_runs(&t, &shown[..cut], &flags[..cut], is_marked, &marker_style), None))
-                    .flatten()
-                    .map(|line| Lead { width: line.position_for_index(cut, lh).map_or(px(0.), |p| p.x), line, len: cut, dy: px(0.) });
-                let wrap = (kind != Kind::Table).then(|| width - lead.as_ref().map_or(px(0.), |l| l.width));
-                let line = shape(&shown[cut..], font_size, &runs, wrap);
-                if let Some(lead) = &mut lead {
-                    // An empty title has no metrics of its own: those of a letter will do.
-                    let probe = if shown[cut..].is_empty() { shape("x", font_size, &text_runs(&t, "x", &[0], |_| false, &style), None) } else { None };
-                    if let Some(title) = probe.as_ref().or(line.as_ref()) {
-                        let baseline = |l: &WrappedLine| (lh - (l.ascent() + l.descent())) / 2. + l.ascent();
-                        lead.dy = baseline(title) - baseline(&lead.line);
-                    }
-                }
-                Rc::new(Shaped { line, lead, subs, formula, picture })
-            }) };
-            if let Some((source, display)) = &made.formula {
-                drawing = cached(&mut old, &mut kept, key(1 + *display as u8, source), false, || {
-                    vector(figure::latex(source, *display, rgb(t.text), t.size * MATH_SCALE))
-                });
-            }
-            // ponytail: one picture per line, looked up in the note's folder, at the
-            // vault root, then by its name in the whole vault; inline
-            // pictures (http) are not loaded.
-            let file = made.picture.as_ref().and_then(|path| find_picture(&self.dirs, &self.vault.images, path));
-            let has_file = file.is_some();
-            let svg = file.as_ref().is_some_and(|f| f.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")));
-            // The picture wins over a formula on the same line: it is what is drawn.
-            enlarge = file
-                .as_ref()
-                .map(|f| if svg { Source::File(f.clone(), None) } else { Source::Raster(f.clone()) })
-                .or(enlarge)
-                .or_else(|| made.formula.clone().map(|(source, display)| Source::Formula(source, display)));
-            // An SVG is redrawn in the theme's colors, and every time its file
-            // changes: its date is part of its key. A Stacks diagram takes the ink of the
-            // text; an SVG from elsewhere is made readable (HTML text, `light-dark()`).
-            if svg
-                && let Some(file) = &file
-                && let Ok(stamp) = fs::metadata(file).and_then(|m| m.modified())
-            {
-                let (k, family) = (key(3, &format!("{}{stamp:?}", file.display())).0, key(3, &file.display().to_string()).1);
-                let (path, ink, dark) = (file.clone(), crate::views::canvas::neutral(t), look.dark);
-                let own = cached(&mut old, &mut kept, (k, family), false, || {
-                    let make = move || {
-                        let text = fs::read_to_string(&path).ok()?;
-                        Some(Diagram::from_svg(&text).map_or_else(|| svg::readable(&text, dark), |d| d.to_svg(ink)))
-                    };
-                    drawn(job((k, family), Arc::new(make)), &before, &mut waiting, window, cx)
-                });
-                broken = broken.or(failed(&kept, k).then(|| tr("Unreadable figure", "Figure illisible")));
-                drawing = own.or(drawing);
-            }
-            let image = file.filter(|_| drawing.is_none() && !svg).and_then(|file| {
-                let loaded = window.use_asset::<ImgResourceLoader>(&Resource::Path(file.into()), cx);
-                loading |= loaded.is_none();
-                let image = match loaded? {
-                    Ok(image) => image,
-                    Err(_) => {
-                        broken = Some(tr("Unreadable image", "Image illisible"));
-                        return None;
-                    }
-                };
-                let natural = |d: gpui::DevicePixels| d.0 as f32;
-                let (w, h) = (natural(image.size(0).width), natural(image.size(0).height));
-                let scale = (f32::from(width) / w.max(1.)).min(1.);
-                Some((image, size(px(w * scale), px(h * scale))))
-            });
-            let image = image.or_else(|| {
-                let (image, s) = drawing?;
-                let rendered = image.use_render_image(window, cx);
-                loading |= rendered.is_none();
-                let image = rendered?;
-                let scale = (width / s.width).min(1.);
-                Some((image, size(s.width * scale, s.height * scale)))
-            });
-            let enlarge = enlarge.filter(|_| image.is_some());
-            // `![[Note#Heading]]` alone on a line, that is no picture and no other file: the section it points at,
-            // framed under it.
-            let embed = (!code && !has_file && made.picture.is_some())
-                .then(|| logic::embed::parse(line))
-                .flatten()
-                .filter(|target| !vault::is_file_shown(Path::new(&target.note)))
-                .map(|target| Rc::new(embeds.row(&target, width, self, frame as u64, window, cx)));
-
-            let text_height = made.line.as_ref().map_or(lh, |l| l.size(lh).height);
-            // A code block and a callout have room inside their fill, above the first line and under the last.
-            let (head, foot) = match kind {
-                Kind::Fence => (!was_in_code, was_in_code || !opens),
-                Kind::Quote => {
-                    let next = self.content.get(offset + line.len() + 1..).and_then(|rest| rest.split('\n').next()).unwrap_or("");
-                    (own_tint.is_some() || !rows.last().is_some_and(|r| r.kind == Kind::Quote), md::classify(next, false).0 != Kind::Quote || md::callout(next).is_some())
-                }
-                _ => (false, false),
-            };
-            let room = if matches!(kind, Kind::Code | Kind::Fence) || tinted { BLOCK_ROOM * (t.size / 16.) } else { px(0.) };
-            let (above, below) = (if head { room } else { px(0.) }, if foot { room } else { px(0.) });
-            let (pad, lh, height) = match &grid_row {
-                Some(grid) => {
-                    let lh = grid::line_height(&t);
-                    (grid.pad(), lh, grid.height(lh))
-                }
-                None => (pad + above, lh, pad + above + text_height),
-            };
-            let row = Row {
-                start: offset,
-                len: line.len(),
-                y,
-                pad,
-                lh,
-                height,
-                kind,
-                shaped: made,
-                image,
-                enlarge,
-                opens,
-                gap: below,
-                head,
-                foot,
-                tint,
-                dx: px(0.),
-                grid: grid_row,
-                embed: None,
-                broken,
-            };
-            let height = row.height + row.image_height() + embed.as_ref().map_or(px(0.), |e| e.height()) + row.gap;
-            rows.push(Row { height, embed, ..row });
-            y += height;
-            offset += line.len() + 1;
             }
         }
         if let Some(last) = rows.last_mut().filter(|r| r.kind == Kind::Table && r.gap == px(0.)) {
@@ -1442,7 +1610,16 @@ impl Editor {
                 let row = &mut self.rows[range.start + k];
                 if row.grid.is_none() {
                     let text = &self.content[row.start..row.start + row.len];
-                    let built = grid::big_row(&mut cells, &text_system, &look, &geom, k, k + 1 == n, (row.start, text), self.marked.as_ref());
+                    let built = grid::big_row(
+                        &mut cells,
+                        &text_system,
+                        &look,
+                        &geom,
+                        k,
+                        k + 1 == n,
+                        (row.start, text),
+                        self.marked.as_ref(),
+                    );
                     row.grid = Some(Rc::new(built));
                 }
             }
@@ -1462,7 +1639,11 @@ impl Editor {
         // can still pass under them; that is worth no gap at the top of every note.
         let narrow = self.width + SIDE * 2. >= bounds.size.width;
         let text_right = bounds.left() + (bounds.size.width + self.width) / 2.;
-        self.top = if narrow && self.chrome.pill.is_some_and(|left| text_right > left) { PILL_CLEAR } else { TOP.max(self.chrome.strip) };
+        self.top = if narrow && self.chrome.pill.is_some_and(|left| text_right > left) {
+            PILL_CLEAR
+        } else {
+            TOP.max(self.chrome.strip)
+        };
         if reveal {
             let c = self.cursor();
             if let Some(r) = self.row_at(c) {
@@ -1478,34 +1659,33 @@ impl Editor {
         }
         let max_scroll = (self.top + self.total_y - bounds.size.height * 0.4).max(px(0.));
         self.scroll_y = self.scroll_y.max(px(0.)).min(max_scroll);
-        self.origin = point(
-            bounds.left() + (bounds.size.width - self.width) / 2.,
-            bounds.top() + self.top - self.scroll_y,
-        );
+        self.origin =
+            point(bounds.left() + (bounds.size.width - self.width) / 2., bounds.top() + self.top - self.scroll_y);
         self.viewport = bounds;
         self.materialize(bounds, window);
         if !self.readonly {
-        self.view_hitbox = Some(window.insert_hitbox(bounds, HitboxBehavior::Normal));
-        self.copy_hitboxes = self
-            .opening
-            .iter()
-            .map(|&i| &self.rows[i])
-            .map(|r| (r.start, window.insert_hitbox(self.copy_bounds(r), HitboxBehavior::Normal)))
-            .collect();
-        self.view_hitboxes = self
-            .opening
-            .iter()
-            .map(|&i| &self.rows[i])
-            .filter(|r| self.views(r))
-            .map(|r| (r.start, window.insert_hitbox(self.view_bounds(r), HitboxBehavior::Normal)))
-            .collect();
-        self.big_hitboxes = self
-            .rows
-            .iter()
-            .filter_map(|r| Some((r.start, window.insert_hitbox(self.big_bounds(r)?, HitboxBehavior::Normal))))
-            .collect();
-        let grid = self.grid.and_then(|_| self.popup_at(Self::grid_size()));
-        self.grid_hitbox = grid.map(|at| window.insert_hitbox(Bounds::new(at, Self::grid_size()), HitboxBehavior::Normal));
+            self.view_hitbox = Some(window.insert_hitbox(bounds, HitboxBehavior::Normal));
+            self.copy_hitboxes = self
+                .opening
+                .iter()
+                .map(|&i| &self.rows[i])
+                .map(|r| (r.start, window.insert_hitbox(self.copy_bounds(r), HitboxBehavior::Normal)))
+                .collect();
+            self.view_hitboxes = self
+                .opening
+                .iter()
+                .map(|&i| &self.rows[i])
+                .filter(|r| self.views(r))
+                .map(|r| (r.start, window.insert_hitbox(self.view_bounds(r), HitboxBehavior::Normal)))
+                .collect();
+            self.big_hitboxes = self
+                .rows
+                .iter()
+                .filter_map(|r| Some((r.start, window.insert_hitbox(self.big_bounds(r)?, HitboxBehavior::Normal))))
+                .collect();
+            let grid = self.grid.and_then(|_| self.popup_at(Self::grid_size()));
+            self.grid_hitbox =
+                grid.map(|at| window.insert_hitbox(Bounds::new(at, Self::grid_size()), HitboxBehavior::Normal));
         }
         self.frames(reveal, window);
     }
@@ -1560,10 +1740,8 @@ impl Editor {
             }
             let (first, last) = (&self.rows[meta.rows.start], &self.rows[meta.rows.end - 1]);
             let top = first.y + first.pad;
-            let frame = Bounds::new(
-                self.origin + point(-lead, top),
-                size(frame_w, last.y + last.height - last.gap - top),
-            );
+            let frame =
+                Bounds::new(self.origin + point(-lead, top), size(frame_w, last.y + last.height - last.gap - top));
             if overflow > px(0.) {
                 let thumb = (frame_w * (frame_w / wide)).max(px(24.));
                 let at = (frame_w - thumb) * (dx / overflow);
@@ -1586,17 +1764,20 @@ impl Editor {
         }
         let bars = self.tables.iter().flat_map(|(_, frame)| plus_bars(*frame));
         self.table_hitboxes = bars.map(|bar| window.insert_hitbox(bar, HitboxBehavior::Normal)).collect();
-        self.handles.hitboxes = self
-            .handle_bounds()
-            .map(|(grip, plus)| (window.insert_hitbox(grip, HitboxBehavior::Normal), plus.map(|plus| window.insert_hitbox(plus, HitboxBehavior::Normal))));
+        self.handles.hitboxes = self.handle_bounds().map(|(grip, plus)| {
+            (
+                window.insert_hitbox(grip, HitboxBehavior::Normal),
+                plus.map(|plus| window.insert_hitbox(plus, HitboxBehavior::Normal)),
+            )
+        });
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use logic::prefs::Prefs;
     use gpui::WindowAppearance;
+    use logic::prefs::Prefs;
 
     /// The runs of `text` as `(piece, italic, mono)`, `flags` the same on every byte.
     fn pieces(text: &str, flag: u16, style: RunStyle) -> Vec<(String, bool, bool)> {
@@ -1630,7 +1811,10 @@ mod tests {
         assert_eq!(pieces("中", md::ITALIC, plain()), [("中".into(), false, false)]);
         assert_eq!(pieces("中a日", md::ITALIC, plain()).len(), 3);
         assert_eq!(pieces("かな한글𠀀", md::ITALIC, plain()), [("かな한글𠀀".into(), false, false)]);
-        assert_eq!(pieces("引用 中", 0, RunStyle { italic: true, ..plain() }), [("引用".into(), false, false), (" ".into(), true, false), ("中".into(), false, false)]);
+        assert_eq!(
+            pieces("引用 中", 0, RunStyle { italic: true, ..plain() }),
+            [("引用".into(), false, false), (" ".into(), true, false), ("中".into(), false, false)]
+        );
         // Nothing to cut: one run, unchanged; a plain run with CJK stays as it was.
         assert_eq!(pieces("abc", md::ITALIC, plain()), [("abc".into(), true, false)]);
         assert_eq!(pieces("中文 abc", 0, plain()), [("中文 abc".into(), false, false)]);

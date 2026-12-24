@@ -10,8 +10,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use platform::signal::Signal;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
+use platform::signal::Signal;
 
 use logic::{lang::tr, markdown, note::Note};
 
@@ -36,9 +36,7 @@ pub use logic::files::*;
 pub use platform::atomic::*;
 
 pub fn stem(path: &Path) -> String {
-    path.file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default()
+    path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 /// The names of the templates folder, at the vault root (ignoring case and accents).
@@ -51,7 +49,9 @@ fn is_template_dir(name: &str) -> bool {
 
 /// The vault's templates folder: `Templates` or `Modèles`, among its folders.
 pub fn template_dir(root: &Path, dirs: &[PathBuf]) -> Option<PathBuf> {
-    dirs.iter().find(|d| d.parent() == Some(root) && d.file_name().is_some_and(|n| is_template_dir(&n.to_string_lossy()))).cloned()
+    dirs.iter()
+        .find(|d| d.parent() == Some(root) && d.file_name().is_some_and(|n| is_template_dir(&n.to_string_lossy())))
+        .cloned()
 }
 
 /// The note is a template: it is in the templates folder, however deep under it. A template
@@ -61,15 +61,19 @@ pub fn in_templates(root: &Path, path: &Path) -> bool {
         return false;
     };
     let mut parts = rel.components();
-    parts.next_back().is_some() && parts.next().is_some_and(|first| is_template_dir(&first.as_os_str().to_string_lossy()))
+    parts.next_back().is_some()
+        && parts.next().is_some_and(|first| is_template_dir(&first.as_os_str().to_string_lossy()))
 }
 
 /// The daily note template among the templates: the one called `Daily`, `Journal`, `Today`, `Note du jour`…
 pub fn daily_template(templates: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
-    let named: Vec<(PathBuf, String)> = templates.into_iter().map(|path| {
-        let name = stem(&path);
-        (path, name)
-    }).collect();
+    let named: Vec<(PathBuf, String)> = templates
+        .into_iter()
+        .map(|path| {
+            let name = stem(&path);
+            (path, name)
+        })
+        .collect();
     logic::daily::pick(named.iter().map(|(path, name)| (path.clone(), name.as_str())))
 }
 
@@ -226,11 +230,7 @@ pub fn rescan_full(root: &Path, known: &[Note]) -> (Vec<Note>, Vec<PathBuf>, Vec
 /// File or folder name stripped of what a file system or
 /// a wikilink refuses; `None` if nothing is left.
 pub fn clean_name(name: &str) -> Option<String> {
-    let name: String = name
-        .chars()
-        .filter(|c| !c.is_control() && !r#"/\:*?"<>|#^[]"#.contains(*c))
-        .take(80)
-        .collect();
+    let name: String = name.chars().filter(|c| !c.is_control() && !r#"/\:*?"<>|#^[]"#.contains(*c)).take(80).collect();
     // No leading dot (hidden file) nor trailing one (refused by Windows).
     let name = name.trim().trim_matches('.').trim();
     (!name.is_empty()).then(|| name.to_string())
@@ -240,7 +240,11 @@ pub fn clean_name(name: &str) -> Option<String> {
 /// macOS do, so a name that differs only by case is taken there, and would be a trap elsewhere.
 pub fn name_taken(dir: &Path, file: &str) -> Option<PathBuf> {
     let want = file.to_lowercase();
-    fs::read_dir(dir).ok()?.flatten().find(|entry| entry.file_name().to_string_lossy().to_lowercase() == want).map(|entry| entry.path())
+    fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .find(|entry| entry.file_name().to_string_lossy().to_lowercase() == want)
+        .map(|entry| entry.path())
 }
 
 /// `to` is the name of something that is not `from` (only the case of its own name may change).
@@ -374,7 +378,10 @@ pub fn remove_if_empty(path: &Path) -> bool {
 /// Icons chosen for notes, files and folders of the vault, by path.
 pub fn load_icons(root: &Path) -> HashMap<PathBuf, String> {
     let text = fs::read_to_string(root.join(ICONS)).unwrap_or_default();
-    text.lines().filter_map(|line| line.split_once('\t')).map(|(icon, path)| (root.join(path), icon.to_string())).collect()
+    text.lines()
+        .filter_map(|line| line.split_once('\t'))
+        .map(|(icon, path)| (root.join(path), icon.to_string()))
+        .collect()
 }
 
 pub fn save_icons(root: &Path, icons: &HashMap<PathBuf, String>) -> io::Result<()> {
@@ -392,7 +399,10 @@ pub fn move_icons(icons: &mut HashMap<PathBuf, String>, from: &Path, to: &Path) 
     if !icons.keys().any(|p| p.starts_with(from)) {
         return false;
     }
-    *icons = icons.drain().map(|(path, icon)| (if let Ok(rest) = path.strip_prefix(from) { to.join(rest) } else { path }, icon)).collect();
+    *icons = icons
+        .drain()
+        .map(|(path, icon)| (if let Ok(rest) = path.strip_prefix(from) { to.join(rest) } else { path }, icon))
+        .collect();
     true
 }
 
@@ -442,8 +452,7 @@ fn move_to_free(path: &Path, dir: &Path) -> io::Result<PathBuf> {
 pub fn title_of(content: &str) -> String {
     let content = &content[markdown::front_matter(content)..];
     let first = content.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
-    clean_name(first.trim().trim_start_matches('#'))
-        .unwrap_or_else(|| tr("Untitled", "Sans titre").to_string())
+    clean_name(first.trim().trim_start_matches('#')).unwrap_or_else(|| tr("Untitled", "Sans titre").to_string())
 }
 
 /// `# …` title at the top of the note, as a file name.
@@ -465,7 +474,9 @@ pub struct Imported {
 fn free_name(dir: &Path, name: &std::ffi::OsStr, folder: bool) -> PathBuf {
     let as_path = Path::new(name);
     match (folder, as_path.extension()) {
-        (false, Some(ext)) => free_path(dir, &as_path.file_stem().unwrap_or(name).to_string_lossy(), &ext.to_string_lossy()),
+        (false, Some(ext)) => {
+            free_path(dir, &as_path.file_stem().unwrap_or(name).to_string_lossy(), &ext.to_string_lossy())
+        }
         _ => free_path(dir, &name.to_string_lossy(), ""),
     }
 }
@@ -493,7 +504,10 @@ fn copy_into(from: &Path, to: &Path, skipped: &mut usize) -> io::Result<usize> {
         let mut files = 0;
         for entry in entries {
             let (path, kind) = (entry.path(), entry.file_type()?);
-            if entry.file_name().to_string_lossy().starts_with('.') || kind.is_symlink() || !(kind.is_file() || kind.is_dir()) {
+            if entry.file_name().to_string_lossy().starts_with('.')
+                || kind.is_symlink()
+                || !(kind.is_file() || kind.is_dir())
+            {
                 *skipped += 1;
                 continue;
             }
@@ -524,9 +538,15 @@ pub fn import(sources: &[PathBuf], dir: &Path) -> (Vec<Imported>, Vec<String>) {
         let shown = from.display();
         match kind {
             Err(e) => problems.push(format!("{shown} : {e}")),
-            Ok(kind) if kind.is_symlink() || !(kind.is_file() || kind.is_dir()) => problems.push(format!("{shown} : not a file or a folder")),
-            Ok(_) if name.is_empty() || name.to_string_lossy().starts_with('.') => problems.push(format!("{shown} : hidden")),
-            Ok(kind) if kind.is_dir() && dir.starts_with(from) => problems.push(format!("{shown} : a folder cannot be copied into itself")),
+            Ok(kind) if kind.is_symlink() || !(kind.is_file() || kind.is_dir()) => {
+                problems.push(format!("{shown} : not a file or a folder"))
+            }
+            Ok(_) if name.is_empty() || name.to_string_lossy().starts_with('.') => {
+                problems.push(format!("{shown} : hidden"))
+            }
+            Ok(kind) if kind.is_dir() && dir.starts_with(from) => {
+                problems.push(format!("{shown} : a folder cannot be copied into itself"))
+            }
             Ok(kind) => {
                 let to = match reserve(dir, name, kind.is_dir()) {
                     Ok(to) => to,
@@ -611,15 +631,12 @@ pub fn capture(root: &Path, name: &str, text: &str) -> io::Result<PathBuf> {
 /// `dir`. If `synced` (the file name
 /// already followed the title), the file is renamed when the title changes, unless
 /// the new name is already taken.
-pub fn save(
-    dir: &Path,
-    current: Option<&Path>,
-    synced: bool,
-    content: &str,
-) -> io::Result<PathBuf> {
+pub fn save(dir: &Path, current: Option<&Path>, synced: bool, content: &str) -> io::Result<PathBuf> {
     let title = title_of(content);
     let target = match current {
-        Some(p) => title_rename(p, &title, synced).filter(|to| !taken_by_other(p, to)).unwrap_or_else(|| p.to_path_buf()),
+        Some(p) => {
+            title_rename(p, &title, synced).filter(|to| !taken_by_other(p, to)).unwrap_or_else(|| p.to_path_buf())
+        }
         None => create_free(dir, &title, "md")?.0,
     };
     if let Err(e) = write(&target, content) {
@@ -639,8 +656,8 @@ pub fn save(
 
 #[cfg(test)]
 mod tests {
-    use platform::scratch::TempDir;
     use super::*;
+    use platform::scratch::TempDir;
 
     #[test]
     fn capture_appends_a_line_to_the_note_of_the_day() {
@@ -805,7 +822,10 @@ mod tests {
         let root = TempDir::new("icons");
         fs::create_dir_all(root.join("Projets")).unwrap();
         assert!(load_icons(&root).is_empty());
-        let icons = HashMap::from([(root.join("Projets"), "rocket".to_string()), (root.join("Projets/Idées.md"), "idea".to_string())]);
+        let icons = HashMap::from([
+            (root.join("Projets"), "rocket".to_string()),
+            (root.join("Projets/Idées.md"), "idea".to_string()),
+        ]);
         save_icons(&root, &icons).unwrap();
         assert_eq!(fs::read_to_string(root.join(ICONS)).unwrap(), "idea\tProjets/Idées.md\nrocket\tProjets\n");
         assert_eq!(load_icons(&root), icons);
@@ -829,7 +849,11 @@ mod tests {
             .collect();
         let mut contents: Vec<String> = trashed.iter().map(|p| fs::read_to_string(p.join("n.md")).unwrap()).collect();
         contents.sort();
-        assert_eq!(contents, (0..8).map(|i| format!("note {i}")).collect::<Vec<_>>(), "no folder was merged into or replaced by another");
+        assert_eq!(
+            contents,
+            (0..8).map(|i| format!("note {i}")).collect::<Vec<_>>(),
+            "no folder was merged into or replaced by another"
+        );
         assert_eq!(trashed.iter().collect::<HashSet<_>>().len(), 8);
         // The same going back: eight folders of one name restored at once.
         let back: Vec<PathBuf> = trashed
@@ -875,7 +899,10 @@ mod tests {
 
     #[test]
     fn ignores_reads_and_hidden_files() {
-        use notify::{EventKind, event::{AccessKind, CreateKind}};
+        use notify::{
+            EventKind,
+            event::{AccessKind, CreateKind},
+        };
         let root = Path::new("/v");
         let event = |kind, path: &str| Event::new(kind).add_path(root.join(path));
         let created = EventKind::Create(CreateKind::File);
@@ -910,13 +937,17 @@ mod tests {
     #[test]
     fn finds_the_templates_folder() {
         let root = Path::new("/v");
-        let dirs: Vec<PathBuf> = ["/v/Notes", "/v/Modèles", "/v/Notes/Templates"].into_iter().map(PathBuf::from).collect();
+        let dirs: Vec<PathBuf> =
+            ["/v/Notes", "/v/Modèles", "/v/Notes/Templates"].into_iter().map(PathBuf::from).collect();
         assert_eq!(template_dir(root, &dirs), Some(PathBuf::from("/v/Modèles")));
         // Case and accents do not count; only a folder at the root is the templates folder.
         for name in ["templates", "TEMPLATES", "Modeles", "MODÈLES", "modèles"] {
             assert_eq!(template_dir(root, &[root.join(name)]), Some(root.join(name)), "{name}");
         }
-        assert_eq!(template_dir(root, &[PathBuf::from("/v/Notes/Templates"), root.join("Template"), root.join("Modèle")]), None);
+        assert_eq!(
+            template_dir(root, &[PathBuf::from("/v/Notes/Templates"), root.join("Template"), root.join("Modèle")]),
+            None
+        );
         assert_eq!(template_dir(root, &[]), None);
         // A template is a file under this folder, at any depth; the folder itself, a
         // file of the same name, a note beside it or elsewhere are not.
@@ -944,11 +975,17 @@ mod tests {
         fs::create_dir(outside.join("Dossier vide")).unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink(outside.join("rapport.pdf"), outside.join("Photos/lien.pdf")).unwrap();
-        let all: Vec<PathBuf> = ["rapport.pdf", "Photos", "vide.txt", "sans-extension", "a.tar.gz", "Dossier vide"].iter().map(|n| outside.join(n)).collect();
+        let all: Vec<PathBuf> = ["rapport.pdf", "Photos", "vide.txt", "sans-extension", "a.tar.gz", "Dossier vide"]
+            .iter()
+            .map(|n| outside.join(n))
+            .collect();
         let (done, problems) = import(&all, &vault);
         let names: Vec<_> = done.iter().map(|d| d.to.file_name().unwrap().to_string_lossy().into_owned()).collect();
         assert_eq!(names, ["rapport.pdf", "Photos", "vide.txt", "sans-extension", "a.tar.gz", "Dossier vide"]);
-        assert_eq!(done.iter().map(|d| (d.dir, d.files)).collect::<Vec<_>>(), [(false, 1), (true, 2), (false, 1), (false, 1), (false, 1), (true, 0)]);
+        assert_eq!(
+            done.iter().map(|d| (d.dir, d.files)).collect::<Vec<_>>(),
+            [(false, 1), (true, 2), (false, 1), (false, 1), (false, 1), (true, 0)]
+        );
         assert_eq!(fs::read_to_string(vault.join("Photos/été/b.jpg")).unwrap(), "bé");
         // The hidden one and the symbolic link stay out, and we say so; the sources have not moved.
         assert!(!vault.join("Photos/.cache").exists() && !vault.join("Photos/lien.pdf").exists());
@@ -958,12 +995,17 @@ mod tests {
         fs::write(vault.join("rapport.pdf"), "le mien").unwrap();
         let (again, _) = import(&all, &vault);
         let names: Vec<_> = again.iter().map(|d| d.to.file_name().unwrap().to_string_lossy().into_owned()).collect();
-        assert_eq!(names, ["rapport 2.pdf", "Photos 2", "vide 2.txt", "sans-extension 2", "a.tar 2.gz", "Dossier vide 2"]);
+        assert_eq!(
+            names,
+            ["rapport 2.pdf", "Photos 2", "vide 2.txt", "sans-extension 2", "a.tar 2.gz", "Dossier vide 2"]
+        );
         assert_eq!(fs::read_to_string(vault.join("rapport.pdf")).unwrap(), "le mien");
         let (third, _) = import(&[outside.join("rapport.pdf")], &vault);
         assert_eq!(third[0].to, vault.join("rapport 3.pdf"));
         // No half copy is left behind.
-        assert!(fs::read_dir(&vault).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".stacks-part")));
+        assert!(
+            fs::read_dir(&vault).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".stacks-part"))
+        );
     }
 
     #[test]
@@ -974,7 +1016,10 @@ mod tests {
         fs::write(base.join("f.md"), "# f").unwrap();
         // A folder does not go into itself or into one of its subfolders; a missing source, a hidden name,
         // a missing destination folder: refused with the reason, the rest goes through.
-        let (done, problems) = import(&[base.join("coffre"), vault.join("Sous"), base.join("absent.png"), base.join("f.md")], &vault.join("Sous"));
+        let (done, problems) = import(
+            &[base.join("coffre"), vault.join("Sous"), base.join("absent.png"), base.join("f.md")],
+            &vault.join("Sous"),
+        );
         assert_eq!(done.len(), 1);
         assert_eq!(done[0].to, vault.join("Sous/f.md"));
         assert_eq!(problems.len(), 3, "{problems:?}");
@@ -1025,10 +1070,19 @@ mod tests {
         assert!(first[by(&first, "T")].aliases.is_empty());
         let (again, ..) = rescan_full(&root, &first);
         let (a, b) = (&first[by(&first, "A")], &again[by(&again, "A")]);
-        assert!(Arc::ptr_eq(&a.body, &b.body) && Arc::ptr_eq(&a.links, &b.links) && Arc::ptr_eq(&a.aliases, &b.aliases));
+        assert!(
+            Arc::ptr_eq(&a.body, &b.body) && Arc::ptr_eq(&a.links, &b.links) && Arc::ptr_eq(&a.aliases, &b.aliases)
+        );
         assert!(again[by(&again, "T")].tags.is_empty() && again[by(&again, "T")].aliases.is_empty());
         // A note whose mtime moved is read again.
-        let known: Vec<Note> = first.iter().cloned().map(|mut n| { n.mtime = UNIX_EPOCH; n }).collect();
+        let known: Vec<Note> = first
+            .iter()
+            .cloned()
+            .map(|mut n| {
+                n.mtime = UNIX_EPOCH;
+                n
+            })
+            .collect();
         let (reread, ..) = rescan_full(&root, &known);
         assert!(!Arc::ptr_eq(&a.body, &reread[by(&reread, "A")].body));
     }
@@ -1059,11 +1113,21 @@ mod tests {
         let (notes, dirs, _, unreadable) = rescan_full(&root, &[]);
         let names: Vec<_> = notes.iter().map(|n| n.name.as_str()).collect();
         assert_eq!(names, ["Note"]);
-        assert!(dirs.contains(&root.join("Fermé")) && dirs.contains(&deep), "an unreadable folder is still a folder of the vault");
-        let mut got: Vec<_> = unreadable.iter().map(|(p, kind)| (p.strip_prefix(&root).unwrap().to_path_buf(), *kind)).collect();
+        assert!(
+            dirs.contains(&root.join("Fermé")) && dirs.contains(&deep),
+            "an unreadable folder is still a folder of the vault"
+        );
+        let mut got: Vec<_> =
+            unreadable.iter().map(|(p, kind)| (p.strip_prefix(&root).unwrap().to_path_buf(), *kind)).collect();
         got.sort();
         // The folder inside the closed one is not reached: only the closed one is said.
-        assert_eq!(got, [(PathBuf::from("Fermé"), io::ErrorKind::PermissionDenied), (PathBuf::from("a/b/c/d"), io::ErrorKind::PermissionDenied)]);
+        assert_eq!(
+            got,
+            [
+                (PathBuf::from("Fermé"), io::ErrorKind::PermissionDenied),
+                (PathBuf::from("a/b/c/d"), io::ErrorKind::PermissionDenied)
+            ]
+        );
         // The root: nothing is read, and it says so; given back, everything is there.
         mode(&root, 0o000);
         let (notes, _, _, unreadable) = rescan_full(&root, &[]);

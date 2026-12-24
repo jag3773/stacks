@@ -8,19 +8,21 @@ use std::{
 };
 
 use gpui::{
-    App, BorderStyle, Bounds, ContentMask, Context, CursorStyle, EventEmitter, FocusHandle,
-    Focusable, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder, Pixels, Point,
-    ScrollWheelEvent, SharedString, TextRun, Window, actions, canvas, div, font, point, prelude::*,
-    px, quad, size,
+    App, BorderStyle, Bounds, ContentMask, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, Hsla,
+    MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder, Pixels, Point, ScrollWheelEvent, SharedString, TextRun,
+    Window, actions, canvas, div, font, point, prelude::*, px, quad, size,
 };
 
-use logic::lang::tr;
-use store::vault;
-use logic::note::Note;
-use logic::zoom;
-use crate::{ui::theme::Theme, views::nav::{Fold, Next, Open, Prev, Unfold}};
+use crate::{
+    ui::theme::Theme,
+    views::nav::{Fold, Next, Open, Prev, Unfold},
+};
 pub use logic::graph::image_name;
 use logic::graph::{HUB, SETTLE, arrange, edges, follow, node_size, spiral};
+use logic::lang::tr;
+use logic::note::Note;
+use logic::zoom;
+use store::vault;
 
 actions!(graph, [Cycle]);
 
@@ -34,7 +36,6 @@ pub enum GraphEvent {
     Select(PathBuf),
     Open(PathBuf),
 }
-
 
 pub struct Graph {
     focus: FocusHandle,
@@ -113,8 +114,7 @@ impl Graph {
             .collect();
         let known: HashMap<&Path, (f32, f32)> =
             self.nodes.iter().zip(&self.pos).map(|((path, _), p)| (path.as_path(), *p)).collect();
-        let seed: Vec<Option<(f32, f32)>> =
-            nodes.iter().map(|(path, _)| known.get(path.as_path()).copied()).collect();
+        let seed: Vec<Option<(f32, f32)>> = nodes.iter().map(|(path, _)| known.get(path.as_path()).copied()).collect();
         drop(known);
         let first = self.nodes.is_empty();
         self.edges = edges(notes, images);
@@ -177,10 +177,7 @@ impl Graph {
 
     fn screen(&self, i: usize) -> Point<Pixels> {
         let c = self.bounds.center();
-        point(
-            c.x + px(self.pan.0 + self.pos[i].0 * self.zoom),
-            c.y + px(self.pan.1 + self.pos[i].1 * self.zoom),
-        )
+        point(c.x + px(self.pan.0 + self.pos[i].0 * self.zoom), c.y + px(self.pan.1 + self.pos[i].1 * self.zoom))
     }
 
     fn radius(&self, i: usize) -> f32 {
@@ -386,7 +383,8 @@ impl Graph {
             window.paint_path(path, t.text.opacity(0.8));
         }
 
-        let disc = |c: Point<Pixels>, r: f32| Bounds::new(point(c.x - px(r), c.y - px(r)), size(px(r * 2.), px(r * 2.)));
+        let disc =
+            |c: Point<Pixels>, r: f32| Bounds::new(point(c.x - px(r), c.y - px(r)), size(px(r * 2.), px(r * 2.)));
         for i in 0..self.pos.len() {
             let (c, r) = (self.screen(i), self.radius(i));
             if !bounds.dilate(px(r)).contains(&c) {
@@ -409,10 +407,8 @@ impl Graph {
             let corner = if image { r * 0.3 } else { r };
             window.paint_quad(quad(disc(c, r), px(corner), fade(color, on), px(0.), t.bg, BorderStyle::default()));
 
-            let named = self.zoom >= LABEL_ZOOM
-                || focus.is_some_and(|_| on)
-                || near_open(i)
-                || self.near[i].len() >= HUB;
+            let named =
+                self.zoom >= LABEL_ZOOM || focus.is_some_and(|_| on) || near_open(i) || self.near[i].len() >= HUB;
             if !named {
                 continue;
             }
@@ -476,4 +472,3 @@ impl Render for Graph {
             .child(drawing)
     }
 }
-

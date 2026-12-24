@@ -62,7 +62,8 @@ impl Sheet {
         let (rows, cols) = self.selection();
         let (top, left) = (rows.start, cols.start);
         let one = grid.len() == 1 && grid[0].len() == 1;
-        let (height, width) = if one { (rows.len(), cols.len()) } else { (grid.len(), grid.iter().map(Vec::len).max().unwrap_or(0)) };
+        let (height, width) =
+            if one { (rows.len(), cols.len()) } else { (grid.len(), grid.iter().map(Vec::len).max().unwrap_or(0)) };
         let mut changes = Vec::new();
         if top + height > self.table.rows() {
             changes.push(Change::Insert(self.table.rows(), vec![Vec::new(); top + height - self.table.rows()]));

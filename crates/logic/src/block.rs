@@ -254,7 +254,9 @@ pub fn removed(text: &str, block: Range<usize>) -> (String, usize) {
 fn bare(line: &str) -> &str {
     let (kind, marker) = md::classify(line, false);
     match kind {
-        Kind::Heading(_) | Kind::Quote | Kind::Bullet | Kind::Ordered | Kind::Task(_) => &line[marker.min(line.len())..],
+        Kind::Heading(_) | Kind::Quote | Kind::Bullet | Kind::Ordered | Kind::Task(_) => {
+            &line[marker.min(line.len())..]
+        }
         _ => line.trim_start(),
     }
 }
@@ -264,14 +266,19 @@ fn bare(line: &str) -> &str {
 pub fn turned(piece: &str, turn: Turn) -> String {
     let lines: Vec<&str> = piece.split('\n').collect();
     let fenced = lines.len() >= 2 && md::is_fence(lines[0]) && md::is_fence(lines[lines.len() - 1]);
-    let inner: Vec<&str> = if fenced { lines[1..lines.len() - 1].to_vec() } else { lines.iter().map(|l| bare(l)).collect() };
+    let inner: Vec<&str> =
+        if fenced { lines[1..lines.len() - 1].to_vec() } else { lines.iter().map(|l| bare(l)).collect() };
     match turn {
         Turn::Code if fenced => piece.to_string(),
         Turn::Code => format!("```\n{}\n```", lines.iter().map(|l| bare(l)).collect::<Vec<_>>().join("\n")),
         Turn::Text => inner.join("\n"),
         Turn::Heading(n) => {
             let hashes = "#".repeat(n as usize);
-            inner.iter().map(|l| if l.trim().is_empty() { l.to_string() } else { format!("{hashes} {l}") }).collect::<Vec<_>>().join("\n")
+            inner
+                .iter()
+                .map(|l| if l.trim().is_empty() { l.to_string() } else { format!("{hashes} {l}") })
+                .collect::<Vec<_>>()
+                .join("\n")
         }
         Turn::Quote => inner.iter().map(|l| format!("> {l}")).collect::<Vec<_>>().join("\n"),
         Turn::Bullet | Turn::Ordered | Turn::Task => {
@@ -283,10 +290,11 @@ pub fn turned(piece: &str, turn: Turn) -> String {
             // A list already of this kind stays so: `restyle` would turn it back into text.
             let source = if fenced { inner.join("\n") } else { piece.to_string() };
             let lines: Vec<&str> = source.split('\n').collect();
-            let plain: String = match lines.iter().any(|l| matches!(md::classify(l, false).0, Kind::Heading(_) | Kind::Quote)) {
-                true => lines.iter().map(|l| bare(l)).collect::<Vec<_>>().join("\n"),
-                false => source.clone(),
-            };
+            let plain: String =
+                match lines.iter().any(|l| matches!(md::classify(l, false).0, Kind::Heading(_) | Kind::Quote)) {
+                    true => lines.iter().map(|l| bare(l)).collect::<Vec<_>>().join("\n"),
+                    false => source.clone(),
+                };
             let (out, _) = md::restyle(&plain, style);
             if out.split('\n').all(|l| l.trim().is_empty() || md::classify(l, false).0 == Kind::Para) && plain != out {
                 plain
@@ -326,7 +334,16 @@ mod tests {
         let top = blocks(NOTE);
         assert_eq!(
             named(NOTE, &top),
-            ["# Titre", "Un paragraphe.", "- un\n    - sous", "- deux", "```\ncode\n\nencore\n```", "| a | b |\n| - | - |", "> cité\n> encore", "---"]
+            [
+                "# Titre",
+                "Un paragraphe.",
+                "- un\n    - sous",
+                "- deux",
+                "```\ncode\n\nencore\n```",
+                "| a | b |\n| - | - |",
+                "> cité\n> encore",
+                "---"
+            ]
         );
         // The front matter is not a block; a code block never closed runs to the end.
         let front = "---\ntags: a\n---\ntexte\n```\nouvert\n\nfin";
@@ -346,7 +363,9 @@ mod tests {
         assert_eq!(at(NOTE, &top, line("\n\nUn") + 1), None, "a blank line is outside the blocks");
         // A list's items are as many places to drop a block, besides the blocks and the end.
         let targets = targets(NOTE, &top);
-        assert!(targets.contains(&line("- deux")) && targets.contains(&line("    - sous")) && targets.contains(&NOTE.len()));
+        assert!(
+            targets.contains(&line("- deux")) && targets.contains(&line("    - sous")) && targets.contains(&NOTE.len())
+        );
     }
 
     #[test]
@@ -373,7 +392,10 @@ mod tests {
         assert_eq!(moved(list, c..c + 3, list.find("- a").unwrap()).unwrap().0, "Titre\n\n- c\n- a\n- b\n\n> note\n");
         // An item taken out of its list takes the space of the place it lands.
         let a = list.find("- a").unwrap();
-        assert_eq!(moved(list, a..a + 3, list.find("> note").unwrap()).unwrap().0, "Titre\n\n- b\n- c\n\n- a\n\n> note\n");
+        assert_eq!(
+            moved(list, a..a + 3, list.find("> note").unwrap()).unwrap().0,
+            "Titre\n\n- b\n- c\n\n- a\n\n> note\n"
+        );
         assert_eq!(moved(list, a..a + 3, list.len()).unwrap().0, "Titre\n\n- b\n- c\n\n> note\n\n- a\n");
     }
 

@@ -1,6 +1,11 @@
 //! One temporary vault per test. The tools are called the way a client calls them.
 
-use std::{fs, path::PathBuf, sync::atomic::{AtomicU64, Ordering}, time::Instant};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+    time::Instant,
+};
 
 use serde_json::{Value, json};
 
@@ -8,7 +13,8 @@ use super::{Outcome, Server, draw, notes, tools, vault::Vault};
 
 fn scratch() -> PathBuf {
     static N: AtomicU64 = AtomicU64::new(0);
-    let root = std::env::temp_dir().join(format!("stacks-mcp-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+    let root =
+        std::env::temp_dir().join(format!("stacks-mcp-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
     // Reached through a link, as macOS's temp folder (`/var` → `/private/var`) and Windows'
@@ -54,16 +60,24 @@ fn a_missing_vault_is_a_sentence() {
     let mut server = Server::open(Some(scratch().join("missing")), false);
     let message = err(tools::call(&mut server, "vault_info", &json!({})));
     assert_eq!(message, "not found");
-    let mut blind = Server { vault: None, blind: "no vault: open one in Stacks, or pass `--vault`".into(), read_only: false };
+    let mut blind =
+        Server { vault: None, blind: "no vault: open one in Stacks, or pass `--vault`".into(), read_only: false };
     assert!(err(tools::call(&mut blind, "read_note", &json!({"note": "A"}))).contains("no vault"));
-    assert!(ok(tools::call(&mut blind, "check_mermaid", &json!({"source": "classDiagram\nClass A"})))["readable"].as_bool().unwrap());
+    assert!(
+        ok(tools::call(&mut blind, "check_mermaid", &json!({"source": "classDiagram\nClass A"})))["readable"]
+            .as_bool()
+            .unwrap()
+    );
 }
 
 #[test]
 fn notes_round_trip_through_the_tools() {
     let root = scratch();
     let mut vault = open(&root);
-    let made = ok(notes::create_note(&mut vault, &json!({"title": "Réunion 🌿", "text": "See [[Plan]] and #work\n\nHello vault."})));
+    let made = ok(notes::create_note(
+        &mut vault,
+        &json!({"title": "Réunion 🌿", "text": "See [[Plan]] and #work\n\nHello vault."}),
+    ));
     assert_eq!(made["path"], "Réunion 🌿.md");
     write(&root, "Plan.md", "# Plan\n\nThe plan.\n");
     write(&root, "Templates/Journal.md", "# {{title}}\n\n{{date}}\n");
@@ -87,20 +101,41 @@ fn notes_round_trip_through_the_tools() {
     let listed = ok(notes::list_notes(&vault, &json!({"kind": "note", "sort": "name"})));
     assert!(listed["notes"].as_array().unwrap().len() >= 2);
     assert_eq!(ok(notes::note_links(&vault, &json!({"note": "Plan"})))["backlinks"][0]["title"], "Réunion 🌿");
-    assert_eq!(ok(notes::read_note(&vault, &json!({"note": "Templates/Réunion 🌿.md"})))["path"], "Templates/Réunion 🌿.md");
+    assert_eq!(
+        ok(notes::read_note(&vault, &json!({"note": "Templates/Réunion 🌿.md"})))["path"],
+        "Templates/Réunion 🌿.md"
+    );
     write(&root, "Templates/Skeleton.md", "# Skeleton\n");
     vault.rescan();
     assert!(err(notes::read_note(&vault, &json!({"note": "Skeleton"}))).contains("no note"));
-    let edited = ok(notes::edit_note(&mut vault, &json!({"note": "Plan", "revision": revision, "edits": [{"old": "The plan.", "new": "The revised plan."}]})));
+    let edited = ok(notes::edit_note(
+        &mut vault,
+        &json!({"note": "Plan", "revision": revision, "edits": [{"old": "The plan.", "new": "The revised plan."}]}),
+    ));
     assert!(!edited["renamed"].as_bool().unwrap());
     ok(notes::append_to_note(&mut vault, &json!({"note": "Plan", "text": "More.", "under": "Plan"})));
     assert!(fs::read_to_string(root.join("Plan.md")).unwrap().contains("More."));
-    assert!(err(notes::edit_note(&mut vault, &json!({"note": "Plan", "revision": revision, "edits": [{"old": "The plan.", "new": "x"}]}))).contains("changed since"));
-    assert!(err(notes::edit_note(&mut vault, &json!({"note": "Plan", "edits": [{"old": "missing", "new": "x"}]}))).contains("was not found"));
-    assert!(err(notes::edit_note(&mut vault, &json!({"note": "Plan", "edits": [{"old": "", "new": "x"}]}))).contains("empty"));
+    assert!(
+        err(notes::edit_note(
+            &mut vault,
+            &json!({"note": "Plan", "revision": revision, "edits": [{"old": "The plan.", "new": "x"}]})
+        ))
+        .contains("changed since")
+    );
+    assert!(
+        err(notes::edit_note(&mut vault, &json!({"note": "Plan", "edits": [{"old": "missing", "new": "x"}]})))
+            .contains("was not found")
+    );
+    assert!(
+        err(notes::edit_note(&mut vault, &json!({"note": "Plan", "edits": [{"old": "", "new": "x"}]})))
+            .contains("empty")
+    );
     write(&root, "Twice.md", "# Twice\n\nword word\n");
     vault.rescan();
-    assert!(err(notes::edit_note(&mut vault, &json!({"note": "Twice", "edits": [{"old": "word", "new": "W"}]}))).contains("2 times"));
+    assert!(
+        err(notes::edit_note(&mut vault, &json!({"note": "Twice", "edits": [{"old": "word", "new": "W"}]})))
+            .contains("2 times")
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -138,8 +173,14 @@ fn renaming_keeps_the_folder_unless_given() {
     assert_eq!(ok(notes::rename_note(&mut vault, &json!({"note": "Sub/A.md", "name": "B"})))["path"], "Sub/B.md");
     assert!(root.join("B.md").exists());
     assert_eq!(ok(notes::rename_note(&mut vault, &json!({"note": "Sub/B.md", "name": "É 🌿"})))["path"], "Sub/É 🌿.md");
-    assert_eq!(ok(notes::rename_note(&mut vault, &json!({"note": "Sub/É 🌿.md", "folder": "Box"})))["path"], "Box/É 🌿.md");
-    assert_eq!(ok(notes::rename_note(&mut vault, &json!({"note": "Box/É 🌿.md", "name": "C", "folder": "."})))["path"], "C.md");
+    assert_eq!(
+        ok(notes::rename_note(&mut vault, &json!({"note": "Sub/É 🌿.md", "folder": "Box"})))["path"],
+        "Box/É 🌿.md"
+    );
+    assert_eq!(
+        ok(notes::rename_note(&mut vault, &json!({"note": "Box/É 🌿.md", "name": "C", "folder": "."})))["path"],
+        "C.md"
+    );
     assert!(err(notes::rename_note(&mut vault, &json!({"note": "C", "name": "B"}))).contains("already"));
     fs::remove_dir_all(root).unwrap();
 }
@@ -168,9 +209,15 @@ fn editing_a_heading_rewrites_links_to_it() {
     write(&root, "L.md", "# L\n[[A#Old part]] ![[A#Old part]] [[A#Other]] [[A#old part|x]]\n");
     let mut vault = open(&root);
     ok(notes::edit_note(&mut vault, &json!({"note": "A", "edits": [{"old": "## Old part", "new": "## Né ✓ part"}]})));
-    assert_eq!(fs::read_to_string(root.join("L.md")).unwrap(), "# L\n[[A#Né ✓ part]] ![[A#Né ✓ part]] [[A#Other]] [[A#Né ✓ part|x]]\n");
+    assert_eq!(
+        fs::read_to_string(root.join("L.md")).unwrap(),
+        "# L\n[[A#Né ✓ part]] ![[A#Né ✓ part]] [[A#Other]] [[A#Né ✓ part|x]]\n"
+    );
     // Two headings changed at once: ambiguous, links stay.
-    ok(notes::edit_note(&mut vault, &json!({"note": "A", "edits": [{"old": "## Other", "new": "## Z"}, {"old": "## Né ✓ part", "new": "## Y"}]})));
+    ok(notes::edit_note(
+        &mut vault,
+        &json!({"note": "A", "edits": [{"old": "## Other", "new": "## Z"}, {"old": "## Né ✓ part", "new": "## Y"}]}),
+    ));
     assert!(fs::read_to_string(root.join("L.md")).unwrap().contains("[[A#Other]]"));
     fs::remove_dir_all(root).unwrap();
 }
@@ -198,7 +245,10 @@ fn a_table_can_be_renamed() {
     write(&root, "Sub/data.csv", "a,b\n1,2\n");
     write(&root, "N.md", "see [[data.csv]]\n");
     let mut vault = open(&root);
-    assert_eq!(ok(notes::rename_note(&mut vault, &json!({"note": "Sub/data.csv", "name": "sales"})))["path"], "Sub/sales.csv");
+    assert_eq!(
+        ok(notes::rename_note(&mut vault, &json!({"note": "Sub/data.csv", "name": "sales"})))["path"],
+        "Sub/sales.csv"
+    );
     assert!(root.join("Sub/sales.csv").exists() && !root.join("Sub/data.csv").exists());
     assert_eq!(fs::read_to_string(root.join("N.md")).unwrap(), "see [[sales.csv]]\n");
     write(&root, "t.TSV", "a\tb\n");
@@ -215,7 +265,8 @@ fn editing_renames_and_comments_follow_the_app() {
     write(&root, "Link.md", "# Link\n\nSee [[Old#part|the old]] and ![](Shot.png)\n");
     write(&root, "Shot.png", "not a png");
     let mut vault = open(&root);
-    let renamed = ok(notes::edit_note(&mut vault, &json!({"note": "Old.md", "edits": [{"old": "# Old", "new": "# New"}]})));
+    let renamed =
+        ok(notes::edit_note(&mut vault, &json!({"note": "Old.md", "edits": [{"old": "# Old", "new": "# New"}]})));
     assert_eq!(renamed["renamed"], true);
     assert_eq!(renamed["path"], "New.md");
     assert_eq!(renamed["rewritten"], 0);
@@ -240,13 +291,25 @@ fn editing_renames_and_comments_follow_the_app() {
     assert!(table.contains("{==hello==}{>>yes\\|no<<}"), "{table}");
     write(&root, "Dup.md", "# Dup\n\none one\n");
     vault.rescan();
-    assert!(err(notes::add_comment(&mut vault, &json!({"note": "Dup", "passage": "one", "comment": "c"}))).contains("more than once"));
+    assert!(
+        err(notes::add_comment(&mut vault, &json!({"note": "Dup", "passage": "one", "comment": "c"})))
+            .contains("more than once")
+    );
     let trashed = ok(notes::trash_note(&mut vault, &json!({"note": "Dup"})));
     assert!(trashed["path"].as_str().unwrap().starts_with(".trash/"));
-    assert!(ok(notes::list_notes(&vault, &json!({})) )["notes"].as_array().unwrap().iter().all(|n| !n["path"].as_str().unwrap().contains(".trash")));
+    assert!(
+        ok(notes::list_notes(&vault, &json!({})))["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|n| !n["path"].as_str().unwrap().contains(".trash"))
+    );
     let back = ok(notes::restore_note(&mut vault, &json!({"path": trashed["path"]})));
     assert_eq!(back["path"], "Dup.md");
-    assert!(err(notes::restore_note(&mut vault, &json!({"path": "Dup.md"}))).contains(".trash") || err(notes::restore_note(&mut vault, &json!({"path": "../Dup.md"}))).contains("leave"));
+    assert!(
+        err(notes::restore_note(&mut vault, &json!({"path": "Dup.md"}))).contains(".trash")
+            || err(notes::restore_note(&mut vault, &json!({"path": "../Dup.md"}))).contains("leave")
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -321,12 +384,15 @@ fn an_unreadable_folder_does_not_hide_the_rest() {
 fn diagram_edits_reseat_pins() {
     let root = scratch();
     let mut vault = open(&root);
-    let made = ok(draw::create_diagram(&mut vault, &json!({"name": "Pins", "from": {
-        "shapes": [
-            {"key": "box", "form": "rect", "x": 0, "y": 0, "w": 140, "h": 60},
-            {"form": "pin", "in": "box", "x": 130, "y": 20, "w": 14, "h": 14}
-        ], "links": []
-    }})));
+    let made = ok(draw::create_diagram(
+        &mut vault,
+        &json!({"name": "Pins", "from": {
+            "shapes": [
+                {"key": "box", "form": "rect", "x": 0, "y": 0, "w": 140, "h": 60},
+                {"form": "pin", "in": "box", "x": 130, "y": 20, "w": 14, "h": 14}
+            ], "links": []
+        }}),
+    ));
     let read = || ok(draw::read_diagram(&vault, &json!({"path": made["path"]})));
     let first = read();
     let shapes = first["shapes"].as_array().unwrap();
@@ -343,9 +409,12 @@ fn diagram_edits_reseat_pins() {
     };
     assert_seated(&first);
     for (x, y, w, h) in [(100, 50, 140, 60), (-200, -100, 140, 60), (0, 0, 20, 20), (0, 0, 900, 600), (0, 0, 140, 60)] {
-        ok(draw::edit_diagram(&mut vault, &json!({"path": made["path"], "ops": [
-            {"op": "update", "id": box_id, "x": x, "y": y, "w": w, "h": h}
-        ]})));
+        ok(draw::edit_diagram(
+            &mut vault,
+            &json!({"path": made["path"], "ops": [
+                {"op": "update", "id": box_id, "x": x, "y": y, "w": w, "h": h}
+            ]}),
+        ));
         assert_seated(&ok(draw::read_diagram(&vault, &json!({"path": made["path"]}))));
     }
 }
@@ -354,24 +423,29 @@ fn diagram_edits_reseat_pins() {
 fn a_labelled_create_or_destroy_stays_one() {
     let root = scratch();
     let mut vault = open(&root);
-    let made = ok(draw::create_diagram(&mut vault, &json!({"name": "Life", "from": {
-        "shapes": [
-            {"key": "a", "form": "lifeline", "text": "A"},
-            {"key": "b", "form": "lifeline", "text": "B"}
-        ], "links": [
-            {"from": "a", "to": "b", "relation": "create", "text": "start"},
-            {"from": "a", "to": "b", "relation": "sync", "text": "work"},
-            {"from": "a", "to": "b", "relation": "destroy", "text": "close"},
-            {"from": "a", "to": "b", "relation": "destroy"}
-        ]
-    }})));
+    let made = ok(draw::create_diagram(
+        &mut vault,
+        &json!({"name": "Life", "from": {
+            "shapes": [
+                {"key": "a", "form": "lifeline", "text": "A"},
+                {"key": "b", "form": "lifeline", "text": "B"}
+            ], "links": [
+                {"from": "a", "to": "b", "relation": "create", "text": "start"},
+                {"from": "a", "to": "b", "relation": "sync", "text": "work"},
+                {"from": "a", "to": "b", "relation": "destroy", "text": "close"},
+                {"from": "a", "to": "b", "relation": "destroy"}
+            ]
+        }}),
+    ));
     let read = ok(draw::read_diagram(&vault, &json!({"path": made["path"]})));
     let links = read["links"].as_array().unwrap();
     let relations: Vec<_> = links.iter().map(|l| l["relation"].as_str().unwrap_or("")).collect();
     assert_eq!(relations, ["create", "sync", "destroy", "destroy"], "{read}");
     assert_eq!(links[0]["text"], "«create»\nstart");
     assert_eq!(links[2]["text"], "«destroy»\nclose");
-    let y = |text: &str| read["shapes"].as_array().unwrap().iter().find(|s| s["text"] == text).unwrap()["y"].as_f64().unwrap();
+    let y = |text: &str| {
+        read["shapes"].as_array().unwrap().iter().find(|s| s["text"] == text).unwrap()["y"].as_f64().unwrap()
+    };
     assert!(y("B") > y("A"), "the created head is lowered to its message: {read}");
 }
 
@@ -379,7 +453,8 @@ fn a_labelled_create_or_destroy_stays_one() {
 fn diagrams_are_written_by_stacks_and_can_be_seen() {
     let root = scratch();
     let mut vault = open(&root);
-    let refused = err(draw::create_diagram(&mut vault, &json!({"name": "Flow", "from": {"mermaid": "flowchart LR\n  A --> B"}})));
+    let refused =
+        err(draw::create_diagram(&mut vault, &json!({"name": "Flow", "from": {"mermaid": "flowchart LR\n  A --> B"}})));
     assert!(refused.contains("cannot become a canvas"), "{refused}");
     let checked = ok(draw::check_mermaid(&json!({"source": "flowchart LR\n  A --> B"})));
     assert_eq!(checked["kind"], "flowchart");
@@ -388,95 +463,146 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
     let broken = ok(draw::check_mermaid(&json!({"source": "this is not mermaid"})));
     assert_eq!(broken["readable"], false);
     assert!(!broken["error"].as_str().unwrap().is_empty());
-    let class = ok(draw::create_diagram(&mut vault, &json!({
-        "name": "Types",
-        "from": {"mermaid": "classDiagram\nclass Duck\nclass Pond\nDuck --> Pond"}
-    })));
+    let class = ok(draw::create_diagram(
+        &mut vault,
+        &json!({
+            "name": "Types",
+            "from": {"mermaid": "classDiagram\nclass Duck\nclass Pond\nDuck --> Pond"}
+        }),
+    ));
     assert_eq!(class["embed"], "[[Types.svg]]");
     assert!(fs::read_to_string(root.join("Types.svg")).unwrap().contains("bref-diagram"));
     let read = ok(draw::read_diagram(&vault, &json!({"path": "Types.svg"})));
     assert_eq!(read["read_only"], false);
     assert!(read["shapes"].as_array().unwrap().len() >= 2);
-    let drawn = ok(draw::create_diagram(&mut vault, &json!({
-        "name": "Held",
-        "from": {"shapes": [
-            {"key": "node", "form": "node", "text": "Host", "x": 0, "y": 0, "w": 420, "h": 320},
-            {"key": "pkg", "form": "package", "text": "app", "in": "node"},
-            {"key": "box", "form": "rect", "text": "Unit", "in": "pkg"}
-        ], "links": []}
-    })));
+    let drawn = ok(draw::create_diagram(
+        &mut vault,
+        &json!({
+            "name": "Held",
+            "from": {"shapes": [
+                {"key": "node", "form": "node", "text": "Host", "x": 0, "y": 0, "w": 420, "h": 320},
+                {"key": "pkg", "form": "package", "text": "app", "in": "node"},
+                {"key": "box", "form": "rect", "text": "Unit", "in": "pkg"}
+            ], "links": []}
+        }),
+    ));
     let held = ok(draw::read_diagram(&vault, &json!({"path": drawn["path"]})));
-    let parent = |key: &str| held["shapes"].as_array().unwrap().iter().find(|s| s["text"] == key).unwrap()["parent"].clone();
+    let parent =
+        |key: &str| held["shapes"].as_array().unwrap().iter().find(|s| s["text"] == key).unwrap()["parent"].clone();
     let id = |key: &str| held["shapes"].as_array().unwrap().iter().find(|s| s["text"] == key).unwrap()["id"].clone();
     assert_eq!(parent("app"), id("Host"));
     assert_eq!(parent("Unit"), id("app"));
     // A link to a held shape places its holder: the node comes after the agent, not beside it.
-    let layered = ok(draw::create_diagram(&mut vault, &json!({
-        "name": "Layered",
-        "from": {"shapes": [
-            {"key": "agent", "text": "Agent"},
-            {"key": "host", "form": "node", "text": "Host"},
-            {"key": "mcp", "form": "component", "text": "mcp", "in": "host"}
-        ], "links": [{"from": "agent", "to": "mcp"}]}
-    })));
+    let layered = ok(draw::create_diagram(
+        &mut vault,
+        &json!({
+            "name": "Layered",
+            "from": {"shapes": [
+                {"key": "agent", "text": "Agent"},
+                {"key": "host", "form": "node", "text": "Host"},
+                {"key": "mcp", "form": "component", "text": "mcp", "in": "host"}
+            ], "links": [{"from": "agent", "to": "mcp"}]}
+        }),
+    ));
     let layered = ok(draw::read_diagram(&vault, &json!({"path": layered["path"]})));
-    let y = |key: &str| layered["shapes"].as_array().unwrap().iter().find(|s| s["text"] == key).unwrap()["y"].as_f64().unwrap();
+    let y = |key: &str| {
+        layered["shapes"].as_array().unwrap().iter().find(|s| s["text"] == key).unwrap()["y"].as_f64().unwrap()
+    };
     assert!(y("Host") > y("Agent"), "{layered}");
-    let seq = ok(draw::create_diagram(&mut vault, &json!({
-        "name": "Talk",
-        "from": {"shapes": [
-            {"key": "a", "form": "lifeline", "text": "Alice"},
-            {"key": "b", "form": "lifeline", "text": "Bob"}
-        ], "links": [
-            {"from": "a", "to": "b", "relation": "sync", "text": "hello"},
-            {"from": "b", "to": "a", "relation": "sync", "text": "hi"}
-        ]}
-    })));
+    let seq = ok(draw::create_diagram(
+        &mut vault,
+        &json!({
+            "name": "Talk",
+            "from": {"shapes": [
+                {"key": "a", "form": "lifeline", "text": "Alice"},
+                {"key": "b", "form": "lifeline", "text": "Bob"}
+            ], "links": [
+                {"from": "a", "to": "b", "relation": "sync", "text": "hello"},
+                {"from": "b", "to": "a", "relation": "sync", "text": "hi"}
+            ]}
+        }),
+    ));
     let talk = ok(draw::read_diagram(&vault, &json!({"path": seq["path"]})));
-    assert!(talk["links"].as_array().unwrap().iter().all(|l| l["from"]["life"].is_number() && l["to"]["life"].is_number()));
+    assert!(
+        talk["links"].as_array().unwrap().iter().all(|l| l["from"]["life"].is_number() && l["to"]["life"].is_number())
+    );
     // A UML sequence drawn from shapes, not Mermaid: an alt with two branches, then an opt wrapped
     // inside the first one, and a message moved.
     let msg = |k: &str, from: &str, to: &str, relation: &str| json!({"key": k, "from": from, "to": to, "relation": relation, "text": k});
     let lives = json!([{"key": "a", "form": "lifeline", "text": "Agent"}, {"key": "s", "form": "lifeline", "text": "A server with a long name"}, {"key": "d", "form": "lifeline", "text": "Disk"}]);
-    let links = json!([msg("call", "a", "s", "sync"), msg("write", "s", "d", "sync"), msg("done", "d", "s", "reply"), msg("ok", "s", "a", "reply"), msg("refused", "s", "a", "reply"), msg("event", "d", "a", "async")]);
-    let alt = ok(draw::create_diagram(&mut vault, &json!({"name": "Alt", "from": {"shapes": lives, "links": links,
-        "fragments": [{"key": "alt", "text": "alt\n[fresh]\n[else]", "operands": [["write", "done", "ok"], ["refused"]]}]}})));
+    let links = json!([
+        msg("call", "a", "s", "sync"),
+        msg("write", "s", "d", "sync"),
+        msg("done", "d", "s", "reply"),
+        msg("ok", "s", "a", "reply"),
+        msg("refused", "s", "a", "reply"),
+        msg("event", "d", "a", "async")
+    ]);
+    let alt = ok(draw::create_diagram(
+        &mut vault,
+        &json!({"name": "Alt", "from": {"shapes": lives, "links": links,
+        "fragments": [{"key": "alt", "text": "alt\n[fresh]\n[else]", "operands": [["write", "done", "ok"], ["refused"]]}]}}),
+    ));
     let read = ok(draw::read_diagram(&vault, &json!({"path": alt["path"]})));
     let link = |text: &str| read["links"].as_array().unwrap().iter().find(|l| l["text"] == text).unwrap().clone();
     let frame = read["shapes"].as_array().unwrap().iter().find(|s| s["form"] == "fragment").unwrap().clone();
     assert_eq!((link("call")["in"].clone(), link("write")["in"].clone()), (Value::Null, frame["id"].clone()));
-    assert_eq!((link("ok")["operand"].as_u64(), link("refused")["operand"].as_u64(), link("refused")["order"].as_u64()), (Some(0), Some(1), Some(4)));
-    assert_eq!((link("done")["dashed"].as_bool(), link("event")["end"].as_str(), link("event")["dashed"].as_bool()), (Some(true), Some("arrow"), Some(false)));
+    assert_eq!(
+        (link("ok")["operand"].as_u64(), link("refused")["operand"].as_u64(), link("refused")["order"].as_u64()),
+        (Some(0), Some(1), Some(4))
+    );
+    assert_eq!(
+        (link("done")["dashed"].as_bool(), link("event")["end"].as_str(), link("event")["dashed"].as_bool()),
+        (Some(true), Some("arrow"), Some(false))
+    );
     // Lifelines side by side by their width: no head runs into the next.
-    let heads: Vec<(f64, f64)> = read["shapes"].as_array().unwrap().iter().filter(|s| s["form"] == "lifeline").map(|s| (s["x"].as_f64().unwrap(), s["w"].as_f64().unwrap())).collect();
+    let heads: Vec<(f64, f64)> = read["shapes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["form"] == "lifeline")
+        .map(|s| (s["x"].as_f64().unwrap(), s["w"].as_f64().unwrap()))
+        .collect();
     assert!(heads.windows(2).all(|w| w[0].0 + w[0].1 < w[1].0), "{heads:?}");
     let ids = |k: &str| link(k)["id"].clone();
-    let edited = ok(draw::edit_diagram(&mut vault, &json!({"path": alt["path"], "ops": [
+    let edited = ok(draw::edit_diagram(
+        &mut vault,
+        &json!({"path": alt["path"], "ops": [
         {"op": "wrap", "key": "opt", "text": "opt\n[renamed]", "messages": [ids("ok")]},
-        {"op": "reorder", "id": ids("event"), "to": 0}]})));
+        {"op": "reorder", "id": ids("event"), "to": 0}]}),
+    ));
     let opt = edited["shapes"].as_array().unwrap().iter().find(|s| s["text"] == "opt\n[renamed]").unwrap().clone();
     assert_eq!((opt["parent"].clone(), opt["operand"].as_u64()), (frame["id"].clone(), Some(0)));
-    let order = |text: &str| edited["links"].as_array().unwrap().iter().find(|l| l["text"] == text).unwrap()["order"].as_u64();
+    let order =
+        |text: &str| edited["links"].as_array().unwrap().iter().find(|l| l["text"] == text).unwrap()["order"].as_u64();
     assert_eq!((order("event"), order("call")), (Some(0), Some(1)));
     // What cannot be: a skipped message, more branches than guards, a shape for a message, a ref.
-    let mut refuse = |fragments: Value| err(draw::create_diagram(&mut vault, &json!({"name": "Bad", "from": {"shapes": lives, "links": links, "fragments": fragments}})));
+    let mut refuse = |fragments: Value| {
+        err(draw::create_diagram(
+            &mut vault,
+            &json!({"name": "Bad", "from": {"shapes": lives, "links": links, "fragments": fragments}}),
+        ))
+    };
     assert!(refuse(json!([{"text": "alt\n[a]\n[b]", "operands": [["write"], ["ok"]]}])).contains("cannot skip"));
     assert!(refuse(json!([{"text": "alt\n[a]", "operands": [["write"], ["done"]]}])).contains("guard"));
     assert!(refuse(json!([{"text": "loop\n[each]", "messages": ["a"]}])).contains("not a message"));
     assert!(refuse(json!([{"text": "ref\nLogin", "messages": ["call"]}])).contains("ref"));
     assert!(refuse(json!([{"text": "alt\n[a]\n[b]", "operands": [["ok"], ["write"]]}])).contains("follow one another"));
     assert!(!root.join("Bad.svg").exists());
-    let mid = ok(draw::create_diagram(&mut vault, &json!({
-        "name": "Assoc",
-        "from": {"shapes": [
-            {"key": "a", "form": "rect", "text": "A", "x": 0, "y": 0},
-            {"key": "b", "form": "rect", "text": "B", "x": 240, "y": 0},
-            {"key": "c", "form": "rect", "text": "C", "x": 120, "y": 160}
-        ], "links": [
-            {"key": "ab", "from": "a", "to": "b", "relation": "association"},
-            {"from": "c", "to": {"mid": "ab"}, "relation": "association-class"}
-        ]}
-    })));
+    let mid = ok(draw::create_diagram(
+        &mut vault,
+        &json!({
+            "name": "Assoc",
+            "from": {"shapes": [
+                {"key": "a", "form": "rect", "text": "A", "x": 0, "y": 0},
+                {"key": "b", "form": "rect", "text": "B", "x": 240, "y": 0},
+                {"key": "c", "form": "rect", "text": "C", "x": 120, "y": 160}
+            ], "links": [
+                {"key": "ab", "from": "a", "to": "b", "relation": "association"},
+                {"from": "c", "to": {"mid": "ab"}, "relation": "association-class"}
+            ]}
+        }),
+    ));
     let assoc = ok(draw::read_diagram(&vault, &json!({"path": mid["path"]})));
     assert!(assoc["links"].as_array().unwrap().iter().any(|l| l["to"]["mid"].is_number()));
     let mut shapes = Vec::new();
@@ -490,17 +616,26 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
     svg.insert_str(at, "future-line\n");
     fs::write(root.join("Types.svg"), &svg).unwrap();
     let shape = ok(draw::read_diagram(&vault, &json!({"path": "Types.svg"})))["shapes"][0]["id"].as_u64().unwrap();
-    ok(draw::edit_diagram(&mut vault, &json!({"path": "Types.svg", "ops": [{"op": "update", "id": shape, "text": "Renamed"}]})));
+    ok(draw::edit_diagram(
+        &mut vault,
+        &json!({"path": "Types.svg", "ops": [{"op": "update", "id": shape, "text": "Renamed"}]}),
+    ));
     assert!(fs::read_to_string(root.join("Types.svg")).unwrap().contains("future-line"));
     svg = fs::read_to_string(root.join("Types.svg")).unwrap();
     let svg = svg.replacen("version ", "version 99 ", 1);
     fs::write(root.join("Types.svg"), svg).unwrap();
     assert_eq!(ok(draw::read_diagram(&vault, &json!({"path": "Types.svg"})))["read_only"], true);
-    assert!(err(draw::edit_diagram(&mut vault, &json!({"path": "Types.svg", "ops": [{"op": "relayout"}]}))).contains("read-only"));
+    assert!(
+        err(draw::edit_diagram(&mut vault, &json!({"path": "Types.svg", "ops": [{"op": "relayout"}]})))
+            .contains("read-only")
+    );
     // The server speaks English (`lang::speak_english`); tests run in French.
     let library = logic::lang::in_english(|| ok(draw::library(&json!({"family": "sequence"}))));
     let every = logic::lang::in_english(|| ok(draw::library(&json!({}))));
-    assert!(every["shapes"].as_array().unwrap().iter().all(|s| s["family"] != "other"), "a family of the library has no key");
+    assert!(
+        every["shapes"].as_array().unwrap().iter().all(|s| s["family"] != "other"),
+        "a family of the library has no key"
+    );
     assert!(library["shapes"].as_array().unwrap().iter().any(|s| s["form"] == "lifeline"));
     assert!(library["templates"].as_array().unwrap().iter().any(|s| s["key"] == "sequence"));
     let empty = ok(draw::create_diagram(&mut vault, &json!({"name": "Empty", "from": {"template": "class"}})));
@@ -508,23 +643,44 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
     let light = ok(draw::render(&mut server, &json!({"path": empty["path"], "theme": "light", "width": 400})));
     let dark = ok(draw::render(&mut server, &json!({"path": empty["path"], "theme": "dark", "width": 400})));
     assert!(light["width"].as_u64().unwrap() > 0 && light["width"].as_u64().unwrap() <= 8192);
-    assert_ne!(server_image(&mut server, &json!({"path": empty["path"], "theme": "light"})), server_image(&mut server, &json!({"path": empty["path"], "theme": "dark"})));
+    assert_ne!(
+        server_image(&mut server, &json!({"path": empty["path"], "theme": "light"})),
+        server_image(&mut server, &json!({"path": empty["path"], "theme": "dark"}))
+    );
     assert_eq!(dark["kind"], "diagram");
     fs::write(root.join("Wide.svg"), r#"<svg xmlns="http://www.w3.org/2000/svg" width="10000" height="100" viewBox="0 0 10000 100"><rect width="10000" height="100" fill="black"/></svg>"#).unwrap();
     server.vault.as_mut().unwrap().rescan();
     let wide = ok(draw::render(&mut server, &json!({"path": "Wide.svg", "width": 20000})));
     assert!(wide["width"].as_u64().unwrap() <= 8192, "{}", wide["width"]);
-    let blank = ok(draw::create_diagram(&mut server.vault.as_mut().unwrap(), &json!({"name": "Blank", "from": {"shapes": [], "links": []}})));
+    let blank = ok(draw::create_diagram(
+        &mut server.vault.as_mut().unwrap(),
+        &json!({"name": "Blank", "from": {"shapes": [], "links": []}}),
+    ));
     let png = ok(draw::render(&mut server, &json!({"path": blank["path"]})));
     assert!(png["width"].as_u64().unwrap() > 0 && png["height"].as_u64().unwrap() > 0);
-    let imported = ok(draw::import_diagram(server.vault.as_mut().unwrap(), &json!({
-        "name": "Imported",
-        "format": "excalidraw",
-        "content": r##"{"type":"excalidraw","elements":[{"id":"a","type":"rectangle","x":0,"y":0,"width":80,"height":40,"isDeleted":false,"strokeColor":"#000000","backgroundColor":"transparent","strokeStyle":"solid","roundness":null,"text":"Box"}]}"##
-    })));
+    let imported = ok(draw::import_diagram(
+        server.vault.as_mut().unwrap(),
+        &json!({
+            "name": "Imported",
+            "format": "excalidraw",
+            "content": r##"{"type":"excalidraw","elements":[{"id":"a","type":"rectangle","x":0,"y":0,"width":80,"height":40,"isDeleted":false,"strokeColor":"#000000","backgroundColor":"transparent","strokeStyle":"solid","roundness":null,"text":"Box"}]}"##
+        }),
+    ));
     assert!(imported["path"].as_str().unwrap().ends_with(".svg"));
-    assert!(err(draw::import_diagram(server.vault.as_mut().unwrap(), &json!({"name": "Bad", "format": "excalidraw", "content": "nope"}))).contains("Excalidraw"));
-    assert!(err(draw::import_diagram(server.vault.as_mut().unwrap(), &json!({"name": "Zip", "format": "drawio", "content": "<mxfile></mxfile>"}))).contains("compressed"));
+    assert!(
+        err(draw::import_diagram(
+            server.vault.as_mut().unwrap(),
+            &json!({"name": "Bad", "format": "excalidraw", "content": "nope"})
+        ))
+        .contains("Excalidraw")
+    );
+    assert!(
+        err(draw::import_diagram(
+            server.vault.as_mut().unwrap(),
+            &json!({"name": "Zip", "format": "drawio", "content": "<mxfile></mxfile>"})
+        ))
+        .contains("compressed")
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -544,29 +700,56 @@ fn read_only_hides_writing_and_the_guide_is_a_resource() {
     assert!(err(tools::call(&mut server, "create_note", &json!({"title": "X"}))).contains("read-only"));
     let init = server.answer(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{}}}"#).unwrap();
     assert!(init["result"]["instructions"].as_str().unwrap().contains("read-only"));
-    let page = server.answer(r#"{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"stacks://guide/writing"}}"#).unwrap();
+    let page = server
+        .answer(r#"{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"stacks://guide/writing"}}"#)
+        .unwrap();
     assert!(page["result"]["contents"][0]["text"].as_str().unwrap().contains("Writing notes"));
-    let library = server.answer(r#"{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"stacks://library"}}"#).unwrap();
+    let library = server
+        .answer(r#"{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"stacks://library"}}"#)
+        .unwrap();
     assert!(library["result"]["contents"][0]["text"].as_str().unwrap().contains("lifeline"));
-    let note = server.answer(r#"{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"stacks://note/Note.md"}}"#).unwrap();
+    let note = server
+        .answer(r#"{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"stacks://note/Note.md"}}"#)
+        .unwrap();
     assert!(note["result"]["contents"][0]["text"].as_str().unwrap().contains("flowchart"));
     let prompt = server.answer(r#"{"jsonrpc":"2.0","id":5,"method":"prompts/get","params":{"name":"review_note","arguments":{"note":"Note"}}}"#).unwrap();
     assert!(prompt["result"]["messages"][0]["content"]["text"].as_str().unwrap().contains("add_comment"));
-    assert_eq!(server.answer(r#"{"jsonrpc":"2.0","id":6,"method":"prompts/get","params":{"name":"review_note","arguments":{}}}"#).unwrap()["error"]["code"], -32602);
+    assert_eq!(
+        server
+            .answer(r#"{"jsonrpc":"2.0","id":6,"method":"prompts/get","params":{"name":"review_note","arguments":{}}}"#)
+            .unwrap()["error"]["code"],
+        -32602
+    );
     let prompts = server.answer(r#"{"jsonrpc":"2.0","id":7,"method":"prompts/list"}"#).unwrap();
     assert_eq!(prompts["result"]["prompts"].as_array().unwrap().len(), 7);
-    let text = |server: &mut Server, request: &str| server.answer(request).unwrap()["result"]["messages"][0]["content"]["text"].as_str().unwrap().to_string();
-    let week = text(&mut server, r#"{"jsonrpc":"2.0","id":8,"method":"prompts/get","params":{"name":"weekly_review"}}"#);
+    let text = |server: &mut Server, request: &str| {
+        server.answer(request).unwrap()["result"]["messages"][0]["content"]["text"].as_str().unwrap().to_string()
+    };
+    let week =
+        text(&mut server, r#"{"jsonrpc":"2.0","id":8,"method":"prompts/get","params":{"name":"weekly_review"}}"#);
     assert!(week.contains("holds today") && week.contains("Do not call daily_note"), "{week}");
-    let week = text(&mut server, r#"{"jsonrpc":"2.0","id":9,"method":"prompts/get","params":{"name":"weekly_review","arguments":{"date":"2026-10-28"}}}"#);
+    let week = text(
+        &mut server,
+        r#"{"jsonrpc":"2.0","id":9,"method":"prompts/get","params":{"name":"weekly_review","arguments":{"date":"2026-10-28"}}}"#,
+    );
     assert!(week.contains("holds 2026-10-28"), "{week}");
-    let orphans = text(&mut server, r#"{"jsonrpc":"2.0","id":10,"method":"prompts/get","params":{"name":"link_orphans","arguments":{}}}"#);
+    let orphans = text(
+        &mut server,
+        r#"{"jsonrpc":"2.0","id":10,"method":"prompts/get","params":{"name":"link_orphans","arguments":{}}}"#,
+    );
     assert!(orphans.contains("in the vault") && orphans.contains("note_links"), "{orphans}");
-    let orphans = text(&mut server, r#"{"jsonrpc":"2.0","id":11,"method":"prompts/get","params":{"name":"link_orphans","arguments":{"folder":"Projets/Été"}}}"#);
+    let orphans = text(
+        &mut server,
+        r#"{"jsonrpc":"2.0","id":11,"method":"prompts/get","params":{"name":"link_orphans","arguments":{"folder":"Projets/Été"}}}"#,
+    );
     assert!(orphans.contains("the folder \"Projets/Été\""), "{orphans}");
     let tags = text(&mut server, r#"{"jsonrpc":"2.0","id":12,"method":"prompts/get","params":{"name":"tidy_tags"}}"#);
     assert!(tags.contains("list_tags") && tags.contains("wait for the user"), "{tags}");
-    assert_eq!(server.answer(r#"{"jsonrpc":"2.0","id":13,"method":"prompts/get","params":{"name":"nope"}}"#).unwrap()["error"]["code"], -32602);
+    assert_eq!(
+        server.answer(r#"{"jsonrpc":"2.0","id":13,"method":"prompts/get","params":{"name":"nope"}}"#).unwrap()["error"]
+            ["code"],
+        -32602
+    );
     let rendered = tools::call(&mut server, "render", &json!({"note": "Note", "block": 1}));
     assert!(!rendered.is_error, "{}", rendered.structured);
     assert_eq!(rendered.content[1]["mimeType"], "image/png");
@@ -607,10 +790,14 @@ fn every_template_and_family_is_reachable_by_its_key() {
         for row in templates {
             let key = row["key"].as_str().unwrap();
             assert_ne!(key, "diagram", "a template has no key");
-            let made = ok(draw::create_diagram(&mut vault, &json!({"name": format!("T-{key}-{english}"), "from": {"template": key}})));
+            let made = ok(draw::create_diagram(
+                &mut vault,
+                &json!({"name": format!("T-{key}-{english}"), "from": {"template": key}}),
+            ));
             assert!(made["path"].as_str().is_some());
         }
-        let families: std::collections::BTreeSet<&str> = all["shapes"].as_array().unwrap().iter().map(|s| s["family"].as_str().unwrap()).collect();
+        let families: std::collections::BTreeSet<&str> =
+            all["shapes"].as_array().unwrap().iter().map(|s| s["family"].as_str().unwrap()).collect();
         assert!(families.len() >= 6 && !families.contains("other"));
         for family in families {
             let one = run(&|| ok(draw::library(&json!({"family": family}))));
@@ -618,7 +805,10 @@ fn every_template_and_family_is_reachable_by_its_key() {
             assert!(!shapes.is_empty() && shapes.iter().all(|s| s["family"] == family));
         }
     }
-    assert!(err(draw::create_diagram(&mut vault, &json!({"name": "X", "from": {"template": "nope"}}))).contains("no template"));
+    assert!(
+        err(draw::create_diagram(&mut vault, &json!({"name": "X", "from": {"template": "nope"}})))
+            .contains("no template")
+    );
     fs::remove_dir_all(root).unwrap();
 }
 

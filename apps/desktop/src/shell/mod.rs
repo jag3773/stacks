@@ -34,27 +34,38 @@ mod travel;
 mod updates;
 mod vaults;
 
-use platform::config;
 use capture::*;
 use drops::*;
 use help::*;
 use keymap::*;
 use pane::*;
+use platform::config;
 use toasts::*;
 
 use crate::actions::*;
 use crate::ui::keys::{self, MOD};
-use logic::lang::{date_name, time_name, tr};
-use logic::{self, commands, diagram, embed, history, import, layout::{self, Node, Side, Zone}, markdown, prefs::Prefs, recall, table};
-use platform::{self, clock::{clock, today}, figure, git, update};
-use store::vault;
-use crate::ui::{self,
+use crate::ui::{
+    self,
     assets::{Assets, FAMILIES, init_fonts, logo},
     line,
     theme::{Page, THEMES, Theme, Wide},
     widgets::{drag_window, icon_button, keycaps},
 };
 use crate::views::{canvas, editor, field, graph, kanban, nav, palette, sheet, viewer};
+use logic::lang::{date_name, time_name, tr};
+use logic::{
+    self, commands, diagram, embed, history, import,
+    layout::{self, Node, Side, Zone},
+    markdown,
+    prefs::Prefs,
+    recall, table,
+};
+use platform::{
+    self,
+    clock::{clock, today},
+    figure, git, update,
+};
+use store::vault;
 
 use std::{
     fs,
@@ -64,12 +75,10 @@ use std::{
 };
 
 use gpui::{
-    Animation, AnimationExt, App, Application, Bounds, ClipboardItem, Context,
-    CursorStyle, Decorations, Div, Entity, FocusHandle, Focusable, KeyBinding, MouseButton,
-    MouseMoveEvent, ObjectFit, Stateful, PathPromptOptions, Pixels, Point, ResizeEdge, Size, TitlebarOptions,
-    Transformation,
-    Window, WindowBounds, WindowBackgroundAppearance, WindowDecorations,
-    WindowOptions, div, ease_out_quint, img, percentage, point, prelude::*, px, size, svg,
+    Animation, AnimationExt, App, Application, Bounds, ClipboardItem, Context, CursorStyle, Decorations, Div, Entity,
+    FocusHandle, Focusable, KeyBinding, MouseButton, MouseMoveEvent, ObjectFit, PathPromptOptions, Pixels, Point,
+    ResizeEdge, Size, Stateful, TitlebarOptions, Transformation, Window, WindowBackgroundAppearance, WindowBounds,
+    WindowDecorations, WindowOptions, div, ease_out_quint, img, percentage, point, prelude::*, px, size, svg,
 };
 
 use canvas::{Canvas, CanvasEvent};
@@ -77,12 +86,12 @@ use diagram::Diagram;
 use editor::{Chrome, Editor, EditorEvent};
 use graph::{Graph, GraphEvent};
 use history::{History, Place, Shown};
+use logic::note::Note;
 use markdown::Link;
 use nav::{Mode, Nav, Panel};
 use palette::{Entry, Palette, PaletteEvent, Setting, TemplateAct};
 use sheet::{Pick, Sheet, SheetEvent};
 use table::{Encoding, Format, Style};
-use logic::note::Note;
 
 /// The icon grid: where it opens, for which item, the cell the keys are on (0: no icon), and what
 /// had the focus before it.
@@ -229,12 +238,7 @@ impl Shell {
 }
 
 impl Shell {
-    fn new(
-        vault: Option<PathBuf>,
-        recent: Vec<PathBuf>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    fn new(vault: Option<PathBuf>, recent: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let prefs = Prefs::parse(&config::load(config::File::Settings));
         let theme = Theme::of(&prefs, window.appearance());
         let pane = Self::new_pane(theme, window, cx);
@@ -256,7 +260,9 @@ impl Shell {
             shell.update(cx, |this, cx| this.may_close_window(window, cx)).unwrap_or(true)
         });
         cx.on_app_quit(|this, cx| {
-            this.each_pane(|this| { this.leave(cx); });
+            this.each_pane(|this| {
+                this.leave(cx);
+            });
             async {}
         })
         .detach();
@@ -377,18 +383,25 @@ impl Shell {
         }));
         // Changed shortcuts; a faulty line of the file is dropped and reported.
         let open = editable();
-        let (changes, faults) = keys::read(&config::load(config::File::Keys), &this.bound, &|action| open.contains(action));
+        let (changes, faults) =
+            keys::read(&config::load(config::File::Keys), &this.bound, &|action| open.contains(action));
         if !changes.is_empty() {
             this.changes = changes;
             this.rebind(cx);
         }
         if let Some(first) = faults.first() {
             let more = if faults.len() > 1 { format!(" (+{})", faults.len() - 1) } else { String::new() };
-            this.say(Tone::Failed, format!("{} {first}{more}", tr("Shortcut ignored in the keys file:", "Raccourci ignoré dans le fichier keys :")), cx);
+            this.say(
+                Tone::Failed,
+                format!(
+                    "{} {first}{more}",
+                    tr("Shortcut ignored in the keys file:", "Raccourci ignoré dans le fichier keys :")
+                ),
+                cx,
+            );
         }
         this
     }
-
 }
 
 /// Opens the main window, or the quick-capture window with `--capture`.
@@ -426,10 +439,7 @@ pub fn run() {
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Stacks".into()),
-                    ..Default::default()
-                }),
+                titlebar: Some(TitlebarOptions { title: Some("Stacks".into()), ..Default::default() }),
                 // Must match the .desktop file name for the desktop to associate the icon.
                 app_id: Some("io.github.jag3773.Stacks".into()),
                 // On Linux the app draws its title bar. Asking for

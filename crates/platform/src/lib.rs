@@ -29,9 +29,7 @@ use std::{ffi::OsStr, process::Command};
 #[cfg(target_os = "linux")]
 pub fn skip_absent_nvidia_driver() {
     let has_nvidia = std::fs::read_dir("/sys/bus/pci/devices").is_ok_and(|devices| {
-        devices.flatten().any(|d| {
-            std::fs::read_to_string(d.path().join("vendor")).is_ok_and(|v| v.trim() == "0x10de")
-        })
+        devices.flatten().any(|d| std::fs::read_to_string(d.path().join("vendor")).is_ok_and(|v| v.trim() == "0x10de"))
     });
     if !has_nvidia && std::env::var_os("VK_LOADER_DRIVERS_DISABLE").is_none() {
         // Safe: called at the very start of `main`, before any thread is created.

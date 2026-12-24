@@ -23,7 +23,8 @@ pub(super) fn png(w: u32, h: u32) -> Vec<u8> {
         out.extend(crc(&body).to_be_bytes());
         out
     };
-    let raw: Vec<u8> = (0..h).flat_map(|_| std::iter::once(0).chain((0..w).map(|x| (x * 7 % 200) as u8 + 20))).collect();
+    let raw: Vec<u8> =
+        (0..h).flat_map(|_| std::iter::once(0).chain((0..w).map(|x| (x * 7 % 200) as u8 + 20))).collect();
     let mut z = vec![0x78, 0x01];
     let blocks: Vec<&[u8]> = raw.chunks(65_535).collect();
     for (i, block) in blocks.iter().enumerate() {
@@ -47,7 +48,10 @@ pub(super) fn png(w: u32, h: u32) -> Vec<u8> {
 const GIF: &[u8] = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;";
 
 fn inside(inner: Bounds<Pixels>, outer: Bounds<Pixels>) -> bool {
-    inner.left() >= outer.left() && inner.right() <= outer.right() && inner.top() >= outer.top() && inner.bottom() <= outer.bottom()
+    inner.left() >= outer.left()
+        && inner.right() <= outer.right()
+        && inner.top() >= outer.top()
+        && inner.bottom() <= outer.bottom()
 }
 
 type Found = Vec<(usize, Bounds<Pixels>, Bounds<Pixels>, bool)>;
@@ -109,7 +113,8 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx.run_until_parked();
     let page = Page { shell };
-    let window = |cx: &mut gpui::VisualTestContext| Bounds::new(point(px(0.), px(0.)), cx.update(|w, _| w.viewport_size()));
+    let window =
+        |cx: &mut gpui::VisualTestContext| Bounds::new(point(px(0.), px(0.)), cx.update(|w, _| w.viewport_size()));
 
     // Every kind, at every width: the button sits in the picture's top right corner when the
     // picture can hold it, beside it when not, inside the window and its band, and does not move
@@ -136,10 +141,16 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
             assert_eq!(btn.size, size(px(22.), px(22.)), "{what} at {width}");
             assert!(inside(btn, window(cx)), "{what} at {width}: {btn:?} outside the window");
             let band = (pic.top(), pic.top() + pic.size.height.max(px(22.)));
-            assert!(btn.top() >= band.0 && btn.bottom() <= band.1, "{what} at {width}: {btn:?} leaves the band of {pic:?}");
+            assert!(
+                btn.top() >= band.0 && btn.bottom() <= band.1,
+                "{what} at {width}: {btn:?} leaves the band of {pic:?}"
+            );
             if pic.size.width >= px(44.) && pic.size.height >= px(44.) && !line.contains('$') {
                 // Top right corner; a picture scrolled up keeps the button in view.
-                assert!(inside(btn, pic) && pic.right() - btn.right() == px(6.), "{what} at {width}: {btn:?} on {pic:?}");
+                assert!(
+                    inside(btn, pic) && pic.right() - btn.right() == px(6.),
+                    "{what} at {width}: {btn:?} on {pic:?}"
+                );
                 assert!(pic.size.height > px(900.) || btn.top() - pic.top() == px(6.), "{what} at {width}: corner");
             } else if btn.left() < pic.right() {
                 // A full line: the button is at its right edge, over the picture.
@@ -149,7 +160,10 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
             }
             page.hover(cx, point(px(width - 10.), btn.center().y));
             assert!(!page.found(cx)[0].3, "{what}: shown with the pointer away");
-            page.hover(cx, point(pic.left() + pic.size.width / 2., btn.center().y.clamp(pic.top(), pic.bottom() - px(0.5))));
+            page.hover(
+                cx,
+                point(pic.left() + pic.size.width / 2., btn.center().y.clamp(pic.top(), pic.bottom() - px(0.5))),
+            );
             let over = page.found(cx)[0];
             assert!(over.3 && over.2 == btn, "{what} at {width}: shown over the picture, same place: {over:?}");
             page.hover(cx, btn.center());
@@ -186,7 +200,13 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
     assert!(page.viewer(cx).is_none());
 
     // Raster viewer: opens fitted, zoom keys and bounds, wheel toward the pointer, drag, Escape.
-    for (line, what) in [("![](grand.png)", "300x200"), ("![](un.png)", "1x1"), ("![](large.png)", "8000x20"), ("![](haut.png)", "60x3000"), ("![](fin.gif)", "gif")] {
+    for (line, what) in [
+        ("![](grand.png)", "300x200"),
+        ("![](un.png)", "1x1"),
+        ("![](large.png)", "8000x20"),
+        ("![](haut.png)", "60x3000"),
+        ("![](fin.gif)", "gif"),
+    ] {
         page.load(cx, &format!("{line}\nfin"));
         let found = page.found(cx);
         page.hover(cx, found[0].1.origin + point(px(5.), px(5.)));
@@ -232,7 +252,9 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
     }
 
     // Formulas and a note's SVG open in the SVG viewer.
-    for (line, what) in [("$$\nx^2 + y^2\n$$", "display formula"), ("soit $x^2$ ici", "inline formula"), ("![](schéma.svg)", "svg")] {
+    for (line, what) in
+        [("$$\nx^2 + y^2\n$$", "display formula"), ("soit $x^2$ ici", "inline formula"), ("![](schéma.svg)", "svg")]
+    {
         for theme in ["Stacks Light", "Stacks Dark"] {
             page.shell.update_in(cx, |s, window, cx| {
                 s.prefs.theme = theme.into();
@@ -286,7 +308,8 @@ fn pointer_events_between_an_edit_and_the_layout_do_not_panic(cx: &mut TestAppCo
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx.run_until_parked();
     let page = Page { shell };
-    let long = "- [ ] première tâche\n".to_string() + &"```mermaid\ngraph TD\nA-->B\n```\n\n".repeat(12) + "- [ ] tâche\n";
+    let long =
+        "- [ ] première tâche\n".to_string() + &"```mermaid\ngraph TD\nA-->B\n```\n\n".repeat(12) + "- [ ] tâche\n";
     // The shorter text cuts nothing, falls inside no character, or leaves a lone multi-byte one.
     for short in ["", "x", "é", "日本", "```mermaid"] {
         page.load(cx, &long);

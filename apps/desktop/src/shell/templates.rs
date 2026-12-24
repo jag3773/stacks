@@ -8,7 +8,8 @@ impl Shell {
         let Some(root) = &self.vault else {
             return Vec::new();
         };
-        let mut found: Vec<PathBuf> = self.notes.iter().filter(|n| vault::in_templates(root, &n.path)).map(|n| n.path.clone()).collect();
+        let mut found: Vec<PathBuf> =
+            self.notes.iter().filter(|n| vault::in_templates(root, &n.path)).map(|n| n.path.clone()).collect();
         found.sort_by_key(|path| vault::natural(&vault::stem(path)));
         found
     }
@@ -35,27 +36,46 @@ impl Shell {
             );
         }
         let names = found.iter().map(|path| vault::stem(path)).collect();
-        let label = if act == TemplateAct::New { tr("New note from a template", "Nouvelle note depuis un modèle") } else { tr("Insert a template", "Insérer un modèle") };
+        let label = if act == TemplateAct::New {
+            tr("New note from a template", "Nouvelle note depuis un modèle")
+        } else {
+            tr("Insert a template", "Insérer un modèle")
+        };
         let theme = self.theme;
         let palette = cx.new(|cx| Palette::choose(label, names, "", theme, cx));
         cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
             if matches!(event, PaletteEvent::Preview(_)) {
                 return;
             }
-            let chosen = palette.read(cx).chosen().and_then(|i| found.get(i)).cloned().filter(|_| matches!(event, PaletteEvent::Submit(_)));
+            let chosen = palette
+                .read(cx)
+                .chosen()
+                .and_then(|i| found.get(i))
+                .cloned()
+                .filter(|_| matches!(event, PaletteEvent::Submit(_)));
             this.palette = None;
             window.focus(&this.pane().editor.focus_handle(cx));
             match (chosen, act) {
                 (Some(template), TemplateAct::New) => {
                     // The note is born in the folder chosen in the tree, never in the templates one.
                     let root = this.vault.clone().unwrap_or_default();
-                    let dir = this.nav.target_dir().filter(|dir| !vault::in_templates(&root, &dir.join("x.md"))).unwrap_or(root);
-                    this.ask(tr("Name of the note", "Nom de la note"), "", window, cx, move |this, name, window, cx| {
-                        // Note born, we write: the cursor is at its mark, focus in the editor.
-                        if this.create_from(&template, &name, &dir, window, cx).is_some() {
-                            window.focus(&this.pane().editor.focus_handle(cx));
-                        }
-                    });
+                    let dir = this
+                        .nav
+                        .target_dir()
+                        .filter(|dir| !vault::in_templates(&root, &dir.join("x.md")))
+                        .unwrap_or(root);
+                    this.ask(
+                        tr("Name of the note", "Nom de la note"),
+                        "",
+                        window,
+                        cx,
+                        move |this, name, window, cx| {
+                            // Note born, we write: the cursor is at its mark, focus in the editor.
+                            if this.create_from(&template, &name, &dir, window, cx).is_some() {
+                                window.focus(&this.pane().editor.focus_handle(cx));
+                            }
+                        },
+                    );
                 }
                 (Some(template), _) => this.insert_template(&template, cx),
                 (None, _) => {}
@@ -70,23 +90,42 @@ impl Shell {
 
     /// Note `name` in `dir`, written from the template, opened, the cursor at its mark. Nothing is
     /// overwritten: a taken name is refused. `None` if it could not be born.
-    pub(super) fn create_from(&mut self, template: &Path, name: &str, dir: &Path, window: &mut Window, cx: &mut Context<Self>) -> Option<PathBuf> {
+    pub(super) fn create_from(
+        &mut self,
+        template: &Path,
+        name: &str,
+        dir: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<PathBuf> {
         let root = self.vault.clone()?;
         let text = match fs::read_to_string(template) {
             Ok(text) => text,
             Err(e) => {
-                self.say(Tone::Failed, format!("{} : {}", tr("Template not read", "Modèle illisible"), logic::lang::io_reason(&e)), cx);
+                self.say(
+                    Tone::Failed,
+                    format!("{} : {}", tr("Template not read", "Modèle illisible"), logic::lang::io_reason(&e)),
+                    cx,
+                );
                 return None;
             }
         };
         let path = dir.join(format!("{name}.md"));
         if vault::name_taken(dir, &format!("{name}.md")).is_some() {
-            self.say(Tone::Failed, format!("{} « {name} »", tr("A note already has the name", "Une note porte déjà le nom")), cx);
+            self.say(
+                Tone::Failed,
+                format!("{} « {name} »", tr("A note already has the name", "Une note porte déjà le nom")),
+                cx,
+            );
             return None;
         }
         let (body, cursor) = markdown::fill(&text, name, &date_name(today()), &time_name(clock()));
         if let Err(e) = vault::write(&path, &body) {
-            self.say(Tone::Failed, format!("{} : {}", tr("Note not created", "Note non créée"), logic::lang::io_reason(&e)), cx);
+            self.say(
+                Tone::Failed,
+                format!("{} : {}", tr("Note not created", "Note non créée"), logic::lang::io_reason(&e)),
+                cx,
+            );
             return None;
         }
         self.rescan(&root, cx);
@@ -103,7 +142,13 @@ impl Shell {
         }
         let text = match fs::read_to_string(template) {
             Ok(text) => text,
-            Err(e) => return self.say(Tone::Failed, format!("{} : {}", tr("Template not read", "Modèle illisible"), logic::lang::io_reason(&e)), cx),
+            Err(e) => {
+                return self.say(
+                    Tone::Failed,
+                    format!("{} : {}", tr("Template not read", "Modèle illisible"), logic::lang::io_reason(&e)),
+                    cx,
+                );
+            }
         };
         let title = self.pane().path.as_deref().map(vault::stem).unwrap_or_default();
         let (body, cursor) = markdown::fill(&text, &title, &date_name(today()), &time_name(clock()));
@@ -124,14 +169,22 @@ impl Shell {
             let dir = vault::template_dir(&root, &this.dirs).unwrap_or_else(|| root.join("Templates"));
             let path = dir.join(format!("{name}.md"));
             if vault::name_taken(&dir, &format!("{name}.md")).is_some() {
-                return this.say(Tone::Failed, format!("{} « {name} »", tr("A template already has the name", "Un modèle porte déjà le nom")), cx);
+                return this.say(
+                    Tone::Failed,
+                    format!("{} « {name} »", tr("A template already has the name", "Un modèle porte déjà le nom")),
+                    cx,
+                );
             }
             match fs::create_dir_all(&dir).and_then(|()| vault::write(&path, &text)) {
                 Ok(()) => {
                     this.rescan(&root, cx);
                     this.say(Tone::Done, format!("{} {name}", tr("Template saved:", "Modèle enregistré :")), cx);
                 }
-                Err(e) => this.say(Tone::Failed, format!("{} : {}", tr("Template not saved", "Modèle non enregistré"), logic::lang::io_reason(&e)), cx),
+                Err(e) => this.say(
+                    Tone::Failed,
+                    format!("{} : {}", tr("Template not saved", "Modèle non enregistré"), logic::lang::io_reason(&e)),
+                    cx,
+                ),
             }
         });
     }

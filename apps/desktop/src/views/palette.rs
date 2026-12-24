@@ -6,15 +6,18 @@ use std::{path::PathBuf, sync::Arc};
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt, App, Context, ElementInputHandler,
-    EventEmitter, FocusHandle, Focusable, MouseButton, Pixels, Window,
-    actions, canvas, div, ease_out_quint, prelude::*, px, svg,
+    Animation, AnimationExt, App, Context, ElementInputHandler, EventEmitter, FocusHandle, Focusable, MouseButton,
+    Pixels, Window, actions, canvas, div, ease_out_quint, prelude::*, px, svg,
 };
 
+use crate::{
+    ui::line::{self, Line},
+    ui::theme::Theme,
+    ui::widgets::keycaps,
+};
+use logic::lang::{fold, tr};
 use logic::markdown::ListStyle;
 use logic::rank::{Words, fuzzy};
-use logic::lang::{fold, tr};
-use crate::{ui::theme::Theme, ui::line::{self, Line}, ui::widgets::keycaps};
 
 /// Height of a row of the list.
 const ROW: f32 = 38.;
@@ -236,7 +239,10 @@ impl Palette {
 
     /// The folder of the file in the vault, as a path; empty at the root.
     fn folder_of(&self, path: &std::path::Path) -> String {
-        path.parent().and_then(|dir| dir.strip_prefix(&self.root).ok()).map(|dir| dir.to_string_lossy().into_owned()).unwrap_or_default()
+        path.parent()
+            .and_then(|dir| dir.strip_prefix(&self.root).ok())
+            .map(|dir| dir.to_string_lossy().into_owned())
+            .unwrap_or_default()
     }
 
     pub fn new(entries: Vec<Entry>, query: &str, theme: Theme, cx: &mut Context<Self>) -> Self {
@@ -280,7 +286,12 @@ impl Palette {
     }
 
     /// Offers to undo the last vault replacement, if there is one.
-    pub fn with_commands(mut self, commands: Vec<logic::commands::Command>, here: usize, context: &'static str) -> Self {
+    pub fn with_commands(
+        mut self,
+        commands: Vec<logic::commands::Command>,
+        here: usize,
+        context: &'static str,
+    ) -> Self {
         (self.commands, self.here, self.context) = (commands, here, context);
         self.refresh();
         self
@@ -306,10 +317,7 @@ impl Palette {
 
     /// Input field prefilled with `text`; Enter emits `Submit`.
     pub fn prompt(label: impl Into<String>, text: &str, theme: Theme, cx: &mut Context<Self>) -> Self {
-        let mut this = Self {
-            prompt: Some(label.into()),
-            ..Self::new(Vec::new(), text, theme, cx)
-        };
+        let mut this = Self { prompt: Some(label.into()), ..Self::new(Vec::new(), text, theme, cx) };
         // `new` listed the palette's commands: an input field offers none.
         this.refresh();
         this
@@ -323,15 +331,8 @@ impl Palette {
 
     /// Filterable choice list (theme, font), `current` preselected:
     /// each move emits `Preview`, Enter emits `Submit`.
-    pub fn choose(
-        label: &str,
-        options: Vec<String>,
-        current: &str,
-        theme: Theme,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let entries =
-            options.into_iter().map(|name| Entry { name, ..Entry::default() }).collect();
+    pub fn choose(label: &str, options: Vec<String>, current: &str, theme: Theme, cx: &mut Context<Self>) -> Self {
+        let entries = options.into_iter().map(|name| Entry { name, ..Entry::default() }).collect();
         let mut this = Self { prompt: Some(label.into()), choices: true, ..Self::new(entries, "", theme, cx) };
         this.refresh();
         this.selected = this.items.iter().position(|i| this.choice(i) == Some(current)).unwrap_or(0);
@@ -340,8 +341,16 @@ impl Palette {
 
     /// A choice list of full entries (name, what it says, age, faded), `current` preselected. With `editable`,
     /// Shift+Delete takes a choice off and Alt+Up/Down move it, but for the last one, which is an action.
-    pub fn choose_entries(label: &str, entries: Vec<Entry>, current: usize, editable: bool, theme: Theme, cx: &mut Context<Self>) -> Self {
-        let mut this = Self { prompt: Some(label.into()), choices: true, editable, ..Self::new(entries, "", theme, cx) };
+    pub fn choose_entries(
+        label: &str,
+        entries: Vec<Entry>,
+        current: usize,
+        editable: bool,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut this =
+            Self { prompt: Some(label.into()), choices: true, editable, ..Self::new(entries, "", theme, cx) };
         this.refresh();
         this.selected = this.items.iter().position(|i| matches!(i, Item::Note(n) if *n == current)).unwrap_or(0);
         this
@@ -378,7 +387,10 @@ impl Palette {
     /// The commands offered, by the name of their action.
     #[cfg(test)]
     pub fn runs(&self) -> Vec<&'static str> {
-        self.items.iter().filter_map(|item| if let &Item::Command(n) = item { Some(self.commands[n].action) } else { None }).collect()
+        self.items
+            .iter()
+            .filter_map(|item| if let &Item::Command(n) = item { Some(self.commands[n].action) } else { None })
+            .collect()
     }
 
     /// What is typed.
@@ -452,7 +464,9 @@ impl Palette {
         }
         if self.commands_only {
             let q = self.query.text.trim().to_lowercase();
-            let found = (0..self.commands.len()).filter(|&i| q.is_empty() || command(&q, self.commands[i].label) || command(&q, &self.commands[i].keys));
+            let found = (0..self.commands.len()).filter(|&i| {
+                q.is_empty() || command(&q, self.commands[i].label) || command(&q, &self.commands[i].keys)
+            });
             self.items = found.map(Item::Command).collect();
             self.selected = 0;
             return;
@@ -463,12 +477,8 @@ impl Palette {
                 .map(Item::Note)
                 .collect()
         } else {
-            let mut scored: Vec<(i32, usize)> = self
-                .names
-                .iter()
-                .enumerate()
-                .filter_map(|(i, name)| Some((fuzzy(&q, name)?, i)))
-                .collect();
+            let mut scored: Vec<(i32, usize)> =
+                self.names.iter().enumerate().filter_map(|(i, name)| Some((fuzzy(&q, name)?, i))).collect();
             // Stable sort: at equal score, the "most recent first" order is kept.
             scored.sort_by_key(|(score, _)| -score);
             let mut named = vec![false; self.entries.len()];
@@ -501,7 +511,10 @@ impl Palette {
         }
         // A command whose name is what was typed (« santé ») comes before « Create »: Enter runs it,
         // rather than making a note of its name.
-        let named: Vec<usize> = (0..self.commands.len()).filter(|&i| !self.commands[i].pinned && self.commands[i].named(&q)).take(3).collect();
+        let named: Vec<usize> = (0..self.commands.len())
+            .filter(|&i| !self.commands[i].pinned && self.commands[i].named(&q))
+            .take(3)
+            .collect();
         items.extend(named.iter().map(|&i| Item::Command(i)));
         let exact = self.names.contains(&q);
         if !q.is_empty() && !q.starts_with('#') && !exact {
@@ -529,7 +542,12 @@ impl Palette {
             items.push(Item::Check);
         }
         if !q.is_empty() && self.lists {
-            items.extend([TemplateAct::Insert, TemplateAct::Save].into_iter().filter(|a| command(&q, a.label())).map(Item::Template));
+            items.extend(
+                [TemplateAct::Insert, TemplateAct::Save]
+                    .into_iter()
+                    .filter(|a| command(&q, a.label()))
+                    .map(Item::Template),
+            );
         }
         if self.lists && !q.is_empty() {
             items.extend(
@@ -541,7 +559,11 @@ impl Palette {
         }
         // The app's commands, by what they do (the pinned ones are above already).
         if !q.is_empty() {
-            let found = (0..self.commands.len()).filter(|&i| !self.commands[i].pinned && !named.contains(&i) && (command(&q, self.commands[i].label) || command(&q, self.commands[i].also)));
+            let found = (0..self.commands.len()).filter(|&i| {
+                !self.commands[i].pinned
+                    && !named.contains(&i)
+                    && (command(&q, self.commands[i].label) || command(&q, self.commands[i].also))
+            });
             items.extend(found.take(8).map(Item::Command));
         }
         // The settings do not clutter the list until searched for.
@@ -614,7 +636,13 @@ impl Palette {
         let c = &self.commands[n];
         let on = i == self.selected;
         let title = header.then(|| {
-            div().px_4().pt(t.px(10.)).pb(t.px(4.)).text_size(t.px(11.5)).text_color(t.soft).child(c.group.title(n < self.here))
+            div()
+                .px_4()
+                .pt(t.px(10.))
+                .pb(t.px(4.))
+                .text_size(t.px(11.5))
+                .text_color(t.soft)
+                .child(c.group.title(n < self.here))
         });
         let row = div()
             .id(("command", i))
@@ -636,12 +664,22 @@ impl Palette {
             .child(div().flex_1().min_w_0().truncate().child(c.label))
             .when(self.dot == Some(c.action), |d| {
                 let action = c.action;
-                d.child(div().debug_selector(move || format!("command-dot-{action}")).flex_none().text_color(t.accent).child("●"))
+                d.child(
+                    div()
+                        .debug_selector(move || format!("command-dot-{action}"))
+                        .flex_none()
+                        .text_color(t.accent)
+                        .child("●"),
+                )
             })
-            .child(keycaps(&c.keys, t, on).debug_selector({
-                let action = c.action;
-                move || format!("command-keys-{action}")
-            }).flex_none())
+            .child(
+                keycaps(&c.keys, t, on)
+                    .debug_selector({
+                        let action = c.action;
+                        move || format!("command-keys-{action}")
+                    })
+                    .flex_none(),
+            )
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| this.confirm(i, cx)));
         div().flex().flex_col().children(title).child(row)
     }
@@ -662,7 +700,8 @@ impl Render for Palette {
 
         // The input line scrolls under its cursor: it stays in view whatever is typed or pasted.
         let (line, layout) = self.query.shown(t);
-        let (scroll, seen, at, palette) = (self.scroll.clone(), self.caret.clone(), self.query.cursor(), cx.entity_id());
+        let (scroll, seen, at, palette) =
+            (self.scroll.clone(), self.caret.clone(), self.query.cursor(), cx.entity_id());
         let follow = canvas(
             |_, _, _| (),
             move |_, _, _, cx| {
@@ -698,7 +737,8 @@ impl Render for Palette {
                 // Without typing anything, commands go by group, each under its title.
                 let grouped = self.query.text.trim().is_empty() && (self.commands_only || n < self.here);
                 let group = self.commands[n].group;
-                let same = |prev: Option<&Item>| matches!(prev, Some(&Item::Command(m)) if self.commands[m].group == group);
+                let same =
+                    |prev: Option<&Item>| matches!(prev, Some(&Item::Command(m)) if self.commands[m].group == group);
                 let header = grouped && (i == first || !same(i.checked_sub(1).and_then(|p| self.items.get(p))));
                 return self.command_row(i, n, header, cx);
             }
@@ -726,7 +766,9 @@ impl Render for Palette {
                 Item::Updates => (updates_label(self.updates.unwrap_or(true)).to_string(), String::new()),
                 Item::Check => (check_label().to_string(), String::new()),
                 &Item::Restyle(style) => (list_label(style).to_string(), String::new()),
-                &Item::Command(n) if self.dot == Some(self.commands[n].action) => (self.commands[n].label.to_string(), "●".to_string()),
+                &Item::Command(n) if self.dot == Some(self.commands[n].action) => {
+                    (self.commands[n].label.to_string(), "●".to_string())
+                }
                 &Item::Command(n) => (self.commands[n].label.to_string(), self.commands[n].keys.clone()),
                 &Item::Template(act) => (act.label().to_string(), String::new()),
                 Item::UndoSwap => (undo_swap_label().to_string(), String::new()),
@@ -763,8 +805,17 @@ impl Render for Palette {
                             .flex()
                             .items_center()
                             .gap(t.px(10.))
-                            .child(div().min_w_0().truncate().when(faded, |d| d.text_color(t.soft)).child(label.clone()))
-                            .child(soft(div()).debug_selector(move || format!("palette-folder-{i}")).truncate().flex_none().max_w(gpui::relative(0.4)).child(detail.clone())),
+                            .child(
+                                div().min_w_0().truncate().when(faded, |d| d.text_color(t.soft)).child(label.clone()),
+                            )
+                            .child(
+                                soft(div())
+                                    .debug_selector(move || format!("palette-folder-{i}"))
+                                    .truncate()
+                                    .flex_none()
+                                    .max_w(gpui::relative(0.4))
+                                    .child(detail.clone()),
+                            ),
                     )
                 })
                 .when(!note, |d| {
@@ -787,20 +838,30 @@ impl Render for Palette {
                             .child(detail),
                     )
                 })
-                .children(age.map(|age| soft(div()).debug_selector(move || format!("palette-age-{i}")).flex_none().min_w(t.px(56.)).whitespace_nowrap().text_right().child(age)))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, _, cx| this.confirm(i, cx)),
-                )
+                .children(age.map(|age| {
+                    soft(div())
+                        .debug_selector(move || format!("palette-age-{i}"))
+                        .flex_none()
+                        .min_w(t.px(56.))
+                        .whitespace_nowrap()
+                        .text_right()
+                        .child(age)
+                }))
+                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| this.confirm(i, cx)))
         });
 
         // The keys of the main palette, under the list; an input field and an empty list have none to show.
         let footer = ((self.prompt.is_none() || self.editable) && !self.items.is_empty()).then(|| {
-            let hint = |keys: String, what: &'static str| div().flex().items_center().gap(t.px(6.)).child(keycaps(&keys, t, false)).child(what);
+            let hint = |keys: String, what: &'static str| {
+                div().flex().items_center().gap(t.px(6.)).child(keycaps(&keys, t, false)).child(what)
+            };
             let hints = if self.editable {
                 vec![
                     hint(crate::ui::keys::of(cx, &Confirm), tr("switch", "changer")),
-                    hint(crate::ui::keys::of(cx, &RemoveChoice), tr("take off the list (the folder stays)", "retirer de la liste (le dossier reste)")),
+                    hint(
+                        crate::ui::keys::of(cx, &RemoveChoice),
+                        tr("take off the list (the folder stays)", "retirer de la liste (le dossier reste)"),
+                    ),
                     hint(crate::ui::keys::of(cx, &ChoiceUp), tr("move up", "monter")),
                     hint(crate::ui::keys::of(cx, &ChoiceDown), tr("move down", "descendre")),
                 ]
@@ -845,80 +906,121 @@ impl Render for Palette {
             }))
             .on_action(cx.listener(|_, _: &Dismiss, _, cx| cx.emit(PaletteEvent::Dismiss)))
             .on_action(cx.listener(|this, _: &RemoveChoice, _, cx| this.edit_choice(PaletteEvent::Remove, cx)))
-            .on_action(cx.listener(|this, _: &ChoiceUp, _, cx| this.edit_choice(|at| PaletteEvent::Shift(at, true), cx)))
-            .on_action(cx.listener(|this, _: &ChoiceDown, _, cx| this.edit_choice(|at| PaletteEvent::Shift(at, false), cx)))
-            .on_mouse_down(MouseButton::Left, cx.listener(|_, _, _, cx| cx.emit(PaletteEvent::Dismiss)));
-        line::keys(root, cx, |this| Some(&mut this.query), |this, cx| {
-            this.refresh();
-            this.preview(cx);
-        })
-            .flex()
-            .justify_center()
-            .items_start()
-            .child(
-                crate::ui::widgets::floating(t)
-                    .debug_selector(|| "palette-panel".into())
-                    .mt(self.top)
-                    .w(t.px(560.))
-                    .max_w_full()
-                    .pb(t.px(if footer.is_some() { 0. } else { 6. }))
-                    .text_size(t.px(14.))
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(
-                        div()
-                            .h(t.px(52.))
-                            .px(t.px(18.))
-                            .mb(t.px(6.))
-                            .border_b_1()
-                            .border_color(t.code_bg)
-                            .flex()
-                            .items_center()
-                            .text_size(t.px(15.))
-                            // Neither the prompt nor a long pasted address overflows the frame.
-                            .overflow_hidden()
-                            .child(input)
-                            .when(self.commands_only, |d| d.child(svg().path("search.svg").size(t.px(16.)).flex_none().mr(t.px(10.)).text_color(t.soft)))
-                            // The cursor first, the prompt after it: one writes in its place.
-                            .child(div().id("palette-line").min_w_0().overflow_x_scroll().track_scroll(&self.scroll).flex().child(line.flex_none().pr(t.px(2.)).whitespace_nowrap()).child(follow))
-                            .when(self.query.text.is_empty(), |d| {
-                                d.child(div().min_w_0().truncate().text_color(t.soft).child(self.prompt.clone().unwrap_or_else(|| match self.commands_only {
-                                    true => tr("Search a command…", "Rechercher une commande…").into(),
-                                    false => tr("Search or create a note, #tag…", "Chercher ou créer une note, #tag…").into(),
-                                })))
-                            })
-                            .when(!self.query.text.is_empty(), |d| {
-                                d.children(self.prompt.clone().map(|label| {
-                                    div().ml_auto().pl_3().flex_none().max_w(gpui::relative(0.45)).truncate().text_size(t.font_small()).text_color(t.soft).child(label)
-                                }))
-                            })
-                            // What the commands target first: the note, a table, a diagram.
-                            .when(self.commands_only && !self.context.is_empty(), |d| {
-                                d.child(div().flex_1()).child(
-                                    div()
-                                        .debug_selector(|| "palette-context".into())
-                                        .flex_none()
-                                        .px(t.px(7.))
-                                        .py(t.px(1.))
-                                        .rounded(t.small())
-                                        .bg(t.code_bg)
-                                        .text_size(t.px(11.5))
-                                        .text_color(t.soft)
-                                        .child(self.context),
-                                )
-                            }),
-                    )
-                    .children(rows)
-                    .children(footer)
-                    .children(self.nothing_to_show().map(|said| {
-                        div().debug_selector(|| "palette-empty".into()).px_4().py_3().text_center().text_size(t.font_body()).text_color(t.soft).child(said)
-                    }))
-                    // The panel slides into place when opening.
-                    .with_animation(
-                        "palette-in",
-                        Animation::new(Duration::from_millis(140)).with_easing(ease_out_quint()),
-                        move |panel, delta| panel.opacity(delta).mt(top - t.px(8.) * (1. - delta)),
-                    ),
+            .on_action(
+                cx.listener(|this, _: &ChoiceUp, _, cx| this.edit_choice(|at| PaletteEvent::Shift(at, true), cx)),
             )
+            .on_action(
+                cx.listener(|this, _: &ChoiceDown, _, cx| this.edit_choice(|at| PaletteEvent::Shift(at, false), cx)),
+            )
+            .on_mouse_down(MouseButton::Left, cx.listener(|_, _, _, cx| cx.emit(PaletteEvent::Dismiss)));
+        line::keys(
+            root,
+            cx,
+            |this| Some(&mut this.query),
+            |this, cx| {
+                this.refresh();
+                this.preview(cx);
+            },
+        )
+        .flex()
+        .justify_center()
+        .items_start()
+        .child(
+            crate::ui::widgets::floating(t)
+                .debug_selector(|| "palette-panel".into())
+                .mt(self.top)
+                .w(t.px(560.))
+                .max_w_full()
+                .pb(t.px(if footer.is_some() { 0. } else { 6. }))
+                .text_size(t.px(14.))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    div()
+                        .h(t.px(52.))
+                        .px(t.px(18.))
+                        .mb(t.px(6.))
+                        .border_b_1()
+                        .border_color(t.code_bg)
+                        .flex()
+                        .items_center()
+                        .text_size(t.px(15.))
+                        // Neither the prompt nor a long pasted address overflows the frame.
+                        .overflow_hidden()
+                        .child(input)
+                        .when(self.commands_only, |d| {
+                            d.child(
+                                svg().path("search.svg").size(t.px(16.)).flex_none().mr(t.px(10.)).text_color(t.soft),
+                            )
+                        })
+                        // The cursor first, the prompt after it: one writes in its place.
+                        .child(
+                            div()
+                                .id("palette-line")
+                                .min_w_0()
+                                .overflow_x_scroll()
+                                .track_scroll(&self.scroll)
+                                .flex()
+                                .child(line.flex_none().pr(t.px(2.)).whitespace_nowrap())
+                                .child(follow),
+                        )
+                        .when(self.query.text.is_empty(), |d| {
+                            d.child(div().min_w_0().truncate().text_color(t.soft).child(
+                                self.prompt.clone().unwrap_or_else(|| match self.commands_only {
+                                    true => tr("Search a command…", "Rechercher une commande…").into(),
+                                    false => {
+                                        tr("Search or create a note, #tag…", "Chercher ou créer une note, #tag…").into()
+                                    }
+                                }),
+                            ))
+                        })
+                        .when(!self.query.text.is_empty(), |d| {
+                            d.children(self.prompt.clone().map(|label| {
+                                div()
+                                    .ml_auto()
+                                    .pl_3()
+                                    .flex_none()
+                                    .max_w(gpui::relative(0.45))
+                                    .truncate()
+                                    .text_size(t.font_small())
+                                    .text_color(t.soft)
+                                    .child(label)
+                            }))
+                        })
+                        // What the commands target first: the note, a table, a diagram.
+                        .when(self.commands_only && !self.context.is_empty(), |d| {
+                            d.child(div().flex_1()).child(
+                                div()
+                                    .debug_selector(|| "palette-context".into())
+                                    .flex_none()
+                                    .px(t.px(7.))
+                                    .py(t.px(1.))
+                                    .rounded(t.small())
+                                    .bg(t.code_bg)
+                                    .text_size(t.px(11.5))
+                                    .text_color(t.soft)
+                                    .child(self.context),
+                            )
+                        }),
+                )
+                .children(rows)
+                .children(footer)
+                .children(self.nothing_to_show().map(|said| {
+                    div()
+                        .debug_selector(|| "palette-empty".into())
+                        .px_4()
+                        .py_3()
+                        .text_center()
+                        .text_size(t.font_body())
+                        .text_color(t.soft)
+                        .child(said)
+                }))
+                // The panel slides into place when opening.
+                .with_animation(
+                    "palette-in",
+                    Animation::new(Duration::from_millis(140)).with_easing(ease_out_quint()),
+                    move |panel, delta| panel.opacity(delta).mt(top - t.px(8.) * (1. - delta)),
+                ),
+        )
     }
 }
 

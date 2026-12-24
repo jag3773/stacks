@@ -101,7 +101,9 @@ impl Finding {
     /// It is what "Fix all" applies; every other fix waits for the user.
     pub fn safe_relink(&self) -> Option<(&Path, &str, &str)> {
         match self {
-            Finding::BrokenLink { note, target, closest, .. } if closest.len() == 1 => Some((note.as_path(), target.as_str(), closest[0].as_str())),
+            Finding::BrokenLink { note, target, closest, .. } if closest.len() == 1 => {
+                Some((note.as_path(), target.as_str(), closest[0].as_str()))
+            }
             _ => None,
         }
     }
@@ -133,9 +135,12 @@ pub fn scan(vault: &Vault) -> Vec<Finding> {
 /// note counts once, as the index keeps it.
 pub fn broken_count(vault: &Vault) -> usize {
     let known = known_names(vault);
-    let templates: HashSet<String> = vault.notes.iter().filter(|n| (vault.template)(n)).map(|n| n.name.to_lowercase()).collect();
+    let templates: HashSet<String> =
+        vault.notes.iter().filter(|n| (vault.template)(n)).map(|n| n.name.to_lowercase()).collect();
     let live = vault.notes.iter().filter(|n| !(vault.template)(n));
-    live.flat_map(|n| n.links.iter()).filter(|link| !known.contains(link.as_str()) && !templates.contains(link.as_str())).count()
+    live.flat_map(|n| n.links.iter())
+        .filter(|link| !known.contains(link.as_str()) && !templates.contains(link.as_str()))
+        .count()
 }
 
 /// Every name a link can answer to, lowercase: notes, aliases, files and folders.
@@ -267,7 +272,9 @@ fn edits(a: &str, b: &str) -> usize {
 /// The path and line a finding sorts by within its kind.
 fn place(finding: &Finding) -> (&Path, usize) {
     match finding {
-        Finding::BrokenLink { note, row, .. } | Finding::TemplateLink { note, row, .. } | Finding::BadFrontMatter { note, row } => (note.as_path(), *row),
+        Finding::BrokenLink { note, row, .. }
+        | Finding::TemplateLink { note, row, .. }
+        | Finding::BadFrontMatter { note, row } => (note.as_path(), *row),
         Finding::SameName { notes, .. } => (notes.first().map_or(Path::new(""), PathBuf::as_path), 0),
         Finding::Conflict { copy: path, .. }
         | Finding::Empty { note: path }
@@ -287,7 +294,11 @@ fn links(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
     let known = known_names(vault);
     let templates: HashMap<String, &Note> =
         vault.notes.iter().filter(|n| (vault.template)(n)).map(|n| (n.name.to_lowercase(), n)).collect();
-    let names: Vec<&str> = live.iter().map(|n| n.name.as_str()).chain(live.iter().flat_map(|n| n.aliases.iter().map(String::as_str))).collect();
+    let names: Vec<&str> = live
+        .iter()
+        .map(|n| n.name.as_str())
+        .chain(live.iter().flat_map(|n| n.aliases.iter().map(String::as_str)))
+        .collect();
     let mut found = Vec::new();
     for note in live {
         // The index already lists its links: most notes are passed over without reading their text.
@@ -331,7 +342,8 @@ fn links(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
 fn same_names(live: &[&Note]) -> Vec<Finding> {
     let mut by_name: HashMap<String, Vec<PathBuf>> = HashMap::new();
     for note in live {
-        let keys = std::iter::once(note.name.to_lowercase()).chain(note.aliases.iter().map(|alias| alias.to_lowercase()));
+        let keys =
+            std::iter::once(note.name.to_lowercase()).chain(note.aliases.iter().map(|alias| alias.to_lowercase()));
         for key in keys {
             let paths = by_name.entry(key).or_default();
             if !paths.contains(&note.path) {
@@ -361,7 +373,8 @@ pub fn conflict_of(stem: &str) -> Option<&str> {
     let is_date = date.len() == 10
         && date.char_indices().all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() });
     let tail = &rest[close + 1..];
-    let numbered = tail.is_empty() || tail.strip_prefix(' ').is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+    let numbered = tail.is_empty()
+        || tail.strip_prefix(' ').is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
     (open > 0 && is_date && numbered).then(|| &stem[..open])
 }
 
@@ -414,7 +427,9 @@ pub fn bad_front_matter(text: &str) -> Option<usize> {
                 || line.starts_with([' ', '\t'])
                 || trimmed.starts_with("- ")
                 || trimmed == "-"
-                || line.split_once(':').is_some_and(|(key, _)| !key.trim().is_empty() && !key.contains(['[', '{', '"']));
+                || line
+                    .split_once(':')
+                    .is_some_and(|(key, _)| !key.trim().is_empty() && !key.contains(['[', '{', '"']));
             !read
         })
         .map(|i| i + 1)
@@ -474,7 +489,8 @@ pub fn local_links(text: &str) -> Vec<String> {
 
 /// Pictures and attachments nothing links, and pictures over `HEAVY`.
 fn files(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
-    let mut linked: HashSet<String> = live.iter().flat_map(|n| n.links.iter().map(|link| link.as_str().to_string())).collect();
+    let mut linked: HashSet<String> =
+        live.iter().flat_map(|n| n.links.iter().map(|link| link.as_str().to_string())).collect();
     // A plain Markdown link to a file uses it too: only notes that point at a file are read.
     linked.extend(live.iter().filter(|n| n.body.contains("](")).flat_map(|n| local_links(&n.body)));
     let mut found = Vec::new();
@@ -560,7 +576,10 @@ mod tests {
     #[test]
     fn finds_broken_links_with_their_line_and_closest_name() {
         let notes = [
-            note("/v/Recettes.md", "---\ntags: [x]\n---\n# Recettes\n\nvoir [[Recetes]] et [[Courses]]\n```\n[[Dans du code]]\n```\n[[Rien du tout|là]]\n"),
+            note(
+                "/v/Recettes.md",
+                "---\ntags: [x]\n---\n# Recettes\n\nvoir [[Recetes]] et [[Courses]]\n```\n[[Dans du code]]\n```\n[[Rien du tout|là]]\n",
+            ),
             note("/v/Courses.md", "# Courses\n[[Recettes]]\n"),
             note("/v/Thème.md", "# Thème\n[[thème sombre]] [[Projets]] [[photo.png]] [[Recettes#Desserts]]\n"),
             note("/v/Thème sombre.md", "x [[Thème]]"),
@@ -571,8 +590,18 @@ mod tests {
         assert_eq!(
             broken,
             [
-                Finding::BrokenLink { note: "/v/Recettes.md".into(), row: 5, target: "Recetes".into(), closest: vec!["Recettes".into()] },
-                Finding::BrokenLink { note: "/v/Recettes.md".into(), row: 9, target: "Rien du tout".into(), closest: vec![] },
+                Finding::BrokenLink {
+                    note: "/v/Recettes.md".into(),
+                    row: 5,
+                    target: "Recetes".into(),
+                    closest: vec!["Recettes".into()]
+                },
+                Finding::BrokenLink {
+                    note: "/v/Recettes.md".into(),
+                    row: 9,
+                    target: "Rien du tout".into(),
+                    closest: vec![]
+                },
             ]
         );
         // Name, alias, file, folder and anchor all answer; code blocks are not read.
@@ -598,7 +627,12 @@ mod tests {
         let found = scan_of(&notes, &[], &[]);
         assert_eq!(
             of(&found, Kind::TemplateLink),
-            [Finding::TemplateLink { note: "/v/Lundi.md".into(), row: 1, target: "Réunion".into(), template: "/v/Templates/Réunion.md".into() }]
+            [Finding::TemplateLink {
+                note: "/v/Lundi.md".into(),
+                row: 1,
+                target: "Réunion".into(),
+                template: "/v/Templates/Réunion.md".into()
+            }]
         );
         assert!(of(&found, Kind::BrokenLink).is_empty());
         // A template is never reported for itself: not empty, not orphan.
@@ -618,7 +652,9 @@ mod tests {
             of(&scan_of(&notes, &[], &[]), Kind::SameName),
             [
                 Finding::SameName { name: "app".into(), notes: vec!["/v/App.md".into(), "/v/Appli.md".into()] },
-                Finding::SameName { name: "idées".into(), notes: vec!["/v/a/Idées.md".into(), "/v/b/idées.md".into()] },
+                Finding::SameName {
+                    name: "idées".into(), notes: vec!["/v/a/Idées.md".into(), "/v/b/idées.md".into()]
+                },
             ]
         );
     }
@@ -632,12 +668,19 @@ mod tests {
         assert_eq!(conflict_of("Note (conflict hier)"), None);
         assert_eq!(conflict_of("Note (conflict 2026-10-09) bis"), None);
         assert_eq!(conflict_of(" (conflict 2026-10-09)"), None);
-        let notes = [note("/v/Note.md", "# Note\n"), note("/v/Note (conflict 2026-10-09 pc).md", "# Note\n"), note("/v/Partie (conflict 2026-10-09).md", "")];
+        let notes = [
+            note("/v/Note.md", "# Note\n"),
+            note("/v/Note (conflict 2026-10-09 pc).md", "# Note\n"),
+            note("/v/Partie (conflict 2026-10-09).md", ""),
+        ];
         let files = [file("/v/a (conflict 2026-10-09 pc).png", 1, FileKind::Picture)];
         assert_eq!(
             of(&scan_of(&notes, &files, &[]), Kind::Conflict),
             [
-                Finding::Conflict { copy: "/v/Note (conflict 2026-10-09 pc).md".into(), original: Some("/v/Note.md".into()) },
+                Finding::Conflict {
+                    copy: "/v/Note (conflict 2026-10-09 pc).md".into(),
+                    original: Some("/v/Note.md".into())
+                },
                 Finding::Conflict { copy: "/v/Partie (conflict 2026-10-09).md".into(), original: None },
                 Finding::Conflict { copy: "/v/a (conflict 2026-10-09 pc).png".into(), original: None },
             ]
@@ -651,7 +694,10 @@ mod tests {
         assert_eq!(bad_front_matter("---\ntags: [a]\npas de clé\n---\n"), Some(2));
         assert_eq!(bad_front_matter("---\ntags: a\n\nfin sans fermeture\n"), Some(0));
         let notes = [note("/v/Cassée.md", "---\ntitre: a\noups\n---\n# Cassée\ntexte [[Cassée]]")];
-        assert_eq!(of(&scan_of(&notes, &[], &[]), Kind::BadFrontMatter), [Finding::BadFrontMatter { note: "/v/Cassée.md".into(), row: 2 }]);
+        assert_eq!(
+            of(&scan_of(&notes, &[], &[]), Kind::BadFrontMatter),
+            [Finding::BadFrontMatter { note: "/v/Cassée.md".into(), row: 2 }]
+        );
     }
 
     #[test]
@@ -670,7 +716,10 @@ mod tests {
         let notes = [
             note("/v/Album.md", "# Album\n![](img/vue%20mer.png)\n![[plan.pdf]]\n"),
             // A plain Markdown link uses its file too (the review's `rapport.pdf`).
-            note("/v/Bilan.md", "# Bilan\nVoir [le rapport](docs/Rapport.pdf \"titre\") et [le site](https://x.org/a.zip).\n"),
+            note(
+                "/v/Bilan.md",
+                "# Bilan\nVoir [le rapport](docs/Rapport.pdf \"titre\") et [le site](https://x.org/a.zip).\n",
+            ),
         ];
         let files = [
             file("/v/img/vue mer.png", HEAVY + 1, FileKind::Picture),
@@ -687,7 +736,11 @@ mod tests {
         // A web address is not a file of the vault: `a.zip` stays unused.
         assert_eq!(
             of(&found, Kind::Unused),
-            [Finding::Unused { path: "/v/a.zip".into() }, Finding::Unused { path: "/v/doc.zip".into() }, Finding::Unused { path: "/v/img/oubliée.jpg".into() }]
+            [
+                Finding::Unused { path: "/v/a.zip".into() },
+                Finding::Unused { path: "/v/doc.zip".into() },
+                Finding::Unused { path: "/v/img/oubliée.jpg".into() }
+            ]
         );
         // Only pictures are heavy: a video or a PDF is expected to be.
         assert_eq!(of(&found, Kind::Heavy), [Finding::Heavy { path: "/v/img/vue mer.png".into(), bytes: HEAVY + 1 }]);
@@ -749,7 +802,13 @@ mod tests {
         let found = scan_of(&notes, &[], &[]);
         // `Projetz` has two candidates: not safe. Both spellings of `Recetes` are fixed.
         let relinks = safe_relinks(&found);
-        assert_eq!(relinks, [(PathBuf::from("/v/Lundi.md"), vec![("Recetes".into(), "Recettes".into()), ("recetes".into(), "Recettes".into())])]);
+        assert_eq!(
+            relinks,
+            [(
+                PathBuf::from("/v/Lundi.md"),
+                vec![("Recetes".into(), "Recettes".into()), ("recetes".into(), "Recettes".into())]
+            )]
+        );
         assert_eq!(
             apply_relinks(&notes[3].body, &relinks[0].1).as_deref(),
             Some("# Lundi\n[[Recettes|à cuisiner]] puis [[Recettes]]\n[[Projetz]]\n[[Recettes#Dessert]]\n")
@@ -760,7 +819,10 @@ mod tests {
     #[test]
     fn removing_the_brackets_keeps_what_was_shown() {
         let text = "# N\n[[Absente|vue ici]], [[absente#Partie]] et [[Autre]]\n![[Absente]]\n";
-        assert_eq!(unbracket(text, 1, "Absente").as_deref(), Some("# N\nvue ici, absente#Partie et [[Autre]]\n![[Absente]]\n"));
+        assert_eq!(
+            unbracket(text, 1, "Absente").as_deref(),
+            Some("# N\nvue ici, absente#Partie et [[Autre]]\n![[Absente]]\n")
+        );
         assert_eq!(unbracket(text, 2, "Absente"), None);
         assert_eq!(unbracket(text, 0, "Absente"), None);
     }

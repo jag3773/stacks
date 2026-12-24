@@ -176,7 +176,9 @@ impl Theme {
             picked.iter().chain([&ground]).chain(&pills).fold(a, |c, b| legible(c, *b))
         });
         // Strings and numbers take the accent shifted in hue, to match each theme without a palette of their own.
-        let code = |by: f32| [bg, code_bg].iter().fold(Hsla { h: (accent_read.h + by).fract(), ..accent_read }, |c, b| legible(c, *b));
+        let code = |by: f32| {
+            [bg, code_bg].iter().fold(Hsla { h: (accent_read.h + by).fract(), ..accent_read }, |c, b| legible(c, *b))
+        };
         Self {
             bg,
             text,
@@ -263,19 +265,32 @@ impl Theme {
 
     /// What sits on the page: tooltips, the dragged card, the bars over a canvas.
     pub fn lifted(&self) -> Vec<BoxShadow> {
-        vec![BoxShadow { color: hsla(0., 0., 0., 0.18), offset: point(px(0.), self.px(1.)), blur_radius: self.px(6.), spread_radius: px(0.) }]
+        vec![BoxShadow {
+            color: hsla(0., 0., 0., 0.18),
+            offset: point(px(0.), self.px(1.)),
+            blur_radius: self.px(6.),
+            spread_radius: px(0.),
+        }]
     }
 
     /// What covers the page: palette, menus, help, toasts.
     pub fn floating(&self) -> Vec<BoxShadow> {
-        vec![BoxShadow { color: hsla(0., 0., 0., 0.28), offset: point(px(0.), self.px(6.)), blur_radius: self.px(20.), spread_radius: px(0.) }]
+        vec![BoxShadow {
+            color: hsla(0., 0., 0., 0.28),
+            offset: point(px(0.), self.px(6.)),
+            blur_radius: self.px(20.),
+            spread_radius: px(0.),
+        }]
     }
 
     /// Background of a highlight (`==text==`) of color `i` (see `md::MARKS`), opaque.
     pub fn highlight(&self, i: usize) -> Hsla {
         let tint = highlight_tint(i);
         // As strong as the text over it allows.
-        (0..=30).map(|k| blend(tint, self.bg, 0.4 - k as f32 * 0.01)).find(|c| contrast(self.text, *c) >= 4.5).unwrap_or(self.bg)
+        (0..=30)
+            .map(|k| blend(tint, self.bg, 0.4 - k as f32 * 0.01))
+            .find(|c| contrast(self.text, *c) >= 4.5)
+            .unwrap_or(self.bg)
     }
 
     /// One of the five hues of the recipe (`HUES`), readable on `under`: icons of the messages, pills.
@@ -313,7 +328,12 @@ pub fn frame_radius() -> Pixels {
 
 /// The shadow around the framed window, inside the transparent margin.
 pub fn frame_shadow(blur: Pixels) -> Vec<BoxShadow> {
-    vec![BoxShadow { color: hsla(0., 0., 0., 0.35), offset: point(px(0.), px(2.)), blur_radius: blur, spread_radius: px(0.) }]
+    vec![BoxShadow {
+        color: hsla(0., 0., 0., 0.35),
+        offset: point(px(0.), px(2.)),
+        blur_radius: blur,
+        spread_radius: px(0.),
+    }]
 }
 
 /// The pure color of highlight `i`, for its badge in the formatting bar.
@@ -429,7 +449,11 @@ mod tests {
             assert!(contrast(t.soft, t.bg) >= 4.5 && contrast(t.soft, t.panel) >= 4.5, "{name}: soft");
             // The sheets (`bg`) lie on the ground: told apart, and the text, the secondary text and the accent
             // (rail, tabs) read on both.
-            assert!(contrast(t.ground, t.bg) >= 1.08, "{name}: ground and sheet too close ({:.3})", contrast(t.ground, t.bg));
+            assert!(
+                contrast(t.ground, t.bg) >= 1.08,
+                "{name}: ground and sheet too close ({:.3})",
+                contrast(t.ground, t.bg)
+            );
             for (what, fg) in [("text", t.text), ("soft", t.soft), ("accent", t.accent)] {
                 assert!(contrast(fg, t.ground) >= 4.5, "{name}: {what} on the ground {:.2}", contrast(fg, t.ground));
             }
@@ -440,7 +464,10 @@ mod tests {
                 assert!(contrast(legible(tint, under), under) >= 4.5, "{name}: panel {h}");
                 // The label of a callout reads, and stays within a step of the body text.
                 let label = contrast(t.callout_label(tint), under);
-                assert!(label >= 4.5 && label <= contrast(t.text, under).max(4.5) + 1., "{name}: callout label {h} {label:.2}");
+                assert!(
+                    label >= 4.5 && label <= contrast(t.text, under).max(4.5) + 1.,
+                    "{name}: callout label {h} {label:.2}"
+                );
             }
         }
     }
@@ -559,7 +586,10 @@ mod tests {
                 fails.push(format!("{name}: the open row does not show on the sheet ({:.3})", contrast(open, t.bg)));
             }
             if contrast(picked, open) < 1.02 {
-                fails.push(format!("{name}: the selection is not told from the open row ({:.3})", contrast(picked, open)));
+                fails.push(format!(
+                    "{name}: the selection is not told from the open row ({:.3})",
+                    contrast(picked, open)
+                ));
             }
         }
         assert!(fails.is_empty(), "{}", fails.join("\n"));
@@ -573,7 +603,11 @@ mod tests {
             let t = Theme::of(&Prefs::parse(&format!("theme={name}\n")), WindowAppearance::Light);
             let tint = |on| over(crate::ui::widgets::passage_tint(t, on), t.bg);
             let (quiet, active, picked) = (tint(false), tint(true), over(t.selection, t.bg));
-            let ratios = [("quiet/sheet", contrast(quiet, t.bg), 1.03), ("active/quiet", contrast(active, quiet), 1.03), ("active/selection", contrast(active, picked), 1.02)];
+            let ratios = [
+                ("quiet/sheet", contrast(quiet, t.bg), 1.03),
+                ("active/quiet", contrast(active, quiet), 1.03),
+                ("active/selection", contrast(active, picked), 1.02),
+            ];
             for (what, got, least) in ratios {
                 if got < least {
                     fails.push(format!("{name}: {what} {got:.3} < {least}"));
@@ -581,7 +615,10 @@ mod tests {
             }
             for (what, color) in [("text", t.text), ("accent", t.accent)] {
                 if contrast(color, active) < 4.5 {
-                    fails.push(format!("{name}: {what} does not read on the active passage ({:.2})", contrast(color, active)));
+                    fails.push(format!(
+                        "{name}: {what} does not read on the active passage ({:.2})",
+                        contrast(color, active)
+                    ));
                 }
             }
         }
@@ -623,7 +660,17 @@ mod tests {
 
     #[test]
     fn every_callout_type_has_a_hue_of_the_recipe() {
-        for label in ["[!note]", "[!TIP]", "[!success]", "[!important]", "[!warning]", "[!caution]", "[!danger]", "[!error]", "[!unknown]"] {
+        for label in [
+            "[!note]",
+            "[!TIP]",
+            "[!success]",
+            "[!important]",
+            "[!warning]",
+            "[!caution]",
+            "[!danger]",
+            "[!error]",
+            "[!unknown]",
+        ] {
             assert!(HUES.contains(&callout_hue(label)), "{label}");
         }
     }
@@ -632,10 +679,19 @@ mod tests {
     fn page_width_follows_the_text_size() {
         assert_eq!(Page::Normal.measure(16.), px(720.));
         assert_eq!(Page::Normal.measure(32.), px(1440.));
-        assert!(Page::Narrow.measure(16.) < Page::Normal.measure(16.) && Page::Normal.measure(16.) < Page::Wide.measure(16.));
+        assert!(
+            Page::Narrow.measure(16.) < Page::Normal.measure(16.)
+                && Page::Normal.measure(16.) < Page::Wide.measure(16.)
+        );
         assert!(Page::Wide.measure(16.) < Page::Full.measure(16.));
         // Keys are read back; an unknown or missing key means the default choice.
-        assert!(Page::ALL.into_iter().all(|p| Page::of(p.key()) == p) && Wide::ALL.into_iter().all(|w| Wide::of(w.key()) == w));
-        assert_eq!((Page::of(""), Page::of("?"), Wide::of(""), Wide::of("?")), (Page::Normal, Page::Normal, Wide::Centered, Wide::Centered));
+        assert!(
+            Page::ALL.into_iter().all(|p| Page::of(p.key()) == p)
+                && Wide::ALL.into_iter().all(|w| Wide::of(w.key()) == w)
+        );
+        assert_eq!(
+            (Page::of(""), Page::of("?"), Wide::of(""), Wide::of("?")),
+            (Page::Normal, Page::Normal, Wide::Centered, Wide::Centered)
+        );
     }
 }

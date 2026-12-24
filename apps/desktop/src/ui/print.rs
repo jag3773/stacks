@@ -8,17 +8,17 @@
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
-use logic::xml;
 use base64::Engine as _;
+use logic::xml;
 use ttf_parser::Face;
 use unicode_width::UnicodeWidthChar;
 
-use logic::lang::tr;
+use crate::ui::assets::{FONT_FILES, Fonts, MONO_AT, SANS_AT, SERIF_AT};
+use crate::ui::theme;
 use logic::diagram::Diagram;
+use logic::lang::tr;
 use logic::markdown::{self as md, Kind, Link};
 use platform::{figure, svg};
-use crate::ui::{theme};
-use crate::ui::assets::{Fonts, FONT_FILES, MONO_AT, SANS_AT, SERIF_AT};
 
 /// A4, in points.
 pub const PAGE: (f32, f32) = (595.28, 841.89);
@@ -188,7 +188,8 @@ const BOX: char = '\u{FFFD}';
 /// A character of the emoji ranges that the app's text font does not draw.
 fn is_emoji(c: char) -> bool {
     let symbol = matches!(c, '\u{2300}'..='\u{23FF}' | '\u{2600}'..='\u{27BF}' | '\u{2B00}'..='\u{2BFF}');
-    matches!(c, '\u{1F000}'..='\u{1FAFF}') || symbol && FACES[SANS_AT].as_ref().is_some_and(|f| f.glyph_index(c).is_none())
+    matches!(c, '\u{1F000}'..='\u{1FAFF}')
+        || symbol && FACES[SANS_AT].as_ref().is_some_and(|f| f.glyph_index(c).is_none())
 }
 
 /// Colour emoji cannot go in a PDF font (their font cannot be subset, the whole export would fail):
@@ -219,7 +220,17 @@ fn tame(glyphs: &mut Vec<Glyph>, font: Font) -> usize {
     boxed
 }
 
-const SHOWN: u16 = md::BOLD | md::ITALIC | md::CODE | md::STRIKE | md::LINK | md::TAG | md::HIGHLIGHT | md::UNDER | md::KEYWORD | md::STRING | md::NUMBER;
+const SHOWN: u16 = md::BOLD
+    | md::ITALIC
+    | md::CODE
+    | md::STRIKE
+    | md::LINK
+    | md::TAG
+    | md::HIGHLIGHT
+    | md::UNDER
+    | md::KEYWORD
+    | md::STRING
+    | md::NUMBER;
 
 /// The printed characters of `line` from byte `from`: the marks of the styles, the address of a
 /// `[text](address)` and the text of a comment are left out, as on screen when the cursor is elsewhere.
@@ -258,7 +269,13 @@ fn inline(line: &str, from: usize, font: Font) -> Inline {
             let c = line[i..].chars().next().unwrap_or(' ');
             if !hidden[i] {
                 let c = if c == '\t' { ' ' } else { c };
-                out.glyphs.push(Glyph { c, style: flags[i] & SHOWN, link: link[i], w: advance(c, flags[i] & SHOWN, font), mark: 0 });
+                out.glyphs.push(Glyph {
+                    c,
+                    style: flags[i] & SHOWN,
+                    link: link[i],
+                    w: advance(c, flags[i] & SHOWN, font),
+                    mark: 0,
+                });
             }
             i + c.len_utf8()
         };
@@ -330,20 +347,34 @@ fn metrics(font: Font) -> (f32, f32) {
 
 /// Draws the glyphs of one printed line at `x`, its top at `top`, in `color`: their backgrounds
 /// (inline code, highlight), then their text, piece by piece of the same style.
-fn draw_line(svg: &mut String, links: &mut Vec<([f32; 4], String)>, text: &Inline, glyphs: &[Glyph], (x, top): (f32, f32), font: Font, color: &str, ink: &Ink) {
+fn draw_line(
+    svg: &mut String,
+    links: &mut Vec<([f32; 4], String)>,
+    text: &Inline,
+    glyphs: &[Glyph],
+    (x, top): (f32, f32),
+    font: Font,
+    color: &str,
+    ink: &Ink,
+) {
     let (lh, base) = metrics(font);
     let mut at = x;
     let mut i = 0;
     while i < glyphs.len() {
         // A character the app's font lacks is drawn on its own: the font found for it would
         // otherwise draw the whole piece.
-        let own = |g: &Glyph| g.c == ' ' || FACES[face(g.style, font)].as_ref().is_some_and(|f| f.glyph_index(g.c).is_some());
+        let own =
+            |g: &Glyph| g.c == ' ' || FACES[face(g.style, font)].as_ref().is_some_and(|f| f.glyph_index(g.c).is_some());
         let (style, link, mark, has) = (glyphs[i].style, glyphs[i].link, glyphs[i].mark, own(&glyphs[i]));
-        let n = glyphs[i..].iter().take_while(|g| g.style == style && g.link == link && g.mark == mark && own(g) == has).count();
+        let n = glyphs[i..]
+            .iter()
+            .take_while(|g| g.style == style && g.link == link && g.mark == mark && own(g) == has)
+            .count();
         let piece = &glyphs[i..i + n];
         let w: f32 = piece.iter().map(|g| g.w).sum();
         let shown: String = piece.iter().map(|g| g.c).collect();
-        let fill = if style & md::CODE != 0 && style & (md::KEYWORD | md::STRING | md::NUMBER) == 0 && font.size > MONO {
+        let fill = if style & md::CODE != 0 && style & (md::KEYWORD | md::STRING | md::NUMBER) == 0 && font.size > MONO
+        {
             Some(&ink.code_bg)
         } else if style & md::HIGHLIGHT != 0 {
             Some(&ink.marks[(mark as usize).min(ink.marks.len() - 1)])
@@ -351,11 +382,30 @@ fn draw_line(svg: &mut String, links: &mut Vec<([f32; 4], String)>, text: &Inlin
             None
         };
         if let Some(fill) = fill.filter(|_| !shown.trim().is_empty()) {
-            let _ = write!(svg, r#"<rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}" rx="2" fill="{fill}"/>"#, at - 1., top + (lh - font.size * 1.3) / 2., w + 2., font.size * 1.3);
+            let _ = write!(
+                svg,
+                r#"<rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}" rx="2" fill="{fill}"/>"#,
+                at - 1.,
+                top + (lh - font.size * 1.3) / 2.,
+                w + 2.,
+                font.size * 1.3
+            );
         }
         if !shown.trim().is_empty() {
-            let family = if style & md::CODE != 0 { ink.fonts.1 } else if font.serif { SERIF } else { ink.fonts.0 };
-            let weight = if font.serif && style & md::CODE == 0 { "600" } else if style & md::BOLD != 0 { "700" } else { "400" };
+            let family = if style & md::CODE != 0 {
+                ink.fonts.1
+            } else if font.serif {
+                SERIF
+            } else {
+                ink.fonts.0
+            };
+            let weight = if font.serif && style & md::CODE == 0 {
+                "600"
+            } else if style & md::BOLD != 0 {
+                "700"
+            } else {
+                "400"
+            };
             let fill = match () {
                 _ if style & md::KEYWORD != 0 => &ink.accent,
                 _ if style & md::STRING != 0 => &ink.string,
@@ -423,7 +473,14 @@ struct Rows {
 }
 
 /// Text rows of a source line: its glyphs from x `indent`, wrapped at the page width.
-fn text_rows(text: &Inline, indent: f32, font: Font, color: &str, ink: &Ink, anywhere: bool) -> Vec<(String, Vec<([f32; 4], String)>)> {
+fn text_rows(
+    text: &Inline,
+    indent: f32,
+    font: Font,
+    color: &str,
+    ink: &Ink,
+    anywhere: bool,
+) -> Vec<(String, Vec<([f32; 4], String)>)> {
     wrap(&text.glyphs, WIDTH - indent, anywhere)
         .into_iter()
         .map(|r| {
@@ -441,7 +498,18 @@ impl Rows {
     }
 
     /// Rows of one wrapped source line, the first with `before` and `lead` (a bullet) drawn in it.
-    fn lines(&mut self, text: &Inline, indent: f32, font: Font, color: &str, ink: &Ink, before: f32, lead: &str, frame: Option<(usize, Frame)>, keep: bool) {
+    fn lines(
+        &mut self,
+        text: &Inline,
+        indent: f32,
+        font: Font,
+        color: &str,
+        ink: &Ink,
+        before: f32,
+        lead: &str,
+        frame: Option<(usize, Frame)>,
+        keep: bool,
+    ) {
         let (lh, _) = metrics(font);
         self.boxed += text.boxed;
         for (i, (mut svg, links)) in text_rows(text, indent, font, color, ink, false).into_iter().enumerate() {
@@ -465,7 +533,9 @@ impl Rows {
         let scale = ((WIDTH - indent) / w).min(HEIGHT * 0.9 / h).min(1.);
         let (w, h) = (w * scale, h * scale);
         let data = base64::engine::general_purpose::STANDARD.encode(data);
-        let svg = format!(r#"<image x="{indent:.2}" y="0" width="{w:.2}" height="{h:.2}" preserveAspectRatio="xMidYMid meet" xlink:href="data:{mime};base64,{data}"/>"#);
+        let svg = format!(
+            r#"<image x="{indent:.2}" y="0" width="{w:.2}" height="{h:.2}" preserveAspectRatio="xMidYMid meet" xlink:href="data:{mime};base64,{data}"/>"#
+        );
         self.push(Row { before: 4., h: h + 4., svg, links: Vec::new(), keep: false, frame: None });
     }
 
@@ -485,10 +555,15 @@ impl Rows {
                     Some(size) => self.picture(&bytes, mime, size, 0.),
                     None => self.missing(path.to_string(), ink),
                 },
-                None => self.missing(format!("{path} ({})", tr("format not supported", "format non pris en charge")), ink),
+                None => {
+                    self.missing(format!("{path} ({})", tr("format not supported", "format non pris en charge")), ink)
+                }
             },
             Found::Svg(text) => {
-                let drawn = Diagram::from_svg(&text).map_or_else(|| svg::readable(&text, false), |d| d.to_svg(u32::from_be_bytes([0, ink.rgb[0], ink.rgb[1], ink.rgb[2]])));
+                let drawn = Diagram::from_svg(&text).map_or_else(
+                    || svg::readable(&text, false),
+                    |d| d.to_svg(u32::from_be_bytes([0, ink.rgb[0], ink.rgb[1], ink.rgb[2]])),
+                );
                 self.figure(&drawn, path, 0., ink);
             }
             // ponytail: the embedded rows are moved 12 points right after being laid out at full width,
@@ -566,7 +641,10 @@ impl Rows {
                 continue;
             }
             if kind == Kind::Rule {
-                let svg = format!(r#"<line x1="0" y1="6" x2="{WIDTH:.2}" y2="6" stroke="{}" stroke-width="0.75"/>"#, ink.line);
+                let svg = format!(
+                    r#"<line x1="0" y1="6" x2="{WIDTH:.2}" y2="6" stroke="{}" stroke-width="0.75"/>"#,
+                    ink.line
+                );
                 self.push(Row { before: 4., h: 12., svg, links: Vec::new(), keep: false, frame: None });
                 continue;
             }
@@ -619,22 +697,39 @@ impl Rows {
                 }
                 Kind::Bullet | Kind::Ordered | Kind::Task(_) => {
                     let spaces = line.len() - line.trim_start_matches([' ', '\t']).len();
-                    let cols: usize = line.chars().take_while(|c| matches!(c, ' ' | '\t')).map(|c| if c == '\t' { 4 } else { 1 }).sum();
+                    let cols: usize = line
+                        .chars()
+                        .take_while(|c| matches!(c, ' ' | '\t'))
+                        .map(|c| if c == '\t' { 4 } else { 1 })
+                        .sum();
                     let x = cols as f32 / 4. * 16.;
                     let (lh, base) = metrics(body);
                     let lead = match kind {
                         Kind::Task(done) => {
                             let (s, y) = (8., (lh - 8.) / 2.);
                             let check = if done {
-                                format!(r#"<path d="M{:.2} {:.2} l2.2 2.4 l4 -5" fill="none" stroke="{}" stroke-width="1.3"/>"#, x + 1.8, y + 4.2, ink.accent)
+                                format!(
+                                    r#"<path d="M{:.2} {:.2} l2.2 2.4 l4 -5" fill="none" stroke="{}" stroke-width="1.3"/>"#,
+                                    x + 1.8,
+                                    y + 4.2,
+                                    ink.accent
+                                )
                             } else {
                                 String::new()
                             };
-                            format!(r#"<rect x="{x:.2}" y="{y:.2}" width="{s}" height="{s}" rx="1.5" fill="none" stroke="{}" stroke-width="0.9"/>{check}"#, ink.soft)
+                            format!(
+                                r#"<rect x="{x:.2}" y="{y:.2}" width="{s}" height="{s}" rx="1.5" fill="none" stroke="{}" stroke-width="0.9"/>{check}"#,
+                                ink.soft
+                            )
                         }
                         Kind::Ordered => {
                             let number = line[spaces..marker].trim_end();
-                            format!(r#"<text x="{x:.2}" y="{base:.2}" font-family="{}" font-size="{BODY}" fill="{}">{}</text>"#, ink.fonts.0, ink.soft, xml::attr(number))
+                            format!(
+                                r#"<text x="{x:.2}" y="{base:.2}" font-family="{}" font-size="{BODY}" fill="{}">{}</text>"#,
+                                ink.fonts.0,
+                                ink.soft,
+                                xml::attr(number)
+                            )
                         }
                         _ => format!(r#"<circle cx="{:.2}" cy="{:.2}" r="1.8" fill="{}"/>"#, x + 4., lh / 2., ink.soft),
                     };
@@ -672,7 +767,9 @@ impl Rows {
                 let style = md::CODE | (flags[i] & (md::KEYWORD | md::STRING | md::NUMBER));
                 let c = if c == '\t' { ' ' } else { c };
                 let n = if line[i..].starts_with('\t') { 4 } else { 1 };
-                (0..n).for_each(|_| text.glyphs.push(Glyph { c, style, link: None, w: advance(c, style, font), mark: 0 }));
+                (0..n).for_each(|_| {
+                    text.glyphs.push(Glyph { c, style, link: None, w: advance(c, style, font), mark: 0 })
+                });
             }
             self.boxed += tame(&mut text.glyphs, font);
             for (svg, _) in text_rows(&text, 8., font, &ink.text, ink, true) {
@@ -712,28 +809,55 @@ impl Rows {
             .collect();
         let pad = 4.;
         let cols = cells.first().map_or(0, Vec::len);
-        let natural: Vec<f32> = (0..cols).map(|c| cells.iter().map(|row| row[c].width()).fold(0., f32::max) + 2. * pad).collect();
+        let natural: Vec<f32> =
+            (0..cols).map(|c| cells.iter().map(|row| row[c].width()).fold(0., f32::max) + 2. * pad).collect();
         let widths = share(&natural, WIDTH);
         let (lh, _) = metrics(font);
         for (r, row) in cells.iter().enumerate() {
-            let wrapped: Vec<Vec<std::ops::Range<usize>>> = row.iter().enumerate().map(|(c, t)| wrap(&t.glyphs, widths[c] - 2. * pad, false)).collect();
+            let wrapped: Vec<Vec<std::ops::Range<usize>>> =
+                row.iter().enumerate().map(|(c, t)| wrap(&t.glyphs, widths[c] - 2. * pad, false)).collect();
             let h = wrapped.iter().map(Vec::len).max().unwrap_or(1) as f32 * lh + 2. * pad;
             let (mut svg, mut links) = (String::new(), Vec::new());
             let total: f32 = widths.iter().sum();
             if r == 0 {
                 let _ = write!(svg, r#"<rect x="0" y="0" width="{total:.2}" height="{h:.2}" fill="{}"/>"#, ink.code_bg);
-                let _ = write!(svg, r#"<line x1="0" y1="0" x2="{total:.2}" y2="0" stroke="{}" stroke-width="0.6"/>"#, ink.line);
+                let _ = write!(
+                    svg,
+                    r#"<line x1="0" y1="0" x2="{total:.2}" y2="0" stroke="{}" stroke-width="0.6"/>"#,
+                    ink.line
+                );
             }
-            let _ = write!(svg, r#"<line x1="0" y1="{h:.2}" x2="{total:.2}" y2="{h:.2}" stroke="{}" stroke-width="0.6"/>"#, ink.line);
+            let _ = write!(
+                svg,
+                r#"<line x1="0" y1="{h:.2}" x2="{total:.2}" y2="{h:.2}" stroke="{}" stroke-width="0.6"/>"#,
+                ink.line
+            );
             let mut x = 0.;
             for (c, text) in row.iter().enumerate() {
-                let _ = write!(svg, r#"<line x1="{x:.2}" y1="0" x2="{x:.2}" y2="{h:.2}" stroke="{}" stroke-width="0.6"/>"#, ink.line);
+                let _ = write!(
+                    svg,
+                    r#"<line x1="{x:.2}" y1="0" x2="{x:.2}" y2="{h:.2}" stroke="{}" stroke-width="0.6"/>"#,
+                    ink.line
+                );
                 for (l, range) in wrapped[c].iter().enumerate() {
-                    draw_line(&mut svg, &mut links, text, &text.glyphs[range.clone()], (x + pad, pad + l as f32 * lh), font, &ink.text, ink);
+                    draw_line(
+                        &mut svg,
+                        &mut links,
+                        text,
+                        &text.glyphs[range.clone()],
+                        (x + pad, pad + l as f32 * lh),
+                        font,
+                        &ink.text,
+                        ink,
+                    );
                 }
                 x += widths[c];
             }
-            let _ = write!(svg, r#"<line x1="{x:.2}" y1="0" x2="{x:.2}" y2="{h:.2}" stroke="{}" stroke-width="0.6"/>"#, ink.line);
+            let _ = write!(
+                svg,
+                r#"<line x1="{x:.2}" y1="0" x2="{x:.2}" y2="{h:.2}" stroke="{}" stroke-width="0.6"/>"#,
+                ink.line
+            );
             self.push(Row { before: if r == 0 { 4. } else { 0. }, h, svg, links, keep: r == 0, frame: None });
         }
         self.gap = 4.;
@@ -769,7 +893,9 @@ fn mime(bytes: &[u8]) -> Option<&'static str> {
 /// An SVG holding only the raster picture `bytes`, if the PDF can hold its format.
 pub fn picture(bytes: &[u8]) -> Option<String> {
     let (mime, data) = (mime(bytes)?, base64::engine::general_purpose::STANDARD.encode(bytes));
-    Some(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><image xlink:href="data:{mime};base64,{data}"/></svg>"#))
+    Some(format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><image xlink:href="data:{mime};base64,{data}"/></svg>"#
+    ))
 }
 
 /// Size of a raster picture, in points (a pixel for a CSS pixel).
@@ -821,10 +947,18 @@ fn paginate(rows: &[Row], ink: &Ink) -> Vec<Page> {
         let svg = &mut pages[page].svg;
         match frame {
             Frame::Code => {
-                let _ = write!(svg, r#"<rect x="{x:.2}" y="{y:.2}" width="{WIDTH:.2}" height="{h:.2}" rx="4" fill="{}"/>"#, ink.code_bg);
+                let _ = write!(
+                    svg,
+                    r#"<rect x="{x:.2}" y="{y:.2}" width="{WIDTH:.2}" height="{h:.2}" rx="4" fill="{}"/>"#,
+                    ink.code_bg
+                );
             }
             Frame::Bar => {
-                let _ = write!(svg, r#"<rect x="{x:.2}" y="{y:.2}" width="2.5" height="{h:.2}" rx="1.25" fill="{}"/>"#, ink.line);
+                let _ = write!(
+                    svg,
+                    r#"<rect x="{x:.2}" y="{y:.2}" width="2.5" height="{h:.2}" rx="1.25" fill="{}"/>"#,
+                    ink.line
+                );
             }
         }
         i = j + 1;
@@ -832,10 +966,22 @@ fn paginate(rows: &[Row], ink: &Ink) -> Vec<Page> {
     for (row, (top, page)) in rows.iter().zip(&placed) {
         let p = &mut pages[*page];
         let _ = write!(p.svg, r#"<g transform="translate({MARGIN:.2} {:.2})">{}</g>"#, MARGIN + top, row.svg);
-        p.links.extend(row.links.iter().map(|([x, y, w, h], url)| ([x + MARGIN, y + MARGIN + top, *w, *h], url.clone())));
+        p.links
+            .extend(row.links.iter().map(|([x, y, w, h], url)| ([x + MARGIN, y + MARGIN + top, *w, *h], url.clone())));
     }
     for (n, p) in pages.iter_mut().enumerate() {
-        let number = if count > 1 { format!(r#"<text x="{:.2}" y="{:.2}" font-family="{}" font-size="8" fill="{}" text-anchor="middle">{} / {count}</text>"#, PAGE.0 / 2., PAGE.1 - MARGIN / 2., ink.fonts.0, ink.soft, n + 1) } else { String::new() };
+        let number = if count > 1 {
+            format!(
+                r#"<text x="{:.2}" y="{:.2}" font-family="{}" font-size="8" fill="{}" text-anchor="middle">{} / {count}</text>"#,
+                PAGE.0 / 2.,
+                PAGE.1 - MARGIN / 2.,
+                ink.fonts.0,
+                ink.soft,
+                n + 1
+            )
+        } else {
+            String::new()
+        };
         p.svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" width="{0:.2}" height="{1:.2}" viewBox="0 0 {0:.2} {1:.2}"><rect width="{0:.2}" height="{1:.2}" fill="#ffffff"/>{2}{number}</svg>"##,
             PAGE.0, PAGE.1, p.svg
@@ -876,7 +1022,11 @@ mod tests {
 
     #[test]
     fn marks_are_left_out_and_links_kept() {
-        let printed = print("# Titre\n\n**gras** et *ital* `code` [site](https://ex.fr) [[Note|alias]] -> fin", crate::ui::assets::APP_FONTS, &none);
+        let printed = print(
+            "# Titre\n\n**gras** et *ital* `code` [site](https://ex.fr) [[Note|alias]] -> fin",
+            crate::ui::assets::APP_FONTS,
+            &none,
+        );
         let text = words(&printed.pages[0]);
         assert!(text.contains("Titre"), "{text}");
         assert!(!text.contains("**") && !text.contains("](") && !text.contains("[["), "{text}");
@@ -969,7 +1119,8 @@ mod tests {
 
     #[test]
     fn embeds_print_their_section_once() {
-        let find = |p: &str| if p == "Autre" { Found::Section("Texte incorporé\n![[Autre]]".into()) } else { Found::Missing };
+        let find =
+            |p: &str| if p == "Autre" { Found::Section("Texte incorporé\n![[Autre]]".into()) } else { Found::Missing };
         let printed = print("Avant\n![[Autre]]\nAprès", crate::ui::assets::APP_FONTS, &find);
         let text = words(&printed.pages[0]);
         assert_eq!(text.matches("Texte incorporé").count(), 1, "{text}");
@@ -989,7 +1140,9 @@ mod tests {
         assert!(printed.missing.is_empty(), "{:?}", printed.missing);
         assert_eq!(printed.pages[0].svg.matches("<image ").count(), 2);
         // A 2×1 PNG.
-        let png = base64::engine::general_purpose::STANDARD.decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGPYEqwFRAAJcgJjO/BPNwAAAABJRU5ErkJggg==").unwrap();
+        let png = base64::engine::general_purpose::STANDARD
+            .decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGPYEqwFRAAJcgJjO/BPNwAAAABJRU5ErkJggg==")
+            .unwrap();
         assert_eq!(raster_size(&png), Some((2. * PX, PX)));
         let printed = print("![](p.png)", crate::ui::assets::APP_FONTS, &|_| Found::Picture(png.clone()));
         assert!(printed.missing.is_empty() && printed.pages[0].svg.contains("data:image/png;base64"));

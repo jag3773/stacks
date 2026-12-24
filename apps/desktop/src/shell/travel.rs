@@ -57,7 +57,8 @@ impl Shell {
         self.mark_place(cx);
         // On what the history does not keep (a preview, a new note), "back"
         // returns to the current entry: that is where we came from.
-        let mut stay = !forward && self.history.current().is_some_and(|entry| Some(&entry.shown) != self.shown().as_ref());
+        let mut stay =
+            !forward && self.history.current().is_some_and(|entry| Some(&entry.shown) != self.shown().as_ref());
         loop {
             let entry = match (std::mem::take(&mut stay), forward) {
                 (true, _) => self.history.current().cloned(),
@@ -99,7 +100,9 @@ impl Shell {
             Shown::Note(path) => {
                 if self.load_note(&path, cx) {
                     self.pane_mut().preview = false;
-                    self.pane().editor.update(cx, |editor, cx| editor.set_view(entry.place.at.0, entry.place.scroll.1, cx));
+                    self.pane()
+                        .editor
+                        .update(cx, |editor, cx| editor.set_view(entry.place.at.0, entry.place.scroll.1, cx));
                 }
                 window.focus(&self.pane().editor.focus_handle(cx));
             }

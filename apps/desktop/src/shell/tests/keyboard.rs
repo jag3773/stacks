@@ -15,8 +15,13 @@ fn context_menus_walk_with_the_keys(cx: &mut TestAppContext) {
         s.open_note(&root.join("Beta.md"), cx);
     });
     cx.run_until_parked();
-    let menu = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.menu.as_ref().map(|m| (m.chosen(), s.menu_groups(cx).concat().get(m.chosen().unwrap_or(0)).map(|e| e.0))));
-    let focus_in_menu = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| shell.read(cx).menu_focus.is_focused(window));
+    let menu = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, cx| {
+            s.menu.as_ref().map(|m| (m.chosen(), s.menu_groups(cx).concat().get(m.chosen().unwrap_or(0)).map(|e| e.0)))
+        })
+    };
+    let focus_in_menu =
+        |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| shell.read(cx).menu_focus.is_focused(window));
 
     // The panel: the selected row's menu opens under it, on its first entry.
     cx.simulate_keystrokes("secondary-e");
@@ -59,7 +64,11 @@ fn context_menus_walk_with_the_keys(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down ".repeat(at).trim_end());
     cx.simulate_keystrokes("enter");
     cx.simulate_input("doss");
-    assert_eq!(shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).listed())), Some(0), "Dossier is not a choice for itself");
+    assert_eq!(
+        shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).listed())),
+        Some(0),
+        "Dossier is not a choice for itself"
+    );
     cx.simulate_keystrokes("escape");
     fs::rename(root.join("Dossier/Alpha.md"), root.join("Alpha.md")).unwrap();
     shell.update(cx, |s, cx| {
@@ -72,7 +81,10 @@ fn context_menus_walk_with_the_keys(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("menu down enter");
     cx.run_until_parked();
     assert!(menu(cx).is_none());
-    assert_eq!(shell.read_with(cx, |s, _| s.panes.iter().map(|p| p.path.clone()).collect::<Vec<_>>()), [Some(root.join("Beta.md")), Some(root.join("Alpha.md"))]);
+    assert_eq!(
+        shell.read_with(cx, |s, _| s.panes.iter().map(|p| p.path.clone()).collect::<Vec<_>>()),
+        [Some(root.join("Beta.md")), Some(root.join("Alpha.md"))]
+    );
 
     // The note: the menu of the cursor; Bold on the selected word.
     cx.simulate_keystrokes("secondary-1 secondary-end shift-home");
@@ -101,9 +113,13 @@ fn context_menus_walk_with_the_keys(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-shift-p");
     cx.simulate_input("icône de la note");
     cx.simulate_keystrokes("enter");
-    assert_eq!(shell.read_with(cx, |s, _| s.icon_pick.as_ref().map(|p| (p.path.clone(), p.chosen))), Some((root.join("Beta.md"), 0)));
+    assert_eq!(
+        shell.read_with(cx, |s, _| s.icon_pick.as_ref().map(|p| (p.path.clone(), p.chosen))),
+        Some((root.join("Beta.md"), 0))
+    );
     // The grid: arrows (eight a row, the last row stops short), Enter gives the icon; it opens again on it.
-    let icon = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.icons.get(&root.join("Beta.md")).cloned());
+    let icon =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.icons.get(&root.join("Beta.md")).cloned());
     let last = crate::ui::assets::ICON_SET.len();
     cx.simulate_keystrokes("end down");
     assert_eq!(shell.read_with(cx, |s, _| s.icon_pick.as_ref().unwrap().chosen), last);
@@ -146,9 +162,19 @@ fn the_board_from_the_keys(cx: &mut TestAppContext) {
         s.open_note(&root.join("Projet.md"), cx);
     });
     cx.run_until_parked();
-    let note = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
+    let note =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     let at = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.pane().board.at());
-    let cards = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| kanban::columns(s.pane().editor.read(cx).text()).iter().map(|c| c.cards.iter().map(|k| format!("{}{}", k.text, if k.done { "✓" } else { "" })).collect::<Vec<_>>()).collect::<Vec<_>>());
+    let cards = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, cx| {
+            kanban::columns(s.pane().editor.read(cx).text())
+                .iter()
+                .map(|c| {
+                    c.cards.iter().map(|k| format!("{}{}", k.text, if k.done { "✓" } else { "" })).collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        })
+    };
     assert!(cx.update(|window, cx| shell.read(cx).pane().board.focus().is_focused(window)));
 
     // The first arrow lands on the first card; Alt+Down carries it under B, Alt+Right into C1.
@@ -236,10 +262,12 @@ fn buttons_from_the_keys(cx: &mut TestAppContext) {
         cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse(key).unwrap() });
         cx.run_until_parked();
     };
-    let on_button = |cx: &mut gpui::VisualTestContext| cx.update(|w, cx| {
-        let s = shell.read(cx);
-        w.focused(cx).is_some() && !s.nav.focus().is_focused(w) && !s.pane().editor.focus_handle(cx).is_focused(w)
-    });
+    let on_button = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|w, cx| {
+            let s = shell.read(cx);
+            w.focused(cx).is_some() && !s.nav.focus().is_focused(w) && !s.pane().editor.focus_handle(cx).is_focused(w)
+        })
+    };
     let open = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.nav.open().len());
     // From the tree, Tab goes along the panel's buttons as they are drawn: new note, new folder, fold all.
     cx.simulate_keystrokes("secondary-e tab");
@@ -263,5 +291,8 @@ fn buttons_from_the_keys(cx: &mut TestAppContext) {
     let (fold, before) = (cx.debug_bounds("nav-fold").expect("drawn"), open(cx));
     cx.simulate_click(fold.center(), gpui::Modifiers::none());
     assert_ne!(open(cx), before, "the click pressed it");
-    assert!(cx.update(|w, cx| shell.read(cx).pane().editor.focus_handle(cx).is_focused(w)), "the click left the keys in the note");
+    assert!(
+        cx.update(|w, cx| shell.read(cx).pane().editor.focus_handle(cx).is_focused(w)),
+        "the click left the keys in the note"
+    );
 }

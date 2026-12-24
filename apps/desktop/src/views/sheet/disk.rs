@@ -1,7 +1,7 @@
 //! The file behind the grid: loading, the format remembered per file, saving in the background, reloading what changed elsewhere.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 /// A setting or an edit waits this long before being written to disk.
 pub(super) const SAVE_DELAY: Duration = Duration::from_millis(400);
@@ -77,7 +77,12 @@ pub(super) fn kept(path: &Path) -> Kept {
     let Some(key) = path.to_str() else {
         return Kept::default();
     };
-    config::load(config::File::Tables).lines().filter_map(read_line).find(|(k, _)| *k == key).map(|(_, kept)| kept).unwrap_or_default()
+    config::load(config::File::Tables)
+        .lines()
+        .filter_map(read_line)
+        .find(|(k, _)| *k == key)
+        .map(|(_, kept)| kept)
+        .unwrap_or_default()
 }
 
 /// Changes what is kept for this file; the config file is only written if it changes.
@@ -86,7 +91,8 @@ fn keep(path: &Path, change: impl FnOnce(&mut Kept)) {
         return;
     };
     let text = config::load(config::File::Tables);
-    let mut kept = text.lines().filter_map(read_line).find(|(k, _)| *k == key).map(|(_, kept)| kept).unwrap_or_default();
+    let mut kept =
+        text.lines().filter_map(read_line).find(|(k, _)| *k == key).map(|(_, kept)| kept).unwrap_or_default();
     change(&mut kept);
     let mut lines: Vec<String> = text.lines().filter(|l| l.split('\t').next() != Some(key)).map(String::from).collect();
     lines.extend(write_line(key, &kept));
@@ -130,7 +136,8 @@ fn moved_lines(text: &str, from: &Path, to: &Path) -> Option<String> {
         return None;
     }
     // A line already there for a new path (a file renamed outside the app long ago): the moved one wins.
-    let keys: std::collections::HashSet<String> = moved_lines.iter().filter_map(|l| l.split('\t').next()).map(String::from).collect();
+    let keys: std::collections::HashSet<String> =
+        moved_lines.iter().filter_map(|l| l.split('\t').next()).map(String::from).collect();
     others.retain(|l| !keys.contains(l.split('\t').next().unwrap_or_default()));
     others.extend(moved_lines);
     Some(others.join("\n"))
@@ -141,7 +148,13 @@ fn moved_lines(text: &str, from: &Path, to: &Path) -> Option<String> {
 pub(super) struct Disk(Mutex<usize>);
 
 impl Disk {
-    pub(super) fn write(&self, generation: usize, path: &Path, table: &Table, encoding: Encoding) -> Result<(), WriteError> {
+    pub(super) fn write(
+        &self,
+        generation: usize,
+        path: &Path,
+        table: &Table,
+        encoding: Encoding,
+    ) -> Result<(), WriteError> {
         let mut last = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if *last >= generation {
             return Ok(());
@@ -294,7 +307,8 @@ mod tests {
 
     #[test]
     fn moved_tables_keep_their_line() {
-        let text = "/v/a.csv\t44\tUTF-8\t1\t9\n/v/dir/b.csv\t\t\t\t4\n/v/other.csv\t44\tUTF-8\t0\n/v/new.csv\t9\tUTF-8\t0";
+        let text =
+            "/v/a.csv\t44\tUTF-8\t1\t9\n/v/dir/b.csv\t\t\t\t4\n/v/other.csv\t44\tUTF-8\t0\n/v/new.csv\t9\tUTF-8\t0";
         // A file renamed: its line follows, an old line for the new name gives way.
         let renamed = moved_lines(text, Path::new("/v/a.csv"), Path::new("/v/new.csv")).unwrap();
         assert_eq!(renamed, "/v/dir/b.csv\t\t\t\t4\n/v/other.csv\t44\tUTF-8\t0\n/v/new.csv\t44\tUTF-8\t1\t9");

@@ -4,7 +4,13 @@ use super::*;
 
 impl Shell {
     /// Asks for a line of free text (a URL) in the palette, then passes it to `then`.
-    pub(super) fn ask_text(&mut self, label: &'static str, window: &mut Window, cx: &mut Context<Self>, then: fn(&mut Self, String, &mut Window, &mut Context<Self>)) {
+    pub(super) fn ask_text(
+        &mut self,
+        label: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        then: fn(&mut Self, String, &mut Window, &mut Context<Self>),
+    ) {
         let theme = self.theme;
         let palette = cx.new(|cx| Palette::prompt(label, "", theme, cx));
         cx.subscribe_in(&palette, window, move |this, _, event, window, cx| {
@@ -45,7 +51,11 @@ impl Shell {
         let said = markdown::all_comments(self.pane().editor.read(cx).text())
             .into_iter()
             .map(|n| {
-                let who = if n.noted.is_empty() { n.scope.as_ref().map_or(String::new(), ToString::to_string) } else { n.noted.to_string() };
+                let who = if n.noted.is_empty() {
+                    n.scope.as_ref().map_or(String::new(), ToString::to_string)
+                } else {
+                    n.noted.to_string()
+                };
                 (if who.is_empty() { n.said.to_string() } else { format!("{who} — {}", n.said) }, n.at)
             })
             .collect();
@@ -55,7 +65,14 @@ impl Shell {
 
     /// List of places in the note (label, byte), the one we are at preselected; with
     /// none, `none` says so.
-    pub(super) fn open_places(&mut self, title: &str, none: &str, heads: Vec<(String, usize)>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_places(
+        &mut self,
+        title: &str,
+        none: &str,
+        heads: Vec<(String, usize)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.vault.is_none() || self.pane().file().is_some() {
             return;
         }
@@ -71,7 +88,9 @@ impl Shell {
         let palette = cx.new(|cx| Palette::choose(title, options, "", theme, cx).select(current));
         cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
             let to = match event {
-                PaletteEvent::Preview(_) | PaletteEvent::Submit(_) => palette.read(cx).chosen().and_then(|i| heads.get(i)),
+                PaletteEvent::Preview(_) | PaletteEvent::Submit(_) => {
+                    palette.read(cx).chosen().and_then(|i| heads.get(i))
+                }
                 _ => None,
             };
             let (at, top) = to.map_or((before, false), |(_, at)| (*at, true));
@@ -162,7 +181,10 @@ impl Shell {
                 PaletteEvent::InstallUpdate => this.install_update(cx),
                 // Closed without a choice: we get back what the pane showed, table or diagram included.
                 PaletteEvent::Dismiss => this.focus_pane(this.active, window, cx),
-                PaletteEvent::Submit(_) | PaletteEvent::Preview(_) | PaletteEvent::Remove(_) | PaletteEvent::Shift(..) => {}
+                PaletteEvent::Submit(_)
+                | PaletteEvent::Preview(_)
+                | PaletteEvent::Remove(_)
+                | PaletteEvent::Shift(..) => {}
             }
             cx.notify();
         })
@@ -174,18 +196,33 @@ impl Shell {
 
     /// The catalogue commands the view can do, with their keys, the view's own first
     /// (how many: the second number). Those it cannot do are not offered.
-    pub(super) fn palette_commands(&self, window: &mut Window, cx: &mut Context<Self>) -> (Vec<commands::Command>, usize) {
+    pub(super) fn palette_commands(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Vec<commands::Command>, usize) {
         use commands::Group;
-        let available: std::collections::HashSet<&str> = window.available_actions(cx).iter().map(|action| action.name()).collect();
+        let available: std::collections::HashSet<&str> =
+            window.available_actions(cx).iter().map(|action| action.name()).collect();
         let here = self.here_group(cx).0;
         let list = command_table::specs()
             .into_iter()
             .filter(|spec| available.contains(spec.action))
             // Gestures of a block, a table or a diagram only count there: elsewhere, they would do nothing.
-            .filter(|spec| !matches!(spec.group, Some(Group::Block | Group::Table | Group::Diagram)) || spec.group == here)
+            .filter(|spec| {
+                !matches!(spec.group, Some(Group::Block | Group::Table | Group::Diagram)) || spec.group == here
+            })
             .filter_map(|spec| {
                 let keys = keys::of(cx, cx.build_action(spec.action, None).ok()?.as_ref());
-                Some(commands::Command { action: spec.action, label: spec.label?, icon: spec.icon, group: spec.group?, keys, pinned: spec.pinned, also: spec.also })
+                Some(commands::Command {
+                    action: spec.action,
+                    label: spec.label?,
+                    icon: spec.icon,
+                    group: spec.group?,
+                    keys,
+                    pinned: spec.pinned,
+                    also: spec.also,
+                })
             })
             .collect();
         commands::arrange(list, here)

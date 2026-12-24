@@ -8,7 +8,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // A table: its rows and columns are handled from the menu, the palette or the keyboard,
     // and the cursor follows the gesture.
     let flat = |cx: &mut gpui::VisualTestContext| {
-        markdown::table(&text(cx).lines().filter(|l| l.starts_with('|')).collect::<Vec<_>>().join("\n")).0.iter().map(|r| r.iter().map(|c| if c.starts_with("--") { "---" } else { c }).collect::<Vec<_>>().join("|")).collect::<Vec<_>>().join("/")
+        markdown::table(&text(cx).lines().filter(|l| l.starts_with('|')).collect::<Vec<_>>().join("\n"))
+            .0
+            .iter()
+            .map(|r| r.iter().map(|c| if c.starts_with("--") { "---" } else { c }).collect::<Vec<_>>().join("|"))
+            .collect::<Vec<_>>()
+            .join("/")
     };
     let op = |cx: &mut gpui::VisualTestContext, op: editor::TableOp| {
         shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::Table(op), None, window, cx));
@@ -60,7 +65,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // the "+" of a line inserts; the corner grabs the whole table.
     j.load(cx, grid, grid.find("Léa").unwrap());
     cx.run_until_parked();
-    let center = |cx: &mut gpui::VisualTestContext, part: editor::Part| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).part_center(part).unwrap());
+    let center = |cx: &mut gpui::VisualTestContext, part: editor::Part| {
+        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).part_center(part).unwrap())
+    };
     let none = gpui::Modifiers::none();
     let at = center(cx, editor::Part::Col(1));
     cx.simulate_click(at, none);
@@ -91,7 +98,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let at = center(cx, editor::Part::Corner);
     cx.simulate_click(at, none);
     cx.simulate_keystrokes("secondary-c");
-    assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("| Nom | Âge |\n| --- | --- |\n| Léa | 31  |\n| Max | 7   |"));
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|c| c.text()).as_deref(),
+        Some("| Nom | Âge |\n| --- | --- |\n| Léa | 31  |\n| Max | 7   |")
+    );
     // Copied table, pasted in another note: the same table, and a one-column copy pastes into a table's cells.
     j.load(cx, "avant\n\n", 7);
     cx.simulate_keystrokes("secondary-v");
@@ -174,11 +184,13 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let wide = format!("|{}\n|{}\n|{}\n", " colonne |".repeat(30), " --- |".repeat(30), " texte |".repeat(30));
     j.load(cx, &wide, 0);
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).part_center(Part::Col(0)).is_some() && s.pane().editor.read(cx).part_center(Part::Col(29)).is_none()));
+    assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).part_center(Part::Col(0)).is_some()
+        && s.pane().editor.read(cx).part_center(Part::Col(29)).is_none()));
     let big = format!("| a | b |\n| - | - |\n{}", "| 1 | 2 |\n".repeat(grid::BIG + 5));
     j.load(cx, &big, 0);
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).part_center(Part::Col(0)).is_none() && !s.pane().editor.read(cx).in_table()));
+    assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).part_center(Part::Col(0)).is_none()
+        && !s.pane().editor.read(cx).in_table()));
     // In the note's menu: the table gestures, and its palette.
     j.load(cx, grid, grid.find("Léa").unwrap());
     assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).in_table()));

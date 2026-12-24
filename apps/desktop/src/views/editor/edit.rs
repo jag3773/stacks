@@ -49,9 +49,7 @@ impl Editor {
     // get the difference; move to an operation log if notes
     // exceed a MB.
     pub(super) fn push_undo(&mut self, boundary: bool) {
-        let stale = self
-            .last_edit
-            .is_none_or(|t| t.elapsed() > Duration::from_millis(600));
+        let stale = self.last_edit.is_none_or(|t| t.elapsed() > Duration::from_millis(600));
         if (boundary || stale) && !self.held {
             self.undo.push(self.content.clone(), self.sel.clone());
         }
@@ -88,7 +86,14 @@ impl Editor {
     /// cursors follow through `map` (where a byte of the old text lands), the layout is told what moved,
     /// the text is replaced, then the selection is `sel` (a collapsed one forgets which end was dragged).
     /// The caller pushes the undo step first, unless the rewrite belongs to the one before (a realigned table).
-    pub(super) fn rewrite_block(&mut self, block: Range<usize>, new: &str, map: impl Fn(usize) -> usize, sel: Range<usize>, cx: &mut Context<Self>) {
+    pub(super) fn rewrite_block(
+        &mut self,
+        block: Range<usize>,
+        new: &str,
+        map: impl Fn(usize) -> usize,
+        sel: Range<usize>,
+        cx: &mut Context<Self>,
+    ) {
         self.follow(map);
         self.damaged(&block);
         self.content.replace_range(block, new);
@@ -194,11 +199,7 @@ impl Editor {
     }
 
     fn restore(&mut self, redo: bool, cx: &mut Context<Self>) {
-        let (from, to) = if redo {
-            (&mut self.redo, &mut self.undo)
-        } else {
-            (&mut self.undo, &mut self.redo)
-        };
+        let (from, to) = if redo { (&mut self.redo, &mut self.undo) } else { (&mut self.undo, &mut self.redo) };
         let Some((text, sel)) = from.pop() else {
             return;
         };
@@ -262,7 +263,10 @@ impl Editor {
         if self.sel.is_empty() && self.in_big(self.cursor()) {
             let line = self.line_range(self.cursor());
             let cells = md::cells(&self.content[line.clone()]).len().max(1);
-            let after = match self.row_at(self.cursor()).and_then(|r| self.big.iter().find(|b| b.rows.contains(&r)).map(|b| r - b.rows.start)) {
+            let after = match self
+                .row_at(self.cursor())
+                .and_then(|r| self.big.iter().find(|b| b.rows.contains(&r)).map(|b| r - b.rows.start))
+            {
                 Some(0) if line.end < self.content.len() => self.line_range(line.end + 1).end,
                 _ => line.end,
             };
@@ -289,11 +293,7 @@ impl Editor {
         let line = self.content[lr.clone()].to_string();
         let in_code = self.in_code(lr.start);
         // Opening a code block: also put the closing fence.
-        if md::is_fence(&line)
-            && !in_code
-            && c == lr.end
-            && self.fences_before(self.content.len()) % 2 == 1
-        {
+        if md::is_fence(&line) && !in_code && c == lr.end && self.fences_before(self.content.len()) % 2 == 1 {
             self.edit(c..c, "\n\n```", cx);
             return self.move_to(c + 1, cx);
         }

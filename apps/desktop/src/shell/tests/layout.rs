@@ -35,7 +35,31 @@ fn layout_reuse_matches_full_layout(cx: &mut TestAppContext) {
         // Formulas: their results depend on the cells around and on where the cursor is.
         "# Formules\n\navant\n\n| a | b | c |\n| --- | --- | --- |\n| 1 | 2 | =A+B |\n| 3 | 4 | =sum(above) |\n| x | =C1*2 | =B9 |\n\naprès\n".to_string(),
     ];
-    let pieces = ["a", "é", " ", "| x | y |", "> [!NOTE]", "> q", "```", "- ", "1. ", "# ", "$$", "---", "![](x.png)", "|", "texte", "\n", "\n\n", "=", "=sum(above)", "=B*C", "=1/0", "\n\n![[Inconnue]]\n\n", "![[Cas#Haut]]"];
+    let pieces = [
+        "a",
+        "é",
+        " ",
+        "| x | y |",
+        "> [!NOTE]",
+        "> q",
+        "```",
+        "- ",
+        "1. ",
+        "# ",
+        "$$",
+        "---",
+        "![](x.png)",
+        "|",
+        "texte",
+        "\n",
+        "\n\n",
+        "=",
+        "=sum(above)",
+        "=B*C",
+        "=1/0",
+        "\n\n![[Inconnue]]\n\n",
+        "![[Cas#Haut]]",
+    ];
     let keys = ["enter", "backspace", "delete", "left", "right", "up", "down", "home", "end", "tab"];
     let (mut full, mut reused, mut inside) = (0, 0, 0);
     for (n, doc) in docs.into_iter().enumerate() {
@@ -44,7 +68,8 @@ fn layout_reuse_matches_full_layout(cx: &mut TestAppContext) {
         // so the test goes through the inside of the table.
         // On the big table, we stay inside its rows: enough not to cut it in two.
         let pieces: Vec<&str> = if n == 1 { vec!["a", "é", " ", "texte", "x y", "12", ","] } else { pieces.to_vec() };
-        let keys: Vec<&str> = if n == 1 { vec!["left", "right", "up", "down", "end", "backspace"] } else { keys.to_vec() };
+        let keys: Vec<&str> =
+            if n == 1 { vec!["left", "right", "up", "down", "end", "backspace"] } else { keys.to_vec() };
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(doc, len / 2, cx)));
         cx.run_until_parked();
         shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));

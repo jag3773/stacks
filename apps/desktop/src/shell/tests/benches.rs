@@ -4,8 +4,8 @@
 //! machine noise does not. Compare the printed numbers by eye for finer regressions. The two that read a user's
 //! files (`sheet_fuzz`, `sheet_convert`) say so and pass without doing anything when their variable is unset.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 /// Ceiling for one gesture, one keystroke or one frame (about a thousand times what we see).
 const GESTURE: Duration = Duration::from_secs(5);
@@ -96,9 +96,13 @@ fn sheet_fuzz(cx: &mut TestAppContext) {
                 _ => match next(5) {
                     0 => sheet.update(cx, |s, cx| s.toggle_header(cx)),
                     1 => sheet.update(cx, |s, cx| s.copy_as(table::Style::Json, cx)),
-                    2 => sheet.update(cx, |s, cx| s.reformat(Some(table::Format { delimiter: table::DELIMITERS[next(6)], ..s.format() }), cx)),
+                    2 => sheet.update(cx, |s, cx| {
+                        s.reformat(Some(table::Format { delimiter: table::DELIMITERS[next(6)], ..s.format() }), cx)
+                    }),
                     3 => sheet.update(cx, |s, cx| s.export(table::Style::Markdown, cx)),
-                    _ => sheet.update(cx, |s, cx| s.reformat(Some(table::Format { encoding: table::Encoding::ALL[next(6)], ..s.format() }), cx)),
+                    _ => sheet.update(cx, |s, cx| {
+                        s.reformat(Some(table::Format { encoding: table::Encoding::ALL[next(6)], ..s.format() }), cx)
+                    }),
                 },
             }
             cx.run_until_parked();
@@ -135,7 +139,12 @@ fn sheet_convert(cx: &mut TestAppContext) {
     within(&format!("opening {from}"), start.elapsed(), OPENING);
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap());
     cx.simulate_keystrokes("secondary-a");
-    for (name, style) in [("TSV", table::Style::Tsv), ("CSV", table::Style::Csv(b',')), ("Markdown", table::Style::Markdown), ("JSON", table::Style::Json)] {
+    for (name, style) in [
+        ("TSV", table::Style::Tsv),
+        ("CSV", table::Style::Csv(b',')),
+        ("Markdown", table::Style::Markdown),
+        ("JSON", table::Style::Json),
+    ] {
         let start = Instant::now();
         sheet.update(cx, |s, cx| s.copy_as(style, cx));
         let copied = start.elapsed();
@@ -181,7 +190,11 @@ fn sheet_convert(cx: &mut TestAppContext) {
     within("pasting 300,000 TSV lines into a note", start.elapsed(), OPENING);
     for what in ["a", "down", "up", "enter"] {
         let start = Instant::now();
-        if what.len() == 1 { cx.simulate_input(what) } else { cx.simulate_keystrokes(what) }
+        if what.len() == 1 {
+            cx.simulate_input(what)
+        } else {
+            cx.simulate_keystrokes(what)
+        }
         cx.run_until_parked();
         within(&format!("   in the pasted note, {what:6}"), start.elapsed(), GESTURE);
     }
@@ -202,14 +215,27 @@ fn md_table_scale(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    for n in std::env::var("STACKS_ROWS").ok().map_or(vec![500usize, 1000, 2000, 5000, 10000, 20000, 50000], |v| v.split(',').filter_map(|n| n.parse().ok()).collect()) {
+    for n in std::env::var("STACKS_ROWS").ok().map_or(vec![500usize, 1000, 2000, 5000, 10000, 20000, 50000], |v| {
+        v.split(',').filter_map(|n| n.parse().ok()).collect()
+    }) {
         // `STACKS_FORMULAS=1`: a running total (`=sum(above)`) in the last column of each line.
-        let last = |i: usize| if std::env::var("STACKS_FORMULAS").is_ok() { "=sum(above)".to_string() } else { format!("note, {i}") };
-        let rows: String = (0..n).map(|i| format!("| {i} | Produit {} | {} | FR | {} |\n", i % 977, i % 99, last(i))).collect();
+        let last = |i: usize| {
+            if std::env::var("STACKS_FORMULAS").is_ok() { "=sum(above)".to_string() } else { format!("note, {i}") }
+        };
+        let rows: String =
+            (0..n).map(|i| format!("| {i} | Produit {} | {} | FR | {} |\n", i % 977, i % 99, last(i))).collect();
         let file = root.join(format!("t{n}.md"));
         // `STACKS_COMMENTS=1`: comments under the table, which each keystroke in it must keep up with.
-        let notes = if std::env::var("STACKS_COMMENTS").is_ok() { "\n{>>Row \"0\": a<<}\n\n{>>Column \"id\": b<<}\n\n{>>Table: c<<}\n" } else { "" };
-        fs::write(&file, format!("| id | produit | qte | pays | commentaire |\n| --- | --- | --- | --- | --- |\n{rows}{notes}")).unwrap();
+        let notes = if std::env::var("STACKS_COMMENTS").is_ok() {
+            "\n{>>Row \"0\": a<<}\n\n{>>Column \"id\": b<<}\n\n{>>Table: c<<}\n"
+        } else {
+            ""
+        };
+        fs::write(
+            &file,
+            format!("| id | produit | qte | pays | commentaire |\n| --- | --- | --- | --- | --- |\n{rows}{notes}"),
+        )
+        .unwrap();
         let start = Instant::now();
         shell.update_in(cx, |s, window, cx| {
             s.open_note(&file, cx);
@@ -218,10 +244,12 @@ fn md_table_scale(cx: &mut TestAppContext) {
         cx.run_until_parked();
         let opened = start.elapsed();
         // In the middle of the table, far from the rows that set its columns.
-        shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| {
-            let at = e.text().len() / 2;
-            e.place_cursor(at, cx)
-        }));
+        shell.update(cx, |s, cx| {
+            s.pane().editor.update(cx, |e, cx| {
+                let at = e.text().len() / 2;
+                e.place_cursor(at, cx)
+            })
+        });
         cx.run_until_parked();
         let start = Instant::now();
         cx.simulate_input("a");
@@ -257,7 +285,11 @@ fn md_table_scale(cx: &mut TestAppContext) {
             println!("         undo: {:?}", start.elapsed());
             let start = Instant::now();
             shell.update(cx, |s, cx| s.flush(cx));
-            println!("         saving the note ({} MB): {:?}", fs::metadata(&file).map_or(0, |m| m.len()) >> 20, start.elapsed());
+            println!(
+                "         saving the note ({} MB): {:?}",
+                fs::metadata(&file).map_or(0, |m| m.len()) >> 20,
+                start.elapsed()
+            );
         }
     }
 }
@@ -282,11 +314,19 @@ fn profile_typing(cx: &mut TestAppContext) {
     let big: String = if std::env::var("STACKS_PROFILE_TABLE").is_ok() {
         // A table of `lines` rows.
         let rows: String = (0..lines)
-            .map(|j| format!("| Ligne {j} | texte moyen avec **gras** et `code` {j} | {}| [[Note {}]] | x | y |\n", "mot ".repeat(j % 30), j))
+            .map(|j| {
+                format!(
+                    "| Ligne {j} | texte moyen avec **gras** et `code` {j} | {}| [[Note {}]] | x | y |\n",
+                    "mot ".repeat(j % 30),
+                    j
+                )
+            })
             .collect();
         format!("| A | B | C | D | E | F |\n| --- | --- | --- | --- | --- | --- |\n{rows}")
     } else {
-        (0..lines).map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {}]] et #tag{} -> fin.\n", j % 2000, j % 12)).collect()
+        (0..lines)
+            .map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {}]] et #tag{} -> fin.\n", j % 2000, j % 12))
+            .collect()
     };
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(format!("# Grosse\n\n{big}"), 100, cx)));
     cx.run_until_parked();
@@ -296,7 +336,10 @@ fn profile_typing(cx: &mut TestAppContext) {
         cx.run_until_parked();
     }
     within("300 keystrokes in a row", start.elapsed(), GESTURE * 60);
-    println!("layouts (full, reused, in a big table): {:?}", shell.read_with(cx, |s, cx| s.pane().editor.read(cx).layouts()));
+    println!(
+        "layouts (full, reused, in a big table): {:?}",
+        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).layouts())
+    );
 }
 
 /// Synthetic vault, always the same: `notes` notes of 30 lines spread over 40
@@ -305,18 +348,21 @@ fn synthetic_vault(root: &Path, notes: usize) {
     for i in 0..notes {
         let dir = root.join(format!("d{}", i % 40));
         fs::create_dir_all(&dir).unwrap();
-        let body: String = (0..30).map(|j| format!("Ligne {j} vers [[Note {}]] #tag{}\n", (i + j) % notes, j % 12)).collect();
+        let body: String =
+            (0..30).map(|j| format!("Ligne {j} vers [[Note {}]] #tag{}\n", (i + j) % notes, j % 12)).collect();
         fs::write(dir.join(format!("Note {i}.md")), format!("# Note {i}\n\n{body}")).unwrap();
     }
-    let big: String =
-        (0..5000).map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {}]] et #tag{} -> fin.\n", j % notes, j % 12)).collect();
+    let big: String = (0..5000)
+        .map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {}]] et #tag{} -> fin.\n", j % notes, j % 12))
+        .collect();
     fs::write(root.join("Grosse.md"), format!("# Grosse\n\n{big}")).unwrap();
 }
 
 /// Resident memory of the process in MB (Linux only).
 fn resident_mb() -> Option<u64> {
     let status = fs::read_to_string("/proc/self/status").ok()?;
-    let kb: u64 = status.lines().find_map(|l| l.strip_prefix("VmRSS:"))?.trim().trim_end_matches("kB").trim().parse().ok()?;
+    let kb: u64 =
+        status.lines().find_map(|l| l.strip_prefix("VmRSS:"))?.trim().trim_end_matches("kB").trim().parse().ok()?;
     Some(kb / 1024)
 }
 
@@ -407,15 +453,46 @@ fn bench_scale(cx: &mut TestAppContext) {
         cx.run_until_parked();
         let outside = copy + start.elapsed();
         let _ = synced;
-        for (what, took, ceiling) in [("scan", scan, OPENING), ("rescan", rescan, OPENING), ("fingerprint", fingerprint, OPENING), ("startup", startup, OPENING), ("open", open, OPENING), ("keystroke", typing, GESTURE), ("save", saved, OPENING), ("palette", palette, GESTURE), ("palette letter", letter, GESTURE), ("palette word", absent, GESTURE), ("note written elsewhere", outside, OPENING)] {
+        for (what, took, ceiling) in [
+            ("scan", scan, OPENING),
+            ("rescan", rescan, OPENING),
+            ("fingerprint", fingerprint, OPENING),
+            ("startup", startup, OPENING),
+            ("open", open, OPENING),
+            ("keystroke", typing, GESTURE),
+            ("save", saved, OPENING),
+            ("palette", palette, GESTURE),
+            ("palette letter", letter, GESTURE),
+            ("palette word", absent, GESTURE),
+            ("note written elsewhere", outside, OPENING),
+        ] {
             within(&format!("{notes} notes, {what}"), took, ceiling);
         }
-        rows.push(format!("| {notes} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {memory} |", ms(scan), ms(rescan), ms(fingerprint), ms(startup), ms(open), ms(typing), ms(saved), ms(palette), ms(letter), ms(absent), ms(outside)));
+        rows.push(format!(
+            "| {notes} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {memory} |",
+            ms(scan),
+            ms(rescan),
+            ms(fingerprint),
+            ms(startup),
+            ms(open),
+            ms(typing),
+            ms(saved),
+            ms(palette),
+            ms(letter),
+            ms(absent),
+            ms(outside)
+        ));
         // The window and its watcher go before the next vault.
-        cx.update(|_, cx| cx.windows().iter().for_each(|w| { w.update(cx, |_, window, _| window.remove_window()).ok(); }));
+        cx.update(|_, cx| {
+            cx.windows().iter().for_each(|w| {
+                w.update(cx, |_, window, _| window.remove_window()).ok();
+            })
+        });
         cx.run_until_parked();
     }
-    println!("\n| notes | scan (ms) | rescan (ms) | fingerprint (ms) | startup (ms) | open 5000 l. (ms) | keystroke 5000 l. (ms) | save 5000 l. (ms) | palette: open (ms) | palette: one letter (ms) | palette: a letter of a word in no note (ms) | note written elsewhere, main thread (ms) | memory (MB) |");
+    println!(
+        "\n| notes | scan (ms) | rescan (ms) | fingerprint (ms) | startup (ms) | open 5000 l. (ms) | keystroke 5000 l. (ms) | save 5000 l. (ms) | palette: open (ms) | palette: one letter (ms) | palette: a letter of a word in no note (ms) | note written elsewhere, main thread (ms) | memory (MB) |"
+    );
     println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     rows.iter().for_each(|row| println!("{row}"));
 }
@@ -473,18 +550,27 @@ fn bench(cx: &mut TestAppContext) {
     });
     // By note length: the price of a keystroke is a fixed price, plus a little per line.
     for lines in [300, 1000] {
-        let body: String = (0..lines).map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {}]] et #tag{} -> fin.\n", j % 2000, j % 12)).collect();
+        let body: String = (0..lines)
+            .map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {}]] et #tag{} -> fin.\n", j % 2000, j % 12))
+            .collect();
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(format!("# Note\n\n{body}"), 100, cx)));
         cx.run_until_parked();
         time(&format!("keystroke in a {lines}-line note"), cx, &|cx| cx.simulate_input("a"));
     }
     // The same gesture on a short note: what remains is the fixed price of a keystroke.
-    shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load("# Courte\n\nun peu de texte\n".into(), 20, cx)));
+    shell
+        .update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load("# Courte\n\nun peu de texte\n".into(), 20, cx)));
     cx.run_until_parked();
     time("keystroke in a short note", cx, &|cx| cx.simulate_input("a"));
     // A big table, whose cells wrap.
     let rows: String = (0..400)
-        .map(|j| format!("| Ligne {j} | texte moyen avec **gras** et `code` {j} | {}| [[Note {}]] | x | y |\n", "mot ".repeat(j % 30), j))
+        .map(|j| {
+            format!(
+                "| Ligne {j} | texte moyen avec **gras** et `code` {j} | {}| [[Note {}]] | x | y |\n",
+                "mot ".repeat(j % 30),
+                j
+            )
+        })
         .collect();
     let table = format!("# Tableau\n\n| A | B | C | D | E | F |\n| --- | --- | --- | --- | --- | --- |\n{rows}");
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(table, 120, cx)));
@@ -517,7 +603,10 @@ fn embed_scale(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let source: String = (0..40).map(|i| format!("## Section {i}\n\nUn paragraphe assez long pour passer à la ligne dans la page, avec du *style* et du `code`.\n\n- un\n- deux\n\n| a | b |\n| - | - |\n| {i} | x |\n\n")).collect();
     fs::write(root.join("Source.md"), format!("# Source\n\n{source}")).unwrap();
-    for n in std::env::var("STACKS_EMBEDS").ok().map_or(vec![1usize, 5, 20, 50], |v| v.split(',').filter_map(|n| n.parse().ok()).collect()) {
+    for n in std::env::var("STACKS_EMBEDS")
+        .ok()
+        .map_or(vec![1usize, 5, 20, 50], |v| v.split(',').filter_map(|n| n.parse().ok()).collect())
+    {
         let body: String = (0..n).map(|i| format!("texte {i}\n\n![[Source#Section {}]]\n\n", i % 40)).collect();
         let file = root.join(format!("Hote{n}.md"));
         fs::write(&file, format!("# Hote\n\n{body}fin\n")).unwrap();
@@ -553,13 +642,21 @@ fn embed_scale(cx: &mut TestAppContext) {
 #[ignore]
 fn hundred_tabs(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "hundred-tabs");
-    let body: String = (0..400).map(|n| format!("Ligne {n} d'une note assez longue, avec du **gras** et un [[lien]].\n")).collect();
+    let body: String =
+        (0..400).map(|n| format!("Ligne {n} d'une note assez longue, avec du **gras** et un [[lien]].\n")).collect();
     for n in 0..100 {
         fs::write(root.join(format!("Note {n:03}.md")), format!("# Note {n}\n\n{body}")).unwrap();
     }
     shell.update(cx, |s, cx| s.rescan(&root, cx));
     cx.run_until_parked();
-    let rss = || fs::read_to_string("/proc/self/statm").ok().and_then(|s| s.split(' ').nth(1)?.parse::<usize>().ok()).unwrap_or(0) * 4 / 1024;
+    let rss = || {
+        fs::read_to_string("/proc/self/statm")
+            .ok()
+            .and_then(|s| s.split(' ').nth(1)?.parse::<usize>().ok())
+            .unwrap_or(0)
+            * 4
+            / 1024
+    };
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Note 000.md"), window, cx));
     cx.run_until_parked();
     let start = Instant::now();
@@ -684,7 +781,8 @@ fn comments_frame(cx: &mut TestAppContext) {
     let root = TempDir::new("comments-frame");
     let _config = isolated_config(&root);
     let note = root.join("Cent.md");
-    let lines: String = (0..100).map(|i| format!("Ligne {i} avec {{==un passage==}}{{>>commentaire {i}<<}} au milieu.\n")).collect();
+    let lines: String =
+        (0..100).map(|i| format!("Ligne {i} avec {{==un passage==}}{{>>commentaire {i}<<}} au milieu.\n")).collect();
     fs::write(&note, format!("# Cent\n\n{lines}")).unwrap();
     cx.update(bind_keys);
     cx.update(init_fonts);
@@ -813,7 +911,11 @@ fn listing_frame(cx: &mut TestAppContext) {
     let dir = root.join("Mille");
     fs::create_dir_all(&dir).unwrap();
     for i in 0..1000 {
-        fs::write(dir.join(format!("Note {i}.md")), format!("---\nstatus: ouvert\nrating: {}\n---\n# Note {i}\n", i % 5)).unwrap();
+        fs::write(
+            dir.join(format!("Note {i}.md")),
+            format!("---\nstatus: ouvert\nrating: {}\n---\n# Note {i}\n", i % 5),
+        )
+        .unwrap();
     }
     let _config = isolated_config(&root);
     cx.update(bind_keys);

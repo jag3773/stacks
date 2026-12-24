@@ -15,7 +15,10 @@ impl Editor {
         let text = &self.content[self.sel.clone()];
         // Over several cells, a link would mean nothing: it would hold a `|`.
         let cells = self.selected_cells().is_some() || self.pick_cells().is_some_and(|c| c.len() > 1);
-        !text.contains('\n') && !cells && !md::is_url(text.trim()) && !self.in_code(self.line_range(self.sel.start).start)
+        !text.contains('\n')
+            && !cells
+            && !md::is_url(text.trim())
+            && !self.in_code(self.line_range(self.sel.start).start)
     }
 
     /// Makes a link `[text](address)`. On an existing link, its address is selected,
@@ -84,7 +87,9 @@ impl Editor {
     fn comment_here(&mut self, cx: &mut Context<Self>) {
         let lr = self.line_range(self.sel.start);
         let (line, col) = (self.content[lr.clone()].to_string(), self.sel.start - lr.start);
-        if let Some((whole, noted, _)) = md::comments(&line).into_iter().find(|(whole, ..)| (whole.start..=whole.end).contains(&col)) {
+        if let Some((whole, noted, _)) =
+            md::comments(&line).into_iter().find(|(whole, ..)| (whole.start..=whole.end).contains(&col))
+        {
             self.push_undo(true);
             // A comment alone on its line takes the line with it.
             if noted.start == whole.start && line.trim() == &line[whole.clone()] {
@@ -125,7 +130,10 @@ impl Editor {
     /// Byte `at` is in the comment of a table cell: a `|` typed there is written `\|`, or it would split the cell.
     pub(super) fn in_cell_comment(&self, at: usize) -> bool {
         let lr = self.line_range(at);
-        self.is_table_line(&lr) && md::comments(&self.content[lr.clone()]).iter().any(|(_, _, said)| (said.start..=said.end).contains(&(at - lr.start)))
+        self.is_table_line(&lr)
+            && md::comments(&self.content[lr.clone()])
+                .iter()
+                .any(|(_, _, said)| (said.start..=said.end).contains(&(at - lr.start)))
     }
 
     /// What a comment is on when the selection is in a table, in reading order: the text of the
@@ -140,7 +148,14 @@ impl Editor {
                 return None;
             }
             let (cells, k) = self.table_cells(self.sel.start).unzip();
-            return Some(cells.zip(k).and_then(|(cells, k)| cells.get(k).cloned()).and_then(|c| self.trimmed(c.start, c.end)).into_iter().collect());
+            return Some(
+                cells
+                    .zip(k)
+                    .and_then(|(cells, k)| cells.get(k).cloned())
+                    .and_then(|c| self.trimmed(c.start, c.end))
+                    .into_iter()
+                    .collect(),
+            );
         }
         let parts = self.mark_parts();
         parts.iter().any(|p| self.is_table_line(&self.line_range(p.start))).then_some(parts)
@@ -213,7 +228,15 @@ impl Editor {
     /// Follows the rows and columns of a table that changed in the comment lines under it, in
     /// the same undo step: each is renamed after its row or column, or goes with it
     /// (see `md::retarget`).
-    pub(super) fn retarget_comments(&mut self, lines: &[Range<usize>], moved: (&[Option<usize>], &[Option<usize>]), old: &md::Scopes, new: &md::Scopes, gone: bool, cx: &mut Context<Self>) {
+    pub(super) fn retarget_comments(
+        &mut self,
+        lines: &[Range<usize>],
+        moved: (&[Option<usize>], &[Option<usize>]),
+        old: &md::Scopes,
+        new: &md::Scopes,
+        gone: bool,
+        cx: &mut Context<Self>,
+    ) {
         let texts: Vec<String> = lines.iter().map(|lr| self.content[lr.clone()].to_string()).collect();
         let edits = md::retarget(&texts.iter().map(String::as_str).collect::<Vec<_>>(), old, new, moved, gone);
         for ((lr, text), edit) in lines.iter().zip(&texts).zip(edits).rev() {
@@ -235,7 +258,8 @@ impl Editor {
             return None;
         }
         // Only a first cell or a header names something: typing elsewhere costs nothing.
-        let first_cell = md::cells(&self.content[lr.clone()]).first().is_none_or(|c| range.start <= lr.start + c.end + 1);
+        let first_cell =
+            md::cells(&self.content[lr.clone()]).first().is_none_or(|c| range.start <= lr.start + c.end + 1);
         let header = lr.start == 0 || !self.is_table_line(&self.line_range(lr.start - 1));
         if !first_cell && !header {
             return None;

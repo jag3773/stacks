@@ -130,7 +130,8 @@ fn isolated_root() -> Option<PathBuf> {
 #[cfg(any(test, feature = "testing"))]
 pub fn isolate(root: &Path) -> Isolated {
     let turn = TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    *ISOLATED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((root.to_path_buf(), std::thread::current().id()));
+    *ISOLATED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) =
+        Some((root.to_path_buf(), std::thread::current().id()));
     Isolated(turn)
 }
 

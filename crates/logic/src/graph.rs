@@ -52,8 +52,7 @@ pub fn spiral(i: usize) -> (f32, f32) {
 // move to Barnes-Hut if vaults grow.
 pub fn layout(seed: &[Option<(f32, f32)>], edges: &[(usize, usize)]) -> Vec<(f32, f32)> {
     let n = seed.len();
-    let mut pos: Vec<(f32, f32)> =
-        seed.iter().enumerate().map(|(i, s)| s.unwrap_or_else(|| spiral(i))).collect();
+    let mut pos: Vec<(f32, f32)> = seed.iter().enumerate().map(|(i, s)| s.unwrap_or_else(|| spiral(i))).collect();
     let iterations = (40_000_000 / (n * n).max(1)).clamp(30, 300);
     let start = 0.5 + (n as f32).sqrt() * 0.1;
     let mut push = vec![(0f32, 0f32); n];

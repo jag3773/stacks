@@ -23,7 +23,14 @@ impl Render for Canvas {
         )
         .size_full();
 
-        let (dock, cluster, zoom, drawer, bar, menu) = (self.bottom(cx), self.cluster(cx), self.zoom_box(cx), self.drawer(cx), self.selection_bar(cx), self.context_menu(cx));
+        let (dock, cluster, zoom, drawer, bar, menu) = (
+            self.bottom(cx),
+            self.cluster(cx),
+            self.zoom_box(cx),
+            self.drawer(cx),
+            self.selection_bar(cx),
+            self.context_menu(cx),
+        );
 
         // While a text is written, the keys of an input line come before those of the canvas (arrows,
         // words, Home and End, selection, deletion, clipboard); Up and Down, Enter and Tab stay its own.
@@ -31,7 +38,11 @@ impl Render for Canvas {
             .size_full()
             .flex()
             .flex_col()
-            .key_context(if self.editing.is_some() { crate::ui::keys::context::CANVAS_LINE } else { crate::ui::keys::context::CANVAS })
+            .key_context(if self.editing.is_some() {
+                crate::ui::keys::context::CANVAS_LINE
+            } else {
+                crate::ui::keys::context::CANVAS
+            })
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom_by(1.25, cx)))
             .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom_by(0.8, cx)))
@@ -43,8 +54,12 @@ impl Render for Canvas {
             .on_action(cx.listener(|this, _: &Up, _, cx| this.nudge(0., -1., cx)))
             .on_action(cx.listener(|this, _: &Down, _, cx| this.nudge(0., 1., cx)))
             // Shift+Up/Down: the selection in the text being written grows by a line; otherwise, as Up/Down.
-            .on_action(cx.listener(|this, _: &SelectUp, _, cx| if this.editing.is_some() { this.vertical(false, true, cx) } else { this.nudge(0., -1., cx) }))
-            .on_action(cx.listener(|this, _: &SelectDown, _, cx| if this.editing.is_some() { this.vertical(true, true, cx) } else { this.nudge(0., 1., cx) }))
+            .on_action(cx.listener(|this, _: &SelectUp, _, cx| {
+                if this.editing.is_some() { this.vertical(false, true, cx) } else { this.nudge(0., -1., cx) }
+            }))
+            .on_action(cx.listener(|this, _: &SelectDown, _, cx| {
+                if this.editing.is_some() { this.vertical(true, true, cx) } else { this.nudge(0., 1., cx) }
+            }))
             .on_action(cx.listener(|this, _: &NextText, _, cx| this.next_text(cx)))
             .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
             .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))

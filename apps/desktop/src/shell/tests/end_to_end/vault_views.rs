@@ -1,7 +1,7 @@
 //! Tags, backlinks, front matter, trash, replace in vault, list pages, calendar, backup, search, daily note.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 /// Returns the note open before the vault-wide replace, where the board chapter comes back.
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
@@ -18,7 +18,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     let (tagged, previewed) = shell.read_with(cx, |s, _| {
         let tag = s.notes.iter().flat_map(|n| n.tags.iter()).min().unwrap().clone();
         let has = |n: &&Note| n.tags.contains(&tag);
-        (s.notes.iter().filter(has).count(), s.notes.iter().filter(has).any(|n| Some(&n.path) == s.pane().path.as_ref()))
+        (
+            s.notes.iter().filter(has).count(),
+            s.notes.iter().filter(has).any(|n| Some(&n.path) == s.pane().path.as_ref()),
+        )
     });
     assert!(tagged > 0 && previewed);
     // A tag is not a file: Delete does nothing on it.
@@ -50,7 +53,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     assert_eq!(rows(cx), ["Source A"]);
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.pane().path.as_deref() == Some(&*root.join("Source A.md"))) && rows(cx).is_empty());
+    assert!(
+        shell.read_with(cx, |s, _| s.pane().path.as_deref() == Some(&*root.join("Source A.md"))) && rows(cx).is_empty()
+    );
     for name in ["Cible.md", "Source A.md", "Source B.md"] {
         fs::remove_file(root.join(name)).unwrap();
     }
@@ -64,7 +69,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     j.settle(cx);
     shell.update(cx, |s, cx| s.open_note(&root.join("Fiche.md"), cx));
     cx.run_until_parked();
-    assert_eq!((j.kind(cx, 0), j.kind(cx, meta.find("# pas").unwrap())), (Some(markdown::Kind::Meta), Some(markdown::Kind::Meta)));
+    assert_eq!(
+        (j.kind(cx, 0), j.kind(cx, meta.find("# pas").unwrap())),
+        (Some(markdown::Kind::Meta), Some(markdown::Kind::Meta))
+    );
     assert_eq!(j.kind(cx, meta.len()), Some(markdown::Kind::Heading(1)));
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.jump(meta.len() + "# Fiche".len(), false, cx)));
     cx.simulate_input(" 2");
@@ -79,7 +87,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     // with one of them opens the note instead of creating one.
     fs::write(root.join("Appli.md"), "---\ntags:\n  - enyaml\naliases: [Stacks app]\n---\n# Appli\n").unwrap();
     j.settle(cx);
-    assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Appli" && n.tags[..] == ["enyaml"] && n.aliases[..] == ["Stacks app"])));
+    assert!(shell.read_with(cx, |s, _| {
+        s.notes.iter().any(|n| n.name == "Appli" && n.tags[..] == ["enyaml"] && n.aliases[..] == ["Stacks app"])
+    }));
     let count = shell.read_with(cx, |s, _| s.notes.len());
     cx.simulate_keystrokes("secondary-end enter");
     cx.simulate_input("[[stacks a");
@@ -87,7 +97,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     assert!(text(cx).ends_with("[[Stacks app]]"));
     shell.update_in(cx, |s, window, cx| s.open_wiki("stacks APP", window, cx));
     j.settle(cx);
-    assert!(shell.read_with(cx, |s, _| s.pane().path.as_deref() == Some(&*root.join("Appli.md")) && s.notes.len() == count));
+    assert!(
+        shell.read_with(cx, |s, _| s.pane().path.as_deref() == Some(&*root.join("Appli.md")) && s.notes.len() == count)
+    );
     fs::remove_file(root.join("Appli.md")).unwrap();
     shell.update(cx, |s, cx| s.open_note(&root.join("Renvoi.md"), cx));
     shell.update(cx, |s, cx| s.open_note(&was, cx));
@@ -141,7 +153,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.simulate_keystrokes("down enter");
     assert_eq!(text(cx), "# Zoo A\n\nle zèbre court");
     assert_eq!(fs::read_to_string(root.join("Zoo B.md")).unwrap(), "# Zoo B\n\nautre chose");
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Notes rétablies : 1 · modifiées depuis, laissées telles quelles : 1")));
+    assert!(shell.read_with(cx, |s, _| {
+        s.told(Tone::Done, "Notes rétablies : 1 · modifiées depuis, laissées telles quelles : 1")
+    }));
     shell.update(cx, |s, cx| {
         s.toasts.clear();
         s.open_note(&here, cx)
@@ -158,8 +172,16 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     fs::write(root.join("Livres/Emma.md"), "---\nauteur: Austen\nnote: 10\n---\n# Emma\n\n#classique\n").unwrap();
     j.settle(cx);
     shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::List, Some(root.join("Livres")), window, cx));
-    let listed = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.listed(cx).map(|(keys, rows)| (keys, rows.into_iter().map(|(_, cells)| cells[0].clone()).collect::<Vec<_>>())));
-    assert_eq!(listed(cx), Some((vec!["Note".to_string(), "auteur".into(), "note".into()], vec!["Dune".to_string(), "Emma".into()])));
+    let listed = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, cx| {
+            s.listed(cx)
+                .map(|(keys, rows)| (keys, rows.into_iter().map(|(_, cells)| cells[0].clone()).collect::<Vec<_>>()))
+        })
+    };
+    assert_eq!(
+        listed(cx),
+        Some((vec!["Note".to_string(), "auteur".into(), "note".into()], vec!["Dune".to_string(), "Emma".into()]))
+    );
     shell.update(cx, |s, cx| s.sort_listing(1, cx));
     assert_eq!(listed(cx).unwrap().1, ["Emma", "Dune"]);
     shell.update(cx, |s, cx| s.sort_listing(2, cx));
@@ -182,7 +204,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.simulate_input("7.5");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(root.join("Livres/Dune.md")).unwrap(), "---\nauteur: Herbert\nnote: 7.5\n---\n# Dune\n");
+    assert_eq!(
+        fs::read_to_string(root.join("Livres/Dune.md")).unwrap(),
+        "---\nauteur: Herbert\nnote: 7.5\n---\n# Dune\n"
+    );
     // Sorted by note in reverse: 10 before 7.5; Escape in a cell changes nothing.
     assert_eq!(listed(cx).unwrap().1, ["Emma", "Dune"]);
     shell.update_in(cx, |s, window, cx| s.list_write(root.join("Livres/Emma.md"), "auteur".into(), window, cx));
@@ -251,10 +276,14 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     fs::create_dir_all(&out).unwrap();
     shell.update(cx, |s, cx| s.backup_to(out.clone(), cx));
     cx.run_until_parked();
-    let saved = fs::read_dir(&out).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>();
+    let saved =
+        fs::read_dir(&out).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>();
     let toasts = shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.clone()).collect::<Vec<_>>());
     assert!(saved.len() == 1 && saved[0].ends_with(&format!(" {}.tar.gz", date_name(today()))), "{saved:?} {toasts:?}");
-    assert!(shell.read_with(cx, |s, _| !s.told(Tone::Failed, "") && !s.told(Tone::Busy, "") && s.told(Tone::Done, "Sauvegarde enregistrée") && s.told(Tone::Done, &saved[0])));
+    assert!(shell.read_with(cx, |s, _| !s.told(Tone::Failed, "")
+        && !s.told(Tone::Busy, "")
+        && s.told(Tone::Done, "Sauvegarde enregistrée")
+        && s.told(Tone::Done, &saved[0])));
     shell.update(cx, |s, cx| s.backup_to(root.join(".trash"), cx));
     cx.run_until_parked();
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "hors du coffre")));
@@ -271,7 +300,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.run_until_parked();
     cx.simulate_keystrokes("down enter");
     j.settle(cx);
-    let found = shell.read_with(cx, |s, cx| (s.pane().path.clone().unwrap(), s.pane().editor.read(cx).selected().to_lowercase()));
+    let found = shell
+        .read_with(cx, |s, cx| (s.pane().path.clone().unwrap(), s.pane().editor.read(cx).selected().to_lowercase()));
     assert!(found.0 == root.join("Recette.md") || found.0 == root.join("Liste.md"), "{found:?}");
     assert_eq!(found.1, "quinoa");
     cx.simulate_keystrokes("secondary-shift-f");
@@ -279,7 +309,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.run_until_parked();
     cx.simulate_keystrokes("down enter");
     j.settle(cx);
-    assert_eq!(shell.read_with(cx, |s, cx| (s.pane().path.clone().unwrap(), s.pane().editor.read(cx).selected().to_string())), (root.join("Recette.md"), "Quinoa r".to_string()));
+    assert_eq!(
+        shell.read_with(cx, |s, cx| (s.pane().path.clone().unwrap(), s.pane().editor.read(cx).selected().to_string())),
+        (root.join("Recette.md"), "Quinoa r".to_string())
+    );
     shell.update(cx, |s, cx| s.open_note(&was, cx));
     for name in ["Recette.md", "Liste.md"] {
         fs::remove_file(root.join(name)).unwrap();

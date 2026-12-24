@@ -82,8 +82,12 @@ impl TableOp {
             TableOp::DeleteRow => tr("Delete the row", "Supprimer la ligne"),
             TableOp::DeleteCol => tr("Delete the column", "Supprimer la colonne"),
             TableOp::DeleteTable => tr("Delete the table", "Supprimer le tableau"),
-            TableOp::SortAsc => tr("Sort the rows by this column, A to Z", "Trier les lignes sur cette colonne, de A à Z"),
-            TableOp::SortDesc => tr("Sort the rows by this column, Z to A", "Trier les lignes sur cette colonne, de Z à A"),
+            TableOp::SortAsc => {
+                tr("Sort the rows by this column, A to Z", "Trier les lignes sur cette colonne, de A à Z")
+            }
+            TableOp::SortDesc => {
+                tr("Sort the rows by this column, Z to A", "Trier les lignes sur cette colonne, de Z à A")
+            }
             TableOp::Transpose => tr("Swap rows and columns", "Échanger lignes et colonnes"),
         }
     }
@@ -186,7 +190,8 @@ impl Editor {
     /// The line is a table's dash line: the second one, when it has only dashes.
     pub(super) fn is_dash_row(&self, line: &Range<usize>) -> bool {
         let first = self.next_line(line, false).filter(|l| self.is_table_line(l));
-        let none_before = first.as_ref().is_some_and(|f| self.next_line(f, false).is_none_or(|l| !self.is_table_line(&l)));
+        let none_before =
+            first.as_ref().is_some_and(|f| self.next_line(f, false).is_none_or(|l| !self.is_table_line(&l)));
         let text = &self.content[line.clone()];
         none_before && md::is_dashes(&md::cells(text).into_iter().map(|r| text[r].to_string()).collect::<Vec<_>>())
     }
@@ -200,7 +205,8 @@ impl Editor {
             return None;
         }
         let text = &self.content[line.clone()];
-        let cells: Vec<Range<usize>> = md::cells(text).into_iter().map(|r| line.start + r.start..line.start + r.end).collect();
+        let cells: Vec<Range<usize>> =
+            md::cells(text).into_iter().map(|r| line.start + r.start..line.start + r.end).collect();
         let before = md::bars(text).into_iter().filter(|&bar| line.start + bar < c).count();
         let k = before.saturating_sub(1).min(cells.len().checked_sub(1)?);
         Some((cells, k))
@@ -328,11 +334,7 @@ impl Editor {
     pub(super) fn off_escape(&self, t: usize, forward: bool) -> usize {
         let b = self.content.as_bytes();
         let backslashes = b[..t].iter().rev().take_while(|&&x| x == b'\\').count();
-        if t < b.len() && b[t] == b'|' && backslashes % 2 == 1 {
-            if forward { t + 1 } else { t - 1 }
-        } else {
-            t
-        }
+        if t < b.len() && b[t] == b'|' && backslashes % 2 == 1 { if forward { t + 1 } else { t - 1 } } else { t }
     }
 
     /// Horizontal move in a table line: skips the `|` and spaces
@@ -343,7 +345,10 @@ impl Editor {
         let at = c.clamp(cell.start, cell.end);
         let line = self.line_range(self.clamp(c));
         let prev_cell = || match k {
-            0 => self.table_neighbour(c, false).and_then(|cells| Some(cells.last()?.end)).unwrap_or(line.start.saturating_sub(1)),
+            0 => self
+                .table_neighbour(c, false)
+                .and_then(|cells| Some(cells.last()?.end))
+                .unwrap_or(line.start.saturating_sub(1)),
             _ => cells[k - 1].end,
         };
         let next_cell = || match cells.get(k + 1) {
@@ -363,17 +368,20 @@ impl Editor {
                 let t = at + inside[at - cell.start..].graphemes(true).next().map_or(0, str::len);
                 self.off_escape(t, true)
             }
-            Motion::WordLeft if at > cell.start => cell.start
-                + inside[..at - cell.start]
+            Motion::WordLeft if at > cell.start => {
+                cell.start
+                    + inside[..at - cell.start]
+                        .split_word_bound_indices()
+                        .rev()
+                        .find(|(_, w)| !w.trim().is_empty())
+                        .map_or(0, |(i, _)| i)
+            }
+            Motion::WordRight if at < cell.end => {
+                at + inside[at - cell.start..]
                     .split_word_bound_indices()
-                    .rev()
                     .find(|(_, w)| !w.trim().is_empty())
-                    .map_or(0, |(i, _)| i),
-            Motion::WordRight if at < cell.end => at
-                + inside[at - cell.start..]
-                    .split_word_bound_indices()
-                    .find(|(_, w)| !w.trim().is_empty())
-                    .map_or(cell.end - at, |(i, w)| i + w.len()),
+                    .map_or(cell.end - at, |(i, w)| i + w.len())
+            }
             Motion::Left | Motion::WordLeft => prev_cell(),
             Motion::Right | Motion::WordRight => next_cell(),
             Motion::Home => cells[0].start,
@@ -395,9 +403,7 @@ impl Editor {
         let page = (f32::from(self.viewport.size.height) / 26.) as usize;
         match m {
             Motion::Left if col == 0 => c.saturating_sub(1),
-            Motion::Left => {
-                lr.start + line[..col].grapheme_indices(true).next_back().map_or(0, |(i, _)| i)
-            }
+            Motion::Left => lr.start + line[..col].grapheme_indices(true).next_back().map_or(0, |(i, _)| i),
             Motion::Right if c == lr.end => (c + 1).min(self.content.len()),
             Motion::Right => c + line[col..].graphemes(true).next().map_or(0, str::len),
             Motion::WordLeft => self.content[..c]
@@ -488,7 +494,13 @@ impl Editor {
 
     /// Rewrites table `range`, columns aligned, and selects the content
     /// of the cell: typing replaces it.
-    pub(super) fn set_table(&mut self, range: Range<usize>, rows: &[Vec<String>], (r, c): (usize, usize), cx: &mut Context<Self>) {
+    pub(super) fn set_table(
+        &mut self,
+        range: Range<usize>,
+        rows: &[Vec<String>],
+        (r, c): (usize, usize),
+        cx: &mut Context<Self>,
+    ) {
         let text = self.format_table(&range, rows);
         if self.content[range.clone()] != text {
             self.push_undo(true);
@@ -598,7 +610,9 @@ impl Editor {
         let Some((range, rows, _)) = self.table_at(self.sel.start) else {
             return;
         };
-        let cols = self.live_pick(range.start).is_some_and(|p| p.rows.start == 0 && p.rows.end >= md::visible_rows(&rows) && p.cols.len() < rows[0].len());
+        let cols = self.live_pick(range.start).is_some_and(|p| {
+            p.rows.start == 0 && p.rows.end >= md::visible_rows(&rows) && p.cols.len() < rows[0].len()
+        });
         self.table_op(if cols { TableOp::DeleteCol } else { TableOp::DeleteRow }, cx)
     }
 
@@ -624,11 +638,17 @@ impl Editor {
             TableOp::DuplicateRow => (Some(md::duplicate_row(&rows, r0)), (slot(r0 + 1), c0)),
             TableOp::DuplicateCol => (Some(md::duplicate_col(&rows, c0)), (slot(r0), c0 + 1)),
             TableOp::MoveRowUp if r0 > 1 => (Some(md::move_row(&rows, r0 - 1, r1)), (slot(r0 - 1), c0)),
-            TableOp::MoveRowDown if r0 > 0 && r1 + 1 < tall => (Some(md::move_row(&rows, r1 + 1, r0)), (slot(r0 + 1), c0)),
+            TableOp::MoveRowDown if r0 > 0 && r1 + 1 < tall => {
+                (Some(md::move_row(&rows, r1 + 1, r0)), (slot(r0 + 1), c0))
+            }
             TableOp::MoveColLeft if c0 > 0 => (Some(md::move_col(&rows, c0 - 1, c1)), (slot(r0), c0 - 1)),
             TableOp::MoveColRight if c1 + 1 < wide => (Some(md::move_col(&rows, c1 + 1, c0)), (slot(r0), c0 + 1)),
-            TableOp::DeleteRow => (md::delete_rows(&rows, r0..r1 + 1), (slot(r0.min(tall.saturating_sub(r1 - r0 + 2))), c0)),
-            TableOp::DeleteCol => (md::delete_cols(&rows, c0..c1 + 1), (slot(r0), c0.min(wide.saturating_sub(c1 - c0 + 2)))),
+            TableOp::DeleteRow => {
+                (md::delete_rows(&rows, r0..r1 + 1), (slot(r0.min(tall.saturating_sub(r1 - r0 + 2))), c0))
+            }
+            TableOp::DeleteCol => {
+                (md::delete_cols(&rows, c0..c1 + 1), (slot(r0), c0.min(wide.saturating_sub(c1 - c0 + 2))))
+            }
             TableOp::SortAsc => (Some(md::sort_rows(&rows, c0, true)), (0, c0)),
             TableOp::SortDesc => (Some(md::sort_rows(&rows, c0, false)), (0, c0)),
             TableOp::Transpose => (Some(md::transpose(&rows)), (0, 0)),
@@ -648,8 +668,12 @@ impl Editor {
             let old = md::scopes(&rows);
             let (rows_to, cols_to, new, gone) = match (&grid, op) {
                 (None, _) => (vec![None; tall], vec![None; wide], Default::default(), true),
-                (Some(_), TableOp::DeleteRow) => (shift(tall, r0..r1 + 1), (0..wide).map(Some).collect(), md::scopes(grid.as_ref().unwrap()), false),
-                (Some(_), TableOp::DeleteCol) => ((0..tall).map(Some).collect(), shift(wide, c0..c1 + 1), md::scopes(grid.as_ref().unwrap()), false),
+                (Some(_), TableOp::DeleteRow) => {
+                    (shift(tall, r0..r1 + 1), (0..wide).map(Some).collect(), md::scopes(grid.as_ref().unwrap()), false)
+                }
+                (Some(_), TableOp::DeleteCol) => {
+                    ((0..tall).map(Some).collect(), shift(wide, c0..c1 + 1), md::scopes(grid.as_ref().unwrap()), false)
+                }
                 // Rows become columns: each is looked for among the other kind, and named by it.
                 (Some(g), TableOp::Transpose) => {
                     let (new_rows, new_cols) = md::keys(g);
@@ -709,9 +733,9 @@ impl Editor {
     /// "+" button under the pointer: (start of the table, 0 for a row or 1
     /// for a column).
     pub(super) fn plus_at(&self, at: Point<Pixels>) -> Option<(usize, usize)> {
-        self.tables.iter().find_map(|(range, frame)| {
-            Some((range.start, plus_bars(*frame).iter().position(|bar| bar.contains(&at))?))
-        })
+        self.tables
+            .iter()
+            .find_map(|(range, frame)| Some((range.start, plus_bars(*frame).iter().position(|bar| bar.contains(&at))?)))
     }
 
     pub(super) fn grid_size() -> Size<Pixels> {
@@ -770,7 +794,9 @@ impl Editor {
             let sel = match (bars.first(), bars.last()) {
                 _ if !sel.is_empty() => sel,
                 (Some(&first), _) if col <= first => line.start + cell.start..line.start + cell.start,
-                (Some(_), Some(&last)) if col > last && self.content[line.clone()].trim_end().ends_with('|') => line.start + cell.end..line.start + cell.end,
+                (Some(_), Some(&last)) if col > last && self.content[line.clone()].trim_end().ends_with('|') => {
+                    line.start + cell.end..line.start + cell.end
+                }
                 _ => sel,
             };
             self.push_undo(true);

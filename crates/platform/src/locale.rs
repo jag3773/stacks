@@ -3,10 +3,7 @@
 /// Locale variables first (launched from a terminal), otherwise the system:
 /// an application launched from the Finder or the Start menu gets none.
 pub fn system_is_french() -> bool {
-    match ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .find_map(|key| std::env::var(key).ok().filter(|v| !v.is_empty()))
-    {
+    match ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|key| std::env::var(key).ok().filter(|v| !v.is_empty())) {
         Some(lang) => lang.starts_with("fr"),
         None => os_language_is_french(),
     }

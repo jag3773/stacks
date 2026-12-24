@@ -12,8 +12,11 @@ use gpui::{
     App, Bounds, ContentMask, Pixels, Point, TextAlign, Window, WindowTextSystem, WrappedLine, fill, point, px, size,
 };
 
+use crate::{
+    ui::theme::Theme,
+    views::editor::{Fast, FastMap, RunStyle, text_runs},
+};
 use logic::{formula, markdown as md};
-use crate::{ui::theme::Theme, views::editor::{Fast, FastMap, RunStyle, text_runs}};
 
 /// Inner padding of a cell, and stroke thickness.
 const PAD_X: Pixels = px(10.);
@@ -369,7 +372,11 @@ impl TableRow {
             let (a, b) = (from.max(cell.range.start), to.min(cell.range.end));
             if a < b {
                 let at = self.left(c);
-                found.extend(cell.spans(a - cell.range.start, b - cell.range.start, lh).into_iter().map(|(x, y, w)| (at + x, y, w)));
+                found.extend(
+                    cell.spans(a - cell.range.start, b - cell.range.start, lh)
+                        .into_iter()
+                        .map(|(x, y, w)| (at + x, y, w)),
+                );
             }
         }
         found
@@ -386,7 +393,15 @@ impl TableRow {
     }
 
     /// The cells' text and the strokes, drawn on top.
-    pub fn paint_front(&self, at: Point<Pixels>, height: Pixels, lh: Pixels, theme: &Theme, window: &mut Window, cx: &mut App) {
+    pub fn paint_front(
+        &self,
+        at: Point<Pixels>,
+        height: Pixels,
+        lh: Pixels,
+        theme: &Theme,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         if self.hidden() {
             return;
         }
@@ -420,7 +435,8 @@ impl TableRow {
 /// A piece of text to lay out.
 fn key(text: &str, wrap: Option<Pixels>, bold: bool, marked: &Option<Range<usize>>, look: &Look) -> u64 {
     let mut hasher = Fast::default();
-    (text, wrap.map(|w| f32::from(w).to_bits()), bold, marked, look.style, f32::from(font_size(look.theme)).to_bits()).hash(&mut hasher);
+    (text, wrap.map(|w| f32::from(w).to_bits()), bold, marked, look.style, f32::from(font_size(look.theme)).to_bits())
+        .hash(&mut hasher);
     hasher.finish()
 }
 
@@ -442,7 +458,13 @@ fn shape(
 }
 
 /// The result of a formula, shown in place of its text (`written` bytes): plain, in the style `flags`.
-fn shape_computed(text_system: &WindowTextSystem, shown: &Shown, wrap: Option<Pixels>, bold: bool, look: &Look) -> Shape {
+fn shape_computed(
+    text_system: &WindowTextSystem,
+    shown: &Shown,
+    wrap: Option<Pixels>,
+    bold: bool,
+    look: &Look,
+) -> Shape {
     if shown.text.is_empty() {
         return Shape { line: None, narrow: px(0.), subs: Vec::new() };
     }
@@ -466,7 +488,8 @@ fn shape_flags(
         flags.iter_mut().for_each(|f| *f |= md::BOLD);
     }
     // `\|` is written so as not to split the cell: show `|`.
-    let (mut shown_text, mut styles, mut subs) = (String::with_capacity(text.len()), Vec::with_capacity(text.len()), Vec::new());
+    let (mut shown_text, mut styles, mut subs) =
+        (String::with_capacity(text.len()), Vec::with_capacity(text.len()), Vec::new());
     let mut chars = text.char_indices().peekable();
     while let Some((i, c)) = chars.next() {
         let mut end = i + c.len_utf8();
@@ -531,12 +554,17 @@ fn editing(lines: &[(usize, &str)], cursor: usize) -> Option<(usize, usize)> {
 }
 
 /// The result of every formula of the table, by line and cell; `None` if it has none.
-fn results(lines: &[(usize, &str)], parsed: &[(Vec<Range<usize>>, Vec<usize>)], dash: Option<usize>) -> Option<Vec<Vec<Option<formula::Outcome>>>> {
+fn results(
+    lines: &[(usize, &str)],
+    parsed: &[(Vec<Range<usize>>, Vec<usize>)],
+    dash: Option<usize>,
+) -> Option<Vec<Vec<Option<formula::Outcome>>>> {
     if !lines.iter().any(|(_, l)| l.contains('=')) {
         return None;
     }
     let seen: Vec<usize> = (0..lines.len()).filter(|&r| Some(r) != dash).collect();
-    let grid: Vec<Vec<String>> = seen.iter().map(|&r| parsed[r].0.iter().map(|c| lines[r].1[c.clone()].to_string()).collect()).collect();
+    let grid: Vec<Vec<String>> =
+        seen.iter().map(|&r| parsed[r].0.iter().map(|c| lines[r].1[c.clone()].to_string()).collect()).collect();
     if !formula::any(&grid) {
         return None;
     }
@@ -551,9 +579,17 @@ impl Shown {
     fn of(outcome: &formula::Outcome, written: usize) -> Shown {
         let decimal = logic::lang::tr(".", ",").chars().next().unwrap_or('.');
         match outcome {
-            Ok(value @ formula::Value::Num(_)) => Shown { text: formula::show(value, decimal), written, flags: md::NUMBER, right: true, reason: None },
+            Ok(value @ formula::Value::Num(_)) => {
+                Shown { text: formula::show(value, decimal), written, flags: md::NUMBER, right: true, reason: None }
+            }
             Ok(value) => Shown { text: formula::show(value, decimal), written, flags: 0, right: false, reason: None },
-            Err(e) => Shown { text: "#ERR".into(), written, flags: md::TAG | md::BOLD, right: true, reason: Some(e.reason().into()) },
+            Err(e) => Shown {
+                text: "#ERR".into(),
+                written,
+                flags: md::TAG | md::BOLD,
+                right: true,
+                reason: Some(e.reason().into()),
+            },
         }
     }
 }
@@ -576,14 +612,24 @@ pub fn build(
     let (first, last) = (lines[0].0, lines[lines.len() - 1]);
     let composing = marked.filter(|m| m.start <= last.0 + last.1.len() && m.end >= first);
     let mut hasher = Fast::default();
-    (look.style, f32::from(width).to_bits(), touched, composing.map(|m| (m.start - first.min(m.start), m.end)), lines.len(), editing(lines, cursor)).hash(&mut hasher);
+    (
+        look.style,
+        f32::from(width).to_bits(),
+        touched,
+        composing.map(|m| (m.start - first.min(m.start), m.end)),
+        lines.len(),
+        editing(lines, cursor),
+    )
+        .hash(&mut hasher);
     lines.iter().for_each(|(at, line)| (composing.is_some().then_some(at - first), line).hash(&mut hasher));
     let key = hasher.finish();
     if let Some(rows) = cache.tables_old.remove(&key).or_else(|| cache.tables_new.get(&key).cloned()) {
         cache.tables_new.insert(key, rows.clone());
         return rows;
     }
-    let rows: Tables = Rc::new(rows(cache, text_system, look, width, lines, cursor, marked).into_iter().map(|r| r.map(Rc::new)).collect());
+    let rows: Tables = Rc::new(
+        rows(cache, text_system, look, width, lines, cursor, marked).into_iter().map(|r| r.map(Rc::new)).collect(),
+    );
     cache.tables_new.insert(key, rows.clone());
     rows
 }
@@ -606,8 +652,9 @@ fn rows(
         .then(|| (0..parsed[1].0.len()).map(|c| text(1, c).to_string()).collect::<Vec<_>>())
         .filter(|row| md::is_dashes(row))
         .map(|_| 1);
-    let aligns: Vec<TextAlign> =
-        (0..cols).map(|c| dash.filter(|_| c < parsed[1].0.len()).map_or(TextAlign::Left, |d| align_of(text(d, c)))).collect();
+    let aligns: Vec<TextAlign> = (0..cols)
+        .map(|c| dash.filter(|_| c < parsed[1].0.len()).map_or(TextAlign::Left, |d| align_of(text(d, c))))
+        .collect();
     let shown_rows: Vec<usize> = (0..lines.len()).filter(|&r| Some(r) != dash).collect();
     // Formulas show their result, except in the cell being edited. Only a table that has some is evaluated.
     let calc = results(lines, &parsed, dash);
@@ -626,8 +673,11 @@ fn rows(
         for c in 0..cols {
             let (text, bold) = (text(r, c), r == 0);
             let one = match computed(r, c) {
-                Some(shown) => cache.shape(key(&computed_key(&shown), None, bold, &None, look), || shape_computed(text_system, &shown, None, bold, look)),
-                None => cache.shape(key(text, None, bold, &None, look), || shape(text_system, text, None, bold, &None, look)),
+                Some(shown) => cache.shape(key(&computed_key(&shown), None, bold, &None, look), || {
+                    shape_computed(text_system, &shown, None, bold, look)
+                }),
+                None => cache
+                    .shape(key(text, None, bold, &None, look), || shape(text_system, text, None, bold, &None, look)),
             };
             if let Some(line) = &one.line {
                 alone[r][c] = line.unwrapped_layout.width;
@@ -676,11 +726,15 @@ fn rows(
                     // differ by a few fractions of a pixel.
                     let wrap = (alone[r][c] > widths[c]).then_some(widths[c]);
                     if let Some(shown) = computed(r, c) {
-                        let shape = cache.shape(key(&computed_key(&shown), wrap, bold, &None, look), || shape_computed(text_system, &shown, wrap, bold, look));
+                        let shape = cache.shape(key(&computed_key(&shown), wrap, bold, &None, look), || {
+                            shape_computed(text_system, &shown, wrap, bold, look)
+                        });
                         let align = if shown.right { TextAlign::Right } else { aligns[c] };
                         return Cell { range, shape, align, width: widths[c], clip: false, reason: shown.reason };
                     }
-                    let shape = cache.shape(key(text, wrap, bold, &here, look), || shape(text_system, text, wrap, bold, &here, look));
+                    let shape = cache.shape(key(text, wrap, bold, &here, look), || {
+                        shape(text_system, text, wrap, bold, &here, look)
+                    });
                     Cell { range, shape, align: aligns[c], width: widths[c], clip: false, reason: None }
                 })
                 .collect();
@@ -727,7 +781,11 @@ impl Geometry {
             && self.dash == other.dash
             && self.widths == other.widths
             && *self.xs == *other.xs
-            && self.aligns.iter().zip(&other.aligns).all(|(a, b)| std::mem::discriminant(a) == std::mem::discriminant(b))
+            && self
+                .aligns
+                .iter()
+                .zip(&other.aligns)
+                .all(|(a, b)| std::mem::discriminant(a) == std::mem::discriminant(b))
     }
 
     /// Table width, strokes included.
@@ -749,7 +807,13 @@ impl Geometry {
 }
 
 /// Sets the columns of a very big table from its first lines.
-pub fn geometry(cache: &mut Cache, text_system: &WindowTextSystem, look: &Look, width: Pixels, lines: &[(usize, &str)]) -> Geometry {
+pub fn geometry(
+    cache: &mut Cache,
+    text_system: &WindowTextSystem,
+    look: &Look,
+    width: Pixels,
+    lines: &[(usize, &str)],
+) -> Geometry {
     let parsed: Vec<Vec<Range<usize>>> = lines.iter().map(|(_, l)| md::cells(l)).collect();
     let cols = parsed.iter().map(Vec::len).max().unwrap_or(0).max(1);
     let text = |r: usize, c: usize| parsed[r].get(c).map_or("", |range| &lines[r].1[range.clone()]);
@@ -757,12 +821,15 @@ pub fn geometry(cache: &mut Cache, text_system: &WindowTextSystem, look: &Look, 
         .then(|| (0..parsed[1].len()).map(|c| text(1, c).to_string()).collect::<Vec<_>>())
         .filter(|row| md::is_dashes(row))
         .map(|_| 1);
-    let aligns = (0..cols).map(|c| dash.filter(|_| c < parsed[1].len()).map_or(TextAlign::Left, |d| align_of(text(d, c)))).collect();
+    let aligns = (0..cols)
+        .map(|c| dash.filter(|_| c < parsed[1].len()).map_or(TextAlign::Left, |d| align_of(text(d, c))))
+        .collect();
     let mut wide = vec![MIN_WIDE; cols];
     for r in (0..lines.len()).filter(|&r| Some(r) != dash) {
         for (c, w) in wide.iter_mut().enumerate() {
             let (text, bold) = (text(r, c), r == 0);
-            let one = cache.shape(key(text, None, bold, &None, look), || shape(text_system, text, None, bold, &None, look));
+            let one =
+                cache.shape(key(text, None, bold, &None, look), || shape(text_system, text, None, bold, &None, look));
             if let Some(line) = &one.line {
                 *w = w.max(f32::from(line.unwrapped_layout.width));
             }
@@ -812,7 +879,8 @@ pub fn big_row(
             let here = marked
                 .filter(|m| m.start <= at + range.end && m.end >= at + range.start)
                 .map(|m| m.start.saturating_sub(at + range.start)..m.end.saturating_sub(at + range.start));
-            let shape = cache.shape(key(text, None, bold, &here, look), || shape(text_system, text, None, bold, &here, look));
+            let shape =
+                cache.shape(key(text, None, bold, &here, look), || shape(text_system, text, None, bold, &here, look));
             let clip = shape.line.as_ref().is_some_and(|l| l.unwrapped_layout.width > geom.widths[c]);
             Cell { range, shape, align: geom.aligns[c], width: geom.widths[c], clip, reason: None }
         })

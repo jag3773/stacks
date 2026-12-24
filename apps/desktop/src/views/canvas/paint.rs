@@ -9,7 +9,13 @@ pub(super) struct Line {
 }
 
 impl Line {
-    pub fn paint(&self, origin: Point<Pixels>, line_height: Pixels, window: &mut Window, cx: &mut App) -> gpui::Result<()> {
+    pub fn paint(
+        &self,
+        origin: Point<Pixels>,
+        line_height: Pixels,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> gpui::Result<()> {
         let mut x = origin.x;
         for part in &self.parts {
             part.paint(point(x, origin.y), line_height, window, cx)?;
@@ -25,7 +31,8 @@ impl Canvas {
         let Some(shape) = self.writing_id().and_then(|id| self.diagram.shape(id)) else { return };
         let (lines, _) = self.diagram.lines(shape);
         // What is written is shown as typed: its marks are not applied.
-        let widest = self.diagram.runs(shape, true).iter().map(|spans| self.measure(spans, 1., window)).fold(0f32, f32::max);
+        let widest =
+            self.diagram.runs(shape, true).iter().map(|spans| self.measure(spans, 1., window)).fold(0f32, f32::max);
         let tall = lines.last().map_or(0., |l| l.y + diagram::LINE - shape.y);
         let (form, id) = (shape.form, shape.id);
         let Some(shape) = self.diagram.shape_mut(id) else { return };
@@ -33,7 +40,9 @@ impl Canvas {
             Form::Text => (shape.w, shape.h) = (widest.max(20.), tall.max(diagram::LINE)),
             Form::Actor => {}
             _ => {
-                let grow = |have: f32, need: f32| if need > have { (need / diagram::GRID).ceil() * diagram::GRID } else { have };
+                let grow = |have: f32, need: f32| {
+                    if need > have { (need / diagram::GRID).ceil() * diagram::GRID } else { have }
+                };
                 (shape.w, shape.h) = (grow(shape.w, widest + 20.), grow(shape.h, tall + 6.));
             }
         }
@@ -41,7 +50,15 @@ impl Canvas {
 
     /// A line of the text being written, shaped as it is drawn (as typed, at the zoom), from byte `start`
     /// of its text, written at `(x, y)` of the diagram from its `anchor`.
-    fn row(&self, start: usize, text: &str, bold: bool, (x, y): (f32, f32), anchor: Anchor, window: &mut Window) -> Row {
+    fn row(
+        &self,
+        start: usize,
+        text: &str,
+        bold: bool,
+        (x, y): (f32, f32),
+        anchor: Anchor,
+        window: &mut Window,
+    ) -> Row {
         let mut line = self.shaped(&richtext::plain(text, bold), self.theme.text, self.zoom, window);
         let shaped = line.parts.remove(0);
         let back = match anchor {
@@ -69,13 +86,26 @@ impl Canvas {
                 let slant = if style.italic && !cjk { FontStyle::Italic } else { FontStyle::Normal };
                 let run = TextRun {
                     len: span.text.len(),
-                    font: gpui::Font { weight, style: slant, ..font(if style.code { self.theme.mono } else { self.theme.sans }) },
+                    font: gpui::Font {
+                        weight,
+                        style: slant,
+                        ..font(if style.code { self.theme.mono } else { self.theme.sans })
+                    },
                     color,
                     background_color: None,
-                    underline: style.under.then_some(UnderlineStyle { thickness: px(1.), color: Some(color), wavy: false }),
+                    underline: style.under.then_some(UnderlineStyle {
+                        thickness: px(1.),
+                        color: Some(color),
+                        wavy: false,
+                    }),
                     strikethrough: style.strike.then_some(StrikethroughStyle { thickness: px(1.), color: Some(color) }),
                 };
-                window.text_system().shape_line(SharedString::from(span.text.clone()), px(diagram::FONT * scale), &[run], None)
+                window.text_system().shape_line(
+                    SharedString::from(span.text.clone()),
+                    px(diagram::FONT * scale),
+                    &[run],
+                    None,
+                )
             })
             .collect();
         let width = parts.iter().map(|p| p.width).fold(px(0.), |a, b| a + b);
@@ -130,7 +160,14 @@ impl Canvas {
                 window.paint_path(path, color);
             }
         };
-        let write = |this: &Self, window: &mut Window, cx: &mut App, x: f32, y: f32, spans: &[Span], anchor: Anchor, color: Hsla| {
+        let write = |this: &Self,
+                     window: &mut Window,
+                     cx: &mut App,
+                     x: f32,
+                     y: f32,
+                     spans: &[Span],
+                     anchor: Anchor,
+                     color: Hsla| {
             if spans.is_empty() {
                 return;
             }
@@ -154,12 +191,17 @@ impl Canvas {
             step *= 2.;
         }
         let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-        let (first, last) = (((-self.pan.0 / zoom) / step).floor() as i32, (((w - self.pan.0) / zoom) / step).ceil() as i32);
-        let (top, bottom) = (((-self.pan.1 / zoom) / step).floor() as i32, (((h - self.pan.1) / zoom) / step).ceil() as i32);
+        let (first, last) =
+            (((-self.pan.0 / zoom) / step).floor() as i32, (((w - self.pan.0) / zoom) / step).ceil() as i32);
+        let (top, bottom) =
+            (((-self.pan.1 / zoom) / step).floor() as i32, (((h - self.pan.1) / zoom) / step).ceil() as i32);
         for i in first..=last {
             for j in top..=bottom {
                 let c = at((i as f32 * step, j as f32 * step));
-                window.paint_quad(fill(Bounds::new(point(c.x - px(0.75), c.y - px(0.75)), size(px(1.5), px(1.5))), t.border));
+                window.paint_quad(fill(
+                    Bounds::new(point(c.x - px(0.75), c.y - px(0.75)), size(px(1.5), px(1.5))),
+                    t.border,
+                ));
             }
         }
         let scene = self.diagram.scene(writing.map(|id| (id, self.slot)));
@@ -178,7 +220,14 @@ impl Canvas {
                     let ink = self.ink(label.ink);
                     write(self, window, cx, label.x, label.y, &label.spans, label.anchor, ink);
                     if let Some(line) = &label.written {
-                        rows.push(self.row(line.start, &line.text, line.bold, (label.x, label.y), label.anchor, window));
+                        rows.push(self.row(
+                            line.start,
+                            &line.text,
+                            line.bold,
+                            (label.x, label.y),
+                            label.anchor,
+                            window,
+                        ));
                     }
                 }
             }
@@ -214,12 +263,22 @@ impl Canvas {
         if let Drag::Move { begun: true, .. } = self.drag {
             let moving: Vec<&diagram::Shape> = self.selected.iter().filter_map(|id| self.diagram.shape(*id)).collect();
             let edges = |s: &diagram::Shape| ([s.x, s.x + s.w / 2., s.x + s.w], [s.y, s.y + s.h / 2., s.y + s.h]);
-            if let Some(((mx0, my0), (mx1, my1))) = moving.iter().map(|s| ((s.x, s.y), (s.x + s.w, s.y + s.h))).reduce(|a, b| ((a.0.0.min(b.0.0), a.0.1.min(b.0.1)), (a.1.0.max(b.1.0), a.1.1.max(b.1.1)))) {
+            if let Some(((mx0, my0), (mx1, my1))) = moving
+                .iter()
+                .map(|s| ((s.x, s.y), (s.x + s.w, s.y + s.h)))
+                .reduce(|a, b| ((a.0.0.min(b.0.0), a.0.1.min(b.0.1)), (a.1.0.max(b.1.0), a.1.1.max(b.1.1))))
+            {
                 let mine = ([mx0, (mx0 + mx1) / 2., mx1], [my0, (my0 + my1) / 2., my1]);
                 let mut guides: Vec<[Cmd; 2]> = Vec::new();
-                for other in self.diagram.shapes.iter().filter(|s| !self.selected.contains(&s.id) && !s.form.holds() && s.form != Form::Lifeline) {
+                for other in self
+                    .diagram
+                    .shapes
+                    .iter()
+                    .filter(|s| !self.selected.contains(&s.id) && !s.form.holds() && s.form != Form::Lifeline)
+                {
                     let theirs = edges(other);
-                    let (lo_x, hi_x, lo_y, hi_y) = (mx0.min(other.x), mx1.max(other.x + other.w), my0.min(other.y), my1.max(other.y + other.h));
+                    let (lo_x, hi_x, lo_y, hi_y) =
+                        (mx0.min(other.x), mx1.max(other.x + other.w), my0.min(other.y), my1.max(other.y + other.h));
                     for (a, b) in mine.0.iter().flat_map(|a| theirs.0.iter().map(move |b| (a, b))) {
                         if (a - b).abs() < 0.5 {
                             guides.push([Cmd::Move(*b, lo_y), Cmd::Line(*b, hi_y)]);
@@ -261,7 +320,13 @@ impl Canvas {
         if let Some(id) = self.hover {
             if let Some(shape) = self.diagram.shape(id) {
                 if !self.selected.contains(&id) {
-                    let path = [Cmd::Move(shape.x - pad, shape.y - pad), Cmd::Line(shape.x + shape.w + pad, shape.y - pad), Cmd::Line(shape.x + shape.w + pad, shape.y + shape.h + pad), Cmd::Line(shape.x - pad, shape.y + shape.h + pad), Cmd::Close];
+                    let path = [
+                        Cmd::Move(shape.x - pad, shape.y - pad),
+                        Cmd::Line(shape.x + shape.w + pad, shape.y - pad),
+                        Cmd::Line(shape.x + shape.w + pad, shape.y + shape.h + pad),
+                        Cmd::Line(shape.x - pad, shape.y + shape.h + pad),
+                        Cmd::Close,
+                    ];
                     let mut builder = PathBuilder::stroke(px(1.5));
                     trace(&mut builder, &path);
                     if let Ok(path) = builder.build() {
@@ -272,13 +337,27 @@ impl Canvas {
                     for (h, _) in Self::handles(shape, zoom) {
                         let c = at(h);
                         let bounds = Bounds::new(point(c.x - px(6.), c.y - px(6.)), size(px(12.), px(12.)));
-                        window.paint_quad(quad(bounds, px(6.), t.panel, px(1.5), t.accent, gpui::BorderStyle::default()));
+                        window.paint_quad(quad(
+                            bounds,
+                            px(6.),
+                            t.panel,
+                            px(1.5),
+                            t.accent,
+                            gpui::BorderStyle::default(),
+                        ));
                     }
                     // Where an arrow would leave from, if the pointer pressed here.
                     if let Some((_, (fx, fy))) = self.pointer.map(|p| self.world(p)).and_then(|p| self.handle_at(p)) {
                         let c = at(shape.border((shape.x + fx * shape.w, shape.y + fy * shape.h)));
                         let bounds = Bounds::new(point(c.x - px(4.), c.y - px(4.)), size(px(8.), px(8.)));
-                        window.paint_quad(quad(bounds, px(4.), t.accent, px(0.), t.accent, gpui::BorderStyle::default()));
+                        window.paint_quad(quad(
+                            bounds,
+                            px(4.),
+                            t.accent,
+                            px(0.),
+                            t.accent,
+                            gpui::BorderStyle::default(),
+                        ));
                     }
                 }
             } else if !self.selected.contains(&id)
@@ -326,7 +405,10 @@ impl Canvas {
             for row in &rows {
                 let (a, b) = (chosen.start.max(row.start), chosen.end.min(row.end()));
                 if a < b {
-                    window.paint_quad(fill(Bounds::from_corners(point(row.x(a), row.origin.y), point(row.x(b), row.origin.y + tall)), t.selection));
+                    window.paint_quad(fill(
+                        Bounds::from_corners(point(row.x(a), row.origin.y), point(row.x(b), row.origin.y + tall)),
+                        t.selection,
+                    ));
                 }
             }
             // What an input method is composing: underlined, as in every other field.
@@ -334,7 +416,13 @@ impl Canvas {
                 for row in &rows {
                     let (a, b) = (marked.start.max(row.start), marked.end.min(row.end()));
                     if a < b {
-                        window.paint_quad(fill(Bounds::new(point(row.x(a), row.origin.y + tall * 0.9), size(row.x(b) - row.x(a), px(zoom.max(1.)))), t.text));
+                        window.paint_quad(fill(
+                            Bounds::new(
+                                point(row.x(a), row.origin.y + tall * 0.9),
+                                size(row.x(b) - row.x(a), px(zoom.max(1.))),
+                            ),
+                            t.text,
+                        ));
                     }
                 }
             }

@@ -1,7 +1,7 @@
 //! The side panel: tree, new note in a folder, divider, recent notes, graph.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let (shell, root) = (&j.shell, &j.root);
@@ -65,9 +65,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.panel_view()), (Mode::Graph, Panel::Split));
     assert_eq!(shell.read_with(cx, |s, cx| s.graph.read(cx).size()), (5, 2));
     // A node dragged with the mouse follows the pointer.
-    let spot = |cx: &mut gpui::VisualTestContext| {
-        shell.read_with(cx, |s, cx| s.graph.read(cx).spot(&root.join("Courses.md")))
-    };
+    let spot =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.graph.read(cx).spot(&root.join("Courses.md")));
     let from = spot(cx);
     let to = from + point(px(40.), px(30.));
     cx.simulate_mouse_down(from, MouseButton::Left, gpui::Modifiers::none());

@@ -108,7 +108,8 @@ impl Shell {
     /// Width of the right dock: the one it was given, as long as the panes keep `MIN_PANE`; none
     /// (the dock hides) when even 160 px would take it from them.
     pub(super) fn right_width(&self) -> Pixels {
-        let left = if self.left_open() && self.nav.panel() == Panel::Split { self.split_width() + DIVIDER } else { px(0.) };
+        let left =
+            if self.left_open() && self.nav.panel() == Panel::Split { self.split_width() + DIVIDER } else { px(0.) };
         let room = self.nav.total() - self.theme.px(RAIL) - left - self.nav.aside() - DIVIDER - pane::MIN_PANE;
         match room < px(160.) {
             true => px(0.),
@@ -132,7 +133,14 @@ impl Shell {
 
     /// Puts `mode` at place `at` of the stack of the right dock (`right`) or the left one, by a
     /// drag of its header or the keys (see `Nav::place_tool`); it gets the keys.
-    pub(super) fn place_tool(&mut self, mode: Mode, right: bool, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn place_tool(
+        &mut self,
+        mode: Mode,
+        right: bool,
+        at: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let tabs = self.tabbed();
         self.nav.place_tool(mode, right, at, &tabs);
         window.focus(self.nav.focus());

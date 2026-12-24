@@ -27,7 +27,15 @@ pub(super) enum Section {
 }
 
 impl Section {
-    pub(super) const ALL: [Section; 7] = [Section::Appearance, Section::Editor, Section::Files, Section::Sync, Section::Agents, Section::Shortcuts, Section::About];
+    pub(super) const ALL: [Section; 7] = [
+        Section::Appearance,
+        Section::Editor,
+        Section::Files,
+        Section::Sync,
+        Section::Agents,
+        Section::Shortcuts,
+        Section::About,
+    ];
 
     pub(super) fn label(self) -> &'static str {
         match self {
@@ -154,27 +162,74 @@ impl Row {
     /// One line on what the setting changes; none where the name and the value say it all.
     pub(super) fn line(self) -> Option<&'static str> {
         Some(match self {
-            Row::Theme => tr("Default follows the system, light or dark.", "Par défaut suit le système, clair ou sombre."),
+            Row::Theme => {
+                tr("Default follows the system, light or dark.", "Par défaut suit le système, clair ou sombre.")
+            }
             Row::Font | Row::Mono => return None,
-            Row::Size => tr("The panel, menus and help follow, from 85 % to 150 %.", "Le panneau, les menus et l'aide suivent, de 85 % à 150 %."),
-            Row::Motion => tr("Short fades when the panel, the formatting bar or a folder opens. Off: everything is instant.", "Courts fondus à l'ouverture du panneau, de la barre de mise en forme ou d'un dossier. Désactivées : tout est instantané."),
+            Row::Size => tr(
+                "The panel, menus and help follow, from 85 % to 150 %.",
+                "Le panneau, les menus et l'aide suivent, de 85 % à 150 %.",
+            ),
+            Row::Motion => tr(
+                "Short fades when the panel, the formatting bar or a folder opens. Off: everything is instant.",
+                "Courts fondus à l'ouverture du panneau, de la barre de mise en forme ou d'un dossier. Désactivées : tout est instantané.",
+            ),
             Row::Page => tr("How wide the column of text is.", "La largeur de la colonne de texte."),
-            Row::Wide => tr("A table wider than the text: centered and wider, or kept in the column with a scroll.", "Un tableau plus large que le texte : centré et plus large, ou gardé dans la colonne avec un défilement."),
+            Row::Wide => tr(
+                "A table wider than the text: centered and wider, or kept in the column with a scroll.",
+                "Un tableau plus large que le texte : centré et plus large, ou gardé dans la colonne avec un défilement.",
+            ),
             Row::Bar => tr("The bar of styles under the note.", "La barre des styles sous la note."),
-            Row::Vault => tr("The folder of your notes, plain Markdown files.", "Le dossier de vos notes, de simples fichiers Markdown."),
-            Row::NewNotes => tr("In the folder selected in the tree, otherwise at the root of the vault.", "Dans le dossier choisi dans l'arbre, sinon à la racine du coffre."),
-            Row::Daily => tr("Named by the date, at the root; born from a template named Daily or Journal if there is one.", "Nommée par la date, à la racine ; née d'un modèle nommé Daily ou Journal s'il y en a un."),
-            Row::Trash => tr("What you delete goes to the vault's .trash folder, never destroyed.", "Ce que vous supprimez va dans le dossier .trash du coffre, jamais détruit."),
-            Row::Config => tr("Where these settings, the shortcuts and the layout are kept, one file each.", "Où sont gardés ces réglages, les raccourcis et la disposition, un fichier chacun."),
-            Row::Git => tr("Commit, receive, merge and send in one step; a conflict keeps both versions.", "Commiter, recevoir, fusionner et envoyer en une fois ; un conflit garde les deux versions."),
-            Row::Backup => tr("The whole vault as one .tar.gz archive, in a folder you choose.", "Tout le coffre en une archive .tar.gz, dans le dossier de votre choix."),
-            Row::Server => tr("stacks mcp lets an agent read and write the vault with Stacks's rules: links, trash, diagrams. Nothing leaves this computer.", "stacks mcp permet à un agent de lire et d'écrire le coffre avec les règles de Stacks : liens, corbeille, schémas. Rien ne quitte cet ordinateur."),
-            Row::Access => tr("Read only: the agent cannot write, rename or trash anything.", "Lecture seule : l'agent ne peut rien écrire, renommer ni mettre à la corbeille."),
-            Row::Client => tr("Add this to the client's configuration file, next to its other servers.", "Ajoutez ceci au fichier de configuration du client, à côté de ses autres serveurs."),
+            Row::Vault => tr(
+                "The folder of your notes, plain Markdown files.",
+                "Le dossier de vos notes, de simples fichiers Markdown.",
+            ),
+            Row::NewNotes => tr(
+                "In the folder selected in the tree, otherwise at the root of the vault.",
+                "Dans le dossier choisi dans l'arbre, sinon à la racine du coffre.",
+            ),
+            Row::Daily => tr(
+                "Named by the date, at the root; born from a template named Daily or Journal if there is one.",
+                "Nommée par la date, à la racine ; née d'un modèle nommé Daily ou Journal s'il y en a un.",
+            ),
+            Row::Trash => tr(
+                "What you delete goes to the vault's .trash folder, never destroyed.",
+                "Ce que vous supprimez va dans le dossier .trash du coffre, jamais détruit.",
+            ),
+            Row::Config => tr(
+                "Where these settings, the shortcuts and the layout are kept, one file each.",
+                "Où sont gardés ces réglages, les raccourcis et la disposition, un fichier chacun.",
+            ),
+            Row::Git => tr(
+                "Commit, receive, merge and send in one step; a conflict keeps both versions.",
+                "Commiter, recevoir, fusionner et envoyer en une fois ; un conflit garde les deux versions.",
+            ),
+            Row::Backup => tr(
+                "The whole vault as one .tar.gz archive, in a folder you choose.",
+                "Tout le coffre en une archive .tar.gz, dans le dossier de votre choix.",
+            ),
+            Row::Server => tr(
+                "stacks mcp lets an agent read and write the vault with Stacks's rules: links, trash, diagrams. Nothing leaves this computer.",
+                "stacks mcp permet à un agent de lire et d'écrire le coffre avec les règles de Stacks : liens, corbeille, schémas. Rien ne quitte cet ordinateur.",
+            ),
+            Row::Access => tr(
+                "Read only: the agent cannot write, rename or trash anything.",
+                "Lecture seule : l'agent ne peut rien écrire, renommer ni mettre à la corbeille.",
+            ),
+            Row::Client => tr(
+                "Add this to the client's configuration file, next to its other servers.",
+                "Ajoutez ceci au fichier de configuration du client, à côté de ses autres serveurs.",
+            ),
             Row::Claude => tr("Run this once in a terminal.", "Lancez ceci une fois dans un terminal."),
-            Row::Keys => tr("Every shortcut, and giving any of them other keys.", "Tous les raccourcis, et leur donner d'autres touches."),
+            Row::Keys => tr(
+                "Every shortcut, and giving any of them other keys.",
+                "Tous les raccourcis, et leur donner d'autres touches.",
+            ),
             Row::Version => return None,
-            Row::Updates => tr("Once a day, through GitHub; nothing is installed without asking.", "Une fois par jour, par GitHub ; rien n'est installé sans demander."),
+            Row::Updates => tr(
+                "Once a day, through GitHub; nothing is installed without asking.",
+                "Une fois par jour, par GitHub ; rien n'est installé sans demander.",
+            ),
             Row::Links => return None,
         })
     }
@@ -217,7 +272,11 @@ impl Row {
             Row::Server | Row::Client | Row::Claude => vec!["mcp", "json"],
             _ => Vec::new(),
         };
-        let text = [self.name(), self.line().unwrap_or_default(), self.section().label()].into_iter().chain(values).collect::<Vec<_>>().join(" ");
+        let text = [self.name(), self.line().unwrap_or_default(), self.section().label()]
+            .into_iter()
+            .chain(values)
+            .collect::<Vec<_>>()
+            .join(" ");
         let text = logic::lang::fold(&text);
         logic::lang::fold(query).split_whitespace().all(|word| text.contains(word))
     }
@@ -283,7 +342,9 @@ fn server_args(read_only: bool) -> Vec<&'static str> {
 pub(super) fn client_json(program: &str, read_only: bool) -> String {
     let args = server_args(read_only).iter().map(|a| format!("\"{a}\"")).collect::<Vec<_>>().join(", ");
     let command = serde_json::to_string(program).unwrap_or_default();
-    format!("{{\n  \"mcpServers\": {{\n    \"stacks\": {{\n      \"command\": {command},\n      \"args\": [{args}]\n    }}\n  }}\n}}")
+    format!(
+        "{{\n  \"mcpServers\": {{\n    \"stacks\": {{\n      \"command\": {command},\n      \"args\": [{args}]\n    }}\n  }}\n}}"
+    )
 }
 
 /// The command line that adds the server to Claude Code, for every project.
@@ -350,7 +411,8 @@ impl Shell {
 
     /// Reads the address the vault syncs with, once, off the drawing.
     pub(super) fn read_remote(&mut self) {
-        self.settings.remote = self.vault.as_ref().filter(|root| root.join(".git").exists()).and_then(|root| git::remote(root));
+        self.settings.remote =
+            self.vault.as_ref().filter(|root| root.join(".git").exists()).and_then(|root| git::remote(root));
     }
 
     fn settings_query(&self, cx: &App) -> String {
@@ -360,7 +422,10 @@ impl Shell {
     /// The rows shown: those of the section, or, while searching, those found in every section.
     pub(super) fn settings_rows(&self, cx: &App) -> Vec<Row> {
         let query = self.settings_query(cx);
-        Row::ALL.into_iter().filter(|row| if query.is_empty() { row.section() == self.settings.section } else { row.matches(&query) }).collect()
+        Row::ALL
+            .into_iter()
+            .filter(|row| if query.is_empty() { row.section() == self.settings.section } else { row.matches(&query) })
+            .collect()
     }
 
     /// Up and Down: the next row, into the next section at the end of one; while searching, among those found.
@@ -487,7 +552,9 @@ impl Shell {
                 self.set_prefs(|p| p.wide = wide, window, cx);
             }
             Row::Bar => self.set_prefs(|p| p.bar = if p.bar == "off" { "on" } else { "off" }.into(), window, cx),
-            Row::Motion => self.set_prefs(|p| p.motion = if p.motion == "off" { "on" } else { "off" }.into(), window, cx),
+            Row::Motion => {
+                self.set_prefs(|p| p.motion = if p.motion == "off" { "on" } else { "off" }.into(), window, cx)
+            }
             Row::Updates => self.toggle_updates(cx),
             Row::Access => self.settings.read_only = !self.settings.read_only,
             Row::Size => self.resize_text(None, window, cx),
@@ -529,7 +596,12 @@ impl Shell {
     }
 
     /// A key on the page itself (not in its search field). `true`: it was used.
-    pub(super) fn settings_key(&mut self, stroke: &gpui::Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn settings_key(
+        &mut self,
+        stroke: &gpui::Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let m = stroke.modifiers;
         if m.control || m.platform || m.alt || m.function {
             return false;
@@ -577,7 +649,14 @@ impl Shell {
         let searching = !query.is_empty();
         let typing = self.settings.find.as_ref().is_some_and(|find| find.focus_handle(cx).is_focused(window));
         let find = self.settings.find.clone().map(|find| {
-            let frame = widgets::field_frame("settings-find", find, typing, !searching, tr("Search the settings…", "Chercher un réglage…"), t);
+            let frame = widgets::field_frame(
+                "settings-find",
+                find,
+                typing,
+                !searching,
+                tr("Search the settings…", "Chercher un réglage…"),
+                t,
+            );
             frame.max_w(t.px(320.)).min_w(t.px(140.))
         });
         let head = div()
@@ -590,7 +669,14 @@ impl Shell {
             .items_center()
             .gap_x_4()
             .gap_y_2()
-            .child(widgets::serif_title(div().debug_selector(|| "settings-title".into()).flex_1().min_w(t.px(120.)), t, 22.).child(tr("Settings", "Réglages")))
+            .child(
+                widgets::serif_title(
+                    div().debug_selector(|| "settings-title".into()).flex_1().min_w(t.px(120.)),
+                    t,
+                    22.,
+                )
+                .child(tr("Settings", "Réglages")),
+            )
             .children(find);
         // The sections: a column on the left, or a row of pills above when the page is narrow.
         let sections = Section::ALL.into_iter().map(|section| {
@@ -615,7 +701,13 @@ impl Shell {
             .debug_selector(|| "settings-sections".into())
             .flex_none()
             .flex()
-            .map(|d| if narrow { d.flex_wrap().gap_1().px_6().pb_3() } else { d.flex_col().gap(t.px(2.)).w(t.px(200.)).pl_4().pr_2() })
+            .map(|d| {
+                if narrow {
+                    d.flex_wrap().gap_1().px_6().pb_3()
+                } else {
+                    d.flex_col().gap(t.px(2.)).w(t.px(200.)).pl_4().pr_2()
+                }
+            })
             .children(sections);
         // The settings shown, under the title of their section; while searching, grouped by section.
         let mut list: Vec<gpui::AnyElement> = Vec::new();
@@ -624,7 +716,11 @@ impl Shell {
         for row in rows.iter().copied() {
             if last != Some(row.section()) {
                 last = Some(row.section());
-                list.push(widgets::serif_title(div().pt_2().pb_1().px_3(), t, 16.).child(row.section().label()).into_any_element());
+                list.push(
+                    widgets::serif_title(div().pt_2().pb_1().px_3(), t, 16.)
+                        .child(row.section().label())
+                        .into_any_element(),
+                );
             }
             if self.settings.sel == Some(row) {
                 reveal = Some(list.len());
@@ -632,7 +728,14 @@ impl Shell {
             list.push(self.render_setting(row, cx).into_any_element());
         }
         if rows.is_empty() {
-            list.push(div().px_3().py_2().text_color(t.soft).child(tr("No setting matches.", "Aucun réglage ne correspond.")).into_any_element());
+            list.push(
+                div()
+                    .px_3()
+                    .py_2()
+                    .text_color(t.soft)
+                    .child(tr("No setting matches.", "Aucun réglage ne correspond."))
+                    .into_any_element(),
+            );
         }
         if std::mem::take(&mut self.settings.reveal)
             && let Some(at) = reveal
@@ -654,7 +757,13 @@ impl Shell {
             .flex_col()
             .gap_1()
             .children(list);
-        let body = div().flex_1().min_h_0().flex().map(|d| if narrow { d.flex_col() } else { d.flex_row() }).child(nav).child(content);
+        let body = div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .map(|d| if narrow { d.flex_col() } else { d.flex_row() })
+            .child(nav)
+            .child(content);
         let width = self.settings.width.clone();
         let me = cx.entity();
         div()
@@ -714,7 +823,13 @@ impl Shell {
             .flex_col()
             .gap(t.px(2.))
             .child(div().text_color(t.text).child(row.name()))
-            .children(row.line().map(|line| div().debug_selector(move || format!("settings-line-{key}")).text_size(t.font_small()).text_color(t.soft).child(line)));
+            .children(row.line().map(|line| {
+                div()
+                    .debug_selector(move || format!("settings-line-{key}"))
+                    .text_size(t.font_small())
+                    .text_color(t.soft)
+                    .child(line)
+            }));
         let (control, below) = self.render_control(row, cx);
         let control = control.map(|c| div().debug_selector(move || format!("settings-control-{key}")).flex().child(c));
         div()
@@ -757,16 +872,24 @@ impl Shell {
             text_button(gpui::SharedString::from(format!("settings-{key}-{id}")), label, t)
                 .debug_selector(move || format!("settings-{key}-{id}"))
         };
-        let pick = |list: Vec<(&'static str, &'static str)>, now: &str, set: fn(&mut Prefs, String), cx: &mut Context<Self>| {
+        let pick = |list: Vec<(&'static str, &'static str)>,
+                    now: &str,
+                    set: fn(&mut Prefs, String),
+                    cx: &mut Context<Self>| {
             let mut pills = Vec::new();
             for (choice_key, label) in list {
                 pills.push(
-                    choice(gpui::SharedString::from(format!("settings-{key}-{choice_key}")), label, choice_key == now, t)
-                        .debug_selector(move || format!("settings-{key}-{choice_key}"))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.settings.sel = Some(row);
-                            this.set_prefs(|p| set(p, choice_key.to_string()), window, cx);
-                        })),
+                    choice(
+                        gpui::SharedString::from(format!("settings-{key}-{choice_key}")),
+                        label,
+                        choice_key == now,
+                        t,
+                    )
+                    .debug_selector(move || format!("settings-{key}-{choice_key}"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.settings.sel = Some(row);
+                        this.set_prefs(|p| set(p, choice_key.to_string()), window, cx);
+                    })),
                 );
             }
             div().flex().flex_wrap().gap_1().children(pills)
@@ -779,11 +902,35 @@ impl Shell {
                     this.settings_press(row, window, cx);
                 }))
         };
-        let font_name = |chosen: &str, shown: &'static str| if chosen.is_empty() { format!("{shown} ({})", tr("default", "par défaut")) } else { chosen.to_string() };
+        let font_name = |chosen: &str, shown: &'static str| {
+            if chosen.is_empty() { format!("{shown} ({})", tr("default", "par défaut")) } else { chosen.to_string() }
+        };
         let control = match row {
             Row::Theme => None,
-            Row::Font => Some(div().flex().items_center().gap_3().child(value(font_name(&self.prefs.font, t.sans))).child(press("change", tr("Change…", "Changer…")).on_click(cx.listener(|this, _, window, cx| this.settings_press(Row::Font, window, cx)))).into_any_element()),
-            Row::Mono => Some(div().flex().items_center().gap_3().child(value(font_name(&self.prefs.mono, t.mono))).child(press("change", tr("Change…", "Changer…")).on_click(cx.listener(|this, _, window, cx| this.settings_press(Row::Mono, window, cx)))).into_any_element()),
+            Row::Font => Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(value(font_name(&self.prefs.font, t.sans)))
+                    .child(
+                        press("change", tr("Change…", "Changer…"))
+                            .on_click(cx.listener(|this, _, window, cx| this.settings_press(Row::Font, window, cx))),
+                    )
+                    .into_any_element(),
+            ),
+            Row::Mono => Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(value(font_name(&self.prefs.mono, t.mono)))
+                    .child(
+                        press("change", tr("Change…", "Changer…"))
+                            .on_click(cx.listener(|this, _, window, cx| this.settings_press(Row::Mono, window, cx))),
+                    )
+                    .into_any_element(),
+            ),
             Row::Size => {
                 let size = self.prefs.size;
                 let step = |id: &'static str, label: &'static str, by: Option<f32>| {
@@ -807,11 +954,30 @@ impl Shell {
             Row::Motion => Some(flip(self.prefs.motion != "off", cx).into_any_element()),
             Row::Bar => Some(flip(self.prefs.bar != "off", cx).into_any_element()),
             Row::Updates => Some(flip(self.prefs.updates, cx).into_any_element()),
-            Row::Page => Some(pick(Page::ALL.map(|p| (p.key(), p.label())).into(), Page::of(&self.prefs.page).key(), |p, v| p.page = v, cx).into_any_element()),
-            Row::Wide => Some(pick(Wide::ALL.map(|w| (w.key(), w.label())).into(), Wide::of(&self.prefs.wide).key(), |p, v| p.wide = v, cx).into_any_element()),
+            Row::Page => Some(
+                pick(
+                    Page::ALL.map(|p| (p.key(), p.label())).into(),
+                    Page::of(&self.prefs.page).key(),
+                    |p, v| p.page = v,
+                    cx,
+                )
+                .into_any_element(),
+            ),
+            Row::Wide => Some(
+                pick(
+                    Wide::ALL.map(|w| (w.key(), w.label())).into(),
+                    Wide::of(&self.prefs.wide).key(),
+                    |p, v| p.wide = v,
+                    cx,
+                )
+                .into_any_element(),
+            ),
             Row::Access => {
                 let read_only = self.settings.read_only;
-                let both = [("full", tr("Read and write", "Lecture et écriture"), false), ("read-only", tr("Read only", "Lecture seule"), true)];
+                let both = [
+                    ("full", tr("Read and write", "Lecture et écriture"), false),
+                    ("read-only", tr("Read only", "Lecture seule"), true),
+                ];
                 Some(
                     div()
                         .flex()
@@ -834,20 +1000,38 @@ impl Shell {
                     .flex()
                     .flex_wrap()
                     .gap_1()
-                    .child(press("open", tr("Open another…", "En ouvrir un autre…")).on_click(cx.listener(|this, _, window, cx| this.choose_vault(window, cx))))
-                    .child(press("clone", tr("Clone…", "Cloner…")).on_click(cx.listener(|this, _, window, cx| this.ask_clone(window, cx))))
+                    .child(
+                        press("open", tr("Open another…", "En ouvrir un autre…"))
+                            .on_click(cx.listener(|this, _, window, cx| this.choose_vault(window, cx))),
+                    )
+                    .child(
+                        press("clone", tr("Clone…", "Cloner…"))
+                            .on_click(cx.listener(|this, _, window, cx| this.ask_clone(window, cx))),
+                    )
                     .into_any_element(),
             ),
-            Row::Trash => Some(press("restore", tr("Restore…", "Restaurer…")).on_click(cx.listener(|this, _, window, cx| this.open_trash(window, cx))).into_any_element()),
+            Row::Trash => Some(
+                press("restore", tr("Restore…", "Restaurer…"))
+                    .on_click(cx.listener(|this, _, window, cx| this.open_trash(window, cx)))
+                    .into_any_element(),
+            ),
             Row::Git => {
                 let label = match (self.syncing, &self.settings.remote) {
                     (true, _) => tr("Syncing…", "Synchronisation…"),
                     (false, Some(_)) => tr("Sync now", "Synchroniser"),
                     (false, None) => tr("Connect…", "Relier…"),
                 };
-                Some(press("sync", label).on_click(cx.listener(|this, _, window, cx| this.git_sync(window, cx))).into_any_element())
+                Some(
+                    press("sync", label)
+                        .on_click(cx.listener(|this, _, window, cx| this.git_sync(window, cx)))
+                        .into_any_element(),
+                )
             }
-            Row::Backup => Some(press("backup", tr("Back up…", "Sauvegarder…")).on_click(cx.listener(|this, _, window, cx| this.choose_backup(window, cx))).into_any_element()),
+            Row::Backup => Some(
+                press("backup", tr("Back up…", "Sauvegarder…"))
+                    .on_click(cx.listener(|this, _, window, cx| this.choose_backup(window, cx)))
+                    .into_any_element(),
+            ),
             Row::Keys => {
                 let changed = self.changes.len();
                 let said = match changed {
@@ -863,7 +1047,11 @@ impl Shell {
                         .items_center()
                         .gap_3()
                         .child(value(said))
-                        .child(press("open", label).when(!f1.is_empty(), |d| d.gap_2().child(keycaps(&f1, t, false))).on_click(cx.listener(|this, _, window, cx| this.set_help(true, window, cx))))
+                        .child(
+                            press("open", label)
+                                .when(!f1.is_empty(), |d| d.gap_2().child(keycaps(&f1, t, false)))
+                                .on_click(cx.listener(|this, _, window, cx| this.set_help(true, window, cx))),
+                        )
                         .into_any_element(),
                 )
             }
@@ -873,11 +1061,16 @@ impl Shell {
                     .items_center()
                     .gap_3()
                     .child(value(format!("Stacks {}", env!("CARGO_PKG_VERSION"))))
-                    .child(press("check", tr("Check now", "Chercher maintenant")).on_click(cx.listener(|this, _, _, cx| this.check_now(cx))))
+                    .child(
+                        press("check", tr("Check now", "Chercher maintenant"))
+                            .on_click(cx.listener(|this, _, _, cx| this.check_now(cx))),
+                    )
                     .into_any_element(),
             ),
             Row::Links => {
-                let link = |id: &'static str, label: &'static str, url: &'static str| press(id, label).text_color(t.accent).on_click(move |_, _, cx| cx.open_url(url));
+                let link = |id: &'static str, label: &'static str, url: &'static str| {
+                    press(id, label).text_color(t.accent).on_click(move |_, _, cx| cx.open_url(url))
+                };
                 Some(
                     div()
                         .flex()
@@ -919,14 +1112,31 @@ impl Shell {
         };
         let below = match row {
             Row::Theme => Some(self.render_theme_cards(cx).into_any_element()),
-            Row::Vault => self.vault.as_ref().map(|root| value(root.display().to_string()).debug_selector(|| "settings-vault-path".into()).into_any_element()),
-            Row::Config => Some(value(config::path(config::File::Settings).parent().map_or_else(String::new, |p| p.display().to_string())).into_any_element()),
+            Row::Vault => self.vault.as_ref().map(|root| {
+                value(root.display().to_string()).debug_selector(|| "settings-vault-path".into()).into_any_element()
+            }),
+            Row::Config => Some(
+                value(
+                    config::path(config::File::Settings).parent().map_or_else(String::new, |p| p.display().to_string()),
+                )
+                .into_any_element(),
+            ),
             Row::Daily => Some(value(format!("{}.md", date_name(today()))).into_any_element()),
             Row::Git => Some(
                 value(match (&self.settings.remote, self.sync_broken, &self.settings.synced) {
-                    (None, ..) if self.vault.as_ref().is_some_and(|root| root.join(".git").exists()) => tr("A git repository, linked to no server yet", "Un dépôt git, relié à aucun serveur pour l'instant").to_string(),
-                    (None, ..) => tr("Not a git repository: Connect links it to an empty one", "Pas un dépôt git : Relier le lie à un dépôt vide").to_string(),
-                    (Some(url), true, _) => format!("{url} · {}", tr("the last sync failed", "la dernière synchronisation a échoué")),
+                    (None, ..) if self.vault.as_ref().is_some_and(|root| root.join(".git").exists()) => tr(
+                        "A git repository, linked to no server yet",
+                        "Un dépôt git, relié à aucun serveur pour l'instant",
+                    )
+                    .to_string(),
+                    (None, ..) => tr(
+                        "Not a git repository: Connect links it to an empty one",
+                        "Pas un dépôt git : Relier le lie à un dépôt vide",
+                    )
+                    .to_string(),
+                    (Some(url), true, _) => {
+                        format!("{url} · {}", tr("the last sync failed", "la dernière synchronisation a échoué"))
+                    }
                     (Some(url), false, Some(at)) => format!("{url} · {} {at}", tr("synced at", "synchronisé à")),
                     (Some(url), false, None) => url.clone(),
                 })
@@ -944,7 +1154,8 @@ impl Shell {
     /// Stacks's two halves, light and dark.
     fn render_theme_cards(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
-        let colors = |name: &str| THEMES.iter().find(|th| th.0 == name).map(|th| th.1.map(|c| gpui::Hsla::from(gpui::rgb(c))));
+        let colors =
+            |name: &str| THEMES.iter().find(|th| th.0 == name).map(|th| th.1.map(|c| gpui::Hsla::from(gpui::rgb(c))));
         let swatch = |c: [gpui::Hsla; 7]| {
             let [bg, text, dim, accent, code, ..] = c;
             div()
@@ -957,21 +1168,38 @@ impl Shell {
                 .gap(t.px(4.))
                 .child(div().w(t.px(36.)).h(t.px(4.)).rounded_full().bg(text))
                 .child(div().w(t.px(52.)).h(t.px(3.)).rounded_full().bg(dim))
-                .child(div().flex().gap(t.px(3.)).child(div().w(t.px(18.)).h(t.px(3.)).rounded_full().bg(accent)).child(div().w(t.px(22.)).h(t.px(3.)).rounded_full().bg(code)))
+                .child(
+                    div()
+                        .flex()
+                        .gap(t.px(3.))
+                        .child(div().w(t.px(18.)).h(t.px(3.)).rounded_full().bg(accent))
+                        .child(div().w(t.px(22.)).h(t.px(3.)).rounded_full().bg(code)),
+                )
         };
         let current = self.prefs.theme.clone();
         let cards = theme_keys().into_iter().enumerate().map(|(i, name)| {
             let on = name == current || (name.is_empty() && colors(&current).is_none());
             let preview = match colors(name) {
                 Some(c) => div().size_full().flex().child(swatch(c)),
-                None => div().size_full().flex().children([1, 0].map(|i| swatch(THEMES[i].1.map(|c| gpui::Hsla::from(gpui::rgb(c)))))),
+                None => div()
+                    .size_full()
+                    .flex()
+                    .children([1, 0].map(|i| swatch(THEMES[i].1.map(|c| gpui::Hsla::from(gpui::rgb(c)))))),
             };
             let label = if name.is_empty() { tr("Default", "Par défaut") } else { name };
             card(("settings-theme-card", i), on, t)
                 .debug_selector(move || format!("settings-theme-{i}"))
                 .w(t.px(118.))
                 .child(div().h(t.px(46.)).border_b_1().border_color(t.border).child(preview))
-                .child(div().px_2().py_1().truncate().text_size(t.font_small()).text_color(if on { t.accent } else { t.text }).child(label))
+                .child(
+                    div()
+                        .px_2()
+                        .py_1()
+                        .truncate()
+                        .text_size(t.font_small())
+                        .text_color(if on { t.accent } else { t.text })
+                        .child(label),
+                )
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.settings.sel = Some(Row::Theme);
                     this.set_prefs(|p| p.theme = name.to_string(), window, cx);
@@ -990,7 +1218,8 @@ mod tests {
 
     #[test]
     fn every_row_is_in_order_of_its_section() {
-        let order: Vec<usize> = Row::ALL.iter().map(|row| Section::ALL.iter().position(|s| *s == row.section()).unwrap()).collect();
+        let order: Vec<usize> =
+            Row::ALL.iter().map(|row| Section::ALL.iter().position(|s| *s == row.section()).unwrap()).collect();
         assert!(order.windows(2).all(|w| w[0] <= w[1]), "rows grouped by section: {order:?}");
         for section in Section::ALL {
             assert!(Row::ALL.iter().any(|row| row.section() == section), "{section:?} has no row");
@@ -1007,13 +1236,20 @@ mod tests {
         let windows: serde_json::Value = serde_json::from_str(&client_json(r"C:\Stacks\stacks.exe", true)).unwrap();
         assert_eq!(windows["mcpServers"]["stacks"]["command"], r"C:\Stacks\stacks.exe");
         assert_eq!(windows["mcpServers"]["stacks"]["args"], serde_json::json!(["mcp", "--read-only"]));
-        assert_eq!(claude_command("/usr/bin/stacks", true), "claude mcp add --scope user stacks -- /usr/bin/stacks mcp --read-only");
-        assert_eq!(claude_command("/Applications/My Apps/stacks", false), "claude mcp add --scope user stacks -- \"/Applications/My Apps/stacks\" mcp");
+        assert_eq!(
+            claude_command("/usr/bin/stacks", true),
+            "claude mcp add --scope user stacks -- /usr/bin/stacks mcp --read-only"
+        );
+        assert_eq!(
+            claude_command("/Applications/My Apps/stacks", false),
+            "claude mcp add --scope user stacks -- \"/Applications/My Apps/stacks\" mcp"
+        );
     }
 
     #[test]
     fn search_finds_by_name_line_and_value() {
-        let found = |q: &str| logic::lang::in_english(|| Row::ALL.into_iter().filter(|row| row.matches(q)).collect::<Vec<_>>());
+        let found =
+            |q: &str| logic::lang::in_english(|| Row::ALL.into_iter().filter(|row| row.matches(q)).collect::<Vec<_>>());
         assert_eq!(found("dracula"), vec![Row::Theme]);
         assert!(found("font").contains(&Row::Font) && found("font").contains(&Row::Mono));
         assert!(found("MCP").contains(&Row::Server));

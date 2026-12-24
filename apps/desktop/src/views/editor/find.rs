@@ -90,10 +90,15 @@ impl Editor {
 
     fn new_finder(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Finder {
         let theme = self.theme;
-        let (query, with) = (cx.new(|cx| Field::new("", theme, cx).scrolling()), cx.new(|cx| Field::new("", theme, cx).scrolling()));
+        let (query, with) =
+            (cx.new(|cx| Field::new("", theme, cx).scrolling()), cx.new(|cx| Field::new("", theme, cx).scrolling()));
         // Enter in the search: next match; in the replacement: this match replaced. Escape closes.
         let on = |replacing: bool| {
-            move |this: &mut Self, _: &Entity<Field>, event: &FieldEvent, window: &mut Window, cx: &mut Context<Self>| match event {
+            move |this: &mut Self,
+                  _: &Entity<Field>,
+                  event: &FieldEvent,
+                  window: &mut Window,
+                  cx: &mut Context<Self>| match event {
                 FieldEvent::Changed if replacing => cx.notify(),
                 FieldEvent::Changed => this.find_changed(cx),
                 FieldEvent::Done if replacing => this.replace_one(cx),
@@ -102,7 +107,18 @@ impl Editor {
             }
         };
         let fields = [cx.subscribe_in(&query, window, on(false)), cx.subscribe_in(&with, window, on(true))];
-        Finder { query, with, replace: false, options: logic::search::FindOptions::default(), span: None, inside: false, hits: Vec::new(), at: 0, key: None, _fields: fields }
+        Finder {
+            query,
+            with,
+            replace: false,
+            options: logic::search::FindOptions::default(),
+            span: None,
+            inside: false,
+            hits: Vec::new(),
+            at: 0,
+            key: None,
+            _fields: fields,
+        }
     }
 
     /// Ctrl+F opens the bar on the search, Ctrl+R with the replace line and the keys in it; pressed with the bar
@@ -168,8 +184,13 @@ impl Editor {
         if find.key.as_ref() == Some(&key) {
             return false;
         }
-        let inside = |hit: &Range<usize>| scope.as_ref().is_none_or(|scope| scope.start <= hit.start && hit.end <= scope.end);
-        find.hits = logic::search::replacements(&self.content, &query, "", find.options).into_iter().map(|(hit, _)| hit).filter(inside).collect();
+        let inside =
+            |hit: &Range<usize>| scope.as_ref().is_none_or(|scope| scope.start <= hit.start && hit.end <= scope.end);
+        find.hits = logic::search::replacements(&self.content, &query, "", find.options)
+            .into_iter()
+            .map(|(hit, _)| hit)
+            .filter(inside)
+            .collect();
         find.at = find.hits.iter().position(|hit| hit.start >= from).unwrap_or(0);
         find.key = Some(key);
         true
@@ -208,13 +229,25 @@ impl Editor {
         let find = self.find.as_ref().filter(|find| find.replace)?;
         let with = find.with.read(cx).text().to_string();
         let scope = find.scope(self.content.len());
-        let inside = |(hit, _): &(Range<usize>, String)| scope.as_ref().is_none_or(|scope| scope.start <= hit.start && hit.end <= scope.end);
-        Some(logic::search::replacements(&self.content, &find.query(cx), &with, find.options).into_iter().filter(inside).collect())
+        let inside = |(hit, _): &(Range<usize>, String)| {
+            scope.as_ref().is_none_or(|scope| scope.start <= hit.start && hit.end <= scope.end)
+        };
+        Some(
+            logic::search::replacements(&self.content, &find.query(cx), &with, find.options)
+                .into_iter()
+                .filter(inside)
+                .collect(),
+        )
     }
 
     /// The selected lines the search keeps to grow or shrink with what replaced a match in them.
     fn shift_span(&mut self, hit: &Range<usize>, put: usize) {
-        if let Some(span) = self.find.as_mut().and_then(|find| find.span.as_mut()).filter(|span| span.start <= hit.start && hit.end <= span.end) {
+        if let Some(span) = self
+            .find
+            .as_mut()
+            .and_then(|find| find.span.as_mut())
+            .filter(|span| span.start <= hit.start && hit.end <= span.end)
+        {
             span.end = span.end + put - hit.len();
         }
     }
@@ -224,7 +257,8 @@ impl Editor {
     pub(super) fn replace_one(&mut self, cx: &mut Context<Self>) {
         self.refresh_find(cx);
         let hit = self.find.as_ref().and_then(|find| find.hits.get(find.at).cloned());
-        let Some((hit, with)) = hit.and_then(|hit| self.replacements(cx)?.into_iter().find(|(range, _)| *range == hit)) else {
+        let Some((hit, with)) = hit.and_then(|hit| self.replacements(cx)?.into_iter().find(|(range, _)| *range == hit))
+        else {
             return cx.notify();
         };
         self.edit(hit.clone(), &with, cx);
@@ -305,21 +339,30 @@ impl Editor {
         };
         let toggle = |id, label, on, name, keys| crate::ui::widgets::toggle(id, label, on, name, keys, t);
         let icon = |id: &'static str, icon: &'static str, on: bool, tip: &'static str, keys: String| {
-            crate::ui::widgets::button(id, icon, on, t).debug_selector(move || id.to_string()).tooltip(crate::ui::widgets::tip(tip, keys, t))
+            crate::ui::widgets::button(id, icon, on, t)
+                .debug_selector(move || id.to_string())
+                .tooltip(crate::ui::widgets::tip(tip, keys, t))
         };
         let query = find.query(cx);
         let count = match (query.is_empty(), find.hits.len()) {
             (true, _) => String::new(),
-            (false, _) if logic::search::broken(&query, find.options) => tr("Invalid expression", "Expression invalide").into(),
+            (false, _) if logic::search::broken(&query, find.options) => {
+                tr("Invalid expression", "Expression invalide").into()
+            }
             (false, 0) => tr("No results", "Aucun résultat").into(),
             (false, n) => format!("{} / {n}", find.at + 1),
         };
         let flip = |option| cx.listener(move |this, _: &gpui::ClickEvent, _, cx| this.find_flip(option, cx));
         // The chevron: the replace line, shown or not.
-        let chevron = crate::ui::widgets::button("find-chevron", if find.replace { "chevron-down.svg" } else { "chevron-right.svg" }, false, t)
-            .debug_selector(|| "find-chevron".into())
-            .tooltip(crate::ui::widgets::tip(tr("Replace", "Remplacer"), keys(&FindReplace), t))
-            .on_click(cx.listener(|this, _, window, cx| this.flip_replace(window, cx)));
+        let chevron = crate::ui::widgets::button(
+            "find-chevron",
+            if find.replace { "chevron-down.svg" } else { "chevron-right.svg" },
+            false,
+            t,
+        )
+        .debug_selector(|| "find-chevron".into())
+        .tooltip(crate::ui::widgets::tip(tr("Replace", "Remplacer"), keys(&FindReplace), t))
+        .on_click(cx.listener(|this, _, window, cx| this.flip_replace(window, cx)));
         let first = div()
             .flex()
             .flex_wrap()
@@ -327,10 +370,30 @@ impl Editor {
             .gap_1()
             .child(chevron)
             .child(field("find-query", &find.query, tr("Find", "Chercher")))
-            .child(div().debug_selector(|| "find-count".into()).flex_none().text_size(t.font_small()).text_color(t.soft).child(count))
-            .children(crate::ui::widgets::find_toggles(["find-case", "find-word", "find-regex"], find.options, [keys(&FindCase), keys(&FindWord), keys(&FindRegex)], t, flip))
+            .child(
+                div()
+                    .debug_selector(|| "find-count".into())
+                    .flex_none()
+                    .text_size(t.font_small())
+                    .text_color(t.soft)
+                    .child(count),
+            )
+            .children(crate::ui::widgets::find_toggles(
+                ["find-case", "find-word", "find-regex"],
+                find.options,
+                [keys(&FindCase), keys(&FindWord), keys(&FindRegex)],
+                t,
+                flip,
+            ))
             .children(find.span.as_ref().map(|_| {
-                icon("find-inside", "in-selection.svg", find.inside, tr("In the selected lines only", "Seulement dans les lignes choisies"), String::new()).on_click(cx.listener(|this, _, _, cx| this.find_flip_inside(cx)))
+                icon(
+                    "find-inside",
+                    "in-selection.svg",
+                    find.inside,
+                    tr("In the selected lines only", "Seulement dans les lignes choisies"),
+                    String::new(),
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.find_flip_inside(cx)))
             }));
         let second = find.replace.then(|| {
             div()
@@ -341,9 +404,39 @@ impl Editor {
                 // Lined up under the search field, past the chevron.
                 .child(div().flex_none().w(t.px(28.)))
                 .child(field("find-with", &find.with, tr("Replace with", "Remplacer par")))
-                .child(icon("replace-one", "replace-one.svg", false, tr("Replace this match", "Remplacer ce passage"), keys(&FindEnter)).on_click(cx.listener(|this, _, _, cx| this.replace_one(cx))))
-                .child(icon("replace-all", "replace-all.svg", false, tr("Replace all", "Tout remplacer"), keys(&ReplaceAll)).on_click(cx.listener(|this, _, _, cx| this.replace_all(cx))))
-                .child(toggle("replace-vault", tr("Vault…", "Coffre…"), false, tr("Replace in the whole vault, after showing the count", "Remplacer dans tout le coffre, après en avoir montré le compte"), keys(&ReplaceInVault)).on_click(cx.listener(|this, _, _, cx| this.replace_in_vault(cx))))
+                .child(
+                    icon(
+                        "replace-one",
+                        "replace-one.svg",
+                        false,
+                        tr("Replace this match", "Remplacer ce passage"),
+                        keys(&FindEnter),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.replace_one(cx))),
+                )
+                .child(
+                    icon(
+                        "replace-all",
+                        "replace-all.svg",
+                        false,
+                        tr("Replace all", "Tout remplacer"),
+                        keys(&ReplaceAll),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.replace_all(cx))),
+                )
+                .child(
+                    toggle(
+                        "replace-vault",
+                        tr("Vault…", "Coffre…"),
+                        false,
+                        tr(
+                            "Replace in the whole vault, after showing the count",
+                            "Remplacer dans tout le coffre, après en avoir montré le compte",
+                        ),
+                        keys(&ReplaceInVault),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.replace_in_vault(cx))),
+                )
         });
         let bar = div()
             .id("find-bar")
@@ -369,12 +462,18 @@ impl Editor {
             .on_action(cx.listener(|this, _: &FindNext, window, cx| this.find_step(true, window, cx)))
             .on_action(cx.listener(|this, _: &FindPrev, window, cx| this.find_step(false, window, cx)))
             // Up and down in a field: the previous and next matches.
-            .on_action(cx.listener(|this, _: &crate::views::palette::Prev, window, cx| this.find_step(false, window, cx)))
-            .on_action(cx.listener(|this, _: &crate::views::palette::Next, window, cx| this.find_step(true, window, cx)))
+            .on_action(
+                cx.listener(|this, _: &crate::views::palette::Prev, window, cx| this.find_step(false, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &crate::views::palette::Next, window, cx| this.find_step(true, window, cx)),
+            )
             .on_action(cx.listener(|this, _: &FindSwitch, window, cx| this.find_switch(window, cx)))
-            .on_action(cx.listener(|this, _: &FindEnter, window, cx| match this.find.as_ref().is_some_and(|find| find.with.focus_handle(cx).is_focused(window)) {
-                true => this.replace_one(cx),
-                false => this.find_step(true, window, cx),
+            .on_action(cx.listener(|this, _: &FindEnter, window, cx| {
+                match this.find.as_ref().is_some_and(|find| find.with.focus_handle(cx).is_focused(window)) {
+                    true => this.replace_one(cx),
+                    false => this.find_step(true, window, cx),
+                }
             }))
             .on_action(cx.listener(|this, _: &FindCase, _, cx| this.find_flip(logic::search::FindOption::Case, cx)))
             .on_action(cx.listener(|this, _: &FindWord, _, cx| this.find_flip(logic::search::FindOption::Word, cx)))

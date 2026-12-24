@@ -1,9 +1,9 @@
 //! The settings page: opened with Ctrl+, as a tab, walked section by section with the keys, a value
 //! changed and found in the `settings` file, a search across sections, and the tab kept across a restart.
 
-use platform::config;
 use super::*;
 use crate::shell::settings_page::{self as page, Row, Section};
+use platform::config;
 
 fn sel(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> (Section, Option<Row>) {
     shell.read_with(cx, |s, _| (s.settings.section, s.settings.sel))
@@ -50,7 +50,11 @@ fn the_settings_are_a_tab_walked_by_keyboard(cx: &mut TestAppContext) {
     for section in Section::ALL.iter().skip(1).chain(Section::ALL.iter().take(1)) {
         settle(cx);
         let first = Row::ALL.into_iter().find(|r| r.section() == *section).unwrap();
-        assert_eq!(shell.read_with(cx, |s, cx| s.settings_rows(cx).first().copied()), Some(first), "{section:?} shows its rows");
+        assert_eq!(
+            shell.read_with(cx, |s, cx| s.settings_rows(cx).first().copied()),
+            Some(first),
+            "{section:?} shows its rows"
+        );
         cx.simulate_keystrokes("tab");
     }
     settle(cx);
@@ -176,11 +180,15 @@ fn narrow_and_large_nothing_is_cut(cx: &mut TestAppContext) {
             settle(cx);
             for row in Row::ALL.into_iter().filter(|r| r.section() == section) {
                 let Some(at) = cx.debug_bounds(leak(format!("settings-row-{}", row.key()))) else { continue };
-                assert!(at.left() >= page.left() && at.right() <= page.right() + px(0.5), "{width} px, {size} px: {row:?} {at:?} out of {page:?}");
+                assert!(
+                    at.left() >= page.left() && at.right() <= page.right() + px(0.5),
+                    "{width} px, {size} px: {row:?} {at:?} out of {page:?}"
+                );
             }
         }
         // Narrow: the sections go above the rows instead of beside them.
-        let (nav, content) = (cx.debug_bounds("settings-sections").unwrap(), cx.debug_bounds("settings-content").unwrap());
+        let (nav, content) =
+            (cx.debug_bounds("settings-sections").unwrap(), cx.debug_bounds("settings-content").unwrap());
         assert_eq!(nav.bottom() <= content.top(), width < 500., "{width} px: sections above when narrow");
     }
 }
@@ -199,12 +207,20 @@ fn a_line_never_runs_under_its_control(cx: &mut TestAppContext) {
             settle(cx);
             for row in Row::ALL.into_iter().filter(|r| r.section() == section) {
                 let key = row.key();
-                let (Some(line), Some(control)) = (cx.debug_bounds(leak(format!("settings-line-{key}"))), cx.debug_bounds(leak(format!("settings-control-{key}")))) else { continue };
+                let (Some(line), Some(control)) = (
+                    cx.debug_bounds(leak(format!("settings-line-{key}"))),
+                    cx.debug_bounds(leak(format!("settings-control-{key}"))),
+                ) else {
+                    continue;
+                };
                 let row_box = cx.debug_bounds(leak(format!("settings-row-{key}"))).unwrap();
                 let beside = line.right() <= control.left() + px(0.5);
                 let under = line.bottom() <= control.top() + px(0.5);
                 assert!(beside || under, "{width} px: {row:?} line {line:?} runs under its control {control:?}");
-                assert!(line.right() <= row_box.right() + px(0.5), "{width} px: {row:?} line {line:?} leaves its row {row_box:?}");
+                assert!(
+                    line.right() <= row_box.right() + px(0.5),
+                    "{width} px: {row:?} line {line:?} leaves its row {row_box:?}"
+                );
             }
         }
     }

@@ -11,7 +11,12 @@ fn what_a_frame_surrounds_stays_reachable(cx: &mut TestAppContext) {
     let mut diagram = Diagram::blank();
     let inner = diagram.add_shape(diagram::Form::Rect, 200., 200., 200., 100.);
     diagram.shape_mut(inner).unwrap().text = "Inner".into();
-    let link = diagram.add_link(diagram::End::Point(50., 500.), diagram::End::Point(750., 500.), diagram::Head::Arrow, diagram::Route::Straight);
+    let link = diagram.add_link(
+        diagram::End::Point(50., 500.),
+        diagram::End::Point(750., 500.),
+        diagram::Head::Arrow,
+        diagram::Route::Straight,
+    );
     fs::write(&file, diagram.to_svg(diagram::COLORS[0])).unwrap();
     shell.update(cx, |s, cx| s.rescan(&root, cx));
     let canvas = shell.update_in(cx, |s, window, cx| {
@@ -67,8 +72,19 @@ fn what_a_frame_surrounds_stays_reachable(cx: &mut TestAppContext) {
     // A double click writes in the shape inside, not in the frame.
     let at = spot(cx, (300., 250.));
     cx.simulate_click(at, Modifiers::none());
-    cx.simulate_event(gpui::MouseDownEvent { position: at, modifiers: Modifiers::none(), button: MouseButton::Left, click_count: 2, first_mouse: false });
-    cx.simulate_event(gpui::MouseUpEvent { position: at, modifiers: Modifiers::none(), button: MouseButton::Left, click_count: 2 });
+    cx.simulate_event(gpui::MouseDownEvent {
+        position: at,
+        modifiers: Modifiers::none(),
+        button: MouseButton::Left,
+        click_count: 2,
+        first_mouse: false,
+    });
+    cx.simulate_event(gpui::MouseUpEvent {
+        position: at,
+        modifiers: Modifiers::none(),
+        button: MouseButton::Left,
+        click_count: 2,
+    });
     assert_eq!(canvas.read_with(cx, |c, _| c.writing()), Some(inner));
     cx.simulate_keystrokes("escape");
 
@@ -90,6 +106,9 @@ fn what_a_frame_surrounds_stays_reachable(cx: &mut TestAppContext) {
     click(cx, (0., 300.), Modifiers::none());
     drag(cx, (0., 300.), (100., 300.));
     let drawn = saved();
-    assert_eq!((drawn.shape(frame).unwrap().x, drawn.shape(inner).unwrap().x, drawn.shape(inner).unwrap().parent), (100., 300., Some(frame)));
+    assert_eq!(
+        (drawn.shape(frame).unwrap().x, drawn.shape(inner).unwrap().x, drawn.shape(inner).unwrap().parent),
+        (100., 300., Some(frame))
+    );
     assert_eq!(drawn.hit(400., 250., 7.), Some(inner));
 }

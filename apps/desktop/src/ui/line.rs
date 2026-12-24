@@ -6,19 +6,37 @@
 use std::ops::Range;
 
 use gpui::{
-    Action, App, Bounds, ClipboardItem, Context, HighlightStyle, InteractiveElement, StyledText, TextLayout, UTF16Selection,
-    actions, canvas, div, fill, prelude::*, size,
+    Action, App, Bounds, ClipboardItem, Context, HighlightStyle, InteractiveElement, StyledText, TextLayout,
+    UTF16Selection, actions, canvas, div, fill, prelude::*, size,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::ui::theme::Theme;
 use crate::ui::keys::{Bind, bind};
+use crate::ui::theme::Theme;
 
 actions!(
     line,
     [
-        Left, Right, WordLeft, WordRight, Start, End, SelectLeft, SelectRight, SelectWordLeft, SelectWordRight, SelectStart,
-        SelectEnd, SelectAll, Backspace, Delete, DeleteWordLeft, DeleteWordRight, Copy, Cut, Paste
+        Left,
+        Right,
+        WordLeft,
+        WordRight,
+        Start,
+        End,
+        SelectLeft,
+        SelectRight,
+        SelectWordLeft,
+        SelectWordRight,
+        SelectStart,
+        SelectEnd,
+        SelectAll,
+        Backspace,
+        Delete,
+        DeleteWordLeft,
+        DeleteWordRight,
+        Copy,
+        Cut,
+        Paste
     ]
 );
 
@@ -109,7 +127,9 @@ impl Line {
         // `selected` counts UTF-16 units inside `text`: the byte where that many are passed.
         let inside = |units: usize| {
             let mut passed = 0;
-            text.char_indices().find(|(_, c)| (passed >= units, passed += c.len_utf16()).0).map_or(text.len(), |(i, _)| i)
+            text.char_indices()
+                .find(|(_, c)| (passed >= units, passed += c.len_utf16()).0)
+                .map_or(text.len(), |(i, _)| i)
         };
         self.at = aimed.start + selected.map_or(text.len(), |r| inside(r.end));
         self.anchor = self.at;
@@ -135,8 +155,15 @@ impl Line {
         match to {
             To::Left => self.text[..at].grapheme_indices(true).next_back().map_or(0, |(i, _)| i),
             To::Right => self.text[at..].graphemes(true).next().map_or(at, |g| at + g.len()),
-            To::WordLeft => self.text[..at].split_word_bound_indices().rev().find(|(_, w)| !w.trim().is_empty()).map_or(0, |(i, _)| i),
-            To::WordRight => self.text[at..].split_word_bound_indices().find(|(_, w)| !w.trim().is_empty()).map_or(self.text.len(), |(i, w)| at + i + w.len()),
+            To::WordLeft => self.text[..at]
+                .split_word_bound_indices()
+                .rev()
+                .find(|(_, w)| !w.trim().is_empty())
+                .map_or(0, |(i, _)| i),
+            To::WordRight => self.text[at..]
+                .split_word_bound_indices()
+                .find(|(_, w)| !w.trim().is_empty())
+                .map_or(self.text.len(), |(i, w)| at + i + w.len()),
             // The ends of the cursor's line: of the whole text, in a one-line field.
             To::Start => self.text[..at].rfind('\n').map_or(0, |i| i + 1),
             To::End => self.text[at..].find('\n').map_or(self.text.len(), |i| at + i),
@@ -173,7 +200,8 @@ impl Line {
     /// Selects the word at this byte (a double click), or the blank or sign there.
     pub fn select_word(&mut self, at: usize) {
         let at = at.min(self.text.len());
-        let (start, word) = self.text.split_word_bound_indices().find(|(i, w)| at < i + w.len()).unwrap_or((self.text.len(), ""));
+        let (start, word) =
+            self.text.split_word_bound_indices().find(|(i, w)| at < i + w.len()).unwrap_or((self.text.len(), ""));
         (self.anchor, self.at) = (start, start + word.len());
     }
 
@@ -183,7 +211,11 @@ impl Line {
 
     /// Writes in place of the selection; a one-line field has no newline.
     pub fn insert(&mut self, text: &str) {
-        let text = if self.multiline { text.replace("\r\n", "\n").replace('\r', "\n") } else { text.replace("\r\n", " ").replace(['\n', '\r'], " ") };
+        let text = if self.multiline {
+            text.replace("\r\n", "\n").replace('\r', "\n")
+        } else {
+            text.replace("\r\n", " ").replace(['\n', '\r'], " ")
+        };
         self.marked = None;
         let chosen = self.selection();
         self.text.replace_range(chosen.clone(), &text);
@@ -216,8 +248,18 @@ impl Line {
         let text = if self.text.is_empty() { " ".to_string() } else { self.text.clone() };
         let chosen = Some(self.selection()).filter(|chosen| !chosen.is_empty());
         // What is being composed is underlined; the selection, if any, beside it.
-        let composing = self.marked.clone().map(|r| (r, HighlightStyle { underline: Some(gpui::UnderlineStyle { thickness: t.px(1.), color: Some(t.text), wavy: false }), ..Default::default() }));
-        let picked = chosen.filter(|c| self.marked.as_ref().is_none_or(|m| c.end <= m.start || c.start >= m.end)).map(|c| (c, HighlightStyle { background_color: Some(t.selection), ..Default::default() }));
+        let composing = self.marked.clone().map(|r| {
+            (
+                r,
+                HighlightStyle {
+                    underline: Some(gpui::UnderlineStyle { thickness: t.px(1.), color: Some(t.text), wavy: false }),
+                    ..Default::default()
+                },
+            )
+        });
+        let picked = chosen
+            .filter(|c| self.marked.as_ref().is_none_or(|m| c.end <= m.start || c.start >= m.end))
+            .map(|c| (c, HighlightStyle { background_color: Some(t.selection), ..Default::default() }));
         let mut highlights: Vec<_> = composing.into_iter().chain(picked).collect();
         highlights.sort_by_key(|(r, _)| r.start);
         let styled = StyledText::new(text).with_highlights(highlights);
@@ -264,10 +306,21 @@ pub fn bindings(word: &str) -> Vec<Bind> {
 
 /// Wires the gestures of an input line onto a view's element `el`: `line` gives the current
 /// line (none: the gesture does nothing), `changed` is called when its text has changed.
-pub fn keys<E: InteractiveElement, V: 'static>(el: E, cx: &Context<V>, line: fn(&mut V) -> Option<&mut Line>, changed: fn(&mut V, &mut Context<V>)) -> E {
+pub fn keys<E: InteractiveElement, V: 'static>(
+    el: E,
+    cx: &Context<V>,
+    line: fn(&mut V) -> Option<&mut Line>,
+    changed: fn(&mut V, &mut Context<V>),
+) -> E {
     /// A gesture: what it does to the line; true if it changes its text.
     type Act = fn(&mut Line, &mut App) -> bool;
-    fn on<A: Action, E: InteractiveElement, V: 'static>(el: E, cx: &Context<V>, line: fn(&mut V) -> Option<&mut Line>, changed: fn(&mut V, &mut Context<V>), act: Act) -> E {
+    fn on<A: Action, E: InteractiveElement, V: 'static>(
+        el: E,
+        cx: &Context<V>,
+        line: fn(&mut V) -> Option<&mut Line>,
+        changed: fn(&mut V, &mut Context<V>),
+        act: Act,
+    ) -> E {
         el.on_action(cx.listener(move |this, _: &A, _, cx| {
             let Some(line) = line(this) else {
                 return;
@@ -298,9 +351,15 @@ pub fn keys<E: InteractiveElement, V: 'static>(el: E, cx: &Context<V>, line: fn(
         (on::<Delete, E, V>, |l, _| (l.delete(To::Right), true).1),
         (on::<DeleteWordLeft, E, V>, |l, _| (l.delete(To::WordLeft), true).1),
         (on::<DeleteWordRight, E, V>, |l, _| (l.delete(To::WordRight), true).1),
-        (on::<Copy, E, V>, |l, cx| (cx.write_to_clipboard(ClipboardItem::new_string(l.selected().to_string())), false).1),
-        (on::<Cut, E, V>, |l, cx| (cx.write_to_clipboard(ClipboardItem::new_string(l.selected().to_string())), l.insert(""), true).2),
-        (on::<Paste, E, V>, |l, cx| cx.read_from_clipboard().and_then(|item| item.text()).map(|text| l.insert(&text)).is_some()),
+        (on::<Copy, E, V>, |l, cx| {
+            (cx.write_to_clipboard(ClipboardItem::new_string(l.selected().to_string())), false).1
+        }),
+        (on::<Cut, E, V>, |l, cx| {
+            (cx.write_to_clipboard(ClipboardItem::new_string(l.selected().to_string())), l.insert(""), true).2
+        }),
+        (on::<Paste, E, V>, |l, cx| {
+            cx.read_from_clipboard().and_then(|item| item.text()).map(|text| l.insert(&text)).is_some()
+        }),
     ];
     moves.into_iter().fold(el, |el, (on, act)| on(el, cx, line, changed, act))
 }
@@ -325,15 +384,33 @@ pub trait LineInput: Sized + 'static {
 macro_rules! line_input {
     ($view:ty) => {
         impl gpui::EntityInputHandler for $view {
-            fn text_for_range(&mut self, range: std::ops::Range<usize>, _: &mut Option<std::ops::Range<usize>>, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> Option<String> {
+            fn text_for_range(
+                &mut self,
+                range: std::ops::Range<usize>,
+                _: &mut Option<std::ops::Range<usize>>,
+                _: &mut gpui::Window,
+                _: &mut gpui::Context<Self>,
+            ) -> Option<String> {
                 Some($crate::ui::line::LineInput::line(self)?.text_utf16(range))
             }
 
-            fn selected_text_range(&mut self, _: bool, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> Option<gpui::UTF16Selection> {
-                Some($crate::ui::line::LineInput::line(self).map_or(gpui::UTF16Selection { range: 0..0, reversed: false }, |line| line.utf16()))
+            fn selected_text_range(
+                &mut self,
+                _: bool,
+                _: &mut gpui::Window,
+                _: &mut gpui::Context<Self>,
+            ) -> Option<gpui::UTF16Selection> {
+                Some(
+                    $crate::ui::line::LineInput::line(self)
+                        .map_or(gpui::UTF16Selection { range: 0..0, reversed: false }, |line| line.utf16()),
+                )
             }
 
-            fn marked_text_range(&self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> Option<std::ops::Range<usize>> {
+            fn marked_text_range(
+                &self,
+                _: &mut gpui::Window,
+                _: &mut gpui::Context<Self>,
+            ) -> Option<std::ops::Range<usize>> {
                 $crate::ui::line::LineInput::line(self)?.marked_utf16()
             }
 
@@ -343,8 +420,16 @@ macro_rules! line_input {
                 }
             }
 
-            fn replace_text_in_range(&mut self, range: Option<std::ops::Range<usize>>, text: &str, _: &mut gpui::Window, cx: &mut gpui::Context<Self>) {
-                if $crate::ui::line::LineInput::line(self).is_none() && !$crate::ui::line::LineInput::start(self, text, cx) {
+            fn replace_text_in_range(
+                &mut self,
+                range: Option<std::ops::Range<usize>>,
+                text: &str,
+                _: &mut gpui::Window,
+                cx: &mut gpui::Context<Self>,
+            ) {
+                if $crate::ui::line::LineInput::line(self).is_none()
+                    && !$crate::ui::line::LineInput::start(self, text, cx)
+                {
                     return;
                 }
                 if let Some(line) = $crate::ui::line::LineInput::line_mut(self) {
@@ -353,8 +438,17 @@ macro_rules! line_input {
                 }
             }
 
-            fn replace_and_mark_text_in_range(&mut self, range: Option<std::ops::Range<usize>>, text: &str, selected: Option<std::ops::Range<usize>>, _: &mut gpui::Window, cx: &mut gpui::Context<Self>) {
-                if $crate::ui::line::LineInput::line(self).is_none() && !$crate::ui::line::LineInput::start(self, text, cx) {
+            fn replace_and_mark_text_in_range(
+                &mut self,
+                range: Option<std::ops::Range<usize>>,
+                text: &str,
+                selected: Option<std::ops::Range<usize>>,
+                _: &mut gpui::Window,
+                cx: &mut gpui::Context<Self>,
+            ) {
+                if $crate::ui::line::LineInput::line(self).is_none()
+                    && !$crate::ui::line::LineInput::start(self, text, cx)
+                {
                     return;
                 }
                 if let Some(line) = $crate::ui::line::LineInput::line_mut(self) {
@@ -363,11 +457,22 @@ macro_rules! line_input {
                 }
             }
 
-            fn bounds_for_range(&mut self, _: std::ops::Range<usize>, _: gpui::Bounds<gpui::Pixels>, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> Option<gpui::Bounds<gpui::Pixels>> {
+            fn bounds_for_range(
+                &mut self,
+                _: std::ops::Range<usize>,
+                _: gpui::Bounds<gpui::Pixels>,
+                _: &mut gpui::Window,
+                _: &mut gpui::Context<Self>,
+            ) -> Option<gpui::Bounds<gpui::Pixels>> {
                 None
             }
 
-            fn character_index_for_point(&mut self, _: gpui::Point<gpui::Pixels>, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> Option<usize> {
+            fn character_index_for_point(
+                &mut self,
+                _: gpui::Point<gpui::Pixels>,
+                _: &mut gpui::Window,
+                _: &mut gpui::Context<Self>,
+            ) -> Option<usize> {
                 None
             }
         }

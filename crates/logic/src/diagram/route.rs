@@ -24,7 +24,6 @@ const WINDOW: f32 = 160.;
 /// Right-angled stroke from `a` to `b`, leaving in direction `da` and
 /// arriving by `db` (the sides by which it leaves what it links).
 pub fn elbow(a: (f32, f32), da: (f32, f32), b: (f32, f32), db: (f32, f32)) -> Vec<(f32, f32)> {
-
     let flat = |d: (f32, f32)| d.0 != 0.;
     let (a1, b1) = ((a.0 + da.0 * STUB, a.1 + da.1 * STUB), (b.0 + db.0 * STUB, b.1 + db.1 * STUB));
     let facing = da == (-db.0, -db.1) && (b.0 - a.0) * da.0 + (b.1 - a.1) * da.1 > 2. * STUB;
@@ -67,7 +66,9 @@ pub fn elbow(a: (f32, f32), da: (f32, f32), b: (f32, f32), db: (f32, f32)) -> Ve
 /// Whether the open segment `p`–`q` (horizontal or vertical) goes through the inside of a box.
 fn crosses(p: Point, q: Point, boxes: &[Rect]) -> bool {
     let (x0, x1, y0, y1) = (p.0.min(q.0), p.0.max(q.0), p.1.min(q.1), p.1.max(q.1));
-    boxes.iter().any(|&(l, t, r, b)| x0 < r && x1 > l && y0 < b && y1 > t && (x1 > x0 || (l < x0 && x0 < r)) && (y1 > y0 || (t < y0 && y0 < b)))
+    boxes.iter().any(|&(l, t, r, b)| {
+        x0 < r && x1 > l && y0 < b && y1 > t && (x1 > x0 || (l < x0 && x0 < r)) && (y1 > y0 || (t < y0 && y0 < b))
+    })
 }
 
 /// Whether a path crosses none of the boxes.
@@ -92,7 +93,8 @@ pub fn route(a: Point, da: Point, b: Point, db: Point, boxes: &[Rect], own: &[Re
     // boxes within reach of the ends count: a shape moved elsewhere leaves the memory as it is.
     let (a1, b1) = ((a.0 + da.0 * STUB, a.1 + da.1 * STUB), (b.0 + db.0 * STUB, b.1 + db.1 * STUB));
     let reach = WINDOW + MARGIN + 4.;
-    let (x0, x1, y0, y1) = (a1.0.min(b1.0) - reach, a1.0.max(b1.0) + reach, a1.1.min(b1.1) - reach, a1.1.max(b1.1) + reach);
+    let (x0, x1, y0, y1) =
+        (a1.0.min(b1.0) - reach, a1.0.max(b1.0) + reach, a1.1.min(b1.1) - reach, a1.1.max(b1.1) + reach);
     let hashed = |all: &mut dyn Iterator<Item = &Rect>| {
         let mut hasher = DefaultHasher::new();
         for v in [a.0, a.1, da.0, da.1, b.0, b.1, db.0, db.1] {
@@ -139,7 +141,12 @@ fn work_out(a: Point, da: Point, b: Point, db: Point, boxes: &[Rect], own: &[Rec
         all.iter().copied().filter(|r| r.0 < x1 && r.2 > x0 && r.1 < y1 && r.3 > y0).collect()
     };
     // The stubs' ends are free; a shape that holds one is not in the way (a frame, an overlap).
-    let all: Vec<Rect> = boxes.iter().chain(own).copied().filter(|r| !inside(a1, grow(*r, MARGIN)) && !inside(b1, grow(*r, MARGIN))).collect();
+    let all: Vec<Rect> = boxes
+        .iter()
+        .chain(own)
+        .copied()
+        .filter(|r| !inside(a1, grow(*r, MARGIN)) && !inside(b1, grow(*r, MARGIN)))
+        .collect();
     for window in [WINDOW, f32::MAX / 4.] {
         let blocks: Vec<Rect> = near(&all, window).into_iter().map(|r| grow(r, MARGIN)).collect();
         if let Some(mut path) = search(a1, da, b1, db, &blocks) {
@@ -305,7 +312,12 @@ mod tests {
         // A gap of 6: nothing passes, it goes around the two.
         let narrow = [(40., -100., 60., -3.), (40., 3., 60., 100.)];
         let path = route((0., 0.), R, (100., 0.), (-1., 0.), &narrow, &[]);
-        assert!(clear(&path, &narrow) && path.len() > 2 && path.iter().all(|p| p.1.abs() > 100. || p.0 <= 30. || p.0 >= 70.), "{path:?}");
+        assert!(
+            clear(&path, &narrow)
+                && path.len() > 2
+                && path.iter().all(|p| p.1.abs() > 100. || p.0 <= 30. || p.0 >= 70.),
+            "{path:?}"
+        );
         // The ends themselves are not in a box that holds none of them: a frame holding both is crossed.
         assert_eq!(route((0., 0.), R, (100., 0.), (-1., 0.), &[], &[]), [(0., 0.), (100., 0.)]);
     }
@@ -313,7 +325,8 @@ mod tests {
     #[test]
     fn leaves_an_enclosed_end_by_the_stub_and_never_loops() {
         // Both ends are inside one shape's margin or boxed in: no panic, a path or the plain one, always finite.
-        let boxed: Vec<Rect> = vec![(-30., -30., 130., -20.), (-30., 20., 130., 30.), (-30., -30., -20., 30.), (120., -30., 130., 30.)];
+        let boxed: Vec<Rect> =
+            vec![(-30., -30., 130., -20.), (-30., 20., 130., 30.), (-30., -30., -20., 30.), (120., -30., 130., 30.)];
         let path = route((0., 0.), R, (100., 0.), (-1., 0.), &boxed, &[]);
         assert!(path.len() >= 2 && path.iter().all(|p| p.0.is_finite() && p.1.is_finite()));
         // The two ends on top of each other, in the same place, pointing every way.
@@ -376,7 +389,13 @@ mod tests {
                     if link.from.shape() == Some(shape.id) || link.to.shape() == Some(shape.id) {
                         continue;
                     }
-                    assert!(!goes_through(&path, shape), "seed {seed}: arrow {} -> {:?} crosses shape {}: {path:?}", link.id, link.to, shape.id);
+                    assert!(
+                        !goes_through(&path, shape),
+                        "seed {seed}: arrow {} -> {:?} crosses shape {}: {path:?}",
+                        link.id,
+                        link.to,
+                        shape.id
+                    );
                 }
             }
         }
@@ -397,8 +416,10 @@ mod tests {
                 continue;
             }
             // An arrow that had the shape within reach of its way may find a shorter one now it is gone.
-            let (x0, x1) = (was.iter().map(|p| p.0).fold(f32::MAX, f32::min), was.iter().map(|p| p.0).fold(f32::MIN, f32::max));
-            let (y0, y1) = (was.iter().map(|p| p.1).fold(f32::MAX, f32::min), was.iter().map(|p| p.1).fold(f32::MIN, f32::max));
+            let (x0, x1) =
+                (was.iter().map(|p| p.0).fold(f32::MAX, f32::min), was.iter().map(|p| p.0).fold(f32::MIN, f32::max));
+            let (y0, y1) =
+                (was.iter().map(|p| p.1).fold(f32::MAX, f32::min), was.iter().map(|p| p.1).fold(f32::MIN, f32::max));
             if x0 < old_box.2 && x1 > old_box.0 && y0 < old_box.3 && y1 > old_box.1 {
                 continue;
             }
@@ -439,7 +460,15 @@ mod tests {
         let b = d.add_shape(Form::Rect, 300., 0., 100., 100.);
         for route in [Route::Straight, Route::Elbow] {
             let mut d = d.clone();
-            let ids: Vec<u32> = (0..3).map(|i| if i == 1 { d.add_link(End::Shape(b), End::Shape(a), Head::Arrow, route) } else { d.add_link(End::Shape(a), End::Shape(b), Head::Arrow, route) }).collect();
+            let ids: Vec<u32> = (0..3)
+                .map(|i| {
+                    if i == 1 {
+                        d.add_link(End::Shape(b), End::Shape(a), Head::Arrow, route)
+                    } else {
+                        d.add_link(End::Shape(a), End::Shape(b), Head::Arrow, route)
+                    }
+                })
+                .collect();
             let paths: Vec<Vec<Point>> = ids.iter().map(|id| d.trace(d.link(*id).unwrap()).unwrap().points).collect();
             // Three strokes at three heights, 18 apart, whichever way each goes: none on top of another.
             let heights: Vec<f32> = paths.iter().map(|p| p[0].1.min(p[p.len() - 1].1)).collect();
@@ -448,7 +477,8 @@ mod tests {
             assert_eq!(sorted, [32., 50., 68.], "{route:?}: {paths:?}");
             // A single arrow stays in the middle, as before.
             let mut alone = Diagram::default();
-            let (x, y) = (alone.add_shape(Form::Rect, 0., 0., 100., 100.), alone.add_shape(Form::Rect, 300., 0., 100., 100.));
+            let (x, y) =
+                (alone.add_shape(Form::Rect, 0., 0., 100., 100.), alone.add_shape(Form::Rect, 300., 0., 100., 100.));
             let id = alone.add_link(End::Shape(x), End::Shape(y), Head::Arrow, route);
             assert_eq!(alone.trace(alone.link(id).unwrap()).unwrap().points[0].1, 50.);
         }

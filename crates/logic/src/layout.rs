@@ -142,7 +142,9 @@ impl Node {
             let mut flat = Vec::with_capacity(children.len());
             for (share, child) in children.drain(..) {
                 match child {
-                    Node::Split(inner, grand) if inner == axis => flat.extend(grand.into_iter().map(|(s, g)| (s * share, g))),
+                    Node::Split(inner, grand) if inner == axis => {
+                        flat.extend(grand.into_iter().map(|(s, g)| (s * share, g)))
+                    }
                     child => flat.push((share, child)),
                 }
             }
@@ -214,7 +216,8 @@ impl Node {
             Axis::Row => (r.y..r.bottom()).contains(&(me.y + me.h / 2. - EPS)),
             Axis::Column => (r.x..r.right()).contains(&(me.x + me.w / 2. - EPS)),
         };
-        let near: Vec<&(usize, Rect)> = rects.iter().filter(|(p, r)| *p != pane && touches(r) && facing(r) > EPS).collect();
+        let near: Vec<&(usize, Rect)> =
+            rects.iter().filter(|(p, r)| *p != pane && touches(r) && facing(r) > EPS).collect();
         near.iter()
             .find(|(_, r)| middle(r))
             .or_else(|| near.iter().max_by(|a, b| facing(&a.1).total_cmp(&facing(&b.1))))
@@ -272,7 +275,8 @@ impl Node {
             Node::Pane(pane) => pane.to_string(),
             Node::Split(axis, children) => {
                 let name = if *axis == Axis::Row { "row" } else { "col" };
-                let inner: Vec<String> = children.iter().map(|(share, child)| format!("{share} {}", child.write())).collect();
+                let inner: Vec<String> =
+                    children.iter().map(|(share, child)| format!("{share} {}", child.write())).collect();
                 format!("{name}({})", inner.join(", "))
             }
         }
@@ -380,7 +384,8 @@ pub fn read_panes(text: &str) -> (Option<Node>, Vec<(Vec<PathBuf>, usize)>) {
         (None, None) => {
             // Older: the first pane is left to the recent notes, the second is the line after.
             let aside = lines.next().map(str::trim).filter(|line| !line.is_empty());
-            let groups: Vec<_> = aside.map(|path| vec![(Vec::new(), 0), (vec![PathBuf::from(path)], 0)]).unwrap_or_default();
+            let groups: Vec<_> =
+                aside.map(|path| vec![(Vec::new(), 0), (vec![PathBuf::from(path)], 0)]).unwrap_or_default();
             return (Some(Node::row(groups.len(), ratio(first))), groups);
         }
     };
@@ -512,7 +517,17 @@ mod tests {
     fn reading_refuses_what_does_not_fit() {
         assert_eq!(Node::read("0", 1), Some(pane(0)));
         assert_eq!(Node::read("row(0.4 0, 0.6 1)", 2).unwrap().write(), "row(0.4 0, 0.6 1)");
-        for bad in ["", "row(", "row(0.5 0)", "row(0.5 0, 0.5 0)", "row(0.5 0, 0.5 2)", "col(0.5 0; 0.5 1)", "row(a 0, 0.5 1)", "row(0.5 0, 0.5 1) x", "1"] {
+        for bad in [
+            "",
+            "row(",
+            "row(0.5 0)",
+            "row(0.5 0, 0.5 0)",
+            "row(0.5 0, 0.5 2)",
+            "col(0.5 0; 0.5 1)",
+            "row(a 0, 0.5 1)",
+            "row(0.5 0, 0.5 1) x",
+            "1",
+        ] {
             assert_eq!(Node::read(bad, 2), None, "{bad}");
         }
         // Shares out of range or not summing to 1 are brought back.

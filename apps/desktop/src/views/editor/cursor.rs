@@ -135,9 +135,7 @@ impl Editor {
     }
 
     pub(super) fn row_at(&self, i: usize) -> Option<usize> {
-        self.rows
-            .partition_point(|r| r.start <= i)
-            .checked_sub(1)
+        self.rows.partition_point(|r| r.start <= i).checked_sub(1)
     }
 
     /// Neighbouring visible line: a table's dash line is skipped.
@@ -200,12 +198,12 @@ impl Editor {
             return;
         }
         let c = self.cursor();
-        let gx = self
-            .goal_x
-            .unwrap_or_else(|| self.row_at(c).map_or(px(0.), |r| {
+        let gx = self.goal_x.unwrap_or_else(|| {
+            self.row_at(c).map_or(px(0.), |r| {
                 let row = &self.rows[r];
                 row.pos(c.saturating_sub(row.start)).x
-            }));
+            })
+        });
         let to = match m {
             Motion::Left if !select && !self.sel.is_empty() => self.sel.start,
             Motion::Right if !select && !self.sel.is_empty() => self.sel.end,

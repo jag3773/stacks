@@ -13,7 +13,12 @@ impl Diagram {
         let (x0, y0, w, h) = (x0 - 16., y0 - 16., x1 - x0 + 32., y1 - y0 + 32.);
         let mut out = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"{} {} {} {}\" fill=\"none\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" font-family=\"sans-serif\" font-size=\"{FONT}\">\n",
-            num(w), num(h), num(x0), num(y0), num(w), num(h),
+            num(w),
+            num(h),
+            num(x0),
+            num(y0),
+            num(w),
+            num(h),
         );
         for item in &scene.items {
             match item {
@@ -45,17 +50,52 @@ impl Diagram {
             End::Life(id) => format!("l{id}"),
         };
         let text = |text: &str| text.replace('\\', "\\\\").replace('\n', "\\n");
-        let mut out = format!("version {}\n{}{}", self.needed(), if self.rich { "rich 1\n" } else { "" }, if self.numbered { "numbered 1\n" } else { "" });
+        let mut out = format!(
+            "version {}\n{}{}",
+            self.needed(),
+            if self.rich { "rich 1\n" } else { "" },
+            if self.numbered { "numbered 1\n" } else { "" }
+        );
         for s in &self.shapes {
-            let _ = writeln!(out, "shape {} {} {} {} {} {} {} {} {} {}", s.id, s.form.name(), num(s.x), num(s.y), num(s.w), num(s.h), s.color, s.fill as u8, s.dashed as u8, text(&s.text));
+            let _ = writeln!(
+                out,
+                "shape {} {} {} {} {} {} {} {} {} {}",
+                s.id,
+                s.form.name(),
+                num(s.x),
+                num(s.y),
+                num(s.w),
+                num(s.h),
+                s.color,
+                s.fill as u8,
+                s.dashed as u8,
+                text(&s.text)
+            );
         }
         for l in &self.links {
             let route = Route::ALL.iter().find(|(r, _)| *r == l.route).map_or("straight", |(_, n)| n);
-            let _ = writeln!(out, "link {} {} {} {} {} {route} {} {} {}", l.id, end(l.from), end(l.to), tip(l.start), tip(l.end), l.color, l.dashed as u8, text(&l.text));
+            let _ = writeln!(
+                out,
+                "link {} {} {} {} {} {route} {} {} {}",
+                l.id,
+                end(l.from),
+                end(l.to),
+                tip(l.start),
+                tip(l.end),
+                l.color,
+                l.dashed as u8,
+                text(&l.text)
+            );
         }
         // What holds what: a line of its own for each held shape.
         for s in self.shapes.iter().filter(|s| s.parent.is_some()) {
-            let _ = writeln!(out, "in {} {}{}", s.id, s.parent.unwrap_or(0), if s.operand != 0 { format!(" {}", s.operand) } else { String::new() });
+            let _ = writeln!(
+                out,
+                "in {} {}{}",
+                s.id,
+                s.parent.unwrap_or(0),
+                if s.operand != 0 { format!(" {}", s.operand) } else { String::new() }
+            );
         }
         // The messages in a combined fragment, and the operand of each.
         for l in self.links.iter().filter(|l| l.holder.is_some()) {
@@ -65,7 +105,15 @@ impl Diagram {
         // them leaves the arrow as it is. Fields are told apart by tabs.
         let field = |t: &str| t.replace('\\', "\\\\").replace('\n', "\\n").replace('\t', "\\t");
         for l in self.links.iter().filter(|l| l.has_end_texts()) {
-            let _ = writeln!(out, "ends {} {}\t{}\t{}\t{}", l.id, field(&l.start_text), field(&l.end_text), num(l.start_along), num(l.end_along));
+            let _ = writeln!(
+                out,
+                "ends {} {}\t{}\t{}\t{}",
+                l.id,
+                field(&l.start_text),
+                field(&l.end_text),
+                num(l.start_along),
+                num(l.end_along)
+            );
         }
         for line in &self.kept {
             let _ = writeln!(out, "{line}");
@@ -113,7 +161,9 @@ impl Diagram {
         };
         let end = |raw: &str| match raw.split_at_checked(1)? {
             ("s", id) => match id.split_once('@') {
-                Some((id, at)) => at.split_once(',').and_then(|(fx, fy)| Some(End::Pin(id.parse().ok()?, fx.parse().ok()?, fy.parse().ok()?))),
+                Some((id, at)) => at
+                    .split_once(',')
+                    .and_then(|(fx, fy)| Some(End::Pin(id.parse().ok()?, fx.parse().ok()?, fy.parse().ok()?))),
                 None => Some(End::Shape(id.parse().ok()?)),
             },
             ("p", at) => at.split_once(',').and_then(|(x, y)| Some(End::Point(x.parse().ok()?, y.parse().ok()?))),
@@ -174,7 +224,8 @@ impl Diagram {
                     Some(())
                 } else if let Some(rest) = line.strip_prefix("link ") {
                     let f: Vec<&str> = rest.splitn(9, ' ').collect();
-                    let tip = |i: usize| Head::ALL.iter().find(|(_, name)| Some(name) == f.get(i)).map(|(head, _)| *head);
+                    let tip =
+                        |i: usize| Head::ALL.iter().find(|(_, name)| Some(name) == f.get(i)).map(|(head, _)| *head);
                     diagram.links.push(Link {
                         id: f.first()?.parse().ok()?,
                         from: end(f.get(1)?)?,
@@ -216,7 +267,8 @@ impl Diagram {
         for (line, rest) in in_fragments {
             let mut read = || -> Option<()> {
                 let f: Vec<&str> = rest.split(' ').collect();
-                let (id, fragment, operand): (u32, u32, u32) = (f.first()?.parse().ok()?, f.get(1)?.parse().ok()?, f.get(2)?.parse().ok()?);
+                let (id, fragment, operand): (u32, u32, u32) =
+                    (f.first()?.parse().ok()?, f.get(1)?.parse().ok()?, f.get(2)?.parse().ok()?);
                 (f.len() == 3).then_some(())?;
                 diagram.shape(fragment).filter(|s| s.form == Form::Fragment)?;
                 let link = diagram.links.iter_mut().find(|l| l.id == id)?;
@@ -264,9 +316,17 @@ fn text(out: &mut String, label: &Label, ink: &str) {
     let uniform = spans.windows(2).all(|w| w[0].style == w[1].style);
     let (attrs, body) = match uniform {
         true => (style_attrs(spans[0].style), xml::escape(&spans.iter().map(|s| s.text.as_str()).collect::<String>())),
-        false => (String::new(), spans.iter().map(|s| format!("<tspan{}>{}</tspan>", style_attrs(s.style), xml::escape(&s.text))).collect()),
+        false => (
+            String::new(),
+            spans.iter().map(|s| format!("<tspan{}>{}</tspan>", style_attrs(s.style), xml::escape(&s.text))).collect(),
+        ),
     };
-    let _ = writeln!(out, "<text x=\"{}\" y=\"{}\"{anchor}{attrs} fill=\"{ink}\" stroke=\"none\">{body}</text>", num(label.x), num(label.y + FONT));
+    let _ = writeln!(
+        out,
+        "<text x=\"{}\" y=\"{}\"{anchor}{attrs} fill=\"{ink}\" stroke=\"none\">{body}</text>",
+        num(label.x),
+        num(label.y + FONT)
+    );
 }
 
 /// SVG attributes of a text style, with a leading space each.
@@ -306,7 +366,9 @@ fn path_d(path: &[Cmd]) -> String {
         let _ = match *cmd {
             Cmd::Move(x, y) => write!(d, "M{} {}", num(x), num(y)),
             Cmd::Line(x, y) => write!(d, "L{} {}", num(x), num(y)),
-            Cmd::Curve(a, b, c, e, x, y) => write!(d, "C{} {} {} {} {} {}", num(a), num(b), num(c), num(e), num(x), num(y)),
+            Cmd::Curve(a, b, c, e, x, y) => {
+                write!(d, "C{} {} {} {} {} {}", num(a), num(b), num(c), num(e), num(x), num(y))
+            }
             Cmd::Close => write!(d, "Z"),
         };
     }
@@ -337,13 +399,20 @@ mod tests {
         let b = d.add_shape(Form::Ellipse, 400., 800., 120., 80.);
         let l = d.add_link(End::Shape(a), End::Shape(b), Head::Triangle, Route::Elbow);
         let link = d.link_mut(l).unwrap();
-        (link.text, link.start_text, link.end_text, link.color, link.dashed) = ("*calls*\nsecond".into(), "1..*".into(), "role\n+x".into(), 2, true);
+        (link.text, link.start_text, link.end_text, link.color, link.dashed) =
+            ("*calls*\nsecond".into(), "1..*".into(), "role\n+x".into(), 2, true);
         link.start = Head::Diamond;
-        let lives: Vec<u32> = (0..3).map(|i| d.add_shape(Form::Lifeline, 100. + 180. * i as f32, 1000., 100., 200.)).collect();
+        let lives: Vec<u32> =
+            (0..3).map(|i| d.add_shape(Form::Lifeline, 100. + 180. * i as f32, 1000., 100., 200.)).collect();
         let frag = d.add_shape(Form::Fragment, 60., 1060., 500., 100.);
         d.shape_mut(frag).unwrap().text = "alt\n[ok]\n[else]".into();
         let mut say = Vec::new();
-        for (from, to, end, dashed, text) in [(0, 1, Head::TriangleFull, false, "call"), (1, 2, Head::Arrow, true, "«create»"), (2, 1, Head::Arrow, true, "back"), (1, 2, Head::TriangleFull, false, "«destroy»")] {
+        for (from, to, end, dashed, text) in [
+            (0, 1, Head::TriangleFull, false, "call"),
+            (1, 2, Head::Arrow, true, "«create»"),
+            (2, 1, Head::Arrow, true, "back"),
+            (1, 2, Head::TriangleFull, false, "«destroy»"),
+        ] {
             let id = d.add_link(End::Life(lives[from]), End::Life(lives[to]), Head::None, Route::Straight);
             let link = d.link_mut(id).unwrap();
             (link.end, link.dashed, link.text) = (end, dashed, text.into());
@@ -377,7 +446,11 @@ mod tests {
             "version 1",
             &format!("shape 7 oval {}", "x".repeat(10_000)),
         ];
-        let source = format!("version 1\n{shape}\n{}\nlink 2 s1 s9 none arrow straight 0 0 x\n\n   \n{}\n", kept[0], kept[1..].join("\n"));
+        let source = format!(
+            "version 1\n{shape}\n{}\nlink 2 s1 s9 none arrow straight 0 0 x\n\n   \n{}\n",
+            kept[0],
+            kept[1..].join("\n")
+        );
         let mut d = Diagram::from_svg(&file(&source)).unwrap();
         assert_eq!((d.shapes.len(), d.links.len()), (1, 1));
         assert_eq!(d.kept, kept);
@@ -408,7 +481,10 @@ mod tests {
         // Version 0, 1, none, or an empty source: opens. Not a Stacks file: not "newer", just foreign.
         for source in ["version 0\n", "version 1\n", "", "\n"] {
             let svg = file(&format!("{source}{shape}"));
-            assert!(Diagram::from_svg(&svg).is_some_and(|d| d.shapes.len() == 1) && !Diagram::newer(&svg), "{source:?}");
+            assert!(
+                Diagram::from_svg(&svg).is_some_and(|d| d.shapes.len() == 1) && !Diagram::newer(&svg),
+                "{source:?}"
+            );
         }
         assert_eq!(Diagram::from_svg(&file("")), Some(Diagram::default()));
         assert!(!Diagram::newer("<svg></svg>") && !Diagram::newer(""));
@@ -437,13 +513,24 @@ mod tests {
         d.link_mut(link).unwrap().text = "*calls*".into();
         let svg = d.to_svg(COLORS[0]);
         // A line with several styles has a run for each; a line with one has it on the text itself.
-        assert!(svg.contains("<tspan font-style=\"italic\">Shape</tspan>") || svg.contains("font-style=\"italic\" fill"), "{svg}");
-        assert!(svg.contains("<tspan text-decoration=\"underline\">count</tspan>") && svg.contains("<tspan font-weight=\"bold\">area</tspan>"));
-        assert!(svg.contains("text-decoration=\"line-through\"") && svg.contains("font-family=\"monospace\">List&lt;T&gt;"));
+        assert!(
+            svg.contains("<tspan font-style=\"italic\">Shape</tspan>") || svg.contains("font-style=\"italic\" fill"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("<tspan text-decoration=\"underline\">count</tspan>")
+                && svg.contains("<tspan font-weight=\"bold\">area</tspan>")
+        );
+        assert!(
+            svg.contains("text-decoration=\"line-through\"") && svg.contains("font-family=\"monospace\">List&lt;T&gt;")
+        );
         assert!(svg.contains("font-style=\"italic\" fill=\"#7d8590\" stroke=\"none\">whole line</text>"));
         // The marks are not drawn, but they are in the source.
         assert!(!svg.contains(">*Shape*<") && Diagram::source_of(&svg).unwrap().contains("*Shape*"));
-        assert_eq!(Diagram::source_of(&svg).unwrap().trim_start().lines().take(2).collect::<Vec<_>>(), ["version 2", "rich 1"]);
+        assert_eq!(
+            Diagram::source_of(&svg).unwrap().trim_start().lines().take(2).collect::<Vec<_>>(),
+            ["version 2", "rich 1"]
+        );
         let back = Diagram::from_svg(&svg).unwrap();
         assert!(back.rich && back == d && back.to_svg(COLORS[0]) == svg);
     }
@@ -454,7 +541,11 @@ mod tests {
         let a = d.add_shape(Form::Rect, 0., 0., 100., 40.);
         d.shape_mut(a).unwrap().text = "a * b * c *d* <u>e</u>".into();
         let svg = d.to_svg(COLORS[0]);
-        assert!(svg.contains(">a * b * c *d* &lt;u&gt;e&lt;/u&gt;</text>") && !svg.contains("italic") && !svg.contains("tspan"));
+        assert!(
+            svg.contains(">a * b * c *d* &lt;u&gt;e&lt;/u&gt;</text>")
+                && !svg.contains("italic")
+                && !svg.contains("tspan")
+        );
         // Plain, it still opens in the builds that know only version 1.
         assert_eq!(Diagram::source_of(&svg).unwrap().trim_start().lines().next(), Some("version 1"));
         assert!(!Diagram::from_svg(&svg).unwrap().rich);
@@ -467,14 +558,22 @@ mod tests {
         let b = d.add_shape(Form::Rect, 300., 0., 100., 60.);
         let link = d.add_link(End::Shape(a), End::Shape(b), Head::DiamondFull, Route::Straight);
         let l = d.link_mut(link).unwrap();
-        (l.text, l.start_text, l.end_text, l.start_along, l.end_along) = ("owns".into(), "1".into(), "0..*\n+items\t| \\ é 日本 😀 <&>".into(), 12.5, 0.);
+        (l.text, l.start_text, l.end_text, l.start_along, l.end_along) =
+            ("owns".into(), "1".into(), "0..*\n+items\t| \\ é 日本 😀 <&>".into(), 12.5, 0.);
         let svg = d.to_svg(COLORS[0]);
         let source = Diagram::source_of(&svg).unwrap();
         assert_eq!(source.trim_start().lines().take(2).collect::<Vec<_>>(), ["version 3", "rich 1"]);
         // The shape and link lines are the ones of the builds before: only a line is added.
-        assert!(source.contains("\nlink 3 s1 s2 none fulldiamond straight 0 0 owns\n") && source.contains("\nends 3 1\t0..*\\n+items\\t| \\\\ é 日本 😀 <&>\t12.5\t0\n"));
+        assert!(
+            source.contains("\nlink 3 s1 s2 none fulldiamond straight 0 0 owns\n")
+                && source.contains("\nends 3 1\t0..*\\n+items\\t| \\\\ é 日本 😀 <&>\t12.5\t0\n")
+        );
         // Drawn: the start text before the diamond's head, the end text after the other end.
-        assert!(svg.contains(">1</text>") && svg.contains("text-anchor=\"end\" fill=\"#7d8590\" stroke=\"none\">0..*</text>"), "{svg}");
+        assert!(
+            svg.contains(">1</text>")
+                && svg.contains("text-anchor=\"end\" fill=\"#7d8590\" stroke=\"none\">0..*</text>"),
+            "{svg}"
+        );
         let back = Diagram::from_svg(&svg).unwrap();
         assert!(back == d && back.to_svg(COLORS[0]) == svg);
         // No text at the ends, no line, and the file stays readable by the builds before.
@@ -485,7 +584,9 @@ mod tests {
         let source = Diagram::source_of(&plain.to_svg(COLORS[0])).unwrap();
         assert!(!source.contains("ends ") && source.contains("version 2\n"));
         // A line about an arrow that is not there, or that is cut short, is kept, not applied.
-        let svg = file("version 3\nshape 1 rect 0 0 10 10 0 0 0 \nshape 2 rect 50 0 10 10 0 0 0 \nlink 3 s1 s2 none arrow straight 0 0 \nends 9 a\tb\t0\t0\nends 3 only\nends x\n");
+        let svg = file(
+            "version 3\nshape 1 rect 0 0 10 10 0 0 0 \nshape 2 rect 50 0 10 10 0 0 0 \nlink 3 s1 s2 none arrow straight 0 0 \nends 9 a\tb\t0\t0\nends 3 only\nends x\n",
+        );
         let d = Diagram::from_svg(&svg).unwrap();
         assert_eq!(d.kept, ["ends 9 a\tb\t0\t0", "ends 3 only", "ends x"]);
         assert!(!d.links[0].has_end_texts());
@@ -499,18 +600,32 @@ mod tests {
         let svg = d.to_svg(COLORS[0]);
         // The stereotype is plain and centered; the name is bold and, the class being abstract, italic.
         assert!(svg.contains("text-anchor=\"middle\" fill=\"#7d8590\" stroke=\"none\">«abstract»</text>"), "{svg}");
-        assert!(svg.contains("font-weight=\"bold\" font-style=\"italic\" fill=\"#7d8590\" stroke=\"none\">Shape</text>"), "{svg}");
+        assert!(
+            svg.contains("font-weight=\"bold\" font-style=\"italic\" fill=\"#7d8590\" stroke=\"none\">Shape</text>"),
+            "{svg}"
+        );
         // A static member is underlined, an abstract one in italics, the keyword is not drawn.
-        assert!(svg.contains("font-style=\"italic\"") && svg.contains("text-decoration=\"underline\" fill=\"#7d8590\" stroke=\"none\">+ count: int</text>"), "{svg}");
+        assert!(
+            svg.contains("font-style=\"italic\"")
+                && svg.contains("text-decoration=\"underline\" fill=\"#7d8590\" stroke=\"none\">+ count: int</text>"),
+            "{svg}"
+        );
         let drawing = svg.split("<metadata").next().unwrap();
-        assert!(drawing.contains(">+ draw()</text>") && !drawing.contains("static ") && !drawing.contains("abstract draw"));
+        assert!(
+            drawing.contains(">+ draw()</text>") && !drawing.contains("static ") && !drawing.contains("abstract draw")
+        );
         // What is not a member is drawn as typed.
         assert!(svg.contains(">+ see | the \\ note</text>") && svg.contains(">- /area: f32 {readOnly}</text>"));
         // The source keeps what was typed, and a diagram of before the styles draws the same text as typed.
         assert!(Diagram::source_of(&svg).unwrap().contains("+ static count: int"));
         d.rich = false;
         let old = d.to_svg(COLORS[0]);
-        assert!(old.contains(">+ static count: int</text>") && old.contains(">«abstract»</text>") && !old.contains("italic"), "{old}");
+        assert!(
+            old.contains(">+ static count: int</text>")
+                && old.contains(">«abstract»</text>")
+                && !old.contains("italic"),
+            "{old}"
+        );
     }
 
     #[test]
@@ -519,7 +634,9 @@ mod tests {
         let a = d.add_shape(Form::Rect, 0., 0., 100., 60.);
         let b = d.add_shape(Form::Rect, 300., 0., 100., 60.);
         let link = d.add_link(End::Shape(a), End::Shape(b), Head::Arrow, Route::Straight);
-        let version = |d: &Diagram| Diagram::source_of(&d.to_svg(COLORS[0])).unwrap().trim_start().lines().next().unwrap().to_string();
+        let version = |d: &Diagram| {
+            Diagram::source_of(&d.to_svg(COLORS[0])).unwrap().trim_start().lines().next().unwrap().to_string()
+        };
         assert_eq!(version(&d), "version 1");
         // A new head, an arrow held by a middle, a new form: each asks for it, and reads back the same.
         for change in ["cross", "ball", "socket", "mid", "branch"] {
@@ -555,9 +672,19 @@ mod tests {
         let source = Diagram::source_of(&svg).unwrap();
         assert_eq!(source.trim_start().lines().take(2).collect::<Vec<_>>(), ["version 5", "rich 1"]);
         // The shape lines are those of the builds before; each held shape adds a line of its own.
-        assert!(source.contains(&format!("\nin {frame} {pack}\n")) && source.contains(&format!("\nin {a} {frame}\n")) && !source.contains(&format!("in {pack} ")));
+        assert!(
+            source.contains(&format!("\nin {frame} {pack}\n"))
+                && source.contains(&format!("\nin {a} {frame}\n"))
+                && !source.contains(&format!("in {pack} "))
+        );
         // The package's name is in its tab, the second line under it; the lane's in its header.
-        assert!(svg.contains(">billing</text>") && svg.contains(">pkg::billing</text>") && svg.contains("text-anchor=\"middle\"") && svg.contains(">Customer</text>"), "{svg}");
+        assert!(
+            svg.contains(">billing</text>")
+                && svg.contains(">pkg::billing</text>")
+                && svg.contains("text-anchor=\"middle\"")
+                && svg.contains(">Customer</text>"),
+            "{svg}"
+        );
         let back = Diagram::from_svg(&svg).unwrap();
         assert!(back == d && back.to_svg(COLORS[0]) == svg);
         // No holding, no line, and no version 5.
@@ -569,7 +696,9 @@ mod tests {
         assert!(Diagram::source_of(&plain.to_svg(COLORS[0])).unwrap().contains("version 2\n"));
         // A held shape before its holder is put after; a line about a shape that is not there, or that holds
         // itself, is kept and not applied.
-        let svg = file("version 5\nshape 1 rect 0 0 10 10 0 0 0 \nshape 2 package 0 0 100 100 0 0 0 P\nin 1 2\nin 1 9\nin 2 2\nin x\n");
+        let svg = file(
+            "version 5\nshape 1 rect 0 0 10 10 0 0 0 \nshape 2 package 0 0 100 100 0 0 0 P\nin 1 2\nin 1 9\nin 2 2\nin x\n",
+        );
         let d = Diagram::from_svg(&svg).unwrap();
         assert_eq!(d.shapes.iter().map(|s| s.id).collect::<Vec<_>>(), [2, 1]);
         assert_eq!(d.shape(1).unwrap().parent, Some(2));
@@ -592,9 +721,18 @@ mod tests {
         assert!(Diagram::source_of(&svg).unwrap().trim_start().starts_with("version 6\n"), "{svg}");
         // The dot and the bar are filled solid, the final state has its inner dot filled and not its ring.
         let paths: Vec<&str> = svg.lines().filter(|l| l.starts_with("<path")).collect();
-        assert_eq!(paths.iter().filter(|p| p.contains("fill=\"#7d8590\"") && !p.contains("fill-opacity")).count(), 3, "{svg}");
+        assert_eq!(
+            paths.iter().filter(|p| p.contains("fill=\"#7d8590\"") && !p.contains("fill-opacity")).count(),
+            3,
+            "{svg}"
+        );
         // The guard alone is in italics.
-        assert!(svg.contains("<tspan font-style=\"italic\">[clear]</tspan>") && svg.contains(">timer </tspan>") && svg.contains("> / go()</tspan>"), "{svg}");
+        assert!(
+            svg.contains("<tspan font-style=\"italic\">[clear]</tspan>")
+                && svg.contains(">timer </tspan>")
+                && svg.contains("> / go()</tspan>"),
+            "{svg}"
+        );
         // Read back and written again: the same.
         let back = Diagram::from_svg(&svg).unwrap();
         assert!(back == d && back.to_svg(COLORS[0]) == svg);
@@ -605,11 +743,19 @@ mod tests {
 
     #[test]
     fn a_sequence_diagram_is_written_with_its_bars_and_its_numbers() {
-        let template = crate::library::templates().into_iter().find(|t| t.name == crate::lang::tr("Sequence diagram", "Diagramme de séquence")).unwrap();
+        let template = crate::library::templates()
+            .into_iter()
+            .find(|t| t.name == crate::lang::tr("Sequence diagram", "Diagramme de séquence"))
+            .unwrap();
         let mut d = (template.make)();
         let svg = d.to_svg(COLORS[0]);
         let source = Diagram::source_of(&svg).unwrap();
-        assert!(source.trim_start().starts_with("version 7\nrich 1\n") && source.contains(" l1 l2 ") && source.contains("shape 1 lifeline "), "{source}");
+        assert!(
+            source.trim_start().starts_with("version 7\nrich 1\n")
+                && source.contains(" l1 l2 ")
+                && source.contains("shape 1 lifeline "),
+            "{source}"
+        );
         // The line of a lifeline is dashed, its head is not; a bar is drawn for each call that waits.
         let paths: Vec<&str> = svg.lines().filter(|l| l.starts_with("<path")).collect();
         assert_eq!(paths.iter().filter(|p| p.contains("stroke-dasharray") && p.contains("fill-opacity")).count(), 0);
@@ -618,7 +764,10 @@ mod tests {
         assert!(!svg.contains(">1: login") && !source.contains("numbered"));
         d.numbered = true;
         let numbered = d.to_svg(COLORS[0]);
-        assert!(numbered.contains(">1: login(user, password)</text>") && numbered.contains(">5: token</text>"), "{numbered}");
+        assert!(
+            numbered.contains(">1: login(user, password)</text>") && numbered.contains(">5: token</text>"),
+            "{numbered}"
+        );
         assert!(Diagram::source_of(&numbered).unwrap().trim_start().starts_with("version 7\nrich 1\nnumbered 1\n"));
         // What is typed is not changed: only what is shown.
         assert_eq!(d.links[0].text, "login(user, password)");
@@ -634,7 +783,10 @@ mod tests {
 
     #[test]
     fn combined_fragments_are_written_nested_and_a_damaged_file_loses_only_the_line() {
-        let template = crate::library::templates().into_iter().find(|t| t.name == crate::lang::tr("Sequence diagram", "Diagramme de séquence")).unwrap();
+        let template = crate::library::templates()
+            .into_iter()
+            .find(|t| t.name == crate::lang::tr("Sequence diagram", "Diagramme de séquence"))
+            .unwrap();
         let mut d = (template.make)();
         let m = d.messages();
         let outer = d.wrap(&[m[1], m[2], m[3]], "alt\n[ok]\n[else]").unwrap();
@@ -644,17 +796,32 @@ mod tests {
         let source = Diagram::source_of(&svg).unwrap();
         // A diagram of fragments needs version 8; the lines are keyed by id, never new columns.
         assert!(source.trim_start().starts_with("version 8\n"), "{source}");
-        assert!(source.contains(&format!("in {inner} {outer}\n")) && source.contains(&format!("held {} {inner} 0\n", m[1])) && source.contains(&format!("held {} {outer} 1\n", m[3])), "{source}");
+        assert!(
+            source.contains(&format!("in {inner} {outer}\n"))
+                && source.contains(&format!("held {} {inner} 0\n", m[1]))
+                && source.contains(&format!("held {} {outer} 1\n", m[3])),
+            "{source}"
+        );
         let back = Diagram::from_svg(&svg).unwrap();
         assert!(back == d && back.to_svg(COLORS[0]) == svg);
         // The dashed line between the operands is drawn, the operator is in bold in the tab.
-        assert!(svg.contains(">alt</text>") && svg.lines().any(|l| l.starts_with("<path d=\"M") && l.contains("stroke-dasharray")), "{svg}");
+        assert!(
+            svg.contains(">alt</text>")
+                && svg.lines().any(|l| l.starts_with("<path d=\"M") && l.contains("stroke-dasharray")),
+            "{svg}"
+        );
         // A file with no fragment is still version 7.
         let plain = (template.make)();
         assert!(Diagram::source_of(&plain.to_svg(COLORS[0])).unwrap().trim_start().starts_with("version 7\n"));
         // Damaged: a message held by a shape that is no fragment, by a missing one, with a fourth field, a word as operand:
         // each line is kept as it is, the arrow is not held, and nothing panics or is lost.
-        for bad in [format!("held {} {} 0", m[0], d.shapes.iter().find(|s| s.form == Form::Lifeline).unwrap().id), format!("held {} 999 0", m[0]), format!("held {} {outer} 0 7", m[0]), format!("held {} {outer} x", m[0]), format!("held 999 {outer} 0")] {
+        for bad in [
+            format!("held {} {} 0", m[0], d.shapes.iter().find(|s| s.form == Form::Lifeline).unwrap().id),
+            format!("held {} 999 0", m[0]),
+            format!("held {} {outer} 0 7", m[0]),
+            format!("held {} {outer} x", m[0]),
+            format!("held 999 {outer} 0"),
+        ] {
             let damaged = svg.replacen("held ", &format!("{bad}\nheld "), 1);
             let read = Diagram::from_svg(&damaged).unwrap_or_else(|| panic!("{bad}"));
             assert!(read.link(m[0]).unwrap().holder.is_none(), "{bad}");
@@ -668,11 +835,17 @@ mod tests {
 
     #[test]
     fn an_activity_diagram_asks_for_version_9_only_for_its_new_forms() {
-        let template = crate::library::templates().into_iter().find(|t| t.name == crate::lang::tr("Activity diagram", "Diagramme d'activité")).unwrap();
+        let template = crate::library::templates()
+            .into_iter()
+            .find(|t| t.name == crate::lang::tr("Activity diagram", "Diagramme d'activité"))
+            .unwrap();
         let activity = (template.make)();
         let svg = activity.to_svg(COLORS[0]);
         let source = Diagram::source_of(&svg).unwrap();
-        assert!(source.trim_start().starts_with("version 9\n") && source.contains(" pin ") && source.contains("\nin "), "{source}");
+        assert!(
+            source.trim_start().starts_with("version 9\n") && source.contains(" pin ") && source.contains("\nin "),
+            "{source}"
+        );
         let back = Diagram::from_svg(&svg).unwrap();
         assert!(back == activity && back.to_svg(COLORS[0]) == svg);
         // The pin is held by its action, and read back on the border.
@@ -687,14 +860,18 @@ mod tests {
         assert!(Diagram::source_of(&plain.to_svg(COLORS[0])).unwrap().trim_start().starts_with("version 6\n"));
         // A form held by a container keeps the version of its form (a dot in a lane is not a version 5).
         let mut held = Diagram::blank();
-        let (lane, dot) = (held.add_shape(Form::Lane, 0., 0., 100., 100.), held.add_shape(Form::Dot, 40., 40., 20., 20.));
+        let (lane, dot) =
+            (held.add_shape(Form::Lane, 0., 0., 100., 100.), held.add_shape(Form::Dot, 40., 40., 20., 20.));
         held.set_parent(dot, Some(lane));
         assert!(Diagram::source_of(&held.to_svg(COLORS[0])).unwrap().trim_start().starts_with("version 6\n"));
         // Each of the new forms asks for 9 on its own; a damaged `in` line (a pin held by a shape that is not there) is kept.
         for form in [Form::Behavior, Form::Pin, Form::Row] {
             let mut d = Diagram::blank();
             d.add_shape(form, 0., 0., 40., 40.);
-            assert!(Diagram::source_of(&d.to_svg(COLORS[0])).unwrap().trim_start().starts_with("version 9\n"), "{form:?}");
+            assert!(
+                Diagram::source_of(&d.to_svg(COLORS[0])).unwrap().trim_start().starts_with("version 9\n"),
+                "{form:?}"
+            );
         }
         let damaged = svg.replacen("\nin ", "\nin 77 99\nin ", 1);
         let read = Diagram::from_svg(&damaged).unwrap();
@@ -703,8 +880,11 @@ mod tests {
 
     #[test]
     fn components_and_deployment_ask_for_version_10() {
-        for name in [("Component diagram", "Diagramme de composants"), ("Deployment diagram", "Diagramme de déploiement")] {
-            let template = crate::library::templates().into_iter().find(|t| t.name == crate::lang::tr(name.0, name.1)).unwrap();
+        for name in
+            [("Component diagram", "Diagramme de composants"), ("Deployment diagram", "Diagramme de déploiement")]
+        {
+            let template =
+                crate::library::templates().into_iter().find(|t| t.name == crate::lang::tr(name.0, name.1)).unwrap();
             let d = (template.make)();
             let svg = d.to_svg(COLORS[0]);
             let source = Diagram::source_of(&svg).unwrap();
@@ -716,7 +896,10 @@ mod tests {
         for form in [Form::Component, Form::Node] {
             let mut d = Diagram::blank();
             d.add_shape(form, 0., 0., 40., 40.);
-            assert!(Diagram::source_of(&d.to_svg(COLORS[0])).unwrap().trim_start().starts_with("version 10\n"), "{form:?}");
+            assert!(
+                Diagram::source_of(&d.to_svg(COLORS[0])).unwrap().trim_start().starts_with("version 10\n"),
+                "{form:?}"
+            );
         }
     }
 }

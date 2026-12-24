@@ -18,7 +18,15 @@ fn the_table_head_stays_above_the_grid(cx: &mut TestAppContext) {
     let one = root.join("une.csv");
     fs::write(&one, "x\n").unwrap();
     let wide = root.join("large.csv");
-    fs::write(&wide, format!("{}\n{}\n", (0..300).map(|i| format!("c{i}")).collect::<Vec<_>>().join(","), (0..300).map(|i| i.to_string()).collect::<Vec<_>>().join(","))).unwrap();
+    fs::write(
+        &wide,
+        format!(
+            "{}\n{}\n",
+            (0..300).map(|i| format!("c{i}")).collect::<Vec<_>>().join(","),
+            (0..300).map(|i| i.to_string()).collect::<Vec<_>>().join(",")
+        ),
+    )
+    .unwrap();
     let (shell, cx) = cx.add_window_view(|window, cx| {
         let mut shell = Shell::new(Some(root.clone()), vec![note.clone()], window, cx);
         shell.client = true;
@@ -31,8 +39,18 @@ fn the_table_head_stays_above_the_grid(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
     };
-    let names = ["sheet-table-title", "sheet-table-summary", "sheet-delimiter", "sheet-encoding", "sheet-header", "sheet-copy", "sheet-export"];
-    for (keys, zoom) in [("secondary-- ".repeat(5), 11.), ("secondary-0 ".into(), 16.), ("secondary-= ".repeat(16), 32.)] {
+    let names = [
+        "sheet-table-title",
+        "sheet-table-summary",
+        "sheet-delimiter",
+        "sheet-encoding",
+        "sheet-header",
+        "sheet-copy",
+        "sheet-export",
+    ];
+    for (keys, zoom) in
+        [("secondary-- ".repeat(5), 11.), ("secondary-0 ".into(), 16.), ("secondary-= ".repeat(16), 32.)]
+    {
         cx.simulate_keystrokes(keys.trim_end());
         assert_eq!(shell.read_with(cx, |s, _| s.theme.size), zoom);
         for file in [&long, &empty, &one, &wide] {
@@ -41,15 +59,28 @@ fn the_table_head_stays_above_the_grid(cx: &mut TestAppContext) {
                 s.sync(notes, dirs, images, cx);
                 s.open_note(file, cx);
             });
-            assert!(shell.read_with(cx, |s, _| s.shown_sheet().is_some()), "{} is not shown as a table", file.display());
+            assert!(
+                shell.read_with(cx, |s, _| s.shown_sheet().is_some()),
+                "{} is not shown as a table",
+                file.display()
+            );
             for width in [420., 860., 1600.] {
                 cx.simulate_resize(size(px(width), px(700.)));
                 settle(cx);
-                let what = format!("{} at {width} px, zoom {zoom}", file.file_name().unwrap().to_string_lossy().chars().take(12).collect::<String>());
+                let what = format!(
+                    "{} at {width} px, zoom {zoom}",
+                    file.file_name().unwrap().to_string_lossy().chars().take(12).collect::<String>()
+                );
                 let sheet = cx.debug_bounds("pane-0").unwrap();
-                let found: Vec<_> = names.iter().map(|n| (*n, cx.debug_bounds(n).unwrap_or_else(|| panic!("{what}: no {n}")))).collect();
+                let found: Vec<_> = names
+                    .iter()
+                    .map(|n| (*n, cx.debug_bounds(n).unwrap_or_else(|| panic!("{what}: no {n}"))))
+                    .collect();
                 for (n, b) in &found {
-                    assert!(b.left() >= sheet.left() && b.right() <= sheet.right() + px(0.5), "{what}: {n} {b:?} leaves the sheet {sheet:?}");
+                    assert!(
+                        b.left() >= sheet.left() && b.right() <= sheet.right() + px(0.5),
+                        "{what}: {n} {b:?} leaves the sheet {sheet:?}"
+                    );
                 }
                 for (i, (a, ab)) in found.iter().enumerate() {
                     for (b, bb) in &found[i + 1..] {
@@ -58,7 +89,10 @@ fn the_table_head_stays_above_the_grid(cx: &mut TestAppContext) {
                 }
                 let head = cx.debug_bounds("sheet-table-header").unwrap();
                 let body = cx.debug_bounds("sheet-body").unwrap();
-                assert!(head.bottom() <= body.top() && body.bottom() <= sheet.bottom(), "{what}: head {head:?}, grid {body:?}, sheet {sheet:?}");
+                assert!(
+                    head.bottom() <= body.top() && body.bottom() <= sheet.bottom(),
+                    "{what}: head {head:?}, grid {body:?}, sheet {sheet:?}"
+                );
                 assert!(body.size.height > px(60.), "{what}: grid {body:?} squeezed");
             }
         }

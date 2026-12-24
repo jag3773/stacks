@@ -60,21 +60,116 @@ fn shapes() -> Vec<Preset> {
     let sequence = (tr("Sequence", "Séquence"), "sequence");
     let activity = (tr("Activity", "Activité"), "activity");
     let component = (tr("Component", "Composant"), "component");
-    let p = |(family, family_key): (&'static str, &'static str), name: &'static str, icon: &'static str, form: Form, (w, h): (f32, f32), text: &'static str| Preset { family, family_key, name, icon, form, w, h, text, fill: false, dashed: false };
+    let p = |(family, family_key): (&'static str, &'static str),
+             name: &'static str,
+             icon: &'static str,
+             form: Form,
+             (w, h): (f32, f32),
+             text: &'static str| Preset {
+        family,
+        family_key,
+        name,
+        icon,
+        form,
+        w,
+        h,
+        text,
+        fill: false,
+        dashed: false,
+    };
     vec![
-        p(class, tr("Class", "Classe"), "d-rect.svg", Form::Rect, (160., 120.), tr("ClassName\n---\n+ attribute: Type\n---\n+ operation()", "NomDeClasse\n---\n+ attribut: Type\n---\n+ operation()")),
-        p(class, tr("Abstract class", "Classe abstraite"), "d-rect.svg", Form::Rect, (160., 120.), tr("«abstract»\nClassName\n---\n+ attribute: Type\n---\n+ abstract operation()", "«abstract»\nNomDeClasse\n---\n+ attribut: Type\n---\n+ abstract operation()")),
-        p(class, tr("Interface", "Interface"), "d-rect.svg", Form::Rect, (160., 90.), tr("«interface»\nInterfaceName\n---\n+ operation()", "«interface»\nNomDInterface\n---\n+ operation()")),
-        p(class, tr("Enumeration", "Énumération"), "d-rect.svg", Form::Rect, (140., 110.), tr("«enumeration»\nName\n---\nFIRST\nSECOND", "«enumeration»\nNom\n---\nPREMIER\nSECOND")),
-        p(class, tr("Object (instance)", "Objet (instance)"), "d-rect.svg", Form::Rect, (160., 80.), tr("name : ClassName\n---\nslot = value", "nom : NomDeClasse\n---\nattribut = valeur")),
-        p(class, tr("Package", "Paquetage"), "d-package.svg", Form::Package, Form::Package.default_size(), tr("package", "paquetage")),
+        p(
+            class,
+            tr("Class", "Classe"),
+            "d-rect.svg",
+            Form::Rect,
+            (160., 120.),
+            tr(
+                "ClassName\n---\n+ attribute: Type\n---\n+ operation()",
+                "NomDeClasse\n---\n+ attribut: Type\n---\n+ operation()",
+            ),
+        ),
+        p(
+            class,
+            tr("Abstract class", "Classe abstraite"),
+            "d-rect.svg",
+            Form::Rect,
+            (160., 120.),
+            tr(
+                "«abstract»\nClassName\n---\n+ attribute: Type\n---\n+ abstract operation()",
+                "«abstract»\nNomDeClasse\n---\n+ attribut: Type\n---\n+ abstract operation()",
+            ),
+        ),
+        p(
+            class,
+            tr("Interface", "Interface"),
+            "d-rect.svg",
+            Form::Rect,
+            (160., 90.),
+            tr("«interface»\nInterfaceName\n---\n+ operation()", "«interface»\nNomDInterface\n---\n+ operation()"),
+        ),
+        p(
+            class,
+            tr("Enumeration", "Énumération"),
+            "d-rect.svg",
+            Form::Rect,
+            (140., 110.),
+            tr("«enumeration»\nName\n---\nFIRST\nSECOND", "«enumeration»\nNom\n---\nPREMIER\nSECOND"),
+        ),
+        p(
+            class,
+            tr("Object (instance)", "Objet (instance)"),
+            "d-rect.svg",
+            Form::Rect,
+            (160., 80.),
+            tr("name : ClassName\n---\nslot = value", "nom : NomDeClasse\n---\nattribut = valeur"),
+        ),
+        p(
+            class,
+            tr("Package", "Paquetage"),
+            "d-package.svg",
+            Form::Package,
+            Form::Package.default_size(),
+            tr("package", "paquetage"),
+        ),
         p(class, tr("Note", "Note"), "d-note.svg", Form::Note, (140., 60.), ""),
         p(class, tr("N-ary association", "Association n-aire"), "d-rel-nary.svg", Form::Branch, (40., 40.), ""),
-        p(usecase, tr("Use case", "Cas d'utilisation"), "d-ellipse.svg", Form::Ellipse, (160., 80.), tr("Use case", "Cas d'utilisation")),
+        p(
+            usecase,
+            tr("Use case", "Cas d'utilisation"),
+            "d-ellipse.svg",
+            Form::Ellipse,
+            (160., 80.),
+            tr("Use case", "Cas d'utilisation"),
+        ),
         p(usecase, tr("Actor", "Acteur"), "d-actor.svg", Form::Actor, (40., 80.), tr("Actor", "Acteur")),
-        p(usecase, tr("System boundary", "Frontière du système"), "d-frame.svg", Form::Frame, (320., 220.), tr("System", "Système")),
-        p(state, tr("State", "État"), "d-round.svg", Form::Round, (140., 90.), tr("State\n---\nentry / action\ndo / activity\nexit / action", "État\n---\nentry / action\ndo / activité\nexit / action")),
-        p(state, tr("Composite state", "État composite"), "d-st-composite.svg", Form::Composite, (300., 200.), tr("Composite state", "État composite")),
+        p(
+            usecase,
+            tr("System boundary", "Frontière du système"),
+            "d-frame.svg",
+            Form::Frame,
+            (320., 220.),
+            tr("System", "Système"),
+        ),
+        p(
+            state,
+            tr("State", "État"),
+            "d-round.svg",
+            Form::Round,
+            (140., 90.),
+            tr(
+                "State\n---\nentry / action\ndo / activity\nexit / action",
+                "État\n---\nentry / action\ndo / activité\nexit / action",
+            ),
+        ),
+        p(
+            state,
+            tr("Composite state", "État composite"),
+            "d-st-composite.svg",
+            Form::Composite,
+            (300., 200.),
+            tr("Composite state", "État composite"),
+        ),
         p(state, tr("Initial state", "État initial"), "d-st-dot.svg", Form::Dot, (20., 20.), ""),
         p(state, tr("Final state", "État final"), "d-st-final.svg", Form::Final, (26., 26.), ""),
         p(state, tr("Choice", "Choix"), "d-diamond.svg", Form::Branch, (30., 30.), ""),
@@ -85,36 +180,186 @@ fn shapes() -> Vec<Preset> {
         p(state, tr("Terminate", "Terminaison"), "d-st-terminate.svg", Form::Terminate, (24., 24.), ""),
         p(state, tr("Entry point", "Point d'entrée"), "d-ellipse.svg", Form::Ellipse, (16., 16.), ""),
         p(state, tr("Exit point", "Point de sortie"), "d-st-exit.svg", Form::Exit, (16., 16.), ""),
-        p(state, tr("Region divider (dashed)", "Séparateur de régions (pointillés)"), "d-dash.svg", Form::Divider, (300., 10.), ""),
+        p(
+            state,
+            tr("Region divider (dashed)", "Séparateur de régions (pointillés)"),
+            "d-dash.svg",
+            Form::Divider,
+            (300., 10.),
+            "",
+        ),
         p(activity, tr("Action", "Action"), "d-round.svg", Form::Round, (140., 50.), tr("Action", "Action")),
-        p(activity, tr("Call behaviour", "Appel de comportement"), "d-act-call.svg", Form::Behavior, (140., 50.), tr("Behaviour", "Comportement")),
+        p(
+            activity,
+            tr("Call behaviour", "Appel de comportement"),
+            "d-act-call.svg",
+            Form::Behavior,
+            (140., 50.),
+            tr("Behaviour", "Comportement"),
+        ),
         p(activity, tr("Object node", "Nœud d'objet"), "d-rect.svg", Form::Rect, (110., 50.), tr("Object", "Objet")),
-        p(activity, tr("Pin (on the border of an action)", "Broche (sur le bord d'une action)"), "d-act-pin.svg", Form::Pin, (14., 14.), ""),
+        p(
+            activity,
+            tr("Pin (on the border of an action)", "Broche (sur le bord d'une action)"),
+            "d-act-pin.svg",
+            Form::Pin,
+            (14., 14.),
+            "",
+        ),
         p(activity, tr("Initial node", "Nœud initial"), "d-st-dot.svg", Form::Dot, (20., 20.), ""),
         p(activity, tr("Activity final", "Fin d'activité"), "d-st-final.svg", Form::Final, (26., 26.), ""),
         p(activity, tr("Flow final", "Fin de flot"), "d-st-exit.svg", Form::Exit, (24., 24.), ""),
         p(activity, tr("Decision or merge", "Décision ou fusion"), "d-diamond.svg", Form::Branch, (30., 30.), ""),
         p(activity, tr("Fork or join (bar)", "Fourche ou jointure (barre)"), "d-st-bar.svg", Form::Bar, (90., 8.), ""),
-        p(activity, tr("Swimlane (column)", "Couloir (colonne)"), "d-lane.svg", Form::Lane, (200., 400.), tr("Lane", "Couloir")),
-        p(activity, tr("Swimlane (row)", "Couloir (ligne)"), "d-act-row.svg", Form::Row, (520., 130.), tr("Lane", "Couloir")),
-        Preset { dashed: true, ..p(activity, tr("Interruptible region", "Région interruptible"), "d-act-region.svg", Form::Frame, (260., 170.), "«interruptible»") },
-        p(activity, tr("Activity frame", "Cadre d'activité"), "d-frame.svg", Form::Frame, (400., 300.), tr("act Activity", "act Activité")),
-        p(component, tr("Component", "Composant"), "d-comp-component.svg", Form::Component, (170., 80.), tr("«component»\nName", "«component»\nNom")),
-        p(component, tr("Port (on the border of a component)", "Port (sur le bord d'un composant)"), "d-act-pin.svg", Form::Pin, (14., 14.), ""),
+        p(
+            activity,
+            tr("Swimlane (column)", "Couloir (colonne)"),
+            "d-lane.svg",
+            Form::Lane,
+            (200., 400.),
+            tr("Lane", "Couloir"),
+        ),
+        p(
+            activity,
+            tr("Swimlane (row)", "Couloir (ligne)"),
+            "d-act-row.svg",
+            Form::Row,
+            (520., 130.),
+            tr("Lane", "Couloir"),
+        ),
+        Preset {
+            dashed: true,
+            ..p(
+                activity,
+                tr("Interruptible region", "Région interruptible"),
+                "d-act-region.svg",
+                Form::Frame,
+                (260., 170.),
+                "«interruptible»",
+            )
+        },
+        p(
+            activity,
+            tr("Activity frame", "Cadre d'activité"),
+            "d-frame.svg",
+            Form::Frame,
+            (400., 300.),
+            tr("act Activity", "act Activité"),
+        ),
+        p(
+            component,
+            tr("Component", "Composant"),
+            "d-comp-component.svg",
+            Form::Component,
+            (170., 80.),
+            tr("«component»\nName", "«component»\nNom"),
+        ),
+        p(
+            component,
+            tr("Port (on the border of a component)", "Port (sur le bord d'un composant)"),
+            "d-act-pin.svg",
+            Form::Pin,
+            (14., 14.),
+            "",
+        ),
         p(component, tr("Node", "Nœud"), "d-comp-node.svg", Form::Node, (300., 200.), tr("Node", "Nœud")),
-        p(component, tr("Device", "Appareil"), "d-comp-node.svg", Form::Node, (300., 200.), tr("«device»\nDevice", "«device»\nAppareil")),
-        p(component, tr("Execution environment", "Environnement d'exécution"), "d-comp-node.svg", Form::Node, (260., 160.), tr("«executionEnvironment»\nEnvironment", "«executionEnvironment»\nEnvironnement")),
-        p(component, tr("Artifact", "Artefact"), "d-comp-artifact.svg", Form::Rect, (130., 60.), tr("«artifact»\nname.jar", "«artifact»\nnom.jar")),
-        p(sequence, tr("Lifeline", "Ligne de vie"), "d-seq-life.svg", Form::Lifeline, Form::Lifeline.default_size(), tr("name : Type", "nom : Type")),
+        p(
+            component,
+            tr("Device", "Appareil"),
+            "d-comp-node.svg",
+            Form::Node,
+            (300., 200.),
+            tr("«device»\nDevice", "«device»\nAppareil"),
+        ),
+        p(
+            component,
+            tr("Execution environment", "Environnement d'exécution"),
+            "d-comp-node.svg",
+            Form::Node,
+            (260., 160.),
+            tr("«executionEnvironment»\nEnvironment", "«executionEnvironment»\nEnvironnement"),
+        ),
+        p(
+            component,
+            tr("Artifact", "Artefact"),
+            "d-comp-artifact.svg",
+            Form::Rect,
+            (130., 60.),
+            tr("«artifact»\nname.jar", "«artifact»\nnom.jar"),
+        ),
+        p(
+            sequence,
+            tr("Lifeline", "Ligne de vie"),
+            "d-seq-life.svg",
+            Form::Lifeline,
+            Form::Lifeline.default_size(),
+            tr("name : Type", "nom : Type"),
+        ),
         p(sequence, tr("Actor", "Acteur"), "d-actor.svg", Form::Actor, (40., 80.), tr("Actor", "Acteur")),
-        p(sequence, tr("Fragment alt (choice)", "Fragment alt (choix)"), "d-seq-frag.svg", Form::Fragment, (300., 150.), tr("alt\n[condition]\n[else]", "alt\n[condition]\n[sinon]")),
-        p(sequence, tr("Fragment opt (optional)", "Fragment opt (facultatif)"), "d-seq-frag.svg", Form::Fragment, (300., 120.), tr("opt\n[condition]", "opt\n[condition]")),
-        p(sequence, tr("Fragment loop (repeat)", "Fragment loop (répétition)"), "d-seq-frag.svg", Form::Fragment, (300., 120.), tr("loop\n[while condition]", "loop\n[tant que condition]")),
-        p(sequence, tr("Fragment par (parallel)", "Fragment par (parallèle)"), "d-seq-frag.svg", Form::Fragment, (300., 150.), "par\n\n"),
-        p(sequence, tr("Fragment break (leave)", "Fragment break (sortie)"), "d-seq-frag.svg", Form::Fragment, (300., 120.), tr("break\n[condition]", "break\n[condition]")),
-        p(sequence, tr("Fragment critical (exclusive)", "Fragment critical (exclusif)"), "d-seq-frag.svg", Form::Fragment, (300., 120.), "critical\n"),
-        p(sequence, tr("Fragment neg (forbidden)", "Fragment neg (interdit)"), "d-seq-frag.svg", Form::Fragment, (300., 120.), "neg\n"),
-        p(sequence, tr("Fragment ref (reference)", "Fragment ref (référence)"), "d-seq-frag.svg", Form::Fragment, (240., 70.), tr("ref\nOther diagram", "ref\nUn autre diagramme")),
+        p(
+            sequence,
+            tr("Fragment alt (choice)", "Fragment alt (choix)"),
+            "d-seq-frag.svg",
+            Form::Fragment,
+            (300., 150.),
+            tr("alt\n[condition]\n[else]", "alt\n[condition]\n[sinon]"),
+        ),
+        p(
+            sequence,
+            tr("Fragment opt (optional)", "Fragment opt (facultatif)"),
+            "d-seq-frag.svg",
+            Form::Fragment,
+            (300., 120.),
+            tr("opt\n[condition]", "opt\n[condition]"),
+        ),
+        p(
+            sequence,
+            tr("Fragment loop (repeat)", "Fragment loop (répétition)"),
+            "d-seq-frag.svg",
+            Form::Fragment,
+            (300., 120.),
+            tr("loop\n[while condition]", "loop\n[tant que condition]"),
+        ),
+        p(
+            sequence,
+            tr("Fragment par (parallel)", "Fragment par (parallèle)"),
+            "d-seq-frag.svg",
+            Form::Fragment,
+            (300., 150.),
+            "par\n\n",
+        ),
+        p(
+            sequence,
+            tr("Fragment break (leave)", "Fragment break (sortie)"),
+            "d-seq-frag.svg",
+            Form::Fragment,
+            (300., 120.),
+            tr("break\n[condition]", "break\n[condition]"),
+        ),
+        p(
+            sequence,
+            tr("Fragment critical (exclusive)", "Fragment critical (exclusif)"),
+            "d-seq-frag.svg",
+            Form::Fragment,
+            (300., 120.),
+            "critical\n",
+        ),
+        p(
+            sequence,
+            tr("Fragment neg (forbidden)", "Fragment neg (interdit)"),
+            "d-seq-frag.svg",
+            Form::Fragment,
+            (300., 120.),
+            "neg\n",
+        ),
+        p(
+            sequence,
+            tr("Fragment ref (reference)", "Fragment ref (référence)"),
+            "d-seq-frag.svg",
+            Form::Fragment,
+            (240., 70.),
+            tr("ref\nOther diagram", "ref\nUn autre diagramme"),
+        ),
     ]
 }
 
@@ -129,13 +374,25 @@ pub struct Template {
 pub fn templates() -> Vec<Template> {
     vec![
         Template { key: "class", name: tr("Class diagram", "Diagramme de classes"), make: class_diagram },
-        Template { key: "use-case", name: tr("Use case diagram", "Diagramme de cas d'utilisation"), make: use_case_diagram },
+        Template {
+            key: "use-case",
+            name: tr("Use case diagram", "Diagramme de cas d'utilisation"),
+            make: use_case_diagram,
+        },
         Template { key: "package", name: tr("Package diagram", "Diagramme de paquetages"), make: package_diagram },
         Template { key: "state", name: tr("State machine diagram", "Diagramme d'états"), make: state_machine },
         Template { key: "sequence", name: tr("Sequence diagram", "Diagramme de séquence"), make: sequence_diagram },
         Template { key: "activity", name: tr("Activity diagram", "Diagramme d'activité"), make: activity_diagram },
-        Template { key: "component", name: tr("Component diagram", "Diagramme de composants"), make: component_diagram },
-        Template { key: "deployment", name: tr("Deployment diagram", "Diagramme de déploiement"), make: deployment_diagram },
+        Template {
+            key: "component",
+            name: tr("Component diagram", "Diagramme de composants"),
+            make: component_diagram,
+        },
+        Template {
+            key: "deployment",
+            name: tr("Deployment diagram", "Diagramme de déploiement"),
+            make: deployment_diagram,
+        },
     ]
 }
 
@@ -227,7 +484,11 @@ fn sequence_diagram() -> Diagram {
     let mut d = Diagram::blank();
     let family = tr("Sequence", "Séquence");
     let name = tr("Lifeline", "Ligne de vie");
-    let names = [tr("client : Client", "client : Client"), tr("server : Server", "serveur : Serveur"), tr("db : Database", "base : Base")];
+    let names = [
+        tr("client : Client", "client : Client"),
+        tr("server : Server", "serveur : Serveur"),
+        tr("db : Database", "base : Base"),
+    ];
     let lives: Vec<u32> = (0..3).map(|i| put(&mut d, family, name, (60. + 220. * i as f32, 30.))).collect();
     for (id, text) in lives.iter().zip(names) {
         say(&mut d, *id, text);
@@ -278,7 +539,8 @@ fn activity_diagram() -> Diagram {
     let end = held(&mut d, tr("Activity final", "Fin d'activité"), (367., 380.), "", shop);
     let tell = held(&mut d, action, (70., 290.), tr("Tell the customer", "Prévenir le client"), customer);
     let stop = held(&mut d, tr("Flow final", "Fin de flot"), (138., 380.), "", customer);
-    let pin = put(&mut d, family, tr("Pin (on the border of an action)", "Broche (sur le bord d'une action)"), (223., 138.));
+    let pin =
+        put(&mut d, family, tr("Pin (on the border of an action)", "Broche (sur le bord d'une action)"), (223., 138.));
     say(&mut d, pin, tr("order", "commande"));
     d.set_parent(pin, Some(place));
     d.seat(pin);
@@ -307,7 +569,12 @@ fn component_diagram() -> Diagram {
     let (shop, billing) = (put(&mut d, family, component, (40., 60.)), put(&mut d, family, component, (400., 60.)));
     say(&mut d, shop, tr("«component»\nWeb shop", "«component»\nBoutique"));
     say(&mut d, billing, tr("«component»\nBilling", "«component»\nFacturation"));
-    let port = put(&mut d, family, tr("Port (on the border of a component)", "Port (sur le bord d'un composant)"), (393., 93.));
+    let port = put(
+        &mut d,
+        family,
+        tr("Port (on the border of a component)", "Port (sur le bord d'un composant)"),
+        (393., 93.),
+    );
     say(&mut d, port, "pay");
     d.set_parent(port, Some(billing));
     d.seat(port);
@@ -331,15 +598,22 @@ fn component_diagram() -> Diagram {
 fn deployment_diagram() -> Diagram {
     let mut d = Diagram::blank();
     let family = tr("Component", "Composant");
-    let (client, server) = (put(&mut d, family, tr("Device", "Appareil"), (40., 40.)), put(&mut d, family, tr("Device", "Appareil"), (400., 40.)));
-    for (id, text, w, h) in [(client, tr("«device»\nLaptop", "«device»\nOrdinateur"), 260., 220.), (server, tr("«device»\nServer", "«device»\nServeur"), 300., 220.)] {
+    let (client, server) = (
+        put(&mut d, family, tr("Device", "Appareil"), (40., 40.)),
+        put(&mut d, family, tr("Device", "Appareil"), (400., 40.)),
+    );
+    for (id, text, w, h) in [
+        (client, tr("«device»\nLaptop", "«device»\nOrdinateur"), 260., 220.),
+        (server, tr("«device»\nServer", "«device»\nServeur"), 300., 220.),
+    ] {
         say(&mut d, id, text);
         if let Some(shape) = d.shape_mut(id) {
             (shape.w, shape.h) = (w, h);
         }
     }
     let environment = tr("Execution environment", "Environnement d'exécution");
-    let (browser, runtime) = (put(&mut d, family, environment, (70., 110.)), put(&mut d, family, environment, (430., 110.)));
+    let (browser, runtime) =
+        (put(&mut d, family, environment, (70., 110.)), put(&mut d, family, environment, (430., 110.)));
     say(&mut d, browser, tr("«executionEnvironment»\nBrowser", "«executionEnvironment»\nNavigateur"));
     say(&mut d, runtime, tr("«executionEnvironment»\nJVM", "«executionEnvironment»\nJVM"));
     for (shape, holder) in [(browser, client), (runtime, server)] {
@@ -411,14 +685,21 @@ mod tests {
         seen.sort();
         seen.dedup();
         assert_eq!(seen.len(), all.len());
-        assert!(all.iter().all(|p| p.w >= 8. && p.h >= 8. && !p.name.is_empty() && !p.family.is_empty() && p.icon.ends_with(".svg")));
+        assert!(all.iter().all(|p| p.w >= 8.
+            && p.h >= 8.
+            && !p.name.is_empty()
+            && !p.family.is_empty()
+            && p.icon.ends_with(".svg")));
         // A search is every word, in the name or the family, with accents and case ignored.
         let found = |q: &str| all.iter().filter(|p| p.matches(q)).map(|p| p.name).collect::<Vec<_>>();
         assert_eq!(found("").len(), all.len());
         assert_eq!(found(tr("interface", "interface")), [tr("Interface", "Interface")]);
         assert_eq!(found(tr("ENUM", "ÉNUM")), [tr("Enumeration", "Énumération")]);
         let use_case = tr("use case", "cas d'utilisation");
-        assert!(found(use_case).contains(&tr("Actor", "Acteur")) && found(use_case).contains(&tr("Use case", "Cas d'utilisation")));
+        assert!(
+            found(use_case).contains(&tr("Actor", "Acteur"))
+                && found(use_case).contains(&tr("Use case", "Cas d'utilisation"))
+        );
         assert_eq!(found(tr("class abstract", "abstraite classe")), [tr("Abstract class", "Classe abstraite")]);
         assert!(found("zzz").is_empty() && found("  ").len() == all.len());
         // A text of a diagram being typed: `|`, `\`, accents, very long words never match by accident, nor panic.
@@ -440,9 +721,17 @@ mod tests {
             assert_eq!(Diagram::from_svg(&svg).unwrap().to_svg(COLORS[0]), svg);
             assert!(d.bounds().is_some());
         }
-        let package = (templates().into_iter().find(|t| t.name == tr("Package diagram", "Diagramme de paquetages")).unwrap().make)();
+        let package = (templates()
+            .into_iter()
+            .find(|t| t.name == tr("Package diagram", "Diagramme de paquetages"))
+            .unwrap()
+            .make)();
         assert_eq!(Relation::of(&package.links[0]), Some(Relation::Import));
-        let use_case = (templates().into_iter().find(|t| t.name == tr("Use case diagram", "Diagramme de cas d'utilisation")).unwrap().make)();
+        let use_case = (templates()
+            .into_iter()
+            .find(|t| t.name == tr("Use case diagram", "Diagramme de cas d'utilisation"))
+            .unwrap()
+            .make)();
         let by = |form: Form| use_case.shapes.iter().find(|s| s.form == form).unwrap();
         assert_eq!((by(Form::Ellipse).parent, by(Form::Actor).parent), (Some(by(Form::Frame).id), None));
     }

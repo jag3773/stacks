@@ -9,7 +9,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // Shift+Enter cycle, Alt+C matches case, Alt+W whole words.
     j.load(cx, "Été, été.\n\n| a | étés |\n| - | ---- |\n| b | ÉTÉ  |\n", 0);
     let finding = |cx: &mut gpui::VisualTestContext| {
-        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).finding(cx).map(|(query, at, n)| (query.to_string(), at, n)))
+        shell.read_with(cx, |s, cx| {
+            s.pane().editor.read(cx).finding(cx).map(|(query, at, n)| (query.to_string(), at, n))
+        })
     };
     let span = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).span());
     cx.simulate_keystrokes("secondary-f");
@@ -35,7 +37,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(text(cx).starts_with("Été, hiver.\n"));
     assert_eq!(finding(cx), Some(("été".into(), 2, 3)));
     cx.simulate_keystrokes("secondary-enter");
-    assert!(text(cx).starts_with("hiver, hiver.\n") && text(cx).contains("hivers") && !text(cx).to_lowercase().contains("été"));
+    assert!(
+        text(cx).starts_with("hiver, hiver.\n")
+            && text(cx).contains("hivers")
+            && !text(cx).to_lowercase().contains("été")
+    );
     assert_eq!(finding(cx), Some(("été".into(), 0, 0)));
     cx.simulate_keystrokes("escape");
     assert_eq!(finding(cx), None);
@@ -88,7 +94,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     j.load(cx, boxed, boxed.len());
     let tick = |cx: &mut gpui::VisualTestContext, needle: &str| {
         let at = boxed.find(needle).unwrap() + 1;
-        let spot = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(at).unwrap()) + gpui::point(px(3.), px(0.));
+        let spot =
+            shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(at).unwrap()) + gpui::point(px(3.), px(0.));
         cx.simulate_click(spot, gpui::Modifiers::none());
     };
     tick(cx, "[ ] fait");
@@ -102,7 +109,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // The pointer becomes a hand over a checkbox, and over a link when Ctrl is held; elsewhere, the text cursor.
     let hand = |cx: &mut gpui::VisualTestContext, needle: &str, held: gpui::Modifiers| {
         let at = boxed.find(needle).unwrap() + 1;
-        let spot = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(at).unwrap()) + gpui::point(px(3.), px(0.));
+        let spot =
+            shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(at).unwrap()) + gpui::point(px(3.), px(0.));
         cx.simulate_mouse_move(spot, None, held);
         shell.read_with(cx, |s, cx| s.pane().editor.read(cx).hand())
     };
@@ -111,7 +119,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let linked = "voir [[Courses]] ici\n";
     j.load(cx, linked, 0);
     let over = |cx: &mut gpui::VisualTestContext, held: gpui::Modifiers| {
-        let spot = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(linked.find("Courses").unwrap()).unwrap()) + gpui::point(px(3.), px(0.));
+        let spot = shell
+            .read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(linked.find("Courses").unwrap()).unwrap())
+            + gpui::point(px(3.), px(0.));
         cx.simulate_mouse_move(spot, None, held);
         shell.read_with(cx, |s, cx| s.pane().editor.read(cx).hand())
     };
@@ -135,7 +145,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let spot = |cx: &mut gpui::VisualTestContext, i: usize| {
         shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(i).unwrap()) + gpui::point(px(3.), px(0.))
     };
-    let selected = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected().to_string());
+    let selected =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected().to_string());
     let (beta, gamma) = (spot(cx, 7), spot(cx, 13));
     let click = |count| gpui::MouseDownEvent {
         position: beta,
@@ -166,8 +177,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     fs::write(&outside, r#"{"elements":[{"id":"a","type":"ellipse","x":0,"y":0,"width":80,"height":60}]}"#).unwrap();
     shell.update_in(cx, |s, window, cx| s.import_file(&outside, window, cx));
     cx.run_until_parked();
-    let (file, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
-    assert_eq!((file.file_name().unwrap().to_str(), canvas.read_with(cx, |c, _| c.diagram().shapes.len())), (Some("croquis.svg"), 1));
+    let (file, canvas) =
+        shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
+    assert_eq!(
+        (file.file_name().unwrap().to_str(), canvas.read_with(cx, |c, _| c.diagram().shapes.len())),
+        (Some("croquis.svg"), 1)
+    );
     shell.update(cx, |s, cx| s.export_png(file.clone(), &canvas, cx));
     cx.run_until_parked();
     assert!(fs::read(file.with_extension("png")).unwrap().starts_with(b"\x89PNG"));

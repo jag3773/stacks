@@ -71,7 +71,8 @@ pub fn png(svg: &str, fonts: crate::fonts::Fonts, scale: f32, ground: u32) -> Op
     use resvg::tiny_skia;
     let tree = crate::svg::parse(svg, fonts)?;
     let size = tree.size();
-    let mut pixmap = tiny_skia::Pixmap::new((size.width() * scale).ceil() as u32, (size.height() * scale).ceil() as u32)?;
+    let mut pixmap =
+        tiny_skia::Pixmap::new((size.width() * scale).ceil() as u32, (size.height() * scale).ceil() as u32)?;
     let [_, r, g, b] = ground.to_be_bytes();
     pixmap.fill(tiny_skia::Color::from_rgba8(r, g, b, 255));
     resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());

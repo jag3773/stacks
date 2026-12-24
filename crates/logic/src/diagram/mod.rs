@@ -136,7 +136,10 @@ impl Form {
 
     /// Whether the text is written under the shape rather than in it.
     fn label_below(self) -> bool {
-        matches!(self, Form::Actor | Form::Branch | Form::Dot | Form::Final | Form::Terminate | Form::Bar | Form::Exit | Form::Pin)
+        matches!(
+            self,
+            Form::Actor | Form::Branch | Form::Dot | Form::Final | Form::Terminate | Form::Bar | Form::Exit | Form::Pin
+        )
     }
 
     /// Whether the outline has a corner radius to set (the inspector offers it).
@@ -315,7 +318,8 @@ pub enum Route {
 }
 
 impl Route {
-    pub const ALL: [(Route, &str); 3] = [(Route::Straight, "straight"), (Route::Elbow, "elbow"), (Route::Curve, "curve")];
+    pub const ALL: [(Route, &str); 3] =
+        [(Route::Straight, "straight"), (Route::Elbow, "elbow"), (Route::Curve, "curve")];
 
     pub fn next(self) -> Route {
         let at = Route::ALL.iter().position(|(r, _)| *r == self).unwrap_or(0);
@@ -582,13 +586,9 @@ impl Shape {
             Form::Rect => vec![rounded(x, y, w, h, 2.)],
             Form::Round => vec![rounded(x, y, w, h, 14.)],
             Form::Ellipse => vec![ellipse(cx, cy, w / 2., h / 2.)],
-            Form::Diamond | Form::Branch => vec![vec![
-                Cmd::Move(cx, y),
-                Cmd::Line(x + w, cy),
-                Cmd::Line(cx, y + h),
-                Cmd::Line(x, cy),
-                Cmd::Close,
-            ]],
+            Form::Diamond | Form::Branch => {
+                vec![vec![Cmd::Move(cx, y), Cmd::Line(x + w, cy), Cmd::Line(cx, y + h), Cmd::Line(x, cy), Cmd::Close]]
+            }
             Form::Cylinder => {
                 let (rx, ry) = (w / 2., (h * 0.12).min(12.));
                 let (kx, ky) = (rx * 0.5523, ry * 0.5523);
@@ -635,25 +635,64 @@ impl Shape {
             }
             Form::Frame => vec![rounded(x, y, w, h, 2.)],
             Form::Dot => vec![ellipse(cx, cy, w / 2., h / 2.)],
-            Form::Final => vec![ellipse(cx, cy, w / 2., h / 2.), ellipse(cx, cy, (w / 2. - 4.).max(1.), (h / 2. - 4.).max(1.))],
-            Form::Terminate => vec![vec![Cmd::Move(x, y), Cmd::Line(x + w, y + h), Cmd::Move(x + w, y), Cmd::Line(x, y + h)]],
-            Form::Bar => vec![vec![Cmd::Move(x, y), Cmd::Line(x + w, y), Cmd::Line(x + w, y + h), Cmd::Line(x, y + h), Cmd::Close]],
+            Form::Final => {
+                vec![ellipse(cx, cy, w / 2., h / 2.), ellipse(cx, cy, (w / 2. - 4.).max(1.), (h / 2. - 4.).max(1.))]
+            }
+            Form::Terminate => {
+                vec![vec![Cmd::Move(x, y), Cmd::Line(x + w, y + h), Cmd::Move(x + w, y), Cmd::Line(x, y + h)]]
+            }
+            Form::Bar => vec![vec![
+                Cmd::Move(x, y),
+                Cmd::Line(x + w, y),
+                Cmd::Line(x + w, y + h),
+                Cmd::Line(x, y + h),
+                Cmd::Close,
+            ]],
             Form::Exit => {
                 let (dx, dy) = (w * 0.3, h * 0.3);
-                vec![ellipse(cx, cy, w / 2., h / 2.), vec![Cmd::Move(x + dx, y + dy), Cmd::Line(x + w - dx, y + h - dy), Cmd::Move(x + w - dx, y + dy), Cmd::Line(x + dx, y + h - dy)]]
+                vec![
+                    ellipse(cx, cy, w / 2., h / 2.),
+                    vec![
+                        Cmd::Move(x + dx, y + dy),
+                        Cmd::Line(x + w - dx, y + h - dy),
+                        Cmd::Move(x + w - dx, y + dy),
+                        Cmd::Line(x + dx, y + h - dy),
+                    ],
+                ]
             }
             Form::Composite => vec![rounded(x, y, w, h, 14.), vec![Cmd::Move(x, y + LANE), Cmd::Line(x + w, y + LANE)]],
             Form::Divider => vec![vec![Cmd::Move(x, cy), Cmd::Line(x + w, cy)]],
             Form::Fragment => {
                 let tab = self.tab_width();
-                vec![rounded(x, y, w, h, 2.), vec![Cmd::Move(x, y), Cmd::Line(x + tab, y), Cmd::Line(x + tab, y + 11.), Cmd::Line(x + tab - 9., y + 20.), Cmd::Line(x, y + 20.), Cmd::Close]]
+                vec![
+                    rounded(x, y, w, h, 2.),
+                    vec![
+                        Cmd::Move(x, y),
+                        Cmd::Line(x + tab, y),
+                        Cmd::Line(x + tab, y + 11.),
+                        Cmd::Line(x + tab - 9., y + 20.),
+                        Cmd::Line(x, y + 20.),
+                        Cmd::Close,
+                    ],
+                ]
             }
             Form::Behavior => {
                 // The rake: a stem, a bar and three prongs, in the corner at the bottom right.
                 let (rx, ry) = ((x + w - 22.).max(x), (y + h - 18.).max(y));
                 vec![
                     rounded(x, y, w, h, 14.),
-                    vec![Cmd::Move(rx + 6., ry), Cmd::Line(rx + 6., ry + 8.), Cmd::Move(rx, ry + 8.), Cmd::Line(rx + 12., ry + 8.), Cmd::Move(rx, ry + 8.), Cmd::Line(rx, ry + 14.), Cmd::Move(rx + 6., ry + 8.), Cmd::Line(rx + 6., ry + 14.), Cmd::Move(rx + 12., ry + 8.), Cmd::Line(rx + 12., ry + 14.)],
+                    vec![
+                        Cmd::Move(rx + 6., ry),
+                        Cmd::Line(rx + 6., ry + 8.),
+                        Cmd::Move(rx, ry + 8.),
+                        Cmd::Line(rx + 12., ry + 8.),
+                        Cmd::Move(rx, ry + 8.),
+                        Cmd::Line(rx, ry + 14.),
+                        Cmd::Move(rx + 6., ry + 8.),
+                        Cmd::Line(rx + 6., ry + 14.),
+                        Cmd::Move(rx + 12., ry + 8.),
+                        Cmd::Line(rx + 12., ry + 14.),
+                    ],
                 ]
             }
             Form::Component => {
@@ -661,23 +700,64 @@ impl Shape {
                 let (ix, iy) = ((x + w - 26.).max(x), y + 6.);
                 vec![
                     rounded(x, y, w, h, 2.),
-                    vec![Cmd::Move(ix + 4., iy), Cmd::Line(ix + 16., iy), Cmd::Line(ix + 16., iy + 12.), Cmd::Line(ix + 4., iy + 12.), Cmd::Close],
-                    vec![Cmd::Move(ix, iy + 2.), Cmd::Line(ix + 8., iy + 2.), Cmd::Line(ix + 8., iy + 5.), Cmd::Line(ix, iy + 5.), Cmd::Close],
-                    vec![Cmd::Move(ix, iy + 7.), Cmd::Line(ix + 8., iy + 7.), Cmd::Line(ix + 8., iy + 10.), Cmd::Line(ix, iy + 10.), Cmd::Close],
+                    vec![
+                        Cmd::Move(ix + 4., iy),
+                        Cmd::Line(ix + 16., iy),
+                        Cmd::Line(ix + 16., iy + 12.),
+                        Cmd::Line(ix + 4., iy + 12.),
+                        Cmd::Close,
+                    ],
+                    vec![
+                        Cmd::Move(ix, iy + 2.),
+                        Cmd::Line(ix + 8., iy + 2.),
+                        Cmd::Line(ix + 8., iy + 5.),
+                        Cmd::Line(ix, iy + 5.),
+                        Cmd::Close,
+                    ],
+                    vec![
+                        Cmd::Move(ix, iy + 7.),
+                        Cmd::Line(ix + 8., iy + 7.),
+                        Cmd::Line(ix + 8., iy + 10.),
+                        Cmd::Line(ix, iy + 10.),
+                        Cmd::Close,
+                    ],
                 ]
             }
             Form::Node => {
                 // The front face, then the top and the right face behind it.
                 let d = DEPTH.min(w / 3.).min(h / 3.);
                 vec![
-                    vec![Cmd::Move(x, y + d), Cmd::Line(x + w - d, y + d), Cmd::Line(x + w - d, y + h), Cmd::Line(x, y + h), Cmd::Close],
+                    vec![
+                        Cmd::Move(x, y + d),
+                        Cmd::Line(x + w - d, y + d),
+                        Cmd::Line(x + w - d, y + h),
+                        Cmd::Line(x, y + h),
+                        Cmd::Close,
+                    ],
                     vec![Cmd::Move(x, y + d), Cmd::Line(x + d, y), Cmd::Line(x + w, y), Cmd::Line(x + w - d, y + d)],
-                    vec![Cmd::Move(x + w - d, y + h), Cmd::Line(x + w, y + h - d), Cmd::Line(x + w, y), Cmd::Move(x + w - d, y + d), Cmd::Line(x + w, y)],
+                    vec![
+                        Cmd::Move(x + w - d, y + h),
+                        Cmd::Line(x + w, y + h - d),
+                        Cmd::Line(x + w, y),
+                        Cmd::Move(x + w - d, y + d),
+                        Cmd::Line(x + w, y),
+                    ],
                 ]
             }
-            Form::Pin => vec![vec![Cmd::Move(x, y), Cmd::Line(x + w, y), Cmd::Line(x + w, y + h), Cmd::Line(x, y + h), Cmd::Close]],
-            Form::Row => vec![rounded(x, y, w, h, 2.), vec![Cmd::Move(x + ROW.min(w), y), Cmd::Line(x + ROW.min(w), y + h)]],
-            Form::Lifeline => vec![rounded(x, y, w, sequence::HEAD.min(h), 2.), vec![Cmd::Move(cx, y + sequence::HEAD.min(h)), Cmd::Line(cx, y + h)]],
+            Form::Pin => vec![vec![
+                Cmd::Move(x, y),
+                Cmd::Line(x + w, y),
+                Cmd::Line(x + w, y + h),
+                Cmd::Line(x, y + h),
+                Cmd::Close,
+            ]],
+            Form::Row => {
+                vec![rounded(x, y, w, h, 2.), vec![Cmd::Move(x + ROW.min(w), y), Cmd::Line(x + ROW.min(w), y + h)]]
+            }
+            Form::Lifeline => vec![
+                rounded(x, y, w, sequence::HEAD.min(h), 2.),
+                vec![Cmd::Move(cx, y + sequence::HEAD.min(h)), Cmd::Line(cx, y + h)],
+            ],
             Form::Lane => vec![rounded(x, y, w, h, 2.), vec![Cmd::Move(x, y + LANE), Cmd::Line(x + w, y + LANE)]],
             Form::Note => {
                 let fold = 12f32.min(w / 2.).min(h / 2.);
@@ -733,7 +813,18 @@ impl Shape {
         if self.form == Form::Lifeline {
             let head = sequence::HEAD.min(self.h);
             let top = self.y + (head - lines.len() as f32 * LINE) / 2.;
-            let out = lines.into_iter().enumerate().map(|(index, text)| TextLine { x: cx, y: top + LINE * index as f32, text, centered: true, bold: false, index }).collect();
+            let out = lines
+                .into_iter()
+                .enumerate()
+                .map(|(index, text)| TextLine {
+                    x: cx,
+                    y: top + LINE * index as f32,
+                    text,
+                    centered: true,
+                    bold: false,
+                    index,
+                })
+                .collect();
             return (out, rules);
         }
         // What holds shapes has its title at the top: in the tab of a package, in the header of a lane.
@@ -745,11 +836,15 @@ impl Shape {
                     (Form::Package, i) => (self.x + 8., self.y + 22. + LINE * (i - 1) as f32, false),
                     // The name of a horizontal swimlane is in its header, on the left, in the middle of its height.
                     // ponytail: a name longer than the header is written from its left edge and runs into the row; wrap it if that is asked.
-                    (Form::Row, 0) if Diagram::guess_width(text) * 1.08 > ROW.min(self.w) - 8. => (self.x + 6., cy - LINE / 2., false),
+                    (Form::Row, 0) if Diagram::guess_width(text) * 1.08 > ROW.min(self.w) - 8. => {
+                        (self.x + 6., cy - LINE / 2., false)
+                    }
                     (Form::Row, 0) => (self.x + ROW.min(self.w) / 2., cy - LINE / 2., true),
                     (Form::Row, i) => (self.x + ROW.min(self.w) + 8., self.y + 6. + LINE * (i - 1) as f32, false),
                     // In the front face of a node, under its top.
-                    (Form::Node, i) => (self.x + 8., self.y + DEPTH.min(self.w / 3.).min(self.h / 3.) + 6. + LINE * i as f32, false),
+                    (Form::Node, i) => {
+                        (self.x + 8., self.y + DEPTH.min(self.w / 3.).min(self.h / 3.) + 6. + LINE * i as f32, false)
+                    }
                     (f, 0) if f.header().is_some() => (cx, self.y + (LANE - LINE) / 2., true),
                     (f, i) if f.header().is_some() => (self.x + 8., self.y + LANE + 6. + LINE * (i - 1) as f32, false),
                     (_, i) => (self.x + 8., self.y + 6. + LINE * i as f32, false),
@@ -766,7 +861,12 @@ impl Shape {
             _ => (cx, cy - height / 2., true),
         };
         let placed = lines.into_iter().enumerate();
-        (placed.map(|(i, text)| TextLine { x, y: top + i as f32 * LINE, text, centered, bold: false, index: i }).collect(), rules)
+        (
+            placed
+                .map(|(i, text)| TextLine { x, y: top + i as f32 * LINE, text, centered, bold: false, index: i })
+                .collect(),
+            rules,
+        )
     }
 
     /// Arrow end for a point of the shape: in the middle, the attachment follows
@@ -777,7 +877,12 @@ impl Shape {
             return End::Shape(self.id);
         }
         let quarter = |v: f32| (v * 4.).round() / 4.;
-        let edges = [(fx, (0., quarter(fy))), (1. - fx, (1., quarter(fy))), (fy, (quarter(fx), 0.)), (1. - fy, (quarter(fx), 1.))];
+        let edges = [
+            (fx, (0., quarter(fy))),
+            (1. - fx, (1., quarter(fy))),
+            (fy, (quarter(fx), 0.)),
+            (1. - fy, (quarter(fx), 1.)),
+        ];
         let (_, (px, py)) = edges.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
         End::Pin(self.id, px, py)
     }
@@ -798,7 +903,9 @@ impl Shape {
         let (depth, wide) = if out.0 != 0. { (a, b) } else { (b, a) };
         let off = spread.clamp(-(wide - 6.).max(0.), (wide - 6.).max(0.));
         let reach = match self.form {
-            Form::Ellipse | Form::Dot | Form::Final | Form::Terminate | Form::Exit => depth * (1. - (off / wide).powi(2)).max(0.).sqrt(),
+            Form::Ellipse | Form::Dot | Form::Final | Form::Terminate | Form::Exit => {
+                depth * (1. - (off / wide).powi(2)).max(0.).sqrt()
+            }
             Form::Diamond | Form::Branch => depth * (1. - off.abs() / wide).max(0.),
             _ => depth,
         };
@@ -811,7 +918,9 @@ impl Shape {
         let (dx, dy) = (toward.0 - cx, toward.1 - cy);
         let (a, b) = ((self.w / 2.).max(1.), (self.h / 2.).max(1.));
         let reach = match self.form {
-            Form::Ellipse | Form::Dot | Form::Final | Form::Terminate | Form::Exit => ((dx / a).powi(2) + (dy / b).powi(2)).sqrt(),
+            Form::Ellipse | Form::Dot | Form::Final | Form::Terminate | Form::Exit => {
+                ((dx / a).powi(2) + (dy / b).powi(2)).sqrt()
+            }
             Form::Diamond | Form::Branch => dx.abs() / a + dy.abs() / b,
             _ => (dx.abs() / a).max(dy.abs() / b),
         };
@@ -866,7 +975,11 @@ fn head_path(kind: Head, tip: (f32, f32), u: (f32, f32)) -> (Vec<Cmd>, bool, f32
             .collect()
     };
     let path = |points: &[(f32, f32)], close: bool| -> Vec<Cmd> {
-        let mut path: Vec<Cmd> = points.iter().enumerate().map(|(i, p)| if i == 0 { Cmd::Move(p.0, p.1) } else { Cmd::Line(p.0, p.1) }).collect();
+        let mut path: Vec<Cmd> = points
+            .iter()
+            .enumerate()
+            .map(|(i, p)| if i == 0 { Cmd::Move(p.0, p.1) } else { Cmd::Line(p.0, p.1) })
+            .collect();
         if close {
             path.push(Cmd::Close);
         }
@@ -882,7 +995,9 @@ fn head_path(kind: Head, tip: (f32, f32), u: (f32, f32)) -> (Vec<Cmd>, bool, f32
         // A filled dot touching the tip.
         Head::Dot => (path(&arc(at(4., 0.), 4., 0., std::f32::consts::TAU, 16), true), true, 8.),
         // A half circle around the tip, its back toward the stroke's start: the stroke stops at its apex.
-        Head::Socket => (path(&arc(tip, 8., -std::f32::consts::FRAC_PI_2, std::f32::consts::FRAC_PI_2, 12), false), false, 8.),
+        Head::Socket => {
+            (path(&arc(tip, 8., -std::f32::consts::FRAC_PI_2, std::f32::consts::FRAC_PI_2, 12), false), false, 8.)
+        }
         other => {
             let (points, closed, full, shorten) = head(other, tip, u);
             (path(&points, closed), full, shorten)
@@ -937,7 +1052,8 @@ impl Diagram {
         if plain || !self.rich {
             return lines.iter().map(|l| richtext::plain(l.text, l.bold)).collect();
         }
-        let class = (shape.boxed(true) && shape.form != Form::Ellipse).then(|| uml::class_runs(&shape.text, RULE)).flatten();
+        let class =
+            (shape.boxed(true) && shape.form != Form::Ellipse).then(|| uml::class_runs(&shape.text, RULE)).flatten();
         match class {
             Some(mut by_line) => lines.iter().map(|l| std::mem::take(&mut by_line[l.index])).collect(),
             None => lines.iter().map(|l| richtext::spans(l.text, l.bold)).collect(),
@@ -949,9 +1065,32 @@ impl Diagram {
         let links = self.links.iter().map(|l| {
             let mid = matches!(l.from, End::Mid(_)) || matches!(l.to, End::Mid(_));
             let life = matches!(l.from, End::Life(_)) || matches!(l.to, End::Life(_));
-            [l.start.since(), l.end.since(), if mid { 4 } else { 1 }, if life { 7 } else { 1 }, if l.holder.is_some() { 8 } else { 1 }, if l.has_end_texts() { 3 } else { 1 }].into_iter().max().unwrap_or(1)
+            [
+                l.start.since(),
+                l.end.since(),
+                if mid { 4 } else { 1 },
+                if life { 7 } else { 1 },
+                if l.holder.is_some() { 8 } else { 1 },
+                if l.has_end_texts() { 3 } else { 1 },
+            ]
+            .into_iter()
+            .max()
+            .unwrap_or(1)
         });
-        let shapes = self.shapes.iter().map(|s| s.form.since().max(if s.operand != 0 { 8 } else if s.parent.is_some() { 5 } else { 1 })).max().unwrap_or(1);
+        let shapes = self
+            .shapes
+            .iter()
+            .map(|s| {
+                s.form.since().max(if s.operand != 0 {
+                    8
+                } else if s.parent.is_some() {
+                    5
+                } else {
+                    1
+                })
+            })
+            .max()
+            .unwrap_or(1);
         links.max().unwrap_or(1).max(shapes).max(if self.rich { 2 } else { 1 }).max(if self.numbered { 7 } else { 1 })
     }
 
@@ -983,7 +1122,20 @@ impl Diagram {
     /// As `add_shape`, for a caller that sets the new shape up at once.
     pub fn add_shape_mut(&mut self, form: Form, x: f32, y: f32, w: f32, h: f32) -> &mut Shape {
         let id = self.fresh();
-        self.shapes.push(Shape { id, form, x, y, w, h, text: String::new(), color: 0, fill: false, dashed: false, parent: None, operand: 0 });
+        self.shapes.push(Shape {
+            id,
+            form,
+            x,
+            y,
+            w,
+            h,
+            text: String::new(),
+            color: 0,
+            fill: false,
+            dashed: false,
+            parent: None,
+            operand: 0,
+        });
         self.shapes.last_mut().expect("just pushed")
     }
 
@@ -1025,7 +1177,12 @@ impl Diagram {
             }
         }
         let inside = |end: End| end.shape().is_some_and(|id| family.contains(&id));
-        let between: Vec<u32> = self.links.iter().filter(|l| inside(l.from) && inside(l.to) && !ids.contains(&l.id)).map(|l| l.id).collect();
+        let between: Vec<u32> = self
+            .links
+            .iter()
+            .filter(|l| inside(l.from) && inside(l.to) && !ids.contains(&l.id))
+            .map(|l| l.id)
+            .collect();
         ids.extend(between);
         let before = self.shapes.clone();
         let mut twin = Vec::new();
@@ -1078,7 +1235,12 @@ impl Diagram {
                 End::Mid(id) => gone.contains(&id),
                 other => other.shape().is_some_and(|id| gone.contains(&id)),
             };
-            let dropped: Vec<u32> = self.links.iter().filter(|l| gone.contains(&l.id) || held(l.from, &gone) || held(l.to, &gone)).map(|l| l.id).collect();
+            let dropped: Vec<u32> = self
+                .links
+                .iter()
+                .filter(|l| gone.contains(&l.id) || held(l.from, &gone) || held(l.to, &gone))
+                .map(|l| l.id)
+                .collect();
             if dropped.is_empty() {
                 break;
             }
@@ -1120,7 +1282,9 @@ impl Diagram {
     /// Where an end leaves what it holds, and in which direction: toward
     /// `toward` for a straight stroke, otherwise through the side facing it.
     fn leave(&self, end: End, toward: (f32, f32), straight: bool, spread: f32) -> Option<((f32, f32), (f32, f32))> {
-        let side = |dx: f32, dy: f32, w: f32, h: f32| if dx.abs() * h >= dy.abs() * w { (dx.signum(), 0.) } else { (0., dy.signum()) };
+        let side = |dx: f32, dy: f32, w: f32, h: f32| {
+            if dx.abs() * h >= dy.abs() * w { (dx.signum(), 0.) } else { (0., dy.signum()) }
+        };
         Some(match end {
             End::Point(x, y) => ((x, y), side(toward.0 - x, toward.1 - y, 1., 1.)),
             End::Mid(id) => {
@@ -1145,7 +1309,15 @@ impl Diagram {
             }
             End::Pin(id, fx, fy) => {
                 let shape = self.shape(id)?;
-                let out = if fx <= 0. { (-1., 0.) } else if fx >= 1. { (1., 0.) } else if fy <= 0. { (0., -1.) } else { (0., 1.) };
+                let out = if fx <= 0. {
+                    (-1., 0.)
+                } else if fx >= 1. {
+                    (1., 0.)
+                } else if fy <= 0. {
+                    (0., -1.)
+                } else {
+                    (0., 1.)
+                };
                 (shape.border((shape.x + fx * shape.w, shape.y + fy * shape.h)), out)
             }
         })
@@ -1175,7 +1347,8 @@ impl Diagram {
             return None;
         }
         let shape = self.shape(id)?;
-        let mine: Vec<u32> = self.links.iter().filter(|l| l.from == End::Shape(id) && l.to == End::Shape(id)).map(|l| l.id).collect();
+        let mine: Vec<u32> =
+            self.links.iter().filter(|l| l.from == End::Shape(id) && l.to == End::Shape(id)).map(|l| l.id).collect();
         let k = mine.iter().position(|l| *l == link.id)? as f32;
         let reach = 26. + 14. * k;
         // Down the right side, a little lower for each; in at the top, a little further left.
@@ -1225,7 +1398,12 @@ impl Diagram {
                 let len = (to.0 - from.0).hypot(to.1 - from.1).max(1e-3);
                 ((to.0 - from.0) / len, (to.1 - from.1) / len)
             };
-            (a, da, b, db) = (path[0], unit(path[0], path[1]), path[path.len() - 1], unit(path[path.len() - 1], path[path.len() - 2]));
+            (a, da, b, db) = (
+                path[0],
+                unit(path[0], path[1]),
+                path[path.len() - 1],
+                unit(path[path.len() - 1], path[path.len() - 2]),
+            );
         } else {
             (a, da) = self.leave(link.from, aim(link.to)?, straight, spread)?;
             (b, db) = self.leave(link.to, aim(link.from)?, straight, spread)?;
@@ -1244,7 +1422,9 @@ impl Diagram {
             Route::Curve => (0..=16)
                 .map(|i| {
                     let (t, u) = (i as f32 / 16., 1. - i as f32 / 16.);
-                    let mix = |p: f32, q: f32, r: f32, s: f32| u * u * u * p + 3. * u * u * t * q + 3. * u * t * t * r + t * t * t * s;
+                    let mix = |p: f32, q: f32, r: f32, s: f32| {
+                        u * u * u * p + 3. * u * u * t * q + 3. * u * t * t * r + t * t * t * s
+                    };
                     (mix(a.0, c1.0, c2.0, b.0), mix(a.1, c1.1, c2.1, b.1))
                 })
                 .collect(),
@@ -1263,7 +1443,11 @@ impl Diagram {
             _ => {
                 let mut drawn = points.clone();
                 (drawn[0], drawn[last]) = (a2, b2);
-                drawn.iter().enumerate().map(|(i, p)| if i == 0 { Cmd::Move(p.0, p.1) } else { Cmd::Line(p.0, p.1) }).collect()
+                drawn
+                    .iter()
+                    .enumerate()
+                    .map(|(i, p)| if i == 0 { Cmd::Move(p.0, p.1) } else { Cmd::Line(p.0, p.1) })
+                    .collect()
             }
         };
         let heads = [start, end].into_iter().filter(|(path, ..)| !path.is_empty()).map(|(path, full, _)| (path, full));
@@ -1323,7 +1507,8 @@ impl Diagram {
             'i' | 'l' | 'j' | '!' | '|' | '.' | ',' | ':' | ';' | '\'' | '`' | ' ' => 0.27,
             'I' | 't' | 'f' | 'r' | '(' | ')' | '[' | ']' | '/' | '-' => 0.38,
             'W' | 'M' | '@' => 0.95,
-            'm' | 'w' | 'O' | 'Q' | 'G' | 'D' | 'H' | 'N' | 'U' | 'C' | 'R' | 'A' | 'B' | 'K' | 'V' | 'X' | 'Y' | 'Z' => 0.72,
+            'm' | 'w' | 'O' | 'Q' | 'G' | 'D' | 'H' | 'N' | 'U' | 'C' | 'R' | 'A' | 'B' | 'K' | 'V' | 'X' | 'Y'
+            | 'Z' => 0.72,
             c if c.is_ascii_uppercase() => 0.64,
             c if c.is_ascii_digit() => 0.6,
             c if c.is_ascii() => 0.56,
@@ -1397,16 +1582,27 @@ impl Diagram {
         });
         let drawn = || self.links.iter().zip(traces).filter_map(|(l, t)| Some((l, t.as_ref()?)));
         let ends = drawn().flat_map(|(_, t)| t.points.iter().copied());
-        let texts = drawn().flat_map(|(l, t)| [Slot::Start, Slot::End].map(|slot| self.tip_label_box(l, slot, t)).into_iter().flatten().collect::<Vec<_>>());
-        // The text in the middle too: right of a standing stroke or of a message to itself, it goes past the stroke.
-        let middles = drawn().map(|(l, t)| (self.shown_text(l), t)).filter(|(text, _)| !text.is_empty()).map(|(text, t)| {
-            let count = text.split('\n').count();
-            let (x, y, centered) = Diagram::label_at(t, 0, count);
-            let w = Diagram::guess_width(&text);
-            let left = if centered { x - w / 2. } else { x };
-            (left, y - LINE, left + w, y + LINE * count as f32)
+        let texts = drawn().flat_map(|(l, t)| {
+            [Slot::Start, Slot::End]
+                .map(|slot| self.tip_label_box(l, slot, t))
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
         });
-        boxes.chain(texts).chain(middles).chain(ends.map(|(x, y)| (x, y, x, y))).reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
+        // The text in the middle too: right of a standing stroke or of a message to itself, it goes past the stroke.
+        let middles =
+            drawn().map(|(l, t)| (self.shown_text(l), t)).filter(|(text, _)| !text.is_empty()).map(|(text, t)| {
+                let count = text.split('\n').count();
+                let (x, y, centered) = Diagram::label_at(t, 0, count);
+                let w = Diagram::guess_width(&text);
+                let left = if centered { x - w / 2. } else { x };
+                (left, y - LINE, left + w, y + LINE * count as f32)
+            });
+        boxes
+            .chain(texts)
+            .chain(middles)
+            .chain(ends.map(|(x, y)| (x, y, x, y)))
+            .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
     }
 }
 
@@ -1461,7 +1657,20 @@ mod tests {
 
     #[test]
     fn lays_out_text_and_borders() {
-        let mut shape = Shape { id: 1, form: Form::Rect, x: 0., y: 0., w: 100., h: 80., text: "A\nB".into(), color: 0, fill: false, dashed: false, parent: None, operand: 0 };
+        let mut shape = Shape {
+            id: 1,
+            form: Form::Rect,
+            x: 0.,
+            y: 0.,
+            w: 100.,
+            h: 80.,
+            text: "A\nB".into(),
+            color: 0,
+            fill: false,
+            dashed: false,
+            parent: None,
+            operand: 0,
+        };
         let (lines, rules) = shape.text_lines();
         assert!(rules.is_empty() && lines[0].centered && (lines[0].x, lines[0].y, lines[1].y) == (50., 22., 40.));
         shape.text = "Nom\n---\nchamp".into();
@@ -1475,9 +1684,15 @@ mod tests {
 
         // Near an edge, an end sticks to the nearest quarter; in the middle, it stays free.
         shape.form = Form::Rect;
-        assert_eq!((shape.hook(50., 40.), shape.hook(97., 22.), shape.hook(30., 2.)), (End::Shape(1), End::Pin(1, 1., 0.25), End::Pin(1, 0.25, 0.)));
+        assert_eq!(
+            (shape.hook(50., 40.), shape.hook(97., 22.), shape.hook(30., 2.)),
+            (End::Shape(1), End::Pin(1, 1., 0.25), End::Pin(1, 0.25, 0.))
+        );
         // Elbow: facing each other, a jog halfway; otherwise a single corner.
-        assert_eq!(route::elbow((0., 0.), (1., 0.), (100., 50.), (-1., 0.)), [(0., 0.), (50., 0.), (50., 50.), (100., 50.)]);
+        assert_eq!(
+            route::elbow((0., 0.), (1., 0.), (100., 50.), (-1., 0.)),
+            [(0., 0.), (50., 0.), (50., 50.), (100., 50.)]
+        );
         assert_eq!(route::elbow((0., 0.), (1., 0.), (100., 0.), (-1., 0.)), [(0., 0.), (100., 0.)]);
         assert_eq!(route::elbow((0., 0.), (1., 0.), (100., 50.), (0., -1.)), [(0., 0.), (100., 0.), (100., 50.)]);
         let mut d = Diagram::default();
@@ -1522,7 +1737,13 @@ mod tests {
     #[test]
     fn end_texts_never_cover_the_shape_or_the_head() {
         // On the four sides, for every head and a text of one, three lines, and dragged away.
-        for (from, to) in [((0., 0.), (300., 0.)), ((300., 0.), (0., 0.)), ((0., 0.), (0., 200.)), ((0., 200.), (0., 0.)), ((0., 0.), (300., 200.))] {
+        for (from, to) in [
+            ((0., 0.), (300., 0.)),
+            ((300., 0.), (0., 0.)),
+            ((0., 0.), (0., 200.)),
+            ((0., 200.), (0., 0.)),
+            ((0., 0.), (300., 200.)),
+        ] {
             for head in [Head::None, Head::Arrow, Head::Triangle, Head::Diamond, Head::DiamondFull] {
                 let mut d = Diagram::default();
                 let a = d.add_shape(Form::Rect, from.0, from.1, 100., 60.);
@@ -1540,13 +1761,21 @@ mod tests {
                         let (x0, y0, x1, y1) = d.tip_label_box(&link, slot, &trace).unwrap();
                         let s = d.shape(shape).unwrap();
                         let apart = x1 <= s.x || x0 >= s.x + s.w || y1 <= s.y || y0 >= s.y + s.h;
-                        assert!(apart, "{slot:?} text ({x0},{y0},{x1},{y1}) covers {:?} for {from:?} -> {to:?}, {head:?}", (s.x, s.y));
+                        assert!(
+                            apart,
+                            "{slot:?} text ({x0},{y0},{x1},{y1}) covers {:?} for {from:?} -> {to:?}, {head:?}",
+                            (s.x, s.y)
+                        );
                         // Nor the head: a head is within its reach of the end, along the stroke.
                         let tip = trace.tips[if slot == Slot::Start { 0 } else { 1 }];
                         let corners = [(x0, y0), (x1, y0), (x0, y1), (x1, y1)];
                         let into = |c: (f32, f32)| (c.0 - tip.at.0) * tip.out.0 + (c.1 - tip.at.1) * tip.out.1;
-                        let across = |c: (f32, f32)| ((c.0 - tip.at.0) * -tip.out.1 + (c.1 - tip.at.1) * tip.out.0).abs();
-                        assert!(corners.iter().all(|c| into(*c) >= tip.head - 0.01 || across(*c) > 8.), "{slot:?} text touches its head");
+                        let across =
+                            |c: (f32, f32)| ((c.0 - tip.at.0) * -tip.out.1 + (c.1 - tip.at.1) * tip.out.0).abs();
+                        assert!(
+                            corners.iter().all(|c| into(*c) >= tip.head - 0.01 || across(*c) > 8.),
+                            "{slot:?} text touches its head"
+                        );
                     }
                 }
             }
@@ -1561,7 +1790,14 @@ mod tests {
         assert_eq!(d.tip_label_hit((box_.0 + box_.2) / 2., (box_.1 + box_.3) / 2.), Some((id, Slot::End)));
         assert_eq!((d.tip_label_hit(200., 100.), d.tip_label_hit(150., 30.)), (None, None));
         let link = d.link(id).unwrap();
-        assert_eq!((d.along_to(link, Slot::End, 290., 0.), d.along_to(link, Slot::End, 240., 0.), d.along_to(link, Slot::End, -500., 0.)), (0., 42., 174.));
+        assert_eq!(
+            (
+                d.along_to(link, Slot::End, 290., 0.),
+                d.along_to(link, Slot::End, 240., 0.),
+                d.along_to(link, Slot::End, -500., 0.)
+            ),
+            (0., 42., 174.)
+        );
     }
 
     #[test]
@@ -1578,7 +1814,10 @@ mod tests {
         d.shape_mut(b).unwrap().x = 500.;
         assert_eq!(d.ends(d.link(class).unwrap()).unwrap().1, (300., 30.));
         // Found by the pointer near the middle, but not for the arrow itself.
-        assert_eq!((d.mid_at(305., 35., 16., None), d.mid_at(305., 35., 16., Some(assoc)), d.mid_at(200., 100., 16., None)), (Some(assoc), None, None));
+        assert_eq!(
+            (d.mid_at(305., 35., 16., None), d.mid_at(305., 35., 16., Some(assoc)), d.mid_at(200., 100., 16., None)),
+            (Some(assoc), None, None)
+        );
         // An arrow held by a middle has none to offer: no middle of a middle.
         let again = d.add_link(End::Shape(c), End::Mid(class), Head::None, Route::Straight);
         assert!(d.mid(class).is_none() && d.trace(d.link(again).unwrap()).is_none());
@@ -1601,7 +1840,13 @@ mod tests {
         let (u, tip) = ((1., 0.), (100., 0.));
         let ends = |head| {
             let (path, full, shorten) = head_path(head, tip, u);
-            let xs: Vec<f32> = path.iter().filter_map(|c| match c { Cmd::Move(x, _) | Cmd::Line(x, _) => Some(*x), _ => None }).collect();
+            let xs: Vec<f32> = path
+                .iter()
+                .filter_map(|c| match c {
+                    Cmd::Move(x, _) | Cmd::Line(x, _) => Some(*x),
+                    _ => None,
+                })
+                .collect();
             (xs.iter().copied().fold(f32::MAX, f32::min), xs.iter().copied().fold(f32::MIN, f32::max), full, shorten)
         };
         // A ball touches the tip with its edge; the stroke stops 12 before, where the ball's far edge is.
@@ -1615,8 +1860,17 @@ mod tests {
         // Pointing any way, the head keeps its size.
         for u in [(0., 1.), (-1., 0.), (0., -1.)] {
             let (path, ..) = head_path(Head::Ball, (50., 50.), u);
-            let (xs, ys): (Vec<f32>, Vec<f32>) = path.iter().filter_map(|c| match c { Cmd::Move(x, y) | Cmd::Line(x, y) => Some((*x, *y)), _ => None }).unzip();
-            let (w, h) = (xs.iter().copied().fold(f32::MIN, f32::max) - xs.iter().copied().fold(f32::MAX, f32::min), ys.iter().copied().fold(f32::MIN, f32::max) - ys.iter().copied().fold(f32::MAX, f32::min));
+            let (xs, ys): (Vec<f32>, Vec<f32>) = path
+                .iter()
+                .filter_map(|c| match c {
+                    Cmd::Move(x, y) | Cmd::Line(x, y) => Some((*x, *y)),
+                    _ => None,
+                })
+                .unzip();
+            let (w, h) = (
+                xs.iter().copied().fold(f32::MIN, f32::max) - xs.iter().copied().fold(f32::MAX, f32::min),
+                ys.iter().copied().fold(f32::MIN, f32::max) - ys.iter().copied().fold(f32::MAX, f32::min),
+            );
             assert!((w - 12.).abs() < 0.1 || (h - 12.).abs() < 0.1, "{u:?}: {w}x{h}");
         }
     }
@@ -1627,10 +1881,30 @@ mod tests {
         for (w, h) in [(0., 0.), (1., 1.), (10., 10.), (47., 17.), (48., 18.), (100., 100.), (10_000., 10_000.)] {
             for form in [Form::Package, Form::Frame, Form::Lane] {
                 for text in ["", "a", "billing\npkg::billing\nthird", &"x".repeat(500), "日本語 😀"] {
-                    let shape = Shape { id: 1, form, x: 5., y: 5., w, h, text: text.into(), color: 0, fill: false, dashed: false, parent: None, operand: 0 };
+                    let shape = Shape {
+                        id: 1,
+                        form,
+                        x: 5.,
+                        y: 5.,
+                        w,
+                        h,
+                        text: text.into(),
+                        color: 0,
+                        fill: false,
+                        dashed: false,
+                        parent: None,
+                        operand: 0,
+                    };
                     let (lines, rules) = shape.text_lines();
-                    assert!(rules.is_empty() && lines.len() == text.split('\n').count() && !shape.outline().is_empty(), "{form:?} {w}x{h} {text:?}");
-                    assert!(lines.iter().all(|l| l.x.is_finite() && l.y.is_finite()) && lines[0].bold && lines.iter().skip(1).all(|l| !l.bold));
+                    assert!(
+                        rules.is_empty() && lines.len() == text.split('\n').count() && !shape.outline().is_empty(),
+                        "{form:?} {w}x{h} {text:?}"
+                    );
+                    assert!(
+                        lines.iter().all(|l| l.x.is_finite() && l.y.is_finite())
+                            && lines[0].bold
+                            && lines.iter().skip(1).all(|l| !l.bold)
+                    );
                     if form == Form::Package {
                         let Cmd::Line(tab, _) = shape.outline()[0][1] else { panic!() };
                         assert!(tab - 5. <= w.max(1.) + 0.01 && tab > 5., "tab {tab} of {w}");
@@ -1642,10 +1916,26 @@ mod tests {
 
     #[test]
     fn a_use_case_has_its_extension_points_under_its_name() {
-        let shape = Shape { id: 1, form: Form::Ellipse, x: 0., y: 0., w: 200., h: 100., text: "Pay\n---\nextension points\nby card".into(), color: 0, fill: false, dashed: false, parent: None, operand: 0 };
+        let shape = Shape {
+            id: 1,
+            form: Form::Ellipse,
+            x: 0.,
+            y: 0.,
+            w: 200.,
+            h: 100.,
+            text: "Pay\n---\nextension points\nby card".into(),
+            color: 0,
+            fill: false,
+            dashed: false,
+            parent: None,
+            operand: 0,
+        };
         // In a diagram that reads styles: a block in the middle, all centered, a separator in the chord.
         let (lines, rules) = shape.text_lines_for(true);
-        assert_eq!(lines.iter().map(|l| (l.text, l.y, l.centered, l.bold)).collect::<Vec<_>>(), [("Pay", 19., true, false), ("extension points", 45., true, false), ("by card", 63., true, false)]);
+        assert_eq!(
+            lines.iter().map(|l| (l.text, l.y, l.centered, l.bold)).collect::<Vec<_>>(),
+            [("Pay", 19., true, false), ("extension points", 45., true, false), ("by card", 63., true, false)]
+        );
         assert_eq!(rules, [41.]);
         let (x0, x1) = shape.rule_span(41.);
         assert!((1.0..3.0).contains(&x0) && (197.0..199.0).contains(&x1), "{x0} {x1}");
@@ -1654,7 +1944,10 @@ mod tests {
         assert_eq!(Shape { form: Form::Rect, ..shape.clone() }.rule_span(41.), (0., 200.));
         // In a diagram from before, the same text is as typed: a line of dashes among the others.
         let (lines, rules) = shape.text_lines_for(false);
-        assert!(rules.is_empty() && lines.iter().map(|l| l.text).collect::<Vec<_>>() == ["Pay", "---", "extension points", "by card"]);
+        assert!(
+            rules.is_empty()
+                && lines.iter().map(|l| l.text).collect::<Vec<_>>() == ["Pay", "---", "extension points", "by card"]
+        );
         // The rule of any chord of a flat or a tall ellipse stays inside it.
         for (w, h) in [(0., 0.), (10., 200.), (400., 20.), (1., 1.)] {
             let flat = Shape { w, h, ..shape.clone() };
@@ -1668,27 +1961,97 @@ mod tests {
     #[test]
     fn the_shapes_of_state_machines_have_an_outline_of_any_size() {
         for (w, h) in [(0., 0.), (1., 1.), (8., 8.), (12., 12.), (26., 26.), (90., 8.), (300., 10.), (10_000., 3.)] {
-            for form in [Form::Dot, Form::Final, Form::Terminate, Form::Bar, Form::Exit, Form::Composite, Form::Divider, Form::Behavior, Form::Pin, Form::Row, Form::Component, Form::Node] {
+            for form in [
+                Form::Dot,
+                Form::Final,
+                Form::Terminate,
+                Form::Bar,
+                Form::Exit,
+                Form::Composite,
+                Form::Divider,
+                Form::Behavior,
+                Form::Pin,
+                Form::Row,
+                Form::Component,
+                Form::Node,
+            ] {
                 for text in ["", "a", "a long name\nsecond line", "日本語 😀"] {
-                    let shape = Shape { id: 1, form, x: 5., y: 5., w, h, text: text.into(), color: 0, fill: false, dashed: false, parent: None, operand: 0 };
+                    let shape = Shape {
+                        id: 1,
+                        form,
+                        x: 5.,
+                        y: 5.,
+                        w,
+                        h,
+                        text: text.into(),
+                        color: 0,
+                        fill: false,
+                        dashed: false,
+                        parent: None,
+                        operand: 0,
+                    };
                     let outline = shape.outline();
-                    assert!(!outline.is_empty() && shape.solid().iter().all(|i| *i < outline.len()), "{form:?} {w}x{h}");
-                    let finite = |p: &Vec<Cmd>| p.iter().all(|c| match *c { Cmd::Move(x, y) | Cmd::Line(x, y) => x.is_finite() && y.is_finite(), _ => true });
+                    assert!(
+                        !outline.is_empty() && shape.solid().iter().all(|i| *i < outline.len()),
+                        "{form:?} {w}x{h}"
+                    );
+                    let finite = |p: &Vec<Cmd>| {
+                        p.iter().all(|c| match *c {
+                            Cmd::Move(x, y) | Cmd::Line(x, y) => x.is_finite() && y.is_finite(),
+                            _ => true,
+                        })
+                    };
                     assert!(outline.iter().all(finite), "{form:?} {w}x{h}");
                     let (lines, _) = shape.text_lines();
                     assert_eq!(lines.len(), text.split('\n').count());
                     // Where a link meets it is on its outline's box, never at the center of a point.
                     let border = shape.border((1e4, 5. + h / 2.));
-                    assert!(border.0.is_finite() && border.0 >= 4. && border.0 <= 5. + w.max(2.) + 0.01, "{form:?} {w}x{h}: {border:?}");
+                    assert!(
+                        border.0.is_finite() && border.0 >= 4. && border.0 <= 5. + w.max(2.) + 0.01,
+                        "{form:?} {w}x{h}: {border:?}"
+                    );
                 }
             }
         }
         // Filled solid: a dot, a bar, the dot of a final state; nothing else.
-        let solid = |form| Shape { id: 1, form, x: 0., y: 0., w: 20., h: 20., text: String::new(), color: 0, fill: false, dashed: false, parent: None, operand: 0 }.solid().to_vec();
-        assert_eq!((solid(Form::Dot), solid(Form::Bar), solid(Form::Final), solid(Form::Rect), solid(Form::Exit)), (vec![0], vec![0], vec![1], vec![], vec![]));
+        let solid = |form| {
+            Shape {
+                id: 1,
+                form,
+                x: 0.,
+                y: 0.,
+                w: 20.,
+                h: 20.,
+                text: String::new(),
+                color: 0,
+                fill: false,
+                dashed: false,
+                parent: None,
+                operand: 0,
+            }
+            .solid()
+            .to_vec()
+        };
+        assert_eq!(
+            (solid(Form::Dot), solid(Form::Bar), solid(Form::Final), solid(Form::Rect), solid(Form::Exit)),
+            (vec![0], vec![0], vec![1], vec![], vec![])
+        );
         // A composite state holds shapes and has its name in a header, like a lane.
         assert!(Form::Composite.holds() && !Form::Dot.holds());
-        let composite = Shape { id: 1, form: Form::Composite, x: 0., y: 0., w: 200., h: 100., text: "Active".into(), color: 0, fill: false, dashed: false, parent: None, operand: 0 };
+        let composite = Shape {
+            id: 1,
+            form: Form::Composite,
+            x: 0.,
+            y: 0.,
+            w: 200.,
+            h: 100.,
+            text: "Active".into(),
+            color: 0,
+            fill: false,
+            dashed: false,
+            parent: None,
+            operand: 0,
+        };
         let (lines, _) = composite.text_lines();
         assert_eq!((lines[0].centered, lines[0].bold, lines[0].y), (true, true, 4.));
     }
@@ -1698,14 +2061,19 @@ mod tests {
         for form in [Form::Rect, Form::Round, Form::Ellipse, Form::Diamond, Form::Dot] {
             let mut d = Diagram::default();
             let s = d.add_shape(form, 100., 100., 120., 60.);
-            let ids: Vec<u32> = (0..4).map(|_| d.add_link(End::Shape(s), End::Shape(s), Head::Arrow, Route::Elbow)).collect();
+            let ids: Vec<u32> =
+                (0..4).map(|_| d.add_link(End::Shape(s), End::Shape(s), Head::Arrow, Route::Elbow)).collect();
             let mut reached: Vec<f32> = Vec::new();
             for id in &ids {
                 let trace = d.trace(d.link(*id).unwrap()).unwrap();
                 let (first, last) = (trace.points[0], *trace.points.last().unwrap());
                 // It leaves by the right side and comes back into the top, outside the shape in between.
                 assert!(first.0 >= 100. + 120. / 2. && last.1 <= 100. + 60. / 2., "{form:?}: {:?}", trace.points);
-                assert!(trace.points.len() >= 4 && trace.points.windows(2).all(|w| w[0].0 == w[1].0 || w[0].1 == w[1].1), "{form:?}: {:?}", trace.points);
+                assert!(
+                    trace.points.len() >= 4 && trace.points.windows(2).all(|w| w[0].0 == w[1].0 || w[0].1 == w[1].1),
+                    "{form:?}: {:?}",
+                    trace.points
+                );
                 let top = trace.points.iter().map(|p| p.1).fold(f32::MAX, f32::min);
                 assert!(top < 100., "{form:?}: the loop rises above the shape");
                 assert_eq!(trace.heads.len(), 1);
@@ -1732,8 +2100,14 @@ mod tests {
         (link.end, link.start_text, link.end_text, link.end_along) = (Head::Triangle, "1".into(), "0..*".into(), 12.);
         assert!(d.reverse(id));
         let link = d.link(id).unwrap();
-        assert_eq!((link.from, link.to, link.start, link.end), (End::Pin(b, 0., 0.5), End::Shape(a), Head::Triangle, Head::None));
-        assert_eq!((link.start_text.as_str(), link.end_text.as_str(), link.start_along, link.end_along), ("0..*", "1", 12., 0.));
+        assert_eq!(
+            (link.from, link.to, link.start, link.end),
+            (End::Pin(b, 0., 0.5), End::Shape(a), Head::Triangle, Head::None)
+        );
+        assert_eq!(
+            (link.start_text.as_str(), link.end_text.as_str(), link.start_along, link.end_along),
+            ("0..*", "1", 12., 0.)
+        );
         assert!(d.reverse(id) && d.link(id).unwrap().from == End::Shape(a));
         // Twice is no change; the file reads back the same; what is not an arrow, or holds on to a middle, is not turned.
         assert_eq!(Diagram::from_svg(&d.to_svg(COLORS[0])).as_ref(), Some(&d));

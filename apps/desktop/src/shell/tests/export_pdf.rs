@@ -10,7 +10,11 @@ fn a_note_is_saved_as_pdf(cx: &mut TestAppContext) {
     let written = "# Rapport\n\nTexte ![](absent.png)\n![](p.png)\n![](cut.png)\n- [x] fait\n";
     fs::write(&note, written).unwrap();
     // A 2×1 PNG, and one cut short.
-    let png = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGPYEqwFRAAJcgJjO/BPNwAAAABJRU5ErkJggg==").unwrap();
+    let png = base64::Engine::decode(
+        &base64::engine::general_purpose::STANDARD,
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGPYEqwFRAAJcgJjO/BPNwAAAABJRU5ErkJggg==",
+    )
+    .unwrap();
     fs::write(root.join("p.png"), &png).unwrap();
     fs::write(root.join("cut.png"), &png[..40]).unwrap();
     shell.update(cx, |s, cx| s.rescan(&root, cx));
@@ -20,7 +24,9 @@ fn a_note_is_saved_as_pdf(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-home end");
     cx.simulate_input(" final");
     assert_eq!(fs::read_to_string(&note).unwrap(), written);
-    let said = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.toasts.iter().map(|t| (t.tone, t.text.clone())).collect::<Vec<_>>());
+    let said = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, _| s.toasts.iter().map(|t| (t.tone, t.text.clone())).collect::<Vec<_>>())
+    };
     let export = |cx: &mut gpui::VisualTestContext, to: Option<&str>| {
         // From the command palette, as a user finds it.
         cx.simulate_keystrokes("f10");
@@ -42,7 +48,14 @@ fn a_note_is_saved_as_pdf(cx: &mut TestAppContext) {
     // Its title is the edited one: the text in memory was printed, before the note was saved.
     assert!(String::from_utf8_lossy(&pdf).contains("/Title (Rapport final)"));
     let told = said(cx);
-    assert!(told.iter().any(|(tone, t)| *tone == Tone::Info && t.contains("Rapport.pdf") && t.contains("absent.png") && t.contains("cut.png") && !t.contains(" p.png")), "{told:?}");
+    assert!(
+        told.iter().any(|(tone, t)| *tone == Tone::Info
+            && t.contains("Rapport.pdf")
+            && t.contains("absent.png")
+            && t.contains("cut.png")
+            && !t.contains(" p.png")),
+        "{told:?}"
+    );
 
     // The name is taken: a second file, the first one left alone.
     export(cx, Some("Rapport.pdf"));

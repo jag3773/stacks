@@ -15,16 +15,8 @@ impl EntityInputHandler for Editor {
         Some(self.content[range].to_string())
     }
 
-    fn selected_text_range(
-        &mut self,
-        _: bool,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<UTF16Selection> {
-        Some(UTF16Selection {
-            range: self.range_to_utf16(&self.sel),
-            reversed: self.reversed,
-        })
+    fn selected_text_range(&mut self, _: bool, _: &mut Window, _: &mut Context<Self>) -> Option<UTF16Selection> {
+        Some(UTF16Selection { range: self.range_to_utf16(&self.sel), reversed: self.reversed })
     }
 
     fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
@@ -49,10 +41,7 @@ impl EntityInputHandler for Editor {
         if range_utf16.is_none() && self.marked.is_none() {
             self.clear_cells(cx);
         }
-        let range = range_utf16
-            .map(|r| self.range_from_utf16(&r))
-            .or(self.marked.clone())
-            .unwrap_or(self.sel.clone());
+        let range = range_utf16.map(|r| self.range_from_utf16(&r)).or(self.marked.clone()).unwrap_or(self.sel.clone());
         if self.type_grid(text, cx) {
             return;
         }
@@ -90,10 +79,7 @@ impl EntityInputHandler for Editor {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let range = range_utf16
-            .map(|r| self.range_from_utf16(&r))
-            .or(self.marked.clone())
-            .unwrap_or(self.sel.clone());
+        let range = range_utf16.map(|r| self.range_from_utf16(&r)).or(self.marked.clone()).unwrap_or(self.sel.clone());
         let start = range.start;
         self.edit(range, text, cx);
         self.marked = (!text.is_empty()).then_some(start..start + text.len());
@@ -122,10 +108,7 @@ impl EntityInputHandler for Editor {
         let i = self.offset_from_utf16(range_utf16.start);
         let row = &self.rows[self.row_at(i)?];
         let p = row.pos(i.saturating_sub(row.start));
-        Some(Bounds::new(
-            point(self.origin.x + p.x, self.origin.y + row.y + row.pad + p.y),
-            size(px(2.), row.lh),
-        ))
+        Some(Bounds::new(point(self.origin.x + p.x, self.origin.y + row.y + row.pad + p.y), size(px(2.), row.lh)))
     }
 
     fn character_index_for_point(

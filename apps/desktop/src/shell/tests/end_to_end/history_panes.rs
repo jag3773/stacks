@@ -1,7 +1,7 @@
 //! Back and forward, shortcuts shown in menus, two panes.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let (shell, root) = (&j.shell, &j.root);
@@ -14,7 +14,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     fs::write(&hist_csv, "a,b\n1,2\n3,4\n5,6\n").unwrap();
     j.settle(cx);
     let (back, forward) = if cfg!(target_os = "macos") { ("cmd-[", "cmd-]") } else { ("alt-left", "alt-right") };
-    let seen = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| (s.pane().file_path().cloned(), s.pane().path.clone()));
+    let seen = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, _| (s.pane().file_path().cloned(), s.pane().path.clone()))
+    };
     let on_note = |path: &Path| (None, Some(path.to_path_buf()));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&hist_a, window, cx));
     // Far into the note: the cursor and scroll will be found again on return.
@@ -49,7 +51,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(seen(cx), on_note(&hist_a));
     cx.simulate_keystrokes(forward);
     assert_eq!(seen(cx).0, Some(hist_csv.clone()));
-    assert_eq!(shell.read_with(cx, |s, cx| s.shown_sheet().unwrap().read(cx).whereabouts().0), (1, 1), "the cell is found again");
+    assert_eq!(
+        shell.read_with(cx, |s, cx| s.shown_sheet().unwrap().read(cx).whereabouts().0),
+        (1, 1),
+        "the cell is found again"
+    );
     // The mouse's back and forward buttons.
     let middle = gpui::point(px(500.), px(400.));
     let navigate = |cx: &mut gpui::VisualTestContext, to| {
@@ -116,9 +122,13 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     }
     fs::write(pane("C"), "# Pane C\n\n[[Pane A]]\n").unwrap();
     j.settle(cx);
-    let open = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| (s.active, s.panes.iter().map(|pane| pane.path.clone()).collect::<Vec<_>>()));
+    let open = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, _| (s.active, s.panes.iter().map(|pane| pane.path.clone()).collect::<Vec<_>>()))
+    };
     let both = |active: usize, left: &str, right: &str| (active, vec![Some(pane(left)), Some(pane(right))]);
-    let pane_text = |cx: &mut gpui::VisualTestContext, pane: usize| shell.read_with(cx, |s, cx| s.panes[pane].editor.read(cx).text().to_string());
+    let pane_text = |cx: &mut gpui::VisualTestContext, pane: usize| {
+        shell.read_with(cx, |s, cx| s.panes[pane].editor.read(cx).text().to_string())
+    };
     // The tabs opened by the chapters before go: the panes start from a single tab.
     shell.update_in(cx, |s, window, cx| {
         while s.panes.len() > 1 {
@@ -140,7 +150,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("secondary-1 secondary-end");
     assert_eq!(open(cx).0, 0);
     cx.simulate_input("gauche");
-    assert_eq!((pane_text(cx, 0), pane_text(cx, 1)), ("# Pane A\n\ngauche".to_string(), "# Pane B\n\ndroite".to_string()));
+    assert_eq!(
+        (pane_text(cx, 0), pane_text(cx, 1)),
+        ("# Pane A\n\ngauche".to_string(), "# Pane B\n\ndroite".to_string())
+    );
     j.settle(cx);
     assert_eq!(fs::read_to_string(pane("A")).unwrap(), "# Pane A\n\ngauche");
     assert_eq!(fs::read_to_string(pane("B")).unwrap(), "# Pane B\n\ndroite");
@@ -151,7 +164,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(pane_text(cx, 1), "# Pane B\n\ndroite!");
     // From here, what each pane shows: the pane with input, then the note shown on each side.
     let shown = |cx: &mut gpui::VisualTestContext| {
-        shell.read_with(cx, |s, _| (s.group(), s.groups.iter().map(|g| s.panes[g.shown].path.clone()).collect::<Vec<_>>()))
+        shell.read_with(cx, |s, _| {
+            (s.group(), s.groups.iter().map(|g| s.panes[g.shown].path.clone()).collect::<Vec<_>>())
+        })
     };
     let sides = |active: usize, names: &[&str]| (active, names.iter().map(|n| Some(pane(n))).collect::<Vec<_>>());
     // Ctrl+Enter in the palette: the chosen note opens in the other pane, in a tab of its own.
@@ -172,7 +187,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(shown(cx), sides(0, &["D", "E"]));
     // Moving a note open in a tab out of sight: its tab follows.
     shell.update(cx, |s, cx| s.move_into(&pane("A"), &shelf, cx));
-    assert!(shell.read_with(cx, |s, _| s.pane_showing(&shelf.join("Pane A.md")).is_some() && s.pane_showing(&pane("A")).is_none()));
+    assert!(shell.read_with(cx, |s, _| s.pane_showing(&shelf.join("Pane A.md")).is_some()
+        && s.pane_showing(&pane("A")).is_none()));
     // Dragging a note from the tree onto a pane opens it there; the targeted half is tinted.
     shell.update(cx, |s, cx| {
         s.show_panel(nav::Mode::Tree, nav::Panel::Split, cx);
@@ -219,7 +235,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_mouse_up(half, MouseButton::Left, gpui::Modifiers::none());
     assert_eq!(shown(cx), sides(1, &["D", "B"]));
     // The layout is remembered: the width, and what each pane shows.
-    assert_eq!(config::load(config::File::Panes), format!("v3 row(0.5 0, 0.5 1)\n*{}\n*{}\n", pane("D").display(), pane("B").display()));
+    assert_eq!(
+        config::load(config::File::Panes),
+        format!("v3 row(0.5 0, 0.5 1)\n*{}\n*{}\n", pane("D").display(), pane("B").display())
+    );
     cx.simulate_keystrokes("secondary-w");
     assert_eq!(config::load(config::File::Panes), format!("v3 0\n*{}\n", pane("D").display()));
 }

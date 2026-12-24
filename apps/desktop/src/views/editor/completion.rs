@@ -70,7 +70,9 @@ impl Editor {
         // In a formula, only what a formula takes: a `/` there is a division.
         let found = match self.formula_cell(c) {
             Some(_) => self.formulas(c),
-            None => self.names(before, c).or_else(|| self.commands(before, c, line)).or_else(|| self.days(before, c, line)),
+            None => {
+                self.names(before, c).or_else(|| self.commands(before, c, line)).or_else(|| self.days(before, c, line))
+            }
         };
         let (start, items) = found?;
         (!items.is_empty() && self.ac_dismissed != Some(start)).then_some((start, items))
@@ -106,11 +108,24 @@ impl Editor {
 
     /// The headings of `note` that contain `query`, or its block ids if `query` starts with `^`.
     fn anchors(&self, note: &str, query: &str) -> Vec<Choice<'_>> {
-        let text = self.vault.sources.get(&note.trim().to_lowercase()).and_then(|path| fs::read_to_string(path).ok()).unwrap_or_default();
+        let text = self
+            .vault
+            .sources
+            .get(&note.trim().to_lowercase())
+            .and_then(|path| fs::read_to_string(path).ok())
+            .unwrap_or_default();
         let wanted = query.to_lowercase();
         let mut found: Vec<String> = match wanted.strip_prefix('^') {
-            Some(id) => logic::embed::block_ids(&text).into_iter().filter(|b| b.to_lowercase().contains(id)).map(|b| format!("^{b}")).collect(),
-            None => md::headings(&text).into_iter().filter(|(_, label, _)| label.to_lowercase().contains(&wanted)).map(|(_, label, _)| label.to_string()).collect(),
+            Some(id) => logic::embed::block_ids(&text)
+                .into_iter()
+                .filter(|b| b.to_lowercase().contains(id))
+                .map(|b| format!("^{b}"))
+                .collect(),
+            None => md::headings(&text)
+                .into_iter()
+                .filter(|(_, label, _)| label.to_lowercase().contains(&wanted))
+                .map(|(_, label, _)| label.to_string())
+                .collect(),
         };
         found.truncate(SHOWN);
         found.into_iter().map(Choice::Anchor).collect()
@@ -139,10 +154,15 @@ impl Editor {
         let at = before.rfind('@')?;
         let query = &before[at + 1..];
         let starts_word = before[..at].chars().next_back().is_none_or(char::is_whitespace);
-        if !starts_word || !query.chars().all(|ch| ch.is_alphanumeric() || matches!(ch, '-' | '\'' | '’')) || self.in_code(line) {
+        if !starts_word
+            || !query.chars().all(|ch| ch.is_alphanumeric() || matches!(ch, '-' | '\'' | '’'))
+            || self.in_code(line)
+        {
             return None;
         }
-        let items = logic::dates::dates(query, platform::clock::today()).into_iter().map(|(en, fr, date)| Choice::Date(en, fr, date));
+        let items = logic::dates::dates(query, platform::clock::today())
+            .into_iter()
+            .map(|(en, fr, date)| Choice::Date(en, fr, date));
         Some((c - query.len(), items.collect()))
     }
 

@@ -19,9 +19,15 @@ fn areas(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> Vec<Bounds<
 /// No two panes overlap, and each keeps its minimum size.
 fn apart(areas: &[Bounds<Pixels>]) {
     for (i, a) in areas.iter().enumerate() {
-        assert!(a.size.width >= pane::MIN_PANE - px(40.) && a.size.height >= pane::MIN_PANE_H - px(40.), "pane {i} too small: {a:?}");
+        assert!(
+            a.size.width >= pane::MIN_PANE - px(40.) && a.size.height >= pane::MIN_PANE_H - px(40.),
+            "pane {i} too small: {a:?}"
+        );
         for b in &areas[i + 1..] {
-            let overlap = a.left() < b.right() - px(1.) && b.left() < a.right() - px(1.) && a.top() < b.bottom() - px(1.) && b.top() < a.bottom() - px(1.);
+            let overlap = a.left() < b.right() - px(1.)
+                && b.left() < a.right() - px(1.)
+                && a.top() < b.bottom() - px(1.)
+                && b.top() < a.bottom() - px(1.);
             assert!(!overlap, "{a:?} overlaps {b:?}");
         }
     }
@@ -53,7 +59,10 @@ fn panes_split_move_resize_and_come_back(cx: &mut TestAppContext) {
     assert_eq!(state(&shell, cx), ("row(0.5 0, 0.5 col(0.5 1, 0.5 2))".into(), 2));
     let three = areas(&shell, cx);
     apart(&three);
-    assert!(three[1].bottom() <= three[2].top() + px(0.5) && (three[1].left() - three[2].left()).abs() < px(0.5), "{three:?}");
+    assert!(
+        three[1].bottom() <= three[2].top() + px(0.5) && (three[1].left() - three[2].left()).abs() < px(0.5),
+        "{three:?}"
+    );
     assert!(three[0].right() <= three[1].left() + px(0.5), "{three:?}");
 
     // Alt+Shift+arrows (Cmd+Alt on macOS) go from pane to pane; nothing beyond the edge.
@@ -93,7 +102,13 @@ fn panes_split_move_resize_and_come_back(cx: &mut TestAppContext) {
     assert!((dragged[0].size.width - pane::MIN_PANE).abs() < px(8.), "{dragged:?}");
     // A double click on it shares the columns evenly again.
     let border = cx.debug_bounds("pane-border--0").unwrap().center();
-    cx.simulate_event(gpui::MouseDownEvent { position: border, modifiers: gpui::Modifiers::none(), button: MouseButton::Left, click_count: 2, first_mouse: false });
+    cx.simulate_event(gpui::MouseDownEvent {
+        position: border,
+        modifiers: gpui::Modifiers::none(),
+        button: MouseButton::Left,
+        click_count: 2,
+        first_mouse: false,
+    });
     cx.simulate_mouse_up(border, MouseButton::Left, gpui::Modifiers::none());
     assert_eq!(state(&shell, cx).0, "row(0.5 0, 0.5 col(0.5 1, 0.5 2))");
 
@@ -123,7 +138,9 @@ fn panes_split_move_resize_and_come_back(cx: &mut TestAppContext) {
     // The tree comes back at the next start, each pane on what it showed.
     let (again, cx2) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx2.run_until_parked();
-    let back = again.read_with(cx2, |s, _| (s.layout.write(), s.groups.iter().map(|g| s.panes[g.shown].path.clone()).collect::<Vec<_>>()));
+    let back = again.read_with(cx2, |s, _| {
+        (s.layout.write(), s.groups.iter().map(|g| s.panes[g.shown].path.clone()).collect::<Vec<_>>())
+    });
     assert_eq!(back.0, "row(0.5 0, 0.5 col(0.5 1, 0.5 2))");
     assert_eq!(back.1[0], Some(note("Alpha")));
     assert_eq!(back.1[2], Some(note("Delta")));
@@ -165,7 +182,9 @@ fn tabs_dragged_into_place(cx: &mut TestAppContext) {
     }
     cx.run_until_parked();
     let names = |cx: &mut gpui::VisualTestContext, group: usize| {
-        shell.read_with(cx, |s, _| s.groups[group].tabs.iter().map(|&t| vault::stem(s.panes[t].path.as_ref().unwrap())).collect::<Vec<_>>())
+        shell.read_with(cx, |s, _| {
+            s.groups[group].tabs.iter().map(|&t| vault::stem(s.panes[t].path.as_ref().unwrap())).collect::<Vec<_>>()
+        })
     };
     assert_eq!(names(cx, 0), ["Alpha", "Beta", "Gamma"]);
     let none = gpui::Modifiers::none();
@@ -219,7 +238,10 @@ fn tabs_dragged_into_place(cx: &mut TestAppContext) {
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     let tint = cx.debug_bounds("pane-tint").unwrap();
-    assert!((tint.left() - area.center().x).abs() < px(1.) && (tint.right() - area.right()).abs() < px(1.), "{tint:?} {area:?}");
+    assert!(
+        (tint.left() - area.center().x).abs() < px(1.) && (tint.right() - area.right()).abs() < px(1.),
+        "{tint:?} {area:?}"
+    );
     cx.simulate_mouse_up(edge, MouseButton::Left, none);
     assert_eq!(state(&shell, cx), ("row(0.5 0, 0.5 1)".into(), 1));
     assert_eq!((names(cx, 0), names(cx, 1)), (vec!["Alpha".to_string(), "Beta".into()], vec!["Gamma".to_string()]));
@@ -232,7 +254,10 @@ fn tabs_dragged_into_place(cx: &mut TestAppContext) {
     assert_eq!((names(cx, 0), names(cx, 1)), (vec!["Alpha".to_string()], vec!["Gamma".to_string(), "Beta".into()]));
 
     // Escape halfway: the drag stops, nothing moves, and letting go does nothing.
-    let below = { let a = cx.debug_bounds("pane-0").unwrap(); point(a.center().x, a.bottom() - px(10.)) };
+    let below = {
+        let a = cx.debug_bounds("pane-0").unwrap();
+        point(a.center().x, a.bottom() - px(10.))
+    };
     hold(cx, "Beta", below);
     assert_eq!(aims(cx), (None, Some((0, Zone::Edge(Side::Down)))));
     cx.simulate_keystrokes("escape");
@@ -280,7 +305,8 @@ fn an_outside_write_keeps_the_place(cx: &mut TestAppContext) {
     fs::write(&path, &text).unwrap();
     shell.update(cx, |s, cx| s.rescan(&root, cx));
     cx.run_until_parked();
-    let (after, shown) = shell.read_with(cx, |s, cx| (s.pane().editor.read(cx).view(), s.pane().editor.read(cx).text().to_string()));
+    let (after, shown) =
+        shell.read_with(cx, |s, cx| (s.pane().editor.read(cx).view(), s.pane().editor.read(cx).text().to_string()));
     assert!(shown.contains("Écrit par un agent"));
     assert_eq!(after, before, "the reader was moved");
     // A text that got shorter than the cursor: the cursor goes to the end, nothing panics.
@@ -297,7 +323,8 @@ fn an_outside_write_keeps_the_place(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_watcher_waits_for_the_first_read(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "first-read");
-    let seen = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Dehors"));
+    let seen =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Dehors"));
     let wait = |cx: &mut gpui::VisualTestContext| {
         for _ in 0..2 {
             cx.executor().advance_clock(Duration::from_secs(3));
@@ -366,7 +393,8 @@ fn an_outside_write_while_typing_is_merged(cx: &mut TestAppContext) {
     shell.update(cx, |s, cx| s.rescan(&root, cx));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&path, window, cx));
     cx.run_until_parked();
-    let text = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
+    let text =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     let typing_at = |cx: &mut gpui::VisualTestContext, needle: &str, typed: &str| {
         let at = text(cx).find(needle).unwrap() + needle.len();
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.set_view(at, 0., cx)));
@@ -402,12 +430,18 @@ fn an_outside_write_while_typing_is_merged(cx: &mut TestAppContext) {
     let copy = root.join(format!("Plan (conflict {date}).md"));
     assert_eq!(fs::read_to_string(&copy).unwrap(), both.replace("Deuxième ligne", "Deuxième ligne agent"));
     let said = shell.read_with(cx, |s, _| s.toasts.iter().map(|t| (t.tone, t.text.clone())).collect::<Vec<_>>());
-    assert!(said.iter().any(|(tone, text)| *tone == Tone::Info && text.ends_with(&format!("Plan (conflict {date})"))), "{said:?}");
+    assert!(
+        said.iter().any(|(tone, text)| *tone == Tone::Info && text.ends_with(&format!("Plan (conflict {date})"))),
+        "{said:?}"
+    );
     // Again: the copy gets a number, nothing is overwritten.
     typing_at(cx, "Deuxième ligne ici", "!");
     fs::write(&path, both.replace("Deuxième ligne", "encore")).unwrap();
     save(cx);
-    assert_eq!(fs::read_to_string(root.join(format!("Plan (conflict {date}) 2.md"))).unwrap(), both.replace("Deuxième ligne", "encore"));
+    assert_eq!(
+        fs::read_to_string(root.join(format!("Plan (conflict {date}) 2.md"))).unwrap(),
+        both.replace("Deuxième ligne", "encore")
+    );
     assert_eq!(fs::read_to_string(&copy).unwrap(), both.replace("Deuxième ligne", "Deuxième ligne agent"));
 
     // The copy cannot be written (read-only folder): the note is not saved over the agent's text.
@@ -456,7 +490,9 @@ fn an_agent_shows_a_file(cx: &mut TestAppContext) {
     assert_eq!(shown(cx), Some(root.join("Ouverte.md")));
 
     let missing = root.join("Absente.md");
-    assert!(shell.update_in(cx, |s, window, cx| s.show_asked(&missing, window, cx)).unwrap_err().starts_with("no file at"));
+    assert!(
+        shell.update_in(cx, |s, window, cx| s.show_asked(&missing, window, cx)).unwrap_err().starts_with("no file at")
+    );
     let elsewhere = std::env::temp_dir().join(format!("stacks-elsewhere-{}.md", std::process::id()));
     fs::write(&elsewhere, "# Ailleurs\n").unwrap();
     let refused = shell.update_in(cx, |s, window, cx| s.show_asked(&elsewhere, window, cx)).unwrap_err();

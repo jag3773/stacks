@@ -1,7 +1,7 @@
 //! Drawing the window: title bar, panes, empty page, badges, resize edges.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 /// The number in the comments badge: "9+" beyond nine, so that it stays round.
 pub(super) fn badge_label(count: usize) -> String {
@@ -37,11 +37,23 @@ impl Render for Shell {
                     continue;
                 }
                 let pane = self.groups[group].shown;
-                let (area, said) = self.in_pane(pane, |this| this.render_pane(pane, group, pane == active, client, window, cx));
+                let (area, said) =
+                    self.in_pane(pane, |this| this.render_pane(pane, group, pane == active, client, window, cx));
                 let bar = self.render_tabs(group, client, cx);
                 // Its tab bar sits on the ground, above the sheet of the note.
                 let gap = bar.is_some();
-                areas.push(Some(div().size_full().min_w_0().min_h_0().flex().flex_col().when(gap, |d| d.gap(t.px(6.))).children(bar).child(area).into_any_element()));
+                areas.push(Some(
+                    div()
+                        .size_full()
+                        .min_w_0()
+                        .min_h_0()
+                        .flex()
+                        .flex_col()
+                        .when(gap, |d| d.gap(t.px(6.)))
+                        .children(bar)
+                        .child(area)
+                        .into_any_element(),
+                ));
                 if pane == active {
                     comments = said;
                 }
@@ -54,7 +66,8 @@ impl Render for Shell {
             // Measured while drawing: a new size that crowds the panes, or no longer does, asks for
             // one more frame (gpui forgets a notify sent while drawing).
             let (area, me, crowded) = (self.pane_box.clone(), cx.entity(), self.crowded_in(self.pane_box.get().size));
-            let (many, rects): (_, Vec<_>) = (self.groups.len() > 1, self.layout.rects().into_iter().map(|(_, r)| r).collect());
+            let (many, rects): (_, Vec<_>) =
+                (self.groups.len() > 1, self.layout.rects().into_iter().map(|(_, r)| r).collect());
             let note = div()
                 .flex_1()
                 .min_w_0()
@@ -82,7 +95,16 @@ impl Render for Shell {
                 self.panes_saved = state;
             }
             let toasts = self.render_toasts(cx);
-            let toasts = div().absolute().bottom(px(54.)).left_4().right_4().flex().flex_col().items_end().gap_2().children(toasts);
+            let toasts = div()
+                .absolute()
+                .bottom(px(54.))
+                .left_4()
+                .right_4()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap_2()
+                .children(toasts);
             // The left dock first: it settles which tool takes the keys.
             let docks = self.render_nav(window, cx);
             let docked = self.render_right_dock(window, cx);
@@ -107,7 +129,10 @@ impl Render for Shell {
             .text_color(t.text)
             .font_family(t.sans)
             .when(framed, |d| {
-                d.rounded(crate::ui::theme::frame_radius()).border_1().border_color(t.border).shadow(crate::ui::theme::frame_shadow(SHADOW / 2.))
+                d.rounded(crate::ui::theme::frame_radius())
+                    .border_1()
+                    .border_color(t.border)
+                    .shadow(crate::ui::theme::frame_shadow(SHADOW / 2.))
             })
             .track_focus(&self.focus)
             // The commands of the window: each table entry that does something.
@@ -210,12 +235,8 @@ impl Render for Shell {
                         d.cursor(match edge {
                             ResizeEdge::Top | ResizeEdge::Bottom => CursorStyle::ResizeUpDown,
                             ResizeEdge::Left | ResizeEdge::Right => CursorStyle::ResizeLeftRight,
-                            ResizeEdge::TopLeft | ResizeEdge::BottomRight => {
-                                CursorStyle::ResizeUpLeftDownRight
-                            }
-                            ResizeEdge::TopRight | ResizeEdge::BottomLeft => {
-                                CursorStyle::ResizeUpRightDownLeft
-                            }
+                            ResizeEdge::TopLeft | ResizeEdge::BottomRight => CursorStyle::ResizeUpLeftDownRight,
+                            ResizeEdge::TopRight | ResizeEdge::BottomLeft => CursorStyle::ResizeUpRightDownLeft,
                         })
                     })
             })
@@ -245,9 +266,13 @@ impl Shell {
         // input (a note already open in the other pane), it follows.
         if std::mem::take(&mut self.grab) {
             self.focus_pane(self.active, window, cx);
-        } else if let Some(pane) = self.groups.iter().map(|group| group.shown).find(|&pane| self.panes[pane].zone.contains_focused(window, cx)) {
+        } else if let Some(pane) =
+            self.groups.iter().map(|group| group.shown).find(|&pane| self.panes[pane].zone.contains_focused(window, cx))
+        {
             self.active = pane;
-        } else if (0..self.panes.len()).any(|tab| !self.groups.iter().any(|group| group.shown == tab) && self.tab_has_focus(tab, window, cx)) {
+        } else if (0..self.panes.len())
+            .any(|tab| !self.groups.iter().any(|group| group.shown == tab) && self.tab_has_focus(tab, window, cx))
+        {
             // Input was in a tab now out of sight, where no key would reach anything: the tab shown
             // takes it.
             self.focus_pane(self.active, window, cx);
@@ -301,7 +326,15 @@ impl Shell {
     /// What the tab shown by `group` keeps for its drawing: the note back when it has the input, its
     /// comments and the one under the caret, the focus rules of the board and of the list page, what
     /// the window around asks of the note (`Chrome`), the room the comments column takes.
-    fn settle_pane(&mut self, _pane: usize, group: usize, active: bool, client: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn settle_pane(
+        &mut self,
+        _pane: usize,
+        group: usize,
+        active: bool,
+        client: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let t = self.theme;
         let barred = self.groups[group].tabs.len() > 1;
         // The file or the cover picked in the panel goes away as soon as the note takes the input again.
@@ -323,7 +356,19 @@ impl Shell {
         // ponytail: the note is reread at each change (a search for `{==`); keep the
         // list from one version of the text to the next if very long notes suffer from it.
         let said: Vec<(String, String, usize, usize, usize, String)> = match self.pane().shows_note() && !board {
-            true => markdown::all_comments(self.pane().editor.read(cx).text()).into_iter().map(|n| (n.noted.into(), n.said.into(), n.at, n.inside, n.end, n.scope.map_or(String::new(), |s| s.to_string()))).collect(),
+            true => markdown::all_comments(self.pane().editor.read(cx).text())
+                .into_iter()
+                .map(|n| {
+                    (
+                        n.noted.into(),
+                        n.said.into(),
+                        n.at,
+                        n.inside,
+                        n.end,
+                        n.scope.map_or(String::new(), |s| s.to_string()),
+                    )
+                })
+                .collect(),
             false => Vec::new(),
         };
         // The comment the caret is in (none past the last) is a sheet.
@@ -358,8 +403,14 @@ impl Shell {
         let talk = !self.pane().said.is_empty();
         let strip = client && !barred;
         // A tab bar puts the note below the window buttons: its text no longer steps down for them.
-        let pill = (client && !barred && group == self.corner_group()).then(|| window.viewport_size().width - self.nav.left() - px(8.) - t.px(PILL_W));
-        let chrome = Chrome { corner: 1 + talk as usize + boards as usize, bar_here: active, pill, strip: if strip { t.px(STRIP) } else { px(0.) } };
+        let pill = (client && !barred && group == self.corner_group())
+            .then(|| window.viewport_size().width - self.nav.left() - px(8.) - t.px(PILL_W));
+        let chrome = Chrome {
+            corner: 1 + talk as usize + boards as usize,
+            bar_here: active,
+            pill,
+            strip: if strip { t.px(STRIP) } else { px(0.) },
+        };
         self.pane().editor.update(cx, |e, _| e.set_chrome(chrome));
         if active {
             // The comments column takes what the panel and the note leave it, 270 px at
@@ -460,28 +511,30 @@ impl Shell {
             .debug_selector(|| "window-pill".into())
             .map(drag_window)
             .when(controls.minimize, |d| {
-                d.child(icon_button("minimize", "minimize.svg", t.hover, t).on_click(|_, window, _| window.minimize_window()))
+                d.child(
+                    icon_button("minimize", "minimize.svg", t.hover, t)
+                        .on_click(|_, window, _| window.minimize_window()),
+                )
             })
             .when(controls.maximize, |d| {
                 let icon = if window.is_maximized() { "restore.svg" } else { "maximize.svg" };
                 d.child(icon_button("maximize", icon, t.hover, t).on_click(|_, window, _| window.zoom_window()))
             })
             // Closing is the one button that warns: its hover is the red of the callout recipe.
-            .child(
-                icon_button("close", "close.svg", t.danger_hover(), t)
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        if this.may_close_window(window, cx) {
-                            window.remove_window();
-                        }
-                    })),
-            )
+            .child(icon_button("close", "close.svg", t.danger_hover(), t).on_click(cx.listener(
+                |this, _, window, cx| {
+                    if this.may_close_window(window, cx) {
+                        window.remove_window();
+                    }
+                },
+            )))
     }
 
     /// Without a vault: the welcome page, which offers a ready-made one, opens one or clones one.
     pub(super) fn render_welcome(&self, body: Div, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
-            // Without a vault, a folder dropped on the welcome page becomes the vault.
-            body.drag_over::<gpui::ExternalPaths>(move |style, _, _, _| style.bg(t.selection))
+        // Without a vault, a folder dropped on the welcome page becomes the vault.
+        body.drag_over::<gpui::ExternalPaths>(move |style, _, _, _| style.bg(t.selection))
                 .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, window, cx| {
                     if let Some(dir) = paths.paths().iter().find(|p| p.is_dir()) {
                         this.switch_to(dir.clone(), window, cx);
@@ -608,7 +661,9 @@ impl Shell {
         let row = |id: (&'static str, usize), fill: bool| {
             div()
                 .id(id)
-                .debug_selector(move || if id.0 == "empty-today" { id.0.to_string() } else { format!("{}-{}", id.0, id.1) })
+                .debug_selector(
+                    move || if id.0 == "empty-today" { id.0.to_string() } else { format!("{}-{}", id.0, id.1) },
+                )
                 .flex()
                 .items_center()
                 .gap_2()
@@ -626,17 +681,18 @@ impl Shell {
         ];
         // A vault that cannot be read takes no note: neither a new one nor the day's.
         let closed = self.vault.as_ref().is_some_and(|root| self.unreadable.iter().any(|(dir, _)| dir == root));
-        let keys = actions.into_iter().enumerate().filter(|(i, _)| !(closed && *i == 1)).filter_map(|(i, (action, what))| {
-            let keys = keys::of(cx, action.as_ref());
-            let cap = keycaps(&keys, t, false);
-            (!keys.is_empty()).then(|| {
-                row(("empty-key", i), false)
-                    .gap(t.px(6.))
-                    .child(cap)
-                    .child(what)
-                    .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
-            })
-        });
+        let keys =
+            actions.into_iter().enumerate().filter(|(i, _)| !(closed && *i == 1)).filter_map(|(i, (action, what))| {
+                let keys = keys::of(cx, action.as_ref());
+                let cap = keycaps(&keys, t, false);
+                (!keys.is_empty()).then(|| {
+                    row(("empty-key", i), false)
+                        .gap(t.px(6.))
+                        .child(cap)
+                        .child(what)
+                        .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
+                })
+            });
         let day = (self.vault.is_some() && !closed).then(|| {
             row(("empty-today", 0), false)
                 .child(logo(t))
@@ -677,7 +733,15 @@ impl Shell {
         )
     }
 
-    pub(super) fn render_pane(&mut self, pane: usize, group: usize, active: bool, client: bool, window: &mut Window, cx: &mut Context<Self>) -> (gpui::AnyElement, Option<gpui::AnyElement>) {
+    pub(super) fn render_pane(
+        &mut self,
+        pane: usize,
+        group: usize,
+        active: bool,
+        client: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (gpui::AnyElement, Option<gpui::AnyElement>) {
         let t = self.theme;
         let many = self.alone().is_none() && self.groups.len() > 1;
         let barred = self.groups[group].tabs.len() > 1;
@@ -728,7 +792,11 @@ impl Shell {
         let boards = kanban::is_board(self.pane().editor.read(cx).text()) && self.pane().shows_note();
         let flip = boards.then(|| {
             ui::widgets::button("board-toggle", "board.svg", board, t)
-                .tooltip(ui::widgets::tip(if board { tr("Show the text", "Voir le texte") } else { tr("Show the board", "Voir le tableau") }, String::new(), t))
+                .tooltip(ui::widgets::tip(
+                    if board { tr("Show the text", "Voir le texte") } else { tr("Show the board", "Voir le tableau") },
+                    String::new(),
+                    t,
+                ))
                 .absolute()
                 .bottom_4()
                 // Always in the same place, board or text: left of the copy button.
@@ -736,7 +804,9 @@ impl Shell {
                 .h(t.px(30.))
                 .rounded(t.large())
                 // On the board the button says what it does; over the text there is no room for it.
-                .when(board, |d| d.w_auto().px_2().gap_1().text_size(t.font_small()).text_color(t.accent).child(tr("Text", "Texte")))
+                .when(board, |d| {
+                    d.w_auto().px_2().gap_1().text_size(t.font_small()).text_color(t.accent).child(tr("Text", "Texte"))
+                })
                 .when(!board, |d| d.w(t.px(30.)))
                 .occlude()
                 .on_click(cx.listener(|this, _, window, cx| this.toggle_board(window, cx)))
@@ -751,64 +821,87 @@ impl Shell {
                 (self.nav.total() - t.px(nav::RAIL) - panel - nav::NOTE_MIN).min(px(270.))
             })
             .filter(|width| *width >= px(140.));
-        let cards = said.iter().filter(|_| !self.comments_shut).enumerate().map(|(i, (noted, said, at, inside, _, scope))| {
-            let (at, inside) = (*at, *inside);
-            let group = format!("comment-{i}");
-            let words = |d: Div| d.text_color(if said.is_empty() { t.soft } else { t.text }).child(if said.is_empty() { tr("(nothing written yet)", "(rien d'écrit pour l'instant)").to_string() } else { said.to_string() });
-            // The quoted passage only reminds where the comment is: small, on a faint tint, two lines.
-            let quote = |text: String| div().min_w_0().px_1().rounded(t.small()).bg(t.hover).text_size(t.font_small()).text_color(t.soft).line_clamp(2).text_ellipsis().child(text);
-            div()
-                .id(("comment", i))
-                .debug_selector(|| format!("comment-{i}"))
-                .group(group.clone())
-                .px_3()
-                .py(t.px(10.))
-                .rounded(t.large())
-                // The comment under the caret is a small sheet on the ground; the others lie on it, with no line between.
-                .when(here == Some(i), |d| d.bg(t.bg).shadow(t.lifted()))
-                .flex()
-                .flex_col()
-                .gap_1()
-                .cursor_pointer()
-                // Where it is, in a table: `Cell C2`, above the commented text.
-                .when(!scope.is_empty() && !noted.is_empty(), |d| d.child(div().px_1().text_size(t.px(11.)).text_color(t.dim).child(scope.to_string())))
-                .child(
+        let cards =
+            said.iter().filter(|_| !self.comments_shut).enumerate().map(|(i, (noted, said, at, inside, _, scope))| {
+                let (at, inside) = (*at, *inside);
+                let group = format!("comment-{i}");
+                let words = |d: Div| {
+                    d.text_color(if said.is_empty() { t.soft } else { t.text }).child(if said.is_empty() {
+                        tr("(nothing written yet)", "(rien d'écrit pour l'instant)").to_string()
+                    } else {
+                        said.to_string()
+                    })
+                };
+                // The quoted passage only reminds where the comment is: small, on a faint tint, two lines.
+                let quote = |text: String| {
                     div()
-                        .flex()
-                        .items_start()
-                        .gap_1()
-                        .child(match (noted.is_empty(), scope.is_empty()) {
-                            // A row, a column, the table: what it is about is the chip.
-                            (true, false) => quote(scope.to_string()).flex_1(),
-                            // A comment on its own, in the text: it takes the place.
-                            (true, true) => words(div().flex_1().min_w_0().px_1()),
-                            (false, _) => quote(noted.to_string()).flex_1(),
-                        })
-                        // Shown under the pointer and on the keys' focus; always reachable by Tab.
-                        .child(
-                            ui::widgets::button(("resolve", i), "check.svg", false, t)
-                                .opacity(0.)
-                                .group_hover(group, |s| s.opacity(1.))
-                                .focus(|s| s.border_2().border_color(t.accent).opacity(1.))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    this.pane().editor.update(cx, |e, cx| e.resolve_comment(at, cx));
-                                    window.focus(&this.pane().editor.focus_handle(cx));
-                                })),
-                        ),
-                )
-                .when(!noted.is_empty() || !scope.is_empty(), |d| d.child(words(div().px_1())))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.pane().editor.update(cx, |e, cx| e.jump(inside, false, cx));
-                    window.focus(&this.pane().editor.focus_handle(cx));
-                }))
-        });
+                        .min_w_0()
+                        .px_1()
+                        .rounded(t.small())
+                        .bg(t.hover)
+                        .text_size(t.font_small())
+                        .text_color(t.soft)
+                        .line_clamp(2)
+                        .text_ellipsis()
+                        .child(text)
+                };
+                div()
+                    .id(("comment", i))
+                    .debug_selector(|| format!("comment-{i}"))
+                    .group(group.clone())
+                    .px_3()
+                    .py(t.px(10.))
+                    .rounded(t.large())
+                    // The comment under the caret is a small sheet on the ground; the others lie on it, with no line between.
+                    .when(here == Some(i), |d| d.bg(t.bg).shadow(t.lifted()))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .cursor_pointer()
+                    // Where it is, in a table: `Cell C2`, above the commented text.
+                    .when(!scope.is_empty() && !noted.is_empty(), |d| {
+                        d.child(div().px_1().text_size(t.px(11.)).text_color(t.dim).child(scope.to_string()))
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .items_start()
+                            .gap_1()
+                            .child(match (noted.is_empty(), scope.is_empty()) {
+                                // A row, a column, the table: what it is about is the chip.
+                                (true, false) => quote(scope.to_string()).flex_1(),
+                                // A comment on its own, in the text: it takes the place.
+                                (true, true) => words(div().flex_1().min_w_0().px_1()),
+                                (false, _) => quote(noted.to_string()).flex_1(),
+                            })
+                            // Shown under the pointer and on the keys' focus; always reachable by Tab.
+                            .child(
+                                ui::widgets::button(("resolve", i), "check.svg", false, t)
+                                    .opacity(0.)
+                                    .group_hover(group, |s| s.opacity(1.))
+                                    .focus(|s| s.border_2().border_color(t.accent).opacity(1.))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        cx.stop_propagation();
+                                        this.pane().editor.update(cx, |e, cx| e.resolve_comment(at, cx));
+                                        window.focus(&this.pane().editor.focus_handle(cx));
+                                    })),
+                            ),
+                    )
+                    .when(!noted.is_empty() || !scope.is_empty(), |d| d.child(words(div().px_1())))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.pane().editor.update(cx, |e, cx| e.jump(inside, false, cx));
+                        window.focus(&this.pane().editor.focus_handle(cx));
+                    }))
+            });
         let comments = column.map(|column| {
             let title = format!("{} ({})", tr("Comments", "Commentaires"), said.len());
-            let shut = ui::widgets::button("comments-shut", "close.svg", false, t).debug_selector(|| "comments-shut".into()).tooltip(ui::widgets::tip(tr("Close", "Fermer"), String::new(), t)).on_click(cx.listener(|this, _, _, cx| {
-                this.comments_shut = true;
-                cx.notify();
-            }));
+            let shut = ui::widgets::button("comments-shut", "close.svg", false, t)
+                .debug_selector(|| "comments-shut".into())
+                .tooltip(ui::widgets::tip(tr("Close", "Fermer"), String::new(), t))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.comments_shut = true;
+                    cx.notify();
+                }));
             div()
                 .id("comments")
                 .debug_selector(|| "comments".into())
@@ -825,7 +918,14 @@ impl Shell {
                 .gap(nav::GAP)
                 .overflow_y_scroll()
                 .track_scroll(&self.comments_scroll)
-                .child(div().flex().items_center().px_3().child(div().flex_1().text_color(t.soft).child(title)).child(shut))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .px_3()
+                        .child(div().flex_1().text_color(t.soft).child(title))
+                        .child(shut),
+                )
                 .children(cards)
         });
         let copy = ui::widgets::button("copy-all", if self.copied { "check.svg" } else { "export.svg" }, false, t)
@@ -833,9 +933,13 @@ impl Shell {
             .tooltip(ui::widgets::tip(tr("Share / Export", "Partager / Exporter"), keys::of(cx, &ShareDocument), t))
             .absolute()
             // In an exceptionally narrow note, keep the centered formatting toggle reachable.
-            .map(|d| if self.pane().file().is_none() && self.pane().editor.read(cx).crowded_footer() {
-                d.top(t.px(52.))
-            } else { d.bottom_4() })
+            .map(|d| {
+                if self.pane().file().is_none() && self.pane().editor.read(cx).crowded_footer() {
+                    d.top(t.px(52.))
+                } else {
+                    d.bottom_4()
+                }
+            })
             .right_4()
             .size(t.px(30.))
             .rounded(t.large())
@@ -850,7 +954,10 @@ impl Shell {
         let tool = self.pane().tool();
         let settings = self.pane().settings();
         // The views whose top room is empty: the strip can lie over it.
-        let free_top = tool.is_none() && !settings && self.pane().figure().is_none() && (listing.is_some() || board || matches!(file, None | Some((_, FileKind::Image))));
+        let free_top = tool.is_none()
+            && !settings
+            && self.pane().figure().is_none()
+            && (listing.is_some() || board || matches!(file, None | Some((_, FileKind::Image))));
         let note = match file {
             _ if settings => note.child(self.render_settings(window, cx)),
             _ if let Some(tool) = tool => note.flex().flex_col().child(match tool {
@@ -877,7 +984,16 @@ impl Shell {
             }
             Some((path, FileKind::Image)) => {
                 // A big picture takes a while: it says so after a moment; a file that is no picture says so too.
-                let said = move |text: &'static str| move || div().debug_selector(|| "image-said".into()).text_size(t.font_body()).text_color(t.soft).child(text).into_any_element();
+                let said = move |text: &'static str| {
+                    move || {
+                        div()
+                            .debug_selector(|| "image-said".into())
+                            .text_size(t.font_body())
+                            .text_color(t.soft)
+                            .child(text)
+                            .into_any_element()
+                    }
+                };
                 note.p_6().flex().items_center().justify_center().child(
                     img(path)
                         .max_w_full()
@@ -892,7 +1008,11 @@ impl Shell {
                 note.child(self.pane().editor.clone()).children(empty).children(talk).children(flip)
             }
         };
-        let note = note.when(!self.share_choices(pane).is_empty() && matches!(self.pane().file().map(|f| &f.kind), None | Some(FileKind::Image)), |d| d.child(copy));
+        let note = note.when(
+            !self.share_choices(pane).is_empty()
+                && matches!(self.pane().file().map(|f| &f.kind), None | Some(FileKind::Image)),
+            |d| d.child(copy),
+        );
         // While a tab or a file from the tree is dragged, the area that would receive it is tinted:
         // the whole pane, or the half a new pane would take.
         let tint = self.pane_aim.filter(|(over, _)| *over == group).map(|(_, zone)| {
@@ -946,7 +1066,9 @@ impl Shell {
                     this.drop_paths(paths.paths().to_vec(), aim, cx);
                 }
             }))
-            .on_drag_move(cx.listener(move |this, e: &gpui::DragMoveEvent<nav::Dragged>, _, cx| this.aim_pane(group, None, e.bounds, e.event.position, cx)))
+            .on_drag_move(cx.listener(move |this, e: &gpui::DragMoveEvent<nav::Dragged>, _, cx| {
+                this.aim_pane(group, None, e.bounds, e.event.position, cx)
+            }))
             .on_drop(cx.listener(move |this, dragged: &nav::Dragged, window, cx| {
                 if let Some(((_, zone), path)) = this.pane_aim.take().zip(dragged.paths.first().cloned()) {
                     this.drop_on_pane(group, zone, &path, window, cx);
@@ -962,19 +1084,48 @@ impl Shell {
                 }
             }))
             .child(note)
-            .when(strip && free_top, |d| d.child(div().debug_selector(move || format!("drag-strip-{group}")).absolute().top_0().left_0().right_0().h(t.px(STRIP)).map(drag_window)))
+            .when(strip && free_top, |d| {
+                d.child(
+                    div()
+                        .debug_selector(move || format!("drag-strip-{group}"))
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .h(t.px(STRIP))
+                        .map(drag_window),
+                )
+            })
             // The active pane of several: a 1 px ring around its sheet, the accent at 30 %. Alone, a pane needs none.
-            .when(many && active, |d| d.child(div().debug_selector(|| "pane-active".into()).absolute().inset_0().rounded(t.sheet()).border_1().border_color(t.accent.opacity(0.3))))
+            .when(many && active, |d| {
+                d.child(
+                    div()
+                        .debug_selector(|| "pane-active".into())
+                        .absolute()
+                        .inset_0()
+                        .rounded(t.sheet())
+                        .border_1()
+                        .border_color(t.accent.opacity(0.3)),
+                )
+            })
             .children(tint);
         (area.into_any_element(), comments.map(IntoElement::into_any_element))
     }
 
     /// The panes of `node`, each area taken from `areas` (by pane), with a border to drag between
     /// two neighbours. `path` is the node's place in the tree, as `Node::rect_of` reads it.
-    fn render_layout(&self, node: &Node, path: &mut Vec<usize>, areas: &mut [Option<gpui::AnyElement>], cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn render_layout(
+        &self,
+        node: &Node,
+        path: &mut Vec<usize>,
+        areas: &mut [Option<gpui::AnyElement>],
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
         let t = self.theme;
         let (axis, children) = match node {
-            Node::Pane(group) => return areas.get_mut(*group).and_then(Option::take).unwrap_or_else(|| div().into_any_element()),
+            Node::Pane(group) => {
+                return areas.get_mut(*group).and_then(Option::take).unwrap_or_else(|| div().into_any_element());
+            }
             Node::Split(axis, children) => (*axis, children),
         };
         let row = axis == layout::Axis::Row;
@@ -983,9 +1134,12 @@ impl Shell {
             if at > 0 {
                 let (here, border) = (path.clone(), at - 1);
                 let dragged = self.pane_drag.as_ref().is_some_and(|(p, b)| *p == here && *b == border);
-                let id = format!("pane-border-{}-{border}", here.iter().map(usize::to_string).collect::<Vec<_>>().join("."));
+                let id =
+                    format!("pane-border-{}-{border}", here.iter().map(usize::to_string).collect::<Vec<_>>().join("."));
                 // The border is the gap between two sheets: a line only while the pointer is on it.
-                let line = div().bg(if dragged { t.accent } else { gpui::transparent_black() }).group_hover("pane-border", |s| s.bg(t.accent));
+                let line = div()
+                    .bg(if dragged { t.accent } else { gpui::transparent_black() })
+                    .group_hover("pane-border", |s| s.bg(t.accent));
                 split = split.child(
                     div()
                         .id(gpui::SharedString::from(id.clone()))
@@ -995,8 +1149,17 @@ impl Shell {
                         .flex()
                         .justify_center()
                         .map(|d| match row {
-                            true => d.w(nav::GAP).h_full().cursor(CursorStyle::ResizeLeftRight).child(line.w(px(2.)).h_full()),
-                            false => d.h(nav::GAP).w_full().flex_col().cursor(CursorStyle::ResizeUpDown).child(line.h(px(2.)).w_full()),
+                            true => d
+                                .w(nav::GAP)
+                                .h_full()
+                                .cursor(CursorStyle::ResizeLeftRight)
+                                .child(line.w(px(2.)).h_full()),
+                            false => d
+                                .h(nav::GAP)
+                                .w_full()
+                                .flex_col()
+                                .cursor(CursorStyle::ResizeUpDown)
+                                .child(line.h(px(2.)).w_full()),
                         })
                         // Held, it follows the pointer; a double click shares this split evenly.
                         .on_mouse_down(
@@ -1017,7 +1180,8 @@ impl Shell {
                 );
             }
             path.push(at);
-            let mut cell = div().flex_basis(px(0.)).min_w_0().min_h_0().flex().child(self.render_layout(child, path, areas, cx));
+            let mut cell =
+                div().flex_basis(px(0.)).min_w_0().min_h_0().flex().child(self.render_layout(child, path, areas, cx));
             cell.style().flex_grow = Some(*share);
             path.pop();
             split = split.child(cell);

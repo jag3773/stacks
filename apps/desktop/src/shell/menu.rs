@@ -1,21 +1,21 @@
 //! The context menu of the tree and the note, and what each entry does.
 
+use super::*;
+use crate::ui::assets::ICON_SET;
+use crate::views::nav::*;
+use crate::{views::editor, views::graph};
+use gpui::{
+    Action, Animation, AnimationExt, ClipboardItem, Context, Focusable, MouseButton, MouseDownEvent, Window, div,
+    ease_out_quint, prelude::*, px,
+};
+use logic::lang::tr;
+use logic::markdown::Link;
 use std::{
     fs,
     path::{Path, PathBuf},
     time::Duration,
 };
-use gpui::{
-    Action, Animation, AnimationExt, ClipboardItem, Context, Focusable, MouseButton,
-    MouseDownEvent, Window, div, ease_out_quint, prelude::*, px,
-};
-use logic::markdown::Link;
-use logic::lang::tr;
 use store::vault;
-use crate::{views::editor, views::graph};
-use super::*;
-use crate::ui::assets::ICON_SET;
-use crate::views::nav::*;
 
 impl Shell {
     /// Runs a context menu entry on `target` (`None`: the vault).
@@ -45,7 +45,11 @@ impl Shell {
         }
         if let (Do::Icon, Some(path)) = (what, &target) {
             // On the item's icon if it has one, else on "no icon".
-            let chosen = self.icons.get(path).and_then(|mine| ICON_SET.iter().position(|(file, _)| file[2..file.len() - 4] == *mine)).map_or(0, |i| i + 1);
+            let chosen = self
+                .icons
+                .get(path)
+                .and_then(|mine| ICON_SET.iter().position(|(file, _)| file[2..file.len() - 4] == *mine))
+                .map_or(0, |i| i + 1);
             self.icon_pick = Some(IconPick { at, path: path.clone(), chosen, back: window.focused(cx) });
             window.focus(&self.menu_focus);
             return;
@@ -121,7 +125,9 @@ impl Shell {
             (Do::NewFolder, _) => {
                 // The folder is created in the selection's: the field says so.
                 let label = match dir.file_name().filter(|_| dir != root) {
-                    Some(name) => format!("{} « {} »", tr("Folder name, in", "Nom du dossier, dans"), name.to_string_lossy()),
+                    Some(name) => {
+                        format!("{} « {} »", tr("Folder name, in", "Nom du dossier, dans"), name.to_string_lossy())
+                    }
                     None => tr("Folder name", "Nom du dossier").to_string(),
                 };
                 self.ask(label, "", window, cx, move |this, name, _, cx| {
@@ -138,7 +144,11 @@ impl Shell {
             }
             (Do::Rename, Some(path)) => {
                 let label = tr("Rename: new name", "Renommer : nouveau nom");
-                let current = if is_dir { path.file_name().unwrap_or_default().to_string_lossy().into_owned() } else { vault::stem(&path) };
+                let current = if is_dir {
+                    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+                } else {
+                    vault::stem(&path)
+                };
                 self.ask(label, &current.clone(), window, cx, move |this, name, _, cx| {
                     if name == current {
                         return;
@@ -232,13 +242,17 @@ impl Shell {
     /// not offered for itself, nor what is inside it.
     fn ask_move(&mut self, items: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else { return };
-        let mut dirs: Vec<PathBuf> = self.dirs.iter().filter(|d| !items.iter().any(|item| d.starts_with(item))).cloned().collect();
+        let mut dirs: Vec<PathBuf> =
+            self.dirs.iter().filter(|d| !items.iter().any(|item| d.starts_with(item))).cloned().collect();
         dirs.sort();
         dirs.insert(0, root.clone());
-        let names = dirs.iter().map(|d| match d.strip_prefix(&root) {
-            Ok(rel) if !rel.as_os_str().is_empty() => rel.to_string_lossy().into_owned(),
-            _ => format!("{} ({})", vault::shown(&root), tr("the vault", "le coffre")),
-        }).collect();
+        let names = dirs
+            .iter()
+            .map(|d| match d.strip_prefix(&root) {
+                Ok(rel) if !rel.as_os_str().is_empty() => rel.to_string_lossy().into_owned(),
+                _ => format!("{} ({})", vault::shown(&root), tr("the vault", "le coffre")),
+            })
+            .collect();
         let back = window.focused(cx);
         let theme = self.theme;
         let palette = cx.new(|cx| Palette::choose(tr("Move to", "Déplacer vers"), names, "", theme, cx));
@@ -246,7 +260,12 @@ impl Shell {
             if matches!(event, PaletteEvent::Preview(_)) {
                 return;
             }
-            let chosen = palette.read(cx).chosen().and_then(|i| dirs.get(i)).cloned().filter(|_| matches!(event, PaletteEvent::Submit(_)));
+            let chosen = palette
+                .read(cx)
+                .chosen()
+                .and_then(|i| dirs.get(i))
+                .cloned()
+                .filter(|_| matches!(event, PaletteEvent::Submit(_)));
             this.palette = None;
             if let Some(back) = &back {
                 window.focus(back);
@@ -282,7 +301,11 @@ impl Shell {
     pub(super) fn menu_from_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.nav.focus().is_focused(window) {
             let Some(target) = self.nav.sel().clone() else { return };
-            let at = self.nav.sel_at().get().map_or(point(px(60.), px(60.)), |row| row.bottom_left() + point(px(24.), px(0.)));
+            let at = self
+                .nav
+                .sel_at()
+                .get()
+                .map_or(point(px(60.), px(60.)), |row| row.bottom_left() + point(px(24.), px(0.)));
             if self.vault.as_ref().is_some_and(|root| target.starts_with(root)) || tag_of(&target).is_some() {
                 self.show_menu(Menu::on_entry(at, Some(target)).by_keys(), window, cx);
             }
@@ -327,7 +350,9 @@ impl Shell {
     pub(super) fn menu_groups(&self, cx: &App) -> Vec<Vec<(&'static str, Do)>> {
         let Some(menu) = self.menu.as_ref() else { return Vec::new() };
         if let Some(pane) = menu.share_of() {
-            return vec![self.share_choices(pane).into_iter().map(|choice| (choice.label(), Do::Share(choice))).collect()];
+            return vec![
+                self.share_choices(pane).into_iter().map(|choice| (choice.label(), Do::Share(choice))).collect(),
+            ];
         }
         let is_dir = menu.target().is_none_or(|p| self.dirs.contains(p));
         let tree = self.nav.mode() == Mode::Tree;
@@ -339,11 +364,17 @@ impl Shell {
         if menu.tab().is_some() {
             groups[0].push((tr("Close", "Fermer"), Do::CloseTab));
             groups[0].push((tr("Close other tabs", "Fermer les autres onglets"), Do::CloseOtherTabs));
-            groups[0].push((tr("Close all tabs in this pane", "Fermer tous les onglets de ce volet"), Do::CloseTabsInPane));
+            groups[0]
+                .push((tr("Close all tabs in this pane", "Fermer tous les onglets de ce volet"), Do::CloseTabsInPane));
         } else if menu.block() {
             // A block's handle: what it can become, move or duplicate it, copy it, delete it.
             use editor::BlockOp;
-            groups[0].extend(BlockOp::ALL.into_iter().filter(|op| matches!(op, BlockOp::Turn(_))).map(|op| (op.label(), Do::Block(op))));
+            groups[0].extend(
+                BlockOp::ALL
+                    .into_iter()
+                    .filter(|op| matches!(op, BlockOp::Turn(_)))
+                    .map(|op| (op.label(), Do::Block(op))),
+            );
             groups[1].extend([BlockOp::Duplicate, BlockOp::Up, BlockOp::Down].map(|op| (op.label(), Do::Block(op))));
             groups[2].push((label::<editor::Copy>(), Do::Copy));
             groups[2].push((label::<editor::Cut>(), Do::Cut));
@@ -378,8 +409,18 @@ impl Shell {
                 groups[2].push((label::<editor::Strike>(), Do::Strike));
                 groups[2].push((label::<editor::Highlight>(), Do::Highlight));
                 groups[2].push((label::<editor::InlineCode>(), Do::Code));
-                groups[2].push((if web { tr("Edit the link", "Modifier le lien") } else { tr("Make a link", "Faire un lien") }, Do::Link));
-                groups[2].push((if menu.commented() { tr("Resolve the comment", "Résoudre le commentaire") } else { label::<editor::Comment>() }, Do::Comment));
+                groups[2].push((
+                    if web { tr("Edit the link", "Modifier le lien") } else { tr("Make a link", "Faire un lien") },
+                    Do::Link,
+                ));
+                groups[2].push((
+                    if menu.commented() {
+                        tr("Resolve the comment", "Résoudre le commentaire")
+                    } else {
+                        label::<editor::Comment>()
+                    },
+                    Do::Comment,
+                ));
                 // The targeted lines, from one kind of list to another.
                 groups[3].push((tr("Bulleted list", "Liste à puces"), Do::Bullets));
                 groups[3].push((tr("Numbered list", "Liste numérotée"), Do::Numbered));
@@ -458,7 +499,12 @@ impl Shell {
                 // The whole label, then its shortcut, dimmer, pinned to the right: the
                 // menu takes the width they need.
                 .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label))
-                .child(keycaps(&what.keys(cx), t, on).debug_selector(move || format!("menu-keys-{label}")).flex_none().ml_4())
+                .child(
+                    keycaps(&what.keys(cx), t, on)
+                        .debug_selector(move || format!("menu-keys-{label}"))
+                        .flex_none()
+                        .ml_4(),
+                )
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, window, cx| {
@@ -491,35 +537,37 @@ impl Shell {
                 .on_mouse_down(MouseButton::Right, close())
                 // The menu is as wide as its longest label with its shortcut, whatever
                 // the font, and stays in the window, even opened near an edge.
-                .child(gpui::anchored().position(at).snap_to_window_with_margin(t.px(8.)).child(
-                    crate::ui::widgets::floating(t)
-                        .debug_selector(|| "menu".into())
-                        .track_focus(&self.menu_focus)
-                        .key_context(crate::ui::keys::context::MENU)
-                        // Escape is the window's `CloseHelp` before it is a key.
-                        .on_action(cx.listener(|this, _: &CloseHelp, window, cx| this.close_menu(window, cx)))
-                        .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, window, cx| {
-                            if e.keystroke.modifiers.modified() {
-                                return;
-                            }
-                            if this.menu_key(&e.keystroke.key, window, cx) {
-                                cx.stop_propagation();
-                            }
-                        }))
-                        .id("menu-list")
-                        .min_w(t.px(230.).min(room.width))
-                        .max_w(room.width)
-                        .max_h(room.height)
-                        .overflow_y_scroll()
-                        .py(t.px(6.))
-                        .text_size(t.font_body())
-                        .children(rows)
-                        .with_animation(
-                            "menu-in",
-                            Animation::new(Duration::from_millis(110)).with_easing(ease_out_quint()),
-                            |menu, delta| menu.opacity(delta),
-                        ),
-                )),
+                .child(
+                    gpui::anchored().position(at).snap_to_window_with_margin(t.px(8.)).child(
+                        crate::ui::widgets::floating(t)
+                            .debug_selector(|| "menu".into())
+                            .track_focus(&self.menu_focus)
+                            .key_context(crate::ui::keys::context::MENU)
+                            // Escape is the window's `CloseHelp` before it is a key.
+                            .on_action(cx.listener(|this, _: &CloseHelp, window, cx| this.close_menu(window, cx)))
+                            .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, window, cx| {
+                                if e.keystroke.modifiers.modified() {
+                                    return;
+                                }
+                                if this.menu_key(&e.keystroke.key, window, cx) {
+                                    cx.stop_propagation();
+                                }
+                            }))
+                            .id("menu-list")
+                            .min_w(t.px(230.).min(room.width))
+                            .max_w(room.width)
+                            .max_h(room.height)
+                            .overflow_y_scroll()
+                            .py(t.px(6.))
+                            .text_size(t.font_body())
+                            .children(rows)
+                            .with_animation(
+                                "menu-in",
+                                Animation::new(Duration::from_millis(110)).with_easing(ease_out_quint()),
+                                |menu, delta| menu.opacity(delta),
+                            ),
+                    ),
+                ),
         )
     }
 }

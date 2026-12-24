@@ -60,7 +60,8 @@ impl Command {
     /// « Create », so Enter runs it rather than making a note of that name.
     pub fn named(&self, query: &str) -> bool {
         let query = crate::lang::fold(query.trim());
-        query.chars().count() >= 3 && self.also.split_whitespace().any(|word| crate::lang::fold(word).starts_with(&query))
+        query.chars().count() >= 3
+            && self.also.split_whitespace().any(|word| crate::lang::fold(word).starts_with(&query))
     }
 }
 
@@ -130,7 +131,12 @@ mod tests {
 
     #[test]
     fn puts_the_group_of_the_view_first() {
-        let list = vec![command("a", Group::Note), command("b", Group::Table), command("c", Group::Go), command("d", Group::Table)];
+        let list = vec![
+            command("a", Group::Note),
+            command("b", Group::Table),
+            command("c", Group::Go),
+            command("d", Group::Table),
+        ];
         let (sorted, here) = arrange(list.clone(), Some(Group::Table));
         assert_eq!(sorted.iter().map(|c| c.action).collect::<Vec<_>>(), ["b", "d", "a", "c"]);
         assert_eq!(here, 2);

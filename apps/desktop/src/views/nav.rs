@@ -9,15 +9,37 @@ use std::{
 };
 
 use gpui::{
-    Context, FocusHandle, Entity, Pixels, Point, UniformListScrollHandle, Window,
-    actions, div, prelude::*, px,
+    Context, Entity, FocusHandle, Pixels, Point, UniformListScrollHandle, Window, actions, div, prelude::*, px,
 };
 
-use logic::{dates::Date, markdown::Link};
-use logic::lang::tr;
 use crate::{ui::theme::Theme, views::editor, views::field::Field};
+use logic::lang::tr;
+use logic::{dates::Date, markdown::Link};
 
-actions!(nav, [ShowCalendar, PrevMonth, NextMonth, ShowTree, ShowRecent, ShowGraph, ShowTags, ShowLinks, ToggleFull, Prev, Next, Fold, Unfold, Open, Close, NewFolder, Rename, Duplicate, Trash]);
+actions!(
+    nav,
+    [
+        ShowCalendar,
+        PrevMonth,
+        NextMonth,
+        ShowTree,
+        ShowRecent,
+        ShowGraph,
+        ShowTags,
+        ShowLinks,
+        ToggleFull,
+        Prev,
+        Next,
+        Fold,
+        Unfold,
+        Open,
+        Close,
+        NewFolder,
+        Rename,
+        Duplicate,
+        Trash
+    ]
+);
 // The entries of a row's menu that have no other way, for the open file, from the palette.
 actions!(nav, [OpenAside, SetIcon, ShowFolder, CopyLink, CopyPath, CopyRelative, Reveal, MoveTo]);
 
@@ -203,8 +225,17 @@ pub enum Do {
 /// Formats available from the current document's sharing menu.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Share {
-    MarkdownCopy, PlainCopy, MarkdownSave, PlainSave, SvgCopy, SvgSave, Png,
-    TableCopy, TableExport, ImageSave, Pdf,
+    MarkdownCopy,
+    PlainCopy,
+    MarkdownSave,
+    PlainSave,
+    SvgCopy,
+    SvgSave,
+    Png,
+    TableCopy,
+    TableExport,
+    ImageSave,
+    Pdf,
 }
 
 impl Share {
@@ -229,7 +260,7 @@ impl Do {
     /// The shortcut that does the same as this menu entry, as currently in force;
     /// nothing when the action has none.
     pub fn keys(self, cx: &gpui::App) -> String {
-        use crate::{views::editor, ui::keys::of};
+        use crate::{ui::keys::of, views::editor};
         match self {
             Do::Open => of(cx, &Open),
             Do::NewNote => of(cx, &crate::actions::NewNote),
@@ -707,7 +738,8 @@ impl Nav {
 
     /// The tool is drawn in a dock that is open.
     pub fn docked(&self, mode: Mode, tabs: &[Mode]) -> bool {
-        self.left_open(tabs) && self.dock_tools(false, tabs).contains(&mode) || self.right_open(tabs) && self.dock_tools(true, tabs).contains(&mode)
+        self.left_open(tabs) && self.dock_tools(false, tabs).contains(&mode)
+            || self.right_open(tabs) && self.dock_tools(true, tabs).contains(&mode)
     }
 
     /// The tool's view comes into `Nav` and its dock opens on it: alone, as the panel always did,
@@ -760,7 +792,11 @@ impl Nav {
     /// The tool the keys go to when `hide_tool` left the dock `right`: the first one in sight in
     /// that dock, else in the other.
     pub fn next_docked(&self, right: bool, tabs: &[Mode]) -> Option<Mode> {
-        self.dock_tools(right, tabs).first().or(self.dock_tools(!right, tabs).first()).copied().filter(|m| self.docked(*m, tabs))
+        self.dock_tools(right, tabs)
+            .first()
+            .or(self.dock_tools(!right, tabs).first())
+            .copied()
+            .filter(|m| self.docked(*m, tabs))
     }
 
     /// A tool stacked in a dock folds down to its header, or unfolds.
@@ -955,13 +991,13 @@ impl Listing {
     }
 }
 
-pub use logic::tree::{Row, tag_of, tag_rows, tree_rows};
 pub use logic::rows::{ellipsize, share, split_ext};
+pub use logic::tree::{Row, tag_of, tag_rows, tree_rows};
 
 #[cfg(test)]
 mod tests {
-    use platform::scratch::TempDir;
     use super::*;
+    use platform::scratch::TempDir;
     use std::fs;
 
     #[test]
@@ -985,8 +1021,15 @@ mod tests {
         assert_eq!(row("a/Dossier.v2", Some(false)).icon(), "folder.svg");
         assert_eq!(row("a/Dossier.v2", Some(true)).icon(), "folder-open.svg");
         for (file, icon) in [
-            ("note.md", "note.svg"), ("NOTE.MD", "note.svg"), ("table.CSV", "table.svg"), ("t.tsv", "table.svg"),
-            ("schéma.svg", "diagram.svg"), ("photo.PNG", "image.svg"), ("p.jpg", "image.svg"), ("doc.pdf", "file.svg"), ("sans extension", "file.svg"),
+            ("note.md", "note.svg"),
+            ("NOTE.MD", "note.svg"),
+            ("table.CSV", "table.svg"),
+            ("t.tsv", "table.svg"),
+            ("schéma.svg", "diagram.svg"),
+            ("photo.PNG", "image.svg"),
+            ("p.jpg", "image.svg"),
+            ("doc.pdf", "file.svg"),
+            ("sans extension", "file.svg"),
         ] {
             assert_eq!(row(file, None).icon(), icon, "{file}");
         }

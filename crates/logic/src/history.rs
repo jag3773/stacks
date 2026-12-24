@@ -205,7 +205,9 @@ mod tests {
     #[test]
     fn follows_renames_and_forgets_what_is_gone() {
         let mut h = History::default();
-        for shown in [note("dir/a.md"), note("b.md"), Shown::File("dir/t.csv".into()), Shown::List("dir".into()), note("b.md")] {
+        for shown in
+            [note("dir/a.md"), note("b.md"), Shown::File("dir/t.csv".into()), Shown::List("dir".into()), note("b.md")]
+        {
             h.visit(shown);
         }
         // A renamed folder carries everything it contains, and its own list.

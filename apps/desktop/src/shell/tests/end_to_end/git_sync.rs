@@ -11,7 +11,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let (server, here, there) = (lab.join("remote.git"), lab.join("ici"), lab.join("ailleurs"));
     fs::create_dir_all(&server).unwrap();
     fs::create_dir_all(&here).unwrap();
-    let git = |dir: &Path, args: &[&str]| assert!(std::process::Command::new("git").current_dir(dir).args(args).output().unwrap().status.success(), "{args:?}");
+    let git = |dir: &Path, args: &[&str]| {
+        assert!(
+            std::process::Command::new("git").current_dir(dir).args(args).output().unwrap().status.success(),
+            "{args:?}"
+        )
+    };
     git(&server, &["init", "-q", "--bare", "-b", "main"]);
     let url = server.to_str().unwrap().to_string();
     fs::write(here.join("Carnet.md"), "# Carnet\n\nun\ndeux\n").unwrap();
@@ -24,7 +29,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("escape");
     shell.update(cx, |s, cx| s.git_connect(url.clone(), cx));
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "relié")), "{:?}", shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.clone()).collect::<Vec<_>>()));
+    assert!(
+        shell.read_with(cx, |s, _| s.told(Tone::Done, "relié")),
+        "{:?}",
+        shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.clone()).collect::<Vec<_>>())
+    );
     // Another machine clones the vault, writes a note and changes the notebook, then pushes.
     git::clone(&url, &there).unwrap();
     // It first receives what the server has, as its own sync would,
@@ -49,7 +58,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("enter");
     cx.simulate_keystrokes("secondary-shift-s");
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "1 envoyé") && s.told(Tone::Done, "2 reçus")), "{:?}", shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.clone()).collect::<Vec<_>>()));
+    assert!(
+        shell.read_with(cx, |s, _| s.told(Tone::Done, "1 envoyé") && s.told(Tone::Done, "2 reçus")),
+        "{:?}",
+        shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.clone()).collect::<Vec<_>>())
+    );
     assert_eq!(text(cx), "# Carnet\n\nzéro\nun\ndeux\ntrois\n");
     assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|note| note.name == "Venue d'ailleurs")));
     // Nothing new: the command says so.
@@ -65,7 +78,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.run_until_parked();
     assert_eq!(text(cx), "# Carnet\n\nzéro\nun (ici)\ndeux\ntrois\n");
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "conflit")));
-    let copy = fs::read_dir(&here).unwrap().flatten().map(|e| e.path()).find(|p| p.file_name().unwrap().to_string_lossy().starts_with("Carnet (conflict ")).unwrap();
+    let copy = fs::read_dir(&here)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.file_name().unwrap().to_string_lossy().starts_with("Carnet (conflict "))
+        .unwrap();
     assert_eq!(fs::read_to_string(&copy).unwrap(), "# Carnet\n\nzéro\nUN (ailleurs)\ndeux\ntrois\n");
     assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|note| note.path == copy)), "the copy is in the vault");
     // The other machine receives both versions.

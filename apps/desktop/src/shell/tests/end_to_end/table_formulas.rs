@@ -8,8 +8,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let shown = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).shown_table());
     // The table as the reader sees it, `a|b/c|d`.
     let seen = |cx: &mut gpui::VisualTestContext| shown(cx).iter().map(|r| r.join("|")).collect::<Vec<_>>().join("/");
-    let offered = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).completions());
-    let clipboard = |cx: &mut gpui::VisualTestContext| cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default();
+    let offered =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).completions());
+    let clipboard =
+        |cx: &mut gpui::VisualTestContext| cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default();
 
     let budget = "| Item | Qty | Price | Total |\n| --- | --- | --- | --- |\n| Coffee | 3 | 2,5 | =B*C |\n| Cake | 2 | 4 € | =B*C |\n| Sum |  |  | =sum(above) |\n\nsuite";
     // The results are shown, the file keeps the formulas; French decimal sign in the tests.
@@ -22,7 +24,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("down");
     cx.run_until_parked();
     let caret = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).caret());
-    assert_eq!(seen(cx), "Item|Qty|Price|Total/Coffee|3|2,5|7,5/Cake|2|4 €|=B*C/Sum|||15,5", "caret {caret} in {:?}", &budget[caret.min(budget.len())..]);
+    assert_eq!(
+        seen(cx),
+        "Item|Qty|Price|Total/Coffee|3|2,5|7,5/Cake|2|4 €|=B*C/Sum|||15,5",
+        "caret {caret} in {:?}",
+        &budget[caret.min(budget.len())..]
+    );
     // Results follow what is typed: a quantity changes the totals.
     j.load(cx, budget, budget.find("| 3 |").unwrap() + 2);
     cx.simulate_keystrokes("shift-right");
@@ -35,7 +42,14 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let broken = "| a | b |\n| - | - |\n| 1 | =1/0 |\n| 2 | =foo(1) |\n| 3 | =B3 |\n| 4 | =A1+ |\n| 5 | =Z9 |\n| t | =A6+1 |\n\nsuite";
     j.load(cx, broken, 0);
     assert_eq!(seen(cx), "a|b/1|#ERR/2|#ERR/3|#ERR/4|#ERR/5|#ERR/t|#ERR");
-    for (row, reason) in [(1, "division par zéro"), (2, "fonction ou nom inconnu : foo"), (3, "la cellule dépend d'elle-même"), (4, "la formule s'arrête trop tôt"), (5, "référence hors du tableau : Z9"), (6, "pas un nombre : “t”")] {
+    for (row, reason) in [
+        (1, "division par zéro"),
+        (2, "fonction ou nom inconnu : foo"),
+        (3, "la cellule dépend d'elle-même"),
+        (4, "la formule s'arrête trop tôt"),
+        (5, "référence hors du tableau : Z9"),
+        (6, "pas un nombre : “t”"),
+    ] {
         let at = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).cell_point(row, 1).unwrap());
         cx.simulate_mouse_move(at, None, gpui::Modifiers::none());
         assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).hint()).as_deref(), Some(reason), "row {row}");
@@ -64,7 +78,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     for (line, col) in [(4, 0), (0, 1), (1, 1), (5, 1)] {
         j.load(cx, sums, cell_at(sums, line, col));
         cx.simulate_keystrokes("alt-=");
-        assert_eq!(text(cx), sums, "nothing over a cell with something in it, the header or the dashes: ({line}, {col})");
+        assert_eq!(
+            text(cx),
+            sums,
+            "nothing over a cell with something in it, the header or the dashes: ({line}, {col})"
+        );
     }
     // Copy: the cells as they are (Markdown, formulas kept, they paste back as formulas); the results for a spreadsheet.
     j.load(cx, budget, 0);
@@ -158,7 +176,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.run_until_parked();
         assert_eq!(text(cx), long);
     }
-    let many = format!("| a | b | c |\n| - | - | - |\n{}", (0..300).map(|i| format!("| {i} | {i} | =sum(left) |\n")).collect::<String>());
+    let many = format!(
+        "| a | b | c |\n| - | - | - |\n{}",
+        (0..300).map(|i| format!("| {i} | {i} | =sum(left) |\n")).collect::<String>()
+    );
     j.load(cx, &many, 0);
     cx.run_until_parked();
     let last = shown(cx).last().cloned().unwrap();

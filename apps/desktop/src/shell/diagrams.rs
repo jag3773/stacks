@@ -42,7 +42,16 @@ impl Shell {
                 true
             }
             Err(e) => {
-                self.say(Tone::Failed, format!("{} « {} » : {}", tr("Diagram not saved", "Schéma non enregistré"), path.display(), logic::lang::io_reason(&e)), cx);
+                self.say(
+                    Tone::Failed,
+                    format!(
+                        "{} « {} » : {}",
+                        tr("Diagram not saved", "Schéma non enregistré"),
+                        path.display(),
+                        logic::lang::io_reason(&e)
+                    ),
+                    cx,
+                );
                 false
             }
         }
@@ -64,12 +73,24 @@ impl Shell {
             this.update(cx, |this, cx| {
                 match saved {
                     Ok(path) => {
-                        this.say(Tone::Done, format!("{} « {} »", tr("PNG exported", "PNG exporté"), path.display()), cx);
+                        this.say(
+                            Tone::Done,
+                            format!("{} « {} »", tr("PNG exported", "PNG exporté"), path.display()),
+                            cx,
+                        );
                         this.images.push(path);
                         this.index_changed(cx);
                         canvas.update(cx, |canvas, cx| canvas.exported(cx)).ok();
                     }
-                    Err(e) => this.say(Tone::Failed, format!("{} : {}", tr("Picture not saved", "Image non enregistrée"), logic::lang::io_reason(&e)), cx),
+                    Err(e) => this.say(
+                        Tone::Failed,
+                        format!(
+                            "{} : {}",
+                            tr("Picture not saved", "Image non enregistrée"),
+                            logic::lang::io_reason(&e)
+                        ),
+                        cx,
+                    ),
                 }
                 cx.notify();
             })
@@ -130,7 +151,11 @@ impl Shell {
                 self.add_diagram(&dir, &vault::stem(file), imported.diagram, window, cx);
                 // Said after the diagram is shown: the message must not be taken for its failure.
                 if imported.skipped > 0 {
-                    let said = if imported.skipped == 1 { tr("item not imported", "élément non importé") } else { tr("items not imported", "éléments non importés") };
+                    let said = if imported.skipped == 1 {
+                        tr("item not imported", "élément non importé")
+                    } else {
+                        tr("items not imported", "éléments non importés")
+                    };
                     self.say(Tone::Info, format!("{} {said}", imported.skipped), cx);
                 }
             }
@@ -156,22 +181,49 @@ impl Shell {
     /// A Mermaid diagram of a note becomes a canvas diagram, next to the note, to carry on by hand. The note is
     /// not touched; what could not be read is counted.
     pub(super) fn mermaid_to_canvas(&mut self, source: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(made), Some(dir)) = (logic::mermaid::to_diagram(source), self.diagram_dir().filter(|_| self.vault.is_some())) else { return };
+        let (Some(made), Some(dir)) =
+            (logic::mermaid::to_diagram(source), self.diagram_dir().filter(|_| self.vault.is_some()))
+        else {
+            return;
+        };
         let name = self.pane().path.as_deref().map(vault::stem).unwrap_or_default();
-        let name = if name.is_empty() { tr("Diagram", "Schéma").to_string() } else { format!("{name} - {}", tr("diagram", "schéma")) };
+        let name = if name.is_empty() {
+            tr("Diagram", "Schéma").to_string()
+        } else {
+            format!("{name} - {}", tr("diagram", "schéma"))
+        };
         self.pane_mut().clear_figure();
         self.add_diagram(&dir, &name, made.diagram, window, cx);
         if made.skipped > 0 {
-            let lines = format!("{} {}", made.skipped, if made.skipped == 1 { tr("line was not understood", "ligne n'a pas été comprise") } else { tr("lines were not understood", "lignes n'ont pas été comprises") });
+            let lines = format!(
+                "{} {}",
+                made.skipped,
+                if made.skipped == 1 {
+                    tr("line was not understood", "ligne n'a pas été comprise")
+                } else {
+                    tr("lines were not understood", "lignes n'ont pas été comprises")
+                }
+            );
             self.say(Tone::Info, lines, cx);
         }
     }
 
     /// Saves `diagram` in `dir` under a free name, and opens it.
-    pub(super) fn add_diagram(&mut self, dir: &Path, name: &str, diagram: Diagram, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn add_diagram(
+        &mut self,
+        dir: &Path,
+        name: &str,
+        diagram: Diagram,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let path = vault::free_path(dir, name, "svg");
         if let Err(e) = vault::write(&path, &diagram.to_svg(diagram::COLORS[0])) {
-            return self.say(Tone::Failed, format!("{} : {}", tr("Diagram not saved", "Schéma non enregistré"), logic::lang::io_reason(&e)), cx);
+            return self.say(
+                Tone::Failed,
+                format!("{} : {}", tr("Diagram not saved", "Schéma non enregistré"), logic::lang::io_reason(&e)),
+                cx,
+            );
         }
         self.images.push(path.clone());
         self.index_changed(cx);

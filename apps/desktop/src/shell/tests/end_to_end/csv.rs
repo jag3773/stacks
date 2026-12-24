@@ -18,7 +18,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().expect("the table is shown"));
     shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx)));
     let all = |cx: &mut gpui::VisualTestContext| {
-        sheet.read_with(cx, |sheet, _| (0..sheet.table().rows()).map(|r| sheet.table().row(r).join("|")).collect::<Vec<_>>().join("/"))
+        sheet.read_with(cx, |sheet, _| {
+            (0..sheet.table().rows()).map(|r| sheet.table().row(r).join("|")).collect::<Vec<_>>().join("/")
+        })
     };
     let on_disk = |cx: &mut gpui::VisualTestContext| {
         cx.executor().advance_clock(Duration::from_secs(1));
@@ -102,7 +104,13 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     });
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().expect("the table is shown"));
     let undone = sheet.read_with(cx, |sheet, _| sheet.undo_len());
-    for op in [editor::TableOp::SortAsc, editor::TableOp::SortDesc, editor::TableOp::MoveRowUp, editor::TableOp::MoveRowDown, editor::TableOp::MoveColLeft] {
+    for op in [
+        editor::TableOp::SortAsc,
+        editor::TableOp::SortDesc,
+        editor::TableOp::MoveRowUp,
+        editor::TableOp::MoveRowDown,
+        editor::TableOp::MoveColLeft,
+    ] {
         sheet.update(cx, |sheet, cx| sheet.table_op(op, cx));
     }
     assert_eq!(sheet.read_with(cx, |sheet, _| sheet.undo_len()), undone);
@@ -130,7 +138,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let sheet = s.shown_sheet().unwrap();
         window.focus(&sheet.focus_handle(cx));
     });
-    let cell = |cx: &mut gpui::VisualTestContext, r, c| sheet.read_with(cx, |sheet, _| sheet.table().cell(r, c).to_string());
+    let cell =
+        |cx: &mut gpui::VisualTestContext, r, c| sheet.read_with(cx, |sheet, _| sheet.table().cell(r, c).to_string());
     // Typing replaces the cell, Enter submits and moves down.
     // The cell being written is an input line: word selected and replaced, space erased.
     let word = if cfg!(target_os = "macos") { "alt" } else { "ctrl" };
@@ -185,7 +194,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(picked(cx), [(1..2, 0..1)]);
     // Ctrl+Space takes the whole column: Ctrl+Enter inserts one to its right, Ctrl+Delete removes it,
     // it and not all the rows. Shift+Space takes the row, which Ctrl+Shift+Backspace removes.
-    let size = |cx: &mut gpui::VisualTestContext| sheet.read_with(cx, |sheet, _| (sheet.table().rows(), sheet.table().cols()));
+    let size =
+        |cx: &mut gpui::VisualTestContext| sheet.read_with(cx, |sheet, _| (sheet.table().rows(), sheet.table().cols()));
     cx.simulate_keystrokes("ctrl-space");
     assert_eq!(picked(cx), [(0..3, 0..1)]);
     cx.simulate_keystrokes("secondary-enter");
@@ -248,7 +258,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     });
     cx.run_until_parked();
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap());
-    let mono = |cx: &mut gpui::VisualTestContext| sheet.read_with(cx, |sheet, _| (0..4).map(|c| sheet.is_mono(c)).collect::<Vec<_>>());
+    let mono = |cx: &mut gpui::VisualTestContext| {
+        sheet.read_with(cx, |sheet, _| (0..4).map(|c| sheet.is_mono(c)).collect::<Vec<_>>())
+    };
     assert_eq!(mono(cx), [true, false, true, false]);
     shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx)));
     cx.simulate_keystrokes("down right right");
@@ -265,7 +277,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         window.focus(&s.pane().editor.focus_handle(cx));
     });
     cx.simulate_keystrokes("secondary-a secondary-c");
-    assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("| a   | b   |\n| --- | --- |\n| 1   | 2   |"));
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|c| c.text()).as_deref(),
+        Some("| a   | b   |\n| --- | --- |\n| 1   | 2   |")
+    );
     shell.update_in(cx, |s, window, cx| {
         s.new_note("autre\n\n".into(), cx);
         window.focus(&s.pane().editor.focus_handle(cx));

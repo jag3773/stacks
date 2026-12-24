@@ -17,7 +17,13 @@ fn tools_move_between_docks_and_tabs(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     let places = |cx: &mut gpui::VisualTestContext| {
-        shell.read_with(cx, |s, _| (s.nav.right().clone(), if s.left_open() { s.dock_tools(false) } else { vec![] }, if s.right_open() { s.dock_tools(true) } else { vec![] }))
+        shell.read_with(cx, |s, _| {
+            (
+                s.nav.right().clone(),
+                if s.left_open() { s.dock_tools(false) } else { vec![] },
+                if s.right_open() { s.dock_tools(true) } else { vec![] },
+            )
+        })
     };
     let bounds = |cx: &mut gpui::VisualTestContext, name: &str| {
         cx.update(|window, _| window.refresh());
@@ -30,12 +36,19 @@ fn tools_move_between_docks_and_tabs(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(places(cx), (vec![Mode::Links], vec![Mode::Tree], vec![Mode::Links]));
     let (left, pane, right) = (bounds(cx, "nav-panel"), bounds(cx, "pane-0"), bounds(cx, "dock-right"));
-    assert!(left.right() <= pane.left() + px(0.5) && pane.right() <= right.left() + px(0.5) && right.right() <= px(1600.5), "{left:?} {pane:?} {right:?}");
+    assert!(
+        left.right() <= pane.left() + px(0.5) && pane.right() <= right.left() + px(0.5) && right.right() <= px(1600.5),
+        "{left:?} {pane:?} {right:?}"
+    );
     // No line between the zones: each resize handle is the 8 px of ground between its dock and the note, found
     // by the pointer though nothing is drawn there at rest.
     let (grip, dock_grip) = (bounds(cx, "nav-divider"), bounds(cx, "dock-divider"));
     assert_eq!((grip.size.width, grip.left(), grip.right()), (px(8.), left.right(), pane.left()), "{grip:?} {left:?}");
-    assert_eq!((dock_grip.size.width, dock_grip.left(), dock_grip.right()), (px(8.), pane.right(), right.left()), "{dock_grip:?} {right:?}");
+    assert_eq!(
+        (dock_grip.size.width, dock_grip.left(), dock_grip.right()),
+        (px(8.), pane.right(), right.left()),
+        "{dock_grip:?} {right:?}"
+    );
     // Both lists are drawn at once, each from its own rows: a click in the right one opens what
     // links here, and the right dock is the one the keys reach afterwards.
     let alpha = bounds(cx, "nav-row-Alpha");
@@ -54,7 +67,10 @@ fn tools_move_between_docks_and_tabs(cx: &mut TestAppContext) {
     cx.dispatch_action(ToolAsTab);
     cx.run_until_parked();
     let tab = shell.read_with(cx, |s, _| s.tool_tab(Mode::Graph)).expect("a tab shows the graph");
-    assert_eq!(shell.read_with(cx, |s, cx| (s.active, s.tab_name(tab, cx), s.left_open())), (tab, "Graphe".into(), false));
+    assert_eq!(
+        shell.read_with(cx, |s, cx| (s.active, s.tab_name(tab, cx), s.left_open())),
+        (tab, "Graphe".into(), false)
+    );
     assert!(shell.read_with(cx, |s, _| s.tool_shown(Mode::Graph)));
     // The rail reaches the tab, not a dock.
     shell.update_in(cx, |s, window, cx| {
@@ -64,7 +80,10 @@ fn tools_move_between_docks_and_tabs(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.active), tab);
     cx.simulate_keystrokes("secondary-w");
     cx.run_until_parked();
-    assert_eq!(shell.read_with(cx, |s, _| (s.tool_tab(Mode::Graph), s.left_open(), s.dock_tools(false))), (None, true, vec![Mode::Graph]));
+    assert_eq!(
+        shell.read_with(cx, |s, _| (s.tool_tab(Mode::Graph), s.left_open(), s.dock_tools(false))),
+        (None, true, vec![Mode::Graph])
+    );
 
     // Restart: the backlinks on the right, the graph in its tab.
     cx.dispatch_action(ToolAsTab);
@@ -113,7 +132,9 @@ fn tools_stacked_folded_and_dragged(cx: &mut TestAppContext) {
         cx.run_until_parked();
         cx.debug_bounds(leak(name.to_string())).unwrap_or_else(|| panic!("{name}"))
     };
-    let tools = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| (s.dock_tools(false), if s.right_open() { s.dock_tools(true) } else { vec![] }));
+    let tools = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, _| (s.dock_tools(false), if s.right_open() { s.dock_tools(true) } else { vec![] }))
+    };
     let none = gpui::Modifiers::none();
     let shift = gpui::Modifiers { shift: true, ..Default::default() };
 
@@ -188,11 +209,14 @@ fn tools_stacked_folded_and_dragged(cx: &mut TestAppContext) {
     // Restart: both stacks, in their order, the folded tool folded.
     let (again, cx2) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx2.run_until_parked();
-    let back = again.read_with(cx2, |s, _| (s.dock_tools(false), s.dock_tools(true), s.nav.folded().contains(&Mode::Tags)));
+    let back =
+        again.read_with(cx2, |s, _| (s.dock_tools(false), s.dock_tools(true), s.nav.folded().contains(&Mode::Tags)));
     assert_eq!(back, (vec![Mode::Tags, Mode::Graph, Mode::Tree], vec![Mode::Calendar, Mode::Links], true));
 
     // What was shown on each side is shown again.
-    let shown = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| (s.nav.left_shown().clone(), s.nav.right_shown().clone()));
+    let shown = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, _| (s.nav.left_shown().clone(), s.nav.right_shown().clone()))
+    };
     assert_eq!(shown(&again, cx2), shown(&shell, cx));
 
     // A plain click on the rail: that tool alone in its dock, as the panel always did.

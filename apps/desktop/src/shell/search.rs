@@ -116,11 +116,16 @@ impl Shell {
 
     pub(super) fn new_vault_find(&mut self, window: &mut Window, cx: &mut Context<Self>) -> VaultFind {
         let theme = self.theme;
-        let (query, with) = (cx.new(|cx| Field::new("", theme, cx).scrolling()), cx.new(|cx| Field::new("", theme, cx).scrolling()));
+        let (query, with) =
+            (cx.new(|cx| Field::new("", theme, cx).scrolling()), cx.new(|cx| Field::new("", theme, cx).scrolling()));
         // Typed: searched again. Enter in the search opens the selected match; in the replacement, replaces in
         // the vault after the count. Escape gives the keys back to the note.
         let on = |replacing: bool| {
-            move |this: &mut Self, _: &Entity<Field>, event: &FieldEvent, window: &mut Window, cx: &mut Context<Self>| match event {
+            move |this: &mut Self,
+                  _: &Entity<Field>,
+                  event: &FieldEvent,
+                  window: &mut Window,
+                  cx: &mut Context<Self>| match event {
                 FieldEvent::Changed if replacing => cx.notify(),
                 FieldEvent::Changed => this.vault_search(cx),
                 FieldEvent::Done if replacing => this.vault_replace(None, window, cx),
@@ -161,7 +166,8 @@ impl Shell {
         let seen = self.notes_seen();
         let Some(find) = &mut self.vault_find else { return };
         let swap = find.swap(cx);
-        let same = find.asked.as_ref().is_some_and(|asked| (&asked.query, asked.options) == (&swap.query, swap.options));
+        let same =
+            find.asked.as_ref().is_some_and(|asked| (&asked.query, asked.options) == (&swap.query, swap.options));
         if same && find.seen == seen {
             return;
         }
@@ -174,12 +180,17 @@ impl Shell {
             (find.groups, find.busy) = (Vec::new(), None);
             return cx.notify();
         }
-        let mut notes: Vec<(PathBuf, String, Arc<str>)> = self.notes.iter().map(|note| (note.path.clone(), note.name.clone(), note.body.clone())).collect();
+        let mut notes: Vec<(PathBuf, String, Arc<str>)> =
+            self.notes.iter().map(|note| (note.path.clone(), note.name.clone(), note.body.clone())).collect();
         // Sorted in the background too: the keystroke only copies the list.
         let work = cx.background_executor().spawn(async move {
             notes.sort_by_cached_key(|(path, name, _)| (name.to_lowercase(), path.clone()));
-            let found = notes.into_iter().map(|(path, name, body)| (logic::search::hits(&body, &swap), path, name, body));
-            found.filter(|(hits, ..)| !hits.is_empty()).map(|(hits, path, name, body)| Group { path, name, body, hits }).collect::<Vec<_>>()
+            let found =
+                notes.into_iter().map(|(path, name, body)| (logic::search::hits(&body, &swap), path, name, body));
+            found
+                .filter(|(hits, ..)| !hits.is_empty())
+                .map(|(hits, path, name, body)| Group { path, name, body, hits })
+                .collect::<Vec<_>>()
         });
         find.busy = Some(cx.spawn(async move |this, cx| {
             let groups = work.await;
@@ -224,7 +235,15 @@ impl Shell {
             Row::Hit(g, h) => {
                 let (path, at, swap) = (find.groups[g].path.clone(), find.groups[g].hits[h].at.start, find.swap(cx));
                 if !path.is_file() {
-                    return self.say(Tone::Failed, format!("{} {}", tr("This note is no longer there:", "Cette note n'est plus là :"), vault::shown(&path)), cx);
+                    return self.say(
+                        Tone::Failed,
+                        format!(
+                            "{} {}",
+                            tr("This note is no longer there:", "Cette note n'est plus là :"),
+                            vault::shown(&path)
+                        ),
+                        cx,
+                    );
                 }
                 self.open(&path, window, cx);
                 self.pane().editor.clone().update(cx, |editor, cx| editor.show_match(&swap, at, window, cx));
@@ -254,7 +273,11 @@ impl Shell {
             Some(path) => {
                 let skip = find.skipped(&path);
                 self.flush(cx);
-                let found = self.notes.iter().find(|note| note.path == path).and_then(|note| logic::search::swap_except(&note.body, &swap, &skip));
+                let found = self
+                    .notes
+                    .iter()
+                    .find(|note| note.path == path)
+                    .and_then(|note| logic::search::swap_except(&note.body, &swap, &skip));
                 if let Some((text, count)) = found {
                     self.swap_notes(vec![(path, text, count)], cx);
                 }
@@ -269,10 +292,15 @@ impl Shell {
         // The open note is saved first: the replacement starts from what is on screen.
         self.flush(cx);
         // The matches set aside in the panel's results of this same search stay as they are.
-        let panel = self.vault_find.as_ref().filter(|find| find.asked.as_ref().is_some_and(|asked| (&asked.query, asked.options) == (&swap.query, swap.options)));
+        let panel = self.vault_find.as_ref().filter(|find| {
+            find.asked.as_ref().is_some_and(|asked| (&asked.query, asked.options) == (&swap.query, swap.options))
+        });
         let skip = |path: &Path| panel.map_or_else(Vec::new, |find| find.skipped(path));
         let found: Vec<(PathBuf, String, usize)> = (self.notes.iter())
-            .filter_map(|note| logic::search::swap_except(&note.body, &swap, &skip(&note.path)).map(|(text, count)| (note.path.clone(), text, count)))
+            .filter_map(|note| {
+                logic::search::swap_except(&note.body, &swap, &skip(&note.path))
+                    .map(|(text, count)| (note.path.clone(), text, count))
+            })
             .collect();
         let count: usize = found.iter().map(|(.., count)| count).sum();
         if count == 0 {
@@ -309,7 +337,16 @@ impl Shell {
                 continue;
             }
             if let Err(e) = vault::write(&path, &text) {
-                self.say(Tone::Failed, format!("{} {} : {}", tr("Not rewritten:", "Non réécrite :"), path.display(), logic::lang::io_reason(&e)), cx);
+                self.say(
+                    Tone::Failed,
+                    format!(
+                        "{} {} : {}",
+                        tr("Not rewritten:", "Non réécrite :"),
+                        path.display(),
+                        logic::lang::io_reason(&e)
+                    ),
+                    cx,
+                );
                 continue;
             }
             count += hits;
@@ -318,7 +355,12 @@ impl Shell {
             }
         }
         self.after_swap(cx);
-        let done = format!("{} {count} · notes : {} ({})", tr("Replaced:", "Remplacés :"), self.swapped.len(), tr("the palette can undo it", "la palette peut l'annuler"));
+        let done = format!(
+            "{} {count} · notes : {} ({})",
+            tr("Replaced:", "Remplacés :"),
+            self.swapped.len(),
+            tr("the palette can undo it", "la palette peut l'annuler")
+        );
         self.say(Tone::Done, done, cx);
     }
 
@@ -339,9 +381,20 @@ impl Shell {
         self.after_swap(cx);
         let mut done = format!("{} {back}", tr("Notes restored:", "Notes rétablies :"));
         if kept > 0 {
-            done += &format!(" · {} {kept}", tr("changed since, left as they are:", "modifiées depuis, laissées telles quelles :"));
+            done += &format!(
+                " · {} {kept}",
+                tr("changed since, left as they are:", "modifiées depuis, laissées telles quelles :")
+            );
         }
-        self.say(if back + kept == 0 { Tone::Info } else { Tone::Done }, if back + kept == 0 { tr("No replacement to undo", "Aucun remplacement à annuler").to_string() } else { done }, cx);
+        self.say(
+            if back + kept == 0 { Tone::Info } else { Tone::Done },
+            if back + kept == 0 {
+                tr("No replacement to undo", "Aucun remplacement à annuler").to_string()
+            } else {
+                done
+            },
+            cx,
+        );
     }
 
     /// After notes are rewritten: the open one is reread, the graph follows.
@@ -420,19 +473,25 @@ impl Shell {
             let in_notes = logic::lang::plural(notes, ("note", "note"), ("notes", "notes"));
             format!("{hits} {matches} · {notes} {in_notes}")
         };
-        let chevron = ui::widgets::button("vault-chevron", if find.replace { "chevron-down.svg" } else { "chevron-right.svg" }, false, t)
-            .debug_selector(|| "vault-chevron".into())
-            .tooltip(ui::widgets::tip(tr("Replace", "Remplacer"), keys(&FindReplace), t))
-            .on_click(cx.listener(|this, _, window, cx| this.vault_flip_replace(window, cx)));
+        let chevron = ui::widgets::button(
+            "vault-chevron",
+            if find.replace { "chevron-down.svg" } else { "chevron-right.svg" },
+            false,
+            t,
+        )
+        .debug_selector(|| "vault-chevron".into())
+        .tooltip(ui::widgets::tip(tr("Replace", "Remplacer"), keys(&FindReplace), t))
+        .on_click(cx.listener(|this, _, window, cx| this.vault_flip_replace(window, cx)));
         // The field has its own line, the panel's full width; the chevron and the settings are under it.
-        let query = div().flex().child(field("vault-query", &find.query, tr("Search the vault", "Chercher dans le coffre")));
-        let first = div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap_1()
-            .child(chevron)
-            .children(ui::widgets::find_toggles(["vault-case", "vault-word", "vault-regex"], find.options, [keys(&FindCase), keys(&FindWord), keys(&FindRegex)], t, flip));
+        let query =
+            div().flex().child(field("vault-query", &find.query, tr("Search the vault", "Chercher dans le coffre")));
+        let first = div().flex().flex_wrap().items_center().gap_1().child(chevron).children(ui::widgets::find_toggles(
+            ["vault-case", "vault-word", "vault-regex"],
+            find.options,
+            [keys(&FindCase), keys(&FindWord), keys(&FindRegex)],
+            t,
+            flip,
+        ));
         let second = find.replace.then(|| {
             div()
                 .flex()
@@ -443,7 +502,14 @@ impl Shell {
                 .child(
                     ui::widgets::button("vault-replace-all", "replace-all.svg", false, t)
                         .debug_selector(|| "vault-replace-all".into())
-                        .tooltip(ui::widgets::tip(tr("Replace in every note, after showing the count", "Remplacer dans toutes les notes, après en avoir montré le compte"), keys(&ReplaceAll), t))
+                        .tooltip(ui::widgets::tip(
+                            tr(
+                                "Replace in every note, after showing the count",
+                                "Remplacer dans toutes les notes, après en avoir montré le compte",
+                            ),
+                            keys(&ReplaceAll),
+                            t,
+                        ))
                         .on_click(cx.listener(|this, _, window, cx| this.vault_replace(None, window, cx))),
                 )
         });
@@ -463,9 +529,21 @@ impl Shell {
             // One line, cut with an ellipsis: wrapped, the text is measured at several widths in a row and a
             // later unbounded measure reuses the narrowest result (one line per character), which made this
             // header taller than the panel in a 144 px panel and left the list no height.
-            .child(div().debug_selector(|| "vault-count".into()).px_1().truncate().text_size(t.font_small()).text_color(t.soft).child(said));
+            .child(
+                div()
+                    .debug_selector(|| "vault-count".into())
+                    .px_1()
+                    .truncate()
+                    .text_size(t.font_small())
+                    .text_color(t.soft)
+                    .child(said),
+            );
         let rows = find.rows().len();
-        let list = uniform_list("vault-rows", rows, cx.processor(Self::render_vault_rows)).track_scroll(find.scroll.clone()).flex_1().min_h_0().px_1();
+        let list = uniform_list("vault-rows", rows, cx.processor(Self::render_vault_rows))
+            .track_scroll(find.scroll.clone())
+            .flex_1()
+            .min_h_0()
+            .px_1();
         div()
             .debug_selector(|| "vault-find".into())
             .flex_1()
@@ -491,7 +569,12 @@ impl Shell {
 
     /// The rows in sight: a note's header (folds it; with the replace line, a button replaces in it), or a match:
     /// its line number, its line with the match marked, a button that sets it aside.
-    fn render_vault_rows(&mut self, range: Range<usize>, _: &mut Window, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
+    fn render_vault_rows(
+        &mut self,
+        range: Range<usize>,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<gpui::AnyElement> {
         let t = self.theme;
         let Some(find) = &self.vault_find else { return Vec::new() };
         // ponytail: the rows are listed again for each frame, linear in the matches; kept if a search of a
@@ -508,28 +591,42 @@ impl Shell {
                 Row::Note(g) => {
                     let group = &find.groups[g];
                     let path = group.path.clone();
-                    ui::widgets::group_header(("vault-note", i), group.name.clone(), find.kept(group).count(), find.folded.contains(&group.path), t)
-                        .debug_selector(move || format!("vault-row-{i}"))
-                        .when(chosen, |d| d.bg(t.code_bg))
-                        .when(find.replace, |d| {
-                            d.child(
-                                ui::widgets::button(("vault-note-replace", i), "replace-all.svg", false, t)
-                                    .debug_selector(move || format!("vault-note-replace-{i}"))
-                                    .tooltip(ui::widgets::tip(tr("Replace in this note", "Remplacer dans cette note"), String::new(), t))
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        cx.stop_propagation();
-                                        this.vault_replace(Some(path.clone()), window, cx);
-                                    })),
-                            )
-                        })
-                        .on_click(cx.listener(move |this, _, window, cx| this.vault_open(row, window, cx)))
-                        .into_any_element()
+                    ui::widgets::group_header(
+                        ("vault-note", i),
+                        group.name.clone(),
+                        find.kept(group).count(),
+                        find.folded.contains(&group.path),
+                        t,
+                    )
+                    .debug_selector(move || format!("vault-row-{i}"))
+                    .when(chosen, |d| d.bg(t.code_bg))
+                    .when(find.replace, |d| {
+                        d.child(
+                            ui::widgets::button(("vault-note-replace", i), "replace-all.svg", false, t)
+                                .debug_selector(move || format!("vault-note-replace-{i}"))
+                                .tooltip(ui::widgets::tip(
+                                    tr("Replace in this note", "Remplacer dans cette note"),
+                                    String::new(),
+                                    t,
+                                ))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.vault_replace(Some(path.clone()), window, cx);
+                                })),
+                        )
+                    })
+                    .on_click(cx.listener(move |this, _, window, cx| this.vault_open(row, window, cx)))
+                    .into_any_element()
                 }
                 Row::Hit(g, h) => {
                     let (group, hit) = (&find.groups[g], &find.groups[g].hits[h]);
                     let shown = group.body[hit.at.start..hit.at.end.min(hit.span.end)].chars().count();
-                    let (text, at) = logic::search::excerpt(&group.body, hit, room.saturating_sub(shown + 3).clamp(3, 40));
-                    let marked = StyledText::new(text).with_highlights([(at, HighlightStyle { background_color: Some(t.selection), ..Default::default() })]);
+                    let (text, at) =
+                        logic::search::excerpt(&group.body, hit, room.saturating_sub(shown + 3).clamp(3, 40));
+                    let marked = StyledText::new(text).with_highlights([(
+                        at,
+                        HighlightStyle { background_color: Some(t.selection), ..Default::default() },
+                    )]);
                     div()
                         .id(("vault-hit", i))
                         .debug_selector(move || format!("vault-row-{i}"))
@@ -547,13 +644,33 @@ impl Shell {
                         .text_size(t.px(12.5))
                         .hover(|s| s.bg(t.hover))
                         .when(chosen, |d| d.bg(t.code_bg))
-                        .child(div().flex_none().min_w(t.px(22.)).font_family(t.mono).text_size(t.px(11.)).text_color(t.soft).child(hit.line.to_string()))
-                        .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_color(t.text).child(marked))
+                        .child(
+                            div()
+                                .flex_none()
+                                .min_w(t.px(22.))
+                                .font_family(t.mono)
+                                .text_size(t.px(11.))
+                                .text_color(t.soft)
+                                .child(hit.line.to_string()),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_color(t.text)
+                                .child(marked),
+                        )
                         .child(
                             ui::widgets::button(("vault-dismiss", i), "close.svg", false, t)
                                 .debug_selector(move || format!("vault-dismiss-{i}"))
                                 .when(!chosen, |d| d.opacity(0.).group_hover("vault-hit", |s| s.opacity(1.)))
-                                .tooltip(ui::widgets::tip(tr("Set this match aside", "Écarter ce passage"), String::new(), t))
+                                .tooltip(ui::widgets::tip(
+                                    tr("Set this match aside", "Écarter ce passage"),
+                                    String::new(),
+                                    t,
+                                ))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
                                     this.vault_dismiss(g, h, cx);

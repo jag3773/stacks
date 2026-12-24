@@ -74,7 +74,9 @@ impl BlockOp {
             BlockOp::Turn(Turn::Code) => tr("Block: turn into a code block", "Bloc : en bloc de code"),
             BlockOp::Duplicate => tr("Block: duplicate", "Bloc : dupliquer"),
             BlockOp::Up => tr("Block: move up (in a table, the row)", "Bloc : monter (dans un tableau, la ligne)"),
-            BlockOp::Down => tr("Block: move down (in a table, the row)", "Bloc : descendre (dans un tableau, la ligne)"),
+            BlockOp::Down => {
+                tr("Block: move down (in a table, the row)", "Bloc : descendre (dans un tableau, la ligne)")
+            }
             BlockOp::Delete => tr("Block: delete", "Bloc : supprimer"),
         }
     }
@@ -238,7 +240,9 @@ impl Editor {
         if self.handles.drag.is_some() || self.selecting || self.moving.is_some() {
             return;
         }
-        if self.handle_bounds().is_some_and(|(grip, plus)| grip.dilate(px(4.)).contains(&at) || plus.is_some_and(|p| p.dilate(px(4.)).contains(&at))) {
+        if self.handle_bounds().is_some_and(|(grip, plus)| {
+            grip.dilate(px(4.)).contains(&at) || plus.is_some_and(|p| p.dilate(px(4.)).contains(&at))
+        }) {
             return;
         }
         let hover = self.block_under(at).map(|block| (block, self.version));
@@ -250,7 +254,11 @@ impl Editor {
 
     /// The block of the line under the pointer, if it is on the page or in its left margin.
     pub(super) fn block_under(&mut self, at: Point<Pixels>) -> Option<Range<usize>> {
-        if self.rows.is_empty() || !self.viewport.contains(&at) || at.x < self.origin.x - px(140.) || at.x > self.origin.x + self.width + px(24.) {
+        if self.rows.is_empty()
+            || !self.viewport.contains(&at)
+            || at.x < self.origin.x - px(140.)
+            || at.x > self.origin.x + self.width + px(24.)
+        {
             return None;
         }
         let i = self.index_at(at);
@@ -377,7 +385,8 @@ impl Editor {
     pub(super) fn drop_block(&mut self, cx: &mut Context<Self>) {
         let Some(drag) = self.handles.drag.take() else { return };
         if !drag.moved {
-            let anchor = self.handle_bounds_of(&drag.block).map_or(drag.from, |grip| point(grip.left(), grip.bottom() + px(4.)));
+            let anchor =
+                self.handle_bounds_of(&drag.block).map_or(drag.from, |grip| point(grip.left(), grip.bottom() + px(4.)));
             self.move_to(drag.block.start, cx);
             self.select_to(drag.block.end, cx);
             self.handles.menu = Some((drag.block, self.version));

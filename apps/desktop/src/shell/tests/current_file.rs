@@ -32,7 +32,10 @@ fn current(cx: &mut gpui::VisualTestContext, name: &str) {
     let row = if name.ends_with(".md") { name.trim_end_matches(".md") } else { name };
     let expected = cx.debug_bounds(leak(format!("nav-row-{row}"))).unwrap();
     let current = cx.debug_bounds("nav-current").unwrap();
-    assert!((current.top() - expected.top()).abs() < px(0.5) && (current.bottom() - expected.bottom()).abs() < px(0.5), "{name}: {current:?} instead of {expected:?}");
+    assert!(
+        (current.top() - expected.top()).abs() < px(0.5) && (current.bottom() - expected.bottom()).abs() < px(0.5),
+        "{name}: {current:?} instead of {expected:?}"
+    );
 }
 
 /// Tree opening and tab switching mark every supported view, even with a Markdown editor underneath.
@@ -50,7 +53,11 @@ fn the_current_file_follows_mixed_views(cx: &mut TestAppContext) {
     for file in &FILES[1..] {
         shell.update(cx, |s, cx| s.open_note(&root.join(file), cx));
         frames(cx);
-        assert_eq!(shell.read_with(cx, |s, _| s.pane().file_path().cloned()), Some(root.join(file)), "view stays shown");
+        assert_eq!(
+            shell.read_with(cx, |s, _| s.pane().file_path().cloned()),
+            Some(root.join(file)),
+            "view stays shown"
+        );
         current(cx, file);
         assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("Note.md")));
     }
@@ -79,17 +86,27 @@ fn the_current_file_in_the_graph_is_not_the_backlink_anchor(cx: &mut TestAppCont
         shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join(file), window, cx));
         frames(cx);
         // Selection is independent of the document. Do not preview the selected row here.
-        shell.update(cx, |s, cx| { s.nav.set_sel(Some(root.join("Other.md"))); cx.notify(); });
+        shell.update(cx, |s, cx| {
+            s.nav.set_sel(Some(root.join("Other.md")));
+            cx.notify();
+        });
         frames(cx);
         shell.read_with(cx, |s, cx| {
             let expected = (!file.ends_with(".csv") && !file.ends_with(".tsv")).then(|| root.join(file));
-            assert_eq!(s.graph.read(cx).indicated(), (expected.as_deref(), Some(root.join("Other.md").as_path())), "{file}");
+            assert_eq!(
+                s.graph.read(cx).indicated(),
+                (expected.as_deref(), Some(root.join("Other.md").as_path())),
+                "{file}"
+            );
             assert_eq!(*s.nav.anchor(), Some(root.join("Note.md")), "backlinks while showing {file}");
         });
     }
     shell.update_in(cx, |s, window, cx| s.show_nav(Mode::Links, false, window, cx));
     frames(cx);
-    assert_eq!(shell.read_with(cx, |s, _| s.nav.rows().iter().map(|r| r.path.clone()).collect::<Vec<_>>()), vec![root.join("Other.md")]);
+    assert_eq!(
+        shell.read_with(cx, |s, _| s.nav.rows().iter().map(|r| r.path.clone()).collect::<Vec<_>>()),
+        vec![root.join("Other.md")]
+    );
 }
 
 /// Palette and history use the same current marker as the tree, in every supported view.
@@ -127,9 +144,16 @@ fn the_current_file_is_separate_from_tree_selection(cx: &mut TestAppContext) {
         s.show_nav(Mode::Tree, false, window, cx);
     });
     current(cx, "Foreign.svg");
-    shell.update(cx, |s, cx| { s.nav.set_sel(None); cx.notify(); });
+    shell.update(cx, |s, cx| {
+        s.nav.set_sel(None);
+        cx.notify();
+    });
     let mut held = gpui::Modifiers::none();
-    if cfg!(target_os = "macos") { held.platform = true; } else { held.control = true; }
+    if cfg!(target_os = "macos") {
+        held.platform = true;
+    } else {
+        held.control = true;
+    }
     for name in ["Note", "Other"] {
         let at = cx.debug_bounds(leak(format!("nav-row-{name}"))).unwrap().center();
         cx.simulate_click(at, held);
@@ -199,10 +223,15 @@ fn the_current_file_does_not_fall_back_after_external_changes(cx: &mut TestAppCo
         s.open_from_nav(&root.join("Note.md"), window, cx);
         s.show_nav(Mode::Graph, false, window, cx);
     });
-    for (from, to) in [("Foreign.svg", Some("Renamed.svg")), ("Renamed.svg", Some("Folder/Moved.svg")), ("Folder/Moved.svg", None)] {
+    for (from, to) in
+        [("Foreign.svg", Some("Renamed.svg")), ("Renamed.svg", Some("Folder/Moved.svg")), ("Folder/Moved.svg", None)]
+    {
         shell.update(cx, |s, cx| s.open_note(&root.join(from), cx));
         frames(cx);
-        assert_eq!(shell.read_with(cx, |s, cx| s.graph.read(cx).indicated().0.map(Path::to_path_buf)), Some(root.join(from)));
+        assert_eq!(
+            shell.read_with(cx, |s, cx| s.graph.read(cx).indicated().0.map(Path::to_path_buf)),
+            Some(root.join(from))
+        );
         match to {
             Some(to) => fs::rename(root.join(from), root.join(to)).unwrap(),
             None => fs::remove_file(root.join(from)).unwrap(),
@@ -236,7 +265,12 @@ fn the_tree_selection_follows_the_displayed_document(cx: &mut TestAppContext) {
     let sel = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.nav.sel().clone());
     assert_eq!(sel(cx), Some(root.join("Foreign.svg")));
     // Tabs, both ways, round the end.
-    for (keys, file) in [("ctrl-tab", "Note.md"), ("ctrl-tab", "Data.csv"), ("ctrl-shift-tab", "Note.md"), ("ctrl-shift-tab", "Foreign.svg")] {
+    for (keys, file) in [
+        ("ctrl-tab", "Note.md"),
+        ("ctrl-tab", "Data.csv"),
+        ("ctrl-shift-tab", "Note.md"),
+        ("ctrl-shift-tab", "Foreign.svg"),
+    ] {
         cx.simulate_keystrokes(keys);
         frames(cx);
         assert_eq!(sel(cx), Some(root.join(file)), "{keys} to {file}");
@@ -247,7 +281,10 @@ fn the_tree_selection_follows_the_displayed_document(cx: &mut TestAppContext) {
     frames(cx);
     assert_eq!(sel(cx), Some(root.join("Picture.png")));
     // The user moves the selection: it stays there while the document does not change.
-    shell.update(cx, |s, cx| { s.nav.set_sel(Some(root.join("Other.md"))); cx.notify(); });
+    shell.update(cx, |s, cx| {
+        s.nav.set_sel(Some(root.join("Other.md")));
+        cx.notify();
+    });
     frames(cx);
     assert_eq!(sel(cx), Some(root.join("Other.md")));
     // Another pane, then back.

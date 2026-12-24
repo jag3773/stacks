@@ -21,7 +21,6 @@ use std::{
 
 use serde_json::{Value, json};
 
-
 const PARSE: i32 = -32700;
 const INVALID: i32 = -32600;
 const METHOD: i32 = -32601;
@@ -66,7 +65,11 @@ impl Outcome {
 
     fn err(message: impl Into<String>) -> Self {
         let message = message.into();
-        Self { content: vec![json!({"type": "text", "text": message})], structured: json!({"error": message}), is_error: true }
+        Self {
+            content: vec![json!({"type": "text", "text": message})],
+            structured: json!({"error": message}),
+            is_error: true,
+        }
     }
 
     fn image(value: Value, png: &[u8]) -> Self {
@@ -149,7 +152,9 @@ impl Server {
             },
             None => match platform::config::load_config().0 {
                 None => (None, "no vault: open one in Stacks, or pass `--vault`".into()),
-                Some(path) if !path.is_dir() => (None, format!("the vault in the config no longer exists (`{}`); pass `--vault`", path.display())),
+                Some(path) if !path.is_dir() => {
+                    (None, format!("the vault in the config no longer exists (`{}`); pass `--vault`", path.display()))
+                }
                 Some(path) => match vault::Vault::open(path) {
                     Ok(vault) => (Some(vault), String::new()),
                     Err(message) => (None, message),
@@ -246,7 +251,10 @@ impl Server {
             return failure(id, PARAMS, "`arguments` must be an object");
         }
         let outcome = tools::call(self, name, &args);
-        success(id, json!({"content": outcome.content, "structuredContent": outcome.structured, "isError": outcome.is_error}))
+        success(
+            id,
+            json!({"content": outcome.content, "structuredContent": outcome.structured, "isError": outcome.is_error}),
+        )
     }
 
     fn read_resource(&mut self, id: Value, params: &Value) -> Value {
@@ -355,11 +363,15 @@ mod tests {
         assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
         assert_eq!(init["result"]["serverInfo"]["name"], "stacks");
         assert!(init["result"]["instructions"].as_str().unwrap().contains("[[Note]]"));
-        assert!(init["result"]["serverInfo"]["icons"][0]["src"].as_str().unwrap().starts_with("data:image/svg+xml;base64,"));
+        assert!(
+            init["result"]["serverInfo"]["icons"][0]["src"].as_str().unwrap().starts_with("data:image/svg+xml;base64,")
+        );
         let unknown = server.answer(r#"{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"1999-01-01","capabilities":{}}}"#).unwrap();
         assert_eq!(unknown["result"]["protocolVersion"], LATEST);
         assert!(server.answer(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none());
-        assert!(server.answer(r#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}"#).is_none());
+        assert!(
+            server.answer(r#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}"#).is_none()
+        );
         let ping = server.answer(r#"{"jsonrpc":"2.0","id":"p","method":"ping"}"#).unwrap();
         assert_eq!(ping["result"], json!({}));
         assert_eq!(ping["id"], "p");
@@ -372,12 +384,15 @@ mod tests {
         assert_eq!(server.answer("[1,2]").unwrap()["error"]["code"], INVALID);
         assert_eq!(server.answer(r#"{"jsonrpc":"2.0","id":1,"method":"nope"}"#).unwrap()["error"]["code"], METHOD);
         assert!(server.answer("").is_none());
-        let missing = server.answer(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"vault_info"}}"#).unwrap();
+        let missing =
+            server.answer(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"vault_info"}}"#).unwrap();
         assert_eq!(missing["result"]["isError"], true);
         assert!(missing["result"]["content"][0]["text"].as_str().unwrap().contains("no vault"));
         let lists = server.answer(r#"{"jsonrpc":"2.0","id":4,"method":"tools/list"}"#).unwrap();
         assert!(lists["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "read_note"));
-        assert!(lists["result"]["tools"].as_array().unwrap().iter().all(|t| t["annotations"]["openWorldHint"] == false));
+        assert!(
+            lists["result"]["tools"].as_array().unwrap().iter().all(|t| t["annotations"]["openWorldHint"] == false)
+        );
     }
 
     #[test]

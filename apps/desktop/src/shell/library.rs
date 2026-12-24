@@ -1,7 +1,7 @@
 //! The vault: choosing it, scanning and watching it, icons, backup, trash, terminal.
 
-use platform::{config, signal, terminal, backup};
 use super::*;
+use platform::{backup, config, signal, terminal};
 
 impl Shell {
     /// Rereads the vault right away, without waiting for the watcher: what the merge wrote
@@ -23,15 +23,24 @@ impl Shell {
         if let Err(e) = platform::link::open(asked.clone(), signal.clone()) {
             eprintln!("stacks: agent door closed: {e}");
             let why = logic::lang::io_reason(&e);
-            self.say(Tone::Failed, format!("{} {why}", tr("An agent cannot make Stacks show a note:", "Un agent ne peut pas faire afficher une note :")), cx);
+            self.say(
+                Tone::Failed,
+                format!(
+                    "{} {why}",
+                    tr("An agent cannot make Stacks show a note:", "Un agent ne peut pas faire afficher une note :")
+                ),
+                cx,
+            );
             return;
         }
         cx.spawn_in(window, async move |this, cx| {
             loop {
                 signal.wait(cx.background_executor().timer(Duration::from_secs(3600))).await;
-                let each: Vec<platform::link::Asked> = std::mem::take(&mut *asked.lock().unwrap_or_else(|e| e.into_inner()));
+                let each: Vec<platform::link::Asked> =
+                    std::mem::take(&mut *asked.lock().unwrap_or_else(|e| e.into_inner()));
                 for ask in each {
-                    let Ok(answer) = this.update_in(cx, |this, window, cx| this.show_asked(&ask.path, window, cx)) else {
+                    let Ok(answer) = this.update_in(cx, |this, window, cx| this.show_asked(&ask.path, window, cx))
+                    else {
                         return;
                     };
                     let _ = ask.answer.send(answer);
@@ -43,7 +52,12 @@ impl Shell {
 
     /// Shows a file an agent asked for (`path` absolute), in a tab of its own, and brings the
     /// window to the front.
-    pub(super) fn show_asked(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) -> Result<(), String> {
+    pub(super) fn show_asked(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
         let Some(root) = self.vault.clone() else {
             return Err("Stacks has no vault open".into());
         };
@@ -91,8 +105,9 @@ impl Shell {
                 };
                 // A vault still being read for the first time is left alone: on a slow disk that read
                 // outlasts the pause, and a second one beside it would cost its time and its memory twice.
-                let Ok(state) = this.update(cx, |this, _| this.vault.clone().filter(|_| !this.scanning).map(|root| (root, this.save_gen)))
-                else {
+                let Ok(state) = this.update(cx, |this, _| {
+                    this.vault.clone().filter(|_| !this.scanning).map(|root| (root, this.save_gen))
+                }) else {
                     return;
                 };
                 let Some((root, generation)) = state else {
@@ -134,14 +149,15 @@ impl Shell {
                     return;
                 };
                 let scan_root = root.clone();
-                let (notes, dirs, images, unreadable) = cx
-                    .background_executor()
-                    .spawn(async move { vault::rescan_full(&scan_root, &known) })
-                    .await;
+                let (notes, dirs, images, unreadable) =
+                    cx.background_executor().spawn(async move { vault::rescan_full(&scan_root, &known) }).await;
                 let mut applied = false;
                 this.update(cx, |this, cx| {
                     // A keystroke or a save during the read: try again on the next round.
-                    if this.vault.as_ref() == Some(&root) && this.save_gen == generation && !this.panes.iter().any(|pane| pane.dirty) {
+                    if this.vault.as_ref() == Some(&root)
+                        && this.save_gen == generation
+                        && !this.panes.iter().any(|pane| pane.dirty)
+                    {
                         this.unreadable = unreadable;
                         this.sync(notes, dirs, images, cx);
                         last = Some((root, print));
@@ -169,7 +185,11 @@ impl Shell {
         // Same notes, same tags, links and aliases? Each reread note is compared with the one we had
         // under its path, without copying or sorting anything.
         let had: std::collections::HashMap<&Path, &Note> = self.notes.iter().map(|n| (n.path.as_path(), n)).collect();
-        let same = notes.len() == had.len() && notes.iter().all(|n| had.get(n.path.as_path()).is_some_and(|o| o.tags == n.tags && o.links == n.links && o.aliases == n.aliases));
+        let same = notes.len() == had.len()
+            && notes.iter().all(|n| {
+                had.get(n.path.as_path())
+                    .is_some_and(|o| o.tags == n.tags && o.links == n.links && o.aliases == n.aliases)
+            });
         dirs.sort();
         self.dirs.sort();
         images.sort();
@@ -193,7 +213,12 @@ impl Shell {
             // A failed canvas write still holds edits that must not be replaced by the disk.
             if !this.pane().canvas_dirty
                 && let Some(canvas) = this.pane().drawing().cloned()
-                && let Some(fresh) = this.pane().file_path().and_then(|path| fs::read_to_string(path).ok()).as_deref().and_then(Diagram::from_svg)
+                && let Some(fresh) = this
+                    .pane()
+                    .file_path()
+                    .and_then(|path| fs::read_to_string(path).ok())
+                    .as_deref()
+                    .and_then(Diagram::from_svg)
                 && fresh.to_svg(diagram::COLORS[0]) != canvas.read(cx).diagram().to_svg(diagram::COLORS[0])
             {
                 canvas.update(cx, |canvas, cx| canvas.replace(fresh, cx));
@@ -234,10 +259,8 @@ impl Shell {
         self.scanning = true;
         cx.spawn(async move |this, cx| {
             let scan_root = root.clone();
-            let (notes, dirs, images, unreadable) = cx
-                .background_executor()
-                .spawn(async move { vault::rescan_full(&scan_root, &[]) })
-                .await;
+            let (notes, dirs, images, unreadable) =
+                cx.background_executor().spawn(async move { vault::rescan_full(&scan_root, &[]) }).await;
             this.update(cx, |this, cx| {
                 if this.vault.as_ref() == Some(&root) {
                     this.scanning = false;
@@ -278,8 +301,7 @@ impl Shell {
             if let Ok(Ok(Some(paths))) = paths.await
                 && let Some(root) = paths.into_iter().next()
             {
-                this.update_in(cx, |this, window, cx| this.switch_to(root, window, cx))
-                    .ok();
+                this.update_in(cx, |this, window, cx| this.switch_to(root, window, cx)).ok();
             }
         })
         .detach();
@@ -372,10 +394,14 @@ impl Shell {
     pub(super) fn push_names_to(&mut self, tabs: std::ops::Range<usize>, cx: &mut Context<Self>) {
         // Aliases are offered after `[[` like names.
         let notes: Vec<&Note> = self.notes.iter().filter(|n| !self.is_template(n)).collect();
-        let names: Vec<String> = notes.iter().map(|n| n.name.clone()).chain(notes.iter().flat_map(|n| n.aliases.iter().cloned())).collect();
+        let names: Vec<String> =
+            notes.iter().map(|n| n.name.clone()).chain(notes.iter().flat_map(|n| n.aliases.iter().cloned())).collect();
         let pictures = vault::pictures(&self.images);
         // Notes and their aliases, for the sections embedded from them.
-        let sources = logic::wiki::by_key(notes.iter().copied()).into_iter().map(|(key, i)| (key.as_str().to_string(), notes[i].path.clone())).collect();
+        let sources = logic::wiki::by_key(notes.iter().copied())
+            .into_iter()
+            .map(|(key, i)| (key.as_str().to_string(), notes[i].path.clone()))
+            .collect();
         let lookups = std::rc::Rc::new(crate::views::editor::VaultLookups::new(names, &pictures, sources));
         let me = |pane: &Pane| pane.path.as_deref().and_then(Path::file_stem).map(|s| s.to_string_lossy().to_string());
         for pane in &self.panes[tabs] {
@@ -409,7 +435,8 @@ impl Shell {
     /// opened follow, by modification date.
     pub(super) fn by_recency(&self) -> Vec<&Note> {
         // The rank of each recent note, found in one go: no list reread for each note.
-        let rank: std::collections::HashMap<&Path, usize> = self.recent.iter().enumerate().rev().map(|(i, p)| (p.as_path(), i)).collect();
+        let rank: std::collections::HashMap<&Path, usize> =
+            self.recent.iter().enumerate().rev().map(|(i, p)| (p.as_path(), i)).collect();
         let mut notes: Vec<&Note> = self.notes.iter().collect();
         notes.sort_by_cached_key(|n| rank.get(n.path.as_path()).copied().unwrap_or(usize::MAX));
         notes
@@ -428,7 +455,11 @@ impl Shell {
         if let Some(root) = &self.vault
             && let Err(e) = vault::save_icons(root, &self.icons)
         {
-            self.say(Tone::Failed, format!("{} : {}", tr("Icons not saved", "Icônes non enregistrées"), logic::lang::io_reason(&e)), cx);
+            self.say(
+                Tone::Failed,
+                format!("{} : {}", tr("Icons not saved", "Icônes non enregistrées"), logic::lang::io_reason(&e)),
+                cx,
+            );
         }
         cx.notify();
     }
@@ -439,7 +470,10 @@ impl Shell {
             return;
         };
         if !terminal::open_terminal(&root) {
-            let hint = tr("No terminal found: name yours in $TERMINAL", "Aucun terminal trouvé : nommer le vôtre dans $TERMINAL");
+            let hint = tr(
+                "No terminal found: name yours in $TERMINAL",
+                "Aucun terminal trouvé : nommer le vôtre dans $TERMINAL",
+            );
             self.say(Tone::Failed, hint, cx);
         }
     }
@@ -473,8 +507,16 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let done = cx.background_executor().spawn(async move { backup::backup(&root, &dir, &date) }).await;
             this.update(cx, |this, cx| match done {
-                Ok(to) => this.say(Tone::Done, format!("{} {}", tr("Backup saved:", "Sauvegarde enregistrée :"), to.display()), cx),
-                Err(e) => this.say(Tone::Failed, format!("{} : {}", tr("Backup failed", "Sauvegarde impossible"), logic::lang::io_reason(&e)), cx),
+                Ok(to) => this.say(
+                    Tone::Done,
+                    format!("{} {}", tr("Backup saved:", "Sauvegarde enregistrée :"), to.display()),
+                    cx,
+                ),
+                Err(e) => this.say(
+                    Tone::Failed,
+                    format!("{} : {}", tr("Backup failed", "Sauvegarde impossible"), logic::lang::io_reason(&e)),
+                    cx,
+                ),
             })
             .ok();
         })
@@ -493,18 +535,30 @@ impl Shell {
         }
         let names = found.iter().map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
         let theme = self.theme;
-        let palette = cx.new(|cx| Palette::choose(tr("Restore from the trash", "Restaurer depuis la corbeille"), names, "", theme, cx));
+        let palette = cx.new(|cx| {
+            Palette::choose(tr("Restore from the trash", "Restaurer depuis la corbeille"), names, "", theme, cx)
+        });
         cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
             if matches!(event, PaletteEvent::Preview(_)) {
                 return;
             }
-            let chosen = palette.read(cx).chosen().and_then(|i| found.get(i)).filter(|_| matches!(event, PaletteEvent::Submit(_)));
-            match chosen.map(|path| vault::restore(&root, path).inspect(|to| crate::views::sheet::move_tables(path, to))) {
+            let chosen = palette
+                .read(cx)
+                .chosen()
+                .and_then(|i| found.get(i))
+                .filter(|_| matches!(event, PaletteEvent::Submit(_)));
+            match chosen
+                .map(|path| vault::restore(&root, path).inspect(|to| crate::views::sheet::move_tables(path, to)))
+            {
                 Some(Ok(to)) => {
                     let name = to.file_name().unwrap_or_default().to_string_lossy().into_owned();
                     this.say(Tone::Done, format!("{} {name}", tr("Restored:", "Restauré :")), cx);
                 }
-                Some(Err(e)) => this.say(Tone::Failed, format!("{} : {}", tr("Not restored", "Restauration impossible"), logic::lang::io_reason(&e)), cx),
+                Some(Err(e)) => this.say(
+                    Tone::Failed,
+                    format!("{} : {}", tr("Not restored", "Restauration impossible"), logic::lang::io_reason(&e)),
+                    cx,
+                ),
                 None => {}
             }
             this.palette = None;
@@ -524,7 +578,18 @@ mod tests {
     /// in step: nowhere else writes it or lends it out mutably.
     #[test]
     fn notes_are_written_only_in_the_library() {
-        let writes = ["&mut self.notes", "self.notes =", "self.notes.push", "self.notes.insert", "self.notes.retain", "self.notes.sort", "self.notes.iter_mut", "self.notes.clear", "self.notes.extend", "self.notes.remove"];
+        let writes = [
+            "&mut self.notes",
+            "self.notes =",
+            "self.notes.push",
+            "self.notes.insert",
+            "self.notes.retain",
+            "self.notes.sort",
+            "self.notes.iter_mut",
+            "self.notes.clear",
+            "self.notes.extend",
+            "self.notes.remove",
+        ];
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/shell");
         for entry in std::fs::read_dir(&dir).unwrap().flatten() {
             let path = entry.path();
@@ -533,7 +598,11 @@ mod tests {
             }
             let text = std::fs::read_to_string(&path).unwrap();
             for write in writes {
-                assert!(!text.contains(write), "{} writes the index with `{write}`: go through library.rs", path.display());
+                assert!(
+                    !text.contains(write),
+                    "{} writes the index with `{write}`: go through library.rs",
+                    path.display()
+                );
             }
         }
     }

@@ -25,7 +25,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.run_until_parked();
     let grid = shell.read_with(cx, |s, _| s.icon_pick.as_ref().unwrap().at - point(s.nav.left(), s.nav.left()));
     cx.simulate_click(grid + point(px(5. + 30. + 14.), px(5. + 14.)), gpui::Modifiers::none());
-    assert!(shell.read_with(cx, |s, _| s.icon_pick.is_none() && s.icons.get(&root.join("Test.md")).map(String::as_str) == Some("star")));
+    assert!(shell.read_with(cx, |s, _| s.icon_pick.is_none()
+        && s.icons.get(&root.join("Test.md")).map(String::as_str) == Some("star")));
     shell.update(cx, |s, _| s.nav.set_sel(Some(root.join("Test.md"))));
     cx.simulate_keystrokes("f2");
     cx.simulate_input("s");

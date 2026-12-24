@@ -12,7 +12,13 @@ pub(super) enum Drag {
     Bar(bool),
     /// The right edge of column `col`, grabbed at `from` (x in the window) when it was `start` wide and
     /// set to `before` (Escape puts it back).
-    Width { col: usize, from: f32, start: f32, before: Option<f32>, at: f32 },
+    Width {
+        col: usize,
+        from: f32,
+        start: f32,
+        before: Option<f32>,
+        at: f32,
+    },
 }
 
 pub(super) enum Hit {
@@ -107,7 +113,13 @@ impl Sheet {
             }
             Hit::Edge(col) => {
                 let x = f32::from(e.position.x);
-                self.drag = Drag::Width { col, from: x, start: self.widths[col], before: self.chosen.get(col).copied().flatten(), at: x };
+                self.drag = Drag::Width {
+                    col,
+                    from: x,
+                    start: self.widths[col],
+                    before: self.chosen.get(col).copied().flatten(),
+                    at: x,
+                };
                 cx.notify();
             }
             Hit::Bar(vertical) => {

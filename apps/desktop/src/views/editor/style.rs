@@ -27,7 +27,9 @@ impl Editor {
             for ((was, now), &(was_at, now_at)) in old.split('\n').zip(new.split('\n')).zip(&spans) {
                 if at <= before + was.len() {
                     let within = at - before;
-                    return block.start + after + if within >= was_at { now_at + within - was_at } else { within.min(now_at) };
+                    return block.start
+                        + after
+                        + if within >= was_at { now_at + within - was_at } else { within.min(now_at) };
                 }
                 before += was.len() + 1;
                 after += now.len() + 1;
@@ -37,7 +39,15 @@ impl Editor {
         let sel = moved(sel.start)..moved(sel.end);
         let shift = new.len() as isize - old.len() as isize;
         self.push_undo(true);
-        let map = |p: usize| if p > block.end { (p as isize + shift) as usize } else if p < block.start { p } else { moved(p) };
+        let map = |p: usize| {
+            if p > block.end {
+                (p as isize + shift) as usize
+            } else if p < block.start {
+                p
+            } else {
+                moved(p)
+            }
+        };
         self.rewrite_block(block.clone(), &new, map, sel, cx);
         self.renumber(cx);
     }
@@ -199,7 +209,15 @@ impl Editor {
     /// Puts `open` and `close` around each part that has no signs (`cuts`, see `cut`); with
     /// `replace`, the parts that have some get these instead. The selection goes from the
     /// first part to the last, signs outside.
-    pub(super) fn restyle_parts(&mut self, parts: &[Range<usize>], cuts: &[Option<(Range<usize>, Range<usize>)>], open: &str, close: &str, replace: bool, cx: &mut Context<Self>) {
+    pub(super) fn restyle_parts(
+        &mut self,
+        parts: &[Range<usize>],
+        cuts: &[Option<(Range<usize>, Range<usize>)>],
+        open: &str,
+        close: &str,
+        replace: bool,
+        cx: &mut Context<Self>,
+    ) {
         for (part, cut) in parts.iter().zip(cuts).rev() {
             match cut {
                 Some((o, c)) if replace => {
@@ -217,7 +235,9 @@ impl Editor {
         let (mut shift, mut moved) = (0isize, Vec::new());
         for cut in cuts {
             let (o, c) = match cut {
-                Some((o, c)) if replace => (open.len() as isize - o.len() as isize, close.len() as isize - c.len() as isize),
+                Some((o, c)) if replace => {
+                    (open.len() as isize - o.len() as isize, close.len() as isize - c.len() as isize)
+                }
                 Some(_) => (0, 0),
                 None => (open.len() as isize, close.len() as isize),
             };

@@ -32,7 +32,8 @@ impl Editor {
             return marks.clone();
         }
         let commented = self.content.contains("{>>") || self.content.contains("{==");
-        let marks: HashMap<usize, Notes> = starts.iter().filter(|_| commented).map(|&start| (start, self.table_notes(start))).collect();
+        let marks: HashMap<usize, Notes> =
+            starts.iter().filter(|_| commented).map(|&start| (start, self.table_notes(start))).collect();
         let marks = Rc::new(marks);
         self.marks = Some((key, marks.clone()));
         marks
@@ -67,7 +68,10 @@ impl Editor {
             if l != 1 {
                 for (c, cell) in md::cells(line).into_iter().enumerate() {
                     let text = &line[cell.clone()];
-                    if md::comments(text).first().is_some_and(|(whole, ..)| *whole == (0..text.len()) && text.starts_with("{==")) {
+                    if md::comments(text)
+                        .first()
+                        .is_some_and(|(whole, ..)| *whole == (0..text.len()) && text.starts_with("{=="))
+                    {
                         note(Target::Cell(l.saturating_sub(1), c), &(at + cell.start..at + cell.end));
                     }
                 }

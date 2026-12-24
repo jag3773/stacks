@@ -115,7 +115,11 @@ impl Diagram {
 
     /// The messages, in order: the arrows that have a lifeline at an end.
     pub fn messages(&self) -> Vec<u32> {
-        self.links.iter().filter(|l| matches!(l.from, End::Life(_)) || matches!(l.to, End::Life(_))).map(|l| l.id).collect()
+        self.links
+            .iter()
+            .filter(|l| matches!(l.from, End::Life(_)) || matches!(l.to, End::Life(_)))
+            .map(|l| l.id)
+            .collect()
     }
 
     fn lifelines(&self) -> impl Iterator<Item = &Shape> {
@@ -124,13 +128,18 @@ impl Diagram {
 
     /// The lifelines a message creates: their head is lower than the others, where it arrives.
     fn created(&self) -> Vec<u32> {
-        self.links.iter().filter(|l| Message::of(l) == Message::Create).filter_map(|l| if let End::Life(id) = l.to { Some(id) } else { None }).collect()
+        self.links
+            .iter()
+            .filter(|l| Message::of(l) == Message::Create)
+            .filter_map(|l| if let End::Life(id) = l.to { Some(id) } else { None })
+            .collect()
     }
 
     /// The line the heads of the lifelines end at, where messages begin.
     fn heads_end(&self) -> f32 {
         let made = self.created();
-        self.lifelines().filter(|s| !made.contains(&s.id)).map(|s| s.y).fold(f32::MAX, f32::min).min(f32::MAX / 2.) + HEAD
+        self.lifelines().filter(|s| !made.contains(&s.id)).map(|s| s.y).fold(f32::MAX, f32::min).min(f32::MAX / 2.)
+            + HEAD
     }
 
     /// The height of the message in place `rank`.
@@ -251,10 +260,12 @@ impl Diagram {
         };
         let life = |end: End| if let End::Life(id) = end { Some(id) } else { None };
         let depth = |open: &[(u32, f32, Option<u32>)], on: u32| open.iter().filter(|(l, ..)| *l == on).count();
-        let x_of = |on: u32, depth: usize| self.shape(on).map_or(0., |s| s.x + s.w / 2. - BAR / 2. + NEST * depth as f32);
+        let x_of =
+            |on: u32, depth: usize| self.shape(on).map_or(0., |s| s.x + s.w / 2. - BAR / 2. + NEST * depth as f32);
         // The alts the message is in, each with its branch and what was open when it was entered.
         let mut alts: Vec<(u32, u32, Vec<(u32, f32, Option<u32>)>)> = Vec::new();
-        let is_alt = |id: u32| self.shape(id).is_some_and(|s| s.text.lines().next().is_some_and(|op| op.trim() == "alt"));
+        let is_alt =
+            |id: u32| self.shape(id).is_some_and(|s| s.text.lines().next().is_some_and(|op| op.trim() == "alt"));
         for (rank, id) in order.iter().enumerate() {
             let Some(link) = self.link(*id) else { continue };
             let y = ys[rank];
@@ -288,7 +299,13 @@ impl Diagram {
                     if let Some(on) = to {
                         if from == Some(on) {
                             // A call to oneself lasts as long as its loop, unless an answer comes.
-                            marks.bars.push(Bar { life: on, x: x_of(on, depth(&open, on)), y0: y, y1: y + LOOP.1, depth: depth(&open, on) });
+                            marks.bars.push(Bar {
+                                life: on,
+                                x: x_of(on, depth(&open, on)),
+                                y0: y,
+                                y1: y + LOOP.1,
+                                depth: depth(&open, on),
+                            });
                         } else {
                             // A created lifeline's head is centred on the message: its bar begins under it.
                             let start = if Message::of(link) == Message::Create { y + HEAD / 2. } else { y };
@@ -301,7 +318,13 @@ impl Diagram {
                         && let Some(at) = open.iter().rposition(|(l, _, c)| *l == on && *c == to)
                     {
                         let (_, y0, _) = open.remove(at);
-                        marks.bars.push(Bar { life: on, x: x_of(on, depth(&open, on)), y0, y1: y, depth: depth(&open, on) });
+                        marks.bars.push(Bar {
+                            life: on,
+                            x: x_of(on, depth(&open, on)),
+                            y0,
+                            y1: y,
+                            depth: depth(&open, on),
+                        });
                     }
                 }
                 Message::Destroy => {
@@ -309,7 +332,13 @@ impl Diagram {
                         // What was open there ends at the cross.
                         while let Some(at) = open.iter().rposition(|(l, ..)| *l == on) {
                             let (_, y0, _) = open.remove(at);
-                            marks.bars.push(Bar { life: on, x: x_of(on, depth(&open, on)), y0, y1: y, depth: depth(&open, on) });
+                            marks.bars.push(Bar {
+                                life: on,
+                                x: x_of(on, depth(&open, on)),
+                                y0,
+                                y1: y,
+                                depth: depth(&open, on),
+                            });
                         }
                         if let Some(shape) = self.shape(on) {
                             marks.crosses.push((shape.x + shape.w / 2., y));
@@ -351,7 +380,11 @@ impl Diagram {
             if created {
                 return Some(if toward < middle { shape.x } else { shape.x + shape.w });
             }
-            let bar = marks.bars.iter().filter(|b| b.life == on && b.y0 - 0.5 <= y && y <= b.y1 + 0.5).max_by_key(|b| b.depth);
+            let bar = marks
+                .bars
+                .iter()
+                .filter(|b| b.life == on && b.y0 - 0.5 <= y && y <= b.y1 + 0.5)
+                .max_by_key(|b| b.depth);
             let (left, right) = bar.map_or((middle, middle), |b| (b.x, b.x + BAR));
             Some(if toward < middle { left } else { right })
         };
@@ -453,7 +486,10 @@ impl Diagram {
             .flat_map(|l| [l.from, l.to])
             .filter_map(|end| if let End::Life(id) = end { self.shape(id) } else { None })
             .collect();
-        let (x0, x1) = (across.iter().map(|s| s.x).fold(f32::MAX, f32::min), across.iter().map(|s| s.x + s.w).fold(f32::MIN, f32::max));
+        let (x0, x1) = (
+            across.iter().map(|s| s.x).fold(f32::MAX, f32::min),
+            across.iter().map(|s| s.x + s.w).fold(f32::MIN, f32::max),
+        );
         let (x0, x1) = if across.is_empty() { (0., 200.) } else { (x0 - 24., x1 + 24. + LOOP.0) };
         // Inside a fragment, it is drawn inside its borders.
         let (mut x0, mut x1) = (x0, x1);
@@ -480,7 +516,9 @@ impl Diagram {
     pub fn settle(&mut self, id: u32, y: f32) {
         let order = self.messages();
         let Some(at) = order.iter().position(|m| *m == id) else { return };
-        let of = |d: &Diagram, i: Option<usize>| i.and_then(|i| order.get(i)).and_then(|m| d.link(*m)).map(|l| (l.holder, l.operand));
+        let of = |d: &Diagram, i: Option<usize>| {
+            i.and_then(|i| order.get(i)).and_then(|m| d.link(*m)).map(|l| (l.holder, l.operand))
+        };
         let (before, after) = (of(self, at.checked_sub(1)), of(self, Some(at + 1)));
         if let (Some(a), Some(b)) = (before, after)
             && a == b
@@ -490,11 +528,15 @@ impl Diagram {
         // What it could be in: what its neighbours are in, and what holds those, each with its operand; and the
         // next operand of what the one above is in, which is how a message gets into the "else".
         let mut candidates: Vec<(Option<u32>, u32)> = Vec::new();
-        for (k, neighbour) in [at.checked_sub(1), Some(at + 1)].into_iter().filter_map(|i| i.and_then(|i| order.get(i))).enumerate() {
+        for (k, neighbour) in
+            [at.checked_sub(1), Some(at + 1)].into_iter().filter_map(|i| i.and_then(|i| order.get(i))).enumerate()
+        {
             let Some(link) = self.link(*neighbour) else { continue };
             for (frag, operand) in self.chain(link) {
                 let next = self.shape(frag).filter(|s| k == 0 && operand + 1 < Diagram::operands(s));
-                for candidate in [Some((Some(frag), operand)), next.map(|_| (Some(frag), operand + 1))].into_iter().flatten() {
+                for candidate in
+                    [Some((Some(frag), operand)), next.map(|_| (Some(frag), operand + 1))].into_iter().flatten()
+                {
                     if !candidates.contains(&candidate) {
                         candidates.push(candidate);
                     }
@@ -503,14 +545,18 @@ impl Diagram {
         }
         // The deepest whose frame, with the message in it, covers the height it was let go at; of those, the one
         // that draws the message nearest to the pointer.
-        let covers = |d: &Diagram, frag: u32| d.layout().frames.iter().any(|f| f.id == frag && f.y0 - STEP / 2. <= y && y <= f.y1 + STEP / 2.);
+        let covers = |d: &Diagram, frag: u32| {
+            d.layout().frames.iter().any(|f| f.id == frag && f.y0 - STEP / 2. <= y && y <= f.y1 + STEP / 2.)
+        };
         let mut best: Option<((Option<u32>, u32), usize, f32)> = None;
         for candidate in candidates {
             let mut trial = self.clone();
             trial.hold(id, candidate);
             let depth = trial.link(id).map_or(0, |l| trial.chain(l).len());
             let away = trial.message_y(id).map_or(f32::MAX, |m| (m - y).abs());
-            if candidate.0.is_some_and(|frag| covers(&trial, frag)) && best.is_none_or(|(_, d, a)| depth > d || (depth == d && away < a)) {
+            if candidate.0.is_some_and(|frag| covers(&trial, frag))
+                && best.is_none_or(|(_, d, a)| depth > d || (depth == d && away < a))
+            {
                 best = Some((candidate, depth, away));
             }
         }
@@ -528,10 +574,18 @@ impl Diagram {
     pub fn fragment_lines<'a>(&self, shape: &'a Shape) -> (Vec<TextLine<'a>>, Vec<f32>) {
         let lines: Vec<&str> = shape.text.split('\n').collect();
         let tab = shape.tab_width();
-        let mut out = vec![TextLine { x: shape.x + 6., y: shape.y + 1., text: lines[0], centered: false, bold: true, index: 0 }];
+        let mut out =
+            vec![TextLine { x: shape.x + 6., y: shape.y + 1., text: lines[0], centered: false, bold: true, index: 0 }];
         if lines[0].trim() == "ref" {
             let name = lines.get(1).copied().unwrap_or("");
-            out.push(TextLine { x: shape.x + shape.w / 2., y: shape.y + 24. + (shape.h - 24. - LINE).max(0.) / 2., text: name, centered: true, bold: false, index: 1 });
+            out.push(TextLine {
+                x: shape.x + shape.w / 2.,
+                y: shape.y + 24. + (shape.h - 24. - LINE).max(0.) / 2.,
+                text: name,
+                centered: true,
+                bold: false,
+                index: 1,
+            });
             return (out, Vec::new());
         }
         let frame = self.layout().frames.into_iter().find(|f| f.id == shape.id);
@@ -540,7 +594,14 @@ impl Diagram {
         for (k, text) in lines.iter().enumerate().skip(1) {
             let operand = (k - 1) as u32;
             if operand == 0 {
-                out.push(TextLine { x: shape.x + tab + 8., y: shape.y + 1., text, centered: false, bold: false, index: k });
+                out.push(TextLine {
+                    x: shape.x + tab + 8.,
+                    y: shape.y + 1.,
+                    text,
+                    centered: false,
+                    bold: false,
+                    index: k,
+                });
             } else if let Some((_, y)) = seps.iter().find(|(o, _)| *o == operand) {
                 rules.push(*y);
                 out.push(TextLine { x: shape.x + 8., y: *y + 3., text, centered: false, bold: false, index: k });
@@ -557,7 +618,8 @@ mod tests {
     /// `n` lifelines side by side, and the arrows between them, each as `(from, to, look)`.
     fn talk(lives: usize, say: &[(usize, usize, Message)]) -> (Diagram, Vec<u32>, Vec<u32>) {
         let mut d = Diagram::default();
-        let lifes: Vec<u32> = (0..lives).map(|i| d.add_shape(Form::Lifeline, 100. + 180. * i as f32, 20., 100., 200.)).collect();
+        let lifes: Vec<u32> =
+            (0..lives).map(|i| d.add_shape(Form::Lifeline, 100. + 180. * i as f32, 20., 100., 200.)).collect();
         let links: Vec<u32> = say
             .iter()
             .map(|(a, b, kind)| {
@@ -583,8 +645,19 @@ mod tests {
 
     #[test]
     fn tracing_all_the_arrows_at_once_draws_what_one_by_one_does() {
-        let kinds = [Message::Sync, Message::Sync, Message::Reply, Message::Async, Message::Create, Message::Destroy, Message::Found, Message::Lost, Message::Reply];
-        let (mut d, lives, _) = talk(4, &kinds.iter().enumerate().map(|(i, k)| (i % 3, (i + 1) % 4, *k)).collect::<Vec<_>>());
+        let kinds = [
+            Message::Sync,
+            Message::Sync,
+            Message::Reply,
+            Message::Async,
+            Message::Create,
+            Message::Destroy,
+            Message::Found,
+            Message::Lost,
+            Message::Reply,
+        ];
+        let (mut d, lives, _) =
+            talk(4, &kinds.iter().enumerate().map(|(i, k)| (i % 3, (i + 1) % 4, *k)).collect::<Vec<_>>());
         // A plain arrow between two shapes is among them, and so is a broken one.
         d.add_link(End::Shape(lives[0]), End::Point(500., 500.), Head::Arrow, Route::Elbow);
         d.add_link(End::Shape(999), End::Shape(lives[1]), Head::Arrow, Route::Straight);
@@ -603,7 +676,8 @@ mod tests {
 
     #[test]
     fn a_message_is_placed_by_its_order() {
-        let (mut d, lives, links) = talk(3, &[(0, 1, Message::Sync), (1, 2, Message::Sync), (2, 1, Message::Reply), (1, 0, Message::Reply)]);
+        let (mut d, lives, links) =
+            talk(3, &[(0, 1, Message::Sync), (1, 2, Message::Sync), (2, 1, Message::Reply), (1, 0, Message::Reply)]);
         // Under the heads (20 + 36), then one step for each, whatever was drawn where.
         let ys: Vec<f32> = links.iter().map(|id| d.message_y(*id).unwrap()).collect();
         assert_eq!(ys, [92., 136., 180., 224.]);
@@ -621,19 +695,26 @@ mod tests {
         assert_eq!(d.message_y(links[3]), Some(268.));
         assert_eq!(lives.iter().map(|id| d.shape(*id).unwrap().x).collect::<Vec<_>>(), x);
         // The lifelines grew to hold the last message, with a margin; the heads are on one line.
-        assert!(lives.iter().all(|id| d.shape(*id).unwrap().y == 20. && d.shape(*id).unwrap().y + d.shape(*id).unwrap().h >= 268. + 44.));
+        assert!(lives.iter().all(
+            |id| d.shape(*id).unwrap().y == 20. && d.shape(*id).unwrap().y + d.shape(*id).unwrap().h >= 268. + 44.
+        ));
         // Moving to the same place changes nothing; the places are clamped to the messages there are.
-        assert!(!d.reorder(extra, 1) && d.reorder(extra, 99) && d.messages().last() == Some(&extra) && !d.reorder(999, 0));
+        assert!(
+            !d.reorder(extra, 1) && d.reorder(extra, 99) && d.messages().last() == Some(&extra) && !d.reorder(999, 0)
+        );
         assert_eq!((d.rank_at(-500.), d.rank_at(137.), d.rank_at(10_000.)), (0, 1, 4));
     }
 
     #[test]
     fn calls_open_bars_and_replies_close_them() {
         // A calls B, which calls C and gets the answer, then answers A.
-        let (d, lives, _) = talk(3, &[(0, 1, Message::Sync), (1, 2, Message::Sync), (2, 1, Message::Reply), (1, 0, Message::Reply)]);
+        let (d, lives, _) =
+            talk(3, &[(0, 1, Message::Sync), (1, 2, Message::Sync), (2, 1, Message::Reply), (1, 0, Message::Reply)]);
         let marks = d.marks();
         assert!(marks.crosses.is_empty());
-        let on = |life: usize| marks.bars.iter().filter(|b| b.life == lives[life]).map(|b| (b.y0, b.y1, b.depth)).collect::<Vec<_>>();
+        let on = |life: usize| {
+            marks.bars.iter().filter(|b| b.life == lives[life]).map(|b| (b.y0, b.y1, b.depth)).collect::<Vec<_>>()
+        };
         assert_eq!((on(0), on(1), on(2)), (vec![], vec![(92., 224., 0)], vec![(136., 180., 0)]));
         // The arrows reach the bars' edges, not the middle of the lifeline.
         let bar = marks.bars.iter().find(|b| b.life == lives[1]).unwrap();
@@ -650,7 +731,9 @@ mod tests {
     #[test]
     fn each_branch_of_an_alt_starts_from_what_was_open_before_it() {
         // A calls B; B answers in [ok] and in [else]: only one of them happens, so B is busy until the last.
-        let bars = |d: &Diagram, life: u32| d.marks().bars.iter().filter(|b| b.life == life).map(|b| (b.y0, b.y1, b.depth)).collect::<Vec<_>>();
+        let bars = |d: &Diagram, life: u32| {
+            d.marks().bars.iter().filter(|b| b.life == life).map(|b| (b.y0, b.y1, b.depth)).collect::<Vec<_>>()
+        };
         let y = |d: &Diagram, id: u32| d.message_y(id).unwrap();
         let branches = |d: &mut Diagram, ids: &[u32], text: &str, split: usize| {
             d.wrap(ids, text).unwrap();
@@ -659,7 +742,8 @@ mod tests {
             }
             d.fit_sequence();
         };
-        let (mut d, lives, links) = talk(2, &[(0, 1, Message::Sync), (1, 0, Message::Reply), (1, 0, Message::Reply), (0, 1, Message::Async)]);
+        let (mut d, lives, links) =
+            talk(2, &[(0, 1, Message::Sync), (1, 0, Message::Reply), (1, 0, Message::Reply), (0, 1, Message::Async)]);
         branches(&mut d, &links[1..3], "alt\n[ok]\n[else]", 1);
         assert_eq!(bars(&d, lives[1]), [(y(&d, links[0]), y(&d, links[2]), 0)]);
         // The answer of the [else] leaves from the bar's edge, and after the alt nothing is open any more.
@@ -668,13 +752,23 @@ mod tests {
         assert!(bar.y1 < y(&d, links[3]));
 
         // In the [else], B calls C before answering: C's bar is there, B's goes on under it.
-        let (mut d, lives, links) = talk(3, &[(0, 1, Message::Sync), (1, 0, Message::Reply), (1, 2, Message::Sync), (2, 1, Message::Reply), (1, 0, Message::Reply)]);
+        let (mut d, lives, links) = talk(
+            3,
+            &[
+                (0, 1, Message::Sync),
+                (1, 0, Message::Reply),
+                (1, 2, Message::Sync),
+                (2, 1, Message::Reply),
+                (1, 0, Message::Reply),
+            ],
+        );
         branches(&mut d, &links[1..5], "alt\n[cache]\n[else]", 1);
         assert_eq!(bars(&d, lives[1]), [(y(&d, links[0]), y(&d, links[4]), 0)]);
         assert_eq!(bars(&d, lives[2]), [(y(&d, links[2]), y(&d, links[3]), 0)]);
 
         // An alt in the [else] of another: three branches, still one bar to the last answer.
-        let (mut d, lives, links) = talk(2, &[(0, 1, Message::Sync), (1, 0, Message::Reply), (1, 0, Message::Reply), (1, 0, Message::Reply)]);
+        let (mut d, lives, links) =
+            talk(2, &[(0, 1, Message::Sync), (1, 0, Message::Reply), (1, 0, Message::Reply), (1, 0, Message::Reply)]);
         branches(&mut d, &links[1..4], "alt\n[a]\n[else]", 1);
         branches(&mut d, &links[2..4], "alt\n[b]\n[else]", 1);
         assert_eq!(bars(&d, lives[1]), [(y(&d, links[0]), y(&d, links[3]), 0)]);
@@ -687,7 +781,10 @@ mod tests {
 
     #[test]
     fn create_and_destroy_move_a_head_and_end_a_line() {
-        let (d, lives, links) = talk(3, &[(0, 1, Message::Sync), (1, 2, Message::Create), (2, 1, Message::Reply), (1, 2, Message::Destroy)]);
+        let (d, lives, links) = talk(
+            3,
+            &[(0, 1, Message::Sync), (1, 2, Message::Create), (2, 1, Message::Reply), (1, 2, Message::Destroy)],
+        );
         // The created lifeline's head is where its message arrives, centered on it; the others stay on the line.
         let third = d.shape(lives[2]).unwrap();
         assert_eq!((third.y, d.shape(lives[0]).unwrap().y), (136. - 18., 20.));
@@ -703,7 +800,16 @@ mod tests {
     #[test]
     fn the_bar_of_a_created_lifeline_starts_below_its_head() {
         // The created lifeline is called at once (a bar open), and again later; and one is created then left unanswered.
-        let (d, lives, _) = talk(3, &[(0, 1, Message::Create), (0, 1, Message::Sync), (1, 0, Message::Reply), (0, 2, Message::Create), (0, 2, Message::Sync)]);
+        let (d, lives, _) = talk(
+            3,
+            &[
+                (0, 1, Message::Create),
+                (0, 1, Message::Sync),
+                (1, 0, Message::Reply),
+                (0, 2, Message::Create),
+                (0, 2, Message::Sync),
+            ],
+        );
         for life in [lives[1], lives[2]] {
             let head = d.shape(life).unwrap();
             let bars: Vec<_> = d.marks().bars.into_iter().filter(|b| b.life == life).collect();
@@ -766,16 +872,32 @@ mod tests {
         assert!(ys.windows(2).all(|w| (w[1] - w[0] - STEP).abs() < 1e-3));
         for id in d.messages() {
             let path = d.trace(d.link(id).unwrap()).unwrap().points;
-            assert!(path.iter().all(|p| p.0.is_finite() && p.1.is_finite()) && path.windows(2).all(|w| w[0].0 == w[1].0 || w[0].1 == w[1].1));
+            assert!(
+                path.iter().all(|p| p.0.is_finite() && p.1.is_finite())
+                    && path.windows(2).all(|w| w[0].0 == w[1].0 || w[0].1 == w[1].1)
+            );
         }
         // The lifelines hold the last message.
         let last = d.rank_y(n - 1);
-        assert!(lives.iter().all(|id| { let s = d.shape(*id).unwrap(); s.y + s.h >= last }));
+        assert!(lives.iter().all(|id| {
+            let s = d.shape(*id).unwrap();
+            s.y + s.h >= last
+        }));
     }
 
     #[test]
     fn a_fragment_makes_room_and_is_as_tall_as_its_messages() {
-        let (mut d, _, links) = talk(3, &[(0, 1, Message::Sync), (1, 2, Message::Sync), (2, 1, Message::Reply), (1, 0, Message::Reply), (0, 1, Message::Sync), (1, 0, Message::Reply)]);
+        let (mut d, _, links) = talk(
+            3,
+            &[
+                (0, 1, Message::Sync),
+                (1, 2, Message::Sync),
+                (2, 1, Message::Reply),
+                (1, 0, Message::Reply),
+                (0, 1, Message::Sync),
+                (1, 0, Message::Reply),
+            ],
+        );
         let plain: Vec<f32> = links.iter().map(|id| d.message_y(*id).unwrap()).collect();
         let frag = d.wrap(&[links[1], links[2], links[3]], "alt\n[ok]\n[else]").unwrap();
         let ys: Vec<f32> = links.iter().map(|id| d.message_y(*id).unwrap()).collect();
@@ -800,7 +922,8 @@ mod tests {
         assert_eq!(frame.lines, [(1, ys2[3] - 56. + 8.)]);
         // The lifelines go under the foot of the last fragment, and nothing is above its message.
         d.fit_sequence();
-        let (bottom, ymax) = (d.shapes.iter().filter(|s| s.form == Form::Lifeline).map(|s| s.y + s.h).fold(f32::MAX, f32::min), ys2[5]);
+        let (bottom, ymax) =
+            (d.shapes.iter().filter(|s| s.form == Form::Lifeline).map(|s| s.y + s.h).fold(f32::MAX, f32::min), ys2[5]);
         assert!(bottom >= ymax + 44.);
         // Wrapping makes a fragment of what is between the first and the last, never across the border of another.
         assert!(d.wrap(&[links[0], links[2]], "opt\n[x]").is_none());
@@ -813,7 +936,10 @@ mod tests {
         let ys3: Vec<f32> = links.iter().map(|id| d.message_y(*id).unwrap()).collect();
         assert_eq!(ys3[1], ys[1] + 46.);
         let layout = d.layout();
-        let (outer, nested) = (layout.frames.iter().find(|f| f.id == frag).unwrap(), layout.frames.iter().find(|f| f.id == inner).unwrap());
+        let (outer, nested) = (
+            layout.frames.iter().find(|f| f.id == frag).unwrap(),
+            layout.frames.iter().find(|f| f.id == inner).unwrap(),
+        );
         assert!(outer.y0 < nested.y0 && nested.y0 < ys3[1] && nested.y1 < outer.y1, "{outer:?} {nested:?}");
         // The operand of a fragment inside another is the one it is in.
         assert!(d.link(links[3]).unwrap().holder == Some(frag) && d.link(links[3]).unwrap().operand == 1);
@@ -821,7 +947,16 @@ mod tests {
 
     #[test]
     fn a_message_let_go_joins_or_leaves_the_fragment_it_is_let_go_in() {
-        let (mut d, _, links) = talk(3, &[(0, 1, Message::Sync), (1, 2, Message::Sync), (2, 1, Message::Reply), (1, 0, Message::Reply), (0, 2, Message::Async)]);
+        let (mut d, _, links) = talk(
+            3,
+            &[
+                (0, 1, Message::Sync),
+                (1, 2, Message::Sync),
+                (2, 1, Message::Reply),
+                (1, 0, Message::Reply),
+                (0, 2, Message::Async),
+            ],
+        );
         let frag = d.wrap(&[links[1], links[2]], "opt\n[x]").unwrap();
         let held = |d: &Diagram, id: u32| d.link(id).unwrap().holder;
         // Dragged between the two that are in it, it is in it, wherever the pointer is.
@@ -849,7 +984,16 @@ mod tests {
 
     #[test]
     fn a_message_let_go_low_in_a_fragment_with_an_else_goes_to_the_else() {
-        let (mut d, _, links) = talk(3, &[(0, 1, Message::Sync), (1, 2, Message::Sync), (2, 1, Message::Reply), (1, 0, Message::Reply), (0, 2, Message::Async)]);
+        let (mut d, _, links) = talk(
+            3,
+            &[
+                (0, 1, Message::Sync),
+                (1, 2, Message::Sync),
+                (2, 1, Message::Reply),
+                (1, 0, Message::Reply),
+                (0, 2, Message::Async),
+            ],
+        );
         let frag = d.wrap(&[links[1], links[2]], "alt\n[ok]\n[else]").unwrap();
         let held = |d: &Diagram| (d.link(links[4]).unwrap().holder, d.link(links[4]).unwrap().operand);
         // Just after the last message of the first operand: let go near where it is drawn, it is in the "else".
@@ -896,7 +1040,17 @@ mod tests {
         assert!(d.layout().frames.iter().all(|f| f.id != free));
         assert_eq!((d.shape(free).unwrap().y, d.shape(free).unwrap().h), (500., 100.));
         // Whatever is typed in it: empty, an operator alone, a very long word, accents, CJK, emoji, `|`, `\`, a bare `ref`.
-        for text in ["", "alt", "alt\n\n\n\n", &"x".repeat(500), "boucle\n[é composé]", "選択\n[日本語]\n[😀]", "alt\n[a | b]\n[c \\ d]", "ref", "ref\n"] {
+        for text in [
+            "",
+            "alt",
+            "alt\n\n\n\n",
+            &"x".repeat(500),
+            "boucle\n[é composé]",
+            "選択\n[日本語]\n[😀]",
+            "alt\n[a | b]\n[c \\ d]",
+            "ref",
+            "ref\n",
+        ] {
             d.shape_mut(one).unwrap().text = text.to_string();
             d.fit_sequence();
             let (lines, rules) = d.fragment_lines(d.shape(one).unwrap());
@@ -933,7 +1087,9 @@ mod tests {
 
     #[test]
     fn twenty_messages_with_fragments_stay_in_order_and_apart() {
-        let say: Vec<(usize, usize, Message)> = (0..20).map(|i| (i % 6, (i * 5 + 1) % 6, if i % 2 == 0 { Message::Sync } else { Message::Reply })).collect();
+        let say: Vec<(usize, usize, Message)> = (0..20)
+            .map(|i| (i % 6, (i * 5 + 1) % 6, if i % 2 == 0 { Message::Sync } else { Message::Reply }))
+            .collect();
         let (mut d, _, links) = talk(6, &say);
         d.wrap(&links[2..8], "loop\n[more]").unwrap();
         d.wrap(&links[3..5], "opt\n[x]").unwrap();
@@ -948,7 +1104,12 @@ mod tests {
         let layout = d.layout();
         assert_eq!(layout.frames.len(), 3);
         for frame in &layout.frames {
-            let inside: Vec<f32> = d.messages().iter().filter(|m| d.chain(d.link(**m).unwrap()).iter().any(|(f, _)| *f == frame.id)).map(|m| d.message_y(*m).unwrap()).collect();
+            let inside: Vec<f32> = d
+                .messages()
+                .iter()
+                .filter(|m| d.chain(d.link(**m).unwrap()).iter().any(|(f, _)| *f == frame.id))
+                .map(|m| d.message_y(*m).unwrap())
+                .collect();
             assert!(frame.y0 < inside[0] - 10. && frame.y1 > inside[inside.len() - 1] + 10., "{frame:?} {inside:?}");
         }
         let (outer, inner) = (&layout.frames[0], &layout.frames[1]);

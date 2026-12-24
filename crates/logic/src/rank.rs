@@ -63,14 +63,28 @@ impl Word {
                 'à'..='þ' if c != '÷' => fold.extend([0, 0x20]),
                 // A capital written otherwise: left to a pattern, which knows every alphabet.
                 _ if c.to_uppercase().ne(std::iter::once(c)) => {
-                    return regex::RegexBuilder::new(&regex::escape(word)).case_insensitive(true).build().ok().map(Word::Pattern);
+                    return regex::RegexBuilder::new(&regex::escape(word))
+                        .case_insensitive(true)
+                        .build()
+                        .ok()
+                        .map(Word::Pattern);
                 }
                 _ => fold.extend(std::iter::repeat_n(0, c.len_utf8())),
             }
         }
-        let rarest = |but: Option<usize>| word.bytes().enumerate().filter(|&(at, _)| Some(at) != but).max_by_key(|&(_, byte)| rarity(byte)).map(|(at, _)| at);
+        let rarest = |but: Option<usize>| {
+            word.bytes()
+                .enumerate()
+                .filter(|&(at, _)| Some(at) != but)
+                .max_by_key(|&(_, byte)| rarity(byte))
+                .map(|(at, _)| at)
+        };
         let one = rarest(None)?;
-        Some(Word::Bytes { lower: word.as_bytes().into(), fold: fold.into(), rare: (one, rarest(Some(one)).unwrap_or(one)) })
+        Some(Word::Bytes {
+            lower: word.as_bytes().into(),
+            fold: fold.into(),
+            rare: (one, rarest(Some(one)).unwrap_or(one)),
+        })
     }
 
     /// Where the word first appears in the text, whatever its case.
@@ -99,7 +113,9 @@ fn rarity(byte: u8) -> usize {
 fn find_folded(text: &[u8], lower: &[u8], fold: &[u8], (one, two): (usize, usize)) -> Option<usize> {
     // As many places as the word fits at.
     let places = (text.len() + 1).checked_sub(lower.len())?;
-    let whole = |at: usize| text[at..at + lower.len()].iter().zip(lower.iter().zip(fold)).all(|(&byte, (&low, &bit))| byte | bit == low);
+    let whole = |at: usize| {
+        text[at..at + lower.len()].iter().zip(lower.iter().zip(fold)).all(|(&byte, (&low, &bit))| byte | bit == low)
+    };
     // The word's two rare bytes, each read at its own distance from the place tried: a place is
     // worth comparing whole only where both are right.
     let (ones, twos) = (&text[one..one + places], &text[two..two + places]);
@@ -152,7 +168,9 @@ mod tests {
         assert!(Words::of("  ").all_in(text) && Words::of("  ").snippet(text).is_empty());
         // Longer than the text, at its very start, at its very end.
         assert!(!Words::of("citronnade").all_in("Citron"));
-        assert!(Words::of("citron").all_in("CITRON") && Words::of("à").all_in("À") && Words::of("fin").all_in("à la FIN"));
+        assert!(
+            Words::of("citron").all_in("CITRON") && Words::of("à").all_in("À") && Words::of("fin").all_in("à la FIN")
+        );
     }
 
     #[test]
@@ -178,7 +196,8 @@ mod tests {
         let (mut hits, mut misses) = (0, 0);
         for _ in 0..20_000 {
             let text: String = (0..next(40)).map(|_| letters[next(letters.len())]).collect();
-            let word: String = (0..1 + next(4)).map(|_| letters[next(letters.len())]).filter(|c| !c.is_whitespace()).collect();
+            let word: String =
+                (0..1 + next(4)).map(|_| letters[next(letters.len())]).filter(|c| !c.is_whitespace()).collect();
             if word.is_empty() {
                 continue;
             }

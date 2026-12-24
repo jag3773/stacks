@@ -30,7 +30,9 @@ fn on_path(path: &[Cmd], p: (f32, f32), reach: f32) -> bool {
                 .map(|i| {
                     let t = i as f32 / 8.;
                     let u = 1. - t;
-                    let mix = |p0: f32, p1: f32, p2: f32, p3: f32| u * u * u * p0 + 3. * u * u * t * p1 + 3. * u * t * t * p2 + t * t * t * p3;
+                    let mix = |p0: f32, p1: f32, p2: f32, p3: f32| {
+                        u * u * u * p0 + 3. * u * u * t * p1 + 3. * u * t * t * p2 + t * t * t * p3
+                    };
                     (mix(at.0, a, c, x), mix(at.1, b, d, y))
                 })
                 .collect(),
@@ -84,7 +86,10 @@ impl Diagram {
     /// Alt+click goes on to the next.
     pub fn under(&self, x: f32, y: f32, reach: f32) -> Vec<u32> {
         let shapes = self.shapes_under(x, y, reach);
-        let firm = shapes.iter().take_while(|id| self.shape(**id).is_some_and(|s| self.grip(s, x, y, reach) == Some(true))).count();
+        let firm = shapes
+            .iter()
+            .take_while(|id| self.shape(**id).is_some_and(|s| self.grip(s, x, y, reach) == Some(true)))
+            .count();
         let links = self.links_at(x, y, reach);
         shapes[..firm].iter().chain(&links).chain(&shapes[firm..]).copied().collect()
     }
@@ -97,7 +102,9 @@ impl Diagram {
     /// The arrows passing within `reach` of this point, the one on top first.
     pub(super) fn links_at(&self, x: f32, y: f32, reach: f32) -> Vec<u32> {
         let flow = OnceCell::new();
-        let hit = |l: &&Link| self.trace_in(l, &flow).is_some_and(|t| t.points.windows(2).any(|w| distance((x, y), w[0], w[1]) <= reach));
+        let hit = |l: &&Link| {
+            self.trace_in(l, &flow).is_some_and(|t| t.points.windows(2).any(|w| distance((x, y), w[0], w[1]) <= reach))
+        };
         self.links.iter().rev().filter(hit).map(|l| l.id).collect()
     }
 }
@@ -125,7 +132,10 @@ mod tests {
             let (d, outer, inner) = nested(outer_first);
             assert_eq!(d.hit(300., 250., 7.), Some(inner), "outer first: {outer_first}");
             // The border of the outer one is still its own, and so is its empty inside.
-            assert_eq!((d.hit(0., 300., 7.), d.hit(797., 300., 7.), d.hit(100., 100., 7.)), (Some(outer), Some(outer), Some(outer)));
+            assert_eq!(
+                (d.hit(0., 300., 7.), d.hit(797., 300., 7.), d.hit(100., 100., 7.)),
+                (Some(outer), Some(outer), Some(outer))
+            );
             // Alt+click goes through: the inner one, then the outer one.
             assert_eq!(d.under(300., 250., 7.), vec![inner, outer]);
             assert_eq!(d.under(900., 250., 7.), Vec::<u32>::new());
@@ -182,13 +192,26 @@ mod tests {
         let frame = d.add_shape(Form::Frame, 0., 0., 400., 400.);
         let text = d.add_shape(Form::Text, 100., 100., 80., LINE);
         let dot = d.add_shape(Form::Dot, 200., 200., 20., 20.);
-        assert_eq!((d.hit(110., 105., 7.), d.hit(211., 211., 7.), d.hit(300., 300., 7.)), (Some(text), Some(dot), Some(frame)));
+        assert_eq!(
+            (d.hit(110., 105., 7.), d.hit(211., 211., 7.), d.hit(300., 300., 7.)),
+            (Some(text), Some(dot), Some(frame))
+        );
     }
 
     #[test]
     fn four_levels_of_containers() {
         let mut d = Diagram::default();
-        let boxes: Vec<u32> = (0..4).map(|i| d.add_shape(Form::Package, i as f32 * 50., i as f32 * 50., 800. - i as f32 * 100., 800. - i as f32 * 100.)).collect();
+        let boxes: Vec<u32> = (0..4)
+            .map(|i| {
+                d.add_shape(
+                    Form::Package,
+                    i as f32 * 50.,
+                    i as f32 * 50.,
+                    800. - i as f32 * 100.,
+                    800. - i as f32 * 100.,
+                )
+            })
+            .collect();
         // Drawn from the inside out or the outside in, the innermost wins in the middle, each one on its stroke.
         assert_eq!(d.under(400., 400., 7.), boxes.iter().rev().copied().collect::<Vec<_>>());
         for (i, id) in boxes.iter().enumerate() {

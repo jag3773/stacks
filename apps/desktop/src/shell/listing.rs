@@ -1,19 +1,14 @@
 //! List pages: a folder or a tag shown as a table of its notes, one column per front-matter key.
 
-use std::{
-    fs,
-    path::PathBuf,
-};
-use gpui::{
-    App, Context, Focusable, MouseButton, Pixels, Window, div, prelude::*, px,
-};
-use logic::markdown::{self};
-use logic::lang::tr;
-use store::vault;
-use logic::note::Note;
-use crate::{views::field::{Field, FieldEvent}};
 use super::*;
+use crate::views::field::{Field, FieldEvent};
 use crate::views::nav::*;
+use gpui::{App, Context, Focusable, MouseButton, Pixels, Window, div, prelude::*, px};
+use logic::lang::tr;
+use logic::markdown::{self};
+use logic::note::Note;
+use std::{fs, path::PathBuf};
+use store::vault;
 
 /// Where the rows begin among the children of the page: after the title, the filter and the column titles.
 const FIRST_ROW: usize = 3;
@@ -46,7 +41,11 @@ impl Shell {
         let listing = self.pane().listing()?;
         let (of, by, back, filter) = (listing.of(), listing.by(), listing.reversed(), listing.filter());
         let tag = tag_of(of);
-        let inside: Vec<&Note> = self.notes.iter().filter(|note| tag.map_or_else(|| note.path.starts_with(of), |tag| note.tags.iter().any(|t| t == tag))).collect();
+        let inside: Vec<&Note> = self
+            .notes
+            .iter()
+            .filter(|note| tag.map_or_else(|| note.path.starts_with(of), |tag| note.tags.iter().any(|t| t == tag)))
+            .collect();
         let bodies: Vec<&str> = inside.iter().map(|note| &*note.body).collect();
         let (mut keys, cells) = markdown::list_table(&bodies);
         keys.insert(0, "Note".to_string());
@@ -55,9 +54,12 @@ impl Shell {
             (note.path.clone(), cells)
         };
         let filter = filter.read(cx).text();
-        let mut rows: Vec<(PathBuf, Vec<String>)> = inside.iter().zip(cells).map(named).filter(|(_, cells)| markdown::row_kept(&keys, cells, filter)).collect();
+        let mut rows: Vec<(PathBuf, Vec<String>)> =
+            inside.iter().zip(cells).map(named).filter(|(_, cells)| markdown::row_kept(&keys, cells, filter)).collect();
         let by = by.min(keys.len() - 1);
-        rows.sort_by(|a, b| markdown::cell_order(&a.1[by], &b.1[by]).then_with(|| markdown::cell_order(&a.1[0], &b.1[0])));
+        rows.sort_by(|a, b| {
+            markdown::cell_order(&a.1[by], &b.1[by]).then_with(|| markdown::cell_order(&a.1[0], &b.1[0]))
+        });
         if back {
             rows.reverse();
         }
@@ -115,14 +117,27 @@ impl Shell {
         self.flush(cx);
         let value = field.read(cx).text().to_string();
         let Ok(old) = fs::read_to_string(&path) else {
-            return self.say(super::Tone::Failed, format!("{} {}", tr("Cannot read", "Impossible de lire"), path.display()), cx);
+            return self.say(
+                super::Tone::Failed,
+                format!("{} {}", tr("Cannot read", "Impossible de lire"), path.display()),
+                cx,
+            );
         };
         let new = markdown::set_front(&old, &key, &value);
         if new == old {
             return;
         }
         if let Err(e) = vault::write(&path, &new) {
-            return self.say(super::Tone::Failed, format!("{} {} : {}", tr("Not rewritten:", "Non réécrite :"), path.display(), logic::lang::io_reason(&e)), cx);
+            return self.say(
+                super::Tone::Failed,
+                format!(
+                    "{} {} : {}",
+                    tr("Not rewritten:", "Non réécrite :"),
+                    path.display(),
+                    logic::lang::io_reason(&e)
+                ),
+                cx,
+            );
         }
         self.edit_note_text(&path, new.as_str().into());
         // A front matter key was set: the names are left as they are.
@@ -150,10 +165,18 @@ impl Shell {
         let (by, back, count) = (listing.by(), listing.reversed(), rows.len());
         // The columns share the window width, between two bounds; beyond that, the
         // page scrolls.
-        let wide = |first: bool| div().flex_1().min_w(px(if first { 130. } else { 80. })).max_w(px(if first { 260. } else { 200. })).px_2();
+        let wide = |first: bool| {
+            div().flex_1().min_w(px(if first { 130. } else { 80. })).max_w(px(if first { 260. } else { 200. })).px_2()
+        };
         let cell = |first: bool| wide(first).truncate();
         let head = keys.iter().enumerate().map(|(i, key)| {
-            let arrow = if i != by { "" } else if back { " ↓" } else { " ↑" };
+            let arrow = if i != by {
+                ""
+            } else if back {
+                " ↓"
+            } else {
+                " ↑"
+            };
             cell(i == 0)
                 .id(("list-head", i))
                 .cursor_pointer()
@@ -183,7 +206,13 @@ impl Shell {
                 let path = path.clone();
                 let one = match (c, writing) {
                     // The cell being written shows all its text: it wraps, its row grows.
-                    (_, Some((_, _, field))) => wide(false).py(t.px(3.)).rounded(t.small()).border_1().border_color(t.accent).child(field.clone()).into_any_element(),
+                    (_, Some((_, _, field))) => wide(false)
+                        .py(t.px(3.))
+                        .rounded(t.small())
+                        .border_1()
+                        .border_color(t.accent)
+                        .child(field.clone())
+                        .into_any_element(),
                     (0, _) => cell(true)
                         .id(("list-name", i))
                         .cursor_pointer()
@@ -207,17 +236,32 @@ impl Shell {
                             .text_color(t.soft)
                             .hover(|s| s.bg(t.hover))
                             .child(div().flex_1().min_w_0().truncate().child(text))
-                            .on_click(cx.listener(move |this, _, window, cx| this.list_write(path.clone(), key.clone(), window, cx)))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.list_write(path.clone(), key.clone(), window, cx)
+                            }))
                             .into_any_element()
                     }
                 };
                 shown.push(one);
             }
-            lines.push(div().min_h(t.px(ROW)).flex().items_center().rounded(t.small()).hover(|s| s.bg(t.hover)).children(shown));
+            lines.push(
+                div()
+                    .min_h(t.px(ROW))
+                    .flex()
+                    .items_center()
+                    .rounded(t.small())
+                    .hover(|s| s.bg(t.hover))
+                    .children(shown),
+            );
         }
         lines.push(div().flex_none().h(row * (count - to) as f32));
         let asked = !filter.read(cx).text().is_empty();
-        let hint = div().absolute().left(t.px(6.)).top_0().text_color(t.soft).child(tr("Filter… (key:text for one column)", "Filtrer… (clé:texte pour une colonne)"));
+        let hint = div()
+            .absolute()
+            .left(t.px(6.))
+            .top_0()
+            .text_color(t.soft)
+            .child(tr("Filter… (key:text for one column)", "Filtrer… (clé:texte pour une colonne)"));
         let filter_box = div()
             .id("list-filter")
             .w(t.px(280.))
@@ -260,8 +304,14 @@ impl Shell {
             .children(lines)
             // Nothing to list: the filter keeps no row, or the folder or tag holds no note.
             .when(count == 0, |d| {
-                let said = if asked { tr("No note matches the filter", "Aucune note ne correspond au filtre") } else { tr("No notes here yet", "Aucune note ici pour l'instant") };
-                d.child(div().debug_selector(|| "list-empty".into()).py_6().text_center().text_color(t.soft).child(said))
+                let said = if asked {
+                    tr("No note matches the filter", "Aucune note ne correspond au filtre")
+                } else {
+                    tr("No notes here yet", "Aucune note ici pour l'instant")
+                };
+                d.child(
+                    div().debug_selector(|| "list-empty".into()).py_6().text_center().text_color(t.soft).child(said),
+                )
             })
             .into_any_element()
     }

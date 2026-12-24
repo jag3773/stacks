@@ -47,7 +47,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         j.load(cx, note, if inside { note.find("fin").unwrap() } else { 0 });
         shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
         cx.run_until_parked();
-        for target in [note.find("rust").unwrap(), note.find("```\n\n> ").unwrap(), note.find("NOTE").unwrap(), note.rfind("fin").unwrap()] {
+        for target in [
+            note.find("rust").unwrap(),
+            note.find("```\n\n> ").unwrap(),
+            note.find("NOTE").unwrap(),
+            note.rfind("fin").unwrap(),
+        ] {
             let p = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(target).unwrap());
             cx.simulate_click(p + point(px(1.), px(0.)), gpui::Modifiers::none());
             let caret = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).position());
@@ -66,7 +71,19 @@ pub(super) fn headings(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let at = |s: &str| note.find(s).unwrap();
     // `#######` and `#tag` are no title; an empty `## ` and a one letter title are.
     let found: Vec<(usize, u8)> = rows.iter().map(|r| (r.0, r.1)).collect();
-    assert_eq!(found, [(0, 1), (at("## deux"), 2), (at("### trois"), 3), (at("#### quatre"), 4), (at("##### cinq"), 5), (at("###### six"), 6), (at("## \n"), 2), (at("# Éa"), 1)]);
+    assert_eq!(
+        found,
+        [
+            (0, 1),
+            (at("## deux"), 2),
+            (at("### trois"), 3),
+            (at("#### quatre"), 4),
+            (at("##### cinq"), 5),
+            (at("###### six"), 6),
+            (at("## \n"), 2),
+            (at("# Éa"), 1)
+        ]
+    );
     let lh = |n: u8| rows.iter().find(|r| r.1 == n).unwrap().3;
     // Line heights fall with the level (H5 and H6 share the body size), room above: none on the first line, then a
     // body line for H1 and H2, two thirds of it for the rest.
@@ -77,7 +94,21 @@ pub(super) fn headings(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // Caret and click land on the same byte: on the marker and on the first letter of each title.
     shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
     cx.run_until_parked();
-    for target in ["# un", "un", "## deux", "deux", "### trois", "trois", "#### quatre", "quatre", "##### cinq", "cinq", "###### six", "six", "Éa"] {
+    for target in [
+        "# un",
+        "un",
+        "## deux",
+        "deux",
+        "### trois",
+        "trois",
+        "#### quatre",
+        "quatre",
+        "##### cinq",
+        "cinq",
+        "###### six",
+        "six",
+        "Éa",
+    ] {
         let start = if target.starts_with('#') { at(target) } else { note[..].rfind(target).unwrap() };
         let p = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(start).unwrap());
         cx.simulate_click(p + point(px(1.), px(1.)), gpui::Modifiers::none());
@@ -119,7 +150,13 @@ pub(super) fn tags(j: &Journey, cx: &mut gpui::VisualTestContext) {
     j.load(cx, &note, 0);
     shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
     cx.run_until_parked();
-    for target in [note.find("#tag").unwrap(), note.find("#fin").unwrap() + 2, at + 90, note.find("#item").unwrap() + 1, note.find("#astuce").unwrap()] {
+    for target in [
+        note.find("#tag").unwrap(),
+        note.find("#fin").unwrap() + 2,
+        at + 90,
+        note.find("#item").unwrap() + 1,
+        note.find("#astuce").unwrap(),
+    ] {
         let p = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(target).unwrap());
         cx.simulate_click(p + point(px(1.), px(0.)), gpui::Modifiers::none());
         let caret = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).position());

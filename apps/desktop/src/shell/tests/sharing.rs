@@ -8,7 +8,9 @@ fn state(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> (Option<Pat
 
 fn choose(cx: &mut gpui::VisualTestContext, index: usize) {
     cx.simulate_keystrokes("secondary-alt-e home");
-    for _ in 0..index { cx.simulate_keystrokes("down"); }
+    for _ in 0..index {
+        cx.simulate_keystrokes("down");
+    }
     cx.simulate_keystrokes("enter");
 }
 
@@ -76,11 +78,15 @@ fn sharing_notes_uses_the_whole_live_document(cx: &mut TestAppContext) {
 #[gpui::test]
 fn sharing_empty_drafts_and_pending_dialogs(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "sharing-draft");
-    shell.update_in(cx, |s, window, cx| { s.add_pane(Side::Right, window, cx); });
+    shell.update_in(cx, |s, window, cx| {
+        s.add_pane(Side::Right, window, cx);
+    });
     for text in ["", "# 未保存 😀\n\ntexte\nmultiligne"] {
         shell.update_in(cx, |s, window, cx| s.focus_group(0, window, cx));
         shell.update_in(cx, |s, window, cx| s.new_note_in(Some(root.clone()), window, cx));
-        if !text.is_empty() { cx.simulate_input(text); }
+        if !text.is_empty() {
+            cx.simulate_input(text);
+        }
         let before = state(&shell, cx);
         assert!(before.0.is_none());
         choose(cx, 0);
@@ -92,7 +98,11 @@ fn sharing_empty_drafts_and_pending_dialogs(cx: &mut TestAppContext) {
         cx.simulate_new_path_selection(|_| Some(destination.clone()));
         settle(cx);
         assert_eq!(fs::read_to_string(destination).unwrap(), logic::sharing::plain_text(text));
-        assert!(shell.read_with(cx, |s, cx| s.panes.iter().any(|p| (p.path.clone(), p.dirty, p.editor.read(cx).text().to_string()) == before)));
+        assert!(shell.read_with(cx, |s, cx| s.panes.iter().any(|p| (
+            p.path.clone(),
+            p.dirty,
+            p.editor.read(cx).text().to_string()
+        ) == before)));
     }
 }
 
@@ -109,9 +119,14 @@ fn sharing_follows_diagrams_images_and_tables(cx: &mut TestAppContext) {
     let png = figure::png(foreign, crate::ui::assets::APP_FONTS, 1., 0xffffff).unwrap();
     fs::write(root.join("Picture.png"), &png).unwrap();
     fs::write(root.join("Data.csv"), "Name,Count\nAlpha,1\nBeta,2\n").unwrap();
-    shell.update(cx, |s, cx| { s.rescan(&root, cx); s.open_note(&root.join("Note.md"), cx); });
+    shell.update(cx, |s, cx| {
+        s.rescan(&root, cx);
+        s.open_note(&root.join("Note.md"), cx);
+    });
     for (name, entries) in [("Drawing.svg", 3), ("Foreign.svg", 2), ("Picture.png", 1), ("Data.csv", 2)] {
-        shell.update(cx, |s, cx| { s.open_note(&root.join(name), cx); });
+        shell.update(cx, |s, cx| {
+            s.open_note(&root.join(name), cx);
+        });
         settle(cx);
         let hidden = state(&shell, cx);
         cx.simulate_keystrokes("secondary-alt-e");
@@ -120,11 +135,16 @@ fn sharing_follows_diagrams_images_and_tables(cx: &mut TestAppContext) {
         if name == "Drawing.svg" {
             let canvas = shell.read_with(cx, |s, _| s.pane().drawing().unwrap().clone());
             diagram.add_shape(diagram::Form::Ellipse, 200., 30., 80., 80.);
-            canvas.update(cx, |c, cx| { assert!(c.replace(diagram.clone(), cx)); });
+            canvas.update(cx, |c, cx| {
+                assert!(c.replace(diagram.clone(), cx));
+            });
             shell.update(cx, |s, _| s.pane_mut().canvas_dirty = true);
             choose(cx, 0);
             let copied = cx.read_from_clipboard().unwrap().text().unwrap();
-            assert_eq!(Diagram::from_svg(&copied).unwrap().to_svg(diagram::COLORS[0]), diagram.to_svg(diagram::COLORS[0]));
+            assert_eq!(
+                Diagram::from_svg(&copied).unwrap().to_svg(diagram::COLORS[0]),
+                diagram.to_svg(diagram::COLORS[0])
+            );
             choose(cx, 1);
             cx.simulate_new_path_selection(|_| Some(root.join("drawing-copy.svg")));
             settle(cx);
@@ -150,7 +170,9 @@ fn sharing_follows_diagrams_images_and_tables(cx: &mut TestAppContext) {
             // Type an edit, then copy every existing format from the menu, before autosave.
             let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap());
             shell.update_in(cx, |s, window, cx| s.focus_pane(s.active, window, cx));
-            sheet.update(cx, |s, cx| { s.set_view((1, 0), (0., 0.), cx); });
+            sheet.update(cx, |s, cx| {
+                s.set_view((1, 0), (0., 0.), cx);
+            });
             cx.simulate_input("Updated");
             cx.simulate_keystrokes("enter");
             let undo = sheet.read_with(cx, |s, _| s.undo_len());
@@ -158,17 +180,23 @@ fn sharing_follows_diagrams_images_and_tables(cx: &mut TestAppContext) {
             for format in 0..4 {
                 choose(cx, 0);
                 cx.simulate_keystrokes("home");
-                for _ in 0..format { cx.simulate_keystrokes("down"); }
+                for _ in 0..format {
+                    cx.simulate_keystrokes("down");
+                }
                 cx.simulate_keystrokes("enter");
                 let copied = cx.read_from_clipboard().unwrap().text().unwrap();
                 assert!(copied.contains("Updated") && copied.contains("Beta"), "{format}: {copied}");
-                let before: std::collections::HashSet<_> = fs::read_dir(&root).unwrap().map(|e| e.unwrap().path()).collect();
+                let before: std::collections::HashSet<_> =
+                    fs::read_dir(&root).unwrap().map(|e| e.unwrap().path()).collect();
                 choose(cx, 1);
                 cx.simulate_keystrokes("home");
-                for _ in 0..format { cx.simulate_keystrokes("down"); }
+                for _ in 0..format {
+                    cx.simulate_keystrokes("down");
+                }
                 cx.simulate_keystrokes("enter");
                 settle(cx);
-                let added: Vec<_> = fs::read_dir(&root).unwrap().map(|e| e.unwrap().path()).filter(|p| !before.contains(p)).collect();
+                let added: Vec<_> =
+                    fs::read_dir(&root).unwrap().map(|e| e.unwrap().path()).filter(|p| !before.contains(p)).collect();
                 assert_eq!(added.len(), 1, "format {format}");
                 assert_eq!(fs::read_to_string(&added[0]).unwrap(), copied);
                 assert_eq!(fs::read(root.join(name)).unwrap(), disk);
@@ -189,7 +217,10 @@ fn sharing_follows_diagrams_images_and_tables(cx: &mut TestAppContext) {
 fn sharing_menu_fits_themes_and_narrow_windows(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "sharing-layout");
     for name in ["Stacks Light", "Stacks Dark", "Nord"] {
-        shell.update_in(cx, |s, window, cx| { s.prefs.theme = name.into(); s.restyle(window, cx); });
+        shell.update_in(cx, |s, window, cx| {
+            s.prefs.theme = name.into();
+            s.restyle(window, cx);
+        });
         for width in [240., 320., 420., 860., 1600.] {
             cx.simulate_resize(size(px(width), px(720.)));
             settle(cx);

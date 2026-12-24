@@ -53,8 +53,12 @@ mod tests {
 
     #[test]
     fn picks_the_terminal_of_the_system() {
-        let programs = |os, preferred| terminals(os, "/coffre", preferred).into_iter().map(|(p, _)| p).collect::<Vec<_>>();
-        assert_eq!(terminals("macos", "/coffre", None), [("open".to_string(), vec!["-a".to_string(), "Terminal".into(), "/coffre".into()])]);
+        let programs =
+            |os, preferred| terminals(os, "/coffre", preferred).into_iter().map(|(p, _)| p).collect::<Vec<_>>();
+        assert_eq!(
+            terminals("macos", "/coffre", None),
+            [("open".to_string(), vec!["-a".to_string(), "Terminal".into(), "/coffre".into()])]
+        );
         assert_eq!(programs("windows", Some("kitty")), ["wt", "cmd"]);
         // `$TERMINAL` comes first; without it, the desktop's choice first.
         assert_eq!(programs("linux", Some("foot"))[..2], ["foot", "xdg-terminal-exec"]);

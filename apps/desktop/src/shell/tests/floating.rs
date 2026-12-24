@@ -14,7 +14,13 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
     let deep = root.join("Un dossier au nom assez long pour ne pas tenir").join("et un sous-dossier");
     fs::create_dir_all(&deep).unwrap();
     let long = "x".repeat(120);
-    for (dir, name) in [(&*root, "Liste".to_string()), (&*root, long.clone()), (&*root, "列表 日本語 のノート".into()), (&*root, "Liste 🎉 émoji".into()), (&deep, "Liste profonde".into())] {
+    for (dir, name) in [
+        (&*root, "Liste".to_string()),
+        (&*root, long.clone()),
+        (&*root, "列表 日本語 のノート".into()),
+        (&*root, "Liste 🎉 émoji".into()),
+        (&deep, "Liste profonde".into()),
+    ] {
         fs::write(dir.join(format!("{name}.md")), format!("# {name}\n\n#etiquette\n")).unwrap();
     }
     for i in 0..30 {
@@ -27,7 +33,9 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
     };
-    for (keys, zoom) in [("secondary-- ".repeat(5), 11.), ("secondary-0 ".into(), 16.), ("secondary-= ".repeat(16), 32.)] {
+    for (keys, zoom) in
+        [("secondary-- ".repeat(5), 11.), ("secondary-0 ".into(), 16.), ("secondary-= ".repeat(16), 32.)]
+    {
         cx.simulate_keystrokes("secondary-0");
         cx.simulate_keystrokes(keys.trim_end());
         assert_eq!(shell.read_with(cx, |s, _| s.theme.size), zoom);
@@ -39,7 +47,10 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
                 cx.simulate_input(query);
                 settle(cx);
                 let panel = bounds_of(cx, "palette-panel");
-                assert!(panel.left() >= px(0.) && panel.right() <= px(width) + px(0.5), "{query}: {panel:?} in {width}");
+                assert!(
+                    panel.left() >= px(0.) && panel.right() <= px(width) + px(0.5),
+                    "{query}: {panel:?} in {width}"
+                );
                 // The rows of the list, folder before age, none over its neighbour.
                 // Bounds of rows from an earlier, longer list stay behind: only the listed ones are live.
                 let listed = shell.read_with(cx, |s, cx| s.palette.as_ref().map_or(0, |p| p.read(cx).listed())).min(14);
@@ -48,9 +59,15 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
                     let row = bounds_of(cx, leak(format!("palette-item-{i}")));
                     lowest = lowest.max(row.bottom());
                     assert!((row.size.height - t.px(38.)).abs() < px(0.5), "{query} row {i}: {row:?}");
-                    assert!(row.left() >= panel.left() && row.right() <= panel.right() + px(0.5), "{query} row {i}: {row:?} in {panel:?}");
+                    assert!(
+                        row.left() >= panel.left() && row.right() <= panel.right() + px(0.5),
+                        "{query} row {i}: {row:?} in {panel:?}"
+                    );
                     if let Some(folder) = cx.debug_bounds(leak(format!("palette-folder-{i}"))) {
-                        assert!(folder.left() >= row.left() && folder.right() <= row.right() + px(0.5), "{query} folder {i}: {folder:?} in {row:?}");
+                        assert!(
+                            folder.left() >= row.left() && folder.right() <= row.right() + px(0.5),
+                            "{query} folder {i}: {folder:?} in {row:?}"
+                        );
                         if let Some(age) = cx.debug_bounds(leak(format!("palette-age-{i}"))) {
                             assert!(folder.right() <= age.left() + px(0.5), "{query} {i}: {folder:?} over {age:?}");
                             assert!(age.right() <= row.right() + px(0.5), "{query} age {i}: {age:?} in {row:?}");
@@ -60,7 +77,12 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
                 // The line of keys is under the rows, inside the panel; an empty list has none.
                 match (listed > 0).then(|| bounds_of(cx, "palette-footer")) {
                     Some(foot) => {
-                        assert!(foot.left() >= panel.left() && foot.right() <= panel.right() + px(0.5) && foot.bottom() <= panel.bottom() + px(0.5), "{query}: {foot:?} in {panel:?}");
+                        assert!(
+                            foot.left() >= panel.left()
+                                && foot.right() <= panel.right() + px(0.5)
+                                && foot.bottom() <= panel.bottom() + px(0.5),
+                            "{query}: {foot:?} in {panel:?}"
+                        );
                         assert!(foot.top() >= lowest - px(0.5), "{query}: {foot:?} over the rows (down to {lowest:?})");
                     }
                     None => {}

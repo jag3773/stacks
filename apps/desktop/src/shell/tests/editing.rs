@@ -1,7 +1,7 @@
 //! Editing journeys: `/` commands, block handles, inline formatting and its bar, templates.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 /// What can be done is found without knowing it: the command palette (F10, or ">"), which
 /// searches them by what they do, the view's first; help opened on the view; a table's bar.
@@ -17,11 +17,15 @@ fn commands_are_found(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    let text = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
+    let text =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
     cx.simulate_input("mot");
-    let runs = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).runs()).unwrap_or_default());
-    let mode = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).mode()));
+    let runs = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).runs()).unwrap_or_default())
+    };
+    let mode =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).mode()));
 
     // F10 opens the command palette: only the commands the note can do (not those
     // of a grid), under the name of what is being viewed.
@@ -73,7 +77,11 @@ fn commands_are_found(cx: &mut TestAppContext) {
     cx.simulate_input("data.csv");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(shell.update_in(cx, |s, window, cx| s.shown_sheet().is_some_and(|sheet| sheet.focus_handle(cx).is_focused(window))));
+    assert!(
+        shell.update_in(cx, |s, window, cx| s
+            .shown_sheet()
+            .is_some_and(|sheet| sheet.focus_handle(cx).is_focused(window)))
+    );
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap());
     // The command palette starts with the table's.
     cx.simulate_keystrokes("f10");
@@ -85,7 +93,11 @@ fn commands_are_found(cx: &mut TestAppContext) {
     // Closing help, or the palette without choosing anything, gives input back to the table, which stays shown.
     cx.simulate_keystrokes("f1");
     cx.run_until_parked();
-    let on_sheet = |cx: &mut gpui::VisualTestContext| shell.update_in(cx, |s, window, cx| s.shown_sheet().is_some_and(|sheet| sheet.focus_handle(cx).is_focused(window)));
+    let on_sheet = |cx: &mut gpui::VisualTestContext| {
+        shell.update_in(cx, |s, window, cx| {
+            s.shown_sheet().is_some_and(|sheet| sheet.focus_handle(cx).is_focused(window))
+        })
+    };
     assert!(on_sheet(cx));
     cx.simulate_keystrokes("secondary-p");
     assert!(runs(cx).contains(&"editor::TableRowAbove"), "{:?}", runs(cx));
@@ -106,7 +118,10 @@ fn commands_are_found(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(gpui::point(px(400.), px(300.)), None, gpui::Modifiers::none());
     let at = cx.debug_bounds("sheet-span-sheet::DeleteRows").expect("a whole row has its gestures").center();
     cx.simulate_click(at, gpui::Modifiers::none());
-    assert_eq!(sheet.read_with(cx, |sheet, _| (sheet.table().rows(), sheet.table().cell(1, 0).to_string())), (2, "Bob".to_string()));
+    assert_eq!(
+        sheet.read_with(cx, |sheet, _| (sheet.table().rows(), sheet.table().cell(1, 0).to_string())),
+        (2, "Bob".to_string())
+    );
 }
 
 /// Block handles: hovering a line, dragging the handle moves its block,
@@ -123,7 +138,8 @@ fn block_handles(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     let note = "# Titre\n\nUn\n\nDeux\n\n- a\n    - sous\n- b\n";
-    let text = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
+    let text =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     let load = |cx: &mut gpui::VisualTestContext, text: &str| {
         shell.update_in(cx, |s, window, cx| {
             s.pane().editor.update(cx, |e, cx| e.load(text.to_string(), 0, cx));
@@ -142,7 +158,9 @@ fn block_handles(cx: &mut TestAppContext) {
         cx.simulate_mouse_move(at, None, none);
         shell.read_with(cx, |s, cx| s.pane().editor.read(cx).hovered_block().map(str::to_string))
     };
-    let handle = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).block_handle()).expect("the handle is there");
+    let handle = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).block_handle()).expect("the handle is there")
+    };
 
     // Hovering a line shows its block's handle: an item carries its sub-items. The
     // title, which names the note, has none.
@@ -182,7 +200,9 @@ fn block_handles(cx: &mut TestAppContext) {
     cx.simulate_click(grip.center(), none);
     assert!(shell.read_with(cx, |s, _| s.menu.as_ref().is_some_and(|m| m.block())));
     assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected().to_string()), "Deux");
-    shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::Block(editor::BlockOp::Turn(block::Turn::Heading(2))), None, window, cx));
+    shell.update_in(cx, |s, window, cx| {
+        s.menu_do(nav::Do::Block(editor::BlockOp::Turn(block::Turn::Heading(2))), None, window, cx)
+    });
     assert_eq!(text(cx), "# Titre\n\nUn\n\n## Deux\n\n- a\n    - sous\n- b\n");
     // The same block, still targeted: duplicated, then deleted.
     shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::Block(editor::BlockOp::Duplicate), None, window, cx));
@@ -233,7 +253,8 @@ fn templates_journey(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    let text = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
+    let text =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     let told = |cx: &mut gpui::VisualTestContext, tone, part: &str| shell.read_with(cx, |s, _| s.told(tone, part));
     let palette = |cx: &mut gpui::VisualTestContext, typed: &str| {
         cx.simulate_keystrokes("secondary-p");
@@ -243,7 +264,9 @@ fn templates_journey(cx: &mut TestAppContext) {
     // Once the palette is proven, gestures are launched by their action: the palette's list
     // changes with the notes that resemble what is typed.
     let start = |cx: &mut gpui::VisualTestContext, act: TemplateAct| {
-        shell.update_in(cx, |s, window, cx| if act == TemplateAct::Save { s.save_as_template(window, cx) } else { s.open_templates(act, window, cx) });
+        shell.update_in(cx, |s, window, cx| {
+            if act == TemplateAct::Save { s.save_as_template(window, cx) } else { s.open_templates(act, window, cx) }
+        });
     };
     let rescan = |cx: &mut gpui::VisualTestContext| {
         shell.update(cx, |s, cx| {
@@ -258,12 +281,25 @@ fn templates_journey(cx: &mut TestAppContext) {
     assert!(!root.join("Templates").exists());
     // Two templates, one deeper in the folder; their `#tags` and `[[links]]` belong to no one.
     fs::create_dir_all(root.join("Modèles/Sous")).unwrap();
-    fs::write(root.join("Modèles/Réunion.md"), "# {{title}}\n\nLe {{date}} à {{time}} #modele [[{{title}}]]\n\n## Notes\n\n{{cursor}}\n").unwrap();
+    fs::write(
+        root.join("Modèles/Réunion.md"),
+        "# {{title}}\n\nLe {{date}} à {{time}} #modele [[{{title}}]]\n\n## Notes\n\n{{cursor}}\n",
+    )
+    .unwrap();
     fs::write(root.join("Modèles/Sous/Idée.md"), "idée {{inconnu}}").unwrap();
     rescan(cx);
-    let kept = shell.read_with(cx, |s, _| s.notes.iter().filter(|n| n.name == "Réunion" || n.name == "Idée").map(|n| (n.tags.len(), n.links.len())).collect::<Vec<_>>());
+    let kept = shell.read_with(cx, |s, _| {
+        s.notes
+            .iter()
+            .filter(|n| n.name == "Réunion" || n.name == "Idée")
+            .map(|n| (n.tags.len(), n.links.len()))
+            .collect::<Vec<_>>()
+    });
     assert_eq!(kept, [(0, 0), (0, 0)]);
-    assert!(shell.read_with(cx, |s, _| s.wiki_path("Réunion").is_none() && s.wiki_path("modele").is_none()), "a link does not target a template");
+    assert!(
+        shell.read_with(cx, |s, _| s.wiki_path("Réunion").is_none() && s.wiki_path("modele").is_none()),
+        "a link does not target a template"
+    );
     // A note is born from the template, with the chosen name: title, date, time, cursor at its mark.
     palette(cx, "nouvelle note depuis");
     cx.simulate_input("Réu");
@@ -276,10 +312,17 @@ fn templates_journey(cx: &mut TestAppContext) {
     let day = date_name(today());
     let body = fs::read_to_string(&made).unwrap();
     let stamp = body.split(&format!("Le {day} à ")).nth(1).map(|rest| rest[..5].to_string()).unwrap_or_default();
-    assert!(stamp.len() == 5 && stamp.as_bytes()[2] == b':' && stamp.bytes().filter(u8::is_ascii_digit).count() == 4, "time: {stamp:?} in {body}");
+    assert!(
+        stamp.len() == 5 && stamp.as_bytes()[2] == b':' && stamp.bytes().filter(u8::is_ascii_digit).count() == 4,
+        "time: {stamp:?} in {body}"
+    );
     assert!(body.starts_with("# Lundi 3\n\nLe ") && body.contains("[[Lundi 3]]") && !body.contains("{{"), "{body}");
     assert_eq!(text(cx), body);
-    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).position()), body.len() - 1, "the cursor is at the {{cursor}} mark");
+    assert_eq!(
+        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).position()),
+        body.len() - 1,
+        "the cursor is at the {{cursor}} mark"
+    );
     // The keyboard goes to the editor: one can type right away, at the mark.
     cx.simulate_input("!");
     assert!(text(cx).ends_with("## Notes\n\n!\n"), "{}", text(cx));
@@ -355,7 +398,10 @@ fn templates_journey(cx: &mut TestAppContext) {
     rescan(cx);
     cx.simulate_keystrokes("secondary-j");
     cx.run_until_parked();
-    assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone().unwrap().file_name().unwrap().to_string_lossy().into_owned()), format!("{name}.md"));
+    assert_eq!(
+        shell.read_with(cx, |s, _| s.pane().path.clone().unwrap().file_name().unwrap().to_string_lossy().into_owned()),
+        format!("{name}.md")
+    );
     assert_eq!(text(cx), format!("# {name}\n\n- [ ] "));
     cx.simulate_keystrokes("secondary-j");
     assert_eq!(text(cx), format!("# {name}\n\n- [ ] "));
@@ -376,7 +422,8 @@ fn formatting_journey(cx: &mut TestAppContext) {
     });
     cx.simulate_resize(size(px(900.), px(600.)));
     cx.run_until_parked();
-    let text = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
+    let text =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     // The text loaded, then `len` characters selected from `from` (in characters).
     let pick = |cx: &mut gpui::VisualTestContext, note: &str, from: usize, len: usize| {
         let at = note.char_indices().nth(from).map_or(note.len(), |(i, _)| i);
@@ -386,8 +433,10 @@ fn formatting_journey(cx: &mut TestAppContext) {
             cx.simulate_keystrokes(&"shift-right ".repeat(len));
         }
     };
-    let selected = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected_text());
-    let styles = |cx: &mut gpui::VisualTestContext| shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, _| e.styles()));
+    let selected =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected_text());
+    let styles =
+        |cx: &mut gpui::VisualTestContext| shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, _| e.styles()));
     // Each style: its marks around the word, the selection stays on the word, the same gesture removes them.
     for (key, shown, flag) in [
         ("secondary-b", "un **mot** ici", markdown::BOLD),
@@ -492,16 +541,43 @@ fn formatting_journey(cx: &mut TestAppContext) {
 
     // The bottom bar: in the middle of the page, left of the counter, eleven buttons of the same size.
     pick(cx, "un mot ici", 3, 3);
-    let (bar, counts, pane) = (cx.debug_bounds("format-bar").unwrap(), cx.debug_bounds("counts").unwrap(), cx.debug_bounds("pane-0").unwrap());
-    assert!(bar.right() <= counts.left() && bar.left() >= pane.left() && bar.bottom() <= pane.bottom(), "{bar:?} {counts:?} {pane:?}");
+    let (bar, counts, pane) = (
+        cx.debug_bounds("format-bar").unwrap(),
+        cx.debug_bounds("counts").unwrap(),
+        cx.debug_bounds("pane-0").unwrap(),
+    );
+    assert!(
+        bar.right() <= counts.left() && bar.left() >= pane.left() && bar.bottom() <= pane.bottom(),
+        "{bar:?} {counts:?} {pane:?}"
+    );
     // In the middle of the page, or a bit to the left when the counter (long, with a selection) pushes it; on the counter's strip.
-    assert!(bar.center().x <= pane.center().x + px(1.) && bar.center().x >= pane.center().x - px(60.), "{bar:?} {pane:?}");
+    assert!(
+        bar.center().x <= pane.center().x + px(1.) && bar.center().x >= pane.center().x - px(60.),
+        "{bar:?} {pane:?}"
+    );
     assert_eq!(bar.bottom(), counts.bottom(), "{bar:?} {counts:?}");
     assert_eq!((bar.size.height, bar.size.width), (counts.size.height, px(335.)));
-    const NAMES: [&str; 11] = ["format-0", "format-1", "format-2", "format-3", "format-4", "format-5", "format-6", "format-7", "format-8", "format-9", "format-10"];
-    let buttons = |cx: &mut gpui::VisualTestContext| NAMES.iter().map(|name| cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} absent"))).collect::<Vec<_>>();
+    const NAMES: [&str; 11] = [
+        "format-0",
+        "format-1",
+        "format-2",
+        "format-3",
+        "format-4",
+        "format-5",
+        "format-6",
+        "format-7",
+        "format-8",
+        "format-9",
+        "format-10",
+    ];
+    let buttons = |cx: &mut gpui::VisualTestContext| {
+        NAMES.iter().map(|name| cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} absent"))).collect::<Vec<_>>()
+    };
     let all = buttons(cx);
-    assert!(all.iter().all(|b| b.size == all[0].size && b.top() == all[0].top() && bar.contains(&b.center())), "{all:?}");
+    assert!(
+        all.iter().all(|b| b.size == all[0].size && b.top() == all[0].top() && bar.contains(&b.center())),
+        "{all:?}"
+    );
     assert!(all.windows(2).all(|w| w[0].right() <= w[1].left()), "{all:?}");
     // On one line at every step of the zoom, from 11 to 32, going down then up.
     let mut zooms = vec!["secondary--"; 5];
@@ -517,7 +593,9 @@ fn formatting_journey(cx: &mut TestAppContext) {
     }
     // At zoom 23 the bar does not fit beside the counter in 900 px, it does in 1 400: resized with no key
     // pressed, it unfolds then folds by itself.
-    cx.simulate_keystrokes("secondary-0 secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-=");
+    cx.simulate_keystrokes(
+        "secondary-0 secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-=",
+    );
     let folded = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_folded());
     for (width, fold) in [(900., true), (1400., false), (900., true)] {
         cx.simulate_resize(size(px(width), px(600.)));
@@ -564,7 +642,10 @@ fn formatting_journey(cx: &mut TestAppContext) {
     };
     open_swatches(cx);
     let (bar, pops) = (cx.debug_bounds("format-bar").unwrap(), cx.debug_bounds("format-swatches").unwrap());
-    assert!(pops.bottom() <= bar.top() && pops.left() >= bar.left() && pops.right() <= bar.right() + px(120.), "{pops:?} {bar:?}");
+    assert!(
+        pops.bottom() <= bar.top() && pops.left() >= bar.left() && pops.right() <= bar.right() + px(120.),
+        "{pops:?} {bar:?}"
+    );
     swatch(cx, 1);
     assert_eq!((text(cx), selected(cx).as_str()), ("un <mark class=\"green\">mot</mark> ici".to_string(), "mot"));
     assert_eq!(styles(cx), markdown::HIGHLIGHT);
@@ -620,7 +701,9 @@ fn formatting_journey(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).in_table()));
     cx.run_until_parked();
     let rows = |cx: &mut gpui::VisualTestContext| text(cx).lines().filter(|l| l.starts_with('|')).count();
-    let columns = |cx: &mut gpui::VisualTestContext| text(cx).lines().find(|l| l.starts_with('|')).unwrap().matches('|').count() - 1;
+    let columns = |cx: &mut gpui::VisualTestContext| {
+        text(cx).lines().find(|l| l.starts_with('|')).unwrap().matches('|').count() - 1
+    };
     let (r, c) = (rows(cx), columns(cx));
     click(cx, 7);
     assert_eq!((rows(cx), columns(cx)), (r + 1, c), "{:?}", text(cx));
@@ -645,27 +728,49 @@ fn formatting_journey(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
         // The bounds of a vanished element stay in memory in the test: the editor is what says what is on screen.
-        let (shown, folded) = shell.read_with(cx, |s, cx| (s.pane().editor.read(cx).bar_shown(), s.pane().editor.read(cx).bar_folded()));
+        let (shown, folded) =
+            shell.read_with(cx, |s, cx| (s.pane().editor.read(cx).bar_shown(), s.pane().editor.read(cx).bar_folded()));
         let (counts, pane) = (cx.debug_bounds("counts").unwrap(), cx.debug_bounds("pane-0").unwrap());
         assert!(counts.left() >= pane.left() && counts.right() <= pane.right(), "{width}: {counts:?} {pane:?}");
         assert!(shown != folded, "{width}: the bar is there, or folded into a button: {shown} {folded}");
         if shown {
             let bar = cx.debug_bounds("format-bar").unwrap();
-            assert!(bar.right() <= counts.left() && bar.left() >= pane.left() + px(8.) - px(0.5), "{width}: {bar:?} {counts:?} {pane:?}");
+            assert!(
+                bar.right() <= counts.left() && bar.left() >= pane.left() + px(8.) - px(0.5),
+                "{width}: {bar:?} {counts:?} {pane:?}"
+            );
             assert_eq!(bar.bottom(), counts.bottom(), "{width}: the bar is on the counter's strip {bar:?} {counts:?}");
             // Centred on the page while there is room; else pushed left by the counter, never over it.
             let gap = pane.center().x - bar.center().x;
-            assert!(gap >= px(-1.) && (gap <= px(1.) || counts.left() - bar.right() < px(60.)), "{width}: the bar is neither centred nor against the counter {bar:?} {counts:?} {pane:?}");
+            assert!(
+                gap >= px(-1.) && (gap <= px(1.) || counts.left() - bar.right() < px(60.)),
+                "{width}: the bar is neither centred nor against the counter {bar:?} {counts:?} {pane:?}"
+            );
             if width >= 1400. {
                 assert!(gap.abs() <= px(1.), "{width}: in the middle of the page {bar:?} {pane:?}");
             }
         } else {
             // Folded: the button is in the note, in the middle, and the counter does not go under it.
             let toggle = cx.debug_bounds("format-toggle").unwrap();
-            assert!(toggle.left() >= pane.left() && toggle.right() <= counts.left().max(toggle.right()) && toggle.bottom() <= pane.bottom(), "{width}: {toggle:?} {counts:?} {pane:?}");
-            assert!(counts.left() >= toggle.right() || counts.size.width == px(0.), "{width}: the counter goes under the button {toggle:?} {counts:?}");
-            assert_eq!((toggle.bottom(), toggle.size.height), (counts.bottom(), counts.size.height), "{width}: the button is on the strip {toggle:?} {counts:?}");
-            assert!((toggle.center().x - pane.center().x).abs() <= px(1.), "{width}: the button is centred {toggle:?} {pane:?}");
+            assert!(
+                toggle.left() >= pane.left()
+                    && toggle.right() <= counts.left().max(toggle.right())
+                    && toggle.bottom() <= pane.bottom(),
+                "{width}: {toggle:?} {counts:?} {pane:?}"
+            );
+            assert!(
+                counts.left() >= toggle.right() || counts.size.width == px(0.),
+                "{width}: the counter goes under the button {toggle:?} {counts:?}"
+            );
+            assert_eq!(
+                (toggle.bottom(), toggle.size.height),
+                (counts.bottom(), counts.size.height),
+                "{width}: the button is on the strip {toggle:?} {counts:?}"
+            );
+            assert!(
+                (toggle.center().x - pane.center().x).abs() <= px(1.),
+                "{width}: the button is centred {toggle:?} {pane:?}"
+            );
             // Open: all buttons are in the note, wrapped if it is narrow, above the button; a click acts.
             pick(cx, "un mot ici", 3, 3);
             let at = cx.debug_bounds("format-toggle").unwrap().center();
@@ -675,14 +780,31 @@ fn formatting_journey(cx: &mut TestAppContext) {
                 cx.update(|window, _| window.refresh());
                 cx.run_until_parked();
             }
-            assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_shown()), "{width}: the button opens the bar");
+            assert!(
+                shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_shown()),
+                "{width}: the button opens the bar"
+            );
             let (bar, toggle) = (cx.debug_bounds("format-bar").unwrap(), cx.debug_bounds("format-toggle").unwrap());
             // It opens where its button is: on its centre, kept inside the note when it is wider than the room.
-            assert!((bar.center().x - toggle.center().x).abs() <= px(1.) || bar.left() <= pane.left() + px(9.) || bar.right() >= pane.right() - px(9.), "{width}: the bar unfolds from its button {bar:?} {toggle:?}");
-            assert!(bar.left() >= pane.left() && bar.right() <= pane.right() && bar.bottom() <= toggle.top() && bar.top() >= pane.top(), "{width}: {bar:?} {toggle:?} {pane:?}");
+            assert!(
+                (bar.center().x - toggle.center().x).abs() <= px(1.)
+                    || bar.left() <= pane.left() + px(9.)
+                    || bar.right() >= pane.right() - px(9.),
+                "{width}: the bar unfolds from its button {bar:?} {toggle:?}"
+            );
+            assert!(
+                bar.left() >= pane.left()
+                    && bar.right() <= pane.right()
+                    && bar.bottom() <= toggle.top()
+                    && bar.top() >= pane.top(),
+                "{width}: {bar:?} {toggle:?} {pane:?}"
+            );
             for name in NAMES {
                 let button = cx.debug_bounds(name).unwrap();
-                assert!(bar.contains(&button.center()) && button.left() >= bar.left() && button.right() <= bar.right(), "{width}: {name} {button:?} outside {bar:?}");
+                assert!(
+                    bar.contains(&button.center()) && button.left() >= bar.left() && button.right() <= bar.right(),
+                    "{width}: {name} {button:?} outside {bar:?}"
+                );
             }
             click(cx, 0);
             assert_eq!((text(cx), selected(cx).as_str()), ("un **mot** ici".to_string(), "mot"), "{width}");
@@ -694,7 +816,10 @@ fn formatting_journey(cx: &mut TestAppContext) {
             cx.update(|window, _| window.refresh());
             cx.run_until_parked();
             let (pops, bar) = (cx.debug_bounds("format-swatches").unwrap(), cx.debug_bounds("format-bar").unwrap());
-            assert!(pops.left() >= pane.left() && pops.right() <= pane.right() && pops.bottom() <= bar.top(), "{width}: {pops:?} {bar:?} {pane:?}");
+            assert!(
+                pops.left() >= pane.left() && pops.right() <= pane.right() && pops.bottom() <= bar.top(),
+                "{width}: {pops:?} {bar:?} {pane:?}"
+            );
             let green = cx.debug_bounds("swatch-1").unwrap().center();
             cx.simulate_click(green, gpui::Modifiers::none());
             assert_eq!(text(cx), "un <mark class=\"green\">mot</mark> ici", "{width}");
@@ -704,12 +829,19 @@ fn formatting_journey(cx: &mut TestAppContext) {
             cx.simulate_keystrokes("escape");
             cx.update(|window, _| window.refresh());
             cx.run_until_parked();
-            assert!(shell.read_with(cx, |s, cx| !s.pane().editor.read(cx).bar_shown() && s.pane().editor.read(cx).bar_folded()), "{width}");
+            assert!(
+                shell.read_with(cx, |s, cx| !s.pane().editor.read(cx).bar_shown()
+                    && s.pane().editor.read(cx).bar_folded()),
+                "{width}"
+            );
             assert_eq!(text(cx), "un mot ici");
         }
         seen.push(shown);
     }
-    assert!(seen[0] && !seen[8] && seen.windows(2).all(|w| w[0] >= w[1]), "it folds from one edge only, never going back: {seen:?}");
+    assert!(
+        seen[0] && !seen[8] && seen.windows(2).all(|w| w[0] >= w[1]),
+        "it folds from one edge only, never going back: {seen:?}"
+    );
     // Two panes: a single bar, the one of the pane being typed in.
     cx.simulate_resize(size(px(1400.), px(600.)));
     cx.run_until_parked();
@@ -760,7 +892,8 @@ fn a_tool_tab_ignores_template_inserts(cx: &mut TestAppContext) {
     fs::write(root.join("Modele.md"), "ajout").unwrap();
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Carnet.md"), window, cx));
     cx.run_until_parked();
-    let text = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
+    let text =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     shell.update(cx, |s, cx| s.insert_template(&root.join("Modele.md"), cx));
     assert!(text(cx).contains("ajout"), "a note takes the template");
     let before = text(cx);

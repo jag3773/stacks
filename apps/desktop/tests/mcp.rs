@@ -23,7 +23,11 @@ impl Client {
         command.arg("mcp").arg("--vault").arg(root).env("LC_ALL", "fr_FR.UTF-8").env("LANG", "fr_FR.UTF-8");
         // A config of its own: `show` must never reach a Stacks window open on this machine.
         let config = config(root);
-        command.env("XDG_CONFIG_HOME", &config).env("APPDATA", &config).env("HOME", &config).env("STACKS_TEST_ENV_FOLDERS", "1");
+        command
+            .env("XDG_CONFIG_HOME", &config)
+            .env("APPDATA", &config)
+            .env("HOME", &config)
+            .env("STACKS_TEST_ENV_FOLDERS", "1");
         if read_only {
             command.arg("--read-only");
         }
@@ -80,7 +84,10 @@ fn scratch(name: &str) -> std::path::PathBuf {
 fn a_session_over_pipes() {
     let root = scratch("session");
     let mut client = Client::start(&root, false);
-    let init = client.ask("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}));
+    let init = client.ask(
+        "initialize",
+        json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}),
+    );
     assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
     assert_eq!(init["result"]["serverInfo"]["name"], "stacks");
     client.notify("notifications/initialized");
@@ -88,7 +95,8 @@ fn a_session_over_pipes() {
     assert_eq!(ping["result"], json!({}));
     let tools = client.ask("tools/list", json!({}));
     assert!(tools["result"]["tools"].as_array().unwrap().iter().any(|tool| tool["name"] == "create_note"));
-    let created = client.ask("tools/call", json!({"name": "create_note", "arguments": {"title": "Session", "text": "Hello."}}));
+    let created =
+        client.ask("tools/call", json!({"name": "create_note", "arguments": {"title": "Session", "text": "Hello."}}));
     assert_eq!(created["result"]["isError"], false);
     let read = client.ask("tools/call", json!({"name": "read_note", "arguments": {"note": "Session"}}));
     let body: Value = serde_json::from_str(read["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
@@ -100,7 +108,8 @@ fn a_session_over_pipes() {
     assert!(stale["result"]["content"][0]["text"].as_str().unwrap().contains("changed since"));
     let diagram = client.ask("tools/call", json!({"name": "create_diagram", "arguments": {"name": "Boxes", "from": {"shapes": [{"key": "a", "form": "rect", "text": "One", "x": 0, "y": 0}], "links": []}}}));
     assert_eq!(diagram["result"]["isError"], false);
-    let rendered = client.ask("tools/call", json!({"name": "render", "arguments": {"path": "Boxes.svg", "theme": "light"}}));
+    let rendered =
+        client.ask("tools/call", json!({"name": "render", "arguments": {"path": "Boxes.svg", "theme": "light"}}));
     assert_eq!(rendered["result"]["isError"], false);
     assert_eq!(rendered["result"]["content"][1]["mimeType"], "image/png");
     let library = client.ask("tools/call", json!({"name": "diagram_library", "arguments": {"family": "class"}}));
@@ -158,7 +167,8 @@ fn read_only_offers_no_writing_tool() {
     fs::write(root.join("Note.md"), "# Note\n").unwrap();
     let mut client = Client::start(&root, true);
     let tools = client.ask("tools/list", json!({}));
-    let names: Vec<&str> = tools["result"]["tools"].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap()).collect();
+    let names: Vec<&str> =
+        tools["result"]["tools"].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap()).collect();
     assert!(names.contains(&"read_note") && !names.contains(&"create_note"));
     let refused = client.ask("tools/call", json!({"name": "create_note", "arguments": {"title": "Nope"}}));
     assert_eq!(refused["result"]["isError"], true);

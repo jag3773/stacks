@@ -1,7 +1,11 @@
 use super::*;
 use crate::views::sheet::summary;
 
-fn window<'a>(cx: &'a mut TestAppContext, tag: &str, files: &[(&str, &[u8])]) -> (TempDir, Entity<Shell>, &'a mut gpui::VisualTestContext, platform::config::Isolated) {
+fn window<'a>(
+    cx: &'a mut TestAppContext,
+    tag: &str,
+    files: &[(&str, &[u8])],
+) -> (TempDir, Entity<Shell>, &'a mut gpui::VisualTestContext, platform::config::Isolated) {
     let root = TempDir::new(&format!("table-open-{tag}"));
     let config = isolated_config(&root);
     cx.update(bind_keys);
@@ -132,7 +136,8 @@ fn a_table_opened_in_the_second_pane_stays(cx: &mut TestAppContext) {
     frames(cx);
     assert!(shown(&shell, cx), "the note replaced the table in the second pane");
     assert_eq!(shell.read_with(cx, |s, _| s.active), 1);
-    assert!(shell.read_with(cx, |s, _| s.panes[0].sheet().is_none() && s.panes[0].path.as_deref() == Some(root.join("Note.md").as_path())));
+    assert!(shell.read_with(cx, |s, _| s.panes[0].sheet().is_none()
+        && s.panes[0].path.as_deref() == Some(root.join("Note.md").as_path())));
     cx.simulate_keystrokes("x enter");
     frames(cx);
     assert!(shell.read_with(cx, |s, cx| s.shown_sheet().unwrap().read(cx).table().row(0).join("|").contains('x')));
@@ -148,9 +153,13 @@ fn an_input_method_composes_in_a_cell_and_in_the_palette(cx: &mut TestAppContext
     open(&shell, cx, &root, "data.csv");
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap());
     let text = |cx: &mut gpui::VisualTestContext| sheet.read_with(cx, |s, _| s.edit_text().map(str::to_string));
-    let marked = |cx: &mut gpui::VisualTestContext| cx.update(|window, cx| sheet.update(cx, |s, cx| s.marked_text_range(window, cx)));
+    let marked = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| sheet.update(cx, |s, cx| s.marked_text_range(window, cx)))
+    };
     let compose = |cx: &mut gpui::VisualTestContext, range: Option<std::ops::Range<usize>>, s: &str| {
-        cx.update(|window, cx| sheet.update(cx, |sh, cx| sh.replace_and_mark_text_in_range(range, s, None, window, cx)));
+        cx.update(|window, cx| {
+            sheet.update(cx, |sh, cx| sh.replace_and_mark_text_in_range(range, s, None, window, cx))
+        });
     };
     // Control characters begin nothing; a composition does.
     cx.update(|window, cx| sheet.update(cx, |s, cx| s.replace_text_in_range(None, "\n", window, cx)));
@@ -171,8 +180,13 @@ fn an_input_method_composes_in_a_cell_and_in_the_palette(cx: &mut TestAppContext
     let palette = shell.read_with(cx, |s, _| s.palette.clone().unwrap());
     let typed = |cx: &mut gpui::VisualTestContext| palette.read_with(cx, |p, _| p.typed_text().to_string());
     cx.update(|window, cx| palette.update(cx, |p, cx| p.replace_and_mark_text_in_range(None, "に", None, window, cx)));
-    cx.update(|window, cx| palette.update(cx, |p, cx| p.replace_and_mark_text_in_range(None, "にほ", None, window, cx)));
-    assert_eq!((typed(cx), cx.update(|window, cx| palette.update(cx, |p, cx| p.marked_text_range(window, cx)))), ("にほ".to_string(), Some(0..2)));
+    cx.update(|window, cx| {
+        palette.update(cx, |p, cx| p.replace_and_mark_text_in_range(None, "にほ", None, window, cx))
+    });
+    assert_eq!(
+        (typed(cx), cx.update(|window, cx| palette.update(cx, |p, cx| p.marked_text_range(window, cx)))),
+        ("にほ".to_string(), Some(0..2))
+    );
     cx.update(|window, cx| palette.update(cx, |p, cx| p.replace_text_in_range(None, "日本", window, cx)));
     assert_eq!(typed(cx), "日本");
 }

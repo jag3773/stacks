@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use super::{
-    diagram::{fit, layered, Diagram, End, Form, Head, LANE, RULE, Route, snap},
+    diagram::{Diagram, End, Form, Head, LANE, RULE, Route, fit, layered, snap},
     relation::Relation,
 };
 
@@ -99,7 +99,8 @@ impl Class {
         if let Some(close) = rest.find(')').filter(|_| rest.contains('(')) {
             let (head, tail) = rest.split_at(close + 1);
             let tail = tail.trim().trim_start_matches(':').trim();
-            let text = if tail.is_empty() { format!("{visibility}{head}") } else { format!("{visibility}{head}: {tail}") };
+            let text =
+                if tail.is_empty() { format!("{visibility}{head}") } else { format!("{visibility}{head}: {tail}") };
             self.operations.push(text);
             return;
         }
@@ -170,7 +171,14 @@ fn arrow_in(line: &str) -> Option<(usize, &'static (&'static str, Relation, bool
         // Longest first: `<|--` before `--`.
         // An arrow stands between spaces (or quotes): `Foo--Bar` is not one.
         let before = line[..at].chars().next_back().is_none_or(|c| c.is_whitespace() || c == '"');
-        let best = ARROWS.iter().filter(|(a, ..)| before && line[at..].starts_with(a) && line[at + a.len()..].chars().next().is_none_or(|c| c.is_whitespace() || c == '"')).max_by_key(|(a, ..)| a.len());
+        let best = ARROWS
+            .iter()
+            .filter(|(a, ..)| {
+                before
+                    && line[at..].starts_with(a)
+                    && line[at + a.len()..].chars().next().is_none_or(|c| c.is_whitespace() || c == '"')
+            })
+            .max_by_key(|(a, ..)| a.len());
         if let Some(found) = best {
             return Some((at, found));
         }
@@ -226,7 +234,16 @@ fn class(lines: &[&str]) -> Converted {
             let (from, to, m_from, m_to) = if *back { (b, a, mb, ma) } else { (a, b, ma, mb) };
             let upper = matches!(relation, Relation::Generalization | Relation::Realization);
             // A dotted association is a dashed line.
-            links.push(Rel { from, to, relation: *relation, dashed: arrow == &".." || arrow.contains("()") && arrow.contains(".."), upper, start: m_from, end: m_to, text: label });
+            links.push(Rel {
+                from,
+                to,
+                relation: *relation,
+                dashed: arrow == &".." || arrow.contains("()") && arrow.contains(".."),
+                upper,
+                start: m_from,
+                end: m_to,
+                text: label,
+            });
         } else if let Some((name, member)) = line.split_once(" : ").or_else(|| line.split_once(':')) {
             let i = index(&mut classes, name);
             classes[i].member(member);
@@ -237,7 +254,11 @@ fn class(lines: &[&str]) -> Converted {
     let mut d = Diagram::blank();
     let lines: Vec<Vec<String>> = classes.iter().map(Class::lines).collect();
     let sizes: Vec<(f32, f32)> = lines.iter().map(|l| fit(l, (140., 50.))).collect();
-    let edges: Vec<(usize, usize)> = links.iter().filter(|l| l.from != l.to).map(|l| if l.upper { (l.to, l.from) } else { (l.from, l.to) }).collect();
+    let edges: Vec<(usize, usize)> = links
+        .iter()
+        .filter(|l| l.from != l.to)
+        .map(|l| if l.upper { (l.to, l.from) } else { (l.from, l.to) })
+        .collect();
     let (at, _) = layered(&sizes, &edges);
     let ids: Vec<u32> = (0..classes.len())
         .map(|i| {
@@ -323,7 +344,12 @@ fn sequence(lines: &[&str]) -> Converted {
             "activate" | "deactivate" | "title" | "box" | "link" | "links" => {}
             "loop" | "alt" | "opt" | "par" | "critical" | "break" | "rect" => {
                 let operator = ["loop", "alt", "opt", "par", "critical", "break"].into_iter().find(|o| *o == word);
-                stack.push(Block { operator, guards: vec![flat(after)], start: messages.len(), splits: vec![messages.len()] });
+                stack.push(Block {
+                    operator,
+                    guards: vec![flat(after)],
+                    start: messages.len(),
+                    splits: vec![messages.len()],
+                });
             }
             "else" | "and" | "option" => match stack.last_mut() {
                 Some(block) => {
@@ -339,10 +365,14 @@ fn sequence(lines: &[&str]) -> Converted {
             _ => {
                 // `Alice->>+Bob: text`: the arrow is the first of the table found outside the text.
                 let (head, text) = line.split_once(':').map_or((line, ""), |(h, t)| (h, t));
-                let found = MESSAGES.iter().filter_map(|(a, r)| head.find(a).map(|at| (at, a, r))).min_by_key(|(at, a, _)| (*at, usize::MAX - a.len()));
+                let found = MESSAGES
+                    .iter()
+                    .filter_map(|(a, r)| head.find(a).map(|at| (at, a, r)))
+                    .min_by_key(|(at, a, _)| (*at, usize::MAX - a.len()));
                 match found {
                     Some((at, arrow, relation)) => {
-                        let (from, to) = (head[..at].trim(), head[at + arrow.len()..].trim().trim_start_matches(['+', '-']).trim());
+                        let (from, to) =
+                            (head[..at].trim(), head[at + arrow.len()..].trim().trim_start_matches(['+', '-']).trim());
                         if from.is_empty() || to.is_empty() {
                             skipped += 1;
                             continue;
@@ -396,7 +426,10 @@ fn sequence(lines: &[&str]) -> Converted {
             _ if operator == "alt" => "[else]".to_string(),
             _ => String::new(),
         };
-        let text = std::iter::once(operator.to_string()).chain(block.guards.iter().enumerate().map(|(i, g)| guard(i, g))).collect::<Vec<_>>().join("\n");
+        let text = std::iter::once(operator.to_string())
+            .chain(block.guards.iter().enumerate().map(|(i, g)| guard(i, g)))
+            .collect::<Vec<_>>()
+            .join("\n");
         let Some(fragment) = d.wrap(&ids[block.start..end], &text) else {
             skipped += 1;
             continue;
@@ -453,7 +486,14 @@ impl States {
     }
 
     fn add(&mut self, id: &str, label: &str, kind: Node, scope: Option<usize>) -> usize {
-        self.nodes.push(StateNode { id: id.to_string(), label: flat(label), notes: Vec::new(), kind, scope, holds: false });
+        self.nodes.push(StateNode {
+            id: id.to_string(),
+            label: flat(label),
+            notes: Vec::new(),
+            kind,
+            scope,
+            holds: false,
+        });
         self.nodes.len() - 1
     }
 
@@ -498,7 +538,8 @@ impl States {
         let sizes: Vec<(f32, f32)> = members.iter().map(|i| self.size(*i)).collect();
         // A transition between nodes of other scopes counts for the scope that holds them both.
         let place = |n: usize| members.iter().position(|m| self.within(n, *m));
-        let edges: Vec<(usize, usize)> = self.edges.iter().filter_map(|(a, b, _)| Some((place(*a)?, place(*b)?))).filter(|(a, b)| a != b).collect();
+        let edges: Vec<(usize, usize)> =
+            self.edges.iter().filter_map(|(a, b, _)| Some((place(*a)?, place(*b)?))).filter(|(a, b)| a != b).collect();
         let (at, total) = layered(&sizes, &edges);
         (members.into_iter().zip(at).collect(), total)
     }
@@ -638,7 +679,8 @@ mod tests {
         assert_eq!(kind("---\ntitle: x\n---\nstateDiagram-v2\n[*] --> A"), Some(Kind::State));
         assert_eq!(kind("stateDiagram"), Some(Kind::State));
         // Not one of the three: a flowchart, a word, nothing.
-        for source in ["graph TD\n A --> B", "flowchart LR", "pie title x", "", "   \n\n", "classDiagrams", "sequence"] {
+        for source in ["graph TD\n A --> B", "flowchart LR", "pie title x", "", "   \n\n", "classDiagrams", "sequence"]
+        {
             assert!(kind(source).is_none() && to_diagram(source).is_none(), "{source:?}");
         }
     }
@@ -671,14 +713,22 @@ mod tests {
         assert_eq!(c.skipped, 1, "only the note is not understood");
         let text = |name: &str| d.shapes.iter().find(|s| s.text.lines().any(|l| l == name)).unwrap();
         // Members are in compartments, the type after the name, the stereotype first.
-        assert_eq!(text("Animal").text, "«abstract»\nAnimal\n---\n+ name: String\n+ age: int\n---\n+ eat(food): bool\n- sleep()");
+        assert_eq!(
+            text("Animal").text,
+            "«abstract»\nAnimal\n---\n+ name: String\n+ age: int\n---\n+ eat(food): bool\n- sleep()"
+        );
         assert_eq!(text("Duck").text, "Duck\n---\n+ swim()");
-        let rel = |from: &str, to: &str| d.links.iter().find(|l| matches!((l.from, l.to), (End::Shape(a), End::Shape(b)) if a == text(from).id && b == text(to).id)).unwrap();
+        let rel = |from: &str, to: &str| {
+            d.links.iter().find(|l| matches!((l.from, l.to), (End::Shape(a), End::Shape(b)) if a == text(from).id && b == text(to).id)).unwrap()
+        };
         // A parent is the end of its arrow; a whole is its start; the multiplicities and the label come along.
         assert_eq!(Relation::of(rel("Duck", "Animal")), Some(Relation::Generalization));
         assert_eq!(rel("Fish", "Animal").text, "is a");
         let lays = rel("Duck", "Egg");
-        assert_eq!((Relation::of(lays), lays.start_text.as_str(), lays.end_text.as_str(), lays.text.as_str()), (Some(Relation::Navigable), "1", "*", "lays"));
+        assert_eq!(
+            (Relation::of(lays), lays.start_text.as_str(), lays.end_text.as_str(), lays.text.as_str()),
+            (Some(Relation::Navigable), "1", "*", "lays")
+        );
         assert_eq!(Relation::of(rel("Pond", "Duck")), Some(Relation::Aggregation));
         let farm = rel("Farm", "Pond");
         assert_eq!((Relation::of(farm), farm.end_text.as_str()), (Some(Relation::Composition), "2..*"));
@@ -722,13 +772,25 @@ mod tests {
         assert_eq!(lives, ["Client", "Server", "DB"]);
         let texts: Vec<&str> = d.messages().iter().map(|id| d.link(*id).unwrap().text.as_str()).collect();
         assert_eq!(texts, ["login()", "token", "refuse", "retry", "log", "save"]);
-        let relations: Vec<Option<Relation>> = d.messages().iter().map(|id| Relation::of(d.link(*id).unwrap())).collect();
-        assert_eq!(relations[..4], [Some(Relation::Sync), Some(Relation::Dependency), Some(Relation::NonNavigable), Some(Relation::Navigable)]);
+        let relations: Vec<Option<Relation>> =
+            d.messages().iter().map(|id| Relation::of(d.link(*id).unwrap())).collect();
+        assert_eq!(
+            relations[..4],
+            [Some(Relation::Sync), Some(Relation::Dependency), Some(Relation::NonNavigable), Some(Relation::Navigable)]
+        );
         // alt with its two operands, a loop inside the second, an opt of one message; the rect is only a colour.
-        let fragments: Vec<&str> = d.shapes.iter().filter(|s| s.form == Form::Fragment).map(|s| s.text.as_str()).collect();
+        let fragments: Vec<&str> =
+            d.shapes.iter().filter(|s| s.form == Form::Fragment).map(|s| s.text.as_str()).collect();
         assert_eq!(fragments, ["alt\n[known]\n[unknown]", "loop\n[3 times]", "opt\n"]);
-        let held = |text: &str| d.link(d.messages()[texts.iter().position(|t| *t == text).unwrap()]).map(|l| (l.holder.is_some(), l.operand)).unwrap();
-        assert_eq!((held("login()"), held("token"), held("refuse"), held("retry"), held("save")), ((false, 0), (true, 0), (true, 1), (true, 0), (false, 0)));
+        let held = |text: &str| {
+            d.link(d.messages()[texts.iter().position(|t| *t == text).unwrap()])
+                .map(|l| (l.holder.is_some(), l.operand))
+                .unwrap()
+        };
+        assert_eq!(
+            (held("login()"), held("token"), held("refuse"), held("retry"), held("save")),
+            ((false, 0), (true, 0), (true, 1), (true, 0), (false, 0))
+        );
         let alt = d.shapes.iter().find(|s| s.text.starts_with("alt")).unwrap();
         let lp = d.shapes.iter().find(|s| s.text.starts_with("loop")).unwrap();
         assert_eq!((lp.parent, lp.operand), (Some(alt.id), 1));
@@ -778,17 +840,38 @@ mod tests {
         // The states of the scope do not overlap each other, and the composite holds what it holds.
         boxes_apart(d);
         let active = by("Active");
-        assert!(d.shapes.iter().filter(|s| s.parent == Some(active.id)).all(|s| s.x >= active.x && s.y >= active.y + LANE && s.x + s.w <= active.x + active.w && s.y + s.h <= active.y + active.h));
+        assert!(d.shapes.iter().filter(|s| s.parent == Some(active.id)).all(|s| s.x >= active.x
+            && s.y >= active.y + LANE
+            && s.x + s.w <= active.x + active.w
+            && s.y + s.h <= active.y + active.h));
     }
 
     #[test]
     fn what_cannot_be_read_is_skipped_and_never_breaks_the_rest() {
         // Only the header; the header and garbage; an unclosed block and an unclosed class; a loop of fragments left open.
-        for source in ["classDiagram", "sequenceDiagram", "stateDiagram", "classDiagram\n???\n{{{\n}}}", "sequenceDiagram\nloop forever\nA->>B: x\nalt\nB->>A: y", "classDiagram\nclass A {\n+x", "stateDiagram\nstate A {\nstate B {\nA --> B", "stateDiagram\n} \n}", "sequenceDiagram\nelse\nend\nend"] {
+        for source in [
+            "classDiagram",
+            "sequenceDiagram",
+            "stateDiagram",
+            "classDiagram\n???\n{{{\n}}}",
+            "sequenceDiagram\nloop forever\nA->>B: x\nalt\nB->>A: y",
+            "classDiagram\nclass A {\n+x",
+            "stateDiagram\nstate A {\nstate B {\nA --> B",
+            "stateDiagram\n} \n}",
+            "sequenceDiagram\nelse\nend\nend",
+        ] {
             let c = made(source);
             let _ = c.skipped;
         }
-        assert!(made("sequenceDiagram\nloop forever\nA->>B: x\nalt\nB->>A: y").diagram.shapes.iter().filter(|s| s.form == Form::Fragment).count() == 2);
+        assert!(
+            made("sequenceDiagram\nloop forever\nA->>B: x\nalt\nB->>A: y")
+                .diagram
+                .shapes
+                .iter()
+                .filter(|s| s.form == Form::Fragment)
+                .count()
+                == 2
+        );
         // A block with no message is not drawn, and says so.
         assert_eq!(made("sequenceDiagram\nloop x\nend\nA->>B: m").skipped, 1);
         // Names with accents, CJK, emoji, `|`, `\`; a name that is only an arrow; a message with a colon in its text.
@@ -809,7 +892,8 @@ mod tests {
     fn a_big_diagram_is_made_in_no_time() {
         let mut classes = String::from("classDiagram\n");
         for i in 0..500 {
-            classes += &format!("class C{i} {{\n+int a{i}\n+run()\n}}\nC{} <|-- C{i}\nC{i} --> C{}\n", i / 2, (i * 7) % 500);
+            classes +=
+                &format!("class C{i} {{\n+int a{i}\n+run()\n}}\nC{} <|-- C{i}\nC{i} --> C{}\n", i / 2, (i * 7) % 500);
         }
         let mut sequence = String::from("sequenceDiagram\n");
         for i in 0..800 {

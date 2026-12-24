@@ -4,7 +4,10 @@
 
 pub use logic::kanban::*;
 
-gpui::actions!(kanban, [CardUp, CardDown, CardLeft, CardRight, CarryUp, CarryDown, CarryLeft, CarryRight, CardEdit, CardRemove]);
+gpui::actions!(
+    kanban,
+    [CardUp, CardDown, CardLeft, CardRight, CarryUp, CarryDown, CarryLeft, CarryRight, CardEdit, CardRemove]
+);
 
 use gpui::{App, Context, Div, Entity, FocusHandle, Pixels, Window, div, prelude::*, px, svg};
 
@@ -32,7 +35,16 @@ pub struct Board {
 
 impl Board {
     pub fn new(cx: &mut App) -> Self {
-        Board { text: false, was: false, drag: None, card: Default::default(), scroll: Default::default(), field: None, focus: cx.focus_handle(), at: None }
+        Board {
+            text: false,
+            was: false,
+            drag: None,
+            card: Default::default(),
+            scroll: Default::default(),
+            field: None,
+            focus: cx.focus_handle(),
+            at: None,
+        }
     }
 
     /// The note's text is shown in place of the board.
@@ -130,15 +142,32 @@ pub const NARROW: f32 = 140.;
 /// and the place it would take. The border is clear until the card is hovered, chosen or written in;
 /// the placed card adds its own shadow.
 pub fn card_box(t: Theme) -> Div {
-    div().px(px(12.)).py(px(10.)).rounded(t.large()).bg(t.bg).border_1().border_color(gpui::transparent_black()).flex().items_start().gap(px(9.))
+    div()
+        .px(px(12.))
+        .py(px(10.))
+        .rounded(t.large())
+        .bg(t.bg)
+        .border_1()
+        .border_color(gpui::transparent_black())
+        .flex()
+        .items_start()
+        .gap(px(9.))
 }
 
 /// The round check box: a 1.5 px ring in `soft`, filled with `accent` and a check once done.
 pub fn check_box(done: bool, t: Theme) -> Div {
-    let mut ring = div().size(px(14.)).flex_none().mt(px(3.)).rounded_full().border_color(if done { t.accent } else { t.soft });
+    let mut ring =
+        div().size(px(14.)).flex_none().mt(px(3.)).rounded_full().border_color(if done { t.accent } else { t.soft });
     let widths = &mut ring.style().border_widths;
-    (widths.top, widths.right, widths.bottom, widths.left) = (Some(px(1.5).into()), Some(px(1.5).into()), Some(px(1.5).into()), Some(px(1.5).into()));
-    ring.when(done, |d| d.bg(t.accent).flex().items_center().justify_center().child(svg().path("check.svg").size(px(10.)).text_color(t.bg)))
+    (widths.top, widths.right, widths.bottom, widths.left) =
+        (Some(px(1.5).into()), Some(px(1.5).into()), Some(px(1.5).into()), Some(px(1.5).into()));
+    ring.when(done, |d| {
+        d.bg(t.accent)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(svg().path("check.svg").size(px(10.)).text_color(t.bg))
+    })
 }
 
 pub fn card_text(text: &str, done: bool, t: Theme) -> Div {
@@ -171,4 +200,3 @@ impl Render for Dragged {
             .child(card_text(&self.text, self.done, t))
     }
 }
-

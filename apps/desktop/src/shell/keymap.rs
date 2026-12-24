@@ -11,7 +11,11 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
     // The line of an action comes from the command table: its text, and the keys in force.
     let table = command_table::specs();
     let row = |action: &'static str| {
-        let effect = table.iter().find(|spec| spec.action == action).and_then(|spec| spec.help).expect("an action of the help has no help text");
+        let effect = table
+            .iter()
+            .find(|spec| spec.action == action)
+            .and_then(|spec| spec.help)
+            .expect("an action of the help has no help text");
         Row { keys: keys::shown(bound, action), effect, action: Some(action), changed: changes.contains_key(action) }
     };
     macro_rules! k {

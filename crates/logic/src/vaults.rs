@@ -29,7 +29,10 @@ impl Known {
     pub fn label(&self) -> String {
         match &self.name {
             Some(name) => name.clone(),
-            None => self.path.file_name().map_or_else(|| self.path.display().to_string(), |n| n.to_string_lossy().into_owned()),
+            None => self
+                .path
+                .file_name()
+                .map_or_else(|| self.path.display().to_string(), |n| n.to_string_lossy().into_owned()),
         }
     }
 }
@@ -41,7 +44,9 @@ pub fn read(text: &str) -> Vec<Known> {
     let mut list: Vec<Known> = Vec::new();
     for line in text.lines() {
         let mut fields = line.split('\t');
-        let (Some(id), Some(path)) = (fields.next().and_then(|id| id.parse().ok()), fields.next().filter(|p| !p.is_empty())) else {
+        let (Some(id), Some(path)) =
+            (fields.next().and_then(|id| id.parse().ok()), fields.next().filter(|p| !p.is_empty()))
+        else {
             continue;
         };
         let name = fields.next().filter(|n| !n.trim().is_empty()).map(|n| n.trim().to_string());
@@ -62,7 +67,15 @@ pub fn write(list: &[Known]) -> String {
         .map(|k| {
             // A tabulation or a line break in a name would break the line: they become spaces.
             let name = k.name.as_deref().map(|n| n.replace(['\t', '\n', '\r'], " "));
-            format!("{}\t{}\t{}\t{}\t{}\t{}\n", k.id, k.path.display(), opt(name), opt(k.color.map(|c| c.to_string())), k.used, opt(k.notes.map(|n| n.to_string())))
+            format!(
+                "{}\t{}\t{}\t{}\t{}\t{}\n",
+                k.id,
+                k.path.display(),
+                opt(name),
+                opt(k.color.map(|c| c.to_string())),
+                k.used,
+                opt(k.notes.map(|n| n.to_string()))
+            )
         })
         .collect()
 }
@@ -174,7 +187,14 @@ mod tests {
     #[test]
     fn the_list_reads_back_what_it_wrote() {
         let list = vec![
-            Known { id: 3, path: "/home/a/Travail".into(), name: Some("Boulot".into()), color: Some(2), used: 1_790_000_000, notes: Some(1250) },
+            Known {
+                id: 3,
+                path: "/home/a/Travail".into(),
+                name: Some("Boulot".into()),
+                color: Some(2),
+                used: 1_790_000_000,
+                notes: Some(1250),
+            },
             known(1, "/media/clé/Perso"),
         ];
         assert_eq!(read(&write(&list)), list);

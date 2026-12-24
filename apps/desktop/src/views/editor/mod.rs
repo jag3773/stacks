@@ -1,7 +1,6 @@
 //! Live-styled Markdown editor: the text stays raw Markdown, only the
 //! rendering changes (sizes, weights, colors).
 
-
 mod blocks;
 mod clipboard;
 mod completion;
@@ -11,6 +10,7 @@ mod embed;
 mod find;
 mod format_bar;
 mod formulas;
+pub mod grid;
 mod input;
 mod layout;
 mod links;
@@ -20,7 +20,6 @@ mod paint;
 mod render;
 mod style;
 mod table;
-pub mod grid;
 
 use grid::TableRow;
 
@@ -51,25 +50,23 @@ use std::{
 };
 
 use gpui::{
-    App, BorderStyle, Bounds, ClipboardEntry, ClipboardItem, ContentMask, Context, Corners, CursorStyle,
-    ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle,
-    Focusable, Font, FontStyle, FontWeight, GlobalElementId, Hitbox, HitboxBehavior, Hsla, Image,
-    ImageFormat, ImgResourceLoader, InspectorElementId, LayoutId, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, RenderImage, Resource, ScrollWheelEvent,
-    SharedString, Size, StrikethroughStyle, Style, TextAlign, TextRun, TransformationMatrix,
-    UTF16Selection, UnderlineStyle, Window, WrappedLine, actions, div, fill, font, point,
-    prelude::*, px, quad, relative, size,
+    App, BorderStyle, Bounds, ClipboardEntry, ClipboardItem, ContentMask, Context, Corners, CursorStyle, ElementId,
+    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, Font, FontStyle, FontWeight,
+    GlobalElementId, Hitbox, HitboxBehavior, Hsla, Image, ImageFormat, ImgResourceLoader, InspectorElementId, LayoutId,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, RenderImage, Resource, ScrollWheelEvent,
+    SharedString, Size, StrikethroughStyle, Style, TextAlign, TextRun, TransformationMatrix, UTF16Selection,
+    UnderlineStyle, Window, WrappedLine, actions, div, fill, font, point, prelude::*, px, quad, relative, size,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::{ui::theme::Theme, ui::theme::Wide, views::graph, views::viewer::Source};
 use logic::block;
 use logic::diagram::Diagram;
+use logic::lang::tr;
+use logic::markdown::{self as md, Enter, Kind, Link, ListStyle};
 use platform::figure;
 use platform::svg;
-use logic::lang::tr;
 use store::vault;
-use logic::markdown::{self as md, Enter, Kind, Link, ListStyle};
-use crate::{ui::theme::Wide, ui::theme::Theme, views::graph, views::viewer::Source};
 
 actions!(
     editor,
@@ -207,7 +204,8 @@ const BROKEN: Pixels = px(20.);
 /// closing fence opens no block for either (`editor_and_walk_agree_on_fences`). Pairing is
 /// done by parity, without walking the text: the editor asks it for one line at a time.
 fn in_code_at(content: &str, line_start: usize) -> bool {
-    content[..line_start].lines().filter(|l| md::is_fence(l)).count() % 2 == 1 && content[line_start..].lines().any(md::is_fence)
+    content[..line_start].lines().filter(|l| md::is_fence(l)).count() % 2 == 1
+        && content[line_start..].lines().any(md::is_fence)
 }
 
 /// Test: set by the hand-run benchmarks, which measure the reuse instead of checking it.
@@ -653,7 +651,10 @@ impl Editor {
     #[cfg(test)]
     pub fn enlargeable(&self) -> Vec<(usize, Bounds<Pixels>, Bounds<Pixels>, bool)> {
         let rows = self.rows.iter();
-        rows.filter_map(|r| Some((r.start, self.image_bounds(r)?, self.big_bounds(r)?, self.big_hover == Some(r.start)))).collect()
+        rows.filter_map(|r| {
+            Some((r.start, self.image_bounds(r)?, self.big_bounds(r)?, self.big_hover == Some(r.start)))
+        })
+        .collect()
     }
 
     /// Kept figures, and figures being drawn.
@@ -695,7 +696,11 @@ impl Editor {
             }
             both(whole)
         } else {
-            format!("{} {}", tr("Selection:", "Sélection :"), both(logic::search::counts(&self.content[self.sel.clone()])))
+            format!(
+                "{} {}",
+                tr("Selection:", "Sélection :"),
+                both(logic::search::counts(&self.content[self.sel.clone()]))
+            )
         };
         self.counted = Some((key, label.clone()));
         label
@@ -748,7 +753,9 @@ impl Editor {
     /// The headings: `(start, level, room above, line height)`.
     #[cfg(test)]
     pub fn heading_rows(&self) -> Vec<(usize, u8, f32, f32)> {
-        let found = self.rows.iter().filter_map(|r| if let Kind::Heading(n) = r.kind { Some((r.start, n, f32::from(r.pad), f32::from(r.lh))) } else { None });
+        let found = self.rows.iter().filter_map(|r| {
+            if let Kind::Heading(n) = r.kind { Some((r.start, n, f32::from(r.pad), f32::from(r.lh))) } else { None }
+        });
         found.collect()
     }
 
@@ -798,13 +805,12 @@ impl Editor {
     // ----- UTF-16 (input methods) -----
 
     // ----- Layout and rendering -----
-
 }
 
 #[cfg(test)]
 mod tests {
-    use platform::scratch::TempDir;
     use super::*;
+    use platform::scratch::TempDir;
 
     /// A vault image is reached through `..` (sibling folder); nothing leaves the vault.
     #[test]
@@ -858,7 +864,6 @@ mod tests {
         assert_eq!(table_lead(Wide::Centered, px(300.), text), px(0.));
         assert_eq!(table_lead(Wide::Column, px(952.), text), px(0.));
     }
-
 }
 
 #[cfg(test)]

@@ -88,7 +88,10 @@ fn lines(text: &str) -> Vec<(usize, &str)> {
 
 /// The ids of the blocks of the text, in order, to offer after `^`.
 pub fn block_ids(text: &str) -> Vec<&str> {
-    lines(&text[md::front_matter(text)..]).into_iter().filter_map(|(_, l)| block_mark(l).map(|r| &l[r.start + 1..r.end])).collect()
+    lines(&text[md::front_matter(text)..])
+        .into_iter()
+        .filter_map(|(_, l)| block_mark(l).map(|r| &l[r.start + 1..r.end]))
+        .collect()
 }
 
 /// Byte range of what `anchor` shows in `text`, and whether the last line carries the `^id`
@@ -99,7 +102,10 @@ fn find(text: &str, anchor: &Anchor) -> Option<Range<usize>> {
         Anchor::Whole => Some(meta..text.len()),
         Anchor::Heading(wanted) => {
             let heads = md::headings(text);
-            let k = heads.iter().position(|(_, label, _)| label.trim().eq_ignore_ascii_case(wanted.trim()) || label.trim().to_lowercase() == wanted.trim().to_lowercase())?;
+            let k = heads.iter().position(|(_, label, _)| {
+                label.trim().eq_ignore_ascii_case(wanted.trim())
+                    || label.trim().to_lowercase() == wanted.trim().to_lowercase()
+            })?;
             let (level, _, start) = heads[k];
             let end = heads[k + 1..].iter().find(|(l, ..)| *l <= level).map_or(text.len(), |(.., at)| *at);
             Some(start..end)
@@ -111,7 +117,10 @@ fn find(text: &str, anchor: &Anchor) -> Option<Range<usize>> {
             let alone = block_mark(all[at].1).is_some_and(|r| all[at].1[..r.start].trim().is_empty());
             let last = if alone { at.checked_sub(1)? } else { at };
             let mut first = last;
-            while first > 0 && !all[first - 1].1.trim().is_empty() && all[first - 1].0 + all[first - 1].1.len() + 1 == all[first].0 {
+            while first > 0
+                && !all[first - 1].1.trim().is_empty()
+                && all[first - 1].0 + all[first - 1].1.len() + 1 == all[first].0
+            {
                 first -= 1;
             }
             if all[last].1.trim().is_empty() {
@@ -160,7 +169,8 @@ pub fn renamed_heading(before: &str, after: &str) -> Option<(String, String)> {
 /// `old` of note `note`: the new text, and how many. (A renamed note is `markdown::relink`.)
 pub fn rename_heading(text: &str, note: &str, old: &str, new: &str) -> (String, usize) {
     md::rewrite_wikilinks(text, |w| {
-        let hit = w.target().eq_ignore_ascii_case(note) && w.anchor().is_some_and(|a| a.eq_ignore_ascii_case(old) && !a.starts_with('^'));
+        let hit = w.target().eq_ignore_ascii_case(note)
+            && w.anchor().is_some_and(|a| a.eq_ignore_ascii_case(old) && !a.starts_with('^'));
         hit.then(|| w.with(w.target(), Some(new)))
     })
 }
@@ -181,7 +191,18 @@ mod tests {
         assert_eq!(parse("![[Note#^abc-1]]"), target("Note", Anchor::Block("abc-1".into())));
         assert_eq!(parse("![[Note#^]]"), target("Note", Anchor::Heading("^".into())));
         assert_eq!(parse("![[Dossier/Note]]"), target("Dossier/Note", Anchor::Whole));
-        for line in ["[[Note]]", "texte ![[Note]]", "![[Note]] texte", "![[]]", "![[#Titre]]", "![[a]] ![[b]]", "![](a.png)", "", "![[a[b]]", "- ![[Note]]"] {
+        for line in [
+            "[[Note]]",
+            "texte ![[Note]]",
+            "![[Note]] texte",
+            "![[]]",
+            "![[#Titre]]",
+            "![[a]] ![[b]]",
+            "![](a.png)",
+            "",
+            "![[a[b]]",
+            "- ![[Note]]",
+        ] {
             assert_eq!(parse(line), None, "{line:?}");
         }
         let t = parse("![[Note#Titre]]").unwrap();
@@ -205,7 +226,9 @@ mod tests {
         // A block, without its mark.
         assert_eq!(s(Anchor::Block("u1".into())).unwrap(), "texte un");
         assert_eq!(s(Anchor::Block("fin-1".into())).unwrap(), "fin");
-        for missing in [Anchor::Heading("Absent".into()), Anchor::Heading("pas un titre".into()), Anchor::Block("zzz".into())] {
+        for missing in
+            [Anchor::Heading("Absent".into()), Anchor::Heading("pas un titre".into()), Anchor::Block("zzz".into())]
+        {
             assert_eq!(s(missing), None);
         }
         assert_eq!(section("", &Anchor::Whole), None);
@@ -233,11 +256,15 @@ mod tests {
 
     #[test]
     fn rewrites_links_when_a_heading_is_renamed() {
-        let (out, n) = rename_heading("![[N#Un]] [[N#un|a]] [[N#Deux]] [[M#Un]] ![[N#^Un]] [[N]]", "N", "Un", "Premier");
+        let (out, n) =
+            rename_heading("![[N#Un]] [[N#un|a]] [[N#Deux]] [[M#Un]] ![[N#^Un]] [[N]]", "N", "Un", "Premier");
         assert_eq!((out.as_str(), n), ("![[N#Premier]] [[N#Premier|a]] [[N#Deux]] [[M#Un]] ![[N#^Un]] [[N]]", 2));
         assert_eq!(rename_heading("rien", "N", "a", "b"), ("rien".to_string(), 0));
         // Code is left alone, spaces around the name are kept, the alias too.
         let text = "`[[N#Un]]` ![[ N #Un|x]]\n```\n![[N#Un]]\n```\n";
-        assert_eq!(rename_heading(text, "N", "Un", "Z"), ("`[[N#Un]]` ![[ N #Z|x]]\n```\n![[N#Un]]\n```\n".to_string(), 1));
+        assert_eq!(
+            rename_heading(text, "N", "Un", "Z"),
+            ("`[[N#Un]]` ![[ N #Z|x]]\n```\n![[N#Un]]\n```\n".to_string(), 1)
+        );
     }
 }

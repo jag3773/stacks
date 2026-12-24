@@ -1,7 +1,7 @@
 //! The window around the notes: badge, format bar, saved shortcuts and panes, first launch, quick capture, empty page.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 /// The badge as drawn: none without a comment, a round one up to nine, the wider "9+" from ten on, whatever
 /// the count after that.
@@ -9,7 +9,8 @@ use super::*;
 fn badge_is_drawn_up_to_nine(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "badge-drawn");
     let width = |cx: &mut gpui::VisualTestContext, n: usize| {
-        let note = format!("# T\n\n{}\n", (0..n).map(|i| format!("mot{{=={i}==}}{{>>c{i}<<}}")).collect::<Vec<_>>().join(" "));
+        let note =
+            format!("# T\n\n{}\n", (0..n).map(|i| format!("mot{{=={i}==}}{{>>c{i}<<}}")).collect::<Vec<_>>().join(" "));
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(note, 0, cx)));
         cx.run_until_parked();
         cx.debug_bounds("comments-badge").map(|b| b.size.width)
@@ -58,7 +59,10 @@ fn keys_survive_a_restart(cx: &mut TestAppContext) {
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx.run_until_parked();
-    assert_eq!(shell.read_with(cx, |s, _| s.changes.clone()), keys::Changes::from([("nav::ShowTags".to_string(), "secondary-shift-y".to_string())]));
+    assert_eq!(
+        shell.read_with(cx, |s, _| s.changes.clone()),
+        keys::Changes::from([("nav::ShowTags".to_string(), "secondary-shift-y".to_string())])
+    );
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "no::Such=f8")));
     cx.simulate_keystrokes("secondary-t");
     assert_ne!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tags);
@@ -83,7 +87,9 @@ fn panes_come_back(cx: &mut TestAppContext) {
     let recent = vec![right.clone(), left.clone()];
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), recent, window, cx));
     cx.run_until_parked();
-    let open = shell.read_with(cx, |s, _| (s.active, s.layout.write(), s.panes.iter().map(|pane| pane.path.clone()).collect::<Vec<_>>()));
+    let open = shell.read_with(cx, |s, _| {
+        (s.active, s.layout.write(), s.panes.iter().map(|pane| pane.path.clone()).collect::<Vec<_>>())
+    });
     assert_eq!(open, (0, "row(0.4 0, 0.6 1)".to_string(), vec![Some(left.clone()), Some(right.clone())]));
     cx.simulate_input("x");
     assert_eq!(shell.read_with(cx, |s, cx| s.panes[0].editor.read(cx).text().to_string()), "# Gauche\nx");
@@ -140,7 +146,12 @@ fn opens_on_the_body(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_keystrokes("secondary-n");
     cx.run_until_parked();
-    let mut notes: Vec<_> = fs::read_dir(&root).unwrap().filter_map(|e| e.ok()).map(|e| e.file_name()).filter(|n| n.to_string_lossy().ends_with(".md")).collect();
+    let mut notes: Vec<_> = fs::read_dir(&root)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name())
+        .filter(|n| n.to_string_lossy().ends_with(".md"))
+        .collect();
     notes.sort();
     assert_eq!(notes, ["Accueil.md", "Plan.md"]);
 }
@@ -185,7 +196,8 @@ fn capture_window(cx: &mut TestAppContext) {
     {
         let (capture, cx) = cx.add_window_view(|window, cx| Capture::new(root.clone(), window, cx));
         cx.run_until_parked();
-        let caret_inside = |cx: &mut gpui::VisualTestContext| capture.read_with(cx, |c, cx| c.field.read(cx).caret_inside());
+        let caret_inside =
+            |cx: &mut gpui::VisualTestContext| capture.read_with(cx, |c, cx| c.field.read(cx).caret_inside());
         cx.simulate_input(&long);
         cx.run_until_parked();
         assert_eq!(caret_inside(cx), Some(true), "the cursor follows the typing");
@@ -216,13 +228,17 @@ fn empty_page(cx: &mut TestAppContext) {
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx.run_until_parked();
     let open = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.pane().path.clone());
-    let text_of = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
+    let text_of =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     assert_eq!(open(cx), None);
 
     // The logo is in the rail, whatever the system.
     assert!(cx.debug_bounds("rail-logo").is_some());
     // The notes to revisit: the daily note from a week ago, then an old note.
-    assert_eq!(shell.read_with(cx, |s, _| s.recalled().iter().map(|r| r.name.clone()).collect::<Vec<_>>()), [week.clone(), "Ancienne".to_string()]);
+    assert_eq!(
+        shell.read_with(cx, |s, _| s.recalled().iter().map(|r| r.name.clone()).collect::<Vec<_>>()),
+        [week.clone(), "Ancienne".to_string()]
+    );
     // In the narrowest window, nothing overflows the pane.
     cx.simulate_resize(size(px(360.), px(640.)));
     cx.run_until_parked();
@@ -230,7 +246,10 @@ fn empty_page(cx: &mut TestAppContext) {
     assert!(pane.size.width < px(360.), "{pane:?}");
     for part in ["empty-today", "empty-key-0", "empty-key-1", "empty-key-2", "empty-recall-0", "empty-recall-1"] {
         let bounds = cx.debug_bounds(part).unwrap_or_else(|| panic!("{part} absent"));
-        assert!(bounds.left() >= pane.left() && bounds.right() <= pane.right(), "{part} overflows: {bounds:?} outside {pane:?}");
+        assert!(
+            bounds.left() >= pane.left() && bounds.right() <= pane.right(),
+            "{part} overflows: {bounds:?} outside {pane:?}"
+        );
     }
     cx.simulate_resize(size(px(860.), px(720.)));
     cx.run_until_parked();
@@ -306,8 +325,14 @@ fn bottom_band_keeps_the_text_clear(cx: &mut TestAppContext) {
                 (editor.bar_folded(), editor.point_of(editor.caret()).unwrap())
             });
             let control = cx.debug_bounds(if folded { "format-toggle" } else { "format-bar" }).unwrap();
-            assert!(control.top() >= band.top(), "{width} {step}: the bar or its button sits in the band {control:?} {band:?}");
-            assert!(caret.y + px(10.) <= band.top(), "{width} {step}: the cursor stays above the band {caret:?} {band:?}");
+            assert!(
+                control.top() >= band.top(),
+                "{width} {step}: the bar or its button sits in the band {control:?} {band:?}"
+            );
+            assert!(
+                caret.y + px(10.) <= band.top(),
+                "{width} {step}: the cursor stays above the band {caret:?} {band:?}"
+            );
         }
     }
 }
@@ -330,79 +355,107 @@ fn update_banner_stays_clear_of_the_formatting_bar(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
     };
-    let release = |version: &str| update::Release { version: version.into(), asset: Some("https://x/y".into()), sha256: None };
+    let release =
+        |version: &str| update::Release { version: version.into(), asset: Some("https://x/y".into()), sha256: None };
     let mut checked = 0;
     for panel in [Panel::Rail, Panel::Split] {
-      for second_pane in [false, true] {
-        // Split while there is room, then dismiss the content picker before testing the footer.
-        shell.update(cx, |s, cx| { s.nav.set_panel(panel); s.nav.set_list_w(px(600.)); cx.notify(); });
-        cx.simulate_resize(size(px(1400.), px(600.)));
-        settle(cx);
-        if second_pane {
-            cx.simulate_keystrokes("secondary-\\");
-            cx.simulate_keystrokes("escape");
+        for second_pane in [false, true] {
+            // Split while there is room, then dismiss the content picker before testing the footer.
+            shell.update(cx, |s, cx| {
+                s.nav.set_panel(panel);
+                s.nav.set_list_w(px(600.));
+                cx.notify();
+            });
+            cx.simulate_resize(size(px(1400.), px(600.)));
             settle(cx);
-            assert!(shell.read_with(cx, |s, _| s.palette.is_none()));
-            assert_eq!(shell.read_with(cx, |s, _| s.groups.len()), 2);
-        }
-        for width in [1400., 900., 860., 560., 420., 320., 240.] {
-            for (version, updating) in [(None, false), (Some("0.4.0"), false), (Some("100.200.300"), false), (Some("0.4.0"), true)] {
-                shell.update(cx, |s, cx| {
-                    s.nav.set_panel(panel);
-                    s.nav.set_list_w(px(600.));
-                    s.update = version.map(release);
-                    s.updating = updating;
-                    cx.notify();
-                });
-                cx.simulate_resize(size(px(width), px(600.)));
+            if second_pane {
+                cx.simulate_keystrokes("secondary-\\");
+                cx.simulate_keystrokes("escape");
                 settle(cx);
-                // Folded, the bar is open as well: its buttons and colour badges are the highest thing in the footer.
-                let folded = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_folded());
-                let stage = format!("{panel:?} second={second_pane} width={width} version={version:?} updating={updating}");
-                if folded {
-                    assert!(!shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_shown()), "initially open: {stage}");
-                    let at = cx.debug_bounds("format-toggle").unwrap().center();
-                    cx.simulate_click(at, gpui::Modifiers::none());
+                assert!(shell.read_with(cx, |s, _| s.palette.is_none()));
+                assert_eq!(shell.read_with(cx, |s, _| s.groups.len()), 2);
+            }
+            for width in [1400., 900., 860., 560., 420., 320., 240.] {
+                for (version, updating) in
+                    [(None, false), (Some("0.4.0"), false), (Some("100.200.300"), false), (Some("0.4.0"), true)]
+                {
+                    shell.update(cx, |s, cx| {
+                        s.nav.set_panel(panel);
+                        s.nav.set_list_w(px(600.));
+                        s.update = version.map(release);
+                        s.updating = updating;
+                        cx.notify();
+                    });
+                    cx.simulate_resize(size(px(width), px(600.)));
                     settle(cx);
-                    assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_shown()), "toggle failed: {stage}");
-                    let at = cx.debug_bounds("format-colors").unwrap().center();
-                    cx.simulate_click(at, gpui::Modifiers::none());
-                    settle(cx);
-                    assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).swatches_open()), "the color button opens its badges at {stage}");
-                }
-                let what = format!("{panel:?} two panes {second_pane} {width} {version:?} updating {updating} folded {folded}");
-                // The pane with input: a window too small for two shows it alone.
-                let group = shell.read_with(cx, |s, _| s.group());
-                let window = cx.debug_bounds(leak(format!("pane-{group}"))).unwrap();
-                let mut footer = vec![cx.debug_bounds("counts").unwrap(), cx.debug_bounds(if folded { "format-toggle" } else { "format-bar" }).unwrap()];
-                if folded {
-                    footer.extend(["format-bar", "format-swatches"].map(|name| cx.debug_bounds(name).unwrap()));
-                }
-                if version.is_some() {
-                    let banner = cx.debug_bounds("update-banner").expect("the banner is drawn");
-                    for part in &footer {
-                        assert!(!banner.intersects(part), "{what}: the banner covers {part:?}, banner {banner:?}");
+                    // Folded, the bar is open as well: its buttons and colour badges are the highest thing in the footer.
+                    let folded = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_folded());
+                    let stage =
+                        format!("{panel:?} second={second_pane} width={width} version={version:?} updating={updating}");
+                    if folded {
+                        assert!(
+                            !shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_shown()),
+                            "initially open: {stage}"
+                        );
+                        let at = cx.debug_bounds("format-toggle").unwrap().center();
+                        cx.simulate_click(at, gpui::Modifiers::none());
+                        settle(cx);
+                        assert!(
+                            shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_shown()),
+                            "toggle failed: {stage}"
+                        );
+                        let at = cx.debug_bounds("format-colors").unwrap().center();
+                        cx.simulate_click(at, gpui::Modifiers::none());
+                        settle(cx);
+                        assert!(
+                            shell.read_with(cx, |s, cx| s.pane().editor.read(cx).swatches_open()),
+                            "the color button opens its badges at {stage}"
+                        );
                     }
-                    assert!(banner.top() >= window.bottom(), "{what}: the banner is under the note {banner:?} {window:?}");
-                    assert!(banner.left() >= px(0.) && banner.right() <= px(width), "{what}: the banner fits the window {banner:?}");
-                    assert!(banner.size.width > px(0.) && banner.size.height > px(20.), "{what}: {banner:?}");
-                }
-                checked += 1;
-                // Escape closes the badges first, then the folded bar. Verify the next
-                // round starts closed: GPUI retains debug bounds for elements no longer drawn.
-                if folded {
-                    cx.simulate_keystrokes("escape escape");
-                    settle(cx);
-                    assert!(!shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_shown()));
-                    assert!(!shell.read_with(cx, |s, cx| s.pane().editor.read(cx).swatches_open()));
+                    let what = format!(
+                        "{panel:?} two panes {second_pane} {width} {version:?} updating {updating} folded {folded}"
+                    );
+                    // The pane with input: a window too small for two shows it alone.
+                    let group = shell.read_with(cx, |s, _| s.group());
+                    let window = cx.debug_bounds(leak(format!("pane-{group}"))).unwrap();
+                    let mut footer = vec![
+                        cx.debug_bounds("counts").unwrap(),
+                        cx.debug_bounds(if folded { "format-toggle" } else { "format-bar" }).unwrap(),
+                    ];
+                    if folded {
+                        footer.extend(["format-bar", "format-swatches"].map(|name| cx.debug_bounds(name).unwrap()));
+                    }
+                    if version.is_some() {
+                        let banner = cx.debug_bounds("update-banner").expect("the banner is drawn");
+                        for part in &footer {
+                            assert!(!banner.intersects(part), "{what}: the banner covers {part:?}, banner {banner:?}");
+                        }
+                        assert!(
+                            banner.top() >= window.bottom(),
+                            "{what}: the banner is under the note {banner:?} {window:?}"
+                        );
+                        assert!(
+                            banner.left() >= px(0.) && banner.right() <= px(width),
+                            "{what}: the banner fits the window {banner:?}"
+                        );
+                        assert!(banner.size.width > px(0.) && banner.size.height > px(20.), "{what}: {banner:?}");
+                    }
+                    checked += 1;
+                    // Escape closes the badges first, then the folded bar. Verify the next
+                    // round starts closed: GPUI retains debug bounds for elements no longer drawn.
+                    if folded {
+                        cx.simulate_keystrokes("escape escape");
+                        settle(cx);
+                        assert!(!shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_shown()));
+                        assert!(!shell.read_with(cx, |s, cx| s.pane().editor.read(cx).swatches_open()));
+                    }
                 }
             }
+            if second_pane {
+                cx.dispatch_action(ClosePane);
+                cx.run_until_parked();
+            }
         }
-        if second_pane {
-            cx.dispatch_action(ClosePane);
-            cx.run_until_parked();
-        }
-      }
     }
     assert_eq!(checked, 2 * 2 * 7 * 4);
 }
@@ -414,7 +467,8 @@ fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) 
     let root = TempDir::new("pill");
     let _config = isolated_config(&root);
     let note = root.join("Titre.md");
-    fs::write(&note, "# Un titre très très très long qui passe à la ligne dans une fenêtre étroite\n\nTexte\n").unwrap();
+    fs::write(&note, "# Un titre très très très long qui passe à la ligne dans une fenêtre étroite\n\nTexte\n")
+        .unwrap();
     cx.update(bind_keys);
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| {
@@ -465,7 +519,10 @@ fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) 
         // Narrow: the pane, not the page measure, sets the width of the text.
         let narrow = pane.size.width < editor::MAX_WIDTH + px(48.);
         if narrow {
-            assert!(pane.top() + top >= pill, "{window}/{panel}: the text starts at {top:?}, the window buttons end at {pill:?}");
+            assert!(
+                pane.top() + top >= pill,
+                "{window}/{panel}: the text starts at {top:?}, the window buttons end at {pill:?}"
+            );
         } else {
             assert_eq!(top, px(40.), "{window}/{panel}: a note wide enough starts under the window's handle strip");
         }
@@ -480,7 +537,10 @@ fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) 
         settle(cx);
         let (pane, pill, top) = (cx.debug_bounds("pane-0").unwrap(), pill_bottom(cx), top(cx));
         // Wide enough: the text starts right under the handle strip, which is as high as the window buttons.
-        assert!(pane.top() + top >= pill && (narrow || top == px(40.)), "{window}: the text starts at {top:?}, the window buttons end at {pill:?}");
+        assert!(
+            pane.top() + top >= pill && (narrow || top == px(40.)),
+            "{window}: the text starts at {top:?}, the window buttons end at {pill:?}"
+        );
     }
 }
 
@@ -522,7 +582,10 @@ fn window_buttons_have_the_top_row_to_themselves(cx: &mut TestAppContext) {
         assert!(row.right() <= pill.left(), "{width}: the tabs' row {row:?} runs under the window buttons {pill:?}");
         assert!(row.size.width > px(0.), "{width}: no room left for a tab");
         if let Some(shut) = cx.debug_bounds("comments-shut") {
-            assert!(shut.top() >= pill.bottom() || shut.right() <= pill.left(), "{width}: the comments' header {shut:?} under the window buttons {pill:?}");
+            assert!(
+                shut.top() >= pill.bottom() || shut.right() <= pill.left(),
+                "{width}: the comments' header {shut:?} under the window buttons {pill:?}"
+            );
             seen += 1;
         }
     }
@@ -566,11 +629,17 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
         for group in 0..groups {
             let pane = cx.debug_bounds(["pane-0", "pane-1"][group]).unwrap();
             // Bounds of an element that is no longer drawn stay in the table: only what lies inside the pane counts.
-            let found: Vec<_> = handles(cx, group).into_iter().filter(|b| b.left() >= pane.left() - px(1.) && b.right() <= pane.right() + px(1.)).collect();
+            let found: Vec<_> = handles(cx, group)
+                .into_iter()
+                .filter(|b| b.left() >= pane.left() - px(1.) && b.right() <= pane.right() + px(1.))
+                .collect();
             let best = found.iter().map(|b| b.size.width).fold(px(0.), |a, b| a.max(b));
             assert!(best >= wide, "{what}: pane {group} has no handle of {wide:?} at its top ({found:?})");
             for handle in &found {
-                assert!(handle.top() <= pane.top() + px(1.) && handle.bottom() <= pane.top() + px(41.), "{what}: {handle:?} not at the top of {pane:?}");
+                assert!(
+                    handle.top() <= pane.top() + px(1.) && handle.bottom() <= pane.top() + px(41.),
+                    "{what}: {handle:?} not at the top of {pane:?}"
+                );
             }
             report.push(format!("{what} pane {group}: {best:?}"));
             seen += 1;
@@ -585,14 +654,21 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
     // One pane, one tab: no tab bar, the strip; the text starts under it.
     panel(cx, nav::Panel::Rail);
     check("one tab, rail", 1, cx);
-    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).top_margin()), px(40.), "the text starts under the strip");
+    assert_eq!(
+        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).top_margin()),
+        px(40.),
+        "the text starts under the strip"
+    );
     let rail = cx.debug_bounds("rail-free").expect("the rail has an empty part");
     assert!(rail.size.height > px(20.), "{rail:?}");
     // Panel open beside the note (the header's free part past the title), with the comment column open.
     panel(cx, nav::Panel::Split);
     check("one tab, panel", 1, cx);
     let (head, title) = (cx.debug_bounds("tool-head-tree").unwrap(), cx.debug_bounds("tool-title-tree").unwrap());
-    assert!(head.right() > title.right() + px(40.) || head.size.width < title.size.width + px(40.), "{head:?} {title:?}");
+    assert!(
+        head.right() > title.right() + px(40.) || head.size.width < title.size.width + px(40.),
+        "{head:?} {title:?}"
+    );
     assert!(cx.debug_bounds("comments").is_some(), "the comments column is open");
     // Two tabs: the bar, free past the last tab.
     shell.update_in(cx, |s, window, cx| {
@@ -635,7 +711,9 @@ fn sheets_lie_on_the_ground_with_eight_pixels_between(cx: &mut TestAppContext) {
             cx.update(|window, _| window.refresh());
             cx.run_until_parked();
         }
-        let sheets: Vec<_> = (0..panes).map(|i| cx.debug_bounds(["pane-0", "pane-1"][i]).unwrap_or_else(|| panic!("{what}: pane {i}"))).collect();
+        let sheets: Vec<_> = (0..panes)
+            .map(|i| cx.debug_bounds(["pane-0", "pane-1"][i]).unwrap_or_else(|| panic!("{what}: pane {i}")))
+            .collect();
         for (i, sheet) in sheets.iter().enumerate() {
             assert_eq!((sheet.top(), sheet.bottom()), (gap, px(720.) - gap), "{what}: pane {i} {sheet:?}");
         }
@@ -648,7 +726,11 @@ fn sheets_lie_on_the_ground_with_eight_pixels_between(cx: &mut TestAppContext) {
             let panel = cx.debug_bounds("nav-panel").expect("the panel is drawn");
             assert_eq!(panel.left(), rail.right(), "{what}: the panel touches the rail's side {panel:?} {rail:?}");
             assert_eq!((panel.top(), panel.bottom()), (gap, px(720.) - gap), "{what}: panel {panel:?}");
-            assert_eq!(sheets[0].left() - panel.right(), gap, "{what}: between the panel and the note {panel:?} {sheets:?}");
+            assert_eq!(
+                sheets[0].left() - panel.right(),
+                gap,
+                "{what}: between the panel and the note {panel:?} {sheets:?}"
+            );
         } else {
             assert_eq!(sheets[0].left() - rail.right(), px(0.), "{what}: the note touches the rail's side");
         }
@@ -687,7 +769,11 @@ fn sheets_lie_on_the_ground_with_eight_pixels_between(cx: &mut TestAppContext) {
 #[gpui::test]
 fn interface_follows_the_zoom(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "scale");
-    fs::write(root.join("Alpha.md"), "# Alpha\n\nUn {==mot==}{>>remarque<<} et beaucoup de mots pour un long compteur.\n").unwrap();
+    fs::write(
+        root.join("Alpha.md"),
+        "# Alpha\n\nUn {==mot==}{>>remarque<<} et beaucoup de mots pour un long compteur.\n",
+    )
+    .unwrap();
     shell.update(cx, |s, cx| {
         s.rescan(&root, cx);
         s.open_note(&root.join("Alpha.md"), cx);
@@ -711,16 +797,25 @@ fn interface_follows_the_zoom(cx: &mut TestAppContext) {
         [f32::from(button), f32::from(row), f32::from(menu.width), f32::from(menu.height), f32::from(command)]
     };
     let base = measure(cx);
-    for (keys, size, scale) in [("secondary-= ".repeat(8), 24., 1.5), ("secondary-= ".repeat(6), 30., 1.5), ("secondary-0 ".into(), 16., 1.), ("secondary-- ".repeat(5), 11., 0.85)] {
+    for (keys, size, scale) in [
+        ("secondary-= ".repeat(8), 24., 1.5),
+        ("secondary-= ".repeat(6), 30., 1.5),
+        ("secondary-0 ".into(), 16., 1.),
+        ("secondary-- ".repeat(5), 11., 0.85),
+    ] {
         cx.simulate_keystrokes(keys.trim_end());
         cx.run_until_parked();
         assert_eq!(shell.read_with(cx, |s, _| s.theme.size), size);
         let now = measure(cx);
         // The note's foot: counter, comments button and copy button side by side, none over another.
-        let foot = ["counts", "comments-toggle", "copy-all"].map(|name| cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} at {size}")));
+        let foot = ["counts", "comments-toggle", "copy-all"]
+            .map(|name| cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} at {size}")));
         assert!(foot[0].right() <= foot[1].left() && foot[1].right() <= foot[2].left(), "at {size}: {foot:?}");
         for (i, (got, was)) in now.iter().zip(base).enumerate() {
-            assert!((got / was - scale).abs() < 0.04, "at {size}: measure {i} is {got}, {was} at 16 (×{scale} expected)");
+            assert!(
+                (got / was - scale).abs() < 0.04,
+                "at {size}: measure {i} is {got}, {was} at 16 (×{scale} expected)"
+            );
         }
     }
 }
@@ -786,16 +881,25 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
         let (view, boxes, rows) = shell.read_with(cx, |s, cx| {
             // An item's bounds are where it lies unscrolled: the offset brings them to the window.
             let shift = point(px(0.), s.help.scroll.offset().y);
-            let boxes: Vec<_> = (0..s.help_rows(cx).len()).map(|i| s.help.scroll.bounds_for_item(i).unwrap() + shift).collect();
+            let boxes: Vec<_> =
+                (0..s.help_rows(cx).len()).map(|i| s.help.scroll.bounds_for_item(i).unwrap() + shift).collect();
             (s.help.scroll.bounds(), boxes, s.help_rows(cx))
         });
-        let mid = rows.iter().zip(&boxes).filter(|(_, b)| b.top() < view.bottom() && b.bottom() > view.top()).collect::<Vec<_>>();
+        let mid = rows
+            .iter()
+            .zip(&boxes)
+            .filter(|(_, b)| b.top() < view.bottom() && b.bottom() > view.top())
+            .collect::<Vec<_>>();
         assert!(!mid.is_empty(), "a section is in view");
         // gpui keeps the debug bounds of earlier frames: the key must be inside its section, in this frame.
         for (section, at) in mid {
             let action = section.1.iter().find_map(|row| row.action).expect("a section with a shortcut");
             let key = cx.debug_bounds(leak(format!("key-{action}")));
-            assert!(key.is_some_and(|key| at.contains(&key.center())), "{} is drawn in view: {key:?} in {at:?}", section.0);
+            assert!(
+                key.is_some_and(|key| at.contains(&key.center())),
+                "{} is drawn in view: {key:?} in {at:?}",
+                section.0
+            );
         }
         view.center()
     };
@@ -828,7 +932,10 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     // The theme's default says what it is.
     cx.dispatch_action(ChooseTheme);
     cx.run_until_parked();
-    assert_eq!(shell.read_with(cx, |s, cx| s.palette.as_ref().and_then(|p| p.read(cx).choice_at(0))), Some("Par défaut : Stacks, clair ou sombre comme le système".to_string()));
+    assert_eq!(
+        shell.read_with(cx, |s, cx| s.palette.as_ref().and_then(|p| p.read(cx).choice_at(0))),
+        Some("Par défaut : Stacks, clair ou sombre comme le système".to_string())
+    );
     cx.simulate_keystrokes("escape");
 
     // Two panes: a ring around the active one's sheet.
@@ -853,7 +960,20 @@ fn rail_groups_keep_their_order_and_room(cx: &mut TestAppContext) {
     let (_shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx.run_until_parked();
     let order = [
-        "nav-commands", "nav-back", "nav-forward", "nav-tree", "nav-recent", "nav-graph", "nav-tags", "nav-links", "nav-calendar", "nav-find", "nav-search", "nav-new", "nav-trash", "nav-settings",
+        "nav-commands",
+        "nav-back",
+        "nav-forward",
+        "nav-tree",
+        "nav-recent",
+        "nav-graph",
+        "nav-tags",
+        "nav-links",
+        "nav-calendar",
+        "nav-find",
+        "nav-search",
+        "nav-new",
+        "nav-trash",
+        "nav-settings",
     ];
     for height in [900., 720., 480.] {
         cx.simulate_resize(size(px(860.), px(height)));
@@ -861,7 +981,8 @@ fn rail_groups_keep_their_order_and_room(cx: &mut TestAppContext) {
             cx.update(|window, _| window.refresh());
             cx.run_until_parked();
         }
-        let b: Vec<_> = order.iter().map(|id| cx.debug_bounds(id).unwrap_or_else(|| panic!("{id} is drawn at {height}"))).collect();
+        let b: Vec<_> =
+            order.iter().map(|id| cx.debug_bounds(id).unwrap_or_else(|| panic!("{id} is drawn at {height}"))).collect();
         for (pair, ids) in b.windows(2).zip(order.windows(2)) {
             assert!(pair[0].bottom() <= pair[1].top(), "{} overlaps {} at {height}", ids[0], ids[1]);
         }

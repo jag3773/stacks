@@ -11,8 +11,8 @@ use std::{
 use sha2::{Digest, Sha256};
 
 use {
-    logic::{markdown, rank, wiki},
     logic::note::Note,
+    logic::{markdown, rank, wiki},
     platform::signal::Signal,
     store::vault::{self, Watching},
 };
@@ -135,7 +135,10 @@ impl Vault {
         }
         let joined = if given.is_absolute() { given.to_path_buf() } else { self.root.join(given) };
         let root = self.root.canonicalize().map_err(disk)?;
-        let rel = joined.strip_prefix(&self.root).or_else(|_| joined.strip_prefix(&root)).map_err(|_| "a path cannot leave the vault".to_string())?;
+        let rel = joined
+            .strip_prefix(&self.root)
+            .or_else(|_| joined.strip_prefix(&root))
+            .map_err(|_| "a path cannot leave the vault".to_string())?;
         let mut cur = root.clone();
         let mut depth = 0;
         for component in rel.components() {
@@ -169,7 +172,10 @@ impl Vault {
             return Ok(note.path.clone());
         }
         let want = name.to_lowercase();
-        self.files().into_iter().find(|path| path.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == want)).ok_or_else(|| format!("no file named `{name}`"))
+        self.files()
+            .into_iter()
+            .find(|path| path.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == want))
+            .ok_or_else(|| format!("no file named `{name}`"))
     }
 
     pub fn files(&self) -> Vec<PathBuf> {
@@ -182,7 +188,10 @@ impl Vault {
 }
 
 fn looks_like_path(note: &str) -> bool {
-    note.contains('/') || note.contains('\\') || note.to_lowercase().ends_with(".md") || note.to_lowercase().ends_with(".svg")
+    note.contains('/')
+        || note.contains('\\')
+        || note.to_lowercase().ends_with(".md")
+        || note.to_lowercase().ends_with(".svg")
 }
 
 /// A Stacks diagram, including one this build can only open read-only.
@@ -223,7 +232,10 @@ fn suggest(notes: &[Note], query: &str) -> Option<String> {
 pub use store::vault::rel;
 
 pub fn folder(root: &Path, path: &Path) -> String {
-    path.parent().and_then(|dir| dir.strip_prefix(root).ok()).map(|dir| dir.to_string_lossy().replace('\\', "/")).unwrap_or_default()
+    path.parent()
+        .and_then(|dir| dir.strip_prefix(root).ok())
+        .map(|dir| dir.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_default()
 }
 
 pub fn unix(time: SystemTime) -> u64 {

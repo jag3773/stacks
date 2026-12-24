@@ -166,7 +166,10 @@ mod tests {
     fn tells_how_long_ago() {
         // Tests run in French.
         let said: Vec<String> = [0, 1, 6, 7, 29, 30, 364, 365, 729, 730, 100_000].map(age).into();
-        assert_eq!(said, ["aujourd'hui", "1 j", "6 j", "1 sem.", "4 sem.", "1 mois", "12 mois", "1 an", "1 an", "2 ans", "273 ans"]);
+        assert_eq!(
+            said,
+            ["aujourd'hui", "1 j", "6 j", "1 sem.", "4 sem.", "1 mois", "12 mois", "1 an", "1 an", "2 ans", "273 ans"]
+        );
     }
 
     #[test]
@@ -176,7 +179,12 @@ mod tests {
         let os = std::fs::read(std::env::temp_dir().join("stacks-absent-ici/rien")).unwrap_err();
         assert_eq!(io_reason(&os), "introuvable");
         assert!(!io_reason(&os).contains("os error"));
-        for (kind, said) in [(ErrorKind::PermissionDenied, "permission refusée"), (ErrorKind::NotFound, "introuvable"), (ErrorKind::StorageFull, "le disque est plein"), (ErrorKind::ReadOnlyFilesystem, "le disque est en lecture seule")] {
+        for (kind, said) in [
+            (ErrorKind::PermissionDenied, "permission refusée"),
+            (ErrorKind::NotFound, "introuvable"),
+            (ErrorKind::StorageFull, "le disque est plein"),
+            (ErrorKind::ReadOnlyFilesystem, "le disque est en lecture seule"),
+        ] {
             assert_eq!(io_reason(&Error::from(kind)), said);
         }
         // Our own wording is kept; a kind we do not know falls back to the system's words.

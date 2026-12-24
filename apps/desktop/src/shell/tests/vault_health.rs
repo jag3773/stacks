@@ -75,7 +75,12 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
     // the change goes through its editor, as one undo step, and is saved.
     click(cx, "health-fix-BrokenLink-0-2");
     assert_eq!(fs::read_to_string(root.join("Lundi.md")).unwrap(), "# Lundi\n\n[[Recettes]] puis [[Absente|à voir]]\n");
-    let lundi = shell.read_with(cx, |s, cx| s.panes.iter().find(|p| p.path.as_deref() == Some(&root.join("Lundi.md"))).map(|p| p.editor.read(cx).text().to_string()));
+    let lundi = shell.read_with(cx, |s, cx| {
+        s.panes
+            .iter()
+            .find(|p| p.path.as_deref() == Some(&root.join("Lundi.md")))
+            .map(|p| p.editor.read(cx).text().to_string())
+    });
     assert_eq!(lundi.as_deref(), Some("# Lundi\n\n[[Recettes]] puis [[Absente|à voir]]\n"));
     assert_eq!(broken(&shell, cx), 3);
 
@@ -86,7 +91,10 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
 
     // "Fix all" relinks Mardi's two spellings of `Recetes` at once, anchor kept; Mardi was not open: written on disk.
     click(cx, "health-fix-all");
-    assert_eq!(fs::read_to_string(root.join("Mardi.md")).unwrap(), "# Mardi\n\n[[Recettes]] encore\n[[Recettes#Tarte]]\n");
+    assert_eq!(
+        fs::read_to_string(root.join("Mardi.md")).unwrap(),
+        "# Mardi\n\n[[Recettes]] encore\n[[Recettes#Tarte]]\n"
+    );
     assert_eq!(broken(&shell, cx), 0);
 
     // Recettes' copy: kept, it takes the original's name and the original goes to the trash. The trash's
@@ -94,7 +102,9 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
     click(cx, "health-fix-Conflict-1-1");
     assert!(root.join(".trash/Recettes.md").is_file() && !root.join("Recettes (conflict 2026-10-10).md").exists());
     assert_eq!(fs::read_to_string(root.join("Recettes.md")).unwrap(), "# Recettes\n\nTarte aux pommes\n");
-    assert!(shell.read_with(cx, |s, _| s.toasts.iter().all(|t| t.undo.as_ref().is_none_or(|(_, to)| *to != root.join("Recettes.md")))));
+    assert!(shell.read_with(cx, |s, _| {
+        s.toasts.iter().all(|t| t.undo.as_ref().is_none_or(|(_, to)| *to != root.join("Recettes.md")))
+    }));
     // Note's copy: keep the original, the copy goes to the trash. The unused picture too.
     click(cx, "health-fix-Conflict-0-2");
     assert!(root.join(".trash/Note (conflict 2026-10-09 pc).md").is_file() && root.join("Note.md").is_file());
@@ -111,5 +121,8 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
         s.focus_pane(lundi, window, cx);
     });
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "# Lundi\n\n[[Recettes]] puis [[Absente|à voir]]\n");
+    assert_eq!(
+        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()),
+        "# Lundi\n\n[[Recettes]] puis [[Absente|à voir]]\n"
+    );
 }

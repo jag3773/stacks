@@ -3,7 +3,6 @@
 //! per file. Only visible cells are built; parsing the file lives
 //! in `table`.
 
-
 mod clipboard;
 mod disk;
 mod edit;
@@ -26,32 +25,78 @@ use std::{
 };
 
 use gpui::{
-    Action, App, Bounds, ClipboardItem, Context, ElementInputHandler, EventEmitter, FocusHandle,
-    Focusable, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
-    ScrollWheelEvent, Stateful, Window, actions, canvas, div, prelude::*, px,
+    Action, App, Bounds, ClipboardItem, Context, ElementInputHandler, EventEmitter, FocusHandle, Focusable, FontWeight,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollWheelEvent, Stateful, Window,
+    actions, canvas, div, prelude::*, px,
 };
 
-use logic::markdown;
-use logic::undo::History;
-use logic::table::{self, Encoding, Format, Style, Table, WriteError};
+use crate::{
+    ui::line::{self, Line},
+    ui::theme::Theme,
+    ui::widgets::{self, button, pill, tip},
+    views::editor::{self, TableOp},
+};
 use logic::lang::{plural, tr};
+use logic::markdown;
+use logic::table::{self, Encoding, Format, Style, Table, WriteError};
+use logic::undo::History;
 use store::vault;
-use crate::{ui::theme::Theme, views::editor::{self, TableOp}, ui::line::{self, Line}, ui::widgets::{self, button, pill, tip}};
 
 actions!(
     sheet,
     [
-        Left, Right, Up, Down, ExtendLeft, ExtendRight, ExtendUp, ExtendDown, PageUp, PageDown, RowStart, RowEnd,
-        Origin, Corner, FirstRow, LastRow, Next, Previous, Enter, Edit, Cancel, Backspace, Delete, Copy, Cut,
-        Paste, SelectAll, SelectRow, SelectCol, Undo, Redo, InsertBelow, InsertAbove, DeleteRows, PickDelimiter,
-        PickEncoding, PickHeader,
-        PickCopyAs, PickExport, WidenColumn, NarrowColumn, FitColumn, ResetColumnWidths
+        Left,
+        Right,
+        Up,
+        Down,
+        ExtendLeft,
+        ExtendRight,
+        ExtendUp,
+        ExtendDown,
+        PageUp,
+        PageDown,
+        RowStart,
+        RowEnd,
+        Origin,
+        Corner,
+        FirstRow,
+        LastRow,
+        Next,
+        Previous,
+        Enter,
+        Edit,
+        Cancel,
+        Backspace,
+        Delete,
+        Copy,
+        Cut,
+        Paste,
+        SelectAll,
+        SelectRow,
+        SelectCol,
+        Undo,
+        Redo,
+        InsertBelow,
+        InsertAbove,
+        DeleteRows,
+        PickDelimiter,
+        PickEncoding,
+        PickHeader,
+        PickCopyAs,
+        PickExport,
+        WidenColumn,
+        NarrowColumn,
+        FitColumn,
+        ResetColumnWidths
     ]
 );
 
 /// "6 rows · 5 columns" (the header row counts as a row), numbers grouped, French singular for 0 and 1.
 pub fn summary(rows: usize, cols: usize) -> String {
-    let (r, c) = (plural(rows, ("row", "ligne"), ("rows", "lignes")), plural(cols, ("column", "colonne"), ("columns", "colonnes")));
+    let (r, c) = (
+        plural(rows, ("row", "ligne"), ("rows", "lignes")),
+        plural(cols, ("column", "colonne"), ("columns", "colonnes")),
+    );
     format!("{} {r} · {} {c}", logic::lang::number(rows), logic::lang::number(cols))
 }
 

@@ -10,7 +10,19 @@ fn state(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> (Vec<Shown>
         let (list, at) = s.history.trail();
         // Everything a frame used to write: panel, active pane, comments, room of their column,
         // saved layout, the rows and the frame of the nav, the title.
-        let kept = format!("{:?} {} {:?} {:?} {:?} {} {} {:?} {:?} {}", s.nav.panel(), s.active, s.comments_seen, s.nav.aside(), s.pane().here, s.pane().said.len(), s.panes_saved, s.nav.total(), s.nav.mode(), s.title);
+        let kept = format!(
+            "{:?} {} {:?} {:?} {:?} {} {} {:?} {:?} {}",
+            s.nav.panel(),
+            s.active,
+            s.comments_seen,
+            s.nav.aside(),
+            s.pane().here,
+            s.pane().said.len(),
+            s.panes_saved,
+            s.nav.total(),
+            s.nav.mode(),
+            s.title
+        );
         (list, at, kept, s.pane().editor.read(cx).chrome())
     })
 }
@@ -30,7 +42,9 @@ fn a_frame_without_event_changes_nothing_and_each_way_in_is_recorded_once(cx: &m
     }
     shell.update(cx, |s, cx| s.rescan(&root, cx));
     let entries = |cx: &mut gpui::VisualTestContext| state(&shell, cx).0.len();
-    let was = |cx: &mut gpui::VisualTestContext, path: PathBuf| assert_eq!(state(&shell, cx).0.last(), Some(&Shown::Note(path)));
+    let was = |cx: &mut gpui::VisualTestContext, path: PathBuf| {
+        assert_eq!(state(&shell, cx).0.last(), Some(&Shown::Note(path)))
+    };
 
     // Nothing shown yet, then a note opened from the panel.
     frame(cx);
@@ -54,7 +68,10 @@ fn a_frame_without_event_changes_nothing_and_each_way_in_is_recorded_once(cx: &m
     frame(cx);
     assert_eq!(entries(cx), 2);
     let kept = state(&shell, cx);
-    assert!(shell.read_with(cx, |s, _| s.pane().said.len() == 1 && s.nav.aside() > px(0.)), "the comment and its column are known");
+    assert!(
+        shell.read_with(cx, |s, _| s.pane().said.len() == 1 && s.nav.aside() > px(0.)),
+        "the comment and its column are known"
+    );
     for _ in 0..3 {
         frame(cx);
         assert!(state(&shell, cx) == kept, "a frame changed the comments state");
@@ -91,7 +108,9 @@ fn a_frame_without_event_changes_nothing_and_each_way_in_is_recorded_once(cx: &m
     assert!(state(&shell, cx) == before, "a frame changed the state");
 
     // Restored at start: the panes come back, the shown tab enters the history once.
-    shell.update_in(cx, |s, window, cx| s.restore_panes(None, vec![(vec![note("Gamma"), note("Alpha")], 0)], true, &root, window, cx));
+    shell.update_in(cx, |s, window, cx| {
+        s.restore_panes(None, vec![(vec![note("Gamma"), note("Alpha")], 0)], true, &root, window, cx)
+    });
     frame(cx);
     frame(cx);
     assert_eq!(entries(cx), 7);

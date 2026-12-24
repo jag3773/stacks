@@ -1,9 +1,9 @@
 //! Document-aware local sharing. A copy never adopts a new path or saves the source.
 
 use super::*;
+use crate::views::nav::{Menu, Share};
 use logic::sharing;
 use platform::export;
-use crate::{views::nav::{Menu, Share}};
 
 impl Shell {
     pub(super) fn share_choices(&self, pane: usize) -> Vec<Share> {
@@ -21,11 +21,15 @@ impl Shell {
     }
 
     pub(super) fn show_share(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.share_choices(self.active).is_empty() { return; }
+        if self.share_choices(self.active).is_empty() {
+            return;
+        }
         // Anchored clamps the common floating menu to the window, including narrow panes.
         let area = self.pane_box.get();
         let whole = layout::Rect { x: 0., y: 0., w: 1., h: 1. };
-        let rect = if self.alone().is_some() { whole } else {
+        let rect = if self.alone().is_some() {
+            whole
+        } else {
             self.layout.rects().into_iter().find(|(group, _)| *group == self.group()).map_or(whole, |(_, rect)| rect)
         };
         let right = area.left() + area.size.width * (rect.x + rect.w);
@@ -61,21 +65,30 @@ impl Shell {
         let result: std::io::Result<(Vec<u8>, &str)> = match choice {
             Share::MarkdownSave => Ok((self.pane().editor.read(cx).text().as_bytes().to_vec(), "md")),
             Share::PlainSave => Ok((sharing::plain_text(self.pane().editor.read(cx).text()).into_bytes(), "txt")),
-            Share::SvgCopy | Share::SvgSave => {
-                match self.pane().drawing() {
-                    Some(canvas) => Ok((canvas.read(cx).diagram().to_svg(diagram::COLORS[0]).into_bytes(), "svg")),
-                    None => self.pane().file_path().ok_or_else(|| std::io::Error::other("SVG"))
-                        .and_then(fs::read).map(|bytes| (bytes, "svg")),
-                }
+            Share::SvgCopy | Share::SvgSave => match self.pane().drawing() {
+                Some(canvas) => Ok((canvas.read(cx).diagram().to_svg(diagram::COLORS[0]).into_bytes(), "svg")),
+                None => self
+                    .pane()
+                    .file_path()
+                    .ok_or_else(|| std::io::Error::other("SVG"))
+                    .and_then(fs::read)
+                    .map(|bytes| (bytes, "svg")),
+            },
+            Share::ImageSave => {
+                self.pane().file_path().ok_or_else(|| std::io::Error::other("Image")).and_then(|path| {
+                    fs::read(path).map(|bytes| (bytes, path.extension().and_then(|s| s.to_str()).unwrap_or("png")))
+                })
             }
-            Share::ImageSave => self.pane().file_path().ok_or_else(|| std::io::Error::other("Image"))
-                .and_then(|path| fs::read(path).map(|bytes| (bytes, path.extension().and_then(|s| s.to_str()).unwrap_or("png")))),
             _ => return,
         };
         let (bytes, extension) = match result {
             Ok(copy) => copy,
             Err(e) => {
-                self.say(Tone::Failed, format!("{} : {}", tr("Copy unavailable", "Copie indisponible"), logic::lang::io_reason(&e)), cx);
+                self.say(
+                    Tone::Failed,
+                    format!("{} : {}", tr("Copy unavailable", "Copie indisponible"), logic::lang::io_reason(&e)),
+                    cx,
+                );
                 return;
             }
         };
@@ -85,8 +98,12 @@ impl Shell {
             return;
         }
         let source = self.pane().displayed_path().cloned();
-        let dir = source.as_deref().and_then(Path::parent).map(Path::to_path_buf)
-            .or(self.vault.clone()).unwrap_or_else(|| PathBuf::from("."));
+        let dir = source
+            .as_deref()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+            .or(self.vault.clone())
+            .unwrap_or_else(|| PathBuf::from("."));
         let stem = source.as_deref().map(vault::stem).unwrap_or_else(|| tr("Untitled", "Sans titre").to_string());
         let name = format!("{stem}{}.{extension}", tr(" copy", " copie"));
         // Bytes and suggested directory belong to this document, even if tabs change
@@ -96,21 +113,48 @@ impl Shell {
             let selected = selected.await;
             match selected {
                 Ok(Ok(Some(path))) => {
-                    let saved = cx.background_executor().spawn(async move {
-                        let result = export::save(&path, &bytes);
-                        (path, result)
-                    }).await;
+                    let saved = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let result = export::save(&path, &bytes);
+                            (path, result)
+                        })
+                        .await;
                     this.update(cx, |this, cx| {
                         let (path, result) = saved;
                         match result {
-                            Ok(()) => this.say(Tone::Done, format!("{} « {} »", tr("Copy saved", "Copie enregistrée"), path.display()), cx),
-                            Err(e) => this.say(Tone::Failed, format!("{} « {} » : {}", tr("Copy not saved", "Copie non enregistrée"), path.display(), logic::lang::io_reason(&e)), cx),
+                            Ok(()) => this.say(
+                                Tone::Done,
+                                format!("{} « {} »", tr("Copy saved", "Copie enregistrée"), path.display()),
+                                cx,
+                            ),
+                            Err(e) => this.say(
+                                Tone::Failed,
+                                format!(
+                                    "{} « {} » : {}",
+                                    tr("Copy not saved", "Copie non enregistrée"),
+                                    path.display(),
+                                    logic::lang::io_reason(&e)
+                                ),
+                                cx,
+                            ),
                         }
-                    }).ok();
+                    })
+                    .ok();
                 }
                 Ok(Ok(None)) => {}
-                _ => { this.update(cx, |this, cx| this.say(Tone::Failed, tr("Could not open the save dialog", "Impossible d’ouvrir le dialogue d’enregistrement"), cx)).ok(); }
+                _ => {
+                    this.update(cx, |this, cx| {
+                        this.say(
+                            Tone::Failed,
+                            tr("Could not open the save dialog", "Impossible d’ouvrir le dialogue d’enregistrement"),
+                            cx,
+                        )
+                    })
+                    .ok();
+                }
             }
-        }).detach();
+        })
+        .detach();
     }
 }

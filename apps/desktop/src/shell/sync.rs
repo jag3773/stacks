@@ -30,7 +30,10 @@ impl Shell {
             let (mut received, mut conflicts, mut sent) = (0, 0, 0);
             // Rejected because another machine pushed in the meantime: fetch again,
             // three times at most.
-            let busy = tr("the server keeps receiving from another machine: try again.", "le serveur reçoit sans cesse d'une autre machine : réessayez.");
+            let busy = tr(
+                "the server keeps receiving from another machine: try again.",
+                "le serveur reçoit sans cesse d'une autre machine : réessayez.",
+            );
             let mut outcome = Err(git::Fail::Told(busy.to_string()));
             for _ in 0..3 {
                 let fetch_root = root.clone();
@@ -58,7 +61,8 @@ impl Shell {
                     }
                     Err(_) => return,
                 };
-                (received, conflicts, sent) = (received + merged.received, conflicts + merged.conflicts.len(), merged.sent);
+                (received, conflicts, sent) =
+                    (received + merged.received, conflicts + merged.conflicts.len(), merged.sent);
                 if !merged.ahead {
                     outcome = Ok(());
                     break;
@@ -84,7 +88,9 @@ impl Shell {
                 }
                 match outcome {
                     Err(e) => this.sync_failed(&e, cx),
-                    Ok(()) if sent + received + conflicts == 0 => this.say(Tone::Done, tr("Already up to date", "Déjà à jour"), cx),
+                    Ok(()) if sent + received + conflicts == 0 => {
+                        this.say(Tone::Done, tr("Already up to date", "Déjà à jour"), cx)
+                    }
                     Ok(()) => {
                         let mut told = format!(
                             "{} {sent} {}, {received} {}",
@@ -94,9 +100,15 @@ impl Shell {
                         );
                         if conflicts > 0 {
                             let kept = if conflicts > 1 {
-                                tr("conflicts, both versions kept (see « (conflict …) »)", "conflits, les deux versions gardées (voir « (conflict …) »)")
+                                tr(
+                                    "conflicts, both versions kept (see « (conflict …) »)",
+                                    "conflits, les deux versions gardées (voir « (conflict …) »)",
+                                )
                             } else {
-                                tr("conflict, both versions kept (see « (conflict …) »)", "conflit, les deux versions gardées (voir « (conflict …) »)")
+                                tr(
+                                    "conflict, both versions kept (see « (conflict …) »)",
+                                    "conflit, les deux versions gardées (voir « (conflict …) »)",
+                                )
                             };
                             told.push_str(&format!(" · {conflicts} {kept}"));
                         }
@@ -131,9 +143,20 @@ impl Shell {
                 match done {
                     Ok(()) => {
                         this.read_remote();
-                        this.say(Tone::Done, tr("Vault connected: it syncs with this repository from now on", "Coffre relié : il se synchronise désormais avec ce dépôt"), cx)
+                        this.say(
+                            Tone::Done,
+                            tr(
+                                "Vault connected: it syncs with this repository from now on",
+                                "Coffre relié : il se synchronise désormais avec ce dépôt",
+                            ),
+                            cx,
+                        )
                     }
-                    Err(e) => this.say(Tone::Failed, format!("{} : {}", tr("Not connected", "Liaison impossible"), e.text()), cx),
+                    Err(e) => this.say(
+                        Tone::Failed,
+                        format!("{} : {}", tr("Not connected", "Liaison impossible"), e.text()),
+                        cx,
+                    ),
                 }
             })
             .ok();
@@ -178,7 +201,9 @@ impl Shell {
                     this.switch_to(into, window, cx);
                     this.say(Tone::Done, tr("Vault cloned", "Coffre cloné"), cx)
                 }
-                Err(e) => this.say(Tone::Failed, format!("{} : {}", tr("Not cloned", "Clonage impossible"), e.text()), cx),
+                Err(e) => {
+                    this.say(Tone::Failed, format!("{} : {}", tr("Not cloned", "Clonage impossible"), e.text()), cx)
+                }
             })
             .ok();
         })

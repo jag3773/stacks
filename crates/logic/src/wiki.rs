@@ -8,11 +8,7 @@ use super::note::{Note, NoteKey};
 
 /// The note a `[[link]]` points to: by its name first, otherwise by an alias.
 /// A template answers no link (`template` says which notes are templates).
-pub fn resolve<'a>(
-    notes: &'a [Note],
-    name: &str,
-    template: impl Fn(&Note) -> bool,
-) -> Option<&'a Note> {
+pub fn resolve<'a>(notes: &'a [Note], name: &str, template: impl Fn(&Note) -> bool) -> Option<&'a Note> {
     let wanted = NoteKey::of(name);
     let live = |n: &&Note| !template(n);
     notes
@@ -44,15 +40,10 @@ pub fn backlinks<'a>(notes: &'a [Note], target: &Path) -> Vec<&'a Note> {
         return Vec::new();
     };
     let key = aimed.name.to_lowercase();
-    if notes
-        .iter()
-        .find(|note| note.name.to_lowercase() == key)
-        .is_some_and(|first| first.path != target)
-    {
+    if notes.iter().find(|note| note.name.to_lowercase() == key).is_some_and(|first| first.path != target) {
         return Vec::new();
     }
-    let reaches =
-        |note: &&Note| note.path != target && note.links.iter().any(|link| aimed.answers(link));
+    let reaches = |note: &&Note| note.path != target && note.links.iter().any(|link| aimed.answers(link));
     let mut found: Vec<&Note> = notes.iter().filter(reaches).collect();
     found.sort_by_cached_key(|note| note.name.to_lowercase());
     found
@@ -62,9 +53,7 @@ pub fn backlinks<'a>(notes: &'a [Note], target: &Path) -> Vec<&'a Note> {
 pub fn link_line<'a>(body: &'a str, aimed: &Note) -> Option<&'a str> {
     body.lines().find(|line| {
         let links = markdown::links(line);
-        links.iter().any(
-            |(_, link)| matches!(link, Link::Wiki(name) if aimed.answers(&NoteKey::of(name))),
-        )
+        links.iter().any(|(_, link)| matches!(link, Link::Wiki(name) if aimed.answers(&NoteKey::of(name))))
     })
 }
 
@@ -99,39 +88,25 @@ mod tests {
 
     #[test]
     fn lists_backlinks() {
-        let mut notes = vec![
-            note("Cible", &[]),
-            note("b", &["cible"]),
-            note("A", &["cible", "b"]),
-            note("Seule", &["cible"]),
-        ];
+        let mut notes =
+            vec![note("Cible", &[]), note("b", &["cible"]), note("A", &["cible", "b"]), note("Seule", &["cible"])];
         notes[3].path = PathBuf::from("/v/sous/Cible.md");
         notes[3].name = "Cible".into();
-        let names = |target: &str| {
-            backlinks(&notes, Path::new(target))
-                .iter()
-                .map(|n| n.name.clone())
-                .collect::<Vec<_>>()
-        };
+        let names =
+            |target: &str| backlinks(&notes, Path::new(target)).iter().map(|n| n.name.clone()).collect::<Vec<_>>();
         assert_eq!(names("/v/Cible.md"), ["A", "b", "Cible"]);
         assert_eq!(names("/v/b.md"), ["A"]);
         // A second note with the same name: links target the first.
         assert!(names("/v/sous/Cible.md").is_empty() && names("/v/absente.md").is_empty());
         let body = "# A\n[[autre]] et [[Cible]]x\n| t | [[cible|alias]] |\n";
         assert_eq!(link_line(body, &notes[0]), Some("[[autre]] et [[Cible]]x"));
-        assert_eq!(
-            link_line("un [[Cible|alias]] là", &notes[0]),
-            Some("un [[Cible|alias]] là")
-        );
+        assert_eq!(link_line("un [[Cible|alias]] là", &notes[0]), Some("un [[Cible|alias]] là"));
         assert_eq!(link_line(body, &notes[1]), None);
         // A front matter alias counts as the name.
         let mut notes = vec![note("Appli", &[]), note("Journal", &["stacks app"])];
         notes[0].aliases = vec!["Stacks App".into()].into();
         assert_eq!(backlinks(&notes, Path::new("/v/Appli.md")).len(), 1);
-        assert_eq!(
-            link_line("vu [[stacks app]]", &notes[0]),
-            Some("vu [[stacks app]]")
-        );
+        assert_eq!(link_line("vu [[stacks app]]", &notes[0]), Some("vu [[stacks app]]"));
     }
 
     #[test]
@@ -145,36 +120,30 @@ mod tests {
         // Two aliases alike: the first note.
         assert_eq!(keys[&NoteKey::of("pseudo")], 0);
         for key in ["cible", "pseudo", "autre"] {
-            assert_eq!(resolve(&notes, key, |_| false).map(|n| &n.path), Some(&notes[keys[&NoteKey::of(key)]].path), "{key}");
+            assert_eq!(
+                resolve(&notes, key, |_| false).map(|n| &n.path),
+                Some(&notes[keys[&NoteKey::of(key)]].path),
+                "{key}"
+            );
         }
         assert!(by_key([].into_iter()).is_empty());
     }
 
     #[test]
     fn resolves_name_then_alias_and_skips_templates() {
-        let mut notes = vec![
-            note("Réunion", &[]),
-            note("Journal", &[]),
-            note("Modèle", &[]),
-        ];
+        let mut notes = vec![note("Réunion", &[]), note("Journal", &[]), note("Modèle", &[])];
         notes[2].path = PathBuf::from("/v/Templates/Réunion.md");
         notes[2].name = "Réunion".into();
         notes[2].aliases = vec!["modele".into()].into();
         let template = |n: &Note| n.path.starts_with("/v/Templates");
         // The note wins over a template of the same name. An alias of the template answers nothing.
-        assert_eq!(
-            resolve(&notes, "réunion", template).map(|n| n.path.clone()),
-            Some(PathBuf::from("/v/Réunion.md"))
-        );
+        assert_eq!(resolve(&notes, "réunion", template).map(|n| n.path.clone()), Some(PathBuf::from("/v/Réunion.md")));
         assert!(resolve(&notes, "modele", template).is_none());
         notes[1].aliases = vec!["carnet".into()].into();
         assert_eq!(resolve(&notes, "carnet", template).unwrap().name, "Journal");
         // The name wins over an alias of another note.
         notes[0].aliases = vec!["autre".into()].into();
-        assert_eq!(
-            resolve(&notes, "Réunion", template).unwrap().name,
-            "Réunion"
-        );
+        assert_eq!(resolve(&notes, "Réunion", template).unwrap().name, "Réunion");
         assert_eq!(resolve(&notes, "autre", |_| false).unwrap().name, "Réunion");
         assert!(resolve(&notes, "absente", template).is_none());
         // Alone, a template of that name answers no link.
@@ -184,11 +153,7 @@ mod tests {
 
     #[test]
     fn leaves_links_when_the_old_name_remains() {
-        let notes = vec![
-            note("Nouveau", &[]),
-            note("Ancien", &[]),
-            note("Autre", &["ancien"]),
-        ];
+        let notes = vec![note("Nouveau", &[]), note("Ancien", &[]), note("Autre", &["ancien"])];
         assert!(relink_set(&notes, "Ancien", "Nouveau").is_none());
         assert!(relink_set(&notes, "Nouveau", "nouveau").is_none());
         let notes = vec![note("Nouveau", &[]), note("Autre", &["ancien"])];

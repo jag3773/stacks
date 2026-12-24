@@ -162,9 +162,7 @@ pub fn renumber(text: &str, cursor: usize) -> Option<(String, usize)> {
     let cur = starts.partition_point(|&s| s <= cursor).saturating_sub(1);
     let ordered = |i: usize| classify(lines[i], false).0 == Kind::Ordered;
     // After an item is deleted, the list to fix starts below the cursor.
-    let anchor = [cur, cur + 1]
-        .into_iter()
-        .find(|&i| i < lines.len() && ordered(i))?;
+    let anchor = [cur, cur + 1].into_iter().find(|&i| i < lines.len() && ordered(i))?;
     let level = indent_len(lines[anchor]);
     let member = |i: usize| {
         let l = lines[i];

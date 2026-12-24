@@ -45,7 +45,11 @@ impl Editor {
                 match vault::save_image(dir, extension, &image.bytes) {
                     Ok(name) => format!("![]({name})"),
                     Err(e) => {
-                        cx.emit(EditorEvent::Failed(format!("{} : {}", tr("Picture not pasted", "Image non collée"), logic::lang::io_reason(&e))));
+                        cx.emit(EditorEvent::Failed(format!(
+                            "{} : {}",
+                            tr("Picture not pasted", "Image non collée"),
+                            logic::lang::io_reason(&e)
+                        )));
                         return;
                     }
                 }

@@ -1,7 +1,7 @@
 //! Quick copy, the help panel, editable shortcuts, themes, fonts and text size.
 
-use platform::config;
 use super::*;
+use platform::config;
 
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let shell = &j.shell;
@@ -10,7 +10,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("secondary-shift-c");
     let clipboard = cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(clipboard.as_deref(), Some("# Idées\n\n"));
-
 
     // Help panel: F1 opens it, Escape closes it and gives control back to the editor.
     cx.simulate_keystrokes("f1");
@@ -48,7 +47,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let row = rows(cx).into_iter().find(|row| row.action == Some(action)).unwrap();
         (row.keys, row.changed)
     };
-    let editing = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.help.edit.as_ref().map(|edit| (edit.action, edit.issue.clone())));
+    let editing = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, _| s.help.edit.as_ref().map(|edit| (edit.action, edit.issue.clone())))
+    };
     let graph = format!("{MOD}+G");
     cx.simulate_keystrokes("f1");
     cx.simulate_input("graphe des notes");
@@ -58,7 +59,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // Refused, with the reason: a single key that types, a key reserved for text.
     cx.simulate_keystrokes("a");
     assert!(matches!(editing(cx), Some((_, Some(KeyIssue::Refused(_))))));
-    assert_eq!(shell.read_with(cx, |s, cx| s.help.find.as_ref().unwrap().read(cx).text().to_string()), "graphe des notes", "the key is not typed");
+    assert_eq!(
+        shell.read_with(cx, |s, cx| s.help.find.as_ref().unwrap().read(cx).text().to_string()),
+        "graphe des notes",
+        "the key is not typed"
+    );
     cx.simulate_keystrokes("enter");
     assert!(matches!(editing(cx), Some((_, Some(KeyIssue::Refused(_))))));
     cx.simulate_keystrokes("secondary-shift-y");
@@ -124,9 +129,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
 
     // Theme: the theme list (rail icon, palette), the one being browsed applies as a
     // preview; Escape goes back to the previous one, Enter keeps the choice and remembers it.
-    let look = |cx: &mut gpui::VisualTestContext| {
-        shell.read_with(cx, |s, _| (s.prefs.theme.clone(), s.theme.bg))
-    };
+    let look = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| (s.prefs.theme.clone(), s.theme.bg));
     let system = look(cx);
     cx.dispatch_action(ChooseTheme);
     cx.simulate_input("drac");

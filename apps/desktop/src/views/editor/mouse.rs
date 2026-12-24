@@ -45,14 +45,23 @@ impl Editor {
         let none = gpui::Modifiers::none();
         // A stripe of points inside the editor, from top to bottom, and one outside.
         let view = self.viewport;
-        let stripe = (0..8).map(|k| point(view.left() + px(40.), view.top() + view.size.height * (k as f32 / 8.) + px(3.)));
+        let stripe =
+            (0..8).map(|k| point(view.left() + px(40.), view.top() + view.size.height * (k as f32 / 8.) + px(3.)));
         for at in stripe.chain([point(px(-5.), px(-5.))]) {
             self.mouse_move(&MouseMoveEvent { position: at, pressed_button: None, modifiers: none }, window, cx);
             for button in [MouseButton::Left, MouseButton::Right] {
                 let down = MouseDownEvent { button, position: at, modifiers: none, click_count: 1, first_mouse: false };
-                if button == MouseButton::Left { self.mouse_down(&down, window, cx) } else { self.menu_down(&down, window, cx) }
+                if button == MouseButton::Left {
+                    self.mouse_down(&down, window, cx)
+                } else {
+                    self.menu_down(&down, window, cx)
+                }
             }
-            self.mouse_up(&MouseUpEvent { button: MouseButton::Left, position: at, modifiers: none, click_count: 1 }, window, cx);
+            self.mouse_up(
+                &MouseUpEvent { button: MouseButton::Left, position: at, modifiers: none, click_count: 1 },
+                window,
+                cx,
+            );
             for modifiers in [none, gpui::Modifiers::secondary_key(), gpui::Modifiers::shift()] {
                 self.aim_hand(at, modifiers, cx);
             }
@@ -110,7 +119,10 @@ impl Editor {
     pub(super) fn part_at(&self, at: Point<Pixels>) -> Option<(usize, Part)> {
         self.geos.iter().find_map(|geo| {
             let (near, pick) = (geo.near(at), self.live_pick(geo.start));
-            let hit = geo.parts().into_iter().find(|(part, zone)| zone.dilate(px(2.)).contains(&at) && geo.visible(*part, near, pick))?;
+            let hit = geo
+                .parts()
+                .into_iter()
+                .find(|(part, zone)| zone.dilate(px(2.)).contains(&at) && geo.visible(*part, near, pick))?;
             Some((geo.start, hit.0))
         })
     }
@@ -155,8 +167,11 @@ impl Editor {
         let (range, rows, _) = self.table_at(self.sel.start)?;
         let pick = self.live_pick(range.start)?;
         let line = |v: usize| if v == 0 { 0 } else { v + 1 };
-        let cells: Vec<Vec<String>> =
-            pick.rows.clone().map(|v| rows[line(v)][pick.cols.clone()].iter().map(|c| c.replace("\\|", "|")).collect()).collect();
+        let cells: Vec<Vec<String>> = pick
+            .rows
+            .clone()
+            .map(|v| rows[line(v)][pick.cols.clone()].iter().map(|c| c.replace("\\|", "|")).collect())
+            .collect();
         match cells.as_slice() {
             [one] if one.len() == 1 => Some(one[0].clone()),
             _ => Some(md::grid_markdown(&cells)),
@@ -198,7 +213,12 @@ impl Editor {
                 rows[if v == 0 { 0 } else { v + 1 }][c].clear();
             }
         }
-        self.set_table(range.clone(), &rows, (if pick.rows.start == 0 { 0 } else { pick.rows.start + 1 }, pick.cols.start), cx);
+        self.set_table(
+            range.clone(),
+            &rows,
+            (if pick.rows.start == 0 { 0 } else { pick.rows.start + 1 }, pick.cols.start),
+            cx,
+        );
         self.pick(range.start, pick.rows, pick.cols, cx);
         // A header or a first cell emptied: its comments take the new name.
         if let Some((table, old)) = guard {
@@ -242,7 +262,11 @@ impl Editor {
             return;
         }
         let (cols, tall) = (rows[0].len(), md::visible_rows(&rows));
-        let moved = if matches!(moving.part, Part::Col(_)) { md::move_col(&rows, from, grid) } else { md::move_row(&rows, from, grid) };
+        let moved = if matches!(moving.part, Part::Col(_)) {
+            md::move_col(&rows, from, grid)
+        } else {
+            md::move_row(&rows, from, grid)
+        };
         self.set_table(range.clone(), &moved, (0, 0), cx);
         if matches!(moving.part, Part::Col(_)) {
             self.pick(range.start, 0..tall, grid..grid + 1, cx);
@@ -299,7 +323,9 @@ impl Editor {
         row.enlarge.as_ref()?;
         let image = self.image_bounds(row)?;
         let (inset, s) = (px(6.), image.size);
-        let roomy = s.width >= COPY_SIZE * 2. && s.height >= COPY_SIZE * 2. && !matches!(row.enlarge, Some(Source::Formula(..)));
+        let roomy = s.width >= COPY_SIZE * 2.
+            && s.height >= COPY_SIZE * 2.
+            && !matches!(row.enlarge, Some(Source::Formula(..)));
         let at = if roomy {
             point(s.width - COPY_SIZE - inset, inset)
         } else {
@@ -432,7 +458,11 @@ impl Editor {
             && let Some((range, link)) = md::links(line).into_iter().find(|(r, _)| r.contains(&col))
         {
             // A link to a heading or a block of a note opens the note there.
-            if let Some(target) = Some(&link).filter(|l| matches!(l, Link::Wiki(_))).and_then(|_| logic::embed::link_target(&line[range.start + 2..range.end - 2])).filter(|t| t.anchor != logic::embed::Anchor::Whole) {
+            if let Some(target) = Some(&link)
+                .filter(|l| matches!(l, Link::Wiki(_)))
+                .and_then(|_| logic::embed::link_target(&line[range.start + 2..range.end - 2]))
+                .filter(|t| t.anchor != logic::embed::Anchor::Whole)
+            {
                 return cx.emit(EditorEvent::OpenAt(target, e.modifiers.shift));
             }
             return cx.emit(if e.modifiers.shift { EditorEvent::OpenAside(link) } else { EditorEvent::Open(link) });
@@ -458,11 +488,7 @@ impl Editor {
             _ => {
                 self.selecting = true;
                 self.anchor = None;
-                if e.modifiers.shift {
-                    self.select_to(i, cx)
-                } else {
-                    self.move_to(i, cx)
-                }
+                if e.modifiers.shift { self.select_to(i, cx) } else { self.move_to(i, cx) }
             }
         }
     }
@@ -490,16 +516,21 @@ impl Editor {
     /// Shift+F10 or the Menu key: the note's menu, under the cursor.
     pub fn menu_at_cursor(&mut self, cx: &mut Context<Self>) {
         let i = self.sel.end;
-        let at = self.row_at(i).map(|r| &self.rows[r]).map_or(self.origin, |row| self.origin + point(px(0.), row.y + row.pad + row.lh) + row.pos(i - row.start));
+        let at = self
+            .row_at(i)
+            .map(|r| &self.rows[r])
+            .map_or(self.origin, |row| self.origin + point(px(0.), row.y + row.pad + row.lh) + row.pos(i - row.start));
         self.menu_at(i, at, true, cx);
     }
 
     /// The note's menu at `at`, for what is around byte `i`: a link, a comment; `keys`: opened from the keys.
     fn menu_at(&mut self, i: usize, at: Point<Pixels>, keys: bool, cx: &mut Context<Self>) {
         let lr = self.line_range(i);
-        let link = md::links(&self.content[lr.clone()]).into_iter().find(|(r, _)| (r.start..=r.end).contains(&(i - lr.start)));
+        let link =
+            md::links(&self.content[lr.clone()]).into_iter().find(|(r, _)| (r.start..=r.end).contains(&(i - lr.start)));
         let col = i - lr.start;
-        let commented = md::comments(&self.content[lr]).iter().any(|(whole, ..)| (whole.start..=whole.end).contains(&col));
+        let commented =
+            md::comments(&self.content[lr]).iter().any(|(whole, ..)| (whole.start..=whole.end).contains(&col));
         cx.emit(EditorEvent::Menu(at, link.map(|(_, link)| link), commented, keys));
     }
 
@@ -560,7 +591,8 @@ impl Editor {
             if e.pressed_button != Some(MouseButton::Left) {
                 self.moving = None;
             } else if (e.position - moving.from).magnitude() > 4. {
-                let at = self.geos.iter().find(|g| g.start == moving.table).map(|geo| geo.boundary(moving.part, e.position));
+                let at =
+                    self.geos.iter().find(|g| g.start == moving.table).map(|geo| geo.boundary(moving.part, e.position));
                 moving.to = at;
             }
             return cx.notify();

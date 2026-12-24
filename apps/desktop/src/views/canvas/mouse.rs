@@ -37,7 +37,9 @@ impl Canvas {
     pub(super) fn handle_at(&self, p: (f32, f32)) -> Option<(u32, (f32, f32))> {
         let shape = self.hover.and_then(|id| self.diagram.shape(id)).filter(|s| Self::drawable_from(s))?;
         let reach = HANDLE_REACH / self.zoom;
-        if let Some((_, at)) = Self::handles(shape, self.zoom).into_iter().find(|(h, _)| (h.0 - p.0).hypot(h.1 - p.1) <= reach) {
+        if let Some((_, at)) =
+            Self::handles(shape, self.zoom).into_iter().find(|(h, _)| (h.0 - p.0).hypot(h.1 - p.1) <= reach)
+        {
             return Some((shape.id, at));
         }
         let inside = p.0 >= shape.x && p.0 <= shape.x + shape.w && p.1 >= shape.y && p.1 <= shape.y + shape.h;
@@ -54,12 +56,16 @@ impl Canvas {
     /// Whether this point is around the shape, as far out as its handles reach.
     fn in_halo(&self, shape: &diagram::Shape, p: (f32, f32)) -> bool {
         let halo = (HANDLE_OUT + HANDLE_REACH) / self.zoom;
-        p.0 >= shape.x - halo && p.0 <= shape.x + shape.w + halo && p.1 >= shape.y - halo && p.1 <= shape.y + shape.h + halo
+        p.0 >= shape.x - halo
+            && p.0 <= shape.x + shape.w + halo
+            && p.1 >= shape.y - halo
+            && p.1 <= shape.y + shape.h + halo
     }
 
     /// What is under the pointer, when nothing is being dragged: it is lit, and a shape shows its handles.
     pub(super) fn aim_hover(&mut self, p: (f32, f32), cx: &mut Context<Self>) {
-        let idle = self.tool == Tool::Select && self.drag == Drag::None && self.editing.is_none() && self.context.is_none();
+        let idle =
+            self.tool == Tool::Select && self.drag == Drag::None && self.editing.is_none() && self.context.is_none();
         // Leaving a shape toward its handles keeps it pointed at: between the border and a handle there used to be
         // a gap where it was not, the handles went, and an arrow could only be drawn by jumping over it.
         let next = if !idle {
@@ -83,7 +89,12 @@ impl Canvas {
     /// the middle of another arrow than `except`, it holds on to that.
     pub(super) fn end_at(&self, p: (f32, f32), not: Option<u32>, mid: bool, except: Option<u32>) -> End {
         // A lifeline is joined whole, even by the arrow that began on it: a message to itself.
-        let shape = self.diagram.shapes_under(p.0, p.1, 7. / self.zoom).first().and_then(|id| self.diagram.shape(*id)).filter(|s| Some(s.id) != not || s.form == Form::Lifeline);
+        let shape = self
+            .diagram
+            .shapes_under(p.0, p.1, 7. / self.zoom)
+            .first()
+            .and_then(|id| self.diagram.shape(*id))
+            .filter(|s| Some(s.id) != not || s.form == Form::Lifeline);
         match shape {
             Some(shape) if shape.form == Form::Lifeline => End::Life(shape.id),
             Some(shape) => shape.hook(p.0, p.1),
@@ -168,7 +179,8 @@ impl Canvas {
         if at.y > last.origin.y + tall {
             return Some(last.end());
         }
-        let away = |r: &&Row| if at.y < r.origin.y { r.origin.y - at.y } else { (at.y - r.origin.y - tall).max(px(0.)) };
+        let away =
+            |r: &&Row| if at.y < r.origin.y { r.origin.y - at.y } else { (at.y - r.origin.y - tall).max(px(0.)) };
         let row = self.rows.iter().min_by(|a, b| f32::from(away(a)).total_cmp(&f32::from(away(b))))?;
         Some(row.start + row.shaped.closest_index_for_x(at.x - row.origin.x))
     }
@@ -210,10 +222,20 @@ impl Canvas {
                 self.remember();
                 // A message needs lifelines, an association class a middle: those are not drawn from a handle.
                 let relation = match self.link_pick {
-                    Relation::AssociationClass | Relation::Sync | Relation::Create | Relation::Destroy | Relation::Found | Relation::Lost => Relation::Navigable,
+                    Relation::AssociationClass
+                    | Relation::Sync
+                    | Relation::Create
+                    | Relation::Destroy
+                    | Relation::Found
+                    | Relation::Lost => Relation::Navigable,
                     other => other,
                 };
-                let id = self.diagram.add_link(End::Pin(from, fx, fy), End::Point(p.0, p.1), diagram::Head::None, self.route);
+                let id = self.diagram.add_link(
+                    End::Pin(from, fx, fy),
+                    End::Point(p.0, p.1),
+                    diagram::Head::None,
+                    self.route,
+                );
                 if let Some(link) = self.diagram.link_mut(id) {
                     relation.apply(link);
                 }
@@ -249,14 +271,23 @@ impl Canvas {
                 });
                 let tip = only.and_then(|id| self.diagram.link(id)).and_then(|link| {
                     let (a, b) = self.diagram.ends(link)?;
-                    let to = if close(b) { true } else if close(a) { false } else { return None };
+                    let to = if close(b) {
+                        true
+                    } else if close(a) {
+                        false
+                    } else {
+                        return None;
+                    };
                     Some(Drag::Tip { id: link.id, to })
                 });
                 // Alt+click: what lies under the selection there, in the order clicks go through it, then round to the top.
                 let under = self.diagram.under(p.0, p.1, near);
                 let below = under.iter().position(|id| self.selected.contains(id)).filter(|_| e.modifiers.alt);
                 let hit = below.map_or(under.first(), |i| under.get((i + 1) % under.len())).copied();
-                let label = self.diagram.tip_label_hit(p.0, p.1).filter(|_| hit.is_none_or(|id| self.diagram.link(id).is_some()));
+                let label = self
+                    .diagram
+                    .tip_label_hit(p.0, p.1)
+                    .filter(|_| hit.is_none_or(|id| self.diagram.link(id).is_some()));
                 match (corner.or(tip), label, hit) {
                     (Some(drag), ..) => {
                         self.remember();
@@ -300,7 +331,13 @@ impl Canvas {
                     // Double-click on empty space: a text, at that spot.
                     (None, None, None) if e.click_count >= 2 => {
                         self.remember();
-                        let id = self.diagram.add_shape(Form::Text, diagram::snap(p.0), diagram::snap(p.1), 80., diagram::LINE);
+                        let id = self.diagram.add_shape(
+                            Form::Text,
+                            diagram::snap(p.0),
+                            diagram::snap(p.1),
+                            80.,
+                            diagram::LINE,
+                        );
                         self.begin(id);
                         self.selected = vec![id];
                         Drag::None
@@ -333,8 +370,16 @@ impl Canvas {
     pub(super) fn hand_at(&self, at: Point<Pixels>) -> CursorStyle {
         match self.drag {
             Drag::Text => return CursorStyle::IBeam,
-            Drag::Pan { .. } | Drag::Move { begun: true, .. } | Drag::Along { begun: true, .. } | Drag::Reorder { begun: true, .. } => return CursorStyle::ClosedHand,
-            Drag::Resize { .. } | Drag::Tip { .. } | Drag::Create { .. } | Drag::Marquee { .. } | Drag::Along { .. } | Drag::Reorder { .. } => return self.hand,
+            Drag::Pan { .. }
+            | Drag::Move { begun: true, .. }
+            | Drag::Along { begun: true, .. }
+            | Drag::Reorder { begun: true, .. } => return CursorStyle::ClosedHand,
+            Drag::Resize { .. }
+            | Drag::Tip { .. }
+            | Drag::Create { .. }
+            | Drag::Marquee { .. }
+            | Drag::Along { .. }
+            | Drag::Reorder { .. } => return self.hand,
             _ => {}
         }
         if self.tool != Tool::Select {
@@ -423,7 +468,8 @@ impl Canvas {
             }
             Drag::Along { id, slot, begun } => {
                 let along = self.diagram.link(id).map_or(0., |l| self.diagram.along_to(l, slot, p.0, p.1).round());
-                let held = self.diagram.link(id).map_or(0., |l| if slot == Slot::Start { l.start_along } else { l.end_along });
+                let held =
+                    self.diagram.link(id).map_or(0., |l| if slot == Slot::Start { l.start_along } else { l.end_along });
                 if along == held {
                     return;
                 }
@@ -450,7 +496,8 @@ impl Canvas {
                 let to = (diagram::snap(p.0), diagram::snap(p.1));
                 if let Some(shape) = self.diagram.shape_mut(id) {
                     (shape.x, shape.y) = (fixed.0.min(to.0), fixed.1.min(to.1));
-                    (shape.w, shape.h) = ((to.0 - fixed.0).abs().max(diagram::GRID), (to.1 - fixed.1).abs().max(diagram::GRID));
+                    (shape.w, shape.h) =
+                        ((to.0 - fixed.0).abs().max(diagram::GRID), (to.1 - fixed.1).abs().max(diagram::GRID));
                 }
             }
             Drag::Marquee { from, .. } => self.drag = Drag::Marquee { from, to: p },
@@ -483,12 +530,17 @@ impl Canvas {
                 // A line with no length has no reason to exist.
                 let flat = self.diagram.link(id).and_then(|l| self.diagram.ends(l));
                 // One begun at a handle that is let go next to it is a click, not an arrow.
-                let least = if self.from_handle.take() == Some(id) { (HANDLE_OUT + 12.) / self.zoom } else { diagram::GRID };
+                let least =
+                    if self.from_handle.take() == Some(id) { (HANDLE_OUT + 12.) / self.zoom } else { diagram::GRID };
                 if flat.is_none_or(|(a, b)| (a.0 - b.0).hypot(a.1 - b.1) < least) {
                     self.diagram.remove(&[id]);
                     self.selected.clear();
                     // A click on a handle changed nothing: it is no step of undo either.
-                    if self.history.last().is_some_and(|d| d.shapes == self.diagram.shapes && d.links == self.diagram.links) {
+                    if self
+                        .history
+                        .last()
+                        .is_some_and(|d| d.shapes == self.diagram.shapes && d.links == self.diagram.links)
+                    {
                         self.history.cancel();
                     }
                 } else {
@@ -512,8 +564,13 @@ impl Canvas {
             Drag::Marquee { from, to } => {
                 let (x0, y0, x1, y1) = (from.0.min(to.0), from.1.min(to.1), from.0.max(to.0), from.1.max(to.1));
                 let inside = |p: (f32, f32)| (x0..=x1).contains(&p.0) && (y0..=y1).contains(&p.1);
-                let shapes = self.diagram.shapes.iter().filter(|s| inside((s.x, s.y)) && inside((s.x + s.w, s.y + s.h)));
-                let links = self.diagram.links.iter().filter(|l| self.diagram.ends(l).is_some_and(|(a, b)| inside(a) && inside(b)));
+                let shapes =
+                    self.diagram.shapes.iter().filter(|s| inside((s.x, s.y)) && inside((s.x + s.w, s.y + s.h)));
+                let links = self
+                    .diagram
+                    .links
+                    .iter()
+                    .filter(|l| self.diagram.ends(l).is_some_and(|(a, b)| inside(a) && inside(b)));
                 let caught: Vec<u32> = shapes.map(|s| s.id).chain(links.map(|l| l.id)).collect();
                 for id in caught {
                     if !self.selected.contains(&id) {
@@ -532,7 +589,8 @@ impl Canvas {
         if e.modifiers.secondary() {
             let o = self.bounds.origin;
             let at = (f32::from(e.position.x - o.x), f32::from(e.position.y - o.y));
-            (self.zoom, self.pan) = zoom::zoom_at(self.zoom, self.pan, zoom::wheel(self.zoom, f32::from(delta.y)), ZOOM, at);
+            (self.zoom, self.pan) =
+                zoom::zoom_at(self.zoom, self.pan, zoom::wheel(self.zoom, f32::from(delta.y)), ZOOM, at);
         } else {
             self.pan.0 += f32::from(delta.x);
             self.pan.1 += f32::from(delta.y);

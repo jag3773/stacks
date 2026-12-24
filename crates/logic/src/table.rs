@@ -90,9 +90,9 @@ impl Encoding {
 /// Windows-1252, bytes 0x80..=0x9F. The five undefined bytes give the identical
 /// code point (U+0081…), which keeps the round trip lossless.
 const CP1252: [u16; 32] = [
-    0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039,
-    0x0152, 0x008D, 0x017D, 0x008F, 0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-    0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
+    0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D,
+    0x017D, 0x008F, 0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A,
+    0x0153, 0x009D, 0x017E, 0x0178,
 ];
 
 fn cp1252_char(b: u8) -> char {
@@ -138,24 +138,19 @@ pub fn decode(mut bytes: Vec<u8>, enc: Encoding) -> String {
             if enc == Encoding::Utf8Bom && bytes.starts_with(enc.bom()) {
                 bytes.drain(..3);
             }
-            String::from_utf8(bytes)
-                .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
+            String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
         }
         Encoding::Latin1 => bytes.iter().map(|&b| char::from(b)).collect(),
         Encoding::Windows1252 => bytes.iter().map(|&b| cp1252_char(b)).collect(),
         Encoding::Utf16Le | Encoding::Utf16Be => {
             let body = bytes.strip_prefix(enc.bom()).unwrap_or(&bytes);
             let le = enc == Encoding::Utf16Le;
-            let units = body.as_chunks::<2>().0.iter().map(|p| {
-                if le {
-                    u16::from_le_bytes([p[0], p[1]])
-                } else {
-                    u16::from_be_bytes([p[0], p[1]])
-                }
-            });
-            let mut s: String = char::decode_utf16(units)
-                .map(|r| r.unwrap_or('\u{FFFD}'))
-                .collect();
+            let units = body
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|p| if le { u16::from_le_bytes([p[0], p[1]]) } else { u16::from_be_bytes([p[0], p[1]]) });
+            let mut s: String = char::decode_utf16(units).map(|r| r.unwrap_or('\u{FFFD}')).collect();
             if body.len() % 2 == 1 {
                 s.push('\u{FFFD}');
             }
@@ -247,8 +242,7 @@ fn detect_delimiter(text: &str) -> u8 {
 
 fn is_numeric(s: &str) -> bool {
     let s = s.trim();
-    matches!(s.as_bytes().first(), Some(b'0'..=b'9' | b'+' | b'-' | b'.'))
-        && s.replace(',', ".").parse::<f64>().is_ok()
+    matches!(s.as_bytes().first(), Some(b'0'..=b'9' | b'+' | b'-' | b'.')) && s.replace(',', ".").parse::<f64>().is_ok()
 }
 
 fn detect_header(table: &Table) -> bool {
@@ -496,9 +490,7 @@ impl Table {
     pub fn cell(&self, row: usize, col: usize) -> Cow<'_, str> {
         match self.recs.get(row) {
             Some(&Rec::Raw(s, e)) => nth_field(self.raw(s, e), self.delimiter, col),
-            Some(&Rec::Owned(k)) => {
-                Cow::Borrowed(self.owned[k as usize].get(col).map_or("", String::as_str))
-            }
+            Some(&Rec::Owned(k)) => Cow::Borrowed(self.owned[k as usize].get(col).map_or("", String::as_str)),
             None => Cow::Borrowed(""),
         }
     }
@@ -537,9 +529,7 @@ impl Table {
     pub fn row(&self, row: usize) -> Vec<Cow<'_, str>> {
         match self.recs.get(row) {
             Some(&Rec::Raw(s, e)) => split_fields(self.raw(s, e), self.delimiter),
-            Some(&Rec::Owned(k)) => {
-                self.owned[k as usize].iter().map(|f| Cow::Borrowed(f.as_str())).collect()
-            }
+            Some(&Rec::Owned(k)) => self.owned[k as usize].iter().map(|f| Cow::Borrowed(f.as_str())).collect(),
             None => Vec::new(),
         }
     }
@@ -551,10 +541,7 @@ impl Table {
             self.owned.push(Vec::new());
         }
         if let Rec::Raw(s, e) = self.recs[row] {
-            let fields = split_fields(self.raw(s, e), self.delimiter)
-                .into_iter()
-                .map(Cow::into_owned)
-                .collect();
+            let fields = split_fields(self.raw(s, e), self.delimiter).into_iter().map(Cow::into_owned).collect();
             self.recs[row] = Rec::Owned(index(self.owned.len()));
             self.owned.push(fields);
         }
@@ -721,9 +708,7 @@ impl Table {
         let grid: Vec<Vec<Cow<str>>> = rows
             .map(|r| {
                 let mut fields = self.row(r);
-                cols.clone()
-                    .map(|c| fields.get_mut(c).map(std::mem::take).unwrap_or_default())
-                    .collect()
+                cols.clone().map(|c| fields.get_mut(c).map(std::mem::take).unwrap_or_default()).collect()
             })
             .collect();
         render(&grid, style)
@@ -750,7 +735,10 @@ impl fmt::Display for WriteError {
             WriteError::Unrepresentable(c) => write!(
                 f,
                 "{} '{c}'",
-                tr("Character not representable in this encoding:", "Caractère impossible à représenter dans cet encodage :")
+                tr(
+                    "Character not representable in this encoding:",
+                    "Caractère impossible à représenter dans cet encodage :"
+                )
             ),
         }
     }
@@ -785,7 +773,6 @@ impl Style {
             Style::Json => "json",
         }
     }
-
 }
 
 fn render(grid: &[Vec<Cow<str>>], style: Style) -> String {
@@ -880,9 +867,7 @@ pub fn parse_grid(text: &str) -> Vec<Vec<String>> {
         best_delimiter(text, &DELIMITERS[..4], 2).unwrap_or(b'\t')
     };
     let table = Table::parse(text.to_string(), delimiter);
-    (0..table.rows())
-        .map(|r| table.row(r).into_iter().map(Cow::into_owned).collect())
-        .collect()
+    (0..table.rows()).map(|r| table.row(r).into_iter().map(Cow::into_owned).collect()).collect()
 }
 
 /// A value made to align: no space, only letters, digits and `- _ . , : / # + %`, and a digit
@@ -995,9 +980,14 @@ mod tests {
         assert_eq!(detect_delimiter("a b c\n1 2 3\n"), b' ');
         // The delimiter inside a quoted field does not count.
         assert_eq!(detect_delimiter("n;note\nx;\"a,b,c,d\"\ny;\"e,f\"\n"), b';');
-        assert_eq!(detect_delimiter("rien
+        assert_eq!(
+            detect_delimiter(
+                "rien
 special
-"), b',');
+"
+            ),
+            b','
+        );
         assert_eq!(detect_delimiter(""), b',');
     }
 
@@ -1013,10 +1003,7 @@ special
     #[test]
     fn detect_whole_format() {
         let bytes = "nom;ville\nzoé;Orléans\n".as_bytes();
-        assert_eq!(
-            detect(bytes),
-            Format { encoding: Encoding::Utf8, delimiter: b';', header: true }
-        );
+        assert_eq!(detect(bytes), Format { encoding: Encoding::Utf8, delimiter: b';', header: true });
         let latin = b"nom;ville\nzo\xE9;Orl\xE9ans\n";
         assert_eq!(detect(latin).encoding, Encoding::Windows1252);
         let utf16 = encode("a\tb\n1\t2\n", Encoding::Utf16Le).unwrap();
@@ -1073,10 +1060,7 @@ special
         let src = "a, \"q\" ,z\r\n  x ,\"1\"\"2\",\r\nlast,\"multi\nline\",3\r\n";
         let mut t = table(src, b',');
         t.set_cell(1, 2, "ok".into());
-        assert_eq!(
-            text_of(&t),
-            "a, \"q\" ,z\r\n  x ,\"1\"\"2\",ok\r\nlast,\"multi\nline\",3\r\n"
-        );
+        assert_eq!(text_of(&t), "a, \"q\" ,z\r\n  x ,\"1\"\"2\",ok\r\nlast,\"multi\nline\",3\r\n");
     }
 
     #[test]
@@ -1154,7 +1138,14 @@ special
     fn big_table_columns() {
         let rows = 300_000;
         let text: String = std::iter::once("id,name,score\n".to_string())
-            .chain((0..rows).map(|i| format!("{},nom{},{}\n", (i * 7919) % rows, i, if i % 50 == 0 { String::new() } else { (i % 97).to_string() })))
+            .chain((0..rows).map(|i| {
+                format!(
+                    "{},nom{},{}\n",
+                    (i * 7919) % rows,
+                    i,
+                    if i % 50 == 0 { String::new() } else { (i % 97).to_string() }
+                )
+            }))
             .collect();
         let mut t = table(&text, b',');
         let timed = |what: &str, start: Instant| within(what, start.elapsed());
@@ -1200,10 +1191,7 @@ special
         let t = table("é;1\n", b';');
         assert_eq!(written(&t, Encoding::Latin1), b"\xE9;1\n");
         assert_eq!(written(&t, Encoding::Utf8Bom), b"\xEF\xBB\xBF\xC3\xA9;1\n");
-        assert_eq!(
-            written(&t, Encoding::Utf16Be),
-            [0xFE, 0xFF, 0, 0xE9, 0, b';', 0, b'1', 0, b'\n']
-        );
+        assert_eq!(written(&t, Encoding::Utf16Be), [0xFE, 0xFF, 0, 0xE9, 0, b';', 0, b'1', 0, b'\n']);
         assert_eq!(decode(written(&t, Encoding::Utf16Le), Encoding::Utf16Le), "é;1\n");
     }
 
@@ -1292,8 +1280,7 @@ special
         let t0 = Instant::now();
         let mut s = String::with_capacity(48_000_000);
         for i in 0..1_000_000u32 {
-            writeln!(s, "{i},nom{},{}.5,\"a, b\",x{},ligne {},{},fin", i % 977, i % 31, i % 13, i % 7, i * 3)
-                .unwrap();
+            writeln!(s, "{i},nom{},{}.5,\"a, b\",x{},ligne {},{},fin", i % 977, i % 31, i % 13, i % 7, i * 3).unwrap();
         }
         let mb = s.len() as f64 / 1_048_576.0;
         println!("generation: {:?}, text {mb:.1} MB, RSS {:.0} MB", t0.elapsed(), rss_mb());
@@ -1366,7 +1353,24 @@ special
         assert_eq!(table(" 7 \n\n", b',').code_columns(0, 200), [true]);
         assert_eq!(table("1 000\n", b',').code_columns(0, 200), [false]);
         // Accents, fullwidth digits, emoji, `|`, `\`, a line break, words, a dash alone, nothing.
-        for (value, code) in [("-12", true), ("+3", true), ("12%", true), ("v1.2.3", true), ("a/b/1", true), ("#42", true), ("0", true), ("é1", false), ("１２", false), ("🎉1", false), ("a|1", false), ("\\1", false), ("1\n2", false), ("abc", false), ("-", false), ("", false)] {
+        for (value, code) in [
+            ("-12", true),
+            ("+3", true),
+            ("12%", true),
+            ("v1.2.3", true),
+            ("a/b/1", true),
+            ("#42", true),
+            ("0", true),
+            ("é1", false),
+            ("１２", false),
+            ("🎉1", false),
+            ("a|1", false),
+            ("\\1", false),
+            ("1\n2", false),
+            ("abc", false),
+            ("-", false),
+            ("", false),
+        ] {
             assert_eq!(is_code(value), code, "{value:?}");
         }
     }
