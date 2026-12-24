@@ -1,0 +1,28 @@
+[graph]
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "aarch64-apple-darwin", "x86_64-apple-darwin"]
+all-features = false
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "MPL-2.0"]
+confidence-threshold = 0.9
+# Public domain, on three crates and no more (docs/exceptions.md).
+exceptions = [
+    { allow = ["CC0-1.0"], crate = "notify" },
+    { allow = ["CC0-1.0"], crate = "tiny-keccak" },
+    { allow = ["CC0-1.0"], crate = "hexf-parse" },
+]
+
+[advisories]
+# A vulnerability fails the build wherever it is. "No longer maintained" fails it only for a crate we
+# chose ourselves: GPUI brings several, and only GPUI can replace them.
+unmaintained = "workspace"
+yanked = "warn"
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
