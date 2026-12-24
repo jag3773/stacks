@@ -4,9 +4,9 @@ Your sources. Your ideas. One home.
 
 Stacks is a fast desktop app for a vault of Markdown notes and a research library, in plain files you own. It is written in Rust on [GPUI](https://www.gpui.rs/) and opens an existing Obsidian vault without conversion.
 
-> **Status: design stage.** No code has landed yet. This repository holds the design, the rules for contributors and agents, and the plan for the first build.
+> **Status: first build under way.** The app runs from source and edits a vault. The research library is being ported and has no screens yet. There is no release to download.
 
-## What it will be
+## What the first build covers
 
 - **A note app** forked from [Bref](https://github.com/alarboulletmarin/bref): Markdown styled as you type, wikilinks, backlinks, tags, a graph, tabs and panes, a command palette.
 - **A research library** ported from the [Stacks plugin for Obsidian](https://github.com/jag3773/obsidian-stacks): add a source by ISBN, DOI or URL, file PDFs and ebooks, turn highlights into notes, cite as you write.
@@ -15,6 +15,16 @@ Stacks is a fast desktop app for a vault of Markdown notes and a research librar
 
 Later phases add a PDF viewer, search inside documents, sync, and a light phone app.
 
+## Build it
+
+You need [rustup](https://rustup.rs/), which installs the right Rust by itself, and on Debian or Ubuntu `clang libfontconfig-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev`.
+
+| Command | Does |
+|---|---|
+| `make run` | builds and opens the app |
+| `make check` | format, lints, licences, the web build of the pure crates (needs `cargo-deny`) |
+| `make test` | the tests (needs `cargo-nextest`) |
+
 ## Read next
 
 | Document | For |
@@ -22,9 +32,11 @@ Later phases add a PDF viewer, search inside documents, sync, and a light phone 
 | [docs/design.md](docs/design.md) | What Stacks is, what the first build covers, and why |
 | [AGENTS.md](AGENTS.md) | The rules for working in this repository |
 | [docs/plans/2026-12-24-first-build.md](docs/plans/2026-12-24-first-build.md) | The first build, task by task |
+| [docs/spike-report.md](docs/spike-report.md) | What was tried before building, and what was decided |
+| [docs/parity.md](docs/parity.md) | What the forked app lacks beside Obsidian, and the ways it could lose a note |
 | [docs/exceptions.md](docs/exceptions.md) | Recorded exceptions to the rules |
 | [docs/proposals/](docs/proposals/) | Proposed changes to shared parts of the code |
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). Stacks builds on Bref, which is also MIT; see [NOTICE.md](NOTICE.md).
+Our code is MIT. See [LICENSE](LICENSE). Stacks builds on Bref, which is also MIT, and uses other open-source work under licences compatible with MIT; see [NOTICE.md](NOTICE.md).
