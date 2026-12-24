@@ -31,7 +31,10 @@ const PAGES: &[(&str, &str)] = &[
     ("agents", include_str!("../../../book/src/agents.md")),
 ];
 
-const PROMPTS: &[(&str, &str, &str, &[(&str, &str, bool)])] = &[
+/// Name, title, text, and arguments: name, what it is, required.
+type Prompt = (&'static str, &'static str, &'static str, &'static [(&'static str, &'static str, bool)]);
+
+const PROMPTS: &[Prompt] = &[
     (
         "document_feature",
         "Document a feature",

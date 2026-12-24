@@ -428,7 +428,7 @@ impl Sheet {
             + 16. * 4.
             + 24.
             + if self.client { WINDOW_BUTTONS } else { 24. };
-        let serif = gpui::Font { weight: FontWeight::SEMIBOLD, ..gpui::font(crate::ui::assets::SERIF) };
+        let serif = gpui::Font { weight: FontWeight::BOLD, ..gpui::font(crate::ui::assets::TITLE) };
         let room = (f32::from(self.body.size.width) + 48. - f32::from(t.px(fixed))).max(80.);
         let title = crate::views::nav::ellipsize(&title, room, |s| self.text_width(window, s, 22., serif.clone()));
         div()

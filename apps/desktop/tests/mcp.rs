@@ -1,5 +1,7 @@
 //! `stacks mcp` over real pipes: one session, the way a client drives the binary.
 
+#![allow(clippy::disallowed_methods)] // tests build their own folders
+
 use std::{
     fs,
     io::{BufRead, BufReader, Write},

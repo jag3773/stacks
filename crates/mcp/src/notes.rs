@@ -121,7 +121,7 @@ pub fn list_notes(vault: &Vault, args: &Value) -> Outcome {
     if sort == "recent" {
         rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| files::natural(&a.0).cmp(&files::natural(&b.0))));
     } else {
-        rows.sort_by(|a, b| files::natural(&a.0).cmp(&files::natural(&b.0)));
+        rows.sort_by_key(|row| files::natural(&row.0));
     }
     let next = (cursor + limit < rows.len()).then(|| (cursor + limit).to_string());
     let notes: Vec<Value> = rows.into_iter().skip(cursor).take(limit).map(|(_, _, row)| row).collect();

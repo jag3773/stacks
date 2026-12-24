@@ -42,7 +42,7 @@ When Stacks is open, show opens a note or a diagram in its window, so the user s
 ";
 
 /// The app icon, `io.github.jag3773.Stacks.svg`, so a client can show the server.
-const ICON: &str = "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+CiAgPHJlY3Qgd2lkdGg9IjEyOCIgaGVpZ2h0PSIxMjgiIHJ4PSIyOCIgZmlsbD0iIzE4MjIxYSIvPgogIDxnIHRyYW5zZm9ybT0icm90YXRlKC03IDQwIDQ4KSI+CiAgICA8cmVjdCB4PSIxNSIgeT0iMTciIHdpZHRoPSI1MCIgaGVpZ2h0PSI2MiIgcng9IjExIiBmaWxsPSIjZWNlN2RjIi8+CiAgICA8cGF0aCBkPSJNMjcgMzNINDciIHN0cm9rZT0iIzE4MjIxYSIgc3Ryb2tlLXdpZHRoPSI3IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8L2c+CiAgPGcgdHJhbnNmb3JtPSJyb3RhdGUoNyA4OCA4MCkiPgogICAgPHJlY3QgeD0iNjYiIHk9IjUyIiB3aWR0aD0iNTAiIGhlaWdodD0iNjIiIHJ4PSIxMSIgZmlsbD0iIzBkMTQwZSIvPgogICAgPHJlY3QgeD0iNjMiIHk9IjQ5IiB3aWR0aD0iNTAiIGhlaWdodD0iNjIiIHJ4PSIxMSIgZmlsbD0iIzNhNGIzNiIvPgogICAgPHBhdGggZD0iTTc1IDk2SDk1IiBzdHJva2U9IiNlY2U3ZGMiIHN0cm9rZS13aWR0aD0iNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPC9nPgogIDxwYXRoIGQ9Ik00MCA1N0w4OCA3MiIgc3Ryb2tlPSIjZTg4NzNmIiBzdHJva2Utd2lkdGg9IjYuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPGNpcmNsZSBjeD0iNDAiIGN5PSI1NyIgcj0iOS41IiBmaWxsPSIjZTg4NzNmIi8+CiAgPGNpcmNsZSBjeD0iODgiIGN5PSI3MiIgcj0iOS41IiBmaWxsPSIjZTg4NzNmIi8+Cjwvc3ZnPgo=";
+const ICON: &str = "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTAyNCAxMDI0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlN0YWNrcyI+PHRpdGxlPlN0YWNrczwvdGl0bGU+PHJlY3Qgd2lkdGg9IjEwMjQiIGhlaWdodD0iMTAyNCIgcng9IjIyNS4yOCIgZmlsbD0iI0ZGRkZGRiIvPjxyZWN0IHg9IjE5NC41NiIgeT0iMjY3LjQyIiB3aWR0aD0iNTIwLjM5IiBoZWlnaHQ9IjEzNS4zMCIgcng9IjM2LjQzIiBmaWxsPSIjMEYxNDE5Ii8+PHJlY3QgeD0iMzA5LjA1IiB5PSI0NDQuMzUiIHdpZHRoPSI1MjAuMzkiIGhlaWdodD0iMTM1LjMwIiByeD0iMzYuNDMiIGZpbGw9IiNGRjVBMUYiLz48cmVjdCB4PSIyNDYuNjAiIHk9IjYyMS4yOCIgd2lkdGg9IjUyMC4zOSIgaGVpZ2h0PSIxMzUuMzAiIHJ4PSIzNi40MyIgZmlsbD0iIzVBNjQ3MiIvPjwvc3ZnPgo=";
 
 struct Server {
     vault: Option<vault::Vault>,
@@ -184,12 +184,8 @@ impl Server {
         if obj.get("jsonrpc").and_then(|v| v.as_str()) != Some("2.0") {
             return Some(failure(obj.get("id").cloned().unwrap_or(Value::Null), INVALID, "invalid request"));
         }
-        let Some(method) = obj.get("method").and_then(|v| v.as_str()).map(str::to_string) else {
-            return None;
-        };
-        let Some(id) = obj.get("id").cloned() else {
-            return None;
-        };
+        let method = obj.get("method").and_then(|v| v.as_str()).map(str::to_string)?;
+        let id = obj.get("id").cloned()?;
         if id.is_null() {
             return Some(failure(Value::Null, INVALID, "invalid request"));
         }

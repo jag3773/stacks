@@ -21,7 +21,7 @@ New here? [Install Stacks](install.md), then read [First steps](first-steps.md).
 | **CSV and TSV** | Edited in place, in a grid, up to a million rows. See [CSV and TSV files](csv.md). |
 | **Sync** | One key commits, merges and pushes a vault kept in git. See [Syncing a vault](sync.md). |
 | **Keyboard first** | One palette for notes and commands. Every shortcut is listed in the app and can be changed. See [Keyboard shortcuts](shortcuts.md). |
-| **Yours to dress** | A dozen themes, IBM Plex built in, any installed font, light and dark. See [Settings and appearance](settings.md). |
+| **Yours to dress** | A dozen themes, fonts built in, any installed font, light and dark. See [Settings and appearance](settings.md). |
 
 Stacks speaks English and French, following the language of your system.
 

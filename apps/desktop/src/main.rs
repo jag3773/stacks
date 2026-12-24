@@ -2,6 +2,7 @@
 
 // No console behind the window on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
+#![cfg_attr(test, allow(clippy::disallowed_methods))] // tests build their own folders
 
 mod actions;
 mod shell;

@@ -219,16 +219,13 @@ pub fn passage_tint(t: Theme, on: bool) -> gpui::Hsla {
 /// The share of the accent behind the commented passage under the caret.
 const PASSAGE_ON: f32 = 0.12;
 
-/// A title in the serif (Plex Serif SemiBold, the only weight bundled), in the text colour, `size` at scale 1:
+/// A title in the title font (Space Grotesk Bold, the only weight bundled), in the text colour, `size` at scale 1:
 /// the header of a panel or a tool, the title of a board or a table, the month of the calendar.
-pub fn serif_title<E: gpui::Styled>(e: E, t: Theme, size: f32) -> E {
-    e.font_family(crate::ui::assets::SERIF)
-        .font_weight(gpui::FontWeight::SEMIBOLD)
-        .text_size(t.px(size))
-        .text_color(t.text)
+pub fn title_text<E: gpui::Styled>(e: E, t: Theme, size: f32) -> E {
+    e.font_family(crate::ui::assets::TITLE).font_weight(gpui::FontWeight::BOLD).text_size(t.px(size)).text_color(t.text)
 }
 
-/// The head of a page: the title in the serif, then what it holds in `soft` ("6 open · 2 done", "6 rows · 5 columns").
+/// The head of a page: the title, then what it holds in `soft` ("6 open · 2 done", "6 rows · 5 columns").
 /// Debug selectors `{id}-header`, `{id}-title`, `{id}-summary`. The title shrinks (the caller ellipsizes it if it must read well).
 pub fn page_head(t: Theme, id: &'static str, size: f32, title: String, summary: String) -> Div {
     div()
@@ -237,7 +234,7 @@ pub fn page_head(t: Theme, id: &'static str, size: f32, title: String, summary: 
         .items_baseline()
         .gap_3()
         .child(
-            serif_title(div().debug_selector(move || format!("{id}-title")).min_w_0().truncate(), t, size).child(title),
+            title_text(div().debug_selector(move || format!("{id}-title")).min_w_0().truncate(), t, size).child(title),
         )
         .child(div().debug_selector(move || format!("{id}-summary")).flex_none().text_color(t.soft).child(summary))
 }

@@ -138,7 +138,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(look(cx), system);
     cx.dispatch_action(ChooseTheme);
     cx.simulate_keystrokes("down down enter");
-    assert_eq!(look(cx), ("Stacks Light".to_string(), Hsla::from(gpui::rgb(0xfbfaf8))));
+    assert_eq!(look(cx), ("Stacks Light".to_string(), Hsla::from(gpui::rgb(0xffffff))));
     // Code font, from the palette; text size from the keyboard.
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("police du");

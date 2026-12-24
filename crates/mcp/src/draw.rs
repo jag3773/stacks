@@ -160,7 +160,7 @@ pub fn edit_diagram(vault: &mut Vault, args: &Value) -> Outcome {
         }
     }
     draft.normalise();
-    if let Err(message) = files::write(&path, &draft.to_svg(diagram::COLORS[0])).map_err(disk) {
+    if let Err(message) = files::write(&path, draft.to_svg(diagram::COLORS[0])).map_err(disk) {
         return Outcome::err(message);
     }
     vault.rescan();
@@ -1035,7 +1035,7 @@ fn write_diagram(
         )));
     }
     let path = dir.join(format!("{clean}.svg"));
-    files::write(&path, &diagram.to_svg(diagram::COLORS[0])).map_err(disk).map_err(Outcome::err)?;
+    files::write(&path, diagram.to_svg(diagram::COLORS[0])).map_err(disk).map_err(Outcome::err)?;
     vault.rescan();
     let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     Ok(Outcome::ok(json!({

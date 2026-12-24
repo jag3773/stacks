@@ -163,7 +163,7 @@ impl Disk {
         let result = store::vault::write_with(path, |file| {
             let mut out = BufWriter::with_capacity(1 << 16, file);
             table.write_to(&mut out, encoding)?;
-            Ok(out.flush()?)
+            Ok(std::io::Write::flush(&mut out)?)
         });
         if result.is_ok() {
             *last = generation;

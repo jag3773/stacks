@@ -96,6 +96,9 @@ pub struct Theme {
     /// counters. `dim` stays for Markdown markers, which do not need to be read.
     pub soft: Hsla,
     pub accent: Hsla,
+    /// The one loud colour: the selected thing, the main action, a state. A shape, never text: Stacks's own
+    /// orange, or the accent of another theme.
+    pub signal: Hsla,
     pub selection: Hsla,
     pub code_bg: Hsla,
     pub panel: Hsla,
@@ -128,11 +131,14 @@ pub struct Theme {
     pub mono: &'static str,
 }
 
+/// The orange of the Stacks logo.
+const SIGNAL: u32 = 0xff5a1f;
+
 /// Offered themes: (name, [background, text, faint, accent, code background, panel, border]).
 /// The first two are Stacks's, dark and light, which follow the system.
 pub const THEMES: &[(&str, [u32; 7])] = &[
-    ("Stacks Dark", [0x1b1a19, 0xe4e0da, 0x77716a, 0xe0926b, 0x262423, 0x242221, 0x3a3735]),
-    ("Stacks Light", [0xfbfaf8, 0x26231f, 0xa8a29a, 0xb4532a, 0xf1eeea, 0xffffff, 0xe2ddd6]),
+    ("Stacks Dark", [0x12171d, 0xe3e8ee, 0x6b7685, 0xff8a5c, 0x1b2129, 0x171d24, 0x252d37]),
+    ("Stacks Light", [0xffffff, 0x0f1419, 0x9aa3af, 0xb93a0b, 0xeef1f4, 0xfafbfc, 0xdadfe6]),
     ("Dracula", [0x282a36, 0xf8f8f2, 0x6272a4, 0xbd93f9, 0x21222c, 0x343746, 0x44475a]),
     ("One Dark", [0x282c34, 0xabb2bf, 0x5c6370, 0x61afef, 0x21252b, 0x2c313a, 0x3e4451]),
     ("Gruvbox Dark", [0x282828, 0xebdbb2, 0x928374, 0xfabd2f, 0x32302f, 0x3c3836, 0x504945]),
@@ -151,9 +157,13 @@ impl Theme {
     pub fn of(prefs: &Prefs, appearance: WindowAppearance) -> Self {
         let dark = matches!(appearance, WindowAppearance::Dark | WindowAppearance::VibrantDark);
         let system = &THEMES[if dark { 0 } else { 1 }];
-        let (_, colors) = THEMES.iter().find(|t| t.0 == prefs.theme).unwrap_or(system);
+        let (name, colors) = THEMES.iter().find(|t| t.0 == prefs.theme).unwrap_or(system);
         let [bg, text, dim, accent, code_bg, panel, border] = colors.map(|c| Hsla::from(rgb(c)));
-        let ground = ground_of(bg);
+        let ground = match *name {
+            "Stacks Light" => rgb(0xf4f5f7).into(),
+            "Stacks Dark" => rgb(0x0a0d11).into(),
+            _ => ground_of(bg),
+        };
         let (sans, mono) = crate::ui::assets::chosen_fonts(prefs);
         // The selection, as strong as the text over it allows.
         let share = (0..=15)
@@ -185,6 +195,7 @@ impl Theme {
             dim,
             soft,
             accent: accent_read,
+            signal: if name.starts_with("Stacks") { rgb(SIGNAL).into() } else { accent },
             string: code(0.33),
             number: code(0.6),
             line: reach(reach(dim, bg, 3.), code_bg, 3.),

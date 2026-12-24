@@ -670,7 +670,7 @@ impl Shell {
             .gap_x_4()
             .gap_y_2()
             .child(
-                widgets::serif_title(
+                widgets::title_text(
                     div().debug_selector(|| "settings-title".into()).flex_1().min_w(t.px(120.)),
                     t,
                     22.,
@@ -717,7 +717,7 @@ impl Shell {
             if last != Some(row.section()) {
                 last = Some(row.section());
                 list.push(
-                    widgets::serif_title(div().pt_2().pb_1().px_3(), t, 16.)
+                    widgets::title_text(div().pt_2().pb_1().px_3(), t, 16.)
                         .child(row.section().label())
                         .into_any_element(),
                 );

@@ -991,12 +991,13 @@ impl Listing {
     }
 }
 
-pub use logic::rows::{ellipsize, share, split_ext};
+pub use logic::rows::{ellipsize, share};
 pub use logic::tree::{Row, tag_of, tag_rows, tree_rows};
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use logic::rows::split_ext;
     use platform::scratch::TempDir;
     use std::fs;
 

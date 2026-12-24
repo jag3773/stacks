@@ -1,8 +1,8 @@
-//! What ships inside the binary: the IBM Plex fonts and the icons (16 px SVG drawn as code).
+//! What ships inside the binary: the fonts and the icons (16 px SVG drawn as code).
 
 use std::{borrow::Cow, sync::OnceLock};
 
-use gpui::{App, AssetSource, SharedString, prelude::*, px, svg};
+use gpui::{App, AssetSource, SharedString, div, prelude::*, px};
 
 use crate::ui::theme::Theme;
 use logic::prefs::Prefs;
@@ -303,9 +303,6 @@ impl AssetSource for Assets {
             }
             "theme.svg" => r#"<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5A5.5 5.5 0 0 1 8 13.5Z" fill="black"/>"#,
             // The two cards of the app icon, filled; the one underneath is faded.
-            "logo.svg" => {
-                r#"<rect x="1.8" y="1.8" width="6.2" height="7.6" rx="1.4" transform="rotate(-7 5 5.5)" fill="black" stroke="none"/><rect x="8.3" y="6.6" width="6.2" height="7.6" rx="1.4" transform="rotate(7 11.4 10.4)" fill="black" stroke="none" opacity=".55"/>"#
-            }
             // Icons given to notes and folders.
             _ => match ICON_SET.iter().find(|(file, _)| *file == path) {
                 Some((_, shapes)) => shapes,
@@ -416,7 +413,20 @@ pub const ICON_SET: &[(&str, &str)] = &[
     ("i-moon.svg", r#"<path d="M13 9.5A5.5 5.5 0 1 1 6.5 3A4.5 4.5 0 0 0 13 9.5Z"/>"#),
 ];
 
-/// The app logo, discreet: the two cards, in the accent color.
-pub fn logo(t: Theme) -> gpui::Svg {
-    svg().path("logo.svg").size(px(15.)).flex_none().text_color(t.accent.opacity(0.85))
+/// The app logo: three bars, each set off from the one under it. Drawn as shapes, because an icon has
+/// one colour and the middle bar is always the signal orange.
+pub fn logo(t: Theme) -> gpui::Div {
+    // The mark is drawn on a grid of 142 by 114; its bars are 100 by 26, rounded by 7.
+    let u = |n: f32| px(n * 0.15);
+    let bar = |x: f32, y: f32, color| {
+        div().absolute().left(u(x - 10.)).top(u(y - 10.)).w(u(100.)).h(u(26.)).rounded(u(7.)).bg(color)
+    };
+    div()
+        .relative()
+        .flex_none()
+        .w(u(122.))
+        .h(u(94.))
+        .child(bar(10., 10., t.text))
+        .child(bar(32., 44., t.signal))
+        .child(bar(20., 78., t.soft))
 }

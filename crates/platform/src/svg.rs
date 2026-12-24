@@ -23,7 +23,8 @@ const MAX_PIXELS: f32 = 16e6;
 /// Linux…) is replaced by the app's text font, never by whichever comes first.
 /// Building it is expensive: it is kept, and rebuilt only when the fonts of the settings change.
 pub fn fonts((sans, mono): Fonts) -> Arc<usvg::fontdb::Database> {
-    static CACHE: Mutex<Option<((&str, &str), Arc<usvg::fontdb::Database>)>> = Mutex::new(None);
+    type Kept = Option<(Fonts, Arc<usvg::fontdb::Database>)>;
+    static CACHE: Mutex<Kept> = Mutex::new(None);
     let mut slot = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     refreshed(&mut slot, (sans, mono), || {
         let mut db = usvg::fontdb::Database::new();

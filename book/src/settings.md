@@ -47,7 +47,7 @@ The cards of **Appearance** in the settings tab, or `theme` in the palette.
 - `Default` follows the light or dark setting of your system, with Stacks Light or Stacks Dark.
 - In every theme, links, secondary text and the titles of colored panels are adjusted to a contrast of at least 4.5:1 (WCAG AA).
 
-**The look.** The window is a warm ground, a little darker than the page in every theme. The note, the panel and the right dock lie on it as rounded sheets, eight pixels apart. Page titles are in a serif, while note titles follow your font.
+**The look.** The window is a ground a little darker than the page, in every theme. The note, the panel and the right dock lie on it as rounded sheets, eight pixels apart. Page titles are in Space Grotesk, while note titles follow your font.
 
 - The active pane of a split has a thin accent ring.
 - The open row of a list, a tag in the text, a commented passage and the current tab take a quiet tint of the accent.
@@ -56,10 +56,10 @@ The cards of **Appearance** in the settings tab, or `theme` in the palette.
 
 ## Fonts
 
-Stacks carries IBM Plex Sans (text), IBM Plex Mono (code) and IBM Plex Serif (page titles), under the SIL Open Font License (`assets/fonts/`). So it looks the same everywhere, with nothing to install.
+Stacks carries Inter (text), JetBrains Mono (code) and Space Grotesk (titles), under the SIL Open Font License (`crates/platform/fonts/`). So it looks the same everywhere, with nothing to install.
 
 - **Change…** next to **App font** or **Code font** in the settings tab, or `font` in the palette, lists the fonts installed on your system. Type in the list to filter it.
-- Ideograms and emoji, which Plex does not draw, come from a font of your system.
+- Ideograms and emoji, which these fonts do not draw, come from a font of your system.
 - A variable font cannot be emboldened. See [Troubleshooting](troubleshooting.md#bold-text-is-not-bold).
 
 ## Text size

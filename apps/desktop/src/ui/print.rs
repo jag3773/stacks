@@ -13,7 +13,7 @@ use logic::xml;
 use ttf_parser::Face;
 use unicode_width::UnicodeWidthChar;
 
-use crate::ui::assets::{FONT_FILES, Fonts, MONO_AT, SANS_AT, SERIF_AT};
+use crate::ui::assets::{FONT_FILES, Fonts, MONO_AT, SANS_AT, TITLE, TITLE_AT};
 use crate::ui::theme;
 use logic::diagram::Diagram;
 use logic::lang::tr;
@@ -32,11 +32,9 @@ const LEAD: f32 = 1.5;
 const MONO: f32 = 8.5;
 /// A CSS pixel, in points.
 const PX: f32 = 0.75;
-/// The serif of the app, for headings.
-// ponytail: lines are measured with the advances of the app's Plex fonts (`FACES`) whatever font the
-// pages are written in: a chosen font much wider or narrower than Plex wraps a little off (runs can
+// ponytail: lines are measured with the advances of the app's own fonts (`FACES`) whatever font the
+// pages are written in: a chosen font much wider or narrower than them wraps a little off (runs can
 // touch or leave a gap). Measure with the chosen font's metrics if that shows.
-const SERIF: &str = "IBM Plex Serif";
 
 /// What a picture or an embed of the note stands for, as the caller found it.
 pub enum Found {
@@ -50,10 +48,13 @@ pub enum Found {
     Missing,
 }
 
+/// A web link of a page: x, y, width, height in points from the top left, and its address.
+pub type Area = ([f32; 4], String);
+
 /// A page: its SVG, and its web links (x, y, width, height in points from the top left, address).
 pub struct Page {
     pub svg: String,
-    pub links: Vec<([f32; 4], String)>,
+    pub links: Vec<Area>,
 }
 
 /// The pages of a note, and what could not be printed in it (pictures, embeds, figures).
@@ -132,7 +133,7 @@ fn face(style: u16, font: Font) -> usize {
     let (bold, italic) = (style & md::BOLD != 0, style & md::ITALIC != 0);
     match () {
         _ if style & md::CODE != 0 => MONO_AT + italic as usize + 2 * bold as usize,
-        _ if font.serif => SERIF_AT + italic as usize,
+        _ if font.serif => TITLE_AT,
         _ => SANS_AT + italic as usize + 2 * bold as usize,
     }
 }
@@ -182,8 +183,8 @@ struct Inline {
     boxed: usize,
 }
 
-/// What an emoji becomes on paper: the replacement character, which the app's font has.
-const BOX: char = '\u{FFFD}';
+/// What an emoji becomes on paper: an empty box, which the fonts of the text and of code have (a title borrows it).
+const BOX: char = '\u{25A1}';
 
 /// A character of the emoji ranges that the app's text font does not draw.
 fn is_emoji(c: char) -> bool {
@@ -347,9 +348,10 @@ fn metrics(font: Font) -> (f32, f32) {
 
 /// Draws the glyphs of one printed line at `x`, its top at `top`, in `color`: their backgrounds
 /// (inline code, highlight), then their text, piece by piece of the same style.
+#[allow(clippy::too_many_arguments)] // as inherited from Bref
 fn draw_line(
     svg: &mut String,
-    links: &mut Vec<([f32; 4], String)>,
+    links: &mut Vec<Area>,
     text: &Inline,
     glyphs: &[Glyph],
     (x, top): (f32, f32),
@@ -395,17 +397,13 @@ fn draw_line(
             let family = if style & md::CODE != 0 {
                 ink.fonts.1
             } else if font.serif {
-                SERIF
+                TITLE
             } else {
                 ink.fonts.0
             };
-            let weight = if font.serif && style & md::CODE == 0 {
-                "600"
-            } else if style & md::BOLD != 0 {
-                "700"
-            } else {
-                "400"
-            };
+            // Titles have one weight, bold.
+            let bold = style & md::BOLD != 0 || font.serif && style & md::CODE == 0;
+            let weight = if bold { "700" } else { "400" };
             let fill = match () {
                 _ if style & md::KEYWORD != 0 => &ink.accent,
                 _ if style & md::STRING != 0 => &ink.string,
@@ -455,7 +453,7 @@ struct Row {
     h: f32,
     /// SVG, from the row's top left.
     svg: String,
-    links: Vec<([f32; 4], String)>,
+    links: Vec<Area>,
     /// Goes on the same page as the next row (a heading).
     keep: bool,
     frame: Option<(usize, Frame)>,
@@ -480,7 +478,7 @@ fn text_rows(
     color: &str,
     ink: &Ink,
     anywhere: bool,
-) -> Vec<(String, Vec<([f32; 4], String)>)> {
+) -> Vec<(String, Vec<Area>)> {
     wrap(&text.glyphs, WIDTH - indent, anywhere)
         .into_iter()
         .map(|r| {
@@ -498,6 +496,7 @@ impl Rows {
     }
 
     /// Rows of one wrapped source line, the first with `before` and `lead` (a bullet) drawn in it.
+    #[allow(clippy::too_many_arguments)] // as inherited from Bref
     fn lines(
         &mut self,
         text: &Inline,
@@ -1157,13 +1156,15 @@ mod tests {
             t.boxed = tame(&mut t.glyphs, font);
             (t.glyphs.iter().map(|g| g.c).collect::<String>(), n)
         };
-        assert_eq!(shown("a🎉b"), ("a�b".into(), 1));
+        assert_eq!(shown("a🎉b"), ("a□b".into(), 1));
         // Joined, toned, flagged, keycap, variant: one box per emoji as seen.
-        assert_eq!(shown("👩‍💻 👍🏽 ❤️ #️⃣"), ("� � � #".into(), 3));
+        assert_eq!(shown("👩‍💻 👍🏽 ☔️ #️⃣"), ("□ □ □ #".into(), 3));
+        // A symbol the text font draws is printed as text, like any letter.
+        assert_eq!(shown("❤️"), ("❤".into(), 0));
         assert_eq!(shown("é 漢 → ✓ 1+1"), ("é 漢 → ✓ 1+1".into(), 0));
         assert!(FACES[SANS_AT].as_ref().unwrap().glyph_index(BOX).is_some(), "the box is in the app's font");
         let printed = print("# 🎉\n```\n🎉🎉\n```\n| 🎉 |\n|---|\n", crate::ui::assets::APP_FONTS, &none);
-        assert_eq!(printed.missing, ["4 emoji (�)"]);
+        assert_eq!(printed.missing, ["4 emoji (□)"]);
     }
 
     #[test]
@@ -1181,10 +1182,10 @@ mod tests {
         let printed = print("texte `code`\n\n1. un\n", ("Ma Police", "Ma Chasse"), &none);
         let svg = &printed.pages[0].svg;
         assert!(svg.contains(r#"font-family="Ma Police""#) && svg.contains(r#"font-family="Ma Chasse""#), "{svg}");
-        assert!(!svg.contains("IBM Plex Sans") && !svg.contains("IBM Plex Mono"), "{svg}");
+        assert!(!svg.contains("Inter") && !svg.contains("JetBrains Mono NL"), "{svg}");
         // The app's fonts are what an unset choice gives.
         let own = print("texte", crate::ui::assets::APP_FONTS, &none);
-        assert!(own.pages[0].svg.contains(r#"font-family="IBM Plex Sans""#));
+        assert!(own.pages[0].svg.contains(r#"font-family="Inter""#));
     }
 
     #[test]

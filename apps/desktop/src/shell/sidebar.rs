@@ -232,7 +232,7 @@ impl Shell {
                     .min_w_0()
                     .truncate()
                     .pl_1()
-                    .map(|d| crate::ui::widgets::serif_title(d, t, 15.))
+                    .map(|d| crate::ui::widgets::title_text(d, t, 15.))
                     .child(format!("{} {year}", tr(en, fr))),
             )
             .child(step("month-prev", "chevron-left.svg", -1, cx))
@@ -1348,7 +1348,7 @@ impl Shell {
                                     |dragged, _, _, cx| cx.new(|_| dragged.clone()),
                                 )
                             })
-                            .map(|d| crate::ui::widgets::serif_title(d, t, 15.))
+                            .map(|d| crate::ui::widgets::title_text(d, t, 15.))
                             .child(title.clone()),
                     ),
             )

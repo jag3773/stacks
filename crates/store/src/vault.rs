@@ -391,7 +391,7 @@ pub fn save_icons(root: &Path, icons: &HashMap<PathBuf, String>) -> io::Result<(
     };
     let mut lines: Vec<String> = icons.iter().filter_map(line).collect();
     lines.sort();
-    write(&root.join(ICONS), &lines.concat())
+    write(&root.join(ICONS), lines.concat())
 }
 
 /// `from` became `to` (a file, or a folder and what it holds): its icons follow. False if none did.

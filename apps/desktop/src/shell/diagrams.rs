@@ -35,7 +35,7 @@ impl Shell {
         let (Some(path), Some(canvas)) = (self.pane().file_path(), self.pane().drawing()) else {
             return false;
         };
-        match vault::write(path, &canvas.read(cx).diagram().to_svg(diagram::COLORS[0])) {
+        match vault::write(path, canvas.read(cx).diagram().to_svg(diagram::COLORS[0])) {
             Ok(()) => {
                 self.pane_mut().canvas_dirty = false;
                 self.calm();
@@ -218,7 +218,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let path = vault::free_path(dir, name, "svg");
-        if let Err(e) = vault::write(&path, &diagram.to_svg(diagram::COLORS[0])) {
+        if let Err(e) = vault::write(&path, diagram.to_svg(diagram::COLORS[0])) {
             return self.say(
                 Tone::Failed,
                 format!("{} : {}", tr("Diagram not saved", "Schéma non enregistré"), logic::lang::io_reason(&e)),

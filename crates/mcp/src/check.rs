@@ -653,7 +653,7 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
     let wide = ok(draw::render(&mut server, &json!({"path": "Wide.svg", "width": 20000})));
     assert!(wide["width"].as_u64().unwrap() <= 8192, "{}", wide["width"]);
     let blank = ok(draw::create_diagram(
-        &mut server.vault.as_mut().unwrap(),
+        server.vault.as_mut().unwrap(),
         &json!({"name": "Blank", "from": {"shapes": [], "links": []}}),
     ));
     let png = ok(draw::render(&mut server, &json!({"path": blank["path"]})));

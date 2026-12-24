@@ -1,37 +1,30 @@
 # Architecture
 
-Stacks is one Rust crate built on [GPUI](https://www.gpui.rs/) (pinned at 0.2.2). This page is the
-map: where things live, which way the dependencies go, and the rules the code keeps.
+Stacks is a Cargo workspace; the window is built on [GPUI](https://www.gpui.rs/) (pinned in the root
+`Cargo.toml`). This page is the map: where things live, which way the dependencies go, and the rules the
+code keeps. Paths such as `logic/rows.rs` mean `crates/logic/src/rows.rs`; `ui/`, `views/` and `shell/`
+are in `apps/desktop/src/`.
 
 ## Layers
 
 ```
-src/
-  main.rs      entry point: declares the layers, sends `stacks mcp` to mcp::run(&args), then shell::run()
-  lang.rs      tr("English", "Français"), language detection, date and search-key names
-  actions.rs   the app's actions, dispatched by shortcuts, menus and the palette
-  logic/       pure functions: no gpui, no disk, no window
-  platform/    the outside world: disk, processes, network, OS (no gpui)
-  ui/          the look shared by every view: theme, fonts and icons, widgets, shortcut names
-  views/       gpui entities: editor, side panel, palette, grid, canvas, graph, viewer, board
-  shell/       the window: owns the panes and the views, routes events, runs the commands
-    tests/     the whole app driven by simulated keystrokes
-  mcp/         `stacks mcp`: JSON-RPC over stdio for an agent. Uses logic, platform and the pure
-               parts of ui. Nothing uses it. Its texts stay in English and do not go through tr
+apps/desktop      the window
+  main.rs         entry point: sends `stacks mcp` to mcp::run(&args), then shell::run()
+  actions.rs      the app's actions, dispatched by shortcuts, menus and the palette
+  ui/             the look shared by every view: theme, icons, widgets, shortcut names
+  views/          gpui entities: editor, side panel, palette, grid, canvas, graph, viewer, board
+  shell/          the window: owns the panes and the views, routes events, runs the commands
+    tests/        the whole app driven by simulated keystrokes
+crates/mcp        `stacks mcp`: JSON-RPC over stdio for an agent. Its texts stay in English
+crates/library    the research library: lookups, citekeys, inbox, importers, citations
+crates/store      the vault on disk and its index: the only crate that writes the user's files
+crates/platform   the outside world: processes, network, the OS, the app's own files, fonts, drawings
+crates/logic      pure functions: no disk, no window. `lang::tr("English", "Français")` lives here
+xtask             repository chores (`cargo xtask make-vault`), and the test of the crate graph
 ```
 
-A layer only uses the layers below it:
-
-```
-shell ──► views ──► ui ──► logic
-  │         │              ▲
-  └─────────┴──► platform ─┘        lang, actions: usable everywhere
-mcp ────────────► ui, logic, platform
-```
-
-![The layers of Stacks and which ones each uses](book/src/img/architecture-layers.svg)
-
-*Drawn with `stacks mcp`; the source is in the SVG, so Stacks opens it on the canvas.*
+A crate only uses the crates below it, and `xtask/tests/graph.rs` reads that from Cargo. Inside the app a
+layer only uses the layers below it: `shell`, then `views`, then `ui`.
 
 The test `layers_only_depend_downwards` fails when a file breaks this rule, and when a view
 reaches into the shell.
@@ -90,12 +83,12 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | graph maths (edges, force layout, node sizes, drag propagation) | `logic/graph.rs`; drawn by `views/graph.rs` |
 | rows of the folder tree and the tags (`Row`, `tree_rows`, `tag_rows`) | `logic/tree.rs`; panel state in `views/nav.rs` (private fields, changed through `Nav` methods), drawn by `shell/sidebar.rs` |
 | the panel's tools (`Mode`, `Panel`) and the `layout` file line (`parse`, `write`) | `logic/dock.rs`; the panel state in `views/nav.rs` |
-| names and kinds of files from the path alone (`natural` sort key, `is_image`, `is_table`, `is_attachment`) | `logic/files.rs`, re-exported by `platform/vault.rs` |
+| names and kinds of files from the path alone (`natural` sort key, `is_image`, `is_table`, `is_attachment`) | `logic/files.rs`, re-exported by `store/vault.rs` |
 | fitting a name and its detail in a panel row (`share`, `ellipsize`, `split_ext`) | `logic/rows.rs`; measured and drawn by `shell/sidebar.rs` |
 | embedded sections (`![[Note#Heading]]`: reading the line, finding the section, rewriting links to a renamed heading) | `logic/embed.rs`; laid out and drawn by `views/editor/embed.rs` (a read-only `Editor` per section, framed under its line) |
 | formulas of the cells of a table (parser, evaluator, numbers as written) | `logic/formula.rs`; shown by `views/editor/grid.rs` (`results`, `Shown`), written and completed by `views/editor/formulas.rs` |
 | diagrams (shapes, arrows, SVG with its source) and their import | `logic/diagram/` (`scene.rs`: the primitives of a drawing, painted by both the SVG file and the canvas; `file.rs`: the SVG and its source; `hold.rs`: what a package or a frame holds; `pick.rs`: what a click grabs); Mermaid class, sequence and state diagrams turned into canvas diagrams (`logic/mermaid.rs`); relationships (`logic/relation.rs`), class notation (`logic/uml.rs`), `logic/import.rs`; styled text of their labels: `logic/richtext.rs` (the marks of `markdown::emphasis`); the editor: `views/canvas/` |
-| the vault on disk (scan, save, rename, trash) | `platform/vault.rs` |
+| the vault on disk (scan, save, rename, trash) | `store/vault.rs` |
 | the app's config files (`File`, one `config_dir`, old-name fallback) | `platform/config.rs` |
 | wake-up signal of the watcher and the door | `platform/signal.rs` |
 | system terminal, capture shortcut (GNOME), vault backup (tar.gz) | `platform/terminal.rs`, `platform/shortcut.rs`, `platform/backup.rs` |
@@ -115,7 +108,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | a shortcut | `shell/command_table.rs` (one `CommandSpec`: action, label, icon, group, help, editable, keys, handler), `shell/keymap.rs` (`help_sections` layout), `ui/keys.rs` (how keys are read and shown; `keys::context`: the key-context names) |
 | the test of a feature | `shell/tests/` (`end_to_end/` is one session, one file per chapter) |
 | the user guide | `book/src/` (an mdBook); `shortcuts.md` is written from `help_sections` by the test `shortcuts_page_is_current` |
-| the MCP server (`stacks mcp`) | `src/mcp/` (`mod.rs` the protocol, `notes.rs`, `draw.rs`, `guide.rs`); `main` routes `mcp` before the window. A session over pipes is `tests/mcp.rs` |
+| the MCP server (`stacks mcp`) | `crates/mcp/src/` (`lib.rs` the protocol, `notes.rs`, `draw.rs`, `guide.rs`); `main` routes `mcp` before the window. A session over pipes is `tests/mcp.rs` |
 
 ## How the main parts work
 
@@ -132,7 +125,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
   a row that was not edited is written back as it was. The grid builds only the cells on screen.
   Encoding and delimiter detection, parsing, writing and the copy and export formats are pure
   functions with unit tests.
-- **Vault** (`platform/vault.rs`): the note list, its tags and its text are indexed off the UI
+- **Vault** (`store/vault.rs`): the note list, its tags and its text are indexed off the UI
   thread when the vault opens, then kept up to date on each save. Changes made elsewhere are
   reported by the `notify` crate; the vault is also checked on a slow timer, which becomes the only
   mechanism when watching is not possible.
