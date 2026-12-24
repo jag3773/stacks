@@ -218,6 +218,7 @@ Both hold one JSON object with the same keys. They are listed with their default
 - A missing key has its default. So has a key whose value is unusable, such as an empty references folder. A file that stops being a JSON object while the program runs, half written by a sync for example, is ignored and the settings in use are kept.
 - The file in the vault may be synced between computers. `tabletFolder` is an absolute path, right on one computer only. `tabletSent` records what was sent to it, and the records of the computer at hand win over those that arrive by sync.
 - No secret is ever in these files.
+- Before an import changes a note, the app saves its original in `.stacks/backups/`, and the setting `lastImportBackup` names that file. Undoing the import needs it.
 
 Both programs may work on one vault, but only one may do the automatic work, or a source is filed twice. So `automations` starts as false in a vault that has the plugin, and true elsewhere. The plugin's own automatic processing must be off before it is switched on.
 

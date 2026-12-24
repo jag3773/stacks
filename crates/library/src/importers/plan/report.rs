@@ -18,14 +18,25 @@ pub enum MatchedBy {
 }
 
 impl MatchedBy {
-    pub fn label(self) -> &'static str {
+    /// In English, and in French.
+    fn names(self) -> (&'static str, &'static str) {
         match self {
-            MatchedBy::FileName => tr("filename", "nom du fichier"),
-            MatchedBy::Citekey => tr("citekey property", "propriété de la clé de citation"),
-            MatchedBy::ZoteroLink => tr("Zotero link", "lien Zotero"),
-            MatchedBy::Identifier => tr("identifier", "identifiant"),
-            MatchedBy::Title => tr("title", "titre"),
+            MatchedBy::FileName => ("filename", "nom du fichier"),
+            MatchedBy::Citekey => ("citekey property", "propriété de la clé de citation"),
+            MatchedBy::ZoteroLink => ("Zotero link", "lien Zotero"),
+            MatchedBy::Identifier => ("identifier", "identifiant"),
+            MatchedBy::Title => ("title", "titre"),
         }
+    }
+
+    pub fn label(self) -> &'static str {
+        let (en, fr) = self.names();
+        tr(en, fr)
+    }
+
+    /// The name in a report, which is in English as the plugin's.
+    pub fn written(self) -> &'static str {
+        self.names().0
     }
 }
 

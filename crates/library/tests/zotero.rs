@@ -5,7 +5,7 @@ mod import_support;
 
 use std::collections::BTreeMap;
 
-use import_support::{Vault, path};
+use import_support::{Vault, ZOTERO_EXPORT as EXPORT, path, zotero_choices as choices, zotero_files};
 use library::{
     importers::{
         Importer, Record,
@@ -13,76 +13,19 @@ use library::{
     },
     metadata::types::ReferenceData,
     names::PersonName,
-    settings::{CollectionRule, ImportChoices},
+    settings::ImportChoices,
     zotero::{Zotero, zotero_name},
 };
 use logic::{front::PropertyValue, lang::in_english};
 use serde_json::json;
 
-const EXPORT: &[u8] = include_bytes!("fixtures/importers/zotero.json");
-
-fn note_of(front: &str, title: &str, key: &str, annotations: &str) -> String {
-    format!(
-        "---\n{front}\n---\n# {title}\n## Metadata\n> [!info]\n> - URL:: \n> - [Item in Zotero](zotero://select/library/items/{key})\n\n\
-         ## Annotations\n{annotations}\n%% Import Date: 2023-02-04 %%\n"
-    )
-}
-
 /// A vault shaped like a library of Zotero Integration, in the middle of its move.
 fn vault() -> Vault {
-    let highlight = "> Highlighted 2024-03-01\n> A passage.";
-    let mut vault = Vault::with(&[
-        // Matched by its title alone.
-        ("References/someTalk.md", "---\ntitle: A Talk Found By Title\n---\n# A Talk Found By Title\n"),
-        // From a group library.
-        (
-            "References/groupItem.md",
-            "---\n{}\n---\n# Group\n[Item in Zotero](zotero://select/groups/123/items/GGGGGGG1)\n",
-        ),
-        ("References/notFromZotero.md", "---\ncitekey: mine2025\ntitle: My Own\n---\n# My Own\n"),
-        ("archive/zotero/doeExampleBook2006.pdf", "%PDF"),
-    ]);
-    for (path, front, title, key, annotations) in [
-        // Named by its citekey, with highlights; the collection of the reading workflow says Queued.
-        (
-            "References/doeExampleBook2006.md",
-            "cssclass: literature-note\naliases:\n  - Example Book",
-            "Example Book",
-            "AAAAAAA1",
-            highlight,
-        ),
-        // Named by an old citekey: only the zotero:// link leads to the item.
-        ("References/smithOldKey2020.md", "aliases: [Changed Key Article]", "Changed Key Article", "AAAAAAA2", ""),
-        // A second note for the first item, from an earlier import.
-        ("References/doeExampleBook2006a.md", "{}", "Example Book (old)", "AAAAAAA1", ""),
-        // Its item is not in Zotero any more.
-        ("References/deletedItem.md", "{}", "Deleted", "ZZZZZZZ9", ""),
-        // The quotes Zotero Integration does not escape.
-        (
-            "References/brokenYaml2023.md",
-            "cssclass: literature-note\naliases:\n  - \"Broken \"Yaml\" Post\"\ncitekey: brokenYaml2023",
-            "Broken Yaml Post",
-            "AAAAAAA6",
-            "",
-        ),
-    ] {
-        vault.add(path, &note_of(front, title, key, annotations));
+    let mut vault = Vault::default();
+    for (path, text) in zotero_files() {
+        vault.add(&path, &text);
     }
     vault
-}
-
-fn choices() -> ImportChoices {
-    let status = |status: &str| CollectionRule::Status { status: status.into() };
-    let collections =
-        [("Queued", status("queued")), ("Read", status("processed")), ("References", CollectionRule::Drop)];
-    ImportChoices {
-        collections: collections.map(|(name, rule)| (name.to_string(), rule)).into(),
-        tag_rules: "Own = owned: true\n_reviewing = status: reviewing\nReviewed-in-* = status: processed".into(),
-        fallback_status: "shelved".into(),
-        annotated_status: "processed".into(),
-        rename_to_current_keys: true,
-        ..ImportChoices::default()
-    }
 }
 
 fn records(export: &[u8]) -> Vec<Record> {

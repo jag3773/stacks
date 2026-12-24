@@ -1,0 +1,69 @@
+//! Which attachment of the vault a file of the tablet folder is.
+
+use logic::path::VaultPath;
+
+use super::{FileStat, RoundTrip, sha256};
+use crate::{settings::SentRecord, traits::LibraryError};
+
+/// A PDF of the vault and its note.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Target {
+    pub pdf: VaultPath,
+    pub note: VaultPath,
+}
+
+impl RoundTrip<'_> {
+    fn file(&self, path: &str) -> Option<VaultPath> {
+        VaultPath::new(path).ok().filter(|path| !path.is_root() && self.library.vault().exists(path))
+    }
+
+    /// The attachment a record is about, even if it was renamed while the program was closed.
+    pub(super) fn target_of(&self, rec: &SentRecord) -> Result<Option<Target>, LibraryError> {
+        let note = self.file(&rec.note);
+        if let Some(pdf) = self.file(&rec.attachment) {
+            return match note {
+                Some(note) => Ok(Some(Target { pdf, note })),
+                None => self.with_note(pdf),
+            };
+        }
+        if let Some(note) = note
+            && let Some(pdf) = self.library.pdf_of(&note)
+        {
+            return Ok(Some(Target { pdf, note }));
+        }
+        for pdf in self.filed_pdfs()? {
+            // One that cannot be read is not known to be it.
+            if self.library.vault().read_bytes(&pdf).is_ok_and(|bytes| sha256(&bytes) == rec.vault_hash) {
+                return self.with_note(pdf);
+            }
+        }
+        Ok(None)
+    }
+
+    /// For a file Stacks did not send: the attachment of the same name, if the file is newer and the user
+    /// wants those too.
+    pub(super) fn adopt(&self, name: &str, stat: FileStat) -> Result<Option<Target>, LibraryError> {
+        if !self.library.settings().tablet_adopt_unknown {
+            return Ok(None);
+        }
+        let Some(pdf) = self.filed_pdfs()?.into_iter().find(|pdf| pdf.name() == name) else { return Ok(None) };
+        let newer = self.library.vault().modified_ms(&pdf).is_some_and(|ours| stat.mtime_ms > ours);
+        if newer { self.with_note(pdf) } else { Ok(None) }
+    }
+
+    /// The PDFs of the attachments folder.
+    fn filed_pdfs(&self) -> Result<Vec<VaultPath>, LibraryError> {
+        let settings = self.library.settings();
+        let mut files = self.library.vault().list(&crate::library::folder_of(&settings.attachments_folder)?)?;
+        files.retain(|file| file.extension() == "pdf");
+        Ok(files)
+    }
+
+    /// A PDF with the note it belongs to: one whose PDF it is, else one that links to it.
+    fn with_note(&self, pdf: VaultPath) -> Result<Option<Target>, LibraryError> {
+        let mut notes = self.library.reference_files()?;
+        notes.retain(|note| self.library.attachment_files(note).contains(&pdf));
+        let own = notes.iter().position(|note| self.library.pdf_of(note).as_ref() == Some(&pdf));
+        Ok(notes.into_iter().nth(own.unwrap_or(0)).map(|note| Target { pdf, note }))
+    }
+}

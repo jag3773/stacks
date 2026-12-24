@@ -140,7 +140,10 @@ pub struct SentRecord {
     pub external_size: f64,
     #[serde(serialize_with = "whole")]
     pub external_mtime: f64,
+    /// When it was sent, and when it last came back: `2026-01-31T09:05:00.000Z`.
     pub sent_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub returned_at: Option<String>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }

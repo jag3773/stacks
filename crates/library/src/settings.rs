@@ -3,6 +3,7 @@
 //! first run, to copy it, and is never written.
 
 mod adopt;
+mod change;
 mod choices;
 mod read;
 
