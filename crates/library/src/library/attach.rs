@@ -66,7 +66,7 @@ impl Library {
 
     /// The note can take a link: to ask before a file is touched.
     fn assert_editable(&self, note: &VaultPath) -> Result<(), LibraryError> {
-        Properties::of(&self.vault().read(note)?).map(|_| ())
+        self.read_properties(note).map(|_| ())
     }
 }
 

@@ -116,7 +116,12 @@ impl Library {
 
     /// The identifier a note has: its DOI, else its ISBN, else its URL.
     pub fn identifier_of(&self, note: &VaultPath) -> Option<Identifier> {
-        let (p, settings) = (self.properties(note), self.settings());
+        self.identifier_in(&self.properties(note))
+    }
+
+    /// The same, from properties already read.
+    pub fn identifier_in(&self, p: &Properties) -> Option<Identifier> {
+        let settings = self.settings();
         let field = |key| as_text(p.get(settings.prop(key)));
         if let Some(doi) = normalize_doi(&field(PropertyKey::Doi)) {
             return Some(Identifier::new(IdentifierKind::Doi, &doi));
@@ -168,7 +173,7 @@ impl Library {
             }
         }
         // A note that cannot be read has no identity; it must not stop a capture.
-        let read = |note: &VaultPath| Properties::of(&self.vault().read(note).ok()?).ok();
+        let read = |note: &VaultPath| self.read_properties(note).ok();
         let is_it = |note: &VaultPath| read(note).is_some_and(|p| want.same(&Identity::of_note(&p, &settings)));
         Ok(unknown.into_iter().filter(|_| disk).find(is_it))
     }
@@ -211,10 +216,15 @@ impl Library {
         Ok(self.taken_keys(except)?.contains(&key_of(key)))
     }
 
+    /// The citekey the settings give a source, whether or not it is in use.
+    pub(super) fn plain_citekey(&self, inputs: &KeyInputs) -> Result<String, LibraryError> {
+        let input = CitekeyInput { title: &inputs.title, authors: &inputs.family_names, year: inputs.year };
+        generate_citekey(&input, &self.settings().citekey_pattern)
+    }
+
     /// The citekey the settings give a source, with a letter when it is in use: `smith2020a`.
     pub fn make_citekey(&self, inputs: &KeyInputs, except: Option<&VaultPath>) -> Result<String, LibraryError> {
-        let input = CitekeyInput { title: &inputs.title, authors: &inputs.family_names, year: inputs.year };
-        let key = generate_citekey(&input, &self.settings().citekey_pattern)?;
+        let key = self.plain_citekey(inputs)?;
         let taken = self.taken_keys(except)?;
         disambiguate(&key, |k| taken.contains(&key_of(k)))
     }

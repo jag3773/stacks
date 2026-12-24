@@ -13,6 +13,7 @@ mod complete;
 mod content;
 mod create;
 mod edit;
+mod file;
 mod identity;
 mod kindle;
 mod links;
@@ -35,6 +36,7 @@ pub use attach::Naming;
 pub use complete::Completion;
 pub use content::KeyInputs;
 pub use create::Added;
+pub use file::Filed;
 pub use identity::Sought;
 pub use links::{LinkResolver, VaultLinks, unlink};
 pub use properties::Properties;
@@ -43,6 +45,7 @@ pub use rename::Named;
 
 use crate::{
     js::{collapse_space, trim},
+    metadata::lookup::LookupOptions,
     properties::PropertyKey,
     settings::Settings,
     traits::{Clock, LibraryError, VaultAccess},
@@ -146,6 +149,12 @@ impl Library {
         self.inner.writing.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// How the settings want lookups made.
+    pub(crate) fn lookup_options(&self) -> LookupOptions {
+        let mailto = trim(&self.settings().crossref_mailto).to_string();
+        LookupOptions { crossref_mailto: Some(mailto).filter(|m| !m.is_empty()), ..LookupOptions::default() }
+    }
+
     fn reservations(&self) -> MutexGuard<'_, Vec<Reservation>> {
         self.inner.reservations.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -161,19 +170,40 @@ impl Library {
         self.vault().properties(note).unwrap_or_default().into()
     }
 
+    /// The properties of a note as the disk has them now, which the index may not know yet. `Invalid` when
+    /// they cannot be edited safely.
+    pub fn read_properties(&self, note: &VaultPath) -> Result<Properties, LibraryError> {
+        Properties::of(&self.vault().read(note)?)
+    }
+
     /// The file is in the folder a setting names, however deep. The empty folder is the vault.
     pub fn in_folder(&self, file: &VaultPath, folder: &str) -> bool {
         folder_of(folder).is_ok_and(|folder| file.is_in(&folder))
     }
 
+    /// The note is in the references folder. One that waits in an inbox inside that folder is not yet.
     pub fn is_reference(&self, file: &VaultPath) -> bool {
-        file.is_note() && self.in_folder(file, &self.settings().references_folder)
+        file.is_note() && self.in_folder(file, &self.settings().references_folder) && !self.is_in_inbox(file)
+    }
+
+    /// The folder of what waits to be filed. Nothing waits when it is not set, or when it holds the library:
+    /// everything filed would be filed again.
+    pub(crate) fn inbox_folder(&self) -> Option<VaultPath> {
+        let settings = self.settings();
+        let inbox = folder_of(&settings.inbox_folder).ok().filter(|f| !f.is_root())?;
+        let holds = |folder: &str| folder_of(folder).is_ok_and(|folder| folder.is_in(&inbox));
+        (!holds(&settings.references_folder) && !holds(&settings.attachments_folder)).then_some(inbox)
+    }
+
+    pub(crate) fn is_in_inbox(&self, file: &VaultPath) -> bool {
+        self.inbox_folder().is_some_and(|inbox| file.is_in(&inbox))
     }
 
     /// Every reference note, in path order.
     pub fn reference_files(&self) -> Result<Vec<VaultPath>, LibraryError> {
         let mut files = self.vault().list(&folder_of(&self.settings().references_folder)?)?;
-        files.retain(|f| self.is_reference(f));
+        let inbox = self.inbox_folder();
+        files.retain(|f| f.is_note() && !inbox.as_ref().is_some_and(|inbox| f.is_in(inbox)));
         Ok(files)
     }
 }

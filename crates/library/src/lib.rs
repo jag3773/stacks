@@ -9,6 +9,7 @@
 
 pub mod annotations;
 pub mod attachments;
+pub mod automatic;
 pub mod bases;
 pub mod batch;
 pub mod batch_actions;
@@ -17,6 +18,7 @@ pub mod citation;
 pub mod citations;
 pub mod cite;
 pub mod citekey;
+pub mod completion;
 pub mod csl;
 pub mod duplicates;
 pub mod export;
