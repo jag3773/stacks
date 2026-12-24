@@ -1,5 +1,5 @@
-//! Batch actions, ported from the plugin's `batch.test.ts`. Its cases on the library's base are in
-//! `settings_base.rs` or belong to the base's writer; those on the network belong to `network`.
+//! Batch actions, ported from the plugin's `batch.test.ts`. Its cases on the views of the library's base and on
+//! lost connections are about other modules, and are not here.
 
 mod common;
 
