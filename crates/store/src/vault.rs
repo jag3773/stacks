@@ -15,6 +15,8 @@ use platform::signal::Signal;
 
 use logic::{lang::tr, markdown, note::Note};
 
+use crate::fs::{rename_new, respell, same_file};
+
 /// Folder offered for a first vault: `Notes` in the user's Documents, or
 /// in their home folder if they have no Documents.
 pub fn default_vault() -> Option<PathBuf> {
@@ -94,6 +96,17 @@ fn is_dir(entry: &fs::DirEntry) -> bool {
     entry.file_type().is_ok_and(|kind| kind.is_dir() || (kind.is_symlink() && entry.path().is_dir()))
 }
 
+/// The date and size of a plain file, link followed: those of what the link points to, which is what a
+/// save writes. `None` for a pipe or a device, whose reader would wait for ever, and for a link to nothing.
+fn plain_file(entry: &fs::DirEntry) -> Option<fs::Metadata> {
+    let kind = entry.file_type().ok()?;
+    if !(kind.is_file() || kind.is_symlink()) {
+        return None;
+    }
+    let meta = if kind.is_symlink() { fs::metadata(entry.path()) } else { entry.metadata() };
+    meta.ok().filter(|meta| meta.is_file())
+}
+
 /// Fingerprint of the vault's state: the paths of its notes, the other files it shows and its folders,
 /// and the date of each file. It changes as soon as another program touches it, without
 /// reading a single file.
@@ -113,11 +126,11 @@ pub fn fingerprint(root: &Path) -> u64 {
                     seen.push((path.clone(), None));
                     dirs.push(path);
                 }
-            } else if path.extension().is_some_and(|e| e == "md") {
-                seen.push((path, entry.metadata().and_then(|m| m.modified()).ok()));
-            } else if is_file_shown(&path) {
+            } else if path.extension().is_some_and(|e| e == "md") || is_file_shown(&path) {
                 // Another program adding an attachment, or rewriting the open table or diagram, must be seen.
-                seen.push((path, entry.metadata().and_then(|m| m.modified()).ok()));
+                if let Some(meta) = plain_file(&entry) {
+                    seen.push((path, meta.modified().ok()));
+                }
             }
         }
     }
@@ -165,11 +178,15 @@ pub fn rescan(root: &Path, known: &[Note]) -> (Vec<Note>, Vec<PathBuf>, Vec<Path
     (notes, dirs, images)
 }
 
-/// Folders that could not be listed, and why.
+/// Folders that could not be listed and notes that could not be read, and why. `InvalidData`: a note that is
+/// not UTF-8 text.
 pub type Unreadable = Vec<(PathBuf, io::ErrorKind)>;
 
 /// Like `rescan`, with the folders that could not be listed and why: the root itself when the whole
 /// vault cannot be read. A folder inside one of them is not reached, so not reported.
+///
+/// A note that could not be read is there too, and among the notes with an empty text: it is not an empty
+/// note, and nothing may offer to throw it away or write over it as one.
 pub fn rescan_full(root: &Path, known: &[Note]) -> (Vec<Note>, Vec<PathBuf>, Vec<PathBuf>, Unreadable) {
     let mut unreadable = Vec::new();
     let known: HashMap<&Path, &Note> = known.iter().map(|n| (n.path.as_path(), n)).collect();
@@ -198,17 +215,21 @@ pub fn rescan_full(root: &Path, known: &[Note]) -> (Vec<Note>, Vec<PathBuf>, Vec
                     dirs.push(path);
                 }
             } else if path.extension().is_some_and(|e| e == "md") {
-                files.push((path, entry.metadata().and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH)));
-            } else if is_file_shown(&path) {
+                if let Some(meta) = plain_file(&entry) {
+                    files.push((path, meta.modified().unwrap_or(UNIX_EPOCH)));
+                }
+            } else if is_file_shown(&path) && plain_file(&entry).is_some() {
                 images.push(path);
             }
         }
     }
+    let mut unread = Vec::new();
     let note = |(path, mtime): &(PathBuf, SystemTime)| {
         let template = in_templates(root, path);
         match known.get(path.as_path()) {
-            // Unchanged on disk: reused as is.
-            Some(old) if old.mtime == *mtime => {
+            // Unchanged on disk: reused as is. Without text, it may be a note that could not be read: a
+            // permission given back changes no date.
+            Some(old) if old.mtime == *mtime && !old.body.is_empty() => {
                 // Shared lists, nothing reparsed; a template keeps none of them.
                 let mut note = (*old).clone();
                 if template {
@@ -217,13 +238,17 @@ pub fn rescan_full(root: &Path, known: &[Note]) -> (Vec<Note>, Vec<PathBuf>, Vec
                 note
             }
             _ => {
-                let text = Arc::from(fs::read_to_string(path).unwrap_or_default());
+                let text = Arc::from(fs::read_to_string(path).unwrap_or_else(|e| {
+                    unread.push((path.clone(), e.kind()));
+                    String::new()
+                }));
                 Note::from_text(stem(path), path.clone(), *mtime, text, template)
             }
         }
     };
     let mut notes: Vec<Note> = files.iter().map(note).collect();
     notes.sort_by_key(|note| std::cmp::Reverse(note.mtime));
+    unreadable.extend(unread);
     (notes, found, images, unreadable)
 }
 
@@ -236,30 +261,41 @@ pub fn clean_name(name: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
-/// The entry of `dir` called `file` (a file name), ignoring case: the file systems of Windows and
-/// macOS do, so a name that differs only by case is taken there, and would be a trap elsewhere.
+/// The entry of `dir` called `file` (a file name), ignoring case and accent encoding (`name_key`): the file
+/// systems of Windows and macOS do, so a name that differs only by them is taken there, and would be a
+/// trap elsewhere.
 pub fn name_taken(dir: &Path, file: &str) -> Option<PathBuf> {
-    let want = file.to_lowercase();
-    fs::read_dir(dir)
-        .ok()?
-        .flatten()
-        .find(|entry| entry.file_name().to_string_lossy().to_lowercase() == want)
-        .map(|entry| entry.path())
+    called(dir, file).next()
 }
 
-/// `to` is the name of something that is not `from` (only the case of its own name may change).
+/// Every entry of `dir` that answers to `file`: a disk that tells case apart may hold several.
+fn called(dir: &Path, file: &str) -> impl Iterator<Item = PathBuf> + use<> {
+    let want = name_key(file);
+    let entries = fs::read_dir(dir).into_iter().flatten().flatten();
+    entries.filter(move |entry| name_key(&entry.file_name().to_string_lossy()) == want).map(|entry| entry.path())
+}
+
+/// `to` is the name of something that is not `from` (only the case and accents of its own name may change).
 pub fn taken_by_other(from: &Path, to: &Path) -> bool {
-    let taken = to.parent().zip(to.file_name()).and_then(|(dir, file)| name_taken(dir, &file.to_string_lossy()));
-    taken.is_some_and(|other| other != from)
+    let Some((dir, file)) = to.parent().zip(to.file_name()) else { return false };
+    called(dir, &file.to_string_lossy()).any(|other| other != from && !same_file(&other, from))
 }
 
-/// Moves or renames, never overwriting what already has that name. Only the case of
+/// Moves or renames, never overwriting what already has that name, even if it appeared a moment ago. Only
+/// the case and accents of its own name may change.
 pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
-    if taken_by_other(from, to) {
+    let taken = || {
         let taken = tr("this name is already taken", "ce nom est déjà pris");
-        return Err(io::Error::new(io::ErrorKind::AlreadyExists, taken));
+        io::Error::new(io::ErrorKind::AlreadyExists, taken)
+    };
+    if from == to {
+        return Ok(());
     }
-    fs::rename(from, to)
+    if taken_by_other(from, to) {
+        return Err(taken());
+    }
+    let moved = if same_file(from, to) { respell(from, to) } else { rename_new(from, to) };
+    moved.map_err(|e| if e.kind() == io::ErrorKind::AlreadyExists { taken() } else { e })
 }
 
 /// Text of a new note called `name`: its title and a blank line to write under it.
@@ -427,25 +463,17 @@ pub fn restore(root: &Path, path: &Path) -> io::Result<PathBuf> {
     move_to_free(path, root)
 }
 
-/// Moves `path` into `dir` under a free name, which is reserved first (`reserve`): two movers never
-/// pick the same name, and nothing is overwritten. The reservation, still empty, is what the rename
-/// replaces; if the move fails it is taken away again.
+/// Moves `path` into `dir` under a free name. A name taken since it was chosen is refused by the rename:
+/// the next one is tried, so two movers never share a name and nothing is overwritten.
 fn move_to_free(path: &Path, dir: &Path) -> io::Result<PathBuf> {
-    // A missing source fails here, before a placeholder is created (it could be the very name asked for).
     let folder = path.symlink_metadata()?.is_dir();
-    let free = reserve(dir, path.file_name().unwrap_or_default(), folder)?;
-    let mut moved = fs::rename(path, &free);
-    if moved.is_err() && folder && cfg!(windows) {
-        // Windows does not rename a folder onto another, even an empty one: step aside (the name could be
-        // taken in this gap, then the rename fails and nothing is lost).
-        let _ = fs::remove_dir(&free);
-        moved = fs::rename(path, &free);
+    loop {
+        let free = free_name(dir, path.file_name().unwrap_or_default(), folder);
+        match rename_new(path, &free) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && free.symlink_metadata().is_ok() => continue,
+            other => return other.map(|()| free),
+        }
     }
-    if let Err(e) = moved {
-        let _ = if folder { fs::remove_dir(&free) } else { fs::remove_file(&free) };
-        return Err(e);
-    }
-    Ok(free)
 }
 
 /// File name (without extension) taken from the first non-empty line.
@@ -495,8 +523,9 @@ fn reserve(dir: &Path, name: &std::ffi::OsStr, folder: bool) -> io::Result<PathB
 }
 
 /// Copies `from` to `to`, which exists already, empty (see `reserve`): a file is first written under a
-/// hidden name then renamed over it, so an interrupted copy never leaves a half file. Returns the number of files copied and of items
-/// left out (symbolic links, hidden files, things other than files).
+/// hidden name then renamed over it, so an interrupted copy never leaves a half file, and `clean_up` finds
+/// what it leaves. Returns the number of files copied and of items left out (symbolic links, hidden files,
+/// things other than files).
 fn copy_into(from: &Path, to: &Path, skipped: &mut usize) -> io::Result<usize> {
     if from.is_dir() {
         let mut entries: Vec<_> = fs::read_dir(from)?.flatten().collect();
@@ -519,7 +548,7 @@ fn copy_into(from: &Path, to: &Path, skipped: &mut usize) -> io::Result<usize> {
         }
         return Ok(files);
     }
-    let part = to.with_file_name(format!(".{}.stacks-part", to.file_name().unwrap_or_default().to_string_lossy()));
+    let (part, _) = staging(to)?;
     let copied = fs::copy(from, &part).and_then(|_| fs::rename(&part, to));
     if copied.is_err() {
         let _ = fs::remove_file(&part);
@@ -586,6 +615,11 @@ pub fn save_image(dir: &Path, extension: &str, bytes: &[u8]) -> io::Result<Strin
     Ok(path.file_name().unwrap_or_default().to_string_lossy().into_owned())
 }
 
+/// How the lines of `text` end, by its first one: what is added to a note ends the same way.
+pub fn line_ending(text: &str) -> &'static str {
+    if text.split_once('\n').is_some_and(|(first, _)| first.ends_with('\r')) { "\r\n" } else { "\n" }
+}
+
 /// Appends the line `text` at the bottom of the note named `name` (the daily note), wherever it is
 /// stored in the vault; failing that creates it at the root, titled with its name. Returns its file.
 /// A capture reads only file names, never notes: it stays instant
@@ -606,52 +640,59 @@ pub fn capture(root: &Path, name: &str, text: &str) -> io::Result<PathBuf> {
                 if first_visit(&mut visited, &path) {
                     dirs.push(path);
                 }
-            } else if entry.file_name().to_string_lossy() == file {
+            } else if entry.file_name().to_string_lossy() == file && plain_file(&entry).is_some() {
                 found = Some(path);
             }
         }
     }
     let path = found.unwrap_or_else(|| root.join(&file));
+    // A pipe or a folder with the name of the note: reading the first would wait for ever.
+    if fs::metadata(&path).is_ok_and(|meta| !meta.is_file()) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
     let mut body = match fs::read_to_string(&path) {
         Ok(body) => body,
         Err(e) if e.kind() == io::ErrorKind::NotFound => new_note_text(name),
         Err(e) => return Err(e),
     };
+    let end = line_ending(&body);
     if !body.ends_with('\n') {
-        body.push('\n');
+        body.push_str(end);
     }
     // A list line, unless it is already written that way (`- [ ] …`).
     let text = text.trim();
-    body.push_str(&if text.starts_with("- ") { format!("{text}\n") } else { format!("- {text}\n") });
+    body.push_str(&if text.starts_with("- ") { format!("{text}{end}") } else { format!("- {text}{end}") });
     write(&path, &body)?;
     Ok(path)
 }
 
-/// Saves the note and returns its path; a new note is created in
-/// `dir`. If `synced` (the file name
-/// already followed the title), the file is renamed when the title changes, unless
-/// the new name is already taken.
+/// Saves the note and returns its path; a new note is created in `dir`. If `synced` (the file name already
+/// followed the title), the file is renamed when the title changes, unless the new name is already taken:
+/// it then keeps its name.
+///
+/// The text goes into the file as it is called now, and the file is renamed next. The other way round,
+/// writing the new name then deleting the old one, would delete the note on a disk where both are one file.
 pub fn save(dir: &Path, current: Option<&Path>, synced: bool, content: &str) -> io::Result<PathBuf> {
     let title = title_of(content);
-    let target = match current {
-        Some(p) => {
-            title_rename(p, &title, synced).filter(|to| !taken_by_other(p, to)).unwrap_or_else(|| p.to_path_buf())
-        }
-        None => create_free(dir, &title, "md")?.0,
-    };
-    if let Err(e) = write(&target, content) {
-        // A name reserved for a new note is not left empty behind a failed write.
-        if current.is_none() {
+    let Some(path) = current else {
+        let target = create_free(dir, &title, "md")?.0;
+        if let Err(e) = write(&target, content) {
+            // A name reserved for a new note is not left empty behind a failed write.
             let _ = fs::remove_file(&target);
+            return Err(e);
         }
-        return Err(e);
+        return Ok(target);
+    };
+    let target = title_rename(path, &title, synced).filter(|to| !taken_by_other(path, to));
+    if let Some(target) = &target {
+        platform::atomic::allowed(target)?;
     }
-    if let Some(old) = current
-        && old != target
-    {
-        fs::remove_file(old)?;
+    write(path, content)?;
+    // The text is safe: a rename that fails leaves it under the old name, and the next save tries again.
+    match target {
+        Some(target) if rename(path, &target).is_ok() => Ok(target),
+        _ => Ok(path.to_path_buf()),
     }
-    Ok(target)
 }
 
 #[cfg(test)]
