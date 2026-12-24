@@ -1,4 +1,4 @@
-//! The vaults Bref has opened, to switch between them in a keystroke: their list (file `vaults` of the
+//! The vaults Stacks has opened, to switch between them in a keystroke: their list (file `vaults` of the
 //! config folder), and what each one had on screen when it was left (file `session-{id}`). Pure: the
 //! shell reads and writes the files.
 

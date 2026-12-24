@@ -79,7 +79,7 @@ const PROMPTS: &[(&str, &str, &str, &[(&str, &str, bool)])] = &[
 pub fn list() -> Vec<Value> {
     let mut resources: Vec<Value> = PAGES.iter().map(|(page, text)| page_resource(page, text)).collect();
     resources.push(json!({
-        "uri": "bref://library",
+        "uri": "stacks://library",
         "name": "library",
         "title": "Diagram library",
         "description": "Forms, heads, routes, UML relationships, library shapes and starting points.",
@@ -91,14 +91,14 @@ pub fn list() -> Vec<Value> {
 pub fn templates() -> Vec<Value> {
     vec![
         json!({
-            "uriTemplate": "bref://note/{path}",
+            "uriTemplate": "stacks://note/{path}",
             "name": "note",
             "title": "A note",
             "description": "The text of a note. path is relative to the vault, as list_notes shows it.",
             "mimeType": "text/markdown",
         }),
         json!({
-            "uriTemplate": "bref://diagram/{path}",
+            "uriTemplate": "stacks://diagram/{path}",
             "name": "diagram",
             "title": "A diagram",
             "description": "A canvas diagram as JSON and as SVG. path is relative to the vault.",
@@ -109,27 +109,27 @@ pub fn templates() -> Vec<Value> {
 
 pub fn read(server: &mut Server, uri: &str) -> Result<Vec<Value>, String> {
     let uri = decode(uri);
-    if let Some(page) = uri.strip_prefix("bref://guide/") {
+    if let Some(page) = uri.strip_prefix("stacks://guide/") {
         let Some((_, text)) = PAGES.iter().find(|(name, _)| *name == page) else {
             return Err(format!("no guide page `{page}`"));
         };
         return Ok(vec![text_content(&uri, "text/markdown", text)]);
     }
-    if uri == "bref://library" {
+    if uri == "stacks://library" {
         let value = draw::library_value(None)?;
         return Ok(vec![text_content(&uri, "application/json", &value.to_string())]);
     }
-    if let Some(path) = uri.strip_prefix("bref://note/") {
+    if let Some(path) = uri.strip_prefix("stacks://note/") {
         let vault = server.need().map_err(|outcome| sentence(&outcome))?;
         let note = vault.find_note(path)?;
         let (text, _) = vault::read_text(&note.path)?;
-        return Ok(vec![text_content(&format!("bref://note/{path}"), "text/markdown", &text)]);
+        return Ok(vec![text_content(&format!("stacks://note/{path}"), "text/markdown", &text)]);
     }
-    if let Some(path) = uri.strip_prefix("bref://diagram/") {
+    if let Some(path) = uri.strip_prefix("stacks://diagram/") {
         let vault = server.need().map_err(|outcome| sentence(&outcome))?;
         let file = vault.find_file(path)?;
         let svg = std::fs::read_to_string(&file).map_err(super::disk)?;
-        let shown = format!("bref://diagram/{}", vault::rel(&vault.root, &file));
+        let shown = format!("stacks://diagram/{}", vault::rel(&vault.root, &file));
         let body = draw::read_diagram(vault, &json!({"path": vault::rel(&vault.root, &file)}));
         if body.is_error {
             return Err(sentence(&body));
@@ -174,7 +174,7 @@ pub fn prompt(name: &str, args: &Value) -> Result<Value, String> {
 fn page_resource(page: &str, text: &str) -> Value {
     let title = text.lines().find_map(|line| line.strip_prefix("# ")).unwrap_or(page);
     json!({
-        "uri": format!("bref://guide/{page}"),
+        "uri": format!("stacks://guide/{page}"),
         "name": page,
         "title": title,
         "description": format!("User guide: {title}."),
@@ -207,11 +207,11 @@ fn value<'a>(values: &'a [(&str, String)], key: &str) -> &'a str {
     values.iter().find(|(name, _)| *name == key).map(|(_, value)| value.as_str()).unwrap_or("")
 }
 
-/// How a UML diagram is drawn on Bref's canvas, so that it stays a diagram the user can edit and
+/// How a UML diagram is drawn on Stacks's canvas, so that it stays a diagram the user can edit and
 /// that follows UML: shared by the prompts that draw.
 const UML: &str = "\
 Draw on the canvas with create_diagram from shapes, links and fragments, not from Mermaid: the user moves and edits \
-these shapes in Bref. Call diagram_library first for the forms and relations. \
+these shapes in Stacks. Call diagram_library first for the forms and relations. \
 Sequence diagram: one scenario per diagram. Lifelines (form lifeline) left to right in the order they first take part, \
 the one that starts first; name each by its role or component, at most about seven. Messages in time order: sync for a call \
 that waits, with its reply (dashed) carrying what comes back; async for an event or a call that does not wait; create and \
@@ -228,13 +228,13 @@ fn document_feature(values: &[(&str, String)]) -> String {
     let feature = value(values, "feature");
     let code = value(values, "code");
     format!(
-        "Document the feature \"{feature}\" in this Bref vault. \
-Read bref://guide/writing, bref://guide/links, bref://guide/diagrams and bref://guide/uml first. \
+        "Document the feature \"{feature}\" in this Stacks vault. \
+Read stacks://guide/writing, stacks://guide/links, stacks://guide/diagrams and stacks://guide/uml first. \
 Search the vault for notes that already mention it, and follow their links. \
 Create one note: the context, the decisions, and how it works. Link the notes it touches by name with [[Note]]. \
 Add a technical part: the parts involved and how they talk. Draw a class diagram of the main types and a sequence diagram \
 of the main scenario, and explain each in a few sentences under it. {UML} \
-Do not delete a file. When you are done, show the note in Bref with show. \
+Do not delete a file. When you are done, show the note in Stacks with show. \
 The code to start from:\n{code}"
     )
 }
@@ -242,8 +242,8 @@ The code to start from:\n{code}"
 fn architecture(values: &[(&str, String)]) -> String {
     let project = value(values, "project");
     format!(
-        "Write an architecture overview of \"{project}\" in this Bref vault. \
-Read bref://guide/diagrams and bref://guide/uml. \
+        "Write an architecture overview of \"{project}\" in this Stacks vault. \
+Read stacks://guide/diagrams and stacks://guide/uml. \
 Create a hub note that links to one note per part. \
 Draw a component diagram and a package diagram with create_diagram, embed them, and render them. \
 Use diagram_library for the forms and relationships. Do not delete a file."
@@ -254,8 +254,8 @@ fn uml(values: &[(&str, String)]) -> String {
     let scope = value(values, "scope");
     let kind = value(values, "kind");
     format!(
-        "Draw one {kind} diagram of this code, as a Bref canvas diagram. \
-Read bref://guide/uml. {UML} \
+        "Draw one {kind} diagram of this code, as a Stacks canvas diagram. \
+Read stacks://guide/uml. {UML} \
 Put it in a short note that says what it shows. Do not delete a file.\n\n{scope}"
     )
 }
@@ -265,7 +265,7 @@ fn review(values: &[(&str, String)]) -> String {
     format!(
         "Review the note \"{note}\". Read it, then add_comment on each passage that is unclear, wrong, or missing, \
 one comment per passage, and only where the passage occurs once. \
-Read bref://guide/comments for the markup. Do not change the note except through add_comment, and do not delete a file."
+Read stacks://guide/comments for the markup. Do not change the note except through add_comment, and do not delete a file."
     )
 }
 
@@ -275,12 +275,12 @@ fn weekly(values: &[(&str, String)]) -> String {
         date => date.to_string(),
     };
     format!(
-        "Review the week, Monday to Sunday, that holds {day} in this Bref vault. Read bref://guide/daily-notes and bref://guide/links. \
+        "Review the week, Monday to Sunday, that holds {day} in this Stacks vault. Read stacks://guide/daily-notes and stacks://guide/links. \
 Find the daily notes of those seven days with search_notes or list_notes (sort recent) and read each with read_note. \
 Do not call daily_note for a day that has no note: it would create an empty one. \
 Create one note that sums the week up: what was done, what was decided, what is still open. \
 Link each daily note and each note they mention by name with [[Note]]. Do not delete a file. \
-When you are done, show the note in Bref with show."
+When you are done, show the note in Stacks with show."
     )
 }
 

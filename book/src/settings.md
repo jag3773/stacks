@@ -1,6 +1,6 @@
 # Settings and appearance
 
-Every choice Bref offers is in one place: the **Settings** tab. Open it with `Ctrl + ,`, the gear at the bottom of the rail, or `settings` in the palette.
+Every choice Stacks offers is in one place: the **Settings** tab. Open it with `Ctrl + ,`, the gear at the bottom of the rail, or `settings` in the palette.
 
 ## The settings tab
 
@@ -25,7 +25,7 @@ It opens as a tab of the active pane, like a note. Put it next to a note to try 
 
 **The palette commands stay.** `theme`, `font`, `page width`, `wide tables`, `formatting bar`, `animations` and `updates` still work: the tab is the map, the palette the shortcut. `theme` in the palette still previews each theme as you move through the list.
 
-**Edited by hand.** If you change the `settings` file while Bref runs, opening the tab again (`Ctrl + ,`) reads it and applies it.
+**Edited by hand.** If you change the `settings` file while Stacks runs, opening the tab again (`Ctrl + ,`) reads it and applies it.
 
 ### What each section holds
 
@@ -33,7 +33,7 @@ It opens as a tab of the active pane, like a note. Put it next to a note to try 
 - **Editor**: the page width, wide tables, the formatting bar.
 - **Files & links**: the vault (its folder, **Open another…**, **Clone…**), where new notes and daily notes go, the trash (**Restore…**), the [configuration folder](vault.md#configuration-files).
 - **Sync & backup**: git (the server the vault syncs with, the time of the last sync, **Sync now**, or **Connect…** for a vault not linked yet), and a backup of the whole vault. See [Syncing a vault](sync.md).
-- **Agents**: what [`bref mcp`](agents.md) gives an agent, **Read and write** or **Read only**, and the configuration to copy: the JSON for Claude Desktop, Cursor, VS Code and the others, and the command for Claude Code. Both name this copy of Bref by its full path. **Copy** puts it on the clipboard.
+- **Agents**: what [`stacks mcp`](agents.md) gives an agent, **Read and write** or **Read only**, and the configuration to copy: the JSON for Claude Desktop, Cursor, VS Code and the others, and the command for Claude Code. Both name this copy of Stacks by its full path. **Copy** puts it on the clipboard.
 - **Shortcuts**: how many you changed, and the list itself (the help panel, `F1`), where you [change them](#changing-a-shortcut).
 - **Updates & about**: the version, **Check now**, the daily check on or off (see [Updates](updates.md)), the guide, the code and Ko-fi.
 
@@ -41,10 +41,10 @@ It opens as a tab of the active pane, like a note. Put it next to a note to try 
 
 The cards of **Appearance** in the settings tab, or `theme` in the palette.
 
-- 13 themes: Bref Dark and Bref Light, Dracula, One Dark, Gruvbox (dark and light), Nord, Catppuccin (Mocha and Latte), Tokyo Night, Rosé Pine, Solarized (dark and light).
+- 13 themes: Stacks Dark and Stacks Light, Dracula, One Dark, Gruvbox (dark and light), Nord, Catppuccin (Mocha and Latte), Tokyo Night, Rosé Pine, Solarized (dark and light).
 - In the settings tab, each card shows the theme's page, text and accent. A click, or `Left` and `Right` on the row, applies it at once, the tab included.
 - In the palette, each theme is applied as you move through the list, so you see it before choosing. `Enter` keeps it, `Esc` goes back to the one you had.
-- `Default` follows the light or dark setting of your system, with Bref Light or Bref Dark.
+- `Default` follows the light or dark setting of your system, with Stacks Light or Stacks Dark.
 - In every theme, links, secondary text and the titles of colored panels are adjusted to a contrast of at least 4.5:1 (WCAG AA).
 
 **The look.** The window is a warm ground, a little darker than the page in every theme. The note, the panel and the right dock lie on it as rounded sheets, eight pixels apart. Page titles are in a serif, while note titles follow your font.
@@ -56,7 +56,7 @@ The cards of **Appearance** in the settings tab, or `theme` in the palette.
 
 ## Fonts
 
-Bref carries IBM Plex Sans (text), IBM Plex Mono (code) and IBM Plex Serif (page titles), under the SIL Open Font License (`assets/fonts/`). So it looks the same everywhere, with nothing to install.
+Stacks carries IBM Plex Sans (text), IBM Plex Mono (code) and IBM Plex Serif (page titles), under the SIL Open Font License (`assets/fonts/`). So it looks the same everywhere, with nothing to install.
 
 - **Change…** next to **App font** or **Code font** in the settings tab, or `font` in the palette, lists the fonts installed on your system. Type in the list to filter it.
 - Ideograms and emoji, which Plex does not draw, come from a font of your system.
@@ -86,7 +86,7 @@ A small table keeps its own size, and nothing goes past the window.
 
 ## Language
 
-French if the system language is French, English otherwise. Bref asks the system (Windows, macOS), or reads `LC_ALL`, `LC_MESSAGES` and `LANG` (Linux, or any system when started from a terminal).
+French if the system language is French, English otherwise. Stacks asks the system (Windows, macOS), or reads `LC_ALL`, `LC_MESSAGES` and `LANG` (Linux, or any system when started from a terminal).
 
 ## The settings file
 

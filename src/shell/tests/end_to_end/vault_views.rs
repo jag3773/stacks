@@ -77,15 +77,15 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     assert_eq!(fs::read_to_string(root.join("Renvoi.md")).unwrap(), format!("{meta}# Renvoi\n\n[[Fiche 2]]\n"));
     // Its tags count as those of the text; its aliases are offered after `[[`, and a link written
     // with one of them opens the note instead of creating one.
-    fs::write(root.join("Appli.md"), "---\ntags:\n  - enyaml\naliases: [Bref app]\n---\n# Appli\n").unwrap();
+    fs::write(root.join("Appli.md"), "---\ntags:\n  - enyaml\naliases: [Stacks app]\n---\n# Appli\n").unwrap();
     j.settle(cx);
-    assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Appli" && n.tags[..] == ["enyaml"] && n.aliases[..] == ["Bref app"])));
+    assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Appli" && n.tags[..] == ["enyaml"] && n.aliases[..] == ["Stacks app"])));
     let count = shell.read_with(cx, |s, _| s.notes.len());
     cx.simulate_keystrokes("secondary-end enter");
-    cx.simulate_input("[[bref a");
+    cx.simulate_input("[[stacks a");
     cx.simulate_keystrokes("enter");
-    assert!(text(cx).ends_with("[[Bref app]]"));
-    shell.update_in(cx, |s, window, cx| s.open_wiki("bref APP", window, cx));
+    assert!(text(cx).ends_with("[[Stacks app]]"));
+    shell.update_in(cx, |s, window, cx| s.open_wiki("stacks APP", window, cx));
     j.settle(cx);
     assert!(shell.read_with(cx, |s, _| s.pane().path.as_deref() == Some(&*root.join("Appli.md")) && s.notes.len() == count));
     fs::remove_file(root.join("Appli.md")).unwrap();

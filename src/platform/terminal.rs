@@ -42,7 +42,7 @@ pub fn open_terminal(dir: &Path) -> bool {
         && found.into_iter().any(|(program, args)| {
             // No console for the launcher (`cmd /c start`); the terminal opens its own.
             let child = crate::platform::command(&program).args(args).current_dir(dir).stdin(std::process::Stdio::null()).spawn();
-            // Once the terminal is closed, its process is reaped: no zombie while Bref runs.
+            // Once the terminal is closed, its process is reaped: no zombie while Stacks runs.
             child.map(|mut child| std::thread::spawn(move || child.wait())).is_ok()
         })
 }

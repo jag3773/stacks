@@ -22,7 +22,7 @@ pub enum FileKind {
     Picture,
     /// A PDF, a video, an archive…: unused when no note links it.
     Attachment,
-    /// A CSV or TSV table, or a Bref diagram (an SVG with its source): a document of its own,
+    /// A CSV or TSV table, or a Stacks diagram (an SVG with its source): a document of its own,
     /// opened from the tree, never reported as unused.
     Document,
 }
@@ -610,7 +610,7 @@ mod tests {
         let notes = [
             note("/v/a/Idées.md", "# Idées\n[[b]]"),
             note("/v/b/idées.md", "# idées\n"),
-            note("/v/Appli.md", "---\naliases: [Bref, App]\n---\n# Appli\n"),
+            note("/v/Appli.md", "---\naliases: [Stacks, App]\n---\n# Appli\n"),
             note("/v/App.md", "# App\n"),
             note("/v/Seule.md", "---\naliases: [Seule]\n---\n"),
         ];
@@ -680,7 +680,7 @@ mod tests {
             file("/v/a.zip", 1, FileKind::Attachment),
             file("/v/docs/rapport.pdf", 1, FileKind::Attachment),
             file("/v/budget.csv", 1, FileKind::Document),
-            // A Bref diagram is a document of its own, like a table (the review's `Schéma.svg`).
+            // A Stacks diagram is a document of its own, like a table (the review's `Schéma.svg`).
             file("/v/Schéma.svg", 1, FileKind::Document),
         ];
         let found = scan_of(&notes, &files, &[]);

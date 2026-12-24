@@ -8,7 +8,7 @@ pub fn save(path: &Path, bytes: &[u8]) -> io::Result<()> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let dir = path.parent().unwrap_or(Path::new("."));
     let (temp, mut file) = loop {
-        let temp = dir.join(format!(".bref-export-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        let temp = dir.join(format!(".stacks-export-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
         match fs::File::create_new(&temp) {
             Ok(file) => break (temp, file),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
@@ -62,6 +62,6 @@ mod tests {
             assert!(save(&link, b"replacement").is_err());
             assert_eq!(fs::read_to_string(&path).unwrap(), "é😀\nline");
         }
-        assert!(fs::read_dir(&dir).unwrap().all(|p| !p.unwrap().file_name().to_string_lossy().starts_with(".bref-export-")));
+        assert!(fs::read_dir(&dir).unwrap().all(|p| !p.unwrap().file_name().to_string_lossy().starts_with(".stacks-export-")));
     }
 }

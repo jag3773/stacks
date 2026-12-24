@@ -42,7 +42,7 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
     fs::create_dir(root.join("docs")).unwrap();
     fs::write(root.join("img/oubliée.png"), b"png").unwrap();
     fs::write(root.join("docs/rapport.pdf"), b"pdf").unwrap();
-    // A Bref diagram is a document of its own, opened from the tree: never unused.
+    // A Stacks diagram is a document of its own, opened from the tree: never unused.
     fs::write(root.join("Schéma.svg"), Diagram::default().to_svg(diagram::COLORS[0])).unwrap();
     shell.update(cx, |s, cx| {
         s.rescan(&root, cx);

@@ -1,4 +1,4 @@
-//! Several vaults, switched in one shortcut. Bref remembers the vaults it opened (`logic::vaults`); `Ctrl+O`
+//! Several vaults, switched in one shortcut. Stacks remembers the vaults it opened (`logic::vaults`); `Ctrl+O`
 //! lists them in the palette, and switching brings back what each one had on screen: its tabs and panes, its
 //! panel, its recent notes, its back and forward. A vault can wear a short name and a colour (a band at the
 //! top of the rail). Taking one off the list never touches its folder; one whose folder is gone stays listed,

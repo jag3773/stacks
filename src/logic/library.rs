@@ -12,7 +12,7 @@ use crate::lang::{fold, tr};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Preset {
     pub family: &'static str,
-    /// Stable English id of the family (never translated, never reordered): what `bref mcp` speaks.
+    /// Stable English id of the family (never translated, never reordered): what `stacks mcp` speaks.
     pub family_key: &'static str,
     pub name: &'static str,
     /// The icon of its row, and of what is dragged.
@@ -120,7 +120,7 @@ fn shapes() -> Vec<Preset> {
 
 /// A new diagram that already holds a few shapes, to start from.
 pub struct Template {
-    /// Stable English id (never translated, never reordered): what `bref mcp` speaks.
+    /// Stable English id (never translated, never reordered): what `stacks mcp` speaks.
     pub key: &'static str,
     pub name: &'static str,
     pub make: fn() -> Diagram,

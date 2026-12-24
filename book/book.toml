@@ -1,6 +1,6 @@
 [book]
-title = "Bref user guide"
-description = "How to use Bref, a fast, minimal note-taking app for plain Markdown files."
+title = "Stacks user guide"
+description = "How to use Stacks, a fast, minimal note-taking app for plain Markdown files."
 language = "en"
 src = "src"
 
@@ -9,9 +9,9 @@ build-dir = "book"
 create-missing = false
 
 [output.html]
-git-repository-url = "https://github.com/alarboulletmarin/bref"
-edit-url-template = "https://github.com/alarboulletmarin/bref/edit/main/book/{path}"
-site-url = "/bref/guide/"
+git-repository-url = "https://github.com/jag3773/stacks"
+edit-url-template = "https://github.com/jag3773/stacks/edit/main/book/{path}"
+site-url = "/stacks/guide/"
 no-section-label = true
 
 [output.html.fold]

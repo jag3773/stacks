@@ -1,5 +1,5 @@
-//! The running app's door, for `bref mcp`: a TCP port on 127.0.0.1 and a secret, both written in
-//! `<config>/bref/agent` when the window opens. One request a connection, one JSON line each way:
+//! The running app's door, for `stacks mcp`: a TCP port on 127.0.0.1 and a secret, both written in
+//! `<config>/stacks/agent` when the window opens. One request a connection, one JSON line each way:
 //! `{"secret", "show": path}` asks the window to show a file of its vault; the answer is
 //! `{"ok": true}` or `{"error": sentence}`. The secret keeps out the other programs of the machine,
 //! which can all reach 127.0.0.1. Only the standard library: TCP is the one local channel it has
@@ -30,8 +30,8 @@ pub struct Asked {
     pub answer: mpsc::Sender<Answer>,
 }
 
-/// What `bref mcp` says when no window answers: the file is written all the same.
-const NOT_OPEN: &str = "Bref is not open: start it to see the file";
+/// What `stacks mcp` says when no window answers: the file is written all the same.
+const NOT_OPEN: &str = "Stacks is not open: start it to see the file";
 
 fn door() -> PathBuf {
     config::path(File::Agent)
@@ -56,7 +56,7 @@ fn open_at(file: &Path, asked: Arc<Mutex<Vec<Asked>>>, signal: Arc<Signal>) -> i
     thread::Builder::new().name("agent door".into()).spawn(move || {
         for stream in listener.incoming().flatten() {
             if let Err(e) = serve(stream, &secret, &asked, &signal) {
-                eprintln!("bref: agent door: {e}");
+                eprintln!("stacks: agent door: {e}");
             }
         }
     })?;
@@ -78,7 +78,7 @@ fn serve(mut stream: TcpStream, secret: &str, asked: &Mutex<Vec<Asked>>, signal:
             let (answer, wait) = mpsc::channel();
             asked.lock().unwrap_or_else(|e| e.into_inner()).push(Asked { path, answer });
             signal.raise();
-            wait.recv_timeout(Duration::from_secs(5)).unwrap_or_else(|_| Err("Bref did not answer".into()))
+            wait.recv_timeout(Duration::from_secs(5)).unwrap_or_else(|_| Err("Stacks did not answer".into()))
         }
     };
     let reply = match answer {
@@ -112,7 +112,7 @@ fn show_at(file: &Path, path: &Path) -> Answer {
     stream.set_read_timeout(Some(Duration::from_secs(6))).map_err(|e| e.to_string())?;
     writeln!(stream, "{}", json!({"secret": secret, "show": path})).map_err(|_| NOT_OPEN.to_string())?;
     let mut line = String::new();
-    BufReader::new(&stream).read_line(&mut line).map_err(|_| "Bref did not answer".to_string())?;
+    BufReader::new(&stream).read_line(&mut line).map_err(|_| "Stacks did not answer".to_string())?;
     let reply: Value = serde_json::from_str(&line).map_err(|_| NOT_OPEN.to_string())?;
     match reply["error"].as_str() {
         Some(error) => Err(error.to_string()),
@@ -128,7 +128,7 @@ mod tests {
 
     /// A window that answers each request with `answer`, through a door in `dir`.
     fn window(dir: &Path, answer: fn(&Path) -> Answer) -> PathBuf {
-        let file = dir.join("bref/agent");
+        let file = dir.join("stacks/agent");
         let (asked, signal) = (Arc::new(Mutex::new(Vec::<Asked>::new())), Arc::new(Signal::default()));
         open_at(&file, asked.clone(), signal.clone()).unwrap();
         thread::spawn(move || {

@@ -4,8 +4,8 @@ A `.csv` or `.tsv` file of the vault shows in the tree and opens in a grid, in p
 
 ## Detection
 
-- **Encoding**: from the byte order mark; else UTF-8 if the file is valid UTF-8; else Windows-1252. Bref reads and writes UTF-8, UTF-16, ISO-8859-1 and Windows-1252.
-- **Delimiter**: `,` `;` tab `|` `:` or space. Bref picks the one that splits most lines into the same number of fields, quotes respected.
+- **Encoding**: from the byte order mark; else UTF-8 if the file is valid UTF-8; else Windows-1252. Stacks reads and writes UTF-8, UTF-16, ISO-8859-1 and Windows-1252.
+- **Delimiter**: `,` `;` tab `|` `:` or space. Stacks picks the one that splits most lines into the same number of fields, quotes respected.
 - **Header row**: the first row is a header unless it holds numbers.
 
 **To change them**, click one in the bar above the grid, or search `table` in the palette. The file is read again that way, and the choice is kept for that file. **Detect automatically** forgets it.
@@ -63,7 +63,7 @@ Each column starts as wide as its longest cell among the first 200 rows, up to 4
 - **Double-click the edge**: the column fits its text, beyond 40 characters, up to the width of the view.
 - `Alt + .` and `Alt + ,` widen and narrow the columns of the selection by one character. **Fit the column to its text** and **Reset the column widths** are in the palette.
 
-A column can be made as narrow as three characters, never less: a cut cell ends with an ellipsis, and its full text is in the cell and the copy. The widths are kept for the file, in characters, so the zoom keeps their proportions. They follow their columns when you insert, move or delete some, and the file when you rename, move or trash it in Bref. Setting a width does not change the file and is not undone with `Ctrl + Z`.
+A column can be made as narrow as three characters, never less: a cut cell ends with an ellipsis, and its full text is in the cell and the copy. The widths are kept for the file, in characters, so the zoom keeps their proportions. They follow their columns when you insert, move or delete some, and the file when you rename, move or trash it in Stacks. Setting a width does not change the file and is not undone with `Ctrl + Z`.
 
 ## Copy, paste, export
 

@@ -1,4 +1,4 @@
-//! `bref mcp` over real pipes: one session, the way a client drives the binary.
+//! `stacks mcp` over real pipes: one session, the way a client drives the binary.
 
 use std::{
     fs,
@@ -18,10 +18,10 @@ struct Client {
 
 impl Client {
     fn start(root: &Path, read_only: bool) -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_bref"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stacks"));
         // A French system: what the server tells the model stays in English.
         command.arg("mcp").arg("--vault").arg(root).env("LC_ALL", "fr_FR.UTF-8").env("LANG", "fr_FR.UTF-8");
-        // A config of its own: `show` must never reach a Bref window open on this machine.
+        // A config of its own: `show` must never reach a Stacks window open on this machine.
         let config = config(root);
         command.env("XDG_CONFIG_HOME", &config).env("APPDATA", &config).env("HOME", &config);
         if read_only {
@@ -66,11 +66,11 @@ fn config(root: &Path) -> std::path::PathBuf {
 /// Where the app writes its door (`platform::link`) under the config folder `config`.
 fn door(config: &Path) -> std::path::PathBuf {
     let dir = if cfg!(target_os = "macos") { config.join("Library/Application Support") } else { config.to_path_buf() };
-    dir.join("bref/agent")
+    dir.join("stacks/agent")
 }
 
 fn scratch(name: &str) -> std::path::PathBuf {
-    let root = std::env::temp_dir().join(format!("bref-mcp-bin-{}-{name}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("stacks-mcp-bin-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
     root
@@ -82,7 +82,7 @@ fn a_session_over_pipes() {
     let mut client = Client::start(&root, false);
     let init = client.ask("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}));
     assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
-    assert_eq!(init["result"]["serverInfo"]["name"], "bref");
+    assert_eq!(init["result"]["serverInfo"]["name"], "stacks");
     client.notify("notifications/initialized");
     let ping = client.ask("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
@@ -105,12 +105,12 @@ fn a_session_over_pipes() {
     assert_eq!(rendered["result"]["content"][1]["mimeType"], "image/png");
     let library = client.ask("tools/call", json!({"name": "diagram_library", "arguments": {"family": "class"}}));
     assert_eq!(library["result"]["structuredContent"]["shapes"][0]["name"], "Class");
-    let guide = client.ask("resources/read", json!({"uri": "bref://guide/links"}));
+    let guide = client.ask("resources/read", json!({"uri": "stacks://guide/links"}));
     assert!(guide["result"]["contents"][0]["text"].as_str().unwrap().contains("[["));
-    // `show` with no Bref open: a sentence, the note is there all the same.
+    // `show` with no Stacks open: a sentence, the note is there all the same.
     let alone = client.ask("tools/call", json!({"name": "show", "arguments": {"note": "Session"}}));
     assert_eq!(alone["result"]["isError"], true);
-    assert!(alone["result"]["content"][0]["text"].as_str().unwrap().contains("Bref is not open"));
+    assert!(alone["result"]["content"][0]["text"].as_str().unwrap().contains("Stacks is not open"));
     // A window listening at its door: it is asked for the note's absolute path, with the secret.
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let door = door(&config(&root));

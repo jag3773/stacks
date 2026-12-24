@@ -2,13 +2,13 @@
 
 ## The window takes two seconds to open (Linux)
 
-Another Vulkan driver is slow to load. Bref already skips the NVIDIA one when the machine has no NVIDIA card, unless you set `VK_LOADER_DRIVERS_DISABLE` yourself. To see what remains, run `VK_LOADER_DEBUG=driver bref` in a terminal.
+Another Vulkan driver is slow to load. Stacks already skips the NVIDIA one when the machine has no NVIDIA card, unless you set `VK_LOADER_DRIVERS_DISABLE` yourself. To see what remains, run `VK_LOADER_DEBUG=driver stacks` in a terminal.
 
 ## The window does not open, with an error about a surface or an adapter
 
 There is no usable Vulkan driver. Install the one for your GPU: `vulkan-intel`, `vulkan-radeon`, `nvidia-utils`… on Arch; `mesa-vulkan-drivers` on Ubuntu.
 
-## macOS or Windows refuses to open Bref
+## macOS or Windows refuses to open Stacks
 
 The downloads are not notarized or signed. See [macOS](install.md#macos) and [Windows](install.md#windows) for the one-time step.
 
@@ -22,11 +22,11 @@ Either another note already has that name, or the file name did not match the fi
 
 ## A message says something could not be saved
 
-Bref never drops a failed write in silence. A message at the bottom names what was lost: the settings, the shortcuts or the layout of the panes (the configuration folder is read-only or full), a pasted picture (the vault folder cannot be written), or a note whose links could not follow a rename (it stays as it was: fix its links by hand). Check that the folder exists and can be written, then do it again.
+Stacks never drops a failed write in silence. A message at the bottom names what was lost: the settings, the shortcuts or the layout of the panes (the configuration folder is read-only or full), a pasted picture (the vault folder cannot be written), or a note whose links could not follow a rename (it stays as it was: fix its links by hand). Check that the folder exists and can be written, then do it again.
 
 ## Changes made elsewhere show up late
 
-Bref is told by the system when the vault changes, and also looks at it every 30 seconds in case an event got lost. When the system cannot watch the folder, it looks every two seconds: on some network drives, or when Linux has run out of inotify watches. In that case, raise `fs.inotify.max_user_watches`.
+Stacks is told by the system when the vault changes, and also looks at it every 30 seconds in case an event got lost. When the system cannot watch the folder, it looks every two seconds: on some network drives, or when Linux has run out of inotify watches. In that case, raise `fs.inotify.max_user_watches`.
 
 See [Changes from other programs](vault.md#changes-from-other-programs).
 
@@ -34,9 +34,9 @@ See [Changes from other programs](vault.md#changes-from-other-programs).
 
 `git` must reach the repository without asking anything, and the vault must be in a plain state. See [Requirements](sync.md#requirements) and [What it refuses](sync.md#what-it-refuses).
 
-## Bref crashed
+## Stacks crashed
 
-The last crash is written to the file `crash` of the [configuration folder](vault.md#configuration-files), with the version of Bref. Attach it to a [bug report](https://github.com/alarboulletmarin/bref/issues): on Windows, the window has no console to show it.
+The last crash is written to the file `crash` of the [configuration folder](vault.md#configuration-files), with the version of Stacks. Attach it to a [bug report](https://github.com/jag3773/stacks/issues): on Windows, the window has no console to show it.
 
 ## Known limits
 

@@ -93,14 +93,9 @@ fn end_to_end(cx: &mut TestAppContext) {
     fs::write(root.join("Projets/Plan.md"), "# Plan\n\n[[Courses]]\n").unwrap();
     // The test config must not touch the user's.
     let _config = isolated_config(&root);
-    // What a version named "encre" left is read again as long as nothing exists under the new name.
-    let old = config::legacy_path(config::File::Config).parent().unwrap().to_path_buf();
-    fs::create_dir_all(&old).unwrap();
-    fs::write(old.join("config"), format!("{}\n", root.display())).unwrap();
-    fs::write(old.join("layout"), "graph split 260 0").unwrap();
+    fs::create_dir_all(config::path(config::File::Config).parent().unwrap()).unwrap();
+    config::save_config(&root, &[]);
     assert_eq!(config::load_config().0, Some(root.clone()));
-    assert_eq!(config::load(config::File::Layout), "graph split 260 0");
-    fs::remove_dir_all(&old).unwrap();
 
     cx.update(bind_keys);
     cx.update(init_fonts);

@@ -168,7 +168,7 @@ impl Row {
             Row::Config => tr("Where these settings, the shortcuts and the layout are kept, one file each.", "Où sont gardés ces réglages, les raccourcis et la disposition, un fichier chacun."),
             Row::Git => tr("Commit, receive, merge and send in one step; a conflict keeps both versions.", "Commiter, recevoir, fusionner et envoyer en une fois ; un conflit garde les deux versions."),
             Row::Backup => tr("The whole vault as one .tar.gz archive, in a folder you choose.", "Tout le coffre en une archive .tar.gz, dans le dossier de votre choix."),
-            Row::Server => tr("bref mcp lets an agent read and write the vault with Bref's rules: links, trash, diagrams. Nothing leaves this computer.", "bref mcp permet à un agent de lire et d'écrire le coffre avec les règles de Bref : liens, corbeille, schémas. Rien ne quitte cet ordinateur."),
+            Row::Server => tr("stacks mcp lets an agent read and write the vault with Stacks's rules: links, trash, diagrams. Nothing leaves this computer.", "stacks mcp permet à un agent de lire et d'écrire le coffre avec les règles de Stacks : liens, corbeille, schémas. Rien ne quitte cet ordinateur."),
             Row::Access => tr("Read only: the agent cannot write, rename or trash anything.", "Lecture seule : l'agent ne peut rien écrire, renommer ni mettre à la corbeille."),
             Row::Client => tr("Add this to the client's configuration file, next to its other servers.", "Ajoutez ceci au fichier de configuration du client, à côté de ses autres serveurs."),
             Row::Claude => tr("Run this once in a terminal.", "Lancez ceci une fois dans un terminal."),
@@ -271,7 +271,7 @@ fn theme_keys() -> Vec<&'static str> {
 
 /// The path of this program, as an agent's client must start it.
 fn program() -> String {
-    std::env::current_exe().map_or_else(|_| "bref".to_string(), |path| path.display().to_string())
+    std::env::current_exe().map_or_else(|_| "stacks".to_string(), |path| path.display().to_string())
 }
 
 /// The arguments of the server: `mcp`, and `--read-only` when asked.
@@ -283,13 +283,13 @@ fn server_args(read_only: bool) -> Vec<&'static str> {
 pub(super) fn client_json(program: &str, read_only: bool) -> String {
     let args = server_args(read_only).iter().map(|a| format!("\"{a}\"")).collect::<Vec<_>>().join(", ");
     let command = serde_json::to_string(program).unwrap_or_default();
-    format!("{{\n  \"mcpServers\": {{\n    \"bref\": {{\n      \"command\": {command},\n      \"args\": [{args}]\n    }}\n  }}\n}}")
+    format!("{{\n  \"mcpServers\": {{\n    \"stacks\": {{\n      \"command\": {command},\n      \"args\": [{args}]\n    }}\n  }}\n}}")
 }
 
 /// The command line that adds the server to Claude Code, for every project.
 pub(super) fn claude_command(program: &str, read_only: bool) -> String {
     let program = if program.contains(' ') { format!("\"{program}\"") } else { program.to_string() };
-    format!("claude mcp add --scope user bref -- {program} {}", server_args(read_only).join(" "))
+    format!("claude mcp add --scope user stacks -- {program} {}", server_args(read_only).join(" "))
 }
 
 impl Shell {
@@ -872,7 +872,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .gap_3()
-                    .child(value(format!("Bref {}", env!("CARGO_PKG_VERSION"))))
+                    .child(value(format!("Stacks {}", env!("CARGO_PKG_VERSION"))))
                     .child(press("check", tr("Check now", "Chercher maintenant")).on_click(cx.listener(|this, _, _, cx| this.check_now(cx))))
                     .into_any_element(),
             ),
@@ -941,7 +941,7 @@ impl Shell {
     }
 
     /// The themes as cards that show their colours: the page, its text and its accent; the default shows
-    /// Bref's two halves, light and dark.
+    /// Stacks's two halves, light and dark.
     fn render_theme_cards(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let colors = |name: &str| THEMES.iter().find(|th| th.0 == name).map(|th| th.1.map(|c| gpui::Hsla::from(gpui::rgb(c))));
@@ -982,7 +982,7 @@ impl Shell {
 }
 
 /// The user guide, online.
-pub(super) const GUIDE: &str = "https://alarboulletmarin.github.io/bref/guide/settings.html";
+pub(super) const GUIDE: &str = "https://github.com/jag3773/stacks/blob/main/book/src/settings.md";
 
 #[cfg(test)]
 mod tests {
@@ -999,16 +999,16 @@ mod tests {
 
     #[test]
     fn the_agents_configuration_names_the_program() {
-        let json = client_json("/usr/bin/bref", false);
+        let json = client_json("/usr/bin/stacks", false);
         let read: serde_json::Value = serde_json::from_str(&json).unwrap();
-        assert_eq!(read["mcpServers"]["bref"]["command"], "/usr/bin/bref");
-        assert_eq!(read["mcpServers"]["bref"]["args"], serde_json::json!(["mcp"]));
+        assert_eq!(read["mcpServers"]["stacks"]["command"], "/usr/bin/stacks");
+        assert_eq!(read["mcpServers"]["stacks"]["args"], serde_json::json!(["mcp"]));
         // A Windows path keeps its backslashes, escaped.
-        let windows: serde_json::Value = serde_json::from_str(&client_json(r"C:\Bref\bref.exe", true)).unwrap();
-        assert_eq!(windows["mcpServers"]["bref"]["command"], r"C:\Bref\bref.exe");
-        assert_eq!(windows["mcpServers"]["bref"]["args"], serde_json::json!(["mcp", "--read-only"]));
-        assert_eq!(claude_command("/usr/bin/bref", true), "claude mcp add --scope user bref -- /usr/bin/bref mcp --read-only");
-        assert_eq!(claude_command("/Applications/My Apps/bref", false), "claude mcp add --scope user bref -- \"/Applications/My Apps/bref\" mcp");
+        let windows: serde_json::Value = serde_json::from_str(&client_json(r"C:\Stacks\stacks.exe", true)).unwrap();
+        assert_eq!(windows["mcpServers"]["stacks"]["command"], r"C:\Stacks\stacks.exe");
+        assert_eq!(windows["mcpServers"]["stacks"]["args"], serde_json::json!(["mcp", "--read-only"]));
+        assert_eq!(claude_command("/usr/bin/stacks", true), "claude mcp add --scope user stacks -- /usr/bin/stacks mcp --read-only");
+        assert_eq!(claude_command("/Applications/My Apps/stacks", false), "claude mcp add --scope user stacks -- \"/Applications/My Apps/stacks\" mcp");
     }
 
     #[test]

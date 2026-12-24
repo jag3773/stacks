@@ -260,7 +260,7 @@ impl Shell {
         let title = match (self.pane().displayed_path(), &self.vault) {
             (Some(p), _) => vault::stem(p),
             (None, Some(_)) => tr("New note", "Nouvelle note").to_string(),
-            (None, None) => "Bref".to_string(),
+            (None, None) => "Stacks".to_string(),
         };
         if title != self.title {
             window.set_window_title(&title);
@@ -498,7 +498,7 @@ impl Shell {
                     div()
                         .text_size(t.px(26.))
                         .font_weight(gpui::FontWeight::BOLD)
-                        .child("Bref"),
+                        .child("Stacks"),
                 )
                 .child(
                     div()
@@ -526,7 +526,7 @@ impl Shell {
                             "Déplacé, renommé, ou sur un disque qui n'est pas branché ? Rouvrez-le, ou commencez-en un autre.",
                         )))
                 }))
-                // The other vaults Bref knows, still there: one click back to work.
+                // The other vaults Stacks knows, still there: one click back to work.
                 .children(self.other_vaults().into_iter().take(6).enumerate().map(|(i, known)| {
                     let path = known.path.clone();
                     div()

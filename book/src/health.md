@@ -1,6 +1,6 @@
 # Vault health
 
-A vault you have kept for years gathers small problems you never see: links to notes never written, or renamed outside Bref, pictures nothing shows any more, empty notes, sync conflict copies, two notes with the same title. The vault health page finds them and fixes them in a click.
+A vault you have kept for years gathers small problems you never see: links to notes never written, or renamed outside Stacks, pictures nothing shows any more, empty notes, sync conflict copies, two notes with the same title. The vault health page finds them and fixes them in a click.
 
 ## Opening it
 
@@ -21,11 +21,11 @@ Each kind is a group with its count. Click a group's header to fold it.
 | **Sync conflict copies** | A copy named `Note (conflict 2026-10-09 laptop).md`, written by a [git sync](sync.md#conflicts). | **Compare side by side** in two panes. **Keep this copy**: the original goes to the trash and the copy takes its name; since the name is taken, restore the original from the trash under another name if you need it back. **Keep the original**: the copy goes to the trash. |
 | **Unreadable front matter** | The header between the `---` lines does not close, or has a line that is not `key: value`. | **Open** the note at that line. |
 | **Empty notes** | Nothing written besides the header and a title. | **Open**, or **Move to the trash**. |
-| **Unused pictures and attachments** | A picture, PDF, video or archive that no note shows or links, by `[[…]]`, `![…](…)` or a plain `[text](file.pdf)` link. Tables and Bref diagrams are documents of their own and are left out. | **Open**, or **Move to the trash**. |
+| **Unused pictures and attachments** | A picture, PDF, video or archive that no note shows or links, by `[[…]]`, `![…](…)` or a plain `[text](file.pdf)` link. Tables and Stacks diagrams are documents of their own and are left out. | **Open**, or **Move to the trash**. |
 | **Heavy pictures** | A picture over 5 MB. | See its size. **Open**, or **Show the folder** it is in. |
 | **Orphan notes** | A note no link reaches and that links to nothing. Daily notes, named after their date, are left out, and so are conflict copies and empty notes, already listed above. | **Open**, or **Show in the graph**. |
 
-Links inside code blocks are not read, as everywhere in Bref.
+Links inside code blocks are not read, as everywhere in Stacks.
 
 ## Fixing safely
 

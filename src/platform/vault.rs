@@ -360,7 +360,7 @@ pub fn trash(root: &Path, path: &Path) -> io::Result<PathBuf> {
 
 /// Vault file that keeps the icons: one `icon<tab>path` line per item,
 /// the path relative to the vault and written with `/`. It travels with the vault.
-const ICONS: &str = ".bref-icons";
+const ICONS: &str = ".stacks-icons";
 
 /// Icons chosen for notes, files and folders of the vault, by path.
 pub fn load_icons(root: &Path) -> HashMap<PathBuf, String> {
@@ -522,7 +522,7 @@ fn copy_into(from: &Path, to: &Path, skipped: &mut usize) -> io::Result<usize> {
         }
         return Ok(files);
     }
-    let part = to.with_file_name(format!(".{}.bref-part", to.file_name().unwrap_or_default().to_string_lossy()));
+    let part = to.with_file_name(format!(".{}.stacks-part", to.file_name().unwrap_or_default().to_string_lossy()));
     let copied = fs::copy(from, &part).and_then(|_| fs::rename(&part, to));
     if copied.is_err() {
         let _ = fs::remove_file(&part);
@@ -655,7 +655,7 @@ pub fn refuse_writes(path: &Path, on: bool) {
 
 /// A new hidden file beside `path`, for an atomic write. Its name is unique to this process
 /// and this write: two files of the same stem (`Note.md`, `Note.csv`), or the app and
-/// `bref mcp` saving the same note at once, never share it.
+/// `stacks mcp` saving the same note at once, never share it.
 pub fn staging(path: &Path) -> io::Result<(PathBuf, fs::File)> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     #[cfg(test)]
@@ -665,7 +665,7 @@ pub fn staging(path: &Path) -> io::Result<(PathBuf, fs::File)> {
     loop {
         // Not built from the file's name: a name near the length limit would leave no room.
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let tmp = path.with_file_name(format!(".bref-{}-{n}.tmp", std::process::id()));
+        let tmp = path.with_file_name(format!(".stacks-{}-{n}.tmp", std::process::id()));
         match fs::File::create_new(&tmp) {
             Ok(file) => return Ok((tmp, file)),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
@@ -1030,7 +1030,7 @@ mod tests {
         let (third, _) = import(&[outside.join("rapport.pdf")], &vault);
         assert_eq!(third[0].to, vault.join("rapport 3.pdf"));
         // No half copy is left behind.
-        assert!(fs::read_dir(&vault).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".bref-part")));
+        assert!(fs::read_dir(&vault).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".stacks-part")));
     }
 
     #[test]

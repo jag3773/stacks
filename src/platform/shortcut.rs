@@ -8,7 +8,7 @@ use crate::lang::tr;
 const CAPTURE_KEYS: &str = "<Super><Shift>n";
 const GNOME_KEYS: &str = "org.gnome.settings-daemon.plugins.media-keys";
 /// A path of our own in GNOME's custom shortcuts: asking again doubles nothing.
-const GNOME_PATH: &str = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/bref-capture/";
+const GNOME_PATH: &str = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/stacks-capture/";
 
 /// What asking for a capture shortcut gave.
 #[derive(Debug, PartialEq)]
@@ -38,7 +38,7 @@ fn gsettings(args: &[&str]) -> Option<String> {
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-/// GNOME's custom shortcut "Bref: capture": created with `CAPTURE_KEYS` if nothing
+/// GNOME's custom shortcut "Stacks: capture": created with `CAPTURE_KEYS` if nothing
 /// uses them, otherwise without keys. If it already exists, only its command is updated (the
 /// binary may have moved): the keys the user gave it stay.
 fn gnome_shortcut(command: &str) -> Option<Shortcut> {
@@ -56,7 +56,7 @@ fn gnome_shortcut(command: &str) -> Option<Shortcut> {
     let others = list.split('\'').skip(1).step_by(2).filter_map(|path| gsettings(&["get", &format!("{GNOME_KEYS}.custom-keybinding:{path}"), "binding"]));
     let taken = gsettings(&["list-recursively"]).is_some_and(|all| all.to_lowercase().contains(&wanted))
         || others.into_iter().any(|keys| keys.to_lowercase() == wanted);
-    gsettings(&["set", &entry, "name", &quoted(tr("Bref: capture", "Bref : capture"))])?;
+    gsettings(&["set", &entry, "name", &quoted(tr("Stacks: capture", "Stacks : capture"))])?;
     gsettings(&["set", &entry, "command", &quoted(command)])?;
     if !taken {
         gsettings(&["set", &entry, "binding", &quoted(CAPTURE_KEYS)])?;
@@ -97,11 +97,11 @@ mod tests {
 
     #[test]
     fn gnome_shortcut_list_gains_the_capture_once() {
-        let path = "/org/gnome/x/bref-capture/";
-        assert_eq!(with_keybinding("@as []", path).as_deref(), Some("['/org/gnome/x/bref-capture/']"));
-        assert_eq!(with_keybinding("['/org/gnome/x/custom0/', '/org/gnome/x/custom1/']", path).as_deref(), Some("['/org/gnome/x/custom0/', '/org/gnome/x/custom1/', '/org/gnome/x/bref-capture/']"));
+        let path = "/org/gnome/x/stacks-capture/";
+        assert_eq!(with_keybinding("@as []", path).as_deref(), Some("['/org/gnome/x/stacks-capture/']"));
+        assert_eq!(with_keybinding("['/org/gnome/x/custom0/', '/org/gnome/x/custom1/']", path).as_deref(), Some("['/org/gnome/x/custom0/', '/org/gnome/x/custom1/', '/org/gnome/x/stacks-capture/']"));
         // Already there: nothing to add, the request can repeat without doubling anything.
-        assert_eq!(with_keybinding("['/org/gnome/x/custom0/', '/org/gnome/x/bref-capture/']", path), None);
+        assert_eq!(with_keybinding("['/org/gnome/x/custom0/', '/org/gnome/x/stacks-capture/']", path), None);
     }
 
     #[test]
@@ -123,13 +123,13 @@ mod tests {
             std::env::set_var("GSETTINGS_BACKEND", "keyfile");
             std::env::set_var("XDG_CONFIG_HOME", &*dir);
         }
-        assert_eq!(gnome_shortcut("/usr/bin/bref --capture"), Some(Shortcut::Bound("Super+Maj+N".into())));
+        assert_eq!(gnome_shortcut("/usr/bin/stacks --capture"), Some(Shortcut::Bound("Super+Maj+N".into())));
         let saved = fs::read_to_string(dir.join("glib-2.0/settings/keyfile")).unwrap();
-        assert!(saved.contains("command='/usr/bin/bref --capture'") && saved.contains("binding='<Super><Shift>n'"), "{saved}");
+        assert!(saved.contains("command='/usr/bin/stacks --capture'") && saved.contains("binding='<Super><Shift>n'"), "{saved}");
         // Asked again after the binary moved: the command follows, the chosen key stays.
         gsettings(&["set", &format!("{GNOME_KEYS}.custom-keybinding:{GNOME_PATH}"), "binding", "<Super>F9"]).unwrap();
-        assert_eq!(gnome_shortcut("/opt/bref --capture"), Some(Shortcut::Bound("Super+F9".into())));
+        assert_eq!(gnome_shortcut("/opt/stacks --capture"), Some(Shortcut::Bound("Super+F9".into())));
         let saved = fs::read_to_string(dir.join("glib-2.0/settings/keyfile")).unwrap();
-        assert!(saved.contains("command='/opt/bref --capture'") && saved.matches("bref-capture").count() == 2, "{saved}");
+        assert!(saved.contains("command='/opt/stacks --capture'") && saved.matches("stacks-capture").count() == 2, "{saved}");
     }
 }

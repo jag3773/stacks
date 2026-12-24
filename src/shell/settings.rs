@@ -28,7 +28,7 @@ impl Shell {
         }
         // The theme's default is not one of the list: it follows the system, light or dark.
         let default = match setting {
-            Setting::Theme => tr("Default: Bref, light or dark like the system", "Par défaut : Bref, clair ou sombre comme le système"),
+            Setting::Theme => tr("Default: Stacks, light or dark like the system", "Par défaut : Stacks, clair ou sombre comme le système"),
             _ => tr("Default", "Par défaut"),
         };
         // Page width and big tables: a short fixed list, without "Default"; the

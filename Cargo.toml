@@ -1,11 +1,11 @@
 [package]
-name = "bref"
-version = "0.4.9"
+name = "stacks"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
-description = "Fast, minimal Markdown note-taking app"
+description = "A fast desktop app for a vault of Markdown notes and a research library"
 license = "MIT"
-repository = "https://github.com/alarboulletmarin/bref"
+repository = "https://github.com/jag3773/stacks"
 
 [dependencies]
 # Déjà tirée par gpui, à la même version : images PNG du serveur MCP.
@@ -42,7 +42,7 @@ libc = "0.2.177"
 [dev-dependencies]
 gpui = { version = "0.2.2", features = ["test-support"] }
 
-# Déjà tirée par gpui, à la même version : icône de bref.exe.
+# Déjà tirée par gpui, à la même version : icône de stacks.exe.
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3.0"
 

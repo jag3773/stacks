@@ -226,8 +226,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
 
     // Hundreds of random gestures (fixed seed) in tables of every kind: no
     // crash, the cursor stays on a character boundary, and a well-formed table stays regular.
-    // `BREF_FUZZ_SEED=n cargo test end_to_end` tries another sequence of gestures.
-    let mut seed = std::env::var("BREF_FUZZ_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x9E3779B97F4A7C15u64);
+    // `STACKS_FUZZ_SEED=n cargo test end_to_end` tries another sequence of gestures.
+    let mut seed = std::env::var("STACKS_FUZZ_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x9E3779B97F4A7C15u64);
     let mut roll = move |n: usize| {
         seed ^= seed << 13;
         seed ^= seed >> 7;

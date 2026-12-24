@@ -128,10 +128,10 @@ pub struct Theme {
 }
 
 /// Offered themes: (name, [background, text, faint, accent, code background, panel, border]).
-/// The first two are Bref's, dark and light, which follow the system.
+/// The first two are Stacks's, dark and light, which follow the system.
 pub const THEMES: &[(&str, [u32; 7])] = &[
-    ("Bref Dark", [0x1b1a19, 0xe4e0da, 0x77716a, 0xe0926b, 0x262423, 0x242221, 0x3a3735]),
-    ("Bref Light", [0xfbfaf8, 0x26231f, 0xa8a29a, 0xb4532a, 0xf1eeea, 0xffffff, 0xe2ddd6]),
+    ("Stacks Dark", [0x1b1a19, 0xe4e0da, 0x77716a, 0xe0926b, 0x262423, 0x242221, 0x3a3735]),
+    ("Stacks Light", [0xfbfaf8, 0x26231f, 0xa8a29a, 0xb4532a, 0xf1eeea, 0xffffff, 0xe2ddd6]),
     ("Dracula", [0x282a36, 0xf8f8f2, 0x6272a4, 0xbd93f9, 0x21222c, 0x343746, 0x44475a]),
     ("One Dark", [0x282c34, 0xabb2bf, 0x5c6370, 0x61afef, 0x21252b, 0x2c313a, 0x3e4451]),
     ("Gruvbox Dark", [0x282828, 0xebdbb2, 0x928374, 0xfabd2f, 0x32302f, 0x3c3836, 0x504945]),
@@ -146,7 +146,7 @@ pub const THEMES: &[(&str, [u32; 7])] = &[
 ];
 
 impl Theme {
-    /// The chosen theme; failing that, Bref's one matching the system appearance.
+    /// The chosen theme; failing that, Stacks's one matching the system appearance.
     pub fn of(prefs: &Prefs, appearance: WindowAppearance) -> Self {
         let dark = matches!(appearance, WindowAppearance::Dark | WindowAppearance::VibrantDark);
         let system = &THEMES[if dark { 0 } else { 1 }];
@@ -399,7 +399,7 @@ mod tests {
     /// A font change is a theme change: views compare themes to know whether to redraw.
     #[test]
     fn fonts_are_part_of_the_theme() {
-        let theme = Theme::of(&Prefs::parse("theme=Bref Light\n"), WindowAppearance::Light);
+        let theme = Theme::of(&Prefs::parse("theme=Stacks Light\n"), WindowAppearance::Light);
         assert_eq!((theme.sans, theme.mono), crate::ui::assets::APP_FONTS);
         assert!(theme != Theme { sans: "Other", ..theme } && theme != Theme { mono: "Other", ..theme });
     }

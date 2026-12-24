@@ -1,6 +1,6 @@
 //! New version: a request to GitHub's API at most once a day, then, on
 //! request, download and install. Nothing else leaves the app, and it gives
-//! only "bref" as its client name.
+//! only "stacks" as its client name.
 
 use std::{
     fs::{DirBuilder, File},
@@ -36,14 +36,14 @@ pub fn releases_url() -> String {
     format!("{}/releases/latest", env!("CARGO_PKG_REPOSITORY"))
 }
 
-/// URL of the latest release. `BREF_RELEASES_API` replaces it (update tests, the QA recipe's
+/// URL of the latest release. `STACKS_RELEASES_API` replaces it (update tests, the QA recipe's
 /// fake feed), but only by a `file://` or `https://` address: never plain `http`.
 fn api_url() -> String {
     let default = || {
         let repo = env!("CARGO_PKG_REPOSITORY").replace("https://github.com/", "https://api.github.com/repos/");
         format!("{repo}/releases/latest")
     };
-    match std::env::var("BREF_RELEASES_API") {
+    match std::env::var("STACKS_RELEASES_API") {
         Ok(url) if local_or_https(&url) => url,
         _ => default(),
     }
@@ -58,7 +58,7 @@ fn local_or_https(url: &str) -> bool {
 /// While the feed is overridden, a `file://` address is also accepted (the fake feed of the QA recipe).
 fn trusted(url: &str) -> bool {
     url.strip_prefix(env!("CARGO_PKG_REPOSITORY")).is_some_and(|rest| rest.starts_with("/releases/download/"))
-        || (url.starts_with("file://") && std::env::var("BREF_RELEASES_API").is_ok_and(|feed| local_or_https(&feed)))
+        || (url.starts_with("file://") && std::env::var("STACKS_RELEASES_API").is_ok_and(|feed| local_or_https(&feed)))
 }
 
 /// `curl` for `url`: its own protocol only, and redirects only to HTTPS.
@@ -108,7 +108,7 @@ fn now() -> u64 {
 }
 
 /// The check kept in the `update` file can come from another installation on the same
-/// machine (the zip next to the installer, `bref-git` after the package): its file to install
+/// machine (the zip next to the installer, `stacks-git` after the package): its file to install
 /// only counts if this one knows how to use it.
 fn only_if_installable(release: Release, installable: bool) -> Release {
     if installable { release } else { Release { asset: None, sha256: None, ..release } }
@@ -128,9 +128,9 @@ pub fn install(url: &str, sha256: Option<&str>) -> Result<(), String> {
         return Err(tr("this release publishes no checksum", "cette version ne publie pas de somme de contrôle").into());
     };
     let dir = private_dir().map_err(|e| e.to_string())?;
-    let name = url.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or("bref-update");
+    let name = url.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or("stacks-update");
     let file = dir.join(name);
-    let installed = run(curl(url).args(["-fL", "--max-time", "900", "-A", "bref", "-o"]).arg(&file).arg(url))
+    let installed = run(curl(url).args(["-fL", "--max-time", "900", "-A", "stacks", "-o"]).arg(&file).arg(url))
         .and_then(|()| verify(&file, sha256))
         .and_then(|()| apply(&file));
     // A file refused or whose installation failed does not stay in the temporary folder;
@@ -147,7 +147,7 @@ pub fn install(url: &str, sha256: Option<&str>) -> Result<(), String> {
 fn private_dir() -> io::Result<PathBuf> {
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
     for n in 0..100 {
-        let dir = std::env::temp_dir().join(format!("bref-update-{}-{stamp:x}-{n}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("stacks-update-{}-{stamp:x}-{n}", std::process::id()));
         let builder = DirBuilder::new();
         #[cfg(unix)]
         let builder = {
@@ -181,7 +181,7 @@ fn verify(file: &Path, expected: &str) -> Result<(), String> {
 fn fetch() -> Option<Release> {
     let url = api_url();
     let out = curl(&url)
-        .args(["-fsSL", "--max-time", "10", "-A", "bref", "-H", "Accept: application/vnd.github+json"])
+        .args(["-fsSL", "--max-time", "10", "-A", "stacks", "-H", "Accept: application/vnd.github+json"])
         .arg(&url)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -217,8 +217,8 @@ fn relaunch(program: &str, args: &[&Path]) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Windows: the version's installer, silent. It replaces `bref.exe` (closing it
-/// if still running) then relaunches the app (`/RELAUNCH=1`, read by `packaging/windows/bref.iss`).
+/// Windows: the version's installer, silent. It replaces `stacks.exe` (closing it
+/// if still running) then relaunches the app (`/RELAUNCH=1`, read by `packaging/windows/stacks.iss`).
 #[cfg(windows)]
 fn apply(file: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
@@ -237,7 +237,7 @@ fn apply(file: &Path) -> Result<(), String> {
 #[cfg(windows)]
 fn asset_name() -> Option<&'static str> {
     let exe = std::env::current_exe().ok()?;
-    exe.with_file_name("unins000.exe").is_file().then_some("bref-windows-x86_64-setup.exe")
+    exe.with_file_name("unins000.exe").is_file().then_some("stacks-windows-x86_64-setup.exe")
 }
 
 /// The `.app` bundle that contains this program.
@@ -248,10 +248,10 @@ fn app_bundle() -> Option<std::path::PathBuf> {
 
 #[cfg(target_os = "macos")]
 fn asset_name() -> Option<&'static str> {
-    app_bundle().map(|_| "bref-macos.dmg")
+    app_bundle().map(|_| "stacks-macos.dmg")
 }
 
-/// macOS: replaces `Bref.app` with the one from the disk image, then relaunches the app.
+/// macOS: replaces `Stacks.app` with the one from the disk image, then relaunches the app.
 #[cfg(target_os = "macos")]
 fn apply(file: &Path) -> Result<(), String> {
     let app = app_bundle().ok_or("not running from an app bundle")?;
@@ -259,20 +259,20 @@ fn apply(file: &Path) -> Result<(), String> {
     relaunch("open", &[&app])
 }
 
-/// Copies `Bref.app` from the disk image next to `app` (same volume, so the rename is
+/// Copies `Stacks.app` from the disk image next to `app` (same volume, so the rename is
 /// atomic), then swaps it with the old one. On failure, the old one stays in place. The
 /// running program keeps running: its file is not deleted while it holds it open.
 #[cfg(target_os = "macos")]
 fn replace_app(dmg: &Path, app: &Path) -> Result<(), String> {
     let dir = app.parent().ok_or("no parent folder")?;
-    let (fresh, old) = (dir.join(".Bref.app.new"), dir.join(".Bref.app.old"));
-    let mount = std::env::temp_dir().join(format!("bref-update-mount-{}", std::process::id()));
+    let (fresh, old) = (dir.join(".Stacks.app.new"), dir.join(".Stacks.app.old"));
+    let mount = std::env::temp_dir().join(format!("stacks-update-mount-{}", std::process::id()));
     std::fs::create_dir_all(&mount).map_err(|e| e.to_string())?;
     run(Command::new("hdiutil").args(["attach", "-nobrowse", "-readonly", "-noverify", "-mountpoint"]).arg(&mount).arg(dmg))?;
     let swapped = (|| {
         let _ = std::fs::remove_dir_all(&fresh);
         let _ = std::fs::remove_dir_all(&old);
-        run(Command::new("ditto").arg(mount.join("Bref.app")).arg(&fresh))?;
+        run(Command::new("ditto").arg(mount.join("Stacks.app")).arg(&fresh))?;
         std::fs::rename(app, &old).map_err(|e| e.to_string())?;
         if let Err(e) = std::fs::rename(&fresh, app) {
             let _ = std::fs::rename(&old, app);
@@ -287,31 +287,12 @@ fn replace_app(dmg: &Path, app: &Path) -> Result<(), String> {
     swapped
 }
 
-/// Linux: only the release's Arch package (`bref`, installed in `/usr/bin`) is updated,
-/// by pacman; other installations (built, `bref-git`) have no file to install.
-#[cfg(target_os = "linux")]
-fn asset_name() -> Option<&'static str> {
-    let owned = || {
-        let owner = Command::new("pacman").args(["-Qqo", "/usr/bin/bref"]).output().ok()?;
-        (String::from_utf8_lossy(&owner.stdout).trim() == "bref").then_some(())
-    };
-    let here = std::env::current_exe().ok().is_some_and(|p| p == Path::new("/usr/bin/bref"));
-    (cfg!(target_arch = "x86_64") && here && owned().is_some()).then_some("bref-x86_64.pkg.tar.zst")
-}
-
-/// Linux: `pkexec` asks for the password in a desktop window, then pacman installs.
-#[cfg(target_os = "linux")]
-fn apply(file: &Path) -> Result<(), String> {
-    run(Command::new("pkexec").args(["pacman", "-U", "--noconfirm"]).arg(file))?;
-    relaunch("/usr/bin/bref", &[])
-}
-
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn asset_name() -> Option<&'static str> {
     None
 }
 
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn apply(_: &Path) -> Result<(), String> {
     Err("not supported on this system".into())
 }
@@ -364,8 +345,8 @@ mod tests {
     use super::*;
 
     const JSON: &str = r#"{"tag_name": "v0.2.0", "draft": false, "prerelease": false, "assets": [
-        {"name": "bref-x86_64.pkg.tar.zst", "browser_download_url": "https://x/bref-x86_64.pkg.tar.zst"},
-        {"name": "bref-macos.dmg", "browser_download_url": "https://x/bref-macos.dmg", "digest": "sha256:ab12"}]}"#;
+        {"name": "stacks-x86_64.pkg.tar.zst", "browser_download_url": "https://x/stacks-x86_64.pkg.tar.zst"},
+        {"name": "stacks-macos.dmg", "browser_download_url": "https://x/stacks-macos.dmg", "digest": "sha256:ab12"}]}"#;
 
     #[test]
     fn the_feed_override_is_local_or_https() {
@@ -375,24 +356,24 @@ mod tests {
 
     #[test]
     fn only_the_projects_releases_are_trusted() {
-        let ok = format!("{}/releases/download/v1/bref.exe", env!("CARGO_PKG_REPOSITORY"));
+        let ok = format!("{}/releases/download/v1/stacks.exe", env!("CARGO_PKG_REPOSITORY"));
         assert!(trusted(&ok));
-        assert!(!trusted("http://evil/releases/download/x") && !trusted("https://evil/bref.exe"));
+        assert!(!trusted("http://evil/releases/download/x") && !trusted("https://evil/stacks.exe"));
         // Without the override, `file://` is not trusted.
-        assert!(!trusted("file:///tmp/bref.exe") || std::env::var("BREF_RELEASES_API").is_ok());
+        assert!(!trusted("file:///tmp/stacks.exe") || std::env::var("STACKS_RELEASES_API").is_ok());
     }
 
     #[test]
     fn reads_the_published_release() {
         let release = |asset| release_of(JSON, asset).unwrap();
         assert_eq!(release(None), Release { version: "0.2.0".into(), ..Default::default() });
-        let dmg = release(Some("bref-macos.dmg"));
-        assert_eq!(dmg.asset.as_deref(), Some("https://x/bref-macos.dmg"));
+        let dmg = release(Some("stacks-macos.dmg"));
+        assert_eq!(dmg.asset.as_deref(), Some("https://x/stacks-macos.dmg"));
         assert_eq!(dmg.sha256.as_deref(), Some("ab12"));
         // No published sum: nothing to compare, installation will be refused.
-        assert_eq!(release(Some("bref-x86_64.pkg.tar.zst")).sha256, None);
+        assert_eq!(release(Some("stacks-x86_64.pkg.tar.zst")).sha256, None);
         // This system's file is not (yet) published.
-        assert_eq!(release(Some("bref-windows-x86_64-setup.exe")).asset, None);
+        assert_eq!(release(Some("stacks-windows-x86_64-setup.exe")).asset, None);
         assert_eq!(release_of(r#"{"tag_name": "0.3.1"}"#, Some("a")).unwrap().version, "0.3.1");
         assert_eq!(release_of(r#"{"tag_name": "v0.3.0-rc1", "prerelease": true}"#, None), None);
         assert_eq!(release_of(r#"{"tag_name": "v0.3.0", "draft": true}"#, None), None);
@@ -411,10 +392,10 @@ mod tests {
     #[test]
     fn only_trusts_release_files_of_this_repository() {
         let repo = env!("CARGO_PKG_REPOSITORY");
-        assert!(trusted(&format!("{repo}/releases/download/v0.2.2/bref-macos.dmg")));
-        assert!(!trusted("http://github.com/alarboulletmarin/bref/releases/download/v1/a"));
+        assert!(trusted(&format!("{repo}/releases/download/v0.2.2/stacks-macos.dmg")));
+        assert!(!trusted("http://github.com/jag3773/stacks/releases/download/v1/a"));
         assert!(!trusted(&format!("{repo}-evil/releases/download/v1/a")));
-        assert!(!trusted("https://github.com/autre/bref/releases/download/v1/a"));
+        assert!(!trusted("https://github.com/autre/stacks/releases/download/v1/a"));
         assert!(!trusted("file:///tmp/a.pkg.tar.zst"));
     }
 
@@ -473,18 +454,18 @@ mod tests {
         use crate::platform::scratch::TempDir;
         use std::fs;
         let dir = TempDir::new("update-test");
-        let program = |root: &Path| root.join("Bref.app/Contents/MacOS/bref");
+        let program = |root: &Path| root.join("Stacks.app/Contents/MacOS/stacks");
         let write = |root: &Path, text: &str| {
             fs::create_dir_all(program(root).parent().unwrap()).unwrap();
             fs::write(program(root), text).unwrap();
         };
         write(&dir.join("image"), "nouvelle");
         let dmg = dir.join("new.dmg");
-        run(Command::new("hdiutil").args(["create", "-volname", "Bref", "-format", "UDZO", "-srcfolder"])
+        run(Command::new("hdiutil").args(["create", "-volname", "Stacks", "-format", "UDZO", "-srcfolder"])
             .arg(dir.join("image")).arg(&dmg))
         .unwrap();
         write(&dir.join("Applications"), "ancienne");
-        let installed = dir.join("Applications/Bref.app");
+        let installed = dir.join("Applications/Stacks.app");
         replace_app(&dmg, &installed).unwrap();
         assert_eq!(fs::read_to_string(program(&dir.join("Applications"))).unwrap(), "nouvelle");
         let left: Vec<_> = fs::read_dir(dir.join("Applications")).unwrap().flatten().collect();

@@ -419,7 +419,7 @@ impl Shell {
     }
 }
 
-/// What the scan needs to know of a file that is not a note. A table, or an SVG that is a Bref diagram
+/// What the scan needs to know of a file that is not a note. A table, or an SVG that is a Stacks diagram
 /// (`read`: its text is read to tell), is a document of its own, never unused.
 fn kind_of(path: &Path, read: bool) -> FileKind {
     let diagram = || {

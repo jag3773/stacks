@@ -29,13 +29,13 @@ fn skipped(var: &str) {
     println!("skipped: set {var} to run this measurement");
 }
 
-/// Opens each file of the `BREF_CSV_DIR` folder in the table (copied, nothing of the user's
+/// Opens each file of the `STACKS_CSV_DIR` folder in the table (copied, nothing of the user's
 /// is changed), times the opening, then chains random gestures: a crash shows here.
-/// `BREF_CSV_DIR=<folder> cargo test --release --locked sheet_fuzz -- --ignored --nocapture`.
+/// `STACKS_CSV_DIR=<folder> cargo test --release --locked sheet_fuzz -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn sheet_fuzz(cx: &mut TestAppContext) {
-    let Ok(from) = std::env::var("BREF_CSV_DIR") else { return skipped("BREF_CSV_DIR") };
+    let Ok(from) = std::env::var("STACKS_CSV_DIR") else { return skipped("STACKS_CSV_DIR") };
     let root = TempDir::new("fuzz");
     let _config = isolated_config(&root);
     let mut files = Vec::new();
@@ -110,11 +110,11 @@ fn sheet_fuzz(cx: &mut TestAppContext) {
 }
 
 /// A big CSV transformed: copy and export in each format, opening of the resulting Markdown note,
-/// pasting the text into a note. `BREF_CSV=<file> cargo test --release --locked sheet_convert -- --ignored --nocapture`.
+/// pasting the text into a note. `STACKS_CSV=<file> cargo test --release --locked sheet_convert -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn sheet_convert(cx: &mut TestAppContext) {
-    let Ok(from) = std::env::var("BREF_CSV") else { return skipped("BREF_CSV") };
+    let Ok(from) = std::env::var("STACKS_CSV") else { return skipped("STACKS_CSV") };
     let root = TempDir::new("convert");
     let _config = isolated_config(&root);
     let file = root.join("gros.csv");
@@ -202,13 +202,13 @@ fn md_table_scale(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    for n in std::env::var("BREF_ROWS").ok().map_or(vec![500usize, 1000, 2000, 5000, 10000, 20000, 50000], |v| v.split(',').filter_map(|n| n.parse().ok()).collect()) {
-        // `BREF_FORMULAS=1`: a running total (`=sum(above)`) in the last column of each line.
-        let last = |i: usize| if std::env::var("BREF_FORMULAS").is_ok() { "=sum(above)".to_string() } else { format!("note, {i}") };
+    for n in std::env::var("STACKS_ROWS").ok().map_or(vec![500usize, 1000, 2000, 5000, 10000, 20000, 50000], |v| v.split(',').filter_map(|n| n.parse().ok()).collect()) {
+        // `STACKS_FORMULAS=1`: a running total (`=sum(above)`) in the last column of each line.
+        let last = |i: usize| if std::env::var("STACKS_FORMULAS").is_ok() { "=sum(above)".to_string() } else { format!("note, {i}") };
         let rows: String = (0..n).map(|i| format!("| {i} | Produit {} | {} | FR | {} |\n", i % 977, i % 99, last(i))).collect();
         let file = root.join(format!("t{n}.md"));
-        // `BREF_COMMENTS=1`: comments under the table, which each keystroke in it must keep up with.
-        let notes = if std::env::var("BREF_COMMENTS").is_ok() { "\n{>>Row \"0\": a<<}\n\n{>>Column \"id\": b<<}\n\n{>>Table: c<<}\n" } else { "" };
+        // `STACKS_COMMENTS=1`: comments under the table, which each keystroke in it must keep up with.
+        let notes = if std::env::var("STACKS_COMMENTS").is_ok() { "\n{>>Row \"0\": a<<}\n\n{>>Column \"id\": b<<}\n\n{>>Table: c<<}\n" } else { "" };
         fs::write(&file, format!("| id | produit | qte | pays | commentaire |\n| --- | --- | --- | --- | --- |\n{rows}{notes}")).unwrap();
         let start = Instant::now();
         shell.update_in(cx, |s, window, cx| {
@@ -238,7 +238,7 @@ fn md_table_scale(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
         within("         scrolling, per gesture", start.elapsed() / 20, GESTURE);
-        if std::env::var("BREF_TYPING").is_ok() {
+        if std::env::var("STACKS_TYPING").is_ok() {
             let start = Instant::now();
             for _ in 0..30 {
                 cx.simulate_input("a");
@@ -277,9 +277,9 @@ fn profile_typing(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    // `BREF_PROFILE_LINES=n`: length of the note (5000 by default).
-    let lines = std::env::var("BREF_PROFILE_LINES").ok().and_then(|n| n.parse().ok()).unwrap_or(5000);
-    let big: String = if std::env::var("BREF_PROFILE_TABLE").is_ok() {
+    // `STACKS_PROFILE_LINES=n`: length of the note (5000 by default).
+    let lines = std::env::var("STACKS_PROFILE_LINES").ok().and_then(|n| n.parse().ok()).unwrap_or(5000);
+    let big: String = if std::env::var("STACKS_PROFILE_TABLE").is_ok() {
         // A table of `lines` rows.
         let rows: String = (0..lines)
             .map(|j| format!("| Ligne {j} | texte moyen avec **gras** et `code` {j} | {}| [[Note {}]] | x | y |\n", "mot ".repeat(j % 30), j))
@@ -322,14 +322,14 @@ fn resident_mb() -> Option<u64> {
 
 /// Time for a vault of 1,000, 5,000 then 20,000 notes: scan, new scan without
 /// change, fingerprint, app startup, opening and typing in a note of
-/// 5,000 lines. `BREF_BENCH_NOTES=500,3000` changes the sizes. Outside the regular
+/// 5,000 lines. `STACKS_BENCH_NOTES=500,3000` changes the sizes. Outside the regular
 /// suite: `cargo test --release --locked -- --ignored --nocapture bench_scale`.
 #[gpui::test]
 #[ignore]
 fn bench_scale(cx: &mut TestAppContext) {
     // Tests redo the whole layout after each reuse, to check it: not here, we measure.
     crate::views::editor::MEASURING.store(true, std::sync::atomic::Ordering::Relaxed);
-    let sizes: Vec<usize> = std::env::var("BREF_BENCH_NOTES")
+    let sizes: Vec<usize> = std::env::var("STACKS_BENCH_NOTES")
         .map(|v| v.split(',').filter_map(|n| n.trim().parse().ok()).collect())
         .unwrap_or_else(|_| vec![1000, 5000, 20000]);
     cx.update(bind_keys);
@@ -500,7 +500,7 @@ fn bench(cx: &mut TestAppContext) {
     });
 }
 
-/// Notes that embed sections of another: opening, and a keystroke next to them (`BREF_EMBEDS` = how many).
+/// Notes that embed sections of another: opening, and a keystroke next to them (`STACKS_EMBEDS` = how many).
 /// `cargo test --release --locked embed_scale -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
@@ -517,7 +517,7 @@ fn embed_scale(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let source: String = (0..40).map(|i| format!("## Section {i}\n\nUn paragraphe assez long pour passer à la ligne dans la page, avec du *style* et du `code`.\n\n- un\n- deux\n\n| a | b |\n| - | - |\n| {i} | x |\n\n")).collect();
     fs::write(root.join("Source.md"), format!("# Source\n\n{source}")).unwrap();
-    for n in std::env::var("BREF_EMBEDS").ok().map_or(vec![1usize, 5, 20, 50], |v| v.split(',').filter_map(|n| n.parse().ok()).collect()) {
+    for n in std::env::var("STACKS_EMBEDS").ok().map_or(vec![1usize, 5, 20, 50], |v| v.split(',').filter_map(|n| n.parse().ok()).collect()) {
         let body: String = (0..n).map(|i| format!("texte {i}\n\n![[Source#Section {}]]\n\n", i % 40)).collect();
         let file = root.join(format!("Hote{n}.md"));
         fs::write(&file, format!("# Hote\n\n{body}fin\n")).unwrap();

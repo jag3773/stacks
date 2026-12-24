@@ -185,7 +185,7 @@ fn looks_like_path(note: &str) -> bool {
     note.contains('/') || note.contains('\\') || note.to_lowercase().ends_with(".md") || note.to_lowercase().ends_with(".svg")
 }
 
-/// A Bref diagram, including one this build can only open read-only.
+/// A Stacks diagram, including one this build can only open read-only.
 fn is_diagram(path: &Path) -> bool {
     if path.extension().is_none_or(|e| !e.eq_ignore_ascii_case("svg")) {
         return false;

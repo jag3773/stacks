@@ -20,7 +20,7 @@ use crate::{
 use super::{Outcome, Server, arg_opt, arg_str, disk, vault::{self, Vault}};
 
 const FLOW: &str = "this Mermaid diagram cannot become a canvas (only classDiagram, sequenceDiagram and stateDiagram can). Put it in a note as a ```mermaid block, then render that block.";
-const NEWER: &str = "this diagram was written by a newer version of Bref and is read-only";
+const NEWER: &str = "this diagram was written by a newer version of Stacks and is read-only";
 
 /// The families an agent can ask for: the stable keys of `library::Preset::family_key`.
 fn family_keys() -> Vec<&'static str> {
@@ -120,7 +120,7 @@ pub fn read_diagram(vault: &Vault, args: &Value) -> Outcome {
         }));
     }
     let Some(diagram) = Diagram::from_svg(&text) else {
-        return Outcome::err("this SVG is not a Bref diagram");
+        return Outcome::err("this SVG is not a Stacks diagram");
     };
     Outcome::ok(described(&diagram, &vault::rel(&vault.root, &path), false))
 }
@@ -138,7 +138,7 @@ pub fn edit_diagram(vault: &mut Vault, args: &Value) -> Outcome {
         return Outcome::err(NEWER);
     }
     let Some(diagram) = Diagram::from_svg(&text) else {
-        return Outcome::err("this SVG is not a Bref diagram");
+        return Outcome::err("this SVG is not a Stacks diagram");
     };
     let Some(ops) = args.get("ops").and_then(|v| v.as_array()) else {
         return Outcome::err("`ops` must be a list");
@@ -197,7 +197,7 @@ pub fn import_diagram(vault: &mut Vault, args: &Value) -> Outcome {
     write_diagram(vault, name, arg_opt(args, "folder"), &imported.diagram, imported.skipped).unwrap_or_else(|e| e)
 }
 
-/// What `diagram_library` returns, also served at `bref://library`.
+/// What `diagram_library` returns, also served at `stacks://library`.
 pub fn library_value(family: Option<&str>) -> Result<Value, String> {
     if let Some(family) = family
         && !family_keys().contains(&family)

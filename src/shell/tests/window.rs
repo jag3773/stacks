@@ -145,7 +145,7 @@ fn opens_on_the_body(cx: &mut TestAppContext) {
     assert_eq!(notes, ["Accueil.md", "Plan.md"]);
 }
 
-/// Capture (`bref --capture`): a line typed, Enter, it is in the daily note
+/// Capture (`stacks --capture`): a line typed, Enter, it is in the daily note
 /// and the window has closed. Escape closes without writing anything.
 #[gpui::test]
 fn capture_window(cx: &mut TestAppContext) {
@@ -828,7 +828,7 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     // The theme's default says what it is.
     cx.dispatch_action(ChooseTheme);
     cx.run_until_parked();
-    assert_eq!(shell.read_with(cx, |s, cx| s.palette.as_ref().and_then(|p| p.read(cx).choice_at(0))), Some("Par défaut : Bref, clair ou sombre comme le système".to_string()));
+    assert_eq!(shell.read_with(cx, |s, cx| s.palette.as_ref().and_then(|p| p.read(cx).choice_at(0))), Some("Par défaut : Stacks, clair ou sombre comme le système".to_string()));
     cx.simulate_keystrokes("escape");
 
     // Two panes: a ring around the active one's sheet.

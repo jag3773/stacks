@@ -36,7 +36,7 @@ fn check_label() -> &'static str {
 }
 
 fn install_label(version: &str) -> String {
-    format!("{} {version}", tr("Update Bref to", "Mettre à jour Bref vers"))
+    format!("{} {version}", tr("Update Stacks to", "Mettre à jour Stacks vers"))
 }
 
 fn undo_swap_label() -> &'static str {

@@ -15,8 +15,8 @@ fn layout_reuse_matches_full_layout(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    let mut seed = std::env::var("BREF_FUZZ_SEED").ok().and_then(|n| n.parse().ok()).unwrap_or(0x9E3779B97F4A7C15u64);
-    let steps: usize = std::env::var("BREF_FUZZ_STEPS").ok().and_then(|n| n.parse().ok()).unwrap_or(250);
+    let mut seed = std::env::var("STACKS_FUZZ_SEED").ok().and_then(|n| n.parse().ok()).unwrap_or(0x9E3779B97F4A7C15u64);
+    let steps: usize = std::env::var("STACKS_FUZZ_STEPS").ok().and_then(|n| n.parse().ok()).unwrap_or(250);
     let mut next = move |n: usize| {
         seed ^= seed << 13;
         seed ^= seed >> 7;

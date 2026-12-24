@@ -34,7 +34,7 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     let col = |cx: &mut gpui::VisualTestContext, c: usize| cx.debug_bounds(leak(format!("sheet-col-{c}"))).unwrap_or_else(|| panic!("no column {c}"));
     let widths = |cx: &mut gpui::VisualTestContext| sheet.read_with(cx, |s, _| s.col_widths());
     let px_of = |cx: &mut gpui::VisualTestContext, chars: f32| sheet.read_with(cx, |s, _| s.px_of(chars));
-    let tables = || fs::read_to_string(root.join(".config/bref/tables")).unwrap_or_default();
+    let tables = || fs::read_to_string(root.join(".config/stacks/tables")).unwrap_or_default();
     let (auto, _) = widths(cx);
     assert!(auto[1] <= px_of(cx, 40.) + 1., "the long column is cut at 40 characters: {auto:?}");
 

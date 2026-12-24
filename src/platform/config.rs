@@ -1,4 +1,4 @@
-//! The app's own files, in the user's configuration folder (one folder, `bref`).
+//! The app's own files, in the user's configuration folder (one folder, `stacks`).
 
 use std::{
     env, fs, io,
@@ -8,9 +8,8 @@ use std::{
 use super::vault;
 use crate::lang::tr;
 
-/// Name of the app's folder under the configuration folder, and the one of its old name.
-const FOLDER: &str = "bref";
-const OLD_FOLDER: &str = "encre";
+/// Name of the app's folder under the configuration folder.
+const FOLDER: &str = "stacks";
 
 /// The files kept in the configuration folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,7 +108,7 @@ static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// it gets the throwaway folder. The threads a test starts (unnamed) see its root.
 #[cfg(test)]
 fn isolated_root() -> Option<PathBuf> {
-    let throwaway = || env::temp_dir().join(format!("bref-test-home-{}", std::process::id()));
+    let throwaway = || env::temp_dir().join(format!("stacks-test-home-{}", std::process::id()));
     let set = ISOLATED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
     Some(match set {
         Some((root, owner)) => {
@@ -139,15 +138,9 @@ pub fn path(file: File) -> PathBuf {
     config_dir().join(FOLDER).join(file.name())
 }
 
-/// Where `file` was under the app's old name.
-pub fn legacy_path(file: File) -> PathBuf {
-    config_dir().join(OLD_FOLDER).join(file.name())
-}
-
-/// The content of `file`; empty if absent. Falls back to what the app's old name left,
-/// which is never rewritten.
+/// The content of `file`; empty if absent.
 pub fn load(file: File) -> String {
-    fs::read_to_string(path(file)).or_else(|_| fs::read_to_string(legacy_path(file))).unwrap_or_default()
+    fs::read_to_string(path(file)).unwrap_or_default()
 }
 
 /// Writes `file` (atomically, its folder created if needed).
@@ -160,7 +153,7 @@ pub fn save(file: File, text: &str) -> io::Result<()> {
 /// `save` for those who have no window to tell: a failure goes to the error output.
 pub fn keep(file: File, text: &str) {
     if let Err(e) = save(file, text) {
-        eprintln!("bref: {} ({}): {e}", tr("config not saved", "config non enregistrée"), path(file).display());
+        eprintln!("stacks: {} ({}): {e}", tr("config not saved", "config non enregistrée"), path(file).display());
     }
 }
 
@@ -190,7 +183,7 @@ mod tests {
 
     #[test]
     fn isolation_moves_the_folders_and_never_uses_the_real_ones() {
-        let root = Path::new("/tmp/bref-isolated-test");
+        let root = Path::new("/tmp/stacks-isolated-test");
         {
             let _guard = isolate(root);
             assert_eq!((config_dir(), home()), (root.join(".config"), Some(root.join(".config"))));

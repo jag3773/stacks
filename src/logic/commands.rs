@@ -35,7 +35,7 @@ impl Group {
             (Group::Go, _) => tr("Go to", "Aller à"),
             (Group::Vault, _) => tr("Vault", "Coffre"),
             (Group::Look, _) => tr("Appearance", "Apparence"),
-            (Group::App, _) => "Bref",
+            (Group::App, _) => "Stacks",
         }
     }
 }

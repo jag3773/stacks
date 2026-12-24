@@ -135,7 +135,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(look(cx), system);
     cx.dispatch_action(ChooseTheme);
     cx.simulate_keystrokes("down down enter");
-    assert_eq!(look(cx), ("Bref Light".to_string(), Hsla::from(gpui::rgb(0xfbfaf8))));
+    assert_eq!(look(cx), ("Stacks Light".to_string(), Hsla::from(gpui::rgb(0xfbfaf8))));
     // Code font, from the palette; text size from the keyboard.
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("police du");
@@ -145,7 +145,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.theme.mono), ".SystemUIFont");
     cx.simulate_keystrokes("secondary-= secondary-= secondary--");
     assert_eq!(shell.read_with(cx, |s, _| s.theme.size), 17.);
-    assert_eq!(config::load(config::File::Settings), "theme=Bref Light\nfont=\nmono=.SystemUIFont\nsize=17\n");
+    assert_eq!(config::load(config::File::Settings), "theme=Stacks Light\nfont=\nmono=.SystemUIFont\nsize=17\n");
     cx.simulate_keystrokes("secondary-0");
     assert_eq!(shell.read_with(cx, |s, _| s.theme.size), 16.);
     cx.simulate_input("!");

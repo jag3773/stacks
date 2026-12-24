@@ -1,4 +1,4 @@
-//! Several vaults: Bref remembers those it opened; Ctrl+O lists them and switches, each vault getting back its
+//! Several vaults: Stacks remembers those it opened; Ctrl+O lists them and switches, each vault getting back its
 //! tabs and recent notes; a vault takes a short name and a colour (the band of the rail), leaves the list
 //! without its folder being touched, moves in it, and, its folder renamed, is found again with its session.
 

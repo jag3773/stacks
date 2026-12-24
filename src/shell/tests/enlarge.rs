@@ -233,7 +233,7 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
 
     // Formulas and a note's SVG open in the SVG viewer.
     for (line, what) in [("$$\nx^2 + y^2\n$$", "display formula"), ("soit $x^2$ ici", "inline formula"), ("![](schéma.svg)", "svg")] {
-        for theme in ["Bref Light", "Bref Dark"] {
+        for theme in ["Stacks Light", "Stacks Dark"] {
             page.shell.update_in(cx, |s, window, cx| {
                 s.prefs.theme = theme.into();
                 s.restyle(window, cx);

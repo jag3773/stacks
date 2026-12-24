@@ -179,7 +179,7 @@ fn call(root: &Path, args: &[&str]) -> Result<Output, Fail> {
     // Tests do not depend on the machine's git settings (signature, templates…).
     #[cfg(test)]
     {
-        let empty = std::env::temp_dir().join("bref-test-gitconfig");
+        let empty = std::env::temp_dir().join("stacks-test-gitconfig");
         let _ = std::fs::OpenOptions::new().create(true).append(true).open(&empty);
         command.env("GIT_CONFIG_GLOBAL", empty).env("GIT_CONFIG_NOSYSTEM", "1");
     }
@@ -244,7 +244,7 @@ fn usual(root: &Path) -> Result<(), Fail> {
 /// commit, merge or plain: a fallback identity signs it.
 fn signature(root: &Path) -> Vec<&'static str> {
     match run(root, &["config", "user.email"]).unwrap_or_default().is_empty() {
-        true => vec!["-c", "user.name=Bref", "-c", "user.email=bref@localhost"],
+        true => vec!["-c", "user.name=Stacks", "-c", "user.email=stacks@localhost"],
         false => Vec::new(),
     }
 }
@@ -259,7 +259,7 @@ fn commit(root: &Path, extra: &[&str]) -> Result<(), Fail> {
     let mut args = signature(root);
     args.extend(["commit", "-q"]);
     match extra.is_empty() {
-        true => args.extend(["--allow-empty", "-m", "Bref: sync"]),
+        true => args.extend(["--allow-empty", "-m", "Stacks: sync"]),
         false => args.extend(extra),
     }
     run(root, &args).map(drop)

@@ -592,7 +592,7 @@ pub(super) fn specs() -> Vec<CommandSpec> {
                     cx.quit();
                 }
             })
-            .label(tr("Quit Bref", "Quitter Bref")).icon("c-quit.svg").group(App)
+            .label(tr("Quit Stacks", "Quitter Stacks")).icon("c-quit.svg").group(App)
             .help(tr("Save and quit; stay open if saving fails", "Enregistrer et quitter ; rester ouvert si l’enregistrement échoue")).edit()
             .key("secondary-q"),
         s::<OpenPalette>()

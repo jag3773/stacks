@@ -1,21 +1,21 @@
 [Desktop Entry]
 Type=Application
-Name=Bref
+Name=Stacks
 GenericName=Notes
 GenericName[fr]=Notes
 Comment=Fast, minimal Markdown notes
 Comment[fr]=Prise de notes Markdown, rapide et minimaliste
-Exec=bref
-Icon=dev.andrea.Bref
+Exec=stacks
+Icon=io.github.jag3773.Stacks
 Terminal=false
 Categories=Office;TextEditor;
 Keywords=notes;markdown;writing;
 Keywords[fr]=notes;markdown;écriture;
 StartupNotify=true
-StartupWMClass=dev.andrea.Bref
+StartupWMClass=io.github.jag3773.Stacks
 Actions=Capture;
 
 [Desktop Action Capture]
 Name=Quick capture
 Name[fr]=Capture rapide
-Exec=bref --capture
+Exec=stacks --capture

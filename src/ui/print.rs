@@ -1,5 +1,5 @@
 //! A note laid out on A4 pages for print: one SVG per page, with its headings, lists, quotes,
-//! code, tables, pictures and figures, in Bref Light on white whatever the window's theme.
+//! code, tables, pictures and figures, in Stacks Light on white whatever the window's theme.
 //! Pure functions: the pictures and the embedded notes come from the caller (`find`).
 //!
 //! Each source line is a line of the page, as in the editor. The text stays text (`<text>`),
@@ -72,7 +72,7 @@ pub fn print(text: &str, fonts: Fonts, find: &dyn Fn(&str) -> Found) -> Printed 
     Printed { pages: paginate(&out.rows, &ink), missing: out.missing }
 }
 
-/// The print colours: Bref Light's text, accent and code tints, on white.
+/// The print colours: Stacks Light's text, accent and code tints, on white.
 struct Ink {
     text: String,
     soft: String,
@@ -90,7 +90,7 @@ struct Ink {
 
 impl Ink {
     fn new(fonts: Fonts) -> Self {
-        let t = theme::Theme::of(&crate::logic::prefs::Prefs::parse("theme=Bref Light"), gpui::WindowAppearance::Light);
+        let t = theme::Theme::of(&crate::logic::prefs::Prefs::parse("theme=Stacks Light"), gpui::WindowAppearance::Light);
         let (rgb, hex) = (theme::rgb8, theme::hex);
         let mut look = figure::Look::of(&t);
         look.font = fonts.0.into();

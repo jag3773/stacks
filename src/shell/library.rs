@@ -12,7 +12,7 @@ impl Shell {
         self.sync(notes, dirs, images, cx);
     }
 
-    /// Opens the window's door to `bref mcp` (`platform::link`): an agent asks it to show a file of
+    /// Opens the window's door to `stacks mcp` (`platform::link`): an agent asks it to show a file of
     /// the vault. No door (no port to be had): the agent still writes, it just cannot show.
     pub(super) fn listen(&mut self, window: &Window, cx: &mut Context<Self>) {
         if cfg!(test) {
@@ -21,9 +21,9 @@ impl Shell {
         let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
         let signal = Arc::new(signal::Signal::default());
         if let Err(e) = platform::link::open(asked.clone(), signal.clone()) {
-            eprintln!("bref: agent door closed: {e}");
+            eprintln!("stacks: agent door closed: {e}");
             let why = crate::lang::io_reason(&e);
-            self.say(Tone::Failed, format!("{} {why}", tr("An agent cannot make Bref show a note:", "Un agent ne peut pas faire afficher une note :")), cx);
+            self.say(Tone::Failed, format!("{} {why}", tr("An agent cannot make Stacks show a note:", "Un agent ne peut pas faire afficher une note :")), cx);
             return;
         }
         cx.spawn_in(window, async move |this, cx| {
@@ -45,14 +45,14 @@ impl Shell {
     /// window to the front.
     pub(super) fn show_asked(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) -> Result<(), String> {
         let Some(root) = self.vault.clone() else {
-            return Err("Bref has no vault open".into());
+            return Err("Stacks has no vault open".into());
         };
         // The agent and the window may write the vault's path differently (a link, `/private` on macOS).
         let (Ok(canon_root), Ok(canon)) = (root.canonicalize(), path.canonicalize()) else {
             return Err(format!("no file at {}", path.display()));
         };
         let Ok(inside) = canon.strip_prefix(&canon_root) else {
-            return Err(format!("Bref has another vault open: {}", root.display()));
+            return Err(format!("Stacks has another vault open: {}", root.display()));
         };
         self.open(&root.join(inside), window, cx);
         window.activate_window();

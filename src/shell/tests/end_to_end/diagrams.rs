@@ -144,7 +144,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let wide = format!("|{}\n|{}", "     |".repeat(12), " --- |".repeat(12));
     assert!(text(cx).ends_with(&format!("| --- | --- |\n\n{wide}")), "{}", text(cx));
 
-    // A diagram written by a newer Bref opens in the viewer, with a notice: whatever is typed,
+    // A diagram written by a newer Stacks opens in the viewer, with a notice: whatever is typed,
     // its bytes do not change.
     let future = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 60\"><rect width=\"100\" height=\"60\"/><metadata id=\"bref-diagram\">\nversion 99\nshape 1 hexagon 0 0 100 60 0 0 0 A\n</metadata></svg>\n";
     let newer = j.root.join("Futur.svg");
@@ -157,7 +157,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         window.focus(&viewer.focus_handle(cx));
     });
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.pane().drawing().is_none() && s.pane().viewer().is_some() && s.told(Tone::Info, "Bref plus récent")));
+    assert!(shell.read_with(cx, |s, _| s.pane().drawing().is_none() && s.pane().viewer().is_some() && s.told(Tone::Info, "Stacks plus récent")));
     cx.simulate_keystrokes("+ - 0 delete secondary-z secondary-a backspace");
     assert_eq!(fs::read_to_string(&newer).unwrap(), future);
     // One of this version keeps the lines it cannot read, and does not reuse their ids.
