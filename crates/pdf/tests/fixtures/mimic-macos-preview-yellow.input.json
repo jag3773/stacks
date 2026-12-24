@@ -1,0 +1,349 @@
+{
+ "pdfjs": "4.10.38",
+ "file": "mimic-macos-preview-yellow.pdf",
+ "pageLabels": null,
+ "pages": [
+  {
+   "page": 1,
+   "annotations": [
+    {
+     "id": "10R",
+     "subtype": "Highlight",
+     "rect": [
+      131.3895,
+      650.2,
+      366.174,
+      662.8
+     ],
+     "quadPoints": [
+      131.38949584960938,
+      662.7999877929688,
+      366.17401123046875,
+      662.7999877929688,
+      131.38949584960938,
+      650.2000122070312,
+      366.17401123046875,
+      650.2000122070312
+     ],
+     "color": [
+      250,
+      205,
+      90
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "Reader",
+      "modificationDate": "D:20260301101500Z00'00'",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "12R",
+     "subtype": "Highlight",
+     "rect": [
+      390.9549,
+      697,
+      420.2829,
+      709.6
+     ],
+     "quadPoints": [
+      390.95489501953125,
+      709.5999755859375,
+      420.28289794921875,
+      709.5999755859375,
+      390.95489501953125,
+      697,
+      420.28289794921875,
+      697
+     ],
+     "color": [
+      250,
+      205,
+      90
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "Reader",
+      "modificationDate": "D:20260301101500Z00'00'",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "14R",
+     "subtype": "Highlight",
+     "rect": [
+      207.3583,
+      591.4,
+      488.6691,
+      604
+     ],
+     "quadPoints": [
+      207.35830688476562,
+      604,
+      488.6690979003906,
+      604,
+      207.35830688476562,
+      591.4000244140625,
+      488.6690979003906,
+      591.4000244140625
+     ],
+     "color": [
+      250,
+      205,
+      90
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "Reader",
+      "modificationDate": "D:20260301101500Z00'00'",
+      "creationDate": null
+     }
+    }
+   ],
+   "items": [
+    {
+     "str": "WHEN on board H.M.S. ‘Beagle,’ as naturalist, I was much struck with certain facts in",
+     "dir": "ltr",
+     "width": 432.0000039999998,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      90,
+      700
+     ],
+     "fontName": "g_d5_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "the distribution of the inhabitants of South America, and in the geological relations of the",
+     "dir": "ltr",
+     "width": 431.99999800000006,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      90,
+      684.4
+     ],
+     "fontName": "g_d5_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "present to the past inhabitants of that continent. These facts seemed to me to throw some",
+     "dir": "ltr",
+     "width": 431.9999999999998,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      90,
+      668.8
+     ],
+     "fontName": "g_d5_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "light on the origin of species—that mystery of mysteries, as it has been called by one of",
+     "dir": "ltr",
+     "width": 431.9999999999998,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      90,
+      653.2
+     ],
+     "fontName": "g_d5_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "our greatest philosophers.",
+     "dir": "ltr",
+     "width": 123.64800000000001,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      90,
+      637.6
+     ],
+     "fontName": "g_d5_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "On my return home, it occurred to me, in 1837, that something might perhaps be made",
+     "dir": "ltr",
+     "width": 431.99999999999983,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      90,
+      610
+     ],
+     "fontName": "g_d5_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "out on this question by patiently accumulating and reflecting on all sorts of facts which",
+     "dir": "ltr",
+     "width": 431.99999800000006,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      90,
+      594.4
+     ],
+     "fontName": "g_d5_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "could possibly have any bearing on it. After five years’ work I allowed myself to",
+     "dir": "ltr",
+     "width": 432.0000039999999,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      90,
+      578.8
+     ],
+     "fontName": "g_d5_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "speculate on the subject, and drew up some short notes.",
+     "dir": "ltr",
+     "width": 266.29200000000003,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      90,
+      563.2
+     ],
+     "fontName": "g_d5_f2",
+     "hasEOL": false
+    }
+   ],
+   "fontWidths": {
+    "g_d5_f2": {
+     "1": 500,
+     "3": 500,
+     "7": 500,
+     "8": 500,
+     "W": 944,
+     "H": 722,
+     "E": 611,
+     "N": 722,
+     " ": 250,
+     "o": 500,
+     "n": 500,
+     "b": 500,
+     "a": 444,
+     "r": 333,
+     "d": 500,
+     ".": 250,
+     "M": 889,
+     "S": 556,
+     "‘": 333,
+     "B": 667,
+     "e": 444,
+     "g": 500,
+     "l": 278,
+     ",": 250,
+     "’": 333,
+     "s": 389,
+     "t": 278,
+     "u": 500,
+     "i": 278,
+     "I": 333,
+     "w": 722,
+     "m": 778,
+     "c": 444,
+     "h": 500,
+     "k": 500,
+     "f": 333,
+     "A": 722,
+     "p": 500,
+     "T": 611,
+     "—": 1000,
+     "y": 500,
+     "O": 722,
+     "q": 500,
+     "v": 500,
+     "j": 278
+    }
+   }
+  }
+ ],
+ "result": {
+  "annotations": [
+   {
+    "id": "epmz47",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "struck",
+    "comments": [],
+    "top": 709.5999755859375,
+    "left": 390.95489501953125
+   },
+   {
+    "id": "3lq1mo",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "the origin of species—that mystery of mysteries,",
+    "comments": [],
+    "top": 662.7999877929688,
+    "left": 131.38949584960938
+   },
+   {
+    "id": "73rihj",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "patiently accumulating and reflecting on all sorts of facts",
+    "comments": [],
+    "top": 604,
+    "left": 207.35830688476562
+   }
+  ],
+  "pageCount": 1,
+  "skipped": 0,
+  "pagesWithoutText": []
+ }
+}
