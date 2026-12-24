@@ -5,11 +5,10 @@ all-features = false
 [licenses]
 allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "MPL-2.0"]
 confidence-threshold = 0.9
-# Public domain, on three crates and no more (docs/exceptions.md).
+# Public domain, on two crates and no more (docs/exceptions.md).
 exceptions = [
     { allow = ["CC0-1.0"], crate = "notify" },
     { allow = ["CC0-1.0"], crate = "tiny-keccak" },
-    { allow = ["CC0-1.0"], crate = "hexf-parse" },
 ]
 
 [advisories]
