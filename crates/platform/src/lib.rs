@@ -11,6 +11,7 @@ pub mod export;
 pub mod figure;
 pub mod fonts;
 pub mod git;
+pub mod http;
 pub mod link;
 pub mod locale;
 pub mod pdf;

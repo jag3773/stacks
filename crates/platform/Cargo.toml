@@ -15,10 +15,12 @@ logic.workspace = true
 mermaid-rs-renderer.workspace = true
 pdf-writer.workspace = true
 resvg.workspace = true
+rustls.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 svg2pdf.workspace = true
 unicode-normalization.workspace = true
+ureq.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
