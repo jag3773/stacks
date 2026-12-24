@@ -100,6 +100,7 @@ These choices are kept in a file named `settings`, in the [configuration folder]
 | `page` | `narrow`, `normal`, `wide`, `full` | Editor › **Page width** | `page width` |
 | `wide` | `column`, `center` | Editor › **Wide tables** | `wide tables` |
 | `bar` | `on`, `off` | Editor › **Formatting bar** | `formatting bar` |
+| `rename` | `on`, `off` | Editor › **Rename the file when its title changes** | |
 | `motion` | `on`, `off` | Appearance › **Animations** | `animations` |
 | `updates` | `off` to stop the daily check | Updates & about › **Check for updates** | `updates`, see [Updates](updates.md) |
 

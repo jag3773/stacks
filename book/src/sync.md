@@ -52,7 +52,8 @@ Stacks refuses to sync, says why, and touches nothing, when it finds:
 - a detached HEAD;
 - a branch that follows no branch of the server;
 - a locked index;
-- a vault that is only a folder of a larger repository.
+- a vault that is only a folder of a larger repository;
+- a vault that is your home folder, or holds it: your private keys and passwords would be sent with your notes.
 
 ### Limits
 

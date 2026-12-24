@@ -19,6 +19,7 @@ mod find_bar;
 mod floating;
 mod keyboard;
 mod keycaps;
+mod launching;
 mod layers;
 mod layout;
 mod motion;

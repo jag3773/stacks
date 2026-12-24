@@ -11,11 +11,11 @@ A vault is an ordinary folder of plain files. Stacks adds nothing to your notes 
 
 ## Names and renaming
 
-- A new note is named after its first line: `# Groceries` becomes `Groceries.md`. The file is renamed when you change that line.
+- A new note is named after its first line: `# Groceries` becomes `Groceries.md`. The file follows that line until you leave the note.
 - A new note left empty leaves no file behind.
-- A note whose file name did not already match its first line (typical of an existing vault) keeps its name. It takes the name of its first line only once you add or change a `# ` title there.
+- After that, a file keeps its name when you change the title of the note. To have it follow, turn on **Rename the file when its title changes**, in the settings (Editor). Only a file that already had its title for a name is renamed, once you have left the line of the title.
 - Renaming a note from the tree also rewrites its first line, when that line is its name.
-- When a note is renamed, from the tree or by changing its first line, the `[[links]]` to its old name are rewritten in every note. They keep their `|alias` and `#heading`. After a change of title, this happens when you leave the note, not at each keystroke.
+- When a note is renamed, from the tree or by its title, the links to its old name are rewritten in every note, those of the front matter included. They keep their `|alias` and `#heading`. If Stacks is stopped in the middle, it finishes at the next start.
 - If another note still carries the old name, the links are left alone: they may be meant for it.
 - Nothing is ever overwritten. A name already taken is refused.
 
@@ -23,7 +23,7 @@ A vault is an ordinary folder of plain files. Stacks adds nothing to your notes 
 
 A YAML front matter is a block that starts on the first line with `---` and ends with `---` or `...`.
 
-- It is shown dimmed, and never interpreted or rewritten. Renaming a note or rewriting its links leaves the block byte for byte as it was.
+- It is shown dimmed. Stacks rewrites nothing in it on its own, except a link to a note you rename (`"[[Groceries]]"`).
 - The title of the note is the first line after it.
 - Two keys are read:
   - `tags` (`tags: [a, b]`, `tags: a, b`, or a dashed list) count like `#tags` in the text;
@@ -45,14 +45,16 @@ A YAML front matter is a block that starts on the first line with `---` and ends
 What other programs change in the vault (a sync tool, a script, another editor) is picked up in about half a second, without restarting. Stacks asks the system to report changes (inotify, FSEvents, ReadDirectoryChangesW).
 
 - Notes and folders added, renamed or removed elsewhere show up in the tree, the palette and the graph.
-- The note on display is read again when its file changes. If you were typing in that note at that moment, your version is kept and written back.
+- The note on display is read again when its file changes. If you were typing in that note at that moment, both changes are merged. When both touch the same line, yours stays in the note and the other version goes to a copy beside it, named `(conflict …)`.
+- If the file can no longer be read as text at that moment, Stacks does not save over it. It says so, and keeps what you typed in the window until the file is back or moved away.
+- A note that cannot be read, or is not UTF-8 text, is marked **unreadable** in the panel, with the reason. Stacks never writes to it.
 - Stacks also looks at the vault every 30 seconds, in case an event got lost. When the system cannot watch the folder, it looks every two seconds. See [Troubleshooting](troubleshooting.md#changes-made-elsewhere-show-up-late).
 
 ## Backup
 
 Click the arrow into a tray at the bottom of the rail, or type `back up` in the palette, and choose a folder. Stacks writes there one archive of the whole vault, trash included, named after the vault and the date: `Notes 2026-10-09.tar.gz`. It is numbered if that name is taken.
 
-A folder inside the vault is refused.
+A folder inside the vault is refused. So is a backup when the vault is your home folder or holds it: your private keys and passwords would go with it.
 
 ## Terminal
 

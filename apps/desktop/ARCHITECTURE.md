@@ -40,7 +40,11 @@ each, all `impl Shell`:
 | `tabs.rs` | the tab bar of a pane |
 | `notes.rs` | opening, previewing, creating, saving notes; links and wikilinks |
 | `vaults.rs` | several vaults: the switcher (`Ctrl+O`), each vault's session kept and brought back on a switch (`switch_to`), names, colours and the rail's band; the list and session formats are pure, in `logic/vaults.rs` |
-| `library.rs` | the vault: choosing, scanning, watching, icons, backup, trash |
+| `library.rs` | the vault: choosing it, its lists in memory, icons, backup |
+| `indexing.rs`, `opening.rs` | the vault's index (`VaultIndex`: one connection that writes, one that reads), what is to be looked at again (`Look`) and what the lists do with the answer; opening it, the launch, the watch on other programs |
+| `renames.rs` | files that change name and headings that change words, with the links that follow (`Change`, `Shell::carry`), and when a title being typed counts as one (`settle_titles`) |
+| `lookups.rs` | what the panels ask the index off the UI thread: backlinks, the palette's text search, the front matter of list pages |
+| `replacing.rs` | replacing in the whole vault, and undoing it |
 | `sync.rs` | git sync and cloning |
 | `sidebar.rs`, `files.rs`, `menu.rs`, `listing.rs` | the side panel, file operations, the context menu, list pages |
 | `docks.rs` | the shell side of the panel's tools: where each view lives is `Nav`'s (`dock_tools`, `put_tool`, `stack_tool`, `hide_tool`, `place_tool`, `toggle_fold`, which take the tools open as tabs, `Shown::Tool`); this file gathers those tabs (`Pane::tool`), moves focus and refreshes after each, and holds `ToolDragged`. Each dock stacks its shown views (`Nav::left_shown`, `Nav::right_shown`, `Nav::folded`); each view has its own rows and scroll: the active one is in `Nav`, the others wait in `Nav::parked` (`Nav::activate`) |
@@ -125,14 +129,19 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
   a row that was not edited is written back as it was. The grid builds only the cells on screen.
   Encoding and delimiter detection, parsing, writing and the copy and export formats are pure
   functions with unit tests.
-- **Vault** (`store/vault.rs`): the note list, its tags and its text are indexed off the UI
-  thread when the vault opens, then kept up to date on each save. Changes made elsewhere are
-  reported by the `notify` crate; the vault is also checked on a slow timer, which becomes the only
-  mechanism when watching is not possible.
+- **Vault** (`store/index/`, `shell/indexing.rs`): an SQLite index of the vault, one database for each
+  vault, in the cache folder of the system (`platform::config::cache_dir`); deleted, it is made again.
+  At launch the lists show what it knew, then what changed since the last time is read. After that, only the files
+  the system reports as changed are read (`store::watch`); the whole vault is also looked at on a slow timer,
+  which becomes the only mechanism when watching is not possible. The window keeps the light lists in memory
+  (`Note` without its text: name, tags, links, aliases, date). The text of the notes is read when a search,
+  a replacement or the health page needs it, off the UI thread.
+- **Connections**: the writer is locked for each refresh or rename, in the background; the reader answers the
+  panels meanwhile. Neither lock is held across an `await`, nor taken on the UI thread but to end a title's rename when
+  a tab closes. A save waits only while a rename moves files (`VaultIndex::hold`).
 - **Palette**: name matches first (substring, ranked by position, then subsequence; ties keep the
-  most recently opened note first), then notes whose text contains every word, most recent first.
-  The whole text of the vault is kept in memory for that, once, as written: each word typed is
-  searched whatever its case (`rank::Words`), so no lowercase copy of the notes is kept.
+  most recently opened note first), then notes whose text holds a word that begins with each
+  word typed, from the index, off the UI thread (`Palette::set_found`).
 - **Navigation** (`views/nav.rs`, `shell/sidebar.rs`): the tree is rebuilt from the paths of the
   indexed notes, and only the visible rows are drawn.
 - **Graph** (`logic/graph.rs`, `views/graph.rs`): a force-directed layout computed off the UI thread when the links

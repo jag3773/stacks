@@ -18,7 +18,7 @@ The font you picked is a variable font, which the text engine cannot embolden. [
 
 ## A note was not renamed after I changed its title
 
-Either another note already has that name, or the file name did not match the first line to begin with, and that line is not a `# ` title you just added or changed. See [Names and renaming](vault.md#names-and-renaming).
+Files keep their name unless you turn on **Rename the file when its title changes**, in the settings (Editor). With it on, a note keeps its name if another note already has the new one, or if the file name did not match the title before the change. See [Names and renaming](vault.md#names-and-renaming).
 
 ## A message says something could not be saved
 

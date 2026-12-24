@@ -45,7 +45,7 @@ A line holding only `![[Note#Heading]]` shows that heading, and what is under it
 - **Suggestions**: typing `![[Note#` suggests the headings of the note, and `![[Note#^` its blocks. This works after `[[` too.
 - **Read-only**: to change the text, change it in its note.
 - **Loops**: an embed that leads back to a note already in the chain says *circular embed*. Three levels are shown at most.
-- **Renames**: renaming the note rewrites the embeds and links to it. Renaming the heading (the same headings but one, saved) rewrites `#Heading` in the other notes.
+- **Renames**: renaming the note rewrites the embeds and links to it. Renaming the heading rewrites `#Heading` in the other notes, once the cursor has left its line.
 - **Only alone on its line**: inside a sentence, a list item or a code block, it is a plain link. `![[picture.png]]` is still a picture.
 
 The file stays plain Markdown: other apps show the line as a link.
