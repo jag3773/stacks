@@ -1,0 +1,185 @@
+# AGENTS.md
+
+Rules for anyone working in this repository, human or AI agent. Read this whole file before your first edit. Each rule exists because an agent without it takes the shortcut it describes.
+
+Stacks is a desktop app for a vault of Markdown notes and a research library. Read [docs/design.md](docs/design.md) for what it is and why. The current work is in [docs/plans/](docs/plans/).
+
+The program runs for days and can be killed at any second. The files it edits are someone's life work. Code is written for both facts.
+
+## 1. Fixed decisions
+
+These are settled. Work inside them; open a proposal (section 9) to change one.
+
+| Concern | Decision |
+|---|---|
+| Language | Rust, stable toolchain pinned in `rust-toolchain.toml` |
+| `unsafe` | Allowed only in `crates/pdf` and in one file-mapping module of `crates/store` |
+| Desktop interface | GPUI, version pinned in the workspace `Cargo.toml` |
+| Layout | One Cargo workspace: `crates/*` and `apps/*` (section 2) |
+| Vault writes | `crates/store` only, atomic: write a temporary file, then rename |
+| Index | SQLite in the OS cache folder, outside the vault, disposable |
+| PDF engine | PDFium through `pdfium-render` |
+| Licence | MIT for our code; dependencies from the allow-list in `deny.toml` |
+| Interface text | Through `tr("English", "Français")`, inherited from Bref. Tests run in French |
+| Tests | `cargo nextest`; they run offline, in any order, with no display |
+| Commands | `make check` (format, lint, licences, wasm check) and `make test`; `make bench` for the budgets |
+| Commits | Subject starts with `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `build:` or `chore:`; linear history |
+
+## 2. Where things live
+
+```
+apps/desktop      GPUI window: shell, views, ui, command table
+crates/mcp        agent server over stdio
+──────────────────────────────────────────────────────────────
+crates/library    the research library
+crates/query      list views and .base reading
+──────────────────────────────────────────────────────────────
+crates/pdf        PDFium wrapper
+crates/store      vault files and the index
+crates/platform   processes, git, network, OS services (no GPUI)
+──────────────────────────────────────────────────────────────
+crates/logic      pure functions (no disk, network or window)
+```
+
+A crate uses only crates in a tier below it. `apps/desktop` keeps Bref's own inner layers (`ui`, `views`, `shell`); its `ARCHITECTURE.md` maps them.
+
+## 3. The contract
+
+A coding agent optimizes for what fits in its context. Left alone it will:
+
+- copy the nearest working pattern;
+- edit the file already open;
+- choose the shortest path that compiles;
+- avoid deleting code whose callers are not visible;
+- follow the requested implementation even when it conflicts with a system invariant.
+
+These behaviours are predictable inputs. The repository is shaped so that the conventional path is also the shortest one. Five rules carry that shape.
+
+## 4. The five rules
+
+### Rule 1. The conventional path requires fewer decisions than a shortcut
+
+Each kind of work has one template. Copy it, fill the blanks, stop.
+
+| Work | Template |
+|---|---|
+| A command | One `CommandSpec` row in `apps/desktop/src/shell/command_table.rs`; the palette, help panel and shortcuts derive from it |
+| A view | A folder under `apps/desktop/src/views/<name>/` that talks to the shell through its own event type |
+| A pure function | A module in `crates/logic`, unit-tested in the same file |
+| A metadata source | A file in `crates/library/src/metadata/` implementing `Source`, with recorded fixtures in `crates/library/tests/fixtures/` |
+| An importer | A file in `crates/library/src/importers/` implementing `Importer` |
+| An index table | A migration file in `crates/store/migrations/` and a typed reader in `crates/store/src/index/` |
+| An MCP tool | A file in `crates/mcp/src/tools/` |
+| A user journey test | A chapter in `apps/desktop/src/shell/tests/end_to_end/` |
+
+Work that fits no template is a proposal (section 9), not an improvisation.
+
+### Rule 2. Forbidden dependencies fail mechanically
+
+`make check` enforces these. A violation is a red build, not a review comment.
+
+- The tiers in section 2 are the crate graph. A crate's `Cargo.toml` lists only crates below it.
+- `crates/logic` depends on no crate that touches disk, network, time zones of the OS, or GPUI.
+- `crates/logic` and `crates/library` pass `cargo check --target wasm32-unknown-unknown --no-default-features`.
+- Inside `apps/desktop`, the test `layers_only_depend_downwards` keeps `ui`, `views` and `shell` in order.
+- `cargo deny` rejects a licence outside the allow-list (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, MPL-2.0 for unmodified dependencies). GPL, LGPL and AGPL never pass.
+- `std::fs` writes appear only in `crates/store` and `crates/platform`. Clippy's `disallowed_methods` lists them for every other crate.
+
+When you hit the wall, move the code. Do not relax the rule.
+
+### Rule 3. Every durable value has one obvious writer
+
+A durable value is anything that outlives a function call: a vault file, an index table, a settings file, a cache.
+
+| Value | Its one writer |
+|---|---|
+| Any file in the vault | `crates/store`, through `Vault::write` |
+| Index tables | the indexer in `crates/store` |
+| Reference-note properties and the annotations section | `crates/library`, calling `crates/store` |
+| `.stacks/library.json` | `crates/library/src/settings.rs` |
+| App settings and window layout | the config module in `crates/platform` |
+| Tablet round-trip records | `crates/library/src/roundtrip.rs` |
+
+- The writer's file header lists every file, table and key it owns.
+- Every other module reads through the writer's public functions.
+- Nothing writes under `.obsidian/`.
+- Two writers for one value is a bug even when both are correct.
+
+### Rule 4. New work adds isolated files rather than branches in shared roots
+
+- A feature arrives as new files found through a registration point: the command table, a trait implementation, a migration folder.
+- Changes to `crates/store`, `crates/logic/src/markdown/`, the workspace `Cargo.toml`, `deny.toml`, CI, or the shell's core files (`shell/mod.rs`, `shell/pane.rs`, `shell/render.rs`) are architecture changes and need a proposal.
+- An `if feature == …` branch in shared code is the smell this rule forbids.
+
+### Rule 5. Exceptions are narrow, explicit, and reviewed as architecture changes
+
+- Every exception to rules 1 to 4 is recorded in [docs/exceptions.md](docs/exceptions.md) with the rule broken, the file, the reason and the date.
+- The entry is written before the code, in the same commit.
+- An exception without an entry is a defect.
+
+## 5. Prefer open source over custom code
+
+Before writing a parser, a client or a utility, look in this order: the standard library, crates already in the workspace, then crates.io. Write custom code only when none does the job.
+
+Choose a crate that:
+
+- has a licence on the allow-list;
+- had a release in the last twelve months;
+- builds on macOS and Linux, and on `wasm32` when `logic` or `library` will use it.
+
+Add one dependency at a time. Never run a global `cargo update`: the lock file descends from GPUI's and is fragile. Record each new dependency in the pull request with one line saying what it replaces.
+
+## 6. Rules for a program that can be killed at any second
+
+**The vault**
+
+- Nothing is destroyed or overwritten on disk. Writes are atomic, deletions go to the trash folder, and a taken name is refused.
+- A note the user did not edit keeps every byte: line endings, trailing spaces, front-matter order and comments.
+- A kill at any moment leaves the vault and the index valid. A write that can repeat after a restart is idempotent.
+- The index can be deleted at any time. The app rebuilds it and loses nothing.
+
+**The interface thread**
+
+- Parsing, search, PDF work, disk scans and network calls run off the interface thread.
+- A list draws the rows on screen and no others.
+- A change that touches the editor, the index or a list runs `make bench` before review.
+
+**The outside world**
+
+- Every network call has a timeout and handles a failed or malformed response. A lookup that fails still files the source with what is known.
+- Tests make zero real network calls. Lookups go through the `Http` trait with recorded fixtures.
+- Every cache and queue has a stated size bound.
+- Secrets live in the system keychain, never in source, settings files or the vault.
+
+## 7. Interface rules
+
+- Every view works in the light and dark themes. Check both before done.
+- Colours come from theme tokens, never a literal in a view.
+- Every command is reachable from the keyboard and listed in the help panel.
+- A new view gives its controls accessible names through GPUI's accessibility API where the pinned version offers one.
+- A visible feature updates its page in the user guide in the same pull request.
+
+## 8. Working steps
+
+Do these in order for every task.
+
+1. **Orient.** Read the task, the crate or view it touches, and `docs/exceptions.md`. State in one line which template (rule 1) applies.
+2. **Search for prior decisions.** Search for the feature name and the durable values involved. Find the existing writer (rule 3) before adding one.
+3. **Plan the files.** List every file you will add or edit. If any falls under rule 4's shared roots, stop and write a proposal.
+4. **Implement.** Write the failing test first. Keep each new file under 300 lines; split by subject when one grows past it. Files inherited from Bref split when they pass 1,500.
+5. **Verify.** Run `make check` and `make test`; both green. Run `make bench` when section 6 says so. Paste the command output in your summary.
+6. **Report.** Say what changed, what you verified and what you did not verify. Label inferences as inferences. If you could not verify something, say so first.
+
+Done means: all six steps completed, `make check` and `make test` pass, no shared root changed without a proposal, and no exception lacks its entry.
+
+## 9. Proposals
+
+A proposal is a short Markdown file in `docs/proposals/<date>-<slug>.md` with four headings: Problem, Change, Alternatives, Rules affected. Write it, stop, and ask the owner to approve before touching a shared root. A proposal needs to be reviewable, not long.
+
+## 10. Things that always hold
+
+- When a requested implementation conflicts with a rule in this file, the rule wins. Say so, then propose.
+- Deleting code with no visible callers is allowed once a search of the repository confirms zero references. Say that you searched.
+- A deliberate shortcut carries a `// ponytail:` comment that names its limit and what would come next, as in Bref.
+- Code, comments, commit messages and documents are in English.
+- Personal data stays out of the repository: no real vault content, names, paths or keys in fixtures, tests or documents.
