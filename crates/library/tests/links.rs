@@ -1,0 +1,102 @@
+//! Links in a note's text, ported from the plugin's `links.test.ts`.
+
+use library::links::{FoundLink, LinkKind, find_links, retarget, rewrite_links};
+
+fn targets(links: &[FoundLink]) -> Vec<&str> {
+    links.iter().map(|l| l.target.as_str()).collect()
+}
+
+#[test]
+fn find_links_reads_wikilinks_embeds_subpaths_and_aliases() {
+    let links = find_links("See [[smith2020]], [[smith2020#Method|the method]] and ![[smith2020#^ann-1]].");
+    let read: Vec<_> =
+        links.iter().map(|l| (l.kind, l.embed, l.target.as_str(), l.subpath.as_str(), l.display.as_str())).collect();
+    assert_eq!(
+        read,
+        [
+            (LinkKind::Wiki, false, "smith2020", "", ""),
+            (LinkKind::Wiki, false, "smith2020", "#Method", "|the method"),
+            (LinkKind::Wiki, true, "smith2020", "#^ann-1", ""),
+        ]
+    );
+}
+
+#[test]
+fn find_links_reads_markdown_links_decoded_and_skips_external_urls() {
+    let links =
+        find_links("[Smith](References/smith%202020.md#Intro) and [web](https://example.org) [mail](mailto:a@b.c)");
+    assert_eq!(targets(&links), ["References/smith 2020.md"]);
+    assert_eq!((links[0].subpath.as_str(), links[0].display.as_str()), ("#Intro", "Smith"));
+}
+
+#[test]
+fn find_links_skips_links_in_code() {
+    assert_eq!(targets(&find_links("`[[a]]` and\n\n```\n[[b]]\n```\n\n[[c]]")), ["c"]);
+    // A fence left open runs to the end; two backticks close only on two; a blank line ends inline code.
+    assert_eq!(targets(&find_links("[[a]]\n~~~é\n[[b]]\n```\n[[c]]")), ["a"]);
+    assert_eq!(targets(&find_links("``é ` [[a]]`` [[b]]")), ["b"]);
+    assert_eq!(targets(&find_links("`x\n\n[[a]]` [[b]]")), ["a", "b"]);
+}
+
+#[test]
+fn find_links_finds_links_in_frontmatter_and_keeps_a_tables_escaped_alias_bar() {
+    let links = find_links("---\nrelated: \"[[smith2020]]\"\n---\n| a | [[smith2020\\|Smith]] |");
+    assert_eq!(targets(&links), ["smith2020", "smith2020"]);
+    assert_eq!((links[0].display.as_str(), links[1].display.as_str()), ("", "\\|Smith"));
+    assert_eq!(retarget(&links[1], "jones2020"), "[[jones2020\\|Smith]]");
+}
+
+#[test]
+fn retarget_keeps_embeds_subpaths_aliases_and_a_markdown_links_md() {
+    let links = find_links("![[old#^x|alias]] [text](Old%20name.md#Sec)");
+    assert_eq!(retarget(&links[0], "new"), "![[new#^x|alias]]");
+    assert_eq!(retarget(&links[1], "References/new name"), "[text](References/new%20name.md#Sec)");
+}
+
+#[test]
+fn find_links_reads_markdown_destinations_with_parentheses_angle_brackets_and_titles() {
+    let expected = [
+        ("References/Smith (2020).md", "[Smith](References/Smith%20(2020).md)"),
+        ("a(1).md", "[esc](a\\(1\\).md)"),
+        ("My note (draft).md", "[angle](<My note (draft).md> \"Title\")"),
+        ("plain.md", "[t](plain.md 'Title')"),
+        ("nested.md", "[p](nested.md (Title))"),
+        // Plain spaces are not CommonMark, but a merge must still find these links.
+        ("Smith (2020).md", "[space](Smith (2020).md)"),
+        ("my note.md", "[space title](my note.md \"Title\")"),
+    ];
+    let text = expected.map(|(_, written)| written).join(" ");
+    let links = find_links(&text);
+    let read: Vec<_> = links.iter().map(|l| (l.target.as_str(), l.original.as_str())).collect();
+    assert_eq!(read, expected);
+    assert_eq!(retarget(&links[5], "new note"), "[space](new%20note.md)");
+    assert_eq!(retarget(&links[0], "References/Jones (2020)"), "[Smith](References/Jones%20%282020%29.md)");
+}
+
+#[test]
+fn rewrite_links_changes_only_the_links_the_predicate_picks_and_counts_them() {
+    let (text, count) = rewrite_links("[[old]] [[other]] [[old|Old]] ![[old]]", |l| l.target == "old", "new");
+    assert_eq!((text.as_str(), count), ("[[new]] [[other]] [[new|Old]] ![[new]]", 3));
+}
+
+#[test]
+fn text_that_only_looks_like_a_link_is_left() {
+    for text in ["[[", "[a](", "[a](<b", "[a](b \"c", "[a]()", "[a](\\", "[é](é \"\\", "``", "```", "~~~é"] {
+        assert!(find_links(text).is_empty(), "{text}");
+    }
+}
+
+/// The plugin loses it: it takes the text from the note with its code blanked.
+#[test]
+fn a_rewrite_keeps_code_in_a_link() {
+    let (text, count) = rewrite_links("[`é` note](old.md)", |l| l.target == "old.md", "new");
+    assert_eq!((text.as_str(), count), ("[`é` note](new.md)", 1));
+    let (text, _) = rewrite_links("[x](old.md#Use%20`é`)", |l| l.target == "old.md", "new");
+    assert_eq!(text, "[x](new.md#Use%20`é`)");
+}
+
+#[test]
+fn a_link_written_inside_another_is_not_rewritten_twice() {
+    let (text, count) = rewrite_links("[a](b[[old]].md) [[old]]", |_| true, "new");
+    assert_eq!((text.as_str(), count), ("[a](new.md) [[new]]", 2));
+}

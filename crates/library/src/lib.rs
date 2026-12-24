@@ -28,6 +28,7 @@ pub mod health;
 pub mod identifiers;
 pub mod importers;
 pub mod inbox;
+pub mod js;
 pub mod kindle;
 pub mod library;
 pub mod links;
