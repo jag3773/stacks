@@ -25,8 +25,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
-      # This repository names its commits by SHA-256, and the action takes such a name for a branch's.
+      # This repository names its commits by SHA-256. The action knows only the older names: it would make a
+      # copy of that kind, and take the commit's name for a branch's.
       - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
         with:
           ref: ${{ github.ref }}
       - name: System libraries
