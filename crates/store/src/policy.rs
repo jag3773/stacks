@@ -75,7 +75,7 @@ impl ScanPolicy {
 
     /// The policy of the vault at `root`: `Folders` for the home folder and what holds it.
     pub fn for_root(root: &Path) -> ScanPolicy {
-        ScanPolicy::new(profile_of(root, platform::config::home().as_deref()))
+        ScanPolicy::new(if platform::config::holds_home(root) { Profile::Folders } else { Profile::Notes })
     }
 
     pub fn judge(&self, entry: &EntryInfo) -> Verdict {
@@ -106,14 +106,6 @@ impl ScanPolicy {
             || (entry.other_device && !self.cross_devices)
             || (!self.skip_names.is_empty()
                 && folders.as_str().split('/').any(|part| self.skip_names.iter().any(|name| name == part)))
-    }
-}
-
-fn profile_of(root: &Path, home: Option<&Path>) -> Profile {
-    let real = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    match home {
-        Some(home) if real(home).starts_with(real(root)) => Profile::Folders,
-        _ => Profile::Notes,
     }
 }
 
@@ -182,20 +174,5 @@ mod tests {
         {
             assert_eq!((notes.judge(&entry), home.judge(&entry)), (Verdict::Index, Verdict::Skip));
         }
-    }
-
-    #[test]
-    fn a_home_and_what_holds_it_are_not_vaults_of_notes() {
-        let home = Some(Path::new("/nowhere/home/ada"));
-        for (root, profile) in [
-            ("/nowhere/home/ada", Profile::Folders),
-            ("/nowhere/home", Profile::Folders),
-            ("/", Profile::Folders),
-            ("/nowhere/home/ada/Notes", Profile::Notes),
-            ("/nowhere/home/adam", Profile::Notes),
-        ] {
-            assert_eq!(profile_of(Path::new(root), home), profile, "{root}");
-        }
-        assert_eq!(profile_of(Path::new("/"), None), Profile::Notes);
     }
 }

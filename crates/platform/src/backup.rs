@@ -19,6 +19,9 @@ pub fn backup(root: &Path, dir: &Path, date: &str) -> io::Result<PathBuf> {
     let Some(name) = root.file_name() else {
         return Err(io::Error::other(tr("this vault has no parent folder", "ce coffre n'a pas de dossier parent")));
     };
+    if crate::config::holds_home(root) {
+        return Err(io::Error::other(crate::config::home_refusal()));
+    }
     // Inside the vault, the archive would contain itself.
     if dir.starts_with(root) {
         return Err(io::Error::other(tr("choose a folder outside the vault", "choisir un dossier hors du coffre")));

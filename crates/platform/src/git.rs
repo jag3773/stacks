@@ -18,6 +18,8 @@ pub enum Odd {
     Locked,
     /// The vault is only a folder of a larger repository.
     Inside,
+    /// The vault is the home folder, or holds it: syncing would send private keys.
+    Home,
     /// A conflict that two side-by-side copies do not settle (a rename against an edit).
     Unsettled,
 }
@@ -59,6 +61,7 @@ impl Fail {
                 "the vault is a folder of a larger git repository: syncing would commit the whole repository.",
                 "le coffre est un dossier d'un dépôt git plus grand : synchroniser en commiterait tout le dépôt.",
             ),
+            Fail::Odd(Odd::Home) => crate::config::home_refusal(),
             Fail::Odd(Odd::Unsettled) => tr(
                 "a conflict could not be settled by keeping both versions (a rename against an edit): nothing was changed, merge with git.",
                 "un conflit ne se règle pas en gardant les deux versions (renommage contre modification) : rien n'a changé, fusionne avec git.",
@@ -230,6 +233,7 @@ fn holds(root: &Path, args: &[&str]) -> Result<bool, Fail> {
 
 /// Is the vault a git repository linked to a server? A folder of a larger repository is refused.
 pub fn linked(root: &Path) -> Result<bool, Fail> {
+    not_home(root)?;
     let out = call(root, &["rev-parse", "--show-toplevel"])?;
     if !out.status.success() {
         return Ok(false);
@@ -247,8 +251,14 @@ pub fn remote(root: &Path) -> Option<String> {
     run(root, &["remote", "get-url", &name]).ok().filter(|url| !url.is_empty())
 }
 
+/// Refuses the home folder and what holds it: everything under the vault is committed, then sent.
+fn not_home(root: &Path) -> Result<(), Fail> {
+    if crate::config::holds_home(root) { Err(Fail::Odd(Odd::Home)) } else { Ok(()) }
+}
+
 /// Refuses a repository in an unusual state, before touching it.
 fn usual(root: &Path) -> Result<(), Fail> {
+    not_home(root)?;
     let dir = PathBuf::from(run(root, &["rev-parse", "--absolute-git-dir"])?);
     if dir.join("index.lock").exists() {
         return Err(Fail::Odd(Odd::Locked));
@@ -368,9 +378,33 @@ pub fn push(root: &Path) -> Result<Pushed, Fail> {
     }
 }
 
+/// The `.gitignore` file with a line for the trash, or `None` if it has one. Every byte of it is kept,
+/// whatever its encoding and line endings: the folders it leaves out must stay out.
+fn ignoring_trash(file: &Path) -> std::io::Result<Option<Vec<u8>>> {
+    let mut bytes = match std::fs::read(file) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(e),
+    };
+    if bytes.split(|&byte| byte == b'\n').any(|line| line.trim_ascii() == b".trash/") {
+        return Ok(None);
+    }
+    let end: &[u8] = if bytes.windows(2).any(|pair| pair == b"\r\n") { b"\r\n" } else { b"\n" };
+    if !bytes.is_empty() && !bytes.ends_with(b"\n") {
+        bytes.extend(end);
+    }
+    bytes.extend(b".trash/");
+    bytes.extend(end);
+    Ok(Some(bytes))
+}
+
 /// Links the vault to an empty remote repository: `git init` if needed, the trash ignored, a
 /// first commit, a first push. A server that already has a history is not overwritten.
 pub fn connect(root: &Path, url: &str) -> Result<(), Fail> {
+    not_home(root)?;
+    // Before anything is made: a list of ignored files that cannot be read stops here.
+    let ignore = root.join(".gitignore");
+    let ignored = ignoring_trash(&ignore).map_err(|e| Fail::Told(format!(".gitignore: {e}")))?;
     if !call(root, &["rev-parse", "--show-toplevel"])?.status.success() && !holds(root, &["init", "-q", "-b", "main"])?
     {
         run(root, &["init", "-q"])?;
@@ -379,11 +413,8 @@ pub fn connect(root: &Path, url: &str) -> Result<(), Fail> {
         return Err(Fail::Odd(Odd::Inside));
     }
     // The trash stays on this machine.
-    let ignore = root.join(".gitignore");
-    let known = std::fs::read_to_string(&ignore).unwrap_or_default();
-    if !known.lines().any(|line| line.trim() == ".trash/") {
-        let gap = if known.is_empty() || known.ends_with('\n') { "" } else { "\n" };
-        crate::atomic::write(&ignore, format!("{known}{gap}.trash/\n")).map_err(|e| Fail::Told(e.to_string()))?;
+    if let Some(ignored) = ignored {
+        crate::atomic::write(&ignore, ignored).map_err(|e| Fail::Told(e.to_string()))?;
     }
     let verb = if run(root, &["remote"])?.lines().any(|name| name == "origin") { "set-url" } else { "add" };
     run(root, &["remote", verb, "origin", url])?;
@@ -637,5 +668,45 @@ mod tests {
         fs::write(plain.join("x.md"), "x").unwrap();
         assert!(connect(&plain, lab.base.join("remote.git").to_str().unwrap()).is_err());
         assert_eq!(fs::read_to_string(plain.join("x.md")).unwrap(), "x");
+    }
+
+    #[test]
+    fn connecting_adds_one_line_to_gitignore_and_keeps_the_rest() {
+        let base = TempDir::new("git-ignore");
+        let file = base.join(".gitignore");
+        for (known, after) in [
+            // Not UTF-8 (Latin-1), and without a last line ending.
+            (&b"priv\xe9/\nkeys"[..], Some(&b"priv\xe9/\nkeys\n.trash/\n"[..])),
+            (b"a/\r\nb/\r\n", Some(b"a/\r\nb/\r\n.trash/\r\n")),
+            (b"", Some(b".trash/\n")),
+            (b"a\n.trash/\r\nb", None),
+        ] {
+            fs::write(&file, known).unwrap();
+            assert_eq!(ignoring_trash(&file).unwrap().as_deref(), after);
+        }
+        // One that cannot be read stops the connection, before a repository is made.
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+        assert!(matches!(connect(&base, "/nowhere"), Err(Fail::Told(_))));
+        assert!(file.is_dir() && !base.join(".git").exists());
+    }
+
+    #[test]
+    fn the_home_folder_is_never_sent_nor_packed() {
+        let base = TempDir::new("git-home");
+        let _guard = crate::config::isolate(&base);
+        // The stand-in for the home folder: see `isolate`.
+        let home = base.join(".config");
+        fs::create_dir_all(home.join("Notes")).unwrap();
+        let refused = Err(Fail::Odd(Odd::Home));
+        assert_eq!(connect(&home, "/nowhere"), refused);
+        assert_eq!((linked(&home), save(&home)), (Err(Fail::Odd(Odd::Home)), refused));
+        assert!(!home.join(".git").exists());
+        let out = base.join("out");
+        fs::create_dir_all(&out).unwrap();
+        assert!(crate::backup::backup(&home, &out, "2026-10-09").is_err());
+        assert_eq!(fs::read_dir(&out).unwrap().count(), 0);
+        // A folder of notes in it is a vault like any other.
+        assert_eq!(linked(&home.join("Notes")), Ok(false));
     }
 }

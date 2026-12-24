@@ -93,6 +93,31 @@ pub fn home() -> Option<PathBuf> {
     env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
 }
 
+/// Whether `root` is the user's home folder or holds it. Such a folder has keys, mail and passwords in
+/// it: it is never sent to a server nor packed whole, and what programs made in it is not scanned.
+pub fn holds_home(root: &Path) -> bool {
+    // A test's vault holds the stand-in for the home folder (`isolate`): only the stand-in counts.
+    #[cfg(any(test, feature = "testing"))]
+    if isolated_root().is_some_and(|isolated| isolated == root) {
+        return false;
+    }
+    home().is_some_and(|home| holds(root, &home))
+}
+
+fn holds(root: &Path, home: &Path) -> bool {
+    let real = |path: &Path| fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    // A home that is not set would be held by every folder.
+    !home.as_os_str().is_empty() && real(home).starts_with(real(root))
+}
+
+/// Why git and the backup refuse such a vault.
+pub fn home_refusal() -> &'static str {
+    tr(
+        "this vault is your home folder, or holds it: your private keys and passwords would go with it. Open a folder of notes as the vault first.",
+        "ce coffre est votre dossier personnel, ou le contient : vos clés privées et vos mots de passe partiraient avec. Ouvrez d'abord un dossier de notes comme coffre.",
+    )
+}
+
 /// Where tests put the home and config folders (both `<root>/.config`, as the environment variables
 /// they replaced did), if one does.
 #[cfg(any(test, feature = "testing"))]
@@ -195,5 +220,20 @@ mod tests {
             assert_eq!(path(File::Keys), root.join(".config").join(FOLDER).join("keys"));
             assert_ne!(config_dir(), from_environment(), "never the user's folder");
         }
+    }
+
+    #[test]
+    fn a_folder_that_holds_the_home_folder_is_known() {
+        let home = Path::new("/nowhere/home/ada");
+        for (root, held) in [
+            ("/nowhere/home/ada", true),
+            ("/nowhere/home", true),
+            ("/", true),
+            ("/nowhere/home/ada/Notes", false),
+            ("/nowhere/home/adam", false),
+        ] {
+            assert_eq!(holds(Path::new(root), home), held, "{root}");
+        }
+        assert!(!holds(Path::new("/"), Path::new("")), "no home folder is set");
     }
 }
