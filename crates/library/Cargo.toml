@@ -26,3 +26,5 @@ zip.workspace = true
 
 [dev-dependencies]
 logic = { workspace = true, features = ["testing"] }
+# To compare extraction with the plugin's: the library itself never uses it (see `pdf`).
+pdf.workspace = true

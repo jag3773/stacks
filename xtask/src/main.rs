@@ -1,11 +1,14 @@
-//! Repository chores: `cargo xtask make-vault` writes a vault to measure and test with.
+//! Repository chores: `cargo xtask make-vault` writes a vault to measure and test with, `cargo xtask pdfium`
+//! fetches the PDF library.
 
-// This writes invented files into an empty folder, never into a user's vault.
+// These write into an empty folder or under `target`, never into a user's vault.
 #![allow(clippy::disallowed_methods)]
 
 mod make_vault;
+mod pdfium;
 
-const USAGE: &str = "usage: cargo xtask make-vault [--notes 21000] [--refs 3000] [--seed 1] <empty folder>";
+const USAGE: &str = "usage: cargo xtask make-vault [--notes 21000] [--refs 3000] [--seed 1] <empty folder>
+       cargo xtask pdfium";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -16,9 +19,14 @@ fn main() {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
-    let Some(("make-vault", rest)) = args.split_first().map(|(name, rest)| (name.as_str(), rest)) else {
-        return Err(USAGE.into());
-    };
+    match args.split_first().map(|(name, rest)| (name.as_str(), rest)) {
+        Some(("make-vault", rest)) => make_vault(rest),
+        Some(("pdfium", [])) => pdfium::fetch(),
+        _ => Err(USAGE.into()),
+    }
+}
+
+fn make_vault(rest: &[String]) -> Result<(), String> {
     let mut plan = make_vault::Plan { notes: 21_000, refs: 3_000, seed: 1 };
     let mut dir = None;
     let mut rest = rest.iter();

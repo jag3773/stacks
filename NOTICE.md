@@ -10,5 +10,7 @@ Our code is MIT, see [`LICENSE`](LICENSE). It builds on the work below, used and
 | [Inter](https://github.com/rsms/inter) | The font of the text and the interface | SIL Open Font License 1.1, text in `crates/platform/fonts/OFL-Inter.txt` |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | The font of code and paths | SIL Open Font License 1.1, text in `crates/platform/fonts/OFL-JetBrainsMono.txt` |
 | [Space Grotesk](https://github.com/floriankarsten/space-grotesk) | The font of titles | SIL Open Font License 1.1, text in `crates/platform/fonts/OFL-SpaceGrotesk.txt` |
+| [PDFium](https://pdfium.googlesource.com/pdfium/) by Google and Foxit | Reading PDFs, as a separate library | BSD-3-Clause and Apache-2.0; its own licence and those of the parts it holds are in the archive below, in `LICENSE` and `licenses/`, and go with every package that ships the library |
+| [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) by Benoît Blanchon | The build of PDFium, release `chromium/8179` | MIT |
 
-The Rust crates are named in `Cargo.lock`; `cargo deny check` refuses any licence outside the list in `deny.toml`. Entries for PDFium, the CSL processor and the bundled citation style and locale are added as each lands.
+The Rust crates are named in `Cargo.lock`; `cargo deny check` refuses any licence outside the list in `deny.toml`. Entries for the CSL processor and the bundled citation style and locale are added as each lands.

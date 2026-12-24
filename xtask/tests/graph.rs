@@ -75,7 +75,7 @@ fn dependencies_only_point_down() {
             assert!(!deps.contains(*b), "`{name}` reaches `{b}`");
         }
     }
-    for name in ["logic", "store", "platform", "mcp", "stacks"] {
+    for name in ["logic", "store", "platform", "pdf", "library", "mcp", "stacks"] {
         assert!(reach.contains_key(name), "`{name}` is not in the workspace");
     }
 }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/desktop", "crates/library", "crates/logic", "crates/mcp", "crates/platform", "crates/store", "xtask"]
+members = ["apps/desktop", "crates/library", "crates/logic", "crates/mcp", "crates/pdf", "crates/platform", "crates/store", "xtask"]
 default-members = ["apps/desktop"]
 
 [workspace.package]
@@ -15,6 +15,7 @@ publish = false
 library = { path = "crates/library" }
 logic = { path = "crates/logic" }
 mcp = { path = "crates/mcp" }
+pdf = { path = "crates/pdf" }
 platform = { path = "crates/platform" }
 store = { path = "crates/store" }
 
@@ -31,6 +32,8 @@ mermaid-rs-renderer = { version = "0.3.1", default-features = false }
 # File-change events (FSEvents, inotify). 7 and not 8: 8 needs bitflags 2.11 through kqueue-sys and would move GPUI's lock.
 notify = "7"
 pdf-writer = "0.12.1"
+# PDFium, loaded when the first PDF is read. `pdfium_8179` is the build `cargo xtask pdfium` downloads.
+pdfium-render = { version = "=0.9.8", default-features = false, features = ["pdfium_8179", "thread_safe"] }
 regex = "1.12.2"
 resvg = { version = "0.45.1", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 roxmltree = "0.20.0"

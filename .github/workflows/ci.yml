@@ -40,4 +40,6 @@ jobs:
         with:
           tool: cargo-nextest,cargo-deny
       - run: make check
+      # The PDF tests need it. Pinned, and checked against its SHA-256.
+      - run: cargo xtask pdfium
       - run: make test
