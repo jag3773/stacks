@@ -8,12 +8,20 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+default = ["citeproc"]
+# Formatting citations. QuickJS is written in C: a web view would run the same script itself.
+citeproc = ["dep:icu_collator", "dep:icu_locale_core", "dep:rquickjs"]
+
 [dependencies]
 # The Rust backend of `zip`, so the crate builds for the web too.
 flate2.workspace = true
 futures.workspace = true
+icu_collator = { workspace = true, optional = true }
+icu_locale_core = { workspace = true, optional = true }
 logic.workspace = true
 regex.workspace = true
+rquickjs = { workspace = true, optional = true }
 roxmltree.workspace = true
 scraper.workspace = true
 serde.workspace = true

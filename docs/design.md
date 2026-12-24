@@ -163,7 +163,7 @@ Rules carried over from the plugin without change:
 
 **Parabloom** stays a separate program. The app runs it as the optional pre-extraction command, the way the plugin does. Parabloom links MuPDF, so it is not linked into Stacks.
 
-**Citations.** A Rust CSL processor replaces citeproc-js. `hayagriva` is the candidate (unverified: phase 0 compares its Chicago author-date output with the plugin's test expectations).
+**Citations.** citeproc-js, the plugin's own CSL processor, runs in QuickJS, so both write the same text. Phase 0 tried `hayagriva`, whose output differs.
 
 ## 8. Architecture
 

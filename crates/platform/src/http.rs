@@ -70,11 +70,16 @@ impl From<Error> for Failure {
     }
 }
 
+/// ring, as in the rest of the app. rustls would have aws-lc instead, for its post-quantum key exchange.
+#[expect(deprecated, reason = "aws-lc is more C to build, under other licences")]
+fn cryptography() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
+}
+
 /// One client for the whole app: it keeps its connections open from one request to the next.
 static AGENT: LazyLock<Agent> = LazyLock::new(|| {
-    let tls = TlsConfig::builder()
-        .root_certs(RootCerts::PlatformVerifier)
-        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()));
+    let tls =
+        TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).unversioned_rustls_crypto_provider(cryptography());
     let config = Agent::config_builder()
         .tls_config(tls.build())
         // A 404 is an answer.

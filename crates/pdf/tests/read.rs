@@ -24,7 +24,7 @@ fn boxes(quads: &[f64]) -> Vec<[f64; 4]> {
         let (min, max) = (|a: f64, b: f64| a.min(b), |a: f64, b: f64| a.max(b));
         [side(0).reduce(min), side(1).reduce(min), side(0).reduce(max), side(1).reduce(max)].map(Option::unwrap)
     };
-    quads.chunks_exact(8).map(around).collect()
+    quads.as_chunks::<8>().0.iter().map(|quad| around(quad)).collect()
 }
 
 fn close(a: &[f64], b: &[f64], by: f64) -> bool {

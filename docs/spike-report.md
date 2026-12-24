@@ -8,7 +8,7 @@ Phase 0 of the [first-build plan](plans/2026-12-24-first-build.md), 2026-12-24. 
 |---|---|
 | GPUI 0.3 or 0.2.2? | **0.3.0.** Same test results as on 0.2.2, so the plan's rule applies. The Rust pin moves to 1.101.0. |
 | Can PDFium read highlights as the plugin does? | **Yes**, through its raw bindings and with PDF.js's rules ported. |
-| Which engine for citations? | **hayagriva** with a wrapper. It is not identical to the plugin's citeproc-js, whose licence (CPAL or AGPL) is not one this project accepts. |
+| Which engine for citations? | **citeproc-js**, the plugin's own, in QuickJS. This report first chose hayagriva for its licence; the owner corrected that. The CPAL allows this use, see `docs/exceptions.md`. |
 
 Not covered here: a run on a real Mac, PDFs highlighted in the real Preview and Android apps, and the plan's keystroke budgets measured in a real window.
 
@@ -110,7 +110,7 @@ Everything is in a scratch folder that is not kept. I changed nothing in `this r
 | CSL, hayagriva plus a small wrapper | same | 12 of 12, but weak on wider data |
 | CSL, citeproc-js in a Rust JS engine | same, with an allowed licence | 39 of 39 cases, **licence not allowed** |
 
-**Decision:** PDFium through raw bindings. hayagriva with a wrapper, faults fixed upstream. No citeproc-js unless the owner approves a licence exception.
+**Decision:** PDFium through raw bindings. citeproc-js in QuickJS, with the owner's approval of its licence, in place of the hayagriva this section first recommended. The 13 s it took to load the Chicago style came from sort macros written out at every call; built once, it loads in 0.3 s. On 2,839 cases (the 39 and 800 here, and 2,000 more) its text and HTML are identical to the plugin's.
 
 ### (a) PDFium library
 

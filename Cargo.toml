@@ -26,6 +26,9 @@ flate2 = "1.1.4"
 futures = "0.3.31"
 gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
+# The order of names in each language, as the plugin's JavaScript engine sorts them.
+icu_collator = "2.2.0"
+icu_locale_core = { version = "2.2.0", default-features = false }
 latex-rust = "2.1.0"
 libc = "0.2.177"
 mermaid-rs-renderer = { version = "0.3.1", default-features = false }
@@ -37,8 +40,10 @@ pdfium-render = { version = "=0.9.8", default-features = false, features = ["pdf
 regex = "1.12.2"
 resvg = { version = "0.45.1", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 roxmltree = "0.20.0"
-# Only names the cryptography `ureq` uses: ring, which GPUI's own client already brings.
+# Only names the cryptography `ureq` uses, ring: its own choice would add a list of certificates under another licence.
 rustls = { version = "0.23.33", default-features = false, features = ["ring", "std", "tls12"] }
+# QuickJS, which runs citeproc-js: the citation processor the plugin uses.
+rquickjs = "0.15.0"
 # SQLite, compiled in with its full-text search: the vault's index.
 rusqlite = { version = "0.44", features = ["bundled"] }
 # `rc`: the shared lists of a note go into JSON as they are.
@@ -56,7 +61,7 @@ unicode-normalization = "0.1.24"
 unicode-segmentation = "1.13.3"
 unicode-width = "0.2.2"
 # HTTPS for lookups and PDFs, in place of running `curl`: blocking, with the certificates the system trusts.
-# 3.3 and not later: from 3.4.3 on it needs a newer rustls, and would move GPUI's lock.
+# 3.3 and not later: the next ones encrypt with aws-lc, more C to build and other licences, in place of ring.
 ureq = { version = "~3.3.0", default-features = false, features = ["gzip", "platform-verifier", "rustls-no-provider"] }
 url = "2.5.7"
 # Extended attributes (Finder tags), kept when a file is replaced.
@@ -72,6 +77,9 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 1
 debug = false
+
+[profile.dev.package.rquickjs-sys]
+opt-level = 3
 
 [profile.release]
 # The whole program optimised as one: 6 % smaller than "thin", and no slower.
