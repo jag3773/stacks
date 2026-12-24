@@ -61,8 +61,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     }
 
     // Front matter: its lines are neither a heading nor a rule, the file
-    // name follows the title placed after it, and neither typing, saving,
-    // renaming nor link rewriting changes a byte of it.
+    // name follows the title placed after it, and neither typing, saving nor
+    // renaming changes a byte of it, but for the links it holds, which follow like the others.
     let meta = "---\ntags: [projet]\n# pas un titre\nvoir: \"[[Fiche]]\"\n---\n";
     fs::write(root.join("Fiche.md"), format!("{meta}# Fiche\n\ntexte\n")).unwrap();
     fs::write(root.join("Renvoi.md"), format!("{meta}# Renvoi\n\n[[Fiche]]\n")).unwrap();
@@ -77,6 +77,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.jump(meta.len() + "# Fiche".len(), false, cx)));
     cx.simulate_input(" 2");
     j.settle(cx);
+    cx.simulate_keystrokes("down");
+    let meta = meta.replace("[[Fiche]]", "[[Fiche 2]]");
     assert_eq!(fs::read_to_string(root.join("Fiche 2.md")).unwrap(), format!("{meta}# Fiche 2\n\ntexte\n"));
     assert!(!root.join("Fiche.md").exists());
     // Links follow when leaving the renamed note.
@@ -172,6 +174,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     fs::write(root.join("Livres/Emma.md"), "---\nauteur: Austen\nnote: 10\n---\n# Emma\n\n#classique\n").unwrap();
     j.settle(cx);
     shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::List, Some(root.join("Livres")), window, cx));
+    cx.run_until_parked();
     let listed = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, cx| {
             s.listed(cx)

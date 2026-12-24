@@ -45,14 +45,14 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
     // A Stacks diagram is a document of its own, opened from the tree: never unused.
     fs::write(root.join("Schéma.svg"), Diagram::default().to_svg(diagram::COLORS[0])).unwrap();
     shell.update(cx, |s, cx| {
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.open_note(&root.join("Lundi.md"), cx);
     });
     cx.run_until_parked();
     // The first look at the palette takes the broken links there as seen: no dot. A new one lights it.
     assert!(!shell.update(cx, |s, _| s.health_dot()));
     fs::write(root.join("Mardi.md"), "# Mardi\n\n[[Recetes]] encore\n[[recetes#Tarte]]\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     assert!(shell.update(cx, |s, _| s.health_dot()));
 

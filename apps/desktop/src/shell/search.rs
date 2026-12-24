@@ -1,10 +1,11 @@
 //! The vault search of the side panel (Ctrl+Shift+F): the matches of a search, note by note, found in the
-//! background; replacing in the whole vault, in one note, or all but the dismissed matches; and undoing it.
+//! background by reading the files; the replacing is in `replacing.rs`.
 
 use std::{
     collections::HashSet,
     hash::{Hash, Hasher},
     ops::Range,
+    sync::atomic::{AtomicBool, Ordering},
 };
 
 use super::*;
@@ -13,12 +14,67 @@ use field::{Field, FieldEvent};
 use gpui::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle, uniform_list};
 use logic::search::{Hit, Swap};
 
+/// Matches kept at most: past that, nobody reads the list, and a search of one letter must not fill the memory.
+// ponytail: the count shown stops there too; the replacement counts by itself, without a limit.
+const MOST: usize = 20_000;
+
 /// The notes where the search was found, each with its matches.
 pub(super) struct Group {
     path: PathBuf,
     name: String,
-    body: Arc<str>,
+    /// The lines that hold a match, and no other: the matches are places in it.
+    lines: String,
     hits: Vec<Hit>,
+    /// Where each match starts in the note itself.
+    starts: Vec<usize>,
+}
+
+impl Group {
+    fn new(path: PathBuf, name: String, text: &str, found: Vec<Hit>) -> Group {
+        let mut group = Group { path, name, lines: String::new(), hits: Vec::new(), starts: Vec::new() };
+        // Where the last line kept was in the note, and where it is now.
+        let mut last: Option<(Range<usize>, usize)> = None;
+        for hit in found {
+            let at = match &last {
+                Some((span, at)) if *span == hit.span => *at,
+                _ => {
+                    let at = group.lines.len();
+                    group.lines.push_str(&text[hit.span.clone()]);
+                    last = Some((hit.span.clone(), at));
+                    at
+                }
+            };
+            let moved = |place: usize| place.min(hit.span.end) - hit.span.start + at;
+            group.starts.push(hit.at.start);
+            group.hits.push(Hit {
+                line: hit.line,
+                span: moved(hit.span.start)..moved(hit.span.end),
+                at: moved(hit.at.start)..moved(hit.at.end),
+            });
+        }
+        group
+    }
+}
+
+/// Reads the notes and finds `swap` in them, by name, until `stop`.
+// ponytail: every file is read again for each search: the index knows words by their beginning, not a piece of
+// a word nor an expression. Narrow the notes to read with it if a much bigger vault makes the wait felt.
+fn find_in(mut notes: Vec<(PathBuf, String)>, swap: &Swap, stop: &AtomicBool) -> Vec<Group> {
+    notes.sort_by_cached_key(|(path, name)| (name.to_lowercase(), path.clone()));
+    let (mut groups, mut found) = (Vec::new(), 0);
+    for (path, name) in notes {
+        if stop.load(Ordering::Relaxed) || found >= MOST {
+            break;
+        }
+        let Ok(text) = fs::read_to_string(&path) else { continue };
+        let mut hits = logic::search::hits(&text, swap);
+        hits.truncate(MOST - found);
+        found += hits.len();
+        if !hits.is_empty() {
+            groups.push(Group::new(path, name, &text, hits));
+        }
+    }
+    groups
 }
 
 /// A row of the results: a note's header, or one of its matches.
@@ -45,6 +101,7 @@ pub(super) struct VaultFind {
     scroll: UniformListScrollHandle,
     /// The search running in the background; dropped, it stops.
     busy: Option<Task<()>>,
+    stop: Arc<AtomicBool>,
     /// The search, and the notes (`seen`), the results were computed for.
     asked: Option<Swap>,
     seen: u64,
@@ -58,7 +115,8 @@ impl VaultFind {
     }
 
     fn kept<'a>(&'a self, group: &'a Group) -> impl Iterator<Item = (usize, &'a Hit)> {
-        group.hits.iter().enumerate().filter(|(_, hit)| !self.dismissed.contains(&(group.path.clone(), hit.at.start)))
+        let shown = |h: usize| !self.dismissed.contains(&(group.path.clone(), group.starts[h]));
+        group.hits.iter().enumerate().filter(move |(h, _)| shown(*h))
     }
 
     /// The rows as listed: each note that still has a match, then its matches unless folded.
@@ -145,6 +203,7 @@ impl Shell {
             sel: 0,
             scroll: UniformListScrollHandle::new(),
             busy: None,
+            stop: Default::default(),
             asked: None,
             seen: 0,
             _fields: fields,
@@ -176,25 +235,15 @@ impl Shell {
             find.dismissed.clear();
             find.sel = 0;
         }
+        find.stop.store(true, Ordering::Relaxed);
+        find.stop = Arc::default();
         if swap.query.is_empty() || logic::search::broken(&swap.query, swap.options) {
             (find.groups, find.busy) = (Vec::new(), None);
             return cx.notify();
         }
-        let mut notes: Vec<(PathBuf, String, Arc<str>)> = self
-            .notes
-            .iter()
-            .map(|note| (note.path.clone(), note.name.clone(), note.body.clone().unwrap_or_default()))
-            .collect();
-        // Sorted in the background too: the keystroke only copies the list.
-        let work = cx.background_executor().spawn(async move {
-            notes.sort_by_cached_key(|(path, name, _)| (name.to_lowercase(), path.clone()));
-            let found =
-                notes.into_iter().map(|(path, name, body)| (logic::search::hits(&body, &swap), path, name, body));
-            found
-                .filter(|(hits, ..)| !hits.is_empty())
-                .map(|(hits, path, name, body)| Group { path, name, body, hits })
-                .collect::<Vec<_>>()
-        });
+        let notes = self.notes.iter().map(|note| (note.path.clone(), note.name.clone())).collect();
+        let stop = find.stop.clone();
+        let work = cx.background_executor().spawn(async move { find_in(notes, &swap, &stop) });
         find.busy = Some(cx.spawn(async move |this, cx| {
             let groups = work.await;
             this.update(cx, |this, cx| {
@@ -236,7 +285,7 @@ impl Shell {
                 cx.notify();
             }
             Row::Hit(g, h) => {
-                let (path, at, swap) = (find.groups[g].path.clone(), find.groups[g].hits[h].at.start, find.swap(cx));
+                let (path, at, swap) = (find.groups[g].path.clone(), find.groups[g].starts[h], find.swap(cx));
                 if !path.is_file() {
                     return self.say(
                         Tone::Failed,
@@ -257,7 +306,7 @@ impl Shell {
     /// A match set aside: neither listed nor replaced.
     fn vault_dismiss(&mut self, g: usize, h: usize, cx: &mut Context<Self>) {
         if let Some(find) = &mut self.vault_find {
-            let key = (find.groups[g].path.clone(), find.groups[g].hits[h].at.start);
+            let key = (find.groups[g].path.clone(), find.groups[g].starts[h]);
             find.dismissed.insert(key);
             find.sel = find.sel.min(find.rows().len().saturating_sub(1));
         }
@@ -273,139 +322,17 @@ impl Shell {
             return;
         }
         match only {
-            Some(path) => {
-                let skip = find.skipped(&path);
-                self.flush(cx);
-                let found = self
-                    .notes
-                    .iter()
-                    .find(|note| note.path == path)
-                    .and_then(|note| logic::search::swap_except(note.text().unwrap_or_default(), &swap, &skip));
-                if let Some((text, count)) = found {
-                    self.swap_notes(vec![(path, text, count)], cx);
-                }
-            }
+            Some(path) => self.replace_in_note(path, swap, window, cx),
             None => self.replace_in_vault(swap, window, cx),
         }
     }
 
-    /// Replace in the whole vault: counts first, and writes only once the count
-    /// is accepted. Each rewritten note is kept as it was, to undo everything.
-    pub(super) fn replace_in_vault(&mut self, swap: logic::search::Swap, window: &mut Window, cx: &mut Context<Self>) {
-        // The open note is saved first: the replacement starts from what is on screen.
-        self.flush(cx);
-        // The matches set aside in the panel's results of this same search stay as they are.
-        let panel = self.vault_find.as_ref().filter(|find| {
+    /// The matches of this note set aside in the panel, if its results are those of this search.
+    pub(super) fn set_aside(&self, path: &Path, swap: &Swap) -> Vec<usize> {
+        let same = |find: &&VaultFind| {
             find.asked.as_ref().is_some_and(|asked| (&asked.query, asked.options) == (&swap.query, swap.options))
-        });
-        let skip = |path: &Path| panel.map_or_else(Vec::new, |find| find.skipped(path));
-        let found: Vec<(PathBuf, String, usize)> = (self.notes.iter())
-            .filter_map(|note| {
-                logic::search::swap_except(note.text().unwrap_or_default(), &swap, &skip(&note.path))
-                    .map(|(text, count)| (note.path.clone(), text, count))
-            })
-            .collect();
-        let count: usize = found.iter().map(|(.., count)| count).sum();
-        if count == 0 {
-            return self.say(Tone::Info, tr("Nothing to replace in the vault", "Rien à remplacer dans le coffre"), cx);
-        }
-        let title = format!("{} {count} · notes : {}", tr("Matches:", "Passages :"), found.len());
-        let options = vec![tr("Replace them all", "Tout remplacer").to_string(), tr("Cancel", "Annuler").to_string()];
-        let theme = self.theme;
-        let palette = cx.new(|cx| Palette::choose(&title, options, "", theme, cx));
-        cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
-            if matches!(event, PaletteEvent::Preview(_)) {
-                return;
-            }
-            let agreed = matches!(event, PaletteEvent::Submit(_)) && palette.read(cx).chosen() == Some(0);
-            this.palette = None;
-            window.focus(&this.pane().editor.focus_handle(cx), cx);
-            if agreed {
-                this.swap_notes(found.clone(), cx);
-            }
-            cx.notify();
-        })
-        .detach();
-        window.focus(&palette.focus_handle(cx), cx);
-        self.palette = Some(palette);
-        cx.notify();
-    }
-
-    /// Writes the new text of each note, and keeps the old one.
-    pub(super) fn swap_notes(&mut self, found: Vec<(PathBuf, String, usize)>, cx: &mut Context<Self>) {
-        self.swapped.clear();
-        let mut count = 0;
-        for (path, text, hits) in found {
-            if !self.notes.iter().any(|note| note.path == path) {
-                continue;
-            }
-            if let Err(e) = vault::write(&path, &text) {
-                self.say(
-                    Tone::Failed,
-                    format!(
-                        "{} {} : {}",
-                        tr("Not rewritten:", "Non réécrite :"),
-                        path.display(),
-                        logic::lang::io_reason(&e)
-                    ),
-                    cx,
-                );
-                continue;
-            }
-            count += hits;
-            if let Some(old) = self.edit_note_text(&path, Arc::from(text.as_str())) {
-                self.swapped.push((path, old, text));
-            }
-        }
-        self.after_swap(cx);
-        let done = format!(
-            "{} {count} · notes : {} ({})",
-            tr("Replaced:", "Remplacés :"),
-            self.swapped.len(),
-            tr("the palette can undo it", "la palette peut l'annuler")
-        );
-        self.say(Tone::Done, done, cx);
-    }
-
-    /// Undoes the last vault replacement: each note gets its previous text back,
-    /// except those changed since, left as they are.
-    pub(super) fn undo_swap(&mut self, cx: &mut Context<Self>) {
-        self.flush(cx);
-        let (mut back, mut kept) = (0, 0);
-        for (path, old, new) in std::mem::take(&mut self.swapped) {
-            let same = fs::read_to_string(&path).is_ok_and(|now| now == new);
-            if same && vault::write(&path, old.as_bytes()).is_ok() {
-                self.edit_note_text(&path, old);
-                back += 1;
-            } else {
-                kept += 1;
-            }
-        }
-        self.after_swap(cx);
-        let mut done = format!("{} {back}", tr("Notes restored:", "Notes rétablies :"));
-        if kept > 0 {
-            done += &format!(
-                " · {} {kept}",
-                tr("changed since, left as they are:", "modifiées depuis, laissées telles quelles :")
-            );
-        }
-        self.say(
-            if back + kept == 0 { Tone::Info } else { Tone::Done },
-            if back + kept == 0 {
-                tr("No replacement to undo", "Aucun remplacement à annuler").to_string()
-            } else {
-                done
-            },
-            cx,
-        );
-    }
-
-    /// After notes are rewritten: the open one is reread, the graph follows.
-    pub(super) fn after_swap(&mut self, cx: &mut Context<Self>) {
-        // Text only: the names are left as they are.
-        self.graph_changed(cx);
-        self.each_pane(|this| this.reload(cx));
-        cx.notify();
+        };
+        self.vault_find.as_ref().filter(same).map_or_else(Vec::new, |find| find.skipped(path))
     }
 }
 
@@ -623,9 +550,9 @@ impl Shell {
                 }
                 Row::Hit(g, h) => {
                     let (group, hit) = (&find.groups[g], &find.groups[g].hits[h]);
-                    let shown = group.body[hit.at.start..hit.at.end.min(hit.span.end)].chars().count();
+                    let shown = group.lines[hit.at.start..hit.at.end.min(hit.span.end)].chars().count();
                     let (text, at) =
-                        logic::search::excerpt(&group.body, hit, room.saturating_sub(shown + 3).clamp(3, 40));
+                        logic::search::excerpt(&group.lines, hit, room.saturating_sub(shown + 3).clamp(3, 40));
                     let marked = StyledText::new(text).with_highlights([(
                         at,
                         HighlightStyle { background_color: Some(t.selection), ..Default::default() },
@@ -686,5 +613,22 @@ impl Shell {
             out.push(element);
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_group_keeps_only_the_lines_found() {
+        let text = "no\nan ox and an ox\nno\n  the ox\n";
+        let swap = Swap { query: "ox".into(), with: String::new(), options: Default::default() };
+        let group = Group::new(PathBuf::new(), String::new(), text, logic::search::hits(text, &swap));
+        assert_eq!(group.lines, "an ox and an ox  the ox");
+        assert_eq!(group.starts, [6, 16, 28]);
+        let shown: Vec<_> = group.hits.iter().map(|hit| logic::search::excerpt(&group.lines, hit, 20)).collect();
+        assert_eq!(shown[1], ("an ox and an ox".to_string(), 13..15));
+        assert_eq!((shown[2].0.as_str(), group.hits[2].line), ("the ox", 4));
     }
 }

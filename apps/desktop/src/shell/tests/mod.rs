@@ -28,6 +28,7 @@ mod panes;
 #[cfg(unix)]
 mod paste_failure;
 mod render_pure;
+mod safety;
 mod save_close;
 mod settings_page;
 mod sharing;

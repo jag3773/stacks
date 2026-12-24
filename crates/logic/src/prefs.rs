@@ -18,6 +18,8 @@ pub struct Prefs {
     pub bar: String,
     /// Short fades when something opens: `off` makes everything instant, anything else keeps them.
     pub motion: String,
+    /// The file of a note takes the name of its title when the title changes: `on`, anything else does not.
+    pub rename: String,
 }
 
 impl Prefs {
@@ -34,6 +36,7 @@ impl Prefs {
             wide: String::new(),
             bar: String::new(),
             motion: String::new(),
+            rename: String::new(),
         };
         for (key, value) in text.lines().filter_map(|line| line.split_once('=')) {
             match key {
@@ -46,6 +49,7 @@ impl Prefs {
                 "wide" => prefs.wide = value.into(),
                 "bar" => prefs.bar = value.into(),
                 "motion" => prefs.motion = value.into(),
+                "rename" => prefs.rename = value.into(),
                 _ => {}
             }
         }
@@ -59,7 +63,14 @@ impl Prefs {
         if !self.updates {
             text.push_str("updates=off\n");
         }
-        for (key, value) in [("page", &self.page), ("wide", &self.wide), ("bar", &self.bar), ("motion", &self.motion)] {
+        let chosen = [
+            ("page", &self.page),
+            ("wide", &self.wide),
+            ("bar", &self.bar),
+            ("motion", &self.motion),
+            ("rename", &self.rename),
+        ];
+        for (key, value) in chosen {
             if !value.is_empty() {
                 text.push_str(&format!("{key}={value}\n"));
             }
@@ -91,6 +102,10 @@ mod tests {
         assert_eq!(still.motion, "off");
         assert_eq!(Prefs::parse(&still.to_text()), still);
         assert!(!prefs.to_text().contains("motion="));
+        // Files are renamed with their title only when asked.
+        let rename = Prefs::parse("rename=on\n");
+        assert_eq!((rename.rename.as_str(), prefs.rename.as_str()), ("on", ""));
+        assert_eq!(Prefs::parse(&rename.to_text()), rename);
         assert!(!prefs.to_text().contains("page=") && !prefs.to_text().contains("wide="));
     }
 }

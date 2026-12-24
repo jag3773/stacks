@@ -1,6 +1,6 @@
 //! The vault health page: what `logic::health` finds in the vault, by kind, each row with its fixes.
 //! It opens from the palette in a tab of its own and scans only while it is shown, off the UI thread,
-//! from the index already in memory. Nothing is deleted: what goes, goes to `.trash`, and a rename
+//! reading the notes again. Nothing is deleted: what goes, goes to `.trash`, and a rename
 //! goes through the panel's rename, which rewrites the links.
 
 use std::collections::HashSet;
@@ -117,7 +117,7 @@ impl Shell {
         let scanned = root.clone();
         cx.spawn(async move |this, cx| {
             let (found, broken) =
-                cx.background_executor().spawn(async move { scan(&scanned, &notes, &images, &dirs) }).await;
+                cx.background_executor().spawn(async move { scan(&scanned, &with_text(notes), &images, &dirs) }).await;
             this.update(cx, |this, cx| {
                 this.health_running = false;
                 if this.vault.as_ref() != Some(&root) {
@@ -182,7 +182,7 @@ impl Shell {
             self.fail(tr("Not rewritten", "Non réécrite"), path, e, cx);
             return false;
         }
-        self.edit_note_text(path, text.into());
+        self.note_rewritten(path, &text);
         true
     }
 
@@ -509,6 +509,14 @@ fn broken_count(root: &Path, notes: &[Note], images: &[PathBuf], dirs: &[PathBuf
         images.iter().map(|path| File { path: path.clone(), bytes: 0, kind: kind_of(path, false) }).collect();
     let template = |n: &Note| vault::in_templates(root, &n.path);
     health::broken_count(&health::Vault { notes, files: &files, dirs: &link_dirs(root, dirs), template: &template })
+}
+
+/// The notes with their text, read off the UI thread; one that cannot be read has none, and nothing is said of it.
+// ponytail: all the notes' text is in memory while the page is scanned, 0.1 GB for 20,000 notes, then let go. The
+// scan would take the notes one at a time from the index if that weighs.
+fn with_text(notes: Vec<Note>) -> Vec<Note> {
+    let read = |note: Note| Note { body: fs::read_to_string(&note.path).ok().map(Arc::from), ..note };
+    notes.into_iter().map(read).collect()
 }
 
 /// The scan, as run off the UI thread: the sizes of the files are read here, the rest is the index. With

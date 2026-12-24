@@ -50,7 +50,8 @@ impl Shell {
                 let merged = this.update(cx, |this, cx| {
                     this.flush(cx);
                     let merged = git::merge(&root, &date, &host);
-                    this.rescan(&root, cx);
+                    this.reread_panes(cx);
+                    this.rescan(cx);
                     merged
                 });
                 let merged = match merged {

@@ -610,7 +610,7 @@ fn embed_scale(cx: &mut TestAppContext) {
         let body: String = (0..n).map(|i| format!("texte {i}\n\n![[Source#Section {}]]\n\n", i % 40)).collect();
         let file = root.join(format!("Hote{n}.md"));
         fs::write(&file, format!("# Hote\n\n{body}fin\n")).unwrap();
-        shell.update(cx, |s, cx| s.rescan(&root.clone(), cx));
+        shell.update(cx, |s, cx| s.rescan(cx));
         cx.run_until_parked();
         let start = Instant::now();
         shell.update_in(cx, |s, window, cx| {
@@ -647,7 +647,7 @@ fn hundred_tabs(cx: &mut TestAppContext) {
     for n in 0..100 {
         fs::write(root.join(format!("Note {n:03}.md")), format!("# Note {n}\n\n{body}")).unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     let rss = || {
         fs::read_to_string("/proc/self/statm")

@@ -17,7 +17,7 @@ fn a_note_is_saved_as_pdf(cx: &mut TestAppContext) {
     .unwrap();
     fs::write(root.join("p.png"), &png).unwrap();
     fs::write(root.join("cut.png"), &png[..40]).unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note, window, cx));
     shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     // An edit not saved yet: the title changes in the editor only.

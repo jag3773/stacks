@@ -11,15 +11,20 @@ mod drops;
 mod files;
 mod health;
 mod help;
+mod indexing;
 mod keymap;
 mod library;
 mod listing;
+mod lookups;
 mod menu;
 mod notes;
+mod opening;
 mod palette_open;
 mod pane;
 mod print;
+mod renames;
 mod render;
+mod replacing;
 mod search;
 mod settings;
 mod settings_page;
@@ -166,12 +171,17 @@ struct Shell {
     /// The first read of the vault is still running: the watcher waits for it, rather than read
     /// every note a second time next to it.
     scanning: bool,
+    /// The vault's index, and what it has still to look at.
+    indexing: indexing::Indexing,
+    /// Files changing name in the background, from and to.
+    moving: Vec<(PathBuf, PathBuf)>,
+    /// The vault's notes, the most recently written first, without their text (`Note::body` is `None`).
     notes: Vec<Note>,
     /// Vault folders, including those that contain no note.
     dirs: Vec<PathBuf>,
     /// Vault files that are not notes: images and tables (CSV, TSV).
     images: Vec<PathBuf>,
-    /// Folders of the vault that could not be read at the last scan, and why; the root itself
+    /// Folders and notes of the vault that could not be read at the last scan, and why; the root itself
     /// when the whole vault cannot be read.
     unreadable: vault::Unreadable,
     /// Tree context menu, if open.
@@ -183,9 +193,14 @@ struct Shell {
     save_gen: usize,
     /// Last replace across the vault, to undo it: each rewritten note, its text
     /// before and after.
-    swapped: Vec<(PathBuf, Arc<str>, String)>,
+    swapped: Vec<(PathBuf, String, String)>,
     /// The vault search of the panel, once opened.
     vault_find: Option<search::VaultFind>,
+    /// What was read off the UI thread for the panels (`lookups.rs`).
+    backlinks: lookups::Backlinks,
+    fronts: lookups::Fronts,
+    /// The search of the words typed in the palette; dropped, its answer is lost.
+    palette_search: Option<Task<()>>,
     /// Icons of the vault's notes, files and folders (see `vault::load_icons`).
     icons: std::collections::HashMap<PathBuf, String>,
     /// Icon picker grid, if open.
@@ -262,6 +277,8 @@ impl Shell {
         });
         cx.on_app_quit(|this, cx| {
             this.each_pane(|this| {
+                this.flush_one(cx);
+                this.settle_title(true, cx);
                 this.leave(cx);
             });
             async {}
@@ -315,6 +332,8 @@ impl Shell {
             palette: None,
             vault: None,
             scanning: false,
+            indexing: Default::default(),
+            moving: Vec::new(),
             notes: Vec::new(),
             dirs: Vec::new(),
             images: Vec::new(),
@@ -324,6 +343,9 @@ impl Shell {
             save_gen: 0,
             swapped: Vec::new(),
             vault_find: None,
+            backlinks: Default::default(),
+            fronts: Default::default(),
+            palette_search: None,
             icons: Default::default(),
             icon_pick: None,
             comments_shut: false,

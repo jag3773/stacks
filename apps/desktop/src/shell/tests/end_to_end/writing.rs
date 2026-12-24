@@ -62,7 +62,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_input("mises à jour");
     cx.simulate_keystrokes("down enter");
     assert!(shell.read_with(cx, |s, _| !s.prefs.updates && s.update.is_none()));
-    assert!(config::load(config::File::Settings).ends_with("updates=off\n"));
+    assert!(config::load(config::File::Settings).contains("updates=off\n"));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("mises à jour");
     cx.simulate_keystrokes("down enter");

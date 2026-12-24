@@ -60,7 +60,7 @@ fn opened<'a>(
     let (root, shell, cx, config) = start(cx, name);
     fs::write(root.join("Note.md"), text).unwrap();
     shell.update(cx, |s, cx| {
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.open_note(&root.join("Note.md"), cx);
     });
     cx.run_until_parked();
@@ -326,7 +326,7 @@ fn the_keys_of_the_bar(cx: &mut TestAppContext) {
 fn the_bar_belongs_to_its_pane(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = opened(cx, "find-panes", "a\n");
     fs::write(root.join("Other.md"), "b\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_keystrokes("secondary-\\");
     cx.simulate_input("other");
     cx.simulate_keystrokes("enter");

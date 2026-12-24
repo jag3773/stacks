@@ -37,10 +37,7 @@ impl Shell {
                     tr("Table exported beside the source file", "Tableau exporté à côté du fichier source"),
                     cx,
                 );
-                if let Some(root) = self.vault.clone() {
-                    let (notes, dirs, images) = vault::rescan(&root, &self.notes);
-                    self.sync(notes, dirs, images, cx);
-                }
+                self.rescan(cx);
             }
         }
         cx.notify();

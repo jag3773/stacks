@@ -40,7 +40,7 @@ fn a_frame_without_event_changes_nothing_and_each_way_in_is_recorded_once(cx: &m
     for name in ["Alpha", "Beta", "Gamma", "Delta"] {
         fs::write(note(name), format!("# {name}\n\n[[Delta]]\n")).unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     let entries = |cx: &mut gpui::VisualTestContext| state(&shell, cx).0.len();
     let was = |cx: &mut gpui::VisualTestContext, path: PathBuf| {
         assert_eq!(state(&shell, cx).0.last(), Some(&Shown::Note(path)))

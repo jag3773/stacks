@@ -89,22 +89,34 @@ fn failed_close_preserves_empty_files_drafts_and_title_renames(cx: &mut TestAppC
     fs::create_dir(&dir).unwrap();
     cx.simulate_keystrokes("secondary-w");
     assert_eq!(fs::read_to_string(dir.join("Brouillon.md")).unwrap(), "# Brouillon\n\ntexte");
-    // A failed title rename leaves the old file and links intact; a retry follows the title.
+    // A failed title rename leaves the old file and links intact, with what was typed; it is said.
+    shell.update(cx, |s, _| s.prefs.rename = "on".into());
     let alpha = root.join("Alpha.md");
     let link = root.join("Link.md");
     fs::write(&alpha, "# Alpha\n\noriginal").unwrap();
     fs::write(&link, "[[Alpha]]").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     open(&shell, cx, &alpha);
     store::vault::refuse_writes(&root.join("Renamed.md"), true);
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("# Renamed\n\nchangé");
     cx.simulate_keystrokes("secondary-w");
-    assert_eq!(fs::read_to_string(&alpha).unwrap(), "# Alpha\n\noriginal");
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(&alpha).unwrap(), "# Renamed\n\nchangé");
     assert_eq!(fs::read_to_string(&link).unwrap(), "[[Alpha]]");
-    assert!(shell.read_with(cx, |s, _| s.pane().dirty && s.pane().path.as_ref() == Some(&alpha)));
+    assert!(!root.join("Renamed.md").exists());
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "Alpha.md")));
     store::vault::refuse_writes(&root.join("Renamed.md"), false);
-    cx.simulate_keystrokes("secondary-w secondary-alt-t");
+    // The title given back, then changed again: the file follows it.
+    fs::write(&alpha, "# Alpha\n\nchangé").unwrap();
+    super::watch(cx);
+    open(&shell, cx, &alpha);
+    cx.simulate_keystrokes("secondary-a");
+    cx.simulate_input("# Renamed\n\nchangé");
+    cx.simulate_keystrokes("secondary-w");
+    cx.run_until_parked();
+    assert!(root.join("Renamed.md").exists() && !alpha.exists());
+    cx.simulate_keystrokes("secondary-alt-t");
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("Renamed.md")));
     assert_eq!(fs::read_to_string(link).unwrap(), "[[Renamed]]");
 }
@@ -173,7 +185,7 @@ fn failed_canvas_close_keeps_the_live_diagram_through_rescan(cx: &mut TestAppCon
     assert!(shell.read_with(cx, |s, _| s.pane().canvas_dirty
         && s.pane().drawing() == Some(&canvas)
         && s.told(Tone::Failed, "Drawing.svg")));
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     assert_eq!(
         shell.read_with(cx, |s, _| s
             .toasts

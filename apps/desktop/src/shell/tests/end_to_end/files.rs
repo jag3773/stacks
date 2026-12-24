@@ -41,8 +41,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(text(cx), "# Courses\n\n- lait #maison\n[[Tests]]");
     assert!(fs::read_to_string(root.join("Courses.md")).unwrap().ends_with("[[Tests]]"));
 
-    // Changing the title renames the note too: links only follow once the
-    // note is left, not at each intermediate title.
+    // Changing the title renames the note too, and the links follow: once the caret has left the title, not
+    // at each intermediate one.
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("tests");
     // The note opens on its body: go up to the title to change it.
@@ -52,8 +52,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.executor().advance_clock(SAVED);
         cx.run_until_parked();
     }
-    assert!(root.join("TestsXY.md").is_file() && !root.join("TestsX.md").exists());
+    assert!(root.join("Tests.md").is_file() && !root.join("TestsX.md").exists());
     assert!(fs::read_to_string(root.join("Courses.md")).unwrap().ends_with("[[Tests]]"));
+    cx.simulate_keystrokes("secondary-end");
+    assert!(root.join("TestsXY.md").is_file() && !root.join("Tests.md").exists());
+    assert!(fs::read_to_string(root.join("Courses.md")).unwrap().ends_with("[[TestsXY]]"));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("cou");
     cx.simulate_keystrokes("enter secondary-e");
@@ -66,6 +69,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         // A folder does not go into itself.
         s.move_into(&archives, &archives.join("Projets"), cx);
     });
+    cx.run_until_parked();
     assert!(archives.join("TestsXY.md").is_file() && archives.join("Projets/Plan.md").is_file());
     assert!(shell.read_with(cx, |s, _| {
         s.dirs.contains(&archives.join("Projets"))
@@ -125,8 +129,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Ailleurs")));
     assert_eq!(text(cx), "# Idées\n\nréécrite ailleurs\n");
 
-    // A `#` title added at the top of a note that had none: the file takes
-    // its name. With the title untouched, a freely named note keeps its own.
+    // A freely named note keeps its name, whatever title is written at its top.
     fs::write(root.join("brouillon.md"), "texte\n").unwrap();
     shell.update(cx, |s, cx| s.open_note(&root.join("brouillon.md"), cx));
     cx.update(|window, cx| window.focus(&shell.read(cx).pane().editor.focus_handle(cx), cx));
@@ -140,6 +143,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("enter");
     cx.executor().advance_clock(SAVED);
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(root.join("Titre.md")).unwrap(), "# Titre\ntexte\nsuite");
-    assert!(!root.join("brouillon.md").exists());
+    assert_eq!(fs::read_to_string(root.join("brouillon.md")).unwrap(), "# Titre\ntexte\nsuite");
+    assert!(!root.join("Titre.md").exists());
 }

@@ -26,7 +26,7 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
     for i in 0..30 {
         fs::write(root.join(format!("Liste {i}.md")), "# n\n").unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     let settle = |cx: &mut gpui::VisualTestContext| {
         cx.executor().advance_clock(Duration::from_millis(400));

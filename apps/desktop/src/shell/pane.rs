@@ -44,14 +44,12 @@ pub(super) struct Pane {
     pub(super) editor: Entity<Editor>,
     /// File of the open note; `None` as long as a new note is not saved.
     pub(super) path: Option<PathBuf>,
-    /// The file name follows the note's title (first line).
+    /// The file bears the note's title (first line): it follows it, if the setting says so (`settle_title`).
     pub(super) synced: bool,
-    /// `# …` title of the note when it was loaded: if it changes, or if it
-    /// appears, the file takes its name.
-    pub(super) h1: Option<String>,
-    /// Name of the note when it was loaded; `None` for a new note.
-    /// If its title changes, links to that name follow when it is left.
-    pub(super) origin: Option<String>,
+    /// The text when the links to its headings last followed them, and whether it was saved since: a title or a
+    /// heading being typed counts once the caret left it.
+    pub(super) followed: String,
+    pub(super) unsettled: bool,
     /// The note shown is only a preview: it counts as open only
     /// once you enter it (focus or keystroke). Differs from `peek`: `preview` is a property of the
     /// tab (italic, one per group, replaced by the next note browsed) and lasts until the note is
@@ -336,8 +334,8 @@ impl Shell {
             shown: Shown::Page { base: Base::Note, cover: None },
             path: None,
             synced: true,
-            h1: None,
-            origin: None,
+            followed: String::new(),
+            unsettled: false,
             preview: false,
             new_dir: None,
             fresh: false,
@@ -417,7 +415,7 @@ impl Shell {
         let was = std::mem::replace(&mut self.groups[group].shown, tab);
         if was != tab && was < self.panes.len() {
             self.panes[was].editor.update(cx, |editor, _| editor.rest());
-            self.in_pane(was, |this| this.follow_title(cx));
+            self.in_pane(was, |this| this.settle_title(false, cx));
         }
     }
 
@@ -918,7 +916,7 @@ impl Shell {
             }
         }
         self.each_pane(|this| {
-            this.follow_title(cx);
+            this.settle_title(true, cx);
             this.drop_if_empty(cx);
         });
         true

@@ -18,7 +18,7 @@ fn what_a_frame_surrounds_stays_reachable(cx: &mut TestAppContext) {
         diagram::Route::Straight,
     );
     fs::write(&file, diagram.to_svg(diagram::COLORS[0])).unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     let canvas = shell.update_in(cx, |s, window, cx| {
         s.load_note(&file, cx);
         let canvas = s.pane().drawing().cloned().unwrap();

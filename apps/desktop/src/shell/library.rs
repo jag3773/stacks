@@ -1,17 +1,10 @@
-//! The vault: choosing it, scanning and watching it, icons, backup, trash, terminal.
+//! The vault: choosing it, its lists of notes, folders and files, icons, backup, trash, terminal.
 
 use super::*;
 use platform::{backup, config, signal, terminal};
+use store::index::Listing;
 
 impl Shell {
-    /// Rereads the vault right away, without waiting for the watcher: what the merge wrote
-    /// shows, each note keeping its cursor and scroll (`reload`).
-    pub(super) fn rescan(&mut self, root: &Path, cx: &mut Context<Self>) {
-        let (notes, dirs, images, unreadable) = vault::rescan_full(root, &self.notes);
-        self.unreadable = unreadable;
-        self.sync(notes, dirs, images, cx);
-    }
-
     /// Opens the window's door to `stacks mcp` (`platform::link`): an agent asks it to show a file of
     /// the vault. No door (no port to be had): the agent still writes, it just cannot show.
     pub(super) fn listen(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -73,107 +66,6 @@ impl Shell {
         Ok(())
     }
 
-    /// Follows what other programs change in the vault: notes added,
-    /// renamed, deleted, or modified while they are shown.
-    ///
-    /// The system reports changes (inotify, FSEvents…): the reread follows
-    /// within a fraction of a second. A check reread still happens every
-    /// 30 s, in case an event gets lost. Without a possible watcher (inotify
-    /// limit reached, network folder), the vault's fingerprint is recomputed every
-    /// 2 s.
-    // ponytail: the fingerprint (names and dates, without reading the files) is computed off
-    // the UI thread and never takes more than 0.5 % of a core: a big vault is
-    // thus looked at less often (5,000 notes: every 5 s, or 100 s for the check).
-    // Tests install no watcher: their clock is simulated.
-    pub(super) fn watch(&mut self, cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| {
-            let changed = Arc::new(signal::Signal::default());
-            let mut watched: Option<(PathBuf, Option<vault::Watching>)> = None;
-            let mut last = None;
-            let mut pause = Duration::from_secs(2);
-            // Next watcher check.
-            let mut next_check = Instant::now();
-            loop {
-                let live = watched.as_ref().is_some_and(|(_, w)| w.is_some());
-                // With a watcher, the task sleeps until the system's signal; it still wakes up
-                // every 2 s to see whether the vault changed.
-                let notified = if live {
-                    changed.wait(cx.background_executor().timer(Duration::from_secs(2))).await
-                } else {
-                    cx.background_executor().timer(pause).await;
-                    false
-                };
-                // A vault still being read for the first time is left alone: on a slow disk that read
-                // outlasts the pause, and a second one beside it would cost its time and its memory twice.
-                let Ok(state) = this.update(cx, |this, _| {
-                    this.vault.clone().filter(|_| !this.scanning).map(|root| (root, this.save_gen))
-                }) else {
-                    return;
-                };
-                let Some((root, generation)) = state else {
-                    continue;
-                };
-                if watched.as_ref().map(|(r, _)| r) != Some(&root) {
-                    let watcher = if cfg!(test) { None } else { vault::watch(&root, changed.clone()) };
-                    watched = Some((root.clone(), watcher));
-                    next_check = Instant::now();
-                }
-                let live = watched.as_ref().is_some_and(|(_, w)| w.is_some());
-                if live {
-                    if !notified && Instant::now() < next_check {
-                        continue;
-                    }
-                    if notified {
-                        // A save or a sync often touches several
-                        // files in a row: let the burst finish.
-                        cx.background_executor().timer(Duration::from_millis(250)).await;
-                        changed.take();
-                    }
-                }
-                let print_root = root.clone();
-                let (took, print) = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let start = Instant::now();
-                        let print = vault::fingerprint(&print_root);
-                        (start.elapsed(), print)
-                    })
-                    .await;
-                pause = Duration::from_secs(2).max(took * 200);
-                next_check = Instant::now() + Duration::from_secs(30).max(took * 200);
-                if last == Some((root.clone(), print)) {
-                    continue;
-                }
-                // Only notes whose date changed are reread.
-                let Ok(known) = this.update(cx, |this, _| this.notes.clone()) else {
-                    return;
-                };
-                let scan_root = root.clone();
-                let (notes, dirs, images, unreadable) =
-                    cx.background_executor().spawn(async move { vault::rescan_full(&scan_root, &known) }).await;
-                let mut applied = false;
-                this.update(cx, |this, cx| {
-                    // A keystroke or a save during the read: try again on the next round.
-                    if this.vault.as_ref() == Some(&root)
-                        && this.save_gen == generation
-                        && !this.panes.iter().any(|pane| pane.dirty)
-                    {
-                        this.unreadable = unreadable;
-                        this.sync(notes, dirs, images, cx);
-                        last = Some((root, print));
-                        applied = true;
-                    }
-                })
-                .ok();
-                if !applied {
-                    // With a watcher, the next round is the check: bring it closer.
-                    next_check = Instant::now() + Duration::from_secs(1);
-                }
-            }
-        })
-        .detach();
-    }
-
     /// Aligns the app with the vault as just reread.
     pub(super) fn sync(
         &mut self,
@@ -205,6 +97,11 @@ impl Shell {
             self.replace_notes(notes, false);
             self.refresh_health(cx);
         }
+        self.reread_panes(cx);
+    }
+
+    /// What the tabs show was perhaps rewritten elsewhere: it is reread where nothing is pending here.
+    pub(super) fn reread_panes(&mut self, cx: &mut Context<Self>) {
         self.each_pane(|this| {
             // The shown table was rewritten elsewhere: it is reread if nothing is pending here.
             if let Some(sheet) = this.pane().sheet() {
@@ -223,9 +120,10 @@ impl Shell {
             {
                 canvas.update(cx, |canvas, cx| canvas.replace(fresh, cx));
             }
-            // The shown note was rewritten elsewhere: reread it. With no modification
-            // pending here (the caller makes sure of it), nothing is lost.
-            if let Some(path) = &this.pane().path
+            // The shown note was rewritten elsewhere: reread it. One typed in keeps its text: its next save
+            // merges what the disk has (`take_outside`).
+            if !this.pane().dirty
+                && let Some(path) = &this.pane().path
                 && let Ok(text) = fs::read_to_string(path)
                 && text != this.pane().editor.read(cx).text()
             {
@@ -255,27 +153,19 @@ impl Shell {
         self.new_note(String::new(), cx);
         config::save_config(&root, &[]);
         window.focus(&self.pane().editor.focus_handle(cx), cx);
-        // The index (names, tags) is built off the UI thread.
-        self.scanning = true;
-        cx.spawn(async move |this, cx| {
-            let scan_root = root.clone();
-            let (notes, dirs, images, unreadable) =
-                cx.background_executor().spawn(async move { vault::rescan_full(&scan_root, &[]) }).await;
-            this.update(cx, |this, cx| {
-                if this.vault.as_ref() == Some(&root) {
-                    this.scanning = false;
-                    this.unreadable = unreadable;
-                    this.replace_notes(notes, true);
-                    this.dirs = dirs;
-                    this.images = images;
-                    this.count_notes();
-                    this.index_changed(cx);
-                    cx.notify();
-                }
-            })
-            .ok();
-        })
-        .detach();
+        self.open_index(root, cx);
+    }
+
+    /// The lists as the index had them at the last launch, with what was written here since the vault opened.
+    pub(super) fn show_first(&mut self, known: Listing, cx: &mut Context<Self>) {
+        let ours = std::mem::take(&mut self.notes);
+        self.replace_notes(known.notes, true);
+        for note in ours.into_iter().rev() {
+            self.put_note(Some(&note.path.clone()), note);
+        }
+        (self.dirs, self.images, self.unreadable) = (known.folders, known.files, known.unread);
+        self.index_changed(cx);
+        cx.notify();
     }
 
     /// Creates the vault folder if it does not exist, then opens it: a folder already there is
@@ -332,31 +222,46 @@ impl Shell {
         self.health_stale = true;
     }
 
-    /// The text of the note at `path` rewritten in the index (not on disk); its previous text,
-    /// or `None` if the index does not know the note.
-    pub(super) fn edit_note_text(&mut self, path: &Path, text: Arc<str>) -> Option<Arc<str>> {
+    /// The note at `path` was rewritten on disk with `text`: the lists follow, then the index.
+    pub(super) fn note_rewritten(&mut self, path: &Path, text: &str) {
+        self.touched(path);
         let template = self.vault.as_ref().is_some_and(|r| vault::in_templates(r, path));
-        let note = self.notes.iter_mut().find(|note| note.path == path)?;
+        if let Some(note) = self.notes.iter_mut().find(|note| note.path == path) {
+            *note =
+                Note::from_text(note.name.clone(), note.path.clone(), SystemTime::now(), text.into(), template).light();
+        }
         (self.graph_stale, self.health_stale) = (true, true);
-        note.set_text(text, template)
     }
 
-    /// `[[old]]` links rewritten to `new` in the notes that link to it (on disk and in the index). The
-    /// caller follows with `graph_changed` if some note was rewritten.
-    pub(super) fn relink_notes(&mut self, old: &str, new: &str) -> vault::Relinked {
-        self.health_stale = true;
-        vault::relink(self.vault.as_deref(), &mut self.notes, old, new)
+    /// The app just made the note at `path`: it is listed without waiting for the index.
+    pub(super) fn learn(&mut self, path: &Path, text: &str) {
+        let template = self.vault.as_ref().is_some_and(|r| vault::in_templates(r, path));
+        let note = Note::from_text(vault::stem(path), path.to_path_buf(), SystemTime::now(), text.into(), template);
+        self.put_note(None, note);
     }
 
-    /// The same for a renamed heading (`[[Note#old]]` → `[[Note#new]]`); the graph links notes, not
-    /// headings, so it stays as it is. Returns the notes rewritten.
-    pub(super) fn follow_heading_notes(&mut self, path: &Path, was: &str, now: &str) -> Vec<PathBuf> {
+    /// The note at `path` as the index has it now, or gone. True if a name to offer changed.
+    pub(super) fn follow_note(&mut self, path: &Path, row: Option<(Note, Option<std::io::ErrorKind>)>) -> bool {
         self.health_stale = true;
-        vault::follow_heading(self.vault.as_deref(), &mut self.notes, path, was, now)
+        self.unreadable.retain(|(of, _)| of != path);
+        let had = self.notes.iter().position(|note| note.path == path).map(|at| self.notes.remove(at));
+        let Some((note, why)) = row else {
+            self.graph_stale |= had.is_some();
+            return had.is_some();
+        };
+        self.unreadable.extend(why.map(|why| (path.to_path_buf(), why)));
+        let renamed = had.as_ref().is_none_or(|had| had.aliases != note.aliases);
+        self.graph_stale |= renamed || had.is_some_and(|had| had.links != note.links);
+        // The list goes from the most recent to the oldest.
+        let at = self.notes.partition_point(|other| other.mtime > note.mtime);
+        self.notes.insert(at, note);
+        renamed
     }
 
     /// The notes `gone` says leave the index.
     pub(super) fn forget_notes(&mut self, gone: impl Fn(&PathBuf) -> bool) {
+        let left: Vec<PathBuf> = self.notes.iter().map(|n| n.path.clone()).filter(|path| gone(path)).collect();
+        left.iter().for_each(|path| self.touched(path));
         self.notes.retain(|n| !gone(&n.path));
         (self.graph_stale, self.health_stale) = (true, true);
     }
@@ -372,18 +277,18 @@ impl Shell {
 
     /// `fresh` (just saved) becomes the first note, in place of the one at `old` and of any at
     /// its own path. The graph is marked stale only if the note is new, renamed or linked
-    /// differently. Returns the text of the replaced note, as it was last saved.
-    pub(super) fn put_note(&mut self, old: Option<&PathBuf>, fresh: Note) -> Option<Arc<str>> {
+    /// differently.
+    pub(super) fn put_note(&mut self, old: Option<&PathBuf>, fresh: Note) {
+        old.into_iter().for_each(|path| self.touched(path));
+        self.touched(&fresh.path);
         let known = self.notes.iter().find(|n| Some(&n.path) == old);
         if known.is_none_or(|n| n.path != fresh.path || n.links != fresh.links || n.aliases != fresh.aliases) {
             self.graph_stale = true;
         }
         // Any text may empty a note or break its front matter: the health page looks again.
         self.health_stale = true;
-        let before = known.and_then(|n| n.body.clone());
         self.notes.retain(|n| Some(&n.path) != old && n.path != fresh.path);
-        self.notes.insert(0, fresh);
-        before
+        self.notes.insert(0, fresh.light());
     }
 
     pub(super) fn push_names(&mut self, cx: &mut Context<Self>) {

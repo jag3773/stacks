@@ -5,9 +5,12 @@ use crate::views::field::{Field, FieldEvent};
 use crate::views::nav::*;
 use gpui::{App, Context, Focusable, MouseButton, Pixels, Window, div, prelude::*, px};
 use logic::lang::tr;
-use logic::markdown::{self};
 use logic::note::Note;
-use std::{fs, path::PathBuf};
+use logic::{front, markdown};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 use store::vault;
 
 /// Where the rows begin among the children of the page: after the title, the filter and the column titles.
@@ -15,6 +18,11 @@ const FIRST_ROW: usize = 3;
 
 /// A note of a list page: its path and its cells.
 type ListedNote = (PathBuf, Vec<String>);
+
+/// The list page of `of` (a folder, or `#tag`) shows this note.
+pub(super) fn lists(of: &Path, note: &Note) -> bool {
+    tag_of(of).map_or_else(|| note.path.starts_with(of), |tag| note.tags.iter().any(|t| t == tag))
+}
 
 impl Shell {
     /// Opens the list page of a folder, or of a tag (`#tag`); typing goes to its filter.
@@ -40,14 +48,10 @@ impl Shell {
     pub(super) fn listed(&self, cx: &App) -> Option<(Vec<String>, Vec<ListedNote>)> {
         let listing = self.pane().listing()?;
         let (of, by, back, filter) = (listing.of(), listing.by(), listing.reversed(), listing.filter());
-        let tag = tag_of(of);
-        let inside: Vec<&Note> = self
-            .notes
-            .iter()
-            .filter(|note| tag.map_or_else(|| note.path.starts_with(of), |tag| note.tags.iter().any(|t| t == tag)))
-            .collect();
-        let bodies: Vec<&str> = inside.iter().map(|note| note.text().unwrap_or_default()).collect();
-        let (mut keys, cells) = markdown::list_table(&bodies);
+        let inside: Vec<&Note> = self.notes.iter().filter(|note| lists(of, note)).collect();
+        // Read off the UI thread (`load_fronts`): the names show first, the cells follow.
+        let fronts: Vec<&str> = inside.iter().map(|note| self.fronts.of(&note.path)).collect();
+        let (mut keys, cells) = markdown::list_table(&fronts);
         keys.insert(0, "Note".to_string());
         let named = |(note, mut cells): (&&Note, Vec<String>)| {
             cells.insert(0, note.name.clone());
@@ -78,10 +82,11 @@ impl Shell {
     /// The one being written is confirmed first.
     pub(super) fn list_write(&mut self, path: PathBuf, key: String, window: &mut Window, cx: &mut Context<Self>) {
         self.list_commit(window, cx);
-        let Some(note) = self.notes.iter().find(|note| note.path == path) else {
-            return;
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) => return self.fail(tr("Cannot read", "Impossible de lire"), &path, e, cx),
         };
-        let (value, theme) = (markdown::front_values(note.text().unwrap_or_default(), &key).join(", "), self.theme);
+        let (value, theme) = (markdown::front_values(&text, &key).join(", "), self.theme);
         let field = cx.new(|cx| Field::new(&value, theme, cx));
         cx.subscribe_in(&field, window, |this, _, event: &FieldEvent, window, cx| match event {
             FieldEvent::Done => this.list_commit(window, cx),
@@ -125,6 +130,12 @@ impl Shell {
         };
         let new = markdown::set_front(&old, &key, &value);
         if new == old {
+            // The same value, or a front matter that cannot be written without damage: then it is said.
+            let same = markdown::front_values(&old, &key).join(", ") == value.trim();
+            if let Some(problem) = front::front_matter_problem(&old).filter(|_| !same) {
+                let what = tr("Not rewritten", "Non réécrite");
+                self.say(super::Tone::Failed, format!("{what} « {} » : {problem}", vault::stem(&path)), cx);
+            }
             return;
         }
         if let Err(e) = vault::write(&path, &new) {
@@ -139,7 +150,7 @@ impl Shell {
                 cx,
             );
         }
-        self.edit_note_text(&path, new.as_str().into());
+        self.note_rewritten(&path, &new);
         // A front matter key was set: the names are left as they are.
         self.graph_changed(cx);
         // The note shown under the list is reloaded: it just changed on disk.

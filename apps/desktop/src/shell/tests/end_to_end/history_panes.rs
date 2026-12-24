@@ -187,6 +187,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(shown(cx), sides(0, &["D", "E"]));
     // Moving a note open in a tab out of sight: its tab follows.
     shell.update(cx, |s, cx| s.move_into(&pane("A"), &shelf, cx));
+    cx.run_until_parked();
     assert!(shell.read_with(cx, |s, _| s.pane_showing(&shelf.join("Pane A.md")).is_some()
         && s.pane_showing(&pane("A")).is_none()));
     // Dragging a note from the tree onto a pane opens it there; the targeted half is tinted.

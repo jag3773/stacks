@@ -47,7 +47,7 @@ fn the_vault_search(cx: &mut TestAppContext) {
     fs::write(root.join("Beta.md"), "# Beta\n\nle Zèbre\n").unwrap();
     fs::write(root.join("Gamma.md"), "# Gamma\n\nrien\n").unwrap();
     shell.update(cx, |s, cx| {
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.open_note(&root.join("Gamma.md"), cx);
     });
     cx.run_until_parked();
@@ -87,6 +87,7 @@ fn the_vault_search(cx: &mut TestAppContext) {
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2)), Some((0, 0)));
     // Undone: every note as it was.
     shell.update(cx, |s, cx| s.undo_swap(cx));
+    cx.run_until_parked();
     assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\nun zèbre\ndeux zèbres\n");
     assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nle Zèbre\n");
     // Replace in one note only, from its header: Beta is the second note.
@@ -99,6 +100,7 @@ fn the_vault_search(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nle okapi\n");
     assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\nun zèbre\ndeux zèbres\n");
     shell.update(cx, |s, cx| s.undo_swap(cx));
+    cx.run_until_parked();
     // A note's header folds its matches, and unfolds them.
     let rows = |cx: &mut Cx| state(&shell, cx).unwrap().3;
     let before = rows(cx);
@@ -159,7 +161,8 @@ fn the_vault_search_follows_the_notes(cx: &mut TestAppContext) {
         cx.simulate_input("mot");
         cx.simulate_keystrokes("secondary-r");
         cx.simulate_input("nom");
-        cx.simulate_keystrokes("secondary-enter enter");
+        cx.simulate_keystrokes("secondary-enter");
+        cx.simulate_keystrokes("enter");
         assert_eq!(fs::read_to_string(root.join("Quatre.md")).unwrap(), "# Quatre\n\nnom\n");
         if readonly {
             assert_eq!(fs::read_to_string(folder.join("Cinq.md")).unwrap(), "# Cinq\n\nmot\n");
@@ -182,7 +185,7 @@ fn the_vault_search_holds_its_place(cx: &mut TestAppContext) {
         )
         .unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_keystrokes("secondary-shift-f");
     cx.simulate_input("mot");
     cx.simulate_keystrokes("secondary-r");
@@ -240,7 +243,7 @@ fn the_vault_search_of_5000_notes(cx: &mut TestAppContext) {
         )
         .unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     cx.simulate_keystrokes("secondary-shift-f");
     // A keystroke only starts the search: right after it, before anything runs in the background, no

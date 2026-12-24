@@ -20,7 +20,7 @@ fn the_tree_lines_names_up_after_an_icon(cx: &mut TestAppContext) {
         fs::write(root.join(file), "x").unwrap();
     }
     fs::write(root.join("Long ".repeat(40) + ".md"), "x").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| {
         s.nav.set_list_w(px(260.));
         s.show_nav(Mode::Tree, false, window, cx);
@@ -93,7 +93,7 @@ fn the_recent_name_keeps_its_room_before_its_folder(cx: &mut TestAppContext) {
     for note in &notes {
         fs::write(note, "# N\n").unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(1400.), px(720.)));
     for note in notes.iter().rev() {
         shell.update_in(cx, |s, window, cx| s.open_from_nav(note, window, cx));
@@ -149,7 +149,7 @@ fn the_recent_name_keeps_its_room_before_its_folder(cx: &mut TestAppContext) {
 fn the_vault_search_field_has_its_own_line(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "panel-search");
     fs::write(root.join("Note.md"), "# N\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(1000.), px(720.)));
     cx.simulate_keystrokes("secondary-shift-f");
     for width in [180., 260., 600.] {
@@ -184,7 +184,7 @@ fn a_file_keeps_its_extension_whole_when_its_name_is_cut(cx: &mut TestAppContext
         fs::write(root.join(file), "x").unwrap();
     }
     fs::write(root.join("note.v2.md"), "x").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.show_nav(Mode::Tree, false, window, cx));
     cx.simulate_resize(size(px(1000.), px(720.)));
     for zoom in [
@@ -227,7 +227,7 @@ fn the_tree_scrolled_by_hand_stays_put(cx: &mut TestAppContext) {
     for i in 0..80 {
         fs::write(root.join(format!("N{i:02}.md")), format!("# N{i:02}\n")).unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.show_nav(Mode::Tree, false, window, cx));
     cx.simulate_resize(size(px(1000.), px(500.)));
     let top = |cx: &mut gpui::VisualTestContext| {

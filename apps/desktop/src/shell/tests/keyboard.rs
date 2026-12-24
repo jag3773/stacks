@@ -11,7 +11,7 @@ fn context_menus_walk_with_the_keys(cx: &mut TestAppContext) {
     fs::write(root.join("Beta.md"), "# Beta\n\nmot").unwrap();
     fs::create_dir(root.join("Dossier")).unwrap();
     shell.update(cx, |s, cx| {
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.open_note(&root.join("Beta.md"), cx);
     });
     cx.run_until_parked();
@@ -72,7 +72,7 @@ fn context_menus_walk_with_the_keys(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     fs::rename(root.join("Dossier/Alpha.md"), root.join("Alpha.md")).unwrap();
     shell.update(cx, |s, cx| {
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.nav.set_sel(Some(root.join("Alpha.md")));
         cx.notify();
     });
@@ -158,7 +158,7 @@ fn the_board_from_the_keys(cx: &mut TestAppContext) {
     text.push_str("- [ ] Z\n");
     fs::write(root.join("Projet.md"), &text).unwrap();
     shell.update(cx, |s, cx| {
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.open_note(&root.join("Projet.md"), cx);
     });
     cx.run_until_parked();
@@ -250,7 +250,7 @@ fn buttons_from_the_keys(cx: &mut TestAppContext) {
     fs::create_dir(root.join("Dossier")).unwrap();
     fs::write(root.join("Dossier/Autre.md"), "# Autre\n").unwrap();
     shell.update(cx, |s, cx| {
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.open_note(&root.join("Note.md"), cx);
     });
     cx.run_until_parked();

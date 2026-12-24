@@ -9,7 +9,7 @@ fn tools_move_between_docks_and_tabs(cx: &mut TestAppContext) {
     let note = |name: &str| root.join(format!("{name}.md"));
     fs::write(note("Alpha"), "# Alpha\n\n[[Beta]]\n").unwrap();
     fs::write(note("Beta"), "# Beta\n\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(1600.), px(900.)));
     shell.update_in(cx, |s, window, cx| {
         s.open_from_nav(&note("Beta"), window, cx);
@@ -121,7 +121,7 @@ fn tools_stacked_folded_and_dragged(cx: &mut TestAppContext) {
     let note = |name: &str| root.join(format!("{name}.md"));
     fs::write(note("Alpha"), "# Alpha\n\n[[Beta]] #projet\n").unwrap();
     fs::write(note("Beta"), "# Beta\n\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(1600.), px(720.)));
     shell.update_in(cx, |s, window, cx| {
         s.open_from_nav(&note("Beta"), window, cx);

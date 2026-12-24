@@ -154,34 +154,21 @@ impl Shell {
                         return;
                     }
                     this.flush(cx);
-                    let image = vault::is_image(&path) || vault::is_attachment(&path);
-                    let renamed = if is_dir {
-                        let to = path.with_file_name(&name);
-                        vault::rename(&path, &to).map(|()| to)
-                    } else if image || vault::is_table(&path) {
+                    let kept = vault::is_image(&path) || vault::is_attachment(&path) || vault::is_table(&path);
+                    let to = if is_dir {
+                        path.with_file_name(&name)
+                    } else if kept {
                         // An image or a table keeps its extension.
-                        let extension = path.extension().unwrap_or_default().to_string_lossy();
-                        let to = path.with_file_name(format!("{name}.{extension}"));
-                        vault::rename(&path, &to).map(|()| to)
+                        path.with_file_name(format!(
+                            "{name}.{}",
+                            path.extension().unwrap_or_default().to_string_lossy()
+                        ))
                     } else {
-                        vault::rename_note(&path, &name)
+                        path.with_file_name(format!("{name}.md"))
                     };
-                    match renamed {
-                        Ok(to) => {
-                            // The title of a renamed note may have changed: reread it.
-                            this.relocate(&path, &to, !is_dir, cx);
-                            // Links follow: by note name, or by file name for an image.
-                            let (old, new) = if image {
-                                (graph::image_name(&path), graph::image_name(&to))
-                            } else {
-                                (current.clone(), name)
-                            };
-                            if !is_dir && this.relink(&old, &new, cx) {
-                                this.reload(cx);
-                            }
-                        }
-                        Err(e) => this.fail(tr("Not renamed", "Renommage impossible"), &path, e, cx),
-                    }
+                    let what = tr("Not renamed", "Renommage impossible");
+                    let retitle = !is_dir && !kept;
+                    this.carry(renames::Change { path: path.clone(), to: Some(to), retitle, what, heading: None }, cx);
                 });
             }
             (Do::Trash, Some(_)) => {
@@ -221,8 +208,7 @@ impl Shell {
                     }
                 }
                 if let Some(twin) = last {
-                    let (notes, dirs, images) = vault::rescan(&root, &self.notes);
-                    self.sync(notes, dirs, images, cx);
+                    self.rescan(cx);
                     self.nav.clear_marked();
                     self.nav.reveal(&twin);
                 }

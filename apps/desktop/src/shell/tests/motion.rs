@@ -9,7 +9,7 @@ fn fades_never_move_or_delay_anything(cx: &mut TestAppContext) {
     fs::create_dir_all(root.join("Dossier")).unwrap();
     fs::write(root.join("Dossier").join("Dedans.md"), "# Dedans\n").unwrap();
     fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     let open = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.left_open());
 

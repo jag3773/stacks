@@ -152,6 +152,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     );
     cx.simulate_input("Buts");
     shell.update(cx, |s, cx| s.flush(cx));
+    cx.simulate_keystrokes("down");
     cx.run_until_parked();
     let follows = fs::read_to_string(note("Semaine emb")).unwrap();
     assert!(follows.contains("![[Projet emb#Buts]]") && !follows.contains("#Objectifs"), "{follows}");
@@ -161,6 +162,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("shift-right shift-right shift-right shift-right");
     cx.simulate_keystrokes("backspace");
     shell.update(cx, |s, cx| s.flush(cx));
+    cx.simulate_keystrokes("down");
     cx.run_until_parked();
     assert!(
         fs::read_to_string(note("Semaine emb")).unwrap().contains("![[Projet emb#Buts]]"),

@@ -115,7 +115,7 @@ impl Shell {
         (self.nav.mode(), self.nav.panel() == Panel::Rail, &self.vault, &self.dirs, &self.images, open)
             .hash(&mut hasher);
         if self.nav.mode() == Mode::Links {
-            self.nav.anchor().hash(&mut hasher);
+            (self.nav.anchor(), &self.backlinks.of, &self.backlinks.rows).hash(&mut hasher);
         }
         if self.nav.mode() == Mode::Recent {
             self.recent.hash(&mut hasher);
@@ -140,6 +140,16 @@ impl Shell {
             Mode::Tree => tree_rows(root, &self.notes, &self.dirs, &self.images, self.nav.open()),
             Mode::Graph | Mode::Calendar | Mode::Search => Vec::new(),
             Mode::Tags => tag_rows(&self.notes, self.nav.open()),
+            // The index says, line by line; until it does, the links kept with the notes.
+            Mode::Links if self.nav.anchor().is_some() && self.backlinks.of == *self.nav.anchor() => {
+                let row = |(path, _): &(PathBuf, String)| Row {
+                    path: path.clone(),
+                    name: vault::stem(path),
+                    depth: 0,
+                    dir: None,
+                };
+                self.backlinks.rows.iter().map(row).collect()
+            }
             Mode::Links => (self.nav.anchor().iter())
                 .flat_map(|target| wiki::backlinks(&self.notes, target))
                 .map(|n| Row { path: n.path.clone(), name: n.name.clone(), depth: 0, dir: None })
@@ -561,9 +571,8 @@ impl Shell {
                 // Under backlinks, the line of the note that carries the link.
                 let links = mode == Mode::Links;
                 let detail = match self.nav.anchor().as_ref().filter(|_| links) {
-                    Some(target) => {
-                        let note = |path: &Path| self.notes.iter().find(|n| n.path == path);
-                        let line = note(target).zip(note(&row.path)).and_then(|(aimed, from)| wiki::link_line(from.text()?, aimed));
+                    Some(_) => {
+                        let line = self.backlinks.rows.iter().find(|(path, _)| *path == row.path).map(|(_, line)| line);
                         // An embedded section is said to be one.
                         line.map(|line| match embed::parse(line) {
                             Some(_) => format!("{} · {}", tr("embedded", "incorporé"), line.trim()),
@@ -818,13 +827,17 @@ impl Shell {
         }
         for mode in tools {
             self.nav.activate(mode);
+            if mode == Mode::Links {
+                self.load_backlinks(cx);
+            }
             let source = self.rows_source();
             if source != self.nav.rows_from() {
                 self.nav.set_rows(self.nav_rows());
                 self.nav.set_rows_from(source);
             }
-            if self.nav.take_reveal()
-                && let Some(ix) = self.selected_row()
+            // A file just made is revealed once it is listed.
+            if let Some(ix) = self.selected_row()
+                && self.nav.take_reveal()
             {
                 self.nav.scroll().scroll_to_item(ix, ScrollStrategy::Center);
             }
@@ -1503,6 +1516,18 @@ impl Shell {
                     );
             }
             let said = match mode {
+                // The vault is being read for the first time: it is not empty.
+                _ if self.scanning && self.notes.is_empty() => {
+                    let reading = tr("Reading the vault…", "Lecture du coffre…");
+                    match self.indexing.read {
+                        0 => reading.to_string(),
+                        n => format!(
+                            "{reading}\n{} {}",
+                            logic::lang::number(n),
+                            logic::lang::plural(n, ("note", "note"), ("notes", "notes"))
+                        ),
+                    }
+                }
                 Mode::Tree => match keys(&crate::actions::NewNote) {
                     key if key.is_empty() => tr("Nothing here yet", "Rien ici pour l'instant").to_string(),
                     key => format!(

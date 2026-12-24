@@ -106,12 +106,12 @@ impl Shell {
         }
         self.set_file(None, cx);
         cx.notify();
+        let path = &self.whereabouts(path);
         match fs::read_to_string(path) {
             Ok(text) => {
                 self.pane_mut().synced = vault::stem(path) == vault::title_of(&text);
                 self.pane_mut().fresh = false;
-                self.pane_mut().h1 = vault::h1_of(&text);
-                self.pane_mut().origin = Some(vault::stem(path));
+                (self.pane_mut().unsettled, self.pane_mut().followed) = (false, text.clone());
                 // A reloaded note keeps its view; another one opens as a board if it is one.
                 let same = self.pane_mut().path.as_deref() == Some(path);
                 self.pane_mut().board.reloaded(same, kanban::is_board(&text));
@@ -206,7 +206,7 @@ impl Shell {
         self.pane_mut().drop_pages();
         self.set_file(None, cx);
         self.pane_mut().path = None;
-        self.pane_mut().origin = None;
+        (self.pane_mut().unsettled, self.pane_mut().followed) = (false, text.clone());
         self.pane_mut().synced = true;
         self.pane_mut().preview = false;
         self.pane_mut().new_dir = None;
@@ -220,9 +220,8 @@ impl Shell {
         cx.notify();
     }
 
-    /// Before leaving the shown note: it is saved and, if its title
-    /// renamed it, links to its old name follow. Waiting for this moment
-    /// avoids rewriting the links at every intermediate title while typing.
+    /// Before leaving the shown note: it is saved, and what its title and headings changed follows
+    /// (`settle_title`).
     /// False means the current view must stay alive, with its dirty state and undo history.
     pub(super) fn leave(&mut self, cx: &mut Context<Self>) -> bool {
         self.mark_place(cx);
@@ -230,19 +229,9 @@ impl Shell {
             return false;
         }
         self.flush(cx);
-        self.follow_title(cx);
+        self.settle_title(false, cx);
         self.drop_if_empty(cx);
         true
-    }
-
-    /// The links to the note follow the name its title gave it since it was opened.
-    pub(super) fn follow_title(&mut self, cx: &mut Context<Self>) {
-        if let (Some(old), Some(path)) = (self.pane_mut().origin.take(), &self.pane_mut().path) {
-            let new = vault::stem(path);
-            self.relink(&old, &new, cx);
-            // Still open in its tab: a later title follows from this name.
-            self.pane_mut().origin = Some(new);
-        }
     }
 
     /// A note created here then emptied leaves no empty file behind, nor in the
@@ -263,52 +252,6 @@ impl Shell {
             self.history.remove(&path);
             self.pane_mut().path = None;
             self.index_changed(cx);
-        }
-    }
-
-    /// `[[links]]` to `old` now point to `new` in every note;
-    /// true if the shown note was rewritten. No effect if another note
-    /// is still called `old`: the links may be meant for it.
-    // ponytail: synchronous rewrite, limited to the notes the index says link to
-    // `old`; move to a background task if a note is linked from hundreds of others.
-    pub(super) fn relink(&mut self, old: &str, new: &str, cx: &mut Context<Self>) -> bool {
-        let done = self.relink_notes(old, new);
-        let changed = done.rewritten;
-        // A note that could not be rewritten keeps its old links: say which, the others went on.
-        for (path, e) in done.failed {
-            self.fail(tr("Links not updated in", "Liens non mis à jour dans"), &path, e, cx);
-        }
-        if changed.is_empty() {
-            return false;
-        }
-        // The links moved, the names did not.
-        self.graph_changed(cx);
-        // The other pane's note is reloaded here; the active pane's is up to the caller
-        // (it may be leaving it).
-        let showing = |pane: &Pane| pane.path.as_ref().is_some_and(|path| changed.contains(path));
-        for pane in 0..self.panes.len() {
-            if pane != self.active && showing(&self.panes[pane]) {
-                self.in_pane(pane, |this| this.reload(cx));
-            }
-        }
-        showing(&self.panes[self.active])
-    }
-
-    /// A heading of the note was renamed (the same headings but one, which reads differently): the links
-    /// and embeds of the other notes that point at it, `[[Note#old]]` and `![[Note#old]]`, now point at the new one.
-    // ponytail: synchronous rewrite, limited to the notes the index says link to this one, like `relink`;
-    // typing a heading rewrites them at each save, which is as often as the note is written.
-    fn follow_heading(&mut self, path: &Path, before: &str, after: &str, cx: &mut Context<Self>) {
-        let Some((was, now)) = embed::renamed_heading(before, after) else { return };
-        let rewritten = self.follow_heading_notes(path, &was, &now);
-        for pane in 0..self.panes.len() {
-            if pane != self.active && self.panes[pane].path.as_ref().is_some_and(|p| rewritten.contains(p)) {
-                self.in_pane(pane, |this| this.reload(cx));
-            }
-        }
-        // A note shown here that embeds the renamed section follows too.
-        for pane in &self.panes {
-            pane.editor.update(cx, |e, cx| e.refresh_embeds(cx));
         }
     }
 
@@ -346,7 +289,22 @@ impl Shell {
     /// written next to the note, as a sync conflict is. False if that copy could not be written:
     /// the note is then not saved, so that nothing is lost.
     fn take_outside(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
-        let Ok(disk) = fs::read_to_string(path) else { return true };
+        let disk = match fs::read_to_string(path) {
+            Ok(disk) => disk,
+            // Deleted elsewhere: what is typed makes it again.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
+            // Rewritten as something that cannot be read (another encoding, no permission): writing over it
+            // would lose it. The text stays here, unsaved, until the file can be read or is moved away.
+            Err(e) => {
+                let what = tr(
+                    "Not saved, the file changed elsewhere and can no longer be read:",
+                    "Non enregistrée, le fichier a changé ailleurs et n'est plus lisible :",
+                );
+                let name = vault::stem(path);
+                self.say(Tone::Failed, format!("{what} « {name} » : {}", logic::lang::io_reason(&e)), cx);
+                return false;
+            }
+        };
         if disk == self.pane().base {
             return true;
         }
@@ -381,6 +339,13 @@ impl Shell {
         true
     }
 
+    /// Some note links to the one at `path`, whose title now says something else.
+    fn linked(&self, path: &Path, content: &str) -> bool {
+        let stem = vault::stem(path);
+        let key = logic::note::NoteKey::of(&stem);
+        stem != vault::title_of(content) && self.notes.iter().any(|n| n.path != path && n.links.contains(&key))
+    }
+
     /// Writes the pane's note to disk if it changed.
     // ponytail: synchronous write on the UI thread (a few KB, < 1 ms);
     // move to a background task if notes get very large.
@@ -394,8 +359,12 @@ impl Shell {
         if !self.pane().dirty {
             return true;
         }
-        if let Some(path) = self.pane().path.clone()
-            && !self.take_outside(&path, cx)
+        // A rename under way ends first: the text goes in the file, whatever it is called now.
+        let index = self.indexing.index.clone().filter(|_| !self.moving.is_empty());
+        let _held = index.as_ref().map(|index| index.hold());
+        let current = self.pane().path.as_deref().map(|path| self.whereabouts(path));
+        if let Some(path) = &current
+            && !self.take_outside(path, cx)
         {
             return false;
         }
@@ -404,14 +373,16 @@ impl Shell {
             self.pane_mut().dirty = false;
             return true;
         }
-        // A `#` title added or changed at the top: the file now bears its name.
-        if vault::h1_of(&content).is_some_and(|h1| self.pane().h1.as_ref() != Some(&h1)) {
-            self.pane_mut().synced = true;
-        }
+        // A note being created takes the name of its title as it is typed, as long as no note links to it. Any
+        // other keeps its name: `settle_title` has the last word.
+        let named = current.as_ref().is_none_or(|path| {
+            self.pane().fresh && self.pane().synced && self.moving.is_empty() && !self.linked(path, &content)
+        });
         let dir = self.pane().new_dir.as_deref().unwrap_or(&root);
-        match vault::save(dir, self.pane().path.as_deref(), self.pane().synced, &content) {
+        match vault::save(dir, current.as_deref(), named, &content) {
             Ok(path) => {
                 self.pane_mut().dirty = false;
+                self.pane_mut().unsettled = self.pane().followed != content;
                 self.pane_mut().base = content.clone();
                 self.calm();
                 let old = self.pane().path.clone();
@@ -422,10 +393,9 @@ impl Shell {
                     Arc::from(content),
                     vault::in_templates(&root, &path),
                 );
-                // The text as it was last saved, to see which heading was renamed. Only a rename
-                // pushes the names, and only a new link or alias refreshes the graph: a save per
-                // keystroke pause must stay cheap, so this does not go through `index_changed`.
-                let before = self.put_note(old.as_ref(), fresh);
+                // Only a rename pushes the names, and only a new link or alias refreshes the graph: a save
+                // per keystroke pause must stay cheap, so this does not go through `index_changed`.
+                self.put_note(old.as_ref(), fresh);
                 if old.as_ref() != Some(&path) {
                     // Renamed by its title, the note keeps its icon.
                     if let Some(icon) = old.as_ref().and_then(|old| self.icons.remove(old)) {
@@ -441,9 +411,6 @@ impl Shell {
                     self.pane_mut().path = Some(path.clone());
                     self.push_names(cx);
                     self.push_dirs(cx);
-                }
-                if let Some(before) = before {
-                    self.follow_heading(&path, &before, &self.notes[0].body.clone().unwrap_or_default(), cx);
                 }
                 self.refresh_graph(cx);
             }

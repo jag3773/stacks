@@ -104,6 +104,8 @@ fn end_to_end(cx: &mut TestAppContext) {
         let root = root.clone();
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
+    // Several chapters are about a file that follows its title: it is off unless asked for.
+    shell.update(cx, |s, _| s.prefs.rename = "on".into());
     cx.run_until_parked();
     let j = Journey { shell, root };
     // One session, for speed: a chapter that fails does not stop the next ones, and every failure is

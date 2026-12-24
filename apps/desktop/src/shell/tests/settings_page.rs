@@ -13,7 +13,7 @@ fn sel(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> (Section, Opt
 fn the_settings_are_a_tab_walked_by_keyboard(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "settings-page");
     fs::write(root.join("Alpha.md"), "# Alpha\n\nText.\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Alpha.md"), window, cx));
     cx.run_until_parked();
 
@@ -125,7 +125,7 @@ fn the_settings_are_a_tab_walked_by_keyboard(cx: &mut TestAppContext) {
 fn a_saved_settings_tab_comes_back(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "settings-restore");
     fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Alpha.md"), window, cx));
     cx.simulate_keystrokes("secondary-,");
     settle(cx);

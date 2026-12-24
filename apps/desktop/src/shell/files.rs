@@ -43,17 +43,15 @@ impl Shell {
         };
         let to = dir.join(name);
         self.flush(cx);
-        match vault::rename(from, &to) {
-            Ok(()) => {
-                self.nav.open_dir(dir.to_path_buf());
-                self.relocate(from, &to, false, cx);
-            }
-            Err(e) => self.fail(tr("Not moved", "Déplacement impossible"), from, e, cx),
-        }
+        self.nav.open_dir(dir.to_path_buf());
+        let what = tr("Not moved", "Déplacement impossible");
+        self.carry(renames::Change { path: from.to_path_buf(), to: Some(to), what, ..Default::default() }, cx);
     }
 
     /// `from` became `to` on disk: everything the app knows about it follows.
     pub(super) fn relocate(&mut self, from: &Path, to: &Path, reload: bool, cx: &mut Context<Self>) {
+        self.touched(from);
+        self.touched(to);
         self.history.rename(from, to);
         crate::views::sheet::move_tables(from, to);
         let shift = |p: &PathBuf| match p.strip_prefix(from) {
@@ -65,6 +63,7 @@ impl Shell {
         self.dirs = self.dirs.iter().map(shift).collect();
         self.images = self.images.iter().map(shift).collect();
         self.recent = self.recent.iter().map(shift).collect();
+        self.closed = self.closed.iter().map(shift).collect();
         // Icons follow their note or folder, and what it contains.
         if vault::move_icons(&mut self.icons, from, to) {
             self.save_icons(cx);
@@ -106,6 +105,7 @@ impl Shell {
         );
         self.history.remove(path);
         let gone = |p: &PathBuf| p.starts_with(path);
+        self.touched(path);
         self.forget_notes(gone);
         self.dirs.retain(|d| !gone(d));
         self.images.retain(|p| !gone(p));
@@ -139,6 +139,7 @@ impl Shell {
                     ),
                     cx,
                 );
+                self.touched(to);
                 self.files_changed(cx);
             }
             Err(e) => self.fail(tr("Not put back", "Remise en place impossible"), to, e, cx),

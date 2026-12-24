@@ -169,6 +169,7 @@ impl Vault {
         if from == to {
             return Ok(());
         }
+        platform::atomic::allowed(&new).map_err(|e| StoreError::from_io(to, e))?;
         self.make_folder(to, &new)?;
         if taken_by_other(&old, &new) {
             return Err(StoreError::NameTaken(to.clone()));

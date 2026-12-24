@@ -18,7 +18,7 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     for name in ["Alpha", "Beta", "Gamma"] {
         fs::write(note(name), format!("# {name}\n\n")).unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note("Alpha"), window, cx));
     cx.simulate_keystrokes("secondary-e");
     cx.run_until_parked();
@@ -128,7 +128,7 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     fs::create_dir(root.join("Là")).unwrap();
     fs::write(root.join("Ici/Plan.md"), "# Plan\n").unwrap();
     fs::write(root.join("Là/Plan.md"), "# Plan\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| {
         s.open(&root.join("Ici/Plan.md"), window, cx);
         s.open(&root.join("Là/Plan.md"), window, cx);
@@ -139,7 +139,7 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     for n in 0..30 {
         fs::write(root.join(format!("Note {n:02} au nom assez long pour remplir.md")), "x").unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     for n in 0..30 {
         let path = root.join(format!("Note {n:02} au nom assez long pour remplir.md"));
         shell.update_in(cx, |s, window, cx| s.open(&path, window, cx));
@@ -191,7 +191,7 @@ fn the_tree_previews_in_a_single_tab(cx: &mut TestAppContext) {
     for name in ["Alpha", "Beta", "Gamma"] {
         fs::write(note(name), format!("# {name}\n\n")).unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note("Alpha"), window, cx));
     let all = |names: &[&str]| names.iter().map(|n| Some(note(n))).collect::<Vec<_>>();
     let preview =
@@ -336,7 +336,7 @@ fn failed_save_keeps_the_tab_and_its_edits(cx: &mut TestAppContext) {
     let original = "# Alpha\n\noriginal";
     fs::write(&alpha, original).unwrap();
     fs::write(&beta, "# Beta\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| {
         s.open_from_nav(&alpha, window, cx);
         s.open_from_nav(&beta, window, cx);
@@ -383,7 +383,7 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     }
     let csv = root.join("Données.csv");
     fs::write(&csv, "a,b\n1,2\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     let open = |cx: &mut gpui::VisualTestContext, path: &Path| {
         shell.update_in(cx, |s, window, cx| s.open(path, window, cx));
         cx.run_until_parked();
@@ -538,7 +538,7 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
         fs::create_dir_all(root.join(format!("d{n}"))).unwrap();
         fs::write(root.join(format!("d{n}/Un nom de note très long, répété partout.md")), "x").unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     for n in 0..30 {
         open(cx, &root.join(format!("d{n}/Un nom de note très long, répété partout.md")));
     }
@@ -561,7 +561,7 @@ fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
     fs::write(&csv, "a,b\n1,2\n").unwrap();
     let drawing = root.join("Schéma.svg");
     fs::write(&drawing, Diagram::blank().to_svg(diagram::COLORS[0])).unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     let open = |cx: &mut gpui::VisualTestContext, path: &Path| {
         shell.update_in(cx, |s, window, cx| s.open(path, window, cx));
         cx.run_until_parked();

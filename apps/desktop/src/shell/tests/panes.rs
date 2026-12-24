@@ -51,7 +51,7 @@ fn panes_split_move_resize_and_come_back(cx: &mut TestAppContext) {
     for name in ["Alpha", "Beta", "Gamma", "Delta"] {
         fs::write(note(name), format!("# {name}\n\n")).unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(1400.), px(900.)));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note("Alpha"), window, cx));
     cx.run_until_parked();
@@ -183,7 +183,7 @@ fn tabs_dragged_into_place(cx: &mut TestAppContext) {
     for name in ["Alpha", "Beta", "Gamma"] {
         fs::write(note(name), format!("# {name}\n\n")).unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(1400.), px(900.)));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note("Alpha"), window, cx));
     for name in ["beta", "gamma"] {
@@ -301,7 +301,7 @@ fn an_outside_write_keeps_the_place(cx: &mut TestAppContext) {
     let path = root.join("Long.md");
     let lines: String = (0..300).map(|i| format!("Ligne {i}\n\n")).collect();
     fs::write(&path, format!("# Long\n\n{lines}")).unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(900.), px(700.)));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&path, window, cx));
     cx.run_until_parked();
@@ -314,7 +314,7 @@ fn an_outside_write_keeps_the_place(cx: &mut TestAppContext) {
     let mut text = fs::read_to_string(&path).unwrap();
     text.push_str("\n## Écrit par un agent\n");
     fs::write(&path, &text).unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     let (after, shown) =
         shell.read_with(cx, |s, cx| (s.pane().editor.read(cx).view(), s.pane().editor.read(cx).text().to_string()));
@@ -322,7 +322,7 @@ fn an_outside_write_keeps_the_place(cx: &mut TestAppContext) {
     assert_eq!(after, before, "the reader was moved");
     // A text that got shorter than the cursor: the cursor goes to the end, nothing panics.
     fs::write(&path, "# Long\n\nCourt é\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     let (at, _) = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).view());
     assert_eq!(at, "# Long\n\nCourt é\n".len());
@@ -363,7 +363,7 @@ fn an_outside_write_redraws_the_open_diagram(cx: &mut TestAppContext) {
     let mut first = Diagram::default();
     first.add_shape(Form::Rect, 0., 0., 120., 60.);
     fs::write(&path, first.to_svg(diagram::COLORS[0])).unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(900.), px(700.)));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&path, window, cx));
     cx.run_until_parked();
@@ -373,7 +373,7 @@ fn an_outside_write_redraws_the_open_diagram(cx: &mut TestAppContext) {
     let mut second = first.clone();
     second.add_shape(Form::Ellipse, 300., 0., 120., 80.);
     fs::write(&path, second.to_svg(diagram::COLORS[0])).unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     assert_eq!(canvas.read_with(cx, |c, _| c.diagram().shapes.len()), 2, "the canvas shows the diagram as it is now");
     assert_eq!(canvas.read_with(cx, |c, _| c.spot(0., 0.)), view, "the view moved");
@@ -387,9 +387,9 @@ fn an_outside_write_redraws_the_open_diagram(cx: &mut TestAppContext) {
     assert_eq!(Diagram::from_svg(&fs::read_to_string(&path).unwrap()).unwrap().shapes.len(), 1);
 
     // The same text again, or a file that is no diagram any more: nothing changes.
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     fs::write(&path, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     assert_eq!(canvas.read_with(cx, |c, _| c.diagram().shapes.len()), 1);
 }
@@ -401,7 +401,7 @@ fn an_outside_write_while_typing_is_merged(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "outside-typing");
     let path = root.join("Plan.md");
     fs::write(&path, "# Plan\n\nPremière ligne\nDeuxième ligne\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&path, window, cx));
     cx.run_until_parked();
     let text =
@@ -479,7 +479,7 @@ fn an_agent_shows_a_file(cx: &mut TestAppContext) {
     fs::write(root.join("Ouverte.md"), "# Ouverte\n").unwrap();
     fs::create_dir_all(root.join("Dossier é")).unwrap();
     fs::write(root.join("Dossier é/Écrite 🙂.md"), "# Écrite 🙂\n").unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Ouverte.md"), window, cx));
     cx.run_until_parked();
     let shown = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.pane().path.clone());

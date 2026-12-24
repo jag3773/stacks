@@ -17,7 +17,7 @@ use crate::{
 };
 use logic::lang::{fold, tr};
 use logic::markdown::ListStyle;
-use logic::rank::{Words, fuzzy};
+use logic::rank::fuzzy;
 
 /// Height of a row of the list.
 const ROW: f32 = 38.;
@@ -108,8 +108,6 @@ pub struct Entry {
     pub tags: Arc<[String]>,
     /// Whole days since the file was written; `None` when unknown.
     pub days: Option<u64>,
-    /// Text of the note, for full-text search.
-    pub body: Arc<str>,
     /// What a choice says beside its name, in place of its folder (the vault switcher: its notes).
     pub said: String,
     /// The choice is there but cannot be used as it is (a vault whose folder is gone): drawn faded.
@@ -118,6 +116,8 @@ pub struct Entry {
 
 pub enum PaletteEvent {
     Open(PathBuf),
+    /// These words were typed: the notes whose text holds them are wanted (`Palette::set_found`).
+    Search(String),
     /// An app command: the name of its action.
     Run(&'static str),
     Create(String),
@@ -145,10 +145,10 @@ pub enum PaletteEvent {
     Dismiss,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Item {
     Note(usize),
-    /// Note whose text, not name, matches the search.
+    /// Note whose text, not name, matches the search, by its place in `found`.
     Text(usize),
     Create,
     Updates,
@@ -172,8 +172,10 @@ pub struct Palette {
     entries: Vec<Entry>,
     /// The name of each entry in lowercase, done once: the list is rebuilt on every keystroke.
     names: Vec<String>,
-    /// The words typed, as the notes' text is searched for them: kept for the excerpt of each row found.
-    words: Words,
+    /// The notes whose text holds the words typed (by their index in `entries`), each with an excerpt, and the
+    /// words they were found with.
+    found: Vec<(usize, String)>,
+    found_for: String,
     items: Vec<Item>,
     selected: usize,
     /// Input field: its label. No note is offered then.
@@ -250,7 +252,8 @@ impl Palette {
             focus: cx.focus_handle(),
             query: Line::new(query),
             names: entries.iter().map(|e| e.name.to_lowercase()).collect(),
-            words: Words::default(),
+            found: Vec::new(),
+            found_for: String::new(),
             entries,
             items: Vec::new(),
             selected: 0,
@@ -451,6 +454,27 @@ impl Palette {
         }
     }
 
+    /// The text of the notes is searched for this. A single letter would bring up nearly all of them.
+    fn searched(&self, q: &str) -> bool {
+        self.prompt.is_none() && !self.commands_only && !q.starts_with('#') && q.chars().count() >= 2
+    }
+
+    /// The notes whose text holds `query`, each with an excerpt; dropped if something else was typed since.
+    pub fn set_found(&mut self, query: &str, found: Vec<(PathBuf, String)>, cx: &mut Context<Self>) {
+        if self.query.text.trim().to_lowercase() != query {
+            return;
+        }
+        let entry = |path: PathBuf| self.entries.iter().position(|entry| entry.path == path);
+        self.found = found.into_iter().filter_map(|(path, excerpt)| Some((entry(path)?, excerpt))).collect();
+        self.found_for = query.to_string();
+        // The choice moved to by the arrows stays chosen.
+        let chosen =
+            self.items.get(self.selected).copied().filter(|item| self.selected > 0 && !matches!(item, Item::Text(_)));
+        self.refresh();
+        self.selected = chosen.and_then(|item| self.items.iter().position(|i| *i == item)).unwrap_or(0);
+        cx.notify();
+    }
+
     fn refresh(&mut self) {
         if self.prompt.is_some() && !self.choices {
             return self.items.clear();
@@ -488,14 +512,9 @@ impl Palette {
             let mut items: Vec<Item> = scored.into_iter().map(|(_, i)| Item::Note(i)).collect();
             // After the names: the notes whose text contains all the words, most recent first.
             // A single letter would bring up nearly all of them.
-            if !self.choices && q.chars().count() >= 2 {
-                self.words = Words::of(&q);
-                items.extend(
-                    (0..self.entries.len())
-                        .filter(|&i| !named[i] && self.words.all_in(&self.entries[i].body))
-                        .take(8)
-                        .map(Item::Text),
-                );
+            // The index answers a moment later; a word being completed keeps what its beginning found.
+            if !self.choices && self.searched(&q) && q.starts_with(&self.found_for) {
+                items.extend((0..self.found.len()).filter(|&i| !named[self.found[i].0]).take(8).map(Item::Text));
             }
             items
         };
@@ -595,7 +614,8 @@ impl Palette {
             return cx.emit(PaletteEvent::Submit(self.query.text.trim().to_string()));
         }
         cx.emit(match self.items.get(index) {
-            Some(Item::Note(i) | Item::Text(i)) => PaletteEvent::Open(self.entries[*i].path.clone()),
+            Some(Item::Note(i)) => PaletteEvent::Open(self.entries[*i].path.clone()),
+            Some(Item::Text(i)) => PaletteEvent::Open(self.entries[self.found[*i].0].path.clone()),
             Some(Item::Create) => PaletteEvent::Create(self.query.text.trim().to_string()),
             Some(&Item::Restyle(style)) => PaletteEvent::Restyle(style),
             Some(&Item::Command(n)) => PaletteEvent::Run(self.commands[n].action),
@@ -622,6 +642,10 @@ impl crate::ui::line::LineInput for Palette {
     fn edited(&mut self, cx: &mut Context<Self>) {
         self.refresh();
         self.preview(cx);
+        let q = self.query.text.trim().to_lowercase();
+        if self.searched(&q) {
+            cx.emit(PaletteEvent::Search(q));
+        }
         cx.notify();
     }
 }
@@ -756,8 +780,8 @@ impl Render for Palette {
                     (e.name.clone(), detail)
                 }
                 Item::Text(n) => {
-                    let e = &self.entries[*n];
-                    (e.name.clone(), self.words.snippet(&e.body))
+                    let (entry, excerpt) = &self.found[*n];
+                    (self.entries[*entry].name.clone(), excerpt.clone())
                 }
                 Item::Create => (
                     format!("{} « {} »", tr("Create", "Créer"), self.query.text.trim()),

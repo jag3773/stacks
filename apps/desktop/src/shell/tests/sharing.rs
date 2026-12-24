@@ -120,7 +120,7 @@ fn sharing_follows_diagrams_images_and_tables(cx: &mut TestAppContext) {
     fs::write(root.join("Picture.png"), &png).unwrap();
     fs::write(root.join("Data.csv"), "Name,Count\nAlpha,1\nBeta,2\n").unwrap();
     shell.update(cx, |s, cx| {
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.open_note(&root.join("Note.md"), cx);
     });
     for (name, entries) in [("Drawing.svg", 3), ("Foreign.svg", 2), ("Picture.png", 1), ("Data.csv", 2)] {

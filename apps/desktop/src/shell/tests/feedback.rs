@@ -248,7 +248,7 @@ fn a_long_list_page_draws_the_rows_in_view(cx: &mut TestAppContext) {
     for i in 0..300 {
         fs::write(dir.join(format!("Note {i:03}.md")), format!("---\nrang: {i}\n---\n# Note {i}\n")).unwrap();
     }
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open_listing(dir.clone(), window, cx));
     settle(cx);
     // The row under the middle must be there, at its place in this frame. Above it, the rows left out are a space (the first child after the titles).
@@ -440,7 +440,7 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let at = |cx: &mut gpui::VisualTestContext, key| cx.debug_bounds(key).map(|bounds| bounds.origin);
     let readable = ["empty-key-0", "empty-key-1"].map(|key| at(cx, key).unwrap());
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_keystrokes("secondary-e");
     let reason = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.unreadable.clone());
     assert_eq!(reason(cx), [(root.clone(), std::io::ErrorKind::PermissionDenied)]);
@@ -473,7 +473,7 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     }
     // Given back: the next scan reads it, the message goes.
     mode(&root, 0o755);
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     assert!(reason(cx).is_empty());
     assert!(shell.read_with(cx, |s, _| s.nav.rows().iter().any(|r| r.name == "Note")));
@@ -482,7 +482,7 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     fs::create_dir(root.join(long)).unwrap();
     mode(&root.join("Interdit"), 0o000);
     mode(&root.join(long), 0o000);
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     let mut closed = reason(cx);
     closed.sort();
@@ -519,6 +519,6 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     }
     mode(&root.join("Interdit"), 0o755);
     mode(&root.join(long), 0o755);
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     assert!(reason(cx).is_empty());
 }

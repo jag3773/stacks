@@ -42,7 +42,7 @@ fn current(cx: &mut gpui::VisualTestContext, name: &str) {
 fn the_current_file_follows_mixed_views(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-mixed");
     fixtures(&root);
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| {
         s.open_from_nav(&root.join("Note.md"), window, cx);
         s.show_nav(Mode::Tree, false, window, cx);
@@ -75,7 +75,7 @@ fn the_current_file_follows_mixed_views(cx: &mut TestAppContext) {
 fn the_current_file_in_the_graph_is_not_the_backlink_anchor(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-graph");
     fixtures(&root);
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| {
         s.open_from_nav(&root.join("Note.md"), window, cx);
         s.show_nav(Mode::Graph, false, window, cx);
@@ -113,7 +113,7 @@ fn the_current_file_in_the_graph_is_not_the_backlink_anchor(cx: &mut TestAppCont
 fn the_current_file_follows_the_palette_and_history(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-travel");
     fixtures(&root);
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.show_nav(Mode::Tree, false, window, cx));
     for file in FILES {
         shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Other.md"), window, cx));
@@ -135,7 +135,7 @@ fn the_current_file_follows_the_palette_and_history(cx: &mut TestAppContext) {
 fn the_current_file_is_separate_from_tree_selection(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-selection");
     fixtures(&root);
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Note.md"), window, cx));
     frames(cx);
     shell.update_in(cx, |s, window, cx| {
@@ -184,7 +184,7 @@ fn the_current_file_follows_panes_and_restart(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-restore");
     fixtures(&root);
     cx.simulate_resize(size(px(1400.), px(900.)));
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| {
         s.open_from_nav(&root.join("Note.md"), window, cx);
         s.open_from_nav(&root.join("Foreign.svg"), window, cx);
@@ -217,7 +217,7 @@ fn the_current_file_does_not_fall_back_after_external_changes(cx: &mut TestAppCo
     let (root, shell, cx, _config) = start(cx, "current-outside");
     fixtures(&root);
     fs::create_dir(root.join("Folder")).unwrap();
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| {
         s.open_from_nav(&root.join("Note.md"), window, cx);
         s.show_nav(Mode::Graph, false, window, cx);
@@ -235,7 +235,7 @@ fn the_current_file_does_not_fall_back_after_external_changes(cx: &mut TestAppCo
             Some(to) => fs::rename(root.join(from), root.join(to)).unwrap(),
             None => fs::remove_file(root.join(from)).unwrap(),
         }
-        shell.update(cx, |s, cx| s.rescan(&root, cx));
+        shell.update(cx, |s, cx| s.rescan(cx));
         frames(cx);
         shell.read_with(cx, |s, cx| {
             assert_eq!(s.graph.read(cx).indicated().0, None);
@@ -253,7 +253,7 @@ fn the_tree_selection_follows_the_displayed_document(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-follow");
     fixtures(&root);
     cx.simulate_resize(size(px(1400.), px(900.)));
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| {
         s.show_nav(Mode::Tree, false, window, cx);
         s.open_from_nav(&root.join("Note.md"), window, cx);

@@ -45,7 +45,7 @@ fn several_vaults(cx: &mut TestAppContext) {
     fs::write(root.join("Budget.md"), "# Budget\n").unwrap();
     fs::write(other.join("Vacances.md"), "# Vacances\n").unwrap();
     // The work vault: two tabs, and the second one's note went back to the first.
-    shell.update(cx, |s, cx| s.rescan(&root, cx));
+    shell.update(cx, |s, cx| s.rescan(cx));
     for name in ["Réunion.md", "Budget.md", "Réunion.md"] {
         open(&shell, cx, &root.join(name));
     }

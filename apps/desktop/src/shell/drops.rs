@@ -91,7 +91,7 @@ impl Shell {
             let why = problems.first().cloned().unwrap_or_default();
             return self.say(Tone::Failed, format!("{} : {why}", tr("Nothing copied", "Rien n'a été copié")), cx);
         }
-        self.rescan(root, cx);
+        self.rescan(cx);
         if let Some(first) = done.first() {
             self.nav.open_dir(dir.to_path_buf());
             self.nav.reveal(&first.to);

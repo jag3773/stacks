@@ -700,7 +700,7 @@ fn sheets_lie_on_the_ground_with_eight_pixels_between(cx: &mut TestAppContext) {
     fs::write(&one, "# Titre\n\nTexte\n").unwrap();
     fs::write(&two, "# Autre\n\nTexte\n").unwrap();
     shell.update(cx, |s, cx| {
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.open_note(&one, cx);
     });
     let gap = nav::GAP;
@@ -776,7 +776,7 @@ fn interface_follows_the_zoom(cx: &mut TestAppContext) {
     )
     .unwrap();
     shell.update(cx, |s, cx| {
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.open_note(&root.join("Alpha.md"), cx);
     });
     cx.simulate_resize(size(px(1400.), px(900.)));
@@ -830,7 +830,7 @@ fn small_targets_are_24_px(cx: &mut TestAppContext) {
     fs::write(root.join("keys"), "").unwrap();
     shell.update(cx, |s, cx| {
         s.client = true;
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.open_note(&root.join("Alpha.md"), cx);
         s.update = Some(update::Release { version: "9.9.9".into(), ..Default::default() });
     });
@@ -860,7 +860,7 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "clarity");
     fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
     shell.update(cx, |s, cx| {
-        s.rescan(&root, cx);
+        s.rescan(cx);
         s.open_note(&root.join("Alpha.md"), cx);
     });
     cx.simulate_resize(size(px(1400.), px(900.)));

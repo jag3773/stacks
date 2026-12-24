@@ -281,6 +281,9 @@ impl Shell {
         if self.pane().editor.focus_handle(cx).is_focused(window) {
             self.keep_preview();
         }
+        self.settle_titles(window, cx);
+        self.look(cx);
+        self.load_fronts(cx);
         self.track(cx);
         let title = match (self.pane().displayed_path(), &self.vault) {
             (Some(p), _) => vault::stem(p),

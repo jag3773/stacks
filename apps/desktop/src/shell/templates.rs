@@ -98,7 +98,6 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<PathBuf> {
-        let root = self.vault.clone()?;
         let text = match fs::read_to_string(template) {
             Ok(text) => text,
             Err(e) => {
@@ -128,7 +127,8 @@ impl Shell {
             );
             return None;
         }
-        self.rescan(&root, cx);
+        self.learn(&path, &body);
+        self.rescan(cx);
         self.nav.reveal(&path);
         self.open(&path, window, cx);
         self.pane().editor.update(cx, |editor, cx| editor.jump(cursor, false, cx));
@@ -177,7 +177,8 @@ impl Shell {
             }
             match fs::create_dir_all(&dir).and_then(|()| vault::write(&path, &text)) {
                 Ok(()) => {
-                    this.rescan(&root, cx);
+                    this.learn(&path, &text);
+                    this.rescan(cx);
                     this.say(Tone::Done, format!("{} {name}", tr("Template saved:", "Modèle enregistré :")), cx);
                 }
                 Err(e) => this.say(

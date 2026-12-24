@@ -121,7 +121,6 @@ impl Shell {
                 path: n.path.clone(),
                 tags: n.tags.clone(),
                 days: now.duration_since(n.mtime).ok().map(|age| age.as_secs() / 86_400),
-                body: n.body.clone().unwrap_or_default(),
                 ..Entry::default()
             })
             // The vault's other files (tables, images, diagrams) are also found by their name.
@@ -152,6 +151,9 @@ impl Shell {
         // A command chosen in the palette goes to what had input before it.
         let back = window.focused(cx);
         cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
+            if let PaletteEvent::Search(words) = event {
+                return this.search_for_palette(words.clone(), cx);
+            }
             this.palette = None;
             window.focus(&this.pane().editor.focus_handle(cx), cx);
             let aside = palette.read(cx).aside;
@@ -181,7 +183,8 @@ impl Shell {
                 PaletteEvent::InstallUpdate => this.install_update(cx),
                 // Closed without a choice: we get back what the pane showed, table or diagram included.
                 PaletteEvent::Dismiss => this.focus_pane(this.active, window, cx),
-                PaletteEvent::Submit(_)
+                PaletteEvent::Search(_)
+                | PaletteEvent::Submit(_)
                 | PaletteEvent::Preview(_)
                 | PaletteEvent::Remove(_)
                 | PaletteEvent::Shift(..) => {}
@@ -191,6 +194,9 @@ impl Shell {
         .detach();
         window.focus(&palette.focus_handle(cx), cx);
         self.palette = Some(palette);
+        if !query.starts_with(['>', '#']) && !query.is_empty() {
+            self.search_for_palette(query.trim().to_lowercase(), cx);
+        }
         cx.notify();
     }
 

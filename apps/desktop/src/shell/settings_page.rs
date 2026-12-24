@@ -74,6 +74,7 @@ pub(super) enum Row {
     Page,
     Wide,
     Bar,
+    Rename,
     Vault,
     NewNotes,
     Daily,
@@ -93,7 +94,7 @@ pub(super) enum Row {
 
 impl Row {
     /// Every row, section by section, in the order they are shown: Up and Down walk this list.
-    pub(super) const ALL: [Row; 23] = [
+    pub(super) const ALL: [Row; 24] = [
         Row::Theme,
         Row::Font,
         Row::Mono,
@@ -102,6 +103,7 @@ impl Row {
         Row::Page,
         Row::Wide,
         Row::Bar,
+        Row::Rename,
         Row::Vault,
         Row::NewNotes,
         Row::Daily,
@@ -122,7 +124,7 @@ impl Row {
     pub(super) fn section(self) -> Section {
         match self {
             Row::Theme | Row::Font | Row::Mono | Row::Size | Row::Motion => Section::Appearance,
-            Row::Page | Row::Wide | Row::Bar => Section::Editor,
+            Row::Page | Row::Wide | Row::Bar | Row::Rename => Section::Editor,
             Row::Vault | Row::NewNotes | Row::Daily | Row::Trash | Row::Config => Section::Files,
             Row::Git | Row::Backup => Section::Sync,
             Row::Server | Row::Access | Row::Client | Row::Claude => Section::Agents,
@@ -141,6 +143,7 @@ impl Row {
             Row::Page => tr("Page width", "Largeur de page"),
             Row::Wide => tr("Wide tables", "Grands tableaux"),
             Row::Bar => tr("Formatting bar", "Barre de mise en forme"),
+            Row::Rename => tr("Rename the file when its title changes", "Renommer le fichier quand son titre change"),
             Row::Vault => tr("Vault", "Coffre"),
             Row::NewNotes => tr("New notes", "Nouvelles notes"),
             Row::Daily => tr("Daily notes", "Notes du jour"),
@@ -180,6 +183,10 @@ impl Row {
                 "Un tableau plus large que le texte : centré et plus large, ou gardé dans la colonne avec un défilement.",
             ),
             Row::Bar => tr("The bar of styles under the note.", "La barre des styles sous la note."),
+            Row::Rename => tr(
+                "Only if both were the same. The links to the note follow.",
+                "Seulement s'ils étaient identiques. Les liens vers la note suivent.",
+            ),
             Row::Vault => tr(
                 "The folder of your notes, plain Markdown files.",
                 "Le dossier de vos notes, de simples fichiers Markdown.",
@@ -245,6 +252,7 @@ impl Row {
             Row::Page => "page",
             Row::Wide => "wide",
             Row::Bar => "bar",
+            Row::Rename => "rename",
             Row::Vault => "vault",
             Row::NewNotes => "new-notes",
             Row::Daily => "daily",
@@ -518,6 +526,7 @@ impl Shell {
             }
             Row::Size => self.resize_text(Some(by as f32), window, cx),
             Row::Bar => self.set_prefs(|p| p.bar = if by > 0 { "on" } else { "off" }.into(), window, cx),
+            Row::Rename => self.set_prefs(|p| p.rename = if by > 0 { "on" } else { "off" }.into(), window, cx),
             Row::Motion => self.set_prefs(|p| p.motion = if by > 0 { "on" } else { "off" }.into(), window, cx),
             Row::Updates => {
                 if self.prefs.updates != (by > 0) {
@@ -552,6 +561,9 @@ impl Shell {
                 self.set_prefs(|p| p.wide = wide, window, cx);
             }
             Row::Bar => self.set_prefs(|p| p.bar = if p.bar == "off" { "on" } else { "off" }.into(), window, cx),
+            Row::Rename => {
+                self.set_prefs(|p| p.rename = if p.rename == "on" { "off" } else { "on" }.into(), window, cx)
+            }
             Row::Motion => {
                 self.set_prefs(|p| p.motion = if p.motion == "off" { "on" } else { "off" }.into(), window, cx)
             }
@@ -953,6 +965,7 @@ impl Shell {
             }
             Row::Motion => Some(flip(self.prefs.motion != "off", cx).into_any_element()),
             Row::Bar => Some(flip(self.prefs.bar != "off", cx).into_any_element()),
+            Row::Rename => Some(flip(self.prefs.rename == "on", cx).into_any_element()),
             Row::Updates => Some(flip(self.prefs.updates, cx).into_any_element()),
             Row::Page => Some(
                 pick(
