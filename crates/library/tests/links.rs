@@ -100,3 +100,21 @@ fn a_link_written_inside_another_is_not_rewritten_twice() {
     let (text, count) = rewrite_links("[a](b[[old]].md) [[old]]", |_| true, "new");
     assert_eq!((text.as_str(), count), ("[a](new.md) [[new]]", 2));
 }
+
+/// The plugin sees only the image, and leaves the link around it broken after a merge.
+#[test]
+fn an_image_that_is_itself_a_link_gives_both_links() {
+    let text = "a [![the cover](img/c%20d.png)](Notes/b.md#x \"t\") [![w](https://e.org/i.png)](b.md) ![e](f.png)](g)";
+    let links = find_links(text);
+    let found: Vec<_> = links.iter().map(|l| (l.target.as_str(), l.embed, l.display.as_str())).collect();
+    let wanted = [
+        ("Notes/b.md", false, "![the cover](img/c%20d.png)"),
+        ("img/c d.png", true, "the cover"),
+        ("b.md", false, "![w](https://e.org/i.png)"),
+        ("f.png", true, "e"),
+    ];
+    assert_eq!(found, wanted);
+    assert!(links.iter().all(|l| text[l.start..l.end] == l.original));
+    assert_eq!(retarget(&links[0], "z"), "[![the cover](img/c%20d.png)](z.md#x)");
+    assert_eq!(retarget(&links[1], "z.png"), "![the cover](z.png)");
+}

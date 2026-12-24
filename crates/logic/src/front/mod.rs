@@ -6,10 +6,12 @@
 mod edit;
 mod list;
 mod locate;
+mod raw;
 mod read;
 mod write;
 
 pub use edit::{front_matter_problem, remove_property, rename_property, set_property};
+pub use raw::{add_lines, nested_lines};
 pub use read::{block, get_property, properties, read_problem, typed};
 
 /// The value of a property.

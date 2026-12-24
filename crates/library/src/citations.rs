@@ -5,6 +5,7 @@
 mod format;
 mod insert;
 mod scope;
+mod vault;
 
 use std::collections::HashSet;
 
@@ -14,6 +15,7 @@ use logic::lang::{number, plural, tr};
 pub use format::Citations;
 pub use insert::{Insertion, insertion};
 pub use scope::{Scope, base_scope, cited_by, folder_scope, picker_refs};
+pub use vault::{library_sources, scope_of};
 
 use crate::{
     bibliography::BibSource,

@@ -9,6 +9,7 @@
 
 pub mod annotations;
 pub mod attachments;
+pub mod bases;
 pub mod batch;
 pub mod batch_actions;
 pub mod bibliography;

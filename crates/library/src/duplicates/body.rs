@@ -4,44 +4,17 @@ use std::collections::HashSet;
 
 use logic::front;
 
-use crate::js::{collapse_space, is_space, re, trim};
+use crate::{
+    annotations::{END_MARKER, START_MARKER, apply_annotation_block, current_annotation_block},
+    js::{collapse_space, is_space, re, trim},
+};
 
-/// Around the block of annotations that extracting them again rewrites.
-// ponytail: these and the two functions below are the plugin's `annotations.ts`; use that module's when it is there.
-const START: &str = "<!-- stacks:annotations:start -->";
-const END: &str = "<!-- stacks:annotations:end -->";
-
-/// The bytes between the markers.
-fn annotations_at(text: &str) -> Option<std::ops::Range<usize>> {
-    let start = text.find(START)? + START.len();
-    Some(start..start + text[start..].find(END)?)
-}
-
-fn annotations(text: &str) -> &str {
-    annotations_at(text).map_or("", |at| trim(&text[at]))
-}
-
-/// A body whose annotations are empty or missing, with these: between its markers, else under the heading,
-/// else at the end.
-fn with_annotations(body: &str, block: &str, heading: &str) -> String {
-    if let Some(at) = annotations_at(body) {
-        return format!("{}\n{block}\n{}", &body[..at.start], &body[at.end..]);
-    }
-    let (heading, wrapped) = (trim(heading), format!("{START}\n{block}\n{END}"));
-    let mut lines: Vec<&str> = body.split('\n').collect();
-    if let Some(at) = lines.iter().position(|line| !heading.is_empty() && trim(line) == heading) {
-        lines.splice(at + 1..at + 1, ["", &wrapped]);
-        return lines.join("\n");
-    }
-    let gap = if heading.is_empty() { "" } else { "\n\n" };
-    format!("{body}{}{heading}{gap}{wrapped}\n", gap_after(body, "\n"))
-}
-
-/// What puts a blank line after a text; `closed` when it ends its last line.
-fn gap_after<'a>(text: &str, closed: &'a str) -> &'a str {
+/// What puts a blank line after a text.
+fn gap_after(text: &str) -> &'static str {
     match text {
         "" => "",
-        t if t.ends_with('\n') => closed,
+        t if t.ends_with("\n\n") => "",
+        t if t.ends_with('\n') => "\n",
         _ => "\n\n",
     }
 }
@@ -89,7 +62,7 @@ fn is_heading(p: &str) -> bool {
 
 /// The paragraphs of a body, those of the annotations too. The markers never join the text beside them.
 fn all_paragraphs(body: &str) -> Vec<String> {
-    paragraphs(&body.replace(START, "\n\n").replace(END, "\n\n"))
+    paragraphs(&body.replace(START_MARKER, "\n\n").replace(END_MARKER, "\n\n"))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,10 +78,11 @@ pub struct BodyMerge {
 /// the end every paragraph the kept note lacks, with the heading it was under. That is outside the
 /// annotation markers, so extracting them again never removes it.
 pub fn merge_body(keep: &str, drop: &str, drop_name: &str, annotations_heading: &str) -> BodyMerge {
+    let annotations = |text| current_annotation_block(text).unwrap_or_default();
     let theirs = annotations(drop);
     let annotations_copied = !theirs.is_empty() && annotations(keep).is_empty();
     let mut body =
-        if annotations_copied { with_annotations(keep, theirs, annotations_heading) } else { keep.to_string() };
+        if annotations_copied { apply_annotation_block(keep, theirs, annotations_heading) } else { keep.to_string() };
     let mut have: HashSet<String> = all_paragraphs(&body).iter().map(|p| collapse_space(p)).collect();
     let mut added: Vec<String> = Vec::new();
     let mut paragraphs_added = 0;
@@ -126,8 +100,7 @@ pub fn merge_body(keep: &str, drop: &str, drop_name: &str, annotations_heading: 
         }
     }
     if !added.is_empty() {
-        let gap = if body.ends_with("\n\n") { "" } else { gap_after(&body, "\n") };
-        body = format!("{body}{gap}## Merged from {drop_name}\n\n{}\n", added.join("\n\n"));
+        body = format!("{body}{}## Merged from {drop_name}\n\n{}\n", gap_after(&body), added.join("\n\n"));
     }
     BodyMerge { body, annotations_copied, paragraphs_added }
 }

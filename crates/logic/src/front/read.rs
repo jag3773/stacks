@@ -93,6 +93,20 @@ pub(super) fn raw_items(yaml: &str, key: &str) -> Option<Vec<String>> {
     }
 }
 
+/// The property `key` holds keys, at any depth: `value` only gives a text about them.
+pub(super) fn is_nested(yaml: &str, key: &str) -> bool {
+    fn has_keys(node: &Yaml) -> bool {
+        match node {
+            Yaml::Mapping(_) => true,
+            Yaml::Sequence(items) => items.iter().any(has_keys),
+            Yaml::Tagged(_, inner) => has_keys(inner),
+            _ => false,
+        }
+    }
+    let Ok(Some(Yaml::Mapping(map))) = load(yaml) else { return false };
+    map.iter().any(|(k, v)| inline(k) == key && has_keys(v))
+}
+
 fn value(node: &Yaml) -> PropertyValue {
     match node {
         Yaml::Sequence(items) if is_link(node).is_none() => {

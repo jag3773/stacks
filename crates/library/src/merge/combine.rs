@@ -1,0 +1,103 @@
+//! The text of the kept note once it has all that only the other has.
+
+use logic::{front, lang::tr, path::VaultPath};
+
+use super::links::{leads_to, relink_note, repoint, same};
+use crate::{
+    duplicates::{ChangeKind, MergeOptions, PropertyChange, merge_body, merge_properties, split_note},
+    library::{Library, Properties, unlink},
+    links::find_links,
+    maintenance::filled,
+    properties::PropertyKey::{Attachments, Citekey, Collections},
+    traits::LibraryError,
+};
+
+pub(super) struct Combined {
+    pub text: String,
+    pub changes: Vec<PropertyChange>,
+    pub annotations_copied: bool,
+    pub paragraphs_added: usize,
+    /// How many more of its links lead to the kept note than before.
+    pub links: usize,
+}
+
+/// Puts two notes in one text. The links between them are changed before they are compared, so that doing it
+/// again on the result adds nothing.
+pub(super) fn combine(
+    library: &Library,
+    keep: &VaultPath,
+    keep_text: &str,
+    drop: &VaultPath,
+    drop_text: &str,
+) -> Result<Combined, LibraryError> {
+    let settings = library.settings();
+    let (mine, _) = repoint(library, keep_text, keep, drop, keep)?;
+    // A link of the other note may lead elsewhere from the folder of the kept one: it is then written so
+    // that it does not.
+    let (theirs, _) = relink_note(drop_text, |l| {
+        let to = leads_to(library, l, drop)?;
+        if same(&to, drop) {
+            return Some(library.link_path(keep, keep, false));
+        }
+        let moved = leads_to(library, l, keep).as_ref() != Some(&to);
+        moved.then(|| library.link_path(&to, keep, false))
+    })?;
+
+    let old = Properties::of(&mine)?;
+    let mut given = Properties::of(&theirs)?;
+    move_legacy_pdf(library, &old, &mut given);
+    let lists = [settings.prop(Collections), settings.prop(Attachments), "tags", "aliases"];
+    let options = MergeOptions { list_properties: &lists, skip: &[settings.prop(Citekey)] };
+    let changes = merge_properties(&old, &given, &options);
+    let mut new = old.clone();
+    let mut nested = Vec::new();
+    for c in &changes {
+        // A property that holds others is not a value: its lines are carried as they are.
+        match front::nested_lines(&theirs, &c.property).filter(|_| c.kind == ChangeKind::Fill) {
+            Some(lines) => {
+                new.remove(&c.property);
+                nested.push((&c.property, lines));
+            }
+            None => new.set(&c.property, c.value.clone()),
+        }
+    }
+    let mut text = new.write(&old, &mine)?;
+    for (name, lines) in nested {
+        text = front::add_lines(&text, name, lines).ok_or_else(|| {
+            let why = tr(
+                "The property {} of {drop} cannot be carried over: copy it by hand first",
+                "La propriété {} de {drop} ne peut pas être reprise : copiez-la d'abord à la main",
+            );
+            LibraryError::Invalid(why.replace("{drop}", drop.stem()).replace("{}", name))
+        })?;
+    }
+
+    let (properties, body) = split_note(&text);
+    let merged = merge_body(body, split_note(&theirs).1, drop.stem(), &settings.annotations_heading);
+    // Properties that end the file may lack the end of their last line.
+    let open = !properties.is_empty() && !properties.ends_with('\n') && !merged.body.is_empty();
+    let text = format!("{properties}{}{}", if open { "\n" } else { "" }, merged.body);
+    let to_keep = |text: &str| {
+        let links = find_links(text);
+        links.iter().filter(|l| leads_to(library, l, keep).is_some_and(|to| same(&to, keep))).count()
+    };
+    let links = to_keep(&text).saturating_sub(to_keep(keep_text));
+    let (annotations_copied, paragraphs_added) = (merged.annotations_copied, merged.paragraphs_added);
+    Ok(Combined { text, changes, annotations_copied, paragraphs_added, links })
+}
+
+/// The older PDF property of the other note becomes one of its attachments. Copied as it is, it would come
+/// before those of the kept note and take the place of its PDF, whose annotations the next extraction would
+/// replace.
+fn move_legacy_pdf(library: &Library, mine: &Properties, theirs: &mut Properties) {
+    let settings = library.settings();
+    let legacy = &settings.legacy_pdf_property;
+    if filled(theirs.get(legacy)).is_empty() {
+        return;
+    }
+    let mut list = library.attachment_values(theirs);
+    let has = library.attachment_values(mine);
+    list.retain(|v| !has.iter().any(|h| unlink(h) == unlink(v)));
+    theirs.remove(legacy);
+    theirs.set(settings.prop(Attachments), list.into());
+}

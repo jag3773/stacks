@@ -109,7 +109,7 @@ pub fn rename_property(note: &str, from: &str, to: &str) -> String {
 }
 
 /// Where the block is and where `key` is in it; `None` when it is missing or the block cannot be edited.
-fn find(note: &str, key: &str) -> Option<(std::ops::Range<usize>, Entry)> {
+pub(super) fn find(note: &str, key: &str) -> Option<(std::ops::Range<usize>, Entry)> {
     if front_matter_problem(note).is_some() {
         return None;
     }
@@ -124,7 +124,7 @@ fn after_mark(text: &str) -> &str {
 }
 
 /// The line ending of the note's first line.
-fn line_ending(note: &str) -> &'static str {
+pub(super) fn line_ending(note: &str) -> &'static str {
     if note[..line_end(note, 0)].ends_with("\r\n") { "\r\n" } else { "\n" }
 }
 
@@ -133,7 +133,11 @@ fn same(a: &PropertyValue, b: &PropertyValue) -> bool {
 }
 
 /// The first try whose properties are `wanted` and whose body is the note's; the note itself if none is.
-fn first_that_holds(note: &str, tries: impl IntoIterator<Item = String>, wanted: &[(String, PropertyValue)]) -> String {
+pub(super) fn first_that_holds(
+    note: &str,
+    tries: impl IntoIterator<Item = String>,
+    wanted: &[(String, PropertyValue)],
+) -> String {
     let body = |text: &str| block(text).map_or(after_mark(text).len(), |at| text.len() - line_end(text, at.end));
     let holds = |new: &String| {
         let read = properties(new);

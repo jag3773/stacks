@@ -5,6 +5,8 @@
 pub(crate) mod code;
 mod destination;
 
+use std::ops::Range;
+
 use crate::js::{decode_uri, encode_uri, re, trim};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +76,7 @@ fn markdown_links(text: &str, masked: &str, wikilinks: &[FoundLink]) -> Vec<Foun
     let mut last_end = 0;
     for m in re!(r"(!?)\[([^\]\n]*)\]\(").captures_iter(masked) {
         let (Some(open), Some(display)) = (m.get(0), m.get(2)) else { continue };
-        let start = open.start();
+        let (mut start, mut display, mut embed) = (open.start(), display.range(), !m[1].is_empty());
         // In the alias of a wikilink, or in the title of the link before, it is not a link of its own.
         let before = wikilinks.partition_point(|w| w.start <= start);
         if start < last_end || before > 0 && start < wikilinks[before - 1].end {
@@ -85,26 +87,35 @@ fn markdown_links(text: &str, masked: &str, wikilinks: &[FoundLink]) -> Vec<Foun
         let whole = destination::read(text, open.end()).filter(|(_, same)| *same == end);
         let dest = whole.map_or(blanked, |(dest, _)| dest);
         last_end = end;
-        if dest.is_empty() || re!(r"(?i)^[a-z][a-z0-9+.-]*:").is_match(&dest) {
-            continue;
+        // An image that is itself a link, `[![cover](a.png)](note.md)`: the match began at the outer one.
+        let outer = masked[end..].starts_with("](").then(|| destination::read(text, end + 2)).flatten();
+        if let Some((dest, outer_end)) = outer.filter(|_| !embed && masked[display.clone()].starts_with("![")) {
+            out.extend(markdown_link(text, start..outer_end, start + 1..end, false, dest));
+            last_end = outer_end;
+            (start, display, embed) = (start + 1, display.start + 2..display.end, true);
         }
-        let decoded = decode_uri(&dest).unwrap_or(dest);
-        let (target, subpath) = split_subpath(&decoded);
-        if target.is_empty() {
-            continue;
-        }
-        out.push(FoundLink {
-            start,
-            end,
-            original: text[start..end].to_string(),
-            kind: LinkKind::Markdown,
-            embed: !m[1].is_empty(),
-            target: target.to_string(),
-            subpath: subpath.to_string(),
-            display: text[display.range()].to_string(),
-        });
+        out.extend(markdown_link(text, start..end, display, embed, dest));
     }
     out
+}
+
+/// The link at a place of the text, when it is to a file of the vault.
+fn markdown_link(text: &str, at: Range<usize>, display: Range<usize>, embed: bool, dest: String) -> Option<FoundLink> {
+    if dest.is_empty() || re!(r"(?i)^[a-z][a-z0-9+.-]*:").is_match(&dest) {
+        return None;
+    }
+    let decoded = decode_uri(&dest).unwrap_or(dest);
+    let (target, subpath) = split_subpath(&decoded);
+    (!target.is_empty()).then(|| FoundLink {
+        start: at.start,
+        end: at.end,
+        original: text[at].to_string(),
+        kind: LinkKind::Markdown,
+        embed,
+        target: target.to_string(),
+        subpath: subpath.to_string(),
+        display: text[display].to_string(),
+    })
 }
 
 /// The link written for another path, with its subpath, its alias or text, and whether it embeds. A
@@ -120,20 +131,26 @@ pub fn retarget(link: &FoundLink, path: &str) -> String {
     format!("{bang}[{}]({dest}{})", link.display, link.subpath.replace(' ', "%20"))
 }
 
-/// Points every link `points` picks to `path`. Gives the new text, and how many links changed. Of two
-/// links one inside the other, the outer one is changed.
-pub fn rewrite_links(text: &str, points: impl Fn(&FoundLink) -> bool, path: &str) -> (String, usize) {
+/// Points each link to the path `to` gives for it, and leaves the others. Gives the new text, and how many
+/// links changed. Of two links one inside the other, the outer one is changed.
+pub fn relink(text: &str, to: impl Fn(&FoundLink) -> Option<String>) -> (String, usize) {
     let mut out = String::with_capacity(text.len());
     let (mut copied, mut count) = (0, 0);
-    for link in find_links(text).iter().filter(|l| points(l)) {
+    for link in find_links(text) {
         if link.start < copied {
             continue;
         }
+        let Some(path) = to(&link) else { continue };
         out.push_str(&text[copied..link.start]);
-        out.push_str(&retarget(link, path));
+        out.push_str(&retarget(&link, &path));
         copied = link.end;
         count += 1;
     }
     out.push_str(&text[copied..]);
     (out, count)
+}
+
+/// `relink` with one path for every link `points` picks.
+pub fn rewrite_links(text: &str, points: impl Fn(&FoundLink) -> bool, path: &str) -> (String, usize) {
+    relink(text, |link| points(link).then(|| path.to_string()))
 }
