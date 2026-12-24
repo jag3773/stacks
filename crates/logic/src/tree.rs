@@ -151,7 +151,8 @@ mod tests {
             links: Default::default(),
             aliases: Default::default(),
             mtime: SystemTime::UNIX_EPOCH,
-            body: "".into(),
+            blank: true,
+            body: None,
         };
         let notes = [note("b.md"), note("Z/x.md"), note("a/c/d.md"), note("a/B.md"), note("A.md")];
         let shown = |open: &[&str]| -> Vec<String> {

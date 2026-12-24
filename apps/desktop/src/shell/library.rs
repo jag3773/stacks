@@ -338,7 +338,7 @@ impl Shell {
         let template = self.vault.as_ref().is_some_and(|r| vault::in_templates(r, path));
         let note = self.notes.iter_mut().find(|note| note.path == path)?;
         (self.graph_stale, self.health_stale) = (true, true);
-        Some(note.set_text(text, template))
+        note.set_text(text, template)
     }
 
     /// `[[old]]` links rewritten to `new` in the notes that link to it (on disk and in the index). The
@@ -380,7 +380,7 @@ impl Shell {
         }
         // Any text may empty a note or break its front matter: the health page looks again.
         self.health_stale = true;
-        let before = known.map(|n| n.body.clone());
+        let before = known.and_then(|n| n.body.clone());
         self.notes.retain(|n| Some(&n.path) != old && n.path != fresh.path);
         self.notes.insert(0, fresh);
         before

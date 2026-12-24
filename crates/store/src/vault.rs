@@ -229,7 +229,7 @@ pub fn rescan_full(root: &Path, known: &[Note]) -> (Vec<Note>, Vec<PathBuf>, Vec
         match known.get(path.as_path()) {
             // Unchanged on disk: reused as is. Without text, it may be a note that could not be read: a
             // permission given back changes no date.
-            Some(old) if old.mtime == *mtime && !old.body.is_empty() => {
+            Some(old) if old.mtime == *mtime && !old.text().unwrap_or_default().is_empty() => {
                 // Shared lists, nothing reparsed; a template keeps none of them.
                 let mut note = (*old).clone();
                 if template {
@@ -852,7 +852,7 @@ mod tests {
         let (notes, dirs, images) = rescan(&root, &[]);
         assert_eq!((notes.len(), dirs), (2, vec![root.join("vide")]));
         // Each note keeps its text as written.
-        assert!(notes.iter().all(|n| !n.body.is_empty()));
+        assert!(notes.iter().all(|n| n.text().is_some_and(|text| !text.is_empty())));
         assert_eq!(images, [root.join("vide/Photo.PNG")]);
         assert_eq!(clean_name(" ../a:b. "), Some("ab".into()));
         assert_eq!(clean_name(" . "), None);
@@ -1112,7 +1112,9 @@ mod tests {
         let (again, ..) = rescan_full(&root, &first);
         let (a, b) = (&first[by(&first, "A")], &again[by(&again, "A")]);
         assert!(
-            Arc::ptr_eq(&a.body, &b.body) && Arc::ptr_eq(&a.links, &b.links) && Arc::ptr_eq(&a.aliases, &b.aliases)
+            Arc::ptr_eq(a.body.as_ref().unwrap(), b.body.as_ref().unwrap())
+                && Arc::ptr_eq(&a.links, &b.links)
+                && Arc::ptr_eq(&a.aliases, &b.aliases)
         );
         assert!(again[by(&again, "T")].tags.is_empty() && again[by(&again, "T")].aliases.is_empty());
         // A note whose mtime moved is read again.
@@ -1125,7 +1127,7 @@ mod tests {
             })
             .collect();
         let (reread, ..) = rescan_full(&root, &known);
-        assert!(!Arc::ptr_eq(&a.body, &reread[by(&reread, "A")].body));
+        assert!(!Arc::ptr_eq(a.body.as_ref().unwrap(), reread[by(&reread, "A")].body.as_ref().unwrap()));
     }
 
     /// A folder that cannot be listed is reported, root or inner, with the reason; the rest is read as

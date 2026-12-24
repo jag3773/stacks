@@ -173,8 +173,8 @@ pub fn search_notes(vault: &Vault, args: &Value) -> Outcome {
             if named[i] || vault.is_template(note) || !kept(vault, &note.path, &note.tags, args) {
                 continue;
             }
-            if words.all_in(&note.body) {
-                hits.push(hit(vault, note, "text", &words.snippet(&note.body)));
+            if words.all_in(note.text().unwrap_or_default()) {
+                hits.push(hit(vault, note, "text", &words.snippet(note.text().unwrap_or_default())));
                 if hits.len() == limit {
                     break;
                 }
@@ -816,8 +816,11 @@ pub mod wiki {
             .into_iter()
             .map(|note| {
                 let aimed = vault.notes.iter().find(|n| n.path == path);
-                let line =
-                    aimed.and_then(|aimed| logic::wiki::link_line(&note.body, aimed)).unwrap_or("").trim().to_string();
+                let line = aimed
+                    .and_then(|aimed| logic::wiki::link_line(note.text()?, aimed))
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
                 json!({"path": vault::rel(&vault.root, &note.path), "title": note.name, "line": line})
             })
             .collect()

@@ -155,7 +155,7 @@ impl Shell {
     fn notes_seen(&self) -> u64 {
         let mut hash = std::hash::DefaultHasher::new();
         for note in &self.notes {
-            (&note.path, Arc::as_ptr(&note.body) as *const u8 as usize, note.body.len()).hash(&mut hash);
+            (&note.path, note.mtime).hash(&mut hash);
         }
         hash.finish()
     }
@@ -180,8 +180,11 @@ impl Shell {
             (find.groups, find.busy) = (Vec::new(), None);
             return cx.notify();
         }
-        let mut notes: Vec<(PathBuf, String, Arc<str>)> =
-            self.notes.iter().map(|note| (note.path.clone(), note.name.clone(), note.body.clone())).collect();
+        let mut notes: Vec<(PathBuf, String, Arc<str>)> = self
+            .notes
+            .iter()
+            .map(|note| (note.path.clone(), note.name.clone(), note.body.clone().unwrap_or_default()))
+            .collect();
         // Sorted in the background too: the keystroke only copies the list.
         let work = cx.background_executor().spawn(async move {
             notes.sort_by_cached_key(|(path, name, _)| (name.to_lowercase(), path.clone()));
@@ -277,7 +280,7 @@ impl Shell {
                     .notes
                     .iter()
                     .find(|note| note.path == path)
-                    .and_then(|note| logic::search::swap_except(&note.body, &swap, &skip));
+                    .and_then(|note| logic::search::swap_except(note.text().unwrap_or_default(), &swap, &skip));
                 if let Some((text, count)) = found {
                     self.swap_notes(vec![(path, text, count)], cx);
                 }
@@ -298,7 +301,7 @@ impl Shell {
         let skip = |path: &Path| panel.map_or_else(Vec::new, |find| find.skipped(path));
         let found: Vec<(PathBuf, String, usize)> = (self.notes.iter())
             .filter_map(|note| {
-                logic::search::swap_except(&note.body, &swap, &skip(&note.path))
+                logic::search::swap_except(note.text().unwrap_or_default(), &swap, &skip(&note.path))
                     .map(|(text, count)| (note.path.clone(), text, count))
             })
             .collect();

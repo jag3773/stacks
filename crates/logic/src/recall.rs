@@ -42,7 +42,7 @@ pub fn recall(notes: &[Note], today: Date, now: SystemTime) -> Vec<Recalled> {
     };
     let old = notes
         .iter()
-        .filter(|n| age(n) >= OLD && !n.body.trim().is_empty() && found.iter().all(|f| f.path != n.path))
+        .filter(|n| age(n) >= OLD && !n.blank && found.iter().all(|f| f.path != n.path))
         .min_by_key(|n| draw(n));
     found.extend(old.map(|n| Recalled { path: n.path.clone(), name: n.name.clone(), days: age(n) }));
     found
@@ -91,7 +91,8 @@ mod tests {
             links: Default::default(),
             aliases: Default::default(),
             mtime: now - DAY * age,
-            body: "du texte".into(),
+            blank: false,
+            body: None,
         }
     }
 
@@ -115,7 +116,7 @@ mod tests {
         let mut notes: Vec<Note> = (0..40).map(|i| note(&format!("Ancienne {i}"), 90 + i, now)).collect();
         // Neither a recent note nor an empty note is offered.
         notes.push(note("Récente", 3, now));
-        notes.push(Note { body: "  \n".into(), ..note("Vide", 400, now) });
+        notes.push(Note { blank: true, ..note("Vide", 400, now) });
         let today = recall(&notes, (2026, 10, 10), now);
         assert_eq!(today.len(), 1);
         assert!(today[0].name.starts_with("Ancienne") && today[0].days >= 90, "{today:?}");

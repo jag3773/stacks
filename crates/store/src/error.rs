@@ -42,21 +42,46 @@ impl StoreError {
     }
 }
 
+impl StoreError {
+    /// What it is about, if it is about a file or a folder.
+    fn path(&self) -> Option<&VaultPath> {
+        match self {
+            StoreError::NameTaken(p)
+            | StoreError::NotFound(p)
+            | StoreError::ChangedOnDisk(p)
+            | StoreError::NotText(p)
+            | StoreError::NotAFile(p)
+            | StoreError::Outside(p)
+            | StoreError::Denied(p)
+            | StoreError::Io(p, _) => Some(p),
+            StoreError::BadPath(_) | StoreError::Index(_) => None,
+        }
+    }
+
+    /// The reason alone, for a message that already names the file.
+    pub fn why(&self) -> String {
+        let why = match self {
+            StoreError::NameTaken(_) => tr("this name is already taken", "ce nom est déjà pris"),
+            StoreError::NotFound(_) => tr("not found", "introuvable"),
+            StoreError::ChangedOnDisk(_) => tr("changed on disk", "modifié sur le disque"),
+            StoreError::NotText(_) => tr("not a text file", "pas un fichier texte"),
+            StoreError::NotAFile(_) => tr("not a file", "pas un fichier"),
+            StoreError::Outside(_) => tr("outside what Stacks may write", "hors de ce que Stacks peut écrire"),
+            StoreError::Denied(_) => tr("access denied", "accès refusé"),
+            StoreError::BadPath(e) => return e.to_string(),
+            StoreError::Io(_, e) => return io_reason(e),
+            StoreError::Index(e) => return format!("{}: {e}", tr("index", "index")),
+        };
+        why.to_string()
+    }
+}
+
 impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (path, why) = match self {
-            StoreError::NameTaken(p) => (p, tr("this name is already taken", "ce nom est déjà pris")),
-            StoreError::NotFound(p) => (p, tr("not found", "introuvable")),
-            StoreError::ChangedOnDisk(p) => (p, tr("changed on disk", "modifié sur le disque")),
-            StoreError::NotText(p) => (p, tr("not a text file", "pas un fichier texte")),
-            StoreError::NotAFile(p) => (p, tr("not a file", "pas un fichier")),
-            StoreError::Outside(p) => (p, tr("outside what Stacks may write", "hors de ce que Stacks peut écrire")),
-            StoreError::Denied(p) => (p, tr("access denied", "accès refusé")),
-            StoreError::BadPath(e) => return write!(f, "{e}"),
-            StoreError::Io(p, e) => return write!(f, "{}: {}", shown(p), io_reason(e)),
-            StoreError::Index(e) => return write!(f, "{}: {e}", tr("index", "index")),
-        };
-        write!(f, "{}: {why}", shown(path))
+        match self.path() {
+            Some(path) => write!(f, "{}: {}", shown(path), self.why()),
+            None => f.write_str(&self.why()),
+        }
     }
 }
 

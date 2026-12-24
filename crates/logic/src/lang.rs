@@ -67,6 +67,7 @@ pub fn io_reason(e: &std::io::Error) -> String {
         AlreadyExists => tr("this name is already taken", "ce nom est déjà pris"),
         ReadOnlyFilesystem => tr("the disk is read-only", "le disque est en lecture seule"),
         StorageFull => tr("the disk is full", "le disque est plein"),
+        InvalidData => tr("not text (UTF-8)", "pas du texte (UTF-8)"),
         InvalidFilename => tr("invalid name", "nom invalide"),
         NotADirectory => tr("not a folder", "ce n'est pas un dossier"),
         IsADirectory => tr("this is a folder", "c'est un dossier"),

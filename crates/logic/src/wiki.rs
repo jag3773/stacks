@@ -105,7 +105,8 @@ mod tests {
             links: links.iter().map(|l| NoteKey::of(l)).collect(),
             aliases: Arc::from([]),
             mtime: SystemTime::UNIX_EPOCH,
-            body: "".into(),
+            blank: true,
+            body: None,
         }
     }
 

@@ -563,7 +563,7 @@ impl Shell {
                 let detail = match self.nav.anchor().as_ref().filter(|_| links) {
                     Some(target) => {
                         let note = |path: &Path| self.notes.iter().find(|n| n.path == path);
-                        let line = note(target).zip(note(&row.path)).and_then(|(aimed, from)| wiki::link_line(&from.body, aimed));
+                        let line = note(target).zip(note(&row.path)).and_then(|(aimed, from)| wiki::link_line(from.text()?, aimed));
                         // An embedded section is said to be one.
                         line.map(|line| match embed::parse(line) {
                             Some(_) => format!("{} · {}", tr("embedded", "incorporé"), line.trim()),

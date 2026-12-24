@@ -182,7 +182,8 @@ mod tests {
             links: links.iter().map(|l| NoteKey::of(l)).collect(),
             aliases: Default::default(),
             mtime: SystemTime::UNIX_EPOCH,
-            body: "".into(),
+            blank: true,
+            body: None,
         }
     }
 

@@ -116,11 +116,12 @@ pub fn scan(vault: &Vault) -> Vec<Finding> {
     found.extend(links(vault, &live));
     found.extend(same_names(&live));
     found.extend(conflicts(vault));
-    for note in &live {
-        if let Some(row) = bad_front_matter(&note.body) {
+    // A note without its text could not be read: nothing is said of what it holds.
+    for (note, text) in live.iter().filter_map(|note| Some((note, note.text()?))) {
+        if let Some(row) = bad_front_matter(text) {
             found.push(Finding::BadFrontMatter { note: note.path.clone(), row });
         }
-        if is_empty(&note.body) {
+        if is_empty(text) {
             found.push(Finding::Empty { note: note.path.clone() });
         }
     }
@@ -333,10 +334,11 @@ fn links(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
         if note.links.iter().all(|link| is_known(&known, link)) {
             continue;
         }
+        let text = note.text().unwrap_or_default();
         let (mut row, mut at) = (0, 0);
         let mut seen: Vec<(usize, NoteKey)> = Vec::new();
-        for link in markdown::read(&note.body).references.iter().filter(|link| !link.property) {
-            row += note.body[at..link.range.start].matches('\n').count();
+        for link in markdown::read(text).references.iter().filter(|link| !link.property) {
+            row += text[at..link.range.start].matches('\n').count();
             at = link.range.start;
             let target = link_name(link);
             let name = NoteKey::of(target);
@@ -497,7 +499,11 @@ fn files(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
         live.iter().flat_map(|n| n.links.iter().map(|link| link.name().as_str().to_string())).collect();
     // A plain Markdown link to a file uses it too: only notes that point at a file are read.
     linked.extend(
-        live.iter().filter(|n| n.body.contains("](")).flat_map(|n| local_links(&n.body)).map(|name| key(&name)),
+        live.iter()
+            .filter_map(|n| n.text())
+            .filter(|text| text.contains("]("))
+            .flat_map(local_links)
+            .map(|name| key(&name)),
     );
     let mut found = Vec::new();
     for file in vault.files {
@@ -544,7 +550,7 @@ fn orphans(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
         }
     }
     // A conflict copy or an empty note is listed under its own kind already: not twice.
-    let elsewhere = |note: &Note| conflict_of(&note.name).is_some() || is_empty(&note.body);
+    let elsewhere = |note: &Note| conflict_of(&note.name).is_some() || note.text().is_some_and(is_empty);
     live.iter()
         .zip(linked)
         .filter(|(note, linked)| !linked && !is_dated(&note.name) && !elsewhere(note))
@@ -816,7 +822,7 @@ mod tests {
             )]
         );
         assert_eq!(
-            apply_relinks(&notes[3].body, &relinks[0].1).as_deref(),
+            apply_relinks(notes[3].text().unwrap(), &relinks[0].1).as_deref(),
             Some("# Lundi\n[[Recettes|à cuisiner]] puis [[Recettes]]\n[[Projetz]]\n[[Recettes#Dessert]]\n")
         );
         assert_eq!(apply_relinks("rien", &relinks[0].1), None);

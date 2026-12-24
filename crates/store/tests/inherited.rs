@@ -24,7 +24,7 @@ fn a_note_that_is_not_text_is_not_an_empty_one() {
     assert_eq!(rescan_full(&root, &notes).3.len(), 1);
     fs::write(root.join("latin.md"), "café").unwrap();
     let (notes, _, _, unreadable) = rescan_full(&root, &notes);
-    assert!(unreadable.is_empty() && notes.iter().any(|n| &*n.body == "café"));
+    assert!(unreadable.is_empty() && notes.iter().any(|n| n.text() == Some("café")));
 }
 
 #[cfg(unix)]
@@ -57,7 +57,7 @@ fn a_linked_note_follows_what_it_points_to() {
     let later = std::time::SystemTime::now() + Duration::from_secs(5);
     fs::File::options().write(true).open(outside.join("real.md")).unwrap().set_modified(later).unwrap();
     assert_ne!(store::vault::fingerprint(&root), before);
-    assert_eq!(&*rescan(&root, &notes).0[0].body, "new");
+    assert_eq!(rescan(&root, &notes).0[0].text(), Some("new"));
 }
 
 #[test]

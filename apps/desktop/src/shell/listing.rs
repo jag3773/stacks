@@ -46,7 +46,7 @@ impl Shell {
             .iter()
             .filter(|note| tag.map_or_else(|| note.path.starts_with(of), |tag| note.tags.iter().any(|t| t == tag)))
             .collect();
-        let bodies: Vec<&str> = inside.iter().map(|note| &*note.body).collect();
+        let bodies: Vec<&str> = inside.iter().map(|note| note.text().unwrap_or_default()).collect();
         let (mut keys, cells) = markdown::list_table(&bodies);
         keys.insert(0, "Note".to_string());
         let named = |(note, mut cells): (&&Note, Vec<String>)| {
@@ -81,7 +81,7 @@ impl Shell {
         let Some(note) = self.notes.iter().find(|note| note.path == path) else {
             return;
         };
-        let (value, theme) = (markdown::front_values(&note.body, &key).join(", "), self.theme);
+        let (value, theme) = (markdown::front_values(note.text().unwrap_or_default(), &key).join(", "), self.theme);
         let field = cx.new(|cx| Field::new(&value, theme, cx));
         cx.subscribe_in(&field, window, |this, _, event: &FieldEvent, window, cx| match event {
             FieldEvent::Done => this.list_commit(window, cx),

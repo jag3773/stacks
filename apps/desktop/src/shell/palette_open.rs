@@ -121,7 +121,7 @@ impl Shell {
                 path: n.path.clone(),
                 tags: n.tags.clone(),
                 days: now.duration_since(n.mtime).ok().map(|age| age.as_secs() / 86_400),
-                body: n.body.clone(),
+                body: n.body.clone().unwrap_or_default(),
                 ..Entry::default()
             })
             // The vault's other files (tables, images, diagrams) are also found by their name.

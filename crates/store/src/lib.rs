@@ -7,6 +7,7 @@ pub mod clean;
 mod error;
 mod files;
 pub mod fs;
+mod headings;
 pub mod index;
 mod listing;
 pub mod policy;

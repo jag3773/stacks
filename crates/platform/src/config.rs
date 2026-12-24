@@ -84,6 +84,24 @@ fn config_dir() -> PathBuf {
     }
 }
 
+/// The folder of what can be deleted at any time and is made again: the index of each vault.
+pub fn cache_dir() -> PathBuf {
+    #[cfg(any(test, feature = "testing"))]
+    if let Some(root) = isolated_root() {
+        return root.join(".config").join("cache").join(FOLDER);
+    }
+    let var = |key: &str| env::var_os(key).filter(|value| !value.is_empty()).map(PathBuf::from);
+    let dir = if cfg!(windows) {
+        var("LOCALAPPDATA")
+    } else if cfg!(target_os = "macos") {
+        var("HOME").map(|home| home.join("Library/Caches"))
+    } else {
+        // The specification leaves out a path that is not absolute.
+        var("XDG_CACHE_HOME").filter(|dir| dir.is_absolute()).or_else(|| var("HOME").map(|home| home.join(".cache")))
+    };
+    dir.unwrap_or_else(env::temp_dir).join(FOLDER)
+}
+
 /// The user's home folder (`USERPROFILE` on Windows, `HOME` elsewhere).
 pub fn home() -> Option<PathBuf> {
     #[cfg(any(test, feature = "testing"))]

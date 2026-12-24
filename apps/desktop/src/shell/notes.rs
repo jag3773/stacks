@@ -443,7 +443,7 @@ impl Shell {
                     self.push_dirs(cx);
                 }
                 if let Some(before) = before {
-                    self.follow_heading(&path, &before, &self.notes[0].body.clone(), cx);
+                    self.follow_heading(&path, &before, &self.notes[0].body.clone().unwrap_or_default(), cx);
                 }
                 self.refresh_graph(cx);
             }
