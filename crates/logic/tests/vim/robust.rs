@@ -46,19 +46,16 @@ fn any_keys_on_any_text() {
     }
 }
 
-/// `cargo nextest run -p logic --test vim --cargo-profile release --run-ignored all timing`: 1,000 keys in 5,000
-/// lines, 2 ms each at most.
-#[test]
-#[ignore = "a timing, for a quiet machine"]
-fn timing_of_a_thousand_keys_in_five_thousand_lines() {
+const TIMED: &str = "jjkwwbe$0^fe;,%}{ci(neuf\u{1b}.dwP.>>uJ~vawywVjd*nN/lien\nGgg2500GyypviwpDx";
+
+/// A thousand keys in 5,000 lines, and the time each took.
+fn thousand_keys() -> Vec<(char, Duration)> {
     let line = "- une ligne (avec \"des mots\") et [[un lien]], assez longue pour compter\n";
     let mut text = line.repeat(5000);
     let mut cursor = text.len() / 2;
     let mut state = VimState::new();
-    let script = "jjkwwbe$0^fe;,%}{ci(neuf\u{1b}.dwP.>>uJ~vawywVjd*nN/lien\nGgg2500GyypviwpDx";
-    let (mut worst, mut total, mut slowest) = (Duration::ZERO, Duration::ZERO, ' ');
-    let mut count = 0;
-    for c in script.chars().cycle().take(1000) {
+    let mut times = Vec::new();
+    for c in TIMED.chars().cycle().take(1000) {
         let key = match c {
             '\u{1b}' => Key::named(KeyCode::Escape),
             '\n' => Key::named(KeyCode::Enter),
@@ -66,11 +63,7 @@ fn timing_of_a_thousand_keys_in_five_thousand_lines() {
         };
         let start = Instant::now();
         let ops = feed(&mut state, &key, &StrText { text: &text, cursor });
-        let took = start.elapsed();
-        (total, count) = (total + took, count + 1);
-        if took > worst {
-            (worst, slowest) = (took, c);
-        }
+        times.push((c, start.elapsed()));
         for op in ops {
             match op {
                 EditOp::MoveCursor(at) => cursor = at,
@@ -83,6 +76,18 @@ fn timing_of_a_thousand_keys_in_five_thousand_lines() {
             }
         }
     }
-    println!("{count} keys: {:?} on average, {worst:?} at worst ({slowest:?})", total / count);
+    times
+}
+
+/// `cargo nextest run -p logic --test vim --cargo-profile release --run-ignored all timing`: 2 ms a key at most.
+#[test]
+#[ignore = "a timing, for a release build"]
+fn timing_of_a_thousand_keys_in_five_thousand_lines() {
+    // The best of five goes for each key: the machine may be busy with something else.
+    let runs: Vec<_> = (0..5).map(|_| thousand_keys()).collect();
+    let best = (0..1000).filter_map(|i| runs.iter().map(|r| r[i]).min_by_key(|t| t.1));
+    let (slowest, worst) = best.max_by_key(|t| t.1).unwrap();
+    let total: Duration = runs[0].iter().map(|t| t.1).sum();
+    println!("{:?} a key on average, {worst:?} at worst ({slowest:?})", total / 1000);
     assert!(worst < Duration::from_millis(2), "{slowest:?} took {worst:?}");
 }
