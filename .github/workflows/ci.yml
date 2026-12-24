@@ -25,7 +25,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
+      # This repository names its commits by SHA-256, and the action takes such a name for a branch's.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
       - name: System libraries
         if: runner.os == 'Linux'
         run: |
