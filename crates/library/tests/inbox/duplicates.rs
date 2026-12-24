@@ -119,3 +119,14 @@ fn the_url_of_a_capture_still_matches_after_the_note_took_a_canonical_one() {
     assert_eq!(s.automatic("Inbox/second.md"), Outcome::Duplicate(path(&note)));
     assert_eq!(s.references(), [note]);
 }
+
+/// The same, right after the capture, before the index has read the note.
+#[test]
+fn the_url_of_a_capture_matches_before_the_index_knows_the_note() {
+    let s = with(&[("Inbox/first.md", "---\nsource: https://example.com/original\ntitle: Clip\n---\n")]);
+    s.answer(page("<meta property=\"og:url\" content=\"https://example.com/canonical\"><title>Item</title>"));
+    s.vault.freeze_index();
+    let note = s.filed("Inbox/first.md");
+    s.vault.disk.put("Inbox/second.md", "---\nsource: https://example.com/original\ntitle: Again\n---\n");
+    assert_eq!(s.automatic("Inbox/second.md"), Outcome::Duplicate(path(&note)));
+}

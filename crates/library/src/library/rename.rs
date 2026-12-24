@@ -65,8 +65,8 @@ impl Library {
 }
 
 impl Exclusive<'_> {
-    /// Moves a file into a folder under a name, or that name with a number, and every link to it follows.
-    /// It gives the file's new path.
+    /// Moves a file into a folder under a name, or that name with a number, and every link to it follows,
+    /// except to a file of the inbox whose name another file has. It gives the file's new path.
     pub fn move_to(&self, file: &VaultPath, folder: &VaultPath, name: &str) -> Result<VaultPath, LibraryError> {
         loop {
             let path = self.free_path(folder, name, extension_as_written(file), Some(file))?;
@@ -74,7 +74,12 @@ impl Exclusive<'_> {
                 return Ok(path);
             }
             self.assert_active()?;
-            match self.vault().rename_and_relink(file, &path) {
+            // A link by a name two files share was made for the one that was there before this one came.
+            let moved = match self.is_in_inbox(file) && self.links().shares_name(file) {
+                true => self.vault().rename(file, &path),
+                false => self.vault().rename_and_relink(file, &path),
+            };
+            match moved {
                 Ok(()) => {
                     self.follow(file, &path);
                     return Ok(path);

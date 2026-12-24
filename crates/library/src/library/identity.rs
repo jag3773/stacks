@@ -87,6 +87,11 @@ pub(super) struct Reservation {
     until: u64,
 }
 
+/// The note is not `except`, which may be spelled in other letters than the disk's.
+fn is_other(note: &VaultPath, except: Option<&VaultPath>) -> bool {
+    except.is_none_or(|e| e != note && e.fold_key() != note.fold_key())
+}
+
 /// A key as keys are compared: whatever its case or accent encoding, since it names a file.
 fn key_of(s: &str) -> String {
     VaultPath::new(trim(s)).map_or_else(|_| trim(s).to_lowercase(), |p| p.fold_key())
@@ -157,13 +162,13 @@ impl Library {
         if want.is_empty() {
             return Ok(None);
         }
-        let is_it = |r: &Reservation| except != Some(&r.note) && want.same(&r.identity);
+        let is_it = |r: &Reservation| is_other(&r.note, except) && want.same(&r.identity);
         if let Some(note) = self.reserved(|r| is_it(r).then(|| r.note.clone())) {
             return Ok(Some(note));
         }
         let settings = self.settings();
         let mut unknown = Vec::new();
-        for note in self.reference_files()?.into_iter().filter(|n| except != Some(n)) {
+        for note in self.reference_files()?.into_iter().filter(|n| is_other(n, except)) {
             let p = self.properties(&note);
             if want.same(&Identity::of_note(&p, &settings)) {
                 return Ok(Some(note));
@@ -187,7 +192,7 @@ impl Library {
     ) -> Result<Option<VaultPath>, LibraryError> {
         let is_it = |note: &VaultPath| {
             // Without a citekey it is another note still waiting to be completed.
-            if except == Some(note) || self.citekey_of(note).is_empty() {
+            if !is_other(note, except) || self.citekey_of(note).is_empty() {
                 return false;
             }
             let inputs = self.key_inputs(note);
@@ -201,11 +206,11 @@ impl Library {
         let (now, name) = (self.clock().now_ms(), self.prop(PropertyKey::Citekey));
         let mut keys = std::collections::HashSet::new();
         for r in self.reservations().iter() {
-            if r.until > now && except != Some(&r.note) && self.vault().exists(&r.note) {
+            if r.until > now && is_other(&r.note, except) && self.vault().exists(&r.note) {
                 keys.insert(key_of(&r.citekey));
             }
         }
-        for note in self.reference_files()?.iter().filter(|n| except != Some(n)) {
+        for note in self.reference_files()?.iter().filter(|n| is_other(n, except)) {
             keys.insert(key_of(note.stem()));
             keys.insert(key_of(&as_text(self.properties(note).get(&name))));
         }

@@ -6,14 +6,16 @@ use std::{collections::HashMap, sync::Mutex};
 use library::traits::{LibraryError, VaultAccess};
 use logic::{front::PropertyValue, path::VaultPath};
 
-use crate::common::MemoryVault;
+use crate::common::{MemoryVault, Op};
 
 type Hook = Box<dyn Fn(&MemoryVault, &VaultPath) + Send + Sync>;
+type Step = Box<dyn Fn(&MemoryVault, Op, &VaultPath) -> Result<(), LibraryError> + Send + Sync>;
 type Indexed = HashMap<VaultPath, Vec<(String, PropertyValue)>>;
 
 #[derive(Default)]
 pub struct Hooked {
     pub disk: MemoryVault,
+    before: Mutex<Option<Step>>,
     after_read: Mutex<Option<Hook>>,
     index: Mutex<Option<Indexed>>,
 }
@@ -21,6 +23,19 @@ pub struct Hooked {
 impl Hooked {
     pub fn new(disk: MemoryVault) -> Hooked {
         Hooked { disk, ..Hooked::default() }
+    }
+
+    /// Runs before each operation, which fails with the error it gives.
+    #[allow(dead_code)] // each test binary uses its own part
+    pub fn before(
+        &self,
+        step: impl Fn(&MemoryVault, Op, &VaultPath) -> Result<(), LibraryError> + Send + Sync + 'static,
+    ) {
+        *self.before.lock().unwrap() = Some(Box::new(step));
+    }
+
+    fn step(&self, op: Op, p: &VaultPath) -> Result<(), LibraryError> {
+        self.before.lock().unwrap().as_ref().map_or(Ok(()), |step| step(&self.disk, op, p))
     }
 
     /// Runs just after each read of a file, before the library acts on what it read.
@@ -44,6 +59,7 @@ impl Hooked {
 
 impl VaultAccess for Hooked {
     fn read(&self, p: &VaultPath) -> Result<String, LibraryError> {
+        self.step(Op::Read, p)?;
         let text = self.disk.read(p);
         if let Some(hook) = &*self.after_read.lock().unwrap() {
             hook(&self.disk, p);
@@ -51,27 +67,35 @@ impl VaultAccess for Hooked {
         text
     }
     fn read_bytes(&self, p: &VaultPath) -> Result<Vec<u8>, LibraryError> {
+        self.step(Op::Read, p)?;
         self.disk.read_bytes(p)
     }
     fn write(&self, p: &VaultPath, text: &str) -> Result<(), LibraryError> {
+        self.step(Op::Write, p)?;
         self.disk.write(p, text)
     }
     fn write_bytes(&self, p: &VaultPath, bytes: &[u8]) -> Result<(), LibraryError> {
+        self.step(Op::Write, p)?;
         self.disk.write_bytes(p, bytes)
     }
     fn create(&self, p: &VaultPath, bytes: &[u8]) -> Result<(), LibraryError> {
+        self.step(Op::Create, p)?;
         self.disk.create(p, bytes)
     }
     fn rename(&self, from: &VaultPath, to: &VaultPath) -> Result<(), LibraryError> {
+        self.step(Op::Rename, from)?;
         self.disk.rename(from, to)
     }
     fn rename_and_relink(&self, from: &VaultPath, to: &VaultPath) -> Result<(), LibraryError> {
+        self.step(Op::Rename, from)?;
         self.disk.rename_and_relink(from, to)
     }
     fn trash(&self, p: &VaultPath) -> Result<(), LibraryError> {
+        self.step(Op::Trash, p)?;
         self.disk.trash(p)
     }
     fn list(&self, folder: &VaultPath) -> Result<Vec<VaultPath>, LibraryError> {
+        self.step(Op::List, folder)?;
         self.disk.list(folder)
     }
     fn exists(&self, p: &VaultPath) -> bool {

@@ -163,7 +163,7 @@ impl Completer {
             Err(LibraryError::NotFound(_)) => return Ok(Completed::Stale),
             now => now?,
         };
-        let is_same = now.id == asked.id && (now.id.is_some() || now.kindle.is_some());
+        let is_same = now.id == asked.id && now.kindle == asked.kindle;
         if !is_same || mode == Mode::Automatic && !self.may_complete(note, &now) {
             return Ok(Completed::Stale);
         }

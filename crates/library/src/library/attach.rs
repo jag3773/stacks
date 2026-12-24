@@ -122,6 +122,12 @@ impl Exclusive<'_> {
         let target = folder.join(&format!("{name}.{}", extension_as_written(file)))?;
         let mut candidates = self.attachment_files(note);
         candidates.insert(0, target);
+        // A link by name reaches the file of the inbox: the one it was made for has the same name.
+        if candidates.contains(file) {
+            let filed = self.vault().list(&folder)?;
+            let key = |p: &VaultPath| p.name().to_lowercase();
+            candidates.extend(filed.into_iter().filter(|f| key(f) == key(file)));
+        }
         let other = |c: &VaultPath| c.fold_key() != file.fold_key() && c.extension() == file.extension();
         candidates.retain(|c| other(c) && self.vault().exists(c));
         if candidates.is_empty() {

@@ -196,3 +196,54 @@ fn highlights_synced_during_the_lookup_are_not_lost() {
     let Completed::Merged { note, .. } = complete(&s, NOTE, Mode::Automatic) else { panic!() };
     assert!(s.vault.read(&note).unwrap().contains("^ref-33333"));
 }
+
+/// The highlights of one book must not go into the reference of another.
+#[test]
+fn a_kindle_note_that_became_another_book_during_the_lookup_is_left() {
+    let known = "---\ncitekey: forsgrenAccelerate2018\ntitle: Accelerate\nauthors: [\"[[Nicole Forsgren]]\"]\n---\n";
+    let s = with(&[(REF, known), (NOTE, &kindle(""))]);
+    let other = kindle("").replace("B07B9F83WM-1", "B-2").replace("Accelerate: The", "Beta: The");
+    let (vault, text) = (s.vault.clone(), other.clone());
+    s.answer(move |_| {
+        vault.disk.put(NOTE, &text);
+        Reply::status(404)
+    });
+    assert_eq!(complete(&s, NOTE, Mode::Automatic), Completed::Stale);
+    assert_eq!((s.text(NOTE), s.text(REF)), (other, known.to_string()));
+}
+
+/// On a disk that ignores case, the note itself would be the reference its highlights go into, and then go
+/// to the trash.
+#[test]
+fn a_note_asked_in_other_letters_is_not_a_duplicate_of_itself() {
+    let s = with(&[(NOTE, &kindle("isbn: \"9781942788331\"\n"))]);
+    s.answer(catalogue("9781942788331"));
+    let note = done(complete(&s, "References/Kindle/accelerate.md", Mode::Asked));
+    assert_eq!(note, "References/Kindle/forsgrenAccelerate2018.md");
+    assert_eq!((s.paths(), s.vault.disk.trashed()), (vec![note], vec![]));
+}
+
+/// What a batch does with a Kindle note, automatic completion being off: found by the Kindle title, merged,
+/// or left with the reason.
+#[test]
+fn a_kindle_note_completed_in_a_batch_changes_or_says_why_not() {
+    let off =
+        |files: &[(&str, &str)]| setup_with(files, Arc::new(FakePdf(None)), |s| s.complete_on_property_edit = false);
+    let s = off(&[(NOTE, &kindle(""))]);
+    s.answer(catalogue("9781942788331"));
+    assert_eq!(complete(&s, NOTE, Mode::Asked).into_changed(), Ok(true));
+    assert_eq!(s.prop("References/Kindle/forsgrenAccelerate2018.md", "isbn"), "9781942788331");
+
+    let known =
+        "---\ncitekey: forsgrenAccelerate2018\ntitle: Accelerate\nauthors: [\"[[Nicole Forsgren]]\"]\n---\nMine.\n";
+    let s = off(&[(REF, known), (NOTE, &kindle(""))]);
+    assert_eq!(complete(&s, NOTE, Mode::Asked).into_changed(), Ok(true));
+    assert_eq!(s.vault.disk.trashed(), [NOTE]);
+    assert!(s.text("References/Kindle/forsgrenAccelerate2018.md").contains("Mine.\n\n## Kindle highlights"));
+
+    let s = off(&[(NOTE, &kindle(""))]);
+    s.offline();
+    let why = logic::lang::in_english(|| complete(&s, NOTE, Mode::Asked).into_changed()).unwrap_err();
+    assert!(why.to_string().contains("offline"), "{why}");
+    assert_eq!(s.text(NOTE), kindle(""));
+}

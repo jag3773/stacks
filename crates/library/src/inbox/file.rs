@@ -69,10 +69,14 @@ impl Inbox {
         if library.vault().read_bytes(file)? != bytes {
             return Ok(Outcome::Changed);
         }
-        let Some(note) = library.find_existing_on_disk(&Sought::from(&data), None)? else {
+        let mut known = library.find_existing_on_disk(&Sought::from(&data), None)?;
+        if known.is_none() {
             if let Some(same) = library.filed_copy(file, &data)? {
                 return Ok(Outcome::AlreadyFiled(same));
             }
+            known = library.note_without_file(file, &data, &settings.default_status)?;
+        }
+        let Some(note) = known else {
             let Filed { note, file } = library.create_with_file(&data, &settings.default_status, file)?;
             return Ok(Outcome::Created { note, file, source: data.source });
         };

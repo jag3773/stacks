@@ -158,3 +158,11 @@ fn a_stopped_library_files_nothing() {
     assert_eq!(s.process("Inbox/a.pdf", Mode::Automatic), Err(LibraryError::Cancelled));
     assert_eq!(s.paths(), ["Inbox/a.pdf"]);
 }
+
+#[test]
+fn a_library_stopped_while_a_file_settled_asks_nothing() {
+    let s = with_pdfs(&[("Inbox/a.pdf", &pdf_file("a"))], "doi:10.1000/xyz");
+    s.library.cancel();
+    assert_eq!(s.process("Inbox/a.pdf", Mode::Automatic), Err(LibraryError::Cancelled));
+    assert!(s.urls().is_empty());
+}

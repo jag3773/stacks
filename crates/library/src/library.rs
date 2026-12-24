@@ -191,7 +191,9 @@ impl Library {
     pub(crate) fn inbox_folder(&self) -> Option<VaultPath> {
         let settings = self.settings();
         let inbox = folder_of(&settings.inbox_folder).ok().filter(|f| !f.is_root())?;
-        let holds = |folder: &str| folder_of(folder).is_ok_and(|folder| folder.is_in(&inbox));
+        // In other letters it is the same folder on most disks.
+        let key = |folder: &VaultPath| format!("{}/", folder.fold_key());
+        let holds = |folder: &str| folder_of(folder).is_ok_and(|folder| key(&folder).starts_with(&key(&inbox)));
         (!holds(&settings.references_folder) && !holds(&settings.attachments_folder)).then_some(inbox)
     }
 

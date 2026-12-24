@@ -135,6 +135,18 @@ fn an_offline_file_is_tried_again_by_itself() {
     assert!(ring(&s, &mut q, 60_750)[0].note().is_some());
 }
 
+/// The wait for the network goes on: typing in the clip neither asks again nor starts the waits afresh.
+#[test]
+fn editing_a_clip_that_waits_for_the_network_does_not_look_it_up_again() {
+    let s = with(&[("Inbox/clip.md", "---\nurl: https://a.example\n---\n")]);
+    s.offline();
+    let (mut q, clip) = (Settling::inbox(), path("Inbox/clip.md"));
+    s.inbox.notice(&mut q, &clip, Event::Created, 0);
+    assert_eq!(ring(&s, &mut q, 750), [Outcome::Offline]);
+    s.inbox.notice(&mut q, &clip, Event::Changed, 1000);
+    assert_eq!(q.next_due(), Some(60_750));
+}
+
 #[test]
 fn files_already_there_are_processed_shortly_after_the_start() {
     let clip = [("Inbox/while-closed.md", "---\nurl: https://example.com/closed\n---\n")];

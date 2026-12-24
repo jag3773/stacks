@@ -91,9 +91,9 @@ impl Settling {
         }
     }
 
-    /// The file waits, and nothing works on it yet.
-    pub fn is_waiting(&self, path: &VaultPath) -> bool {
-        self.files.get(path).is_some_and(|state| !state.working)
+    /// The file waits for its first try.
+    pub fn is_arriving(&self, path: &VaultPath) -> bool {
+        self.files.get(path).is_some_and(|state| !state.working && state.tries == 0)
     }
 
     /// The files whose wait is over, in path order. Call `finished` for each one, whatever came of it.

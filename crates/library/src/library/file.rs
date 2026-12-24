@@ -2,8 +2,8 @@
 
 use logic::{lang::tr, path::VaultPath};
 
-use super::{Exclusive, KeyInputs, Library, after, folder_of};
-use crate::{js::re, metadata::types::ReferenceData, traits::LibraryError};
+use super::{Exclusive, KeyInputs, Library, Properties, after, folder_of, unlink};
+use crate::{js::re, metadata::types::ReferenceData, properties::PropertyKey, text::as_text, traits::LibraryError};
 
 /// A source just made, and where its file went.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -13,15 +13,17 @@ pub struct Filed {
 }
 
 impl Library {
-    /// The file belongs to a reference. Notes the index does not know yet are read. A link that leads to
-    /// `twin`, a file of the inbox with the same name and bytes, was made for the file before `twin` came.
+    /// The properties of a note, read from it when the index does not know it yet.
+    fn known_properties(&self, note: &VaultPath) -> Properties {
+        let p = self.properties(note);
+        if p.as_slice().is_empty() { self.read_properties(note).unwrap_or_default() } else { p }
+    }
+
+    /// The file belongs to a reference. A link that leads to `twin`, a file of the inbox with the same name
+    /// and bytes, was made for the file before `twin` came.
     fn is_attached(&self, file: &VaultPath, twin: &VaultPath) -> Result<bool, LibraryError> {
         let has = |note: &VaultPath| {
-            let mut p = self.properties(note);
-            if p.as_slice().is_empty() {
-                p = self.read_properties(note).unwrap_or_default();
-            }
-            self.attachment_values(&p)
+            self.attachment_values(&self.known_properties(note))
                 .iter()
                 .any(|v| self.resolve_link(v, note).is_some_and(|f| f == *file || f == *twin))
         };
@@ -48,6 +50,38 @@ impl Exclusive<'_> {
         }
         let done = tr("The reference was made:", "La référence a été créée :");
         Err(after(&format!("{done} {note}."), e))
+    }
+
+    /// The note made for this file, that does not have it: the program was killed in between, or another
+    /// device made it and its file is still to come. It has every property the source gives today, its status
+    /// and the day included, and no file.
+    pub fn note_without_file(
+        &self,
+        file: &VaultPath,
+        data: &ReferenceData,
+        status: &str,
+    ) -> Result<Option<VaultPath>, LibraryError> {
+        let folder = folder_of(&self.settings().attachments_folder)?;
+        let is_made = |p: &Properties| {
+            let citekey = as_text(p.get(&self.prop(PropertyKey::Citekey)));
+            !citekey.is_empty()
+                && self.properties_for(data, &citekey, Some(status)).iter().all(|(name, value)| p.get(name) == value)
+        };
+        let is_there = |v: &String, note: &VaultPath| {
+            // The index can miss a file just filed.
+            let target = unlink(v).split('#').next().unwrap_or_default();
+            let named = target.rsplit('/').next().and_then(|name| folder.join(name).ok());
+            let resolved = self.resolve_link(v, note);
+            [resolved, named].into_iter().flatten().any(|f| f != *file && self.vault().exists(&f))
+        };
+        let is_it = |note: &VaultPath| {
+            // The index may be older than the note's link to its file.
+            is_made(&self.known_properties(note))
+                && self
+                    .read_properties(note)
+                    .is_ok_and(|p| is_made(&p) && !self.attachment_values(&p).iter().any(|v| is_there(v, note)))
+        };
+        Ok(self.reference_files()?.into_iter().find(is_it))
     }
 
     /// A file with the same bytes that belongs to a reference and has the name this one would get. The

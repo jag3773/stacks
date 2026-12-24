@@ -72,12 +72,15 @@ impl Exclusive<'_> {
             Ok(add_highlights(body, highlights).map_or_else(|| out.clone(), |body| format!("{properties}{body}")))
         })?;
         // Highlights synced since they were read would go to the trash unseen.
-        self.trash_unchanged(kindle, &text)?;
+        let done = logic::lang::tr("The highlights are in the reference:", "Les surlignages sont dans la référence :");
+        self.trash_unchanged(kindle, &text).map_err(|e| match e {
+            LibraryError::Changed(_) | LibraryError::Cancelled => e,
+            e => after(&format!("{done} {reference}."), e),
+        })?;
         let folder = kindle.parent();
         if !self.is_reference(kindle) || reference.parent() == folder {
             return Ok(reference.clone());
         }
-        let done = logic::lang::tr("The highlights are in the reference:", "Les surlignages sont dans la référence :");
-        self.move_to(reference, &folder, reference.stem()).map_err(|e| after(&format!("{done} {reference}."), e))
+        self.move_to(reference, &folder, reference.stem()).map_err(copied)
     }
 }

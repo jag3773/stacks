@@ -60,6 +60,7 @@ impl Inbox {
     ///
     /// It reads the file while it runs, which is slow for a long PDF: call it off the interface's thread.
     pub async fn process(&self, file: &VaultPath, mode: Mode) -> Result<Outcome, LibraryError> {
+        self.library.assert_active()?;
         if !self.is_waiting(file, mode) {
             return Ok(Outcome::NotWaiting);
         }
@@ -105,7 +106,7 @@ impl Inbox {
     pub fn notice(&self, queue: &mut Settling, file: &VaultPath, event: Event, now_ms: u64) {
         if event == Event::Removed || !self.is_automatic() || !self.accepts(file) {
             queue.forget(file);
-        } else if event == Event::Created || !file.is_note() || queue.is_waiting(file) {
+        } else if event == Event::Created || !file.is_note() || queue.is_arriving(file) {
             queue.changed(file, now_ms);
         }
     }
