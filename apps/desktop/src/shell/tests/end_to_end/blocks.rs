@@ -45,7 +45,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let note = "avant\n\n```rust\nfin\n```\n\n> [!NOTE]\n> fin\n\napres\n";
     for inside in [false, true] {
         j.load(cx, note, if inside { note.find("fin").unwrap() } else { 0 });
-        shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+        shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
         cx.run_until_parked();
         for target in [
             note.find("rust").unwrap(),
@@ -92,7 +92,7 @@ pub(super) fn headings(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(rows[0].2, 0.);
     assert!(pad(1) == pad(2) && pad(2) > pad(3) && pad(3) == pad(6) && pad(6) > 0., "{rows:?}");
     // Caret and click land on the same byte: on the marker and on the first letter of each title.
-    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     cx.run_until_parked();
     for target in [
         "# un",
@@ -132,7 +132,7 @@ pub(super) fn tags(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(plain.len(), note.len());
     let geometry = |cx: &mut gpui::VisualTestContext, text: &str| {
         j.load(cx, text, 0);
-        shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+        shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
         cx.run_until_parked();
         shell.read_with(cx, |s, cx| {
             let editor = s.pane().editor.read(cx);
@@ -148,7 +148,7 @@ pub(super) fn tags(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let (first, last) = (with[at].unwrap(), with[at + long.len() - 1].unwrap());
     assert!(last.y > first.y, "the long tag is not wrapped: {first:?} {last:?}");
     j.load(cx, &note, 0);
-    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     cx.run_until_parked();
     for target in [
         note.find("#tag").unwrap(),

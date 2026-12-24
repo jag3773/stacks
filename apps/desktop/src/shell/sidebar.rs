@@ -38,7 +38,7 @@ impl Shell {
         }
         self.put_tool(mode);
         self.nav.set_needs_reveal(true);
-        window.focus(self.nav.focus());
+        window.focus(self.nav.focus(), cx);
         self.refresh_graph(cx);
         self.settle_nav(window, cx);
     }
@@ -73,8 +73,8 @@ impl Shell {
         self.nav.stop_dragging();
         let editor = self.pane().editor.focus_handle(cx);
         match self.nav.panel() {
-            Panel::Rail if self.nav.focus().contains_focused(window, cx) => window.focus(&editor),
-            Panel::Full if editor.is_focused(window) => window.focus(self.nav.focus()),
+            Panel::Rail if self.nav.focus().contains_focused(window, cx) => window.focus(&editor, cx),
+            Panel::Full if editor.is_focused(window) => window.focus(self.nav.focus(), cx),
             _ => {}
         }
         self.nav.save();
@@ -338,8 +338,8 @@ impl Shell {
         // A table takes focus so one can write in it; an image shows in place
         // of the note, and the panel keeps control.
         match self.shown_sheet() {
-            Some(sheet) => window.focus(&sheet.focus_handle(cx)),
-            None if self.pane().file().is_none() => window.focus(&self.pane().editor.focus_handle(cx)),
+            Some(sheet) => window.focus(&sheet.focus_handle(cx), cx),
+            None if self.pane().file().is_none() => window.focus(&self.pane().editor.focus_handle(cx), cx),
             None => {}
         }
         self.settle_nav(window, cx);
@@ -400,7 +400,7 @@ impl Shell {
         let prompt = cx.new(|cx| Palette::prompt(label, text, theme, cx));
         cx.subscribe_in(&prompt, window, move |this, _, event, window, cx| {
             this.palette = None;
-            window.focus(this.nav.focus());
+            window.focus(this.nav.focus(), cx);
             if let PaletteEvent::Submit(text) = event
                 && let Some(name) = vault::clean_name(text)
             {
@@ -409,7 +409,7 @@ impl Shell {
             cx.notify();
         })
         .detach();
-        window.focus(&prompt.focus_handle(cx));
+        window.focus(&prompt.focus_handle(cx), cx);
         self.palette = Some(prompt);
         cx.notify();
     }
@@ -417,7 +417,7 @@ impl Shell {
     /// Closes the icon grid, if it is open, and gives the focus back.
     pub(super) fn close_icons(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(back) = self.icon_pick.take().and_then(|pick| pick.back) {
-            window.focus(&back);
+            window.focus(&back, cx);
         }
         cx.notify();
     }
@@ -715,7 +715,7 @@ impl Shell {
                         .when_some(said, |d, said| d.tooltip(tip(said, String::new(), t)))
                         .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                             let held = e.modifiers();
-                            if held.secondary() || held.shift {
+                            if held.secondary(cx) || held.shift {
                                 return this.nav_mark(ix, held.shift, cx);
                             }
                             // A click opens the note, in its tab; a second click finds it there.
@@ -730,7 +730,7 @@ impl Shell {
                                     this.nav.set_sel(Some(target.clone()));
                                 }
                                 // A tag has only one entry: the list of its notes.
-                                window.focus(this.nav.focus());
+                                window.focus(this.nav.focus(), cx);
                                 if this.vault.as_ref().is_some_and(|root| target.starts_with(root)) || tag_of(&target).is_some() {
                                     this.show_menu(Menu::on_entry(e.position, Some(target.clone())), window, cx);
                                 }
@@ -1539,7 +1539,7 @@ impl Shell {
         // The rows are drawn later, at layout, from their tool's view.
         let rows = cx.processor(move |this, range, window, cx| this.render_rows(mode, range, window, cx));
         let list = uniform_list(("nav-rows", mode as usize), self.nav.rows_of(mode).len(), rows)
-            .track_scroll(self.nav.scroll_of(mode).cloned().unwrap_or_default())
+            .track_scroll(&self.nav.scroll_of(mode).cloned().unwrap_or_default())
             .flex_1()
             .min_h_0()
             // Outside any row: a drop goes to the root, right-click targets the vault.
@@ -1628,7 +1628,7 @@ impl Shell {
                     return this.close_icons(window, cx);
                 }
                 this.nav.give_note_room();
-                window.focus(&this.pane().editor.focus_handle(cx));
+                window.focus(&this.pane().editor.focus_handle(cx), cx);
                 this.settle_nav(window, cx);
             }))
             .child(header)

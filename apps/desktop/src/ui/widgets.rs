@@ -10,7 +10,14 @@ use crate::ui::theme::Theme;
 use logic::lang::tr;
 use logic::search::{FindOption, FindOptions};
 
-gpui::actions!(widgets, [Press]);
+gpui::actions!(
+    widgets,
+    [
+        /// The key that presses the button that has the keys. gpui presses it itself, when the key comes up, provided
+        /// the button saw it go down: `keymap::install` binds this one to nothing, which hides the panel's own Enter.
+        Press
+    ]
+);
 
 /// Icon button of the rail and of panel headers. Tab reaches it, a ring shows it has the keys, Enter
 /// or Space presses it; a click does not take the focus from the note.
@@ -37,10 +44,8 @@ pub fn button_turned(
         .cursor_pointer()
         .tab_index(0)
         .focus(|s| s.border_2().border_color(t.accent))
-        // Enter belongs to the button that has the keys, not to the panel around it: gpui presses
-        // it when the key comes up.
+        // Enter belongs to the button that has the keys, not to the panel around it (see `Press`).
         .key_context(super::keys::context::BUTTON)
-        .on_action(|_: &Press, _, _| {})
         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
         .hover(|s| s.bg(t.hover))
         .active(|s| s.bg(t.pressed))

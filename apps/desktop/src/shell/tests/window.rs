@@ -168,7 +168,7 @@ fn capture_window(cx: &mut TestAppContext) {
     let closed = std::rc::Rc::new(std::cell::Cell::new(0));
     cx.update(|cx| {
         let closed = closed.clone();
-        cx.on_window_closed(move |_| closed.set(closed.get() + 1)).detach();
+        cx.on_window_closed(move |_, _| closed.set(closed.get() + 1)).detach();
     });
     {
         let (capture, cx) = cx.add_window_view(|window, cx| Capture::new(root.clone(), window, cx));
@@ -254,15 +254,16 @@ fn empty_page(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(860.), px(720.)));
     cx.run_until_parked();
 
+    let today_at = cx.debug_bounds("empty-today").unwrap().center();
     // A click on a note to revisit opens it.
     let at = cx.debug_bounds("empty-recall-1").unwrap().center();
     cx.simulate_click(at, gpui::Modifiers::none());
     assert_eq!(open(cx), Some(old.clone()));
     // A note with text does not show the empty page: where the date was, the click
-    // lands in the note. (gpui keeps the bounds of a vanished element: we click.)
+    // lands in the note.
     cx.run_until_parked();
-    let at = cx.debug_bounds("empty-today").unwrap().center();
-    cx.simulate_click(at, gpui::Modifiers::none());
+    assert!(cx.debug_bounds("empty-today").is_none());
+    cx.simulate_click(today_at, gpui::Modifiers::none());
     cx.run_until_parked();
     assert_eq!(open(cx), Some(old.clone()));
 
@@ -891,7 +892,7 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
             .filter(|(_, b)| b.top() < view.bottom() && b.bottom() > view.top())
             .collect::<Vec<_>>();
         assert!(!mid.is_empty(), "a section is in view");
-        // gpui keeps the debug bounds of earlier frames: the key must be inside its section, in this frame.
+        // The key must be inside its section, in this frame.
         for (section, at) in mid {
             let action = section.1.iter().find_map(|row| row.action).expect("a section with a shortcut");
             let key = cx.debug_bounds(leak(format!("key-{action}")));
@@ -905,7 +906,7 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     };
     let centre = drawn(cx);
     for _ in 0..60 {
-        cx.simulate_event(gpui::ScrollWheelEvent {
+        cx.simulate_event(gpui::ScrollEvent {
             position: centre,
             delta: gpui::ScrollDelta::Pixels(point(px(0.), px(300.))),
             ..Default::default()

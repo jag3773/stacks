@@ -281,6 +281,7 @@ impl Theme {
             offset: point(px(0.), self.px(1.)),
             blur_radius: self.px(6.),
             spread_radius: px(0.),
+            inset: false,
         }]
     }
 
@@ -291,6 +292,7 @@ impl Theme {
             offset: point(px(0.), self.px(6.)),
             blur_radius: self.px(20.),
             spread_radius: px(0.),
+            inset: false,
         }]
     }
 
@@ -344,6 +346,7 @@ pub fn frame_shadow(blur: Pixels) -> Vec<BoxShadow> {
         offset: point(px(0.), px(2.)),
         blur_radius: blur,
         spread_radius: px(0.),
+        inset: false,
     }]
 }
 

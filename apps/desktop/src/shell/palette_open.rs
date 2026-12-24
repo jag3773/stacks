@@ -16,8 +16,8 @@ impl Shell {
         cx.subscribe_in(&palette, window, move |this, _, event, window, cx| {
             this.palette = None;
             match this.vault {
-                Some(_) => window.focus(&this.pane().editor.focus_handle(cx)),
-                None => window.focus(&this.focus),
+                Some(_) => window.focus(&this.pane().editor.focus_handle(cx), cx),
+                None => window.focus(&this.focus, cx),
             }
             if let PaletteEvent::Submit(text) = event
                 && !text.trim().is_empty()
@@ -27,7 +27,7 @@ impl Shell {
             cx.notify();
         })
         .detach();
-        window.focus(&palette.focus_handle(cx));
+        window.focus(&palette.focus_handle(cx), cx);
         self.palette = Some(palette);
         cx.notify();
     }
@@ -80,7 +80,7 @@ impl Shell {
         if heads.is_empty() {
             self.palette = None;
             self.say(Tone::Info, none, cx);
-            window.focus(&self.pane().editor.focus_handle(cx));
+            window.focus(&self.pane().editor.focus_handle(cx), cx);
             return cx.notify();
         }
         let current = heads.iter().rposition(|(_, at)| *at <= before).unwrap_or(0);
@@ -97,12 +97,12 @@ impl Shell {
             this.pane().editor.update(cx, |e, cx| e.jump(at, top, cx));
             if !matches!(event, PaletteEvent::Preview(_)) {
                 this.palette = None;
-                window.focus(&this.pane().editor.focus_handle(cx));
+                window.focus(&this.pane().editor.focus_handle(cx), cx);
             }
             cx.notify();
         })
         .detach();
-        window.focus(&palette.focus_handle(cx));
+        window.focus(&palette.focus_handle(cx), cx);
         self.palette = Some(palette);
         cx.notify();
     }
@@ -153,7 +153,7 @@ impl Shell {
         let back = window.focused(cx);
         cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
             this.palette = None;
-            window.focus(&this.pane().editor.focus_handle(cx));
+            window.focus(&this.pane().editor.focus_handle(cx), cx);
             let aside = palette.read(cx).aside;
             match event {
                 PaletteEvent::Open(path) if aside => this.open_aside(path, window, cx),
@@ -166,7 +166,7 @@ impl Shell {
                 PaletteEvent::Template(act) => this.open_templates(*act, window, cx),
                 PaletteEvent::Run(name) => {
                     match &back {
-                        Some(back) => window.focus(back),
+                        Some(back) => window.focus(back, cx),
                         None => this.focus_pane(this.active, window, cx),
                     }
                     if let Ok(action) = cx.build_action(name, None) {
@@ -174,7 +174,7 @@ impl Shell {
                     }
                 }
                 PaletteEvent::Restyle(style) => {
-                    window.focus(&this.pane().editor.focus_handle(cx));
+                    window.focus(&this.pane().editor.focus_handle(cx), cx);
                     this.pane().editor.update(cx, |e, cx| e.restyle(*style, cx));
                 }
                 PaletteEvent::UndoSwap => this.undo_swap(cx),
@@ -189,7 +189,7 @@ impl Shell {
             cx.notify();
         })
         .detach();
-        window.focus(&palette.focus_handle(cx));
+        window.focus(&palette.focus_handle(cx), cx);
         self.palette = Some(palette);
         cx.notify();
     }

@@ -22,7 +22,7 @@ fn what_a_frame_surrounds_stays_reachable(cx: &mut TestAppContext) {
     let canvas = shell.update_in(cx, |s, window, cx| {
         s.load_note(&file, cx);
         let canvas = s.pane().drawing().cloned().unwrap();
-        window.focus(&canvas.focus_handle(cx));
+        window.focus(&canvas.focus_handle(cx), cx);
         canvas
     });
     cx.run_until_parked();

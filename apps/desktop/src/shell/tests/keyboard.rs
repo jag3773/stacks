@@ -259,7 +259,8 @@ fn buttons_from_the_keys(cx: &mut TestAppContext) {
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
         cx.simulate_keystrokes(key);
-        cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse(key).unwrap() });
+        let os = cx.update(|_, cx| cx.platform_info().os);
+        cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse_with_os(key, os).unwrap() });
         cx.run_until_parked();
     };
     let on_button = |cx: &mut gpui::VisualTestContext| {
@@ -287,7 +288,7 @@ fn buttons_from_the_keys(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.palette.is_some()));
     cx.simulate_keystrokes("escape");
     // A click on a button presses it and leaves the keys to the note.
-    cx.update(|w, cx| w.focus(&shell.read(cx).pane().editor.focus_handle(cx)));
+    cx.update(|w, cx| w.focus(&shell.read(cx).pane().editor.focus_handle(cx), cx));
     let (fold, before) = (cx.debug_bounds("nav-fold").expect("drawn"), open(cx));
     cx.simulate_click(fold.center(), gpui::Modifiers::none());
     assert_ne!(open(cx), before, "the click pressed it");

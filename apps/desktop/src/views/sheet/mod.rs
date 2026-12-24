@@ -26,8 +26,8 @@ use std::{
 
 use gpui::{
     Action, App, Bounds, ClipboardItem, Context, ElementInputHandler, EventEmitter, FocusHandle, Focusable, FontWeight,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollWheelEvent, Stateful, Window,
-    actions, canvas, div, prelude::*, px,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, Stateful, Window, actions,
+    canvas, div, prelude::*, px,
 };
 
 use crate::{

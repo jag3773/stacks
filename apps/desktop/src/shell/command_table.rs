@@ -620,7 +620,7 @@ pub(super) fn specs() -> Vec<CommandSpec> {
                     this.set_help(false, window, cx)
                 } else if this.pane().zone.is_focused(window) && this.has_note(cx) {
                     // A pane that only shows an image: Escape goes back to its note.
-                    window.focus(&this.pane().editor.focus_handle(cx));
+                    window.focus(&this.pane().editor.focus_handle(cx), cx);
                 }
             })
             .key_in("escape", ctx::SHELL),
@@ -691,13 +691,13 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         // From button to button, where Tab has no other use (the note indents with it). In the window's own
         // context: a binding with none counts as the deepest and would take Tab from the views that use it.
         s::<FocusNext>()
-            .does(|_, window, _| window.focus_next())
+            .does(|_, window, cx| window.focus_next(cx))
             .help(tr("From the panel: go from button to button (Shift+Tab: back); Enter or Space presses it", "Depuis le panneau : aller de bouton en bouton (Maj+Tab : revenir) ; Entrée ou Espace l'actionne")).edit()
             .key_in("tab", ctx::SHELL),
         s::<ui::widgets::Press>()
             .key_in("enter", ctx::BUTTON),
         s::<FocusPrev>()
-            .does(|_, window, _| window.focus_prev())
+            .does(|_, window, cx| window.focus_prev(cx))
             .help(tr("Back to the previous button", "Revenir au bouton précédent")).edit()
             .key_in("shift-tab", ctx::SHELL),
         // The context menu of the selected row or of the cursor, as on every desktop.
@@ -734,7 +734,7 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         s::<canvas::Cancel>()
             .does(|this, window, cx| {
                 if this.has_note(cx) {
-                    window.focus(&this.pane().editor.focus_handle(cx));
+                    window.focus(&this.pane().editor.focus_handle(cx), cx);
                     cx.notify();
                 }
             })

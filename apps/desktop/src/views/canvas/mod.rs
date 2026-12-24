@@ -20,7 +20,7 @@ const ZOOM: zoom::Limits = zoom::Limits::new(0.2, 4.);
 use gpui::{
     App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, ElementInputHandler, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, FontStyle, FontWeight, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, PathBuilder, Pixels, Point, ScrollWheelEvent, SharedString, StrikethroughStyle, TextRun,
+    MouseUpEvent, PathBuilder, Pixels, Point, ScrollEvent, SharedString, StrikethroughStyle, TextAlign, TextRun,
     UTF16Selection, UnderlineStyle, Window, actions, canvas, div, fill, font, point, prelude::*, px, quad, rgb, size,
     svg,
 };

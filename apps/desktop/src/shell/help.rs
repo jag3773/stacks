@@ -76,10 +76,10 @@ impl Shell {
                 }
             })
             .detach();
-            window.focus(&find.focus_handle(cx));
+            window.focus(&find.focus_handle(cx), cx);
             self.help.find = Some(find);
         } else if self.vault.is_none() {
-            window.focus(&self.focus);
+            window.focus(&self.focus, cx);
         } else {
             // To what the pane shows: given to the note, input would clear a table or a diagram.
             self.focus_pane(self.active, window, cx);

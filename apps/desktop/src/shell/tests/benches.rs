@@ -68,7 +68,7 @@ fn sheet_fuzz(cx: &mut TestAppContext) {
         shell.update_in(cx, |s, window, cx| {
             s.open_note(&file, cx);
             if let Some(sheet) = s.shown_sheet() {
-                window.focus(&sheet.focus_handle(cx));
+                window.focus(&sheet.focus_handle(cx), cx);
             }
         });
         cx.run_until_parked();
@@ -88,7 +88,7 @@ fn sheet_fuzz(cx: &mut TestAppContext) {
                     cx.simulate_mouse_move(to, gpui::MouseButton::Left, mods);
                     cx.simulate_mouse_up(to, gpui::MouseButton::Left, mods);
                 }
-                8 => cx.simulate_event(gpui::ScrollWheelEvent {
+                8 => cx.simulate_event(gpui::ScrollEvent {
                     position: point(px(700.), px(300.)),
                     delta: gpui::ScrollDelta::Pixels(point(px(next(200) as f32 - 100.), px(next(4000) as f32 - 2000.))),
                     ..Default::default()
@@ -133,7 +133,7 @@ fn sheet_convert(cx: &mut TestAppContext) {
     let start = Instant::now();
     shell.update_in(cx, |s, window, cx| {
         s.open_note(&file, cx);
-        window.focus(&s.shown_sheet().unwrap().focus_handle(cx));
+        window.focus(&s.shown_sheet().unwrap().focus_handle(cx), cx);
     });
     cx.run_until_parked();
     within(&format!("opening {from}"), start.elapsed(), OPENING);
@@ -165,7 +165,7 @@ fn sheet_convert(cx: &mut TestAppContext) {
     let start = Instant::now();
     shell.update_in(cx, |s, window, cx| {
         s.open_note(&exported, cx);
-        window.focus(&s.pane().editor.focus_handle(cx));
+        window.focus(&s.pane().editor.focus_handle(cx), cx);
     });
     cx.run_until_parked();
     within("opening the Markdown note", start.elapsed(), OPENING);
@@ -182,7 +182,7 @@ fn sheet_convert(cx: &mut TestAppContext) {
     cx.write_to_clipboard(ClipboardItem::new_string(tsv));
     shell.update_in(cx, |s, window, cx| {
         s.new_note(String::new(), cx);
-        window.focus(&s.pane().editor.focus_handle(cx));
+        window.focus(&s.pane().editor.focus_handle(cx), cx);
     });
     let start = Instant::now();
     cx.simulate_keystrokes("secondary-v");
@@ -239,7 +239,7 @@ fn md_table_scale(cx: &mut TestAppContext) {
         let start = Instant::now();
         shell.update_in(cx, |s, window, cx| {
             s.open_note(&file, cx);
-            window.focus(&s.pane().editor.focus_handle(cx));
+            window.focus(&s.pane().editor.focus_handle(cx), cx);
         });
         cx.run_until_parked();
         let opened = start.elapsed();
@@ -258,7 +258,7 @@ fn md_table_scale(cx: &mut TestAppContext) {
         within("         one keystroke", start.elapsed(), GESTURE);
         let start = Instant::now();
         for _ in 0..20 {
-            cx.simulate_event(gpui::ScrollWheelEvent {
+            cx.simulate_event(gpui::ScrollEvent {
                 position: point(px(700.), px(300.)),
                 delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-40.))),
                 ..Default::default()
@@ -538,7 +538,7 @@ fn bench(cx: &mut TestAppContext) {
     time("down arrow", cx, &|cx| cx.simulate_keystrokes("down"));
     time("Enter", cx, &|cx| cx.simulate_keystrokes("enter"));
     time("wheel", cx, &|cx| {
-        cx.simulate_event(gpui::ScrollWheelEvent {
+        cx.simulate_event(gpui::ScrollEvent {
             position: point(px(700.), px(300.)),
             delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-40.))),
             ..Default::default()
@@ -578,7 +578,7 @@ fn bench(cx: &mut TestAppContext) {
     time("keystroke in a 400-row table", cx, &|cx| cx.simulate_input("a"));
     time("down arrow in this table", cx, &|cx| cx.simulate_keystrokes("down"));
     time("wheel on this table", cx, &|cx| {
-        cx.simulate_event(gpui::ScrollWheelEvent {
+        cx.simulate_event(gpui::ScrollEvent {
             position: point(px(700.), px(300.)),
             delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-40.))),
             ..Default::default()
@@ -615,7 +615,7 @@ fn embed_scale(cx: &mut TestAppContext) {
         let start = Instant::now();
         shell.update_in(cx, |s, window, cx| {
             s.open_note(&file, cx);
-            window.focus(&s.pane().editor.focus_handle(cx));
+            window.focus(&s.pane().editor.focus_handle(cx), cx);
         });
         cx.run_until_parked();
         let opened = start.elapsed();
@@ -893,7 +893,7 @@ fn help_scroll(cx: &mut TestAppContext) {
     println!("list bounds: {:?}", shell.read_with(cx, |s, _| s.help.scroll.bounds()));
     cx.simulate_mouse_move(point(px(960.), px(500.)), None, gpui::Modifiers::none());
     time("help wheel step", cx, &|cx| {
-        cx.simulate_event(gpui::ScrollWheelEvent {
+        cx.simulate_event(gpui::ScrollEvent {
             position: point(px(960.), px(500.)),
             delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-10.))),
             ..Default::default()

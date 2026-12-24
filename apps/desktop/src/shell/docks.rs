@@ -76,7 +76,7 @@ impl Shell {
             true => self.hide_tool(mode, window, cx),
             false => {
                 self.nav.stack_tool(mode, &tabs);
-                window.focus(self.nav.focus());
+                window.focus(self.nav.focus(), cx);
                 self.refresh_graph(cx);
                 self.settle_nav(window, cx);
             }
@@ -92,7 +92,7 @@ impl Shell {
         // The keys go to another tool in sight, or back to the note.
         match self.nav.next_docked(right, &tabs) {
             Some(next) if had_focus => self.nav.activate(next),
-            _ if had_focus => window.focus(&self.pane().editor.focus_handle(cx)),
+            _ if had_focus => window.focus(&self.pane().editor.focus_handle(cx), cx),
             _ => {}
         }
         self.settle_nav(window, cx);
@@ -143,7 +143,7 @@ impl Shell {
     ) {
         let tabs = self.tabbed();
         self.nav.place_tool(mode, right, at, &tabs);
-        window.focus(self.nav.focus());
+        window.focus(self.nav.focus(), cx);
         self.refresh_graph(cx);
         self.settle_nav(window, cx);
     }

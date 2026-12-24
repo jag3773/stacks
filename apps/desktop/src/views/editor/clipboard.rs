@@ -27,33 +27,22 @@ impl Editor {
             return;
         };
         let image = item.entries().iter().find_map(|entry| match entry {
-            ClipboardEntry::Image(image) => Some(image),
+            ClipboardEntry::Image(image) => Some((image, extension(image.format)?)),
             _ => None,
         });
         let text = match (image, self.dirs.first()) {
             // A pasted picture is saved next to the note, which points to it.
-            (Some(image), Some(dir)) => {
-                let extension = match image.format {
-                    ImageFormat::Png => "png",
-                    ImageFormat::Jpeg => "jpg",
-                    ImageFormat::Webp => "webp",
-                    ImageFormat::Gif => "gif",
-                    ImageFormat::Svg => "svg",
-                    ImageFormat::Bmp => "bmp",
-                    ImageFormat::Tiff => "tiff",
-                };
-                match vault::save_image(dir, extension, &image.bytes) {
-                    Ok(name) => format!("![]({name})"),
-                    Err(e) => {
-                        cx.emit(EditorEvent::Failed(format!(
-                            "{} : {}",
-                            tr("Picture not pasted", "Image non collée"),
-                            logic::lang::io_reason(&e)
-                        )));
-                        return;
-                    }
+            (Some((image, extension)), Some(dir)) => match vault::save_image(dir, extension, &image.bytes) {
+                Ok(name) => format!("![]({name})"),
+                Err(e) => {
+                    cx.emit(EditorEvent::Failed(format!(
+                        "{} : {}",
+                        tr("Picture not pasted", "Image non collée"),
+                        logic::lang::io_reason(&e)
+                    )));
+                    return;
                 }
-            }
+            },
             _ => match item.text() {
                 Some(text) => text.replace("\r\n", "\n"),
                 None => return,
@@ -97,4 +86,18 @@ impl Editor {
         // A line pasted under a table becomes part of it: its columns line up.
         self.realign(cx);
     }
+}
+
+/// The extension a pasted picture is saved under; `None` for a format the notes do not show.
+fn extension(format: ImageFormat) -> Option<&'static str> {
+    Some(match format {
+        ImageFormat::Png => "png",
+        ImageFormat::Jpeg => "jpg",
+        ImageFormat::Webp => "webp",
+        ImageFormat::Gif => "gif",
+        ImageFormat::Svg => "svg",
+        ImageFormat::Bmp => "bmp",
+        ImageFormat::Tiff => "tiff",
+        ImageFormat::Ico | ImageFormat::Pnm => return None,
+    })
 }

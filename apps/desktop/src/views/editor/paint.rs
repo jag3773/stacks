@@ -84,14 +84,6 @@ pub(super) fn drawn(
 
 pub(super) struct EditorElement(pub(super) Entity<Editor>);
 
-impl IntoElement for EditorElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
-
 impl Element for EditorElement {
     type RequestLayoutState = ();
     type PrepaintState = ();
@@ -384,9 +376,11 @@ impl Editor {
             });
             if let Some((image, s)) = &row.image {
                 let at = block(px(0.), o.y + row.image_top(), s.width, s.height);
-                window.paint_image(at, Corners::all(px(6.)), image.clone(), 0, false).ok();
+                window.paint_image(at, at, Corners::all(px(6.)), image.clone(), 0, false).ok();
             } else if let Some(said) = row.broken {
-                label(said, t.soft, window).paint(point(o.x, o.y + row.image_top()), BROKEN, window, cx).ok();
+                label(said, t.soft, window)
+                    .paint(point(o.x, o.y + row.image_top()), BROKEN, TextAlign::Left, None, window, cx)
+                    .ok();
             }
             if let Some(embed) = &row.embed {
                 self.paint_embed(row, embed, window, cx);
@@ -404,7 +398,7 @@ impl Editor {
                 );
                 let inset = (COPY_SIZE - px(16.)) / 2.;
                 let at = Bounds::new(bounds.origin + point(inset, inset), size(px(16.), px(16.)));
-                window.paint_svg(at, "c-zoom-in.svg".into(), TransformationMatrix::unit(), t.text, cx).ok();
+                window.paint_svg(at, "c-zoom-in.svg".into(), None, TransformationMatrix::unit(), t.text, cx).ok();
                 if let Some((_, hitbox)) = self.big_hitboxes.iter().find(|(s, _)| *s == row.start) {
                     window.set_cursor_style(CursorStyle::PointingHand, hitbox);
                 }
@@ -418,7 +412,7 @@ impl Editor {
                 let icon = if self.copied == Some(row.start) { "check.svg" } else { "copy.svg" };
                 let inset = (COPY_SIZE - px(16.)) / 2.;
                 let at = Bounds::new(bounds.origin + point(inset, inset), size(px(16.), px(16.)));
-                window.paint_svg(at, icon.into(), TransformationMatrix::unit(), t.text, cx).ok();
+                window.paint_svg(at, icon.into(), None, TransformationMatrix::unit(), t.text, cx).ok();
                 if let Some((_, hitbox)) = self.copy_hitboxes.iter().find(|(s, _)| *s == row.start) {
                     window.set_cursor_style(CursorStyle::PointingHand, hitbox);
                 }
@@ -428,7 +422,7 @@ impl Editor {
                         window.paint_quad(fill(bounds, t.border).corner_radii(px(6.)));
                     }
                     let at = Bounds::new(bounds.origin + point(inset, inset), size(px(16.), px(16.)));
-                    window.paint_svg(at, "c-zoom-in.svg".into(), TransformationMatrix::unit(), t.text, cx).ok();
+                    window.paint_svg(at, "c-zoom-in.svg".into(), None, TransformationMatrix::unit(), t.text, cx).ok();
                     if let Some((_, hitbox)) = self.view_hitboxes.iter().find(|(s, _)| *s == row.start) {
                         window.set_cursor_style(CursorStyle::PointingHand, hitbox);
                     }
@@ -438,7 +432,7 @@ impl Editor {
         if self.content.is_empty() {
             // The rest of the empty page (date, keys, notes to reread) is in `Shell::render_empty`.
             label(tr("Write here…", "Écrivez ici…"), t.soft, window)
-                .paint(point(o.x + px(8.), o.y + px(3.)), px(22.), window, cx)
+                .paint(point(o.x + px(8.), o.y + px(3.)), px(22.), TextAlign::Left, None, window, cx)
                 .ok();
         }
         for thumb in &self.thumbs {
@@ -484,7 +478,7 @@ impl Editor {
                 window.paint_quad(fill(bar, if hot { t.selection } else { t.code_bg }).corner_radii(px(4.)));
                 let icon = Bounds::new(bar.center() - point(px(5.), px(5.)), size(px(10.), px(10.)));
                 let color = if hot { t.accent } else { t.soft };
-                window.paint_svg(icon, "plus.svg".into(), TransformationMatrix::unit(), color, cx).ok();
+                window.paint_svg(icon, "plus.svg".into(), None, TransformationMatrix::unit(), color, cx).ok();
                 if let Some(hitbox) = self.table_hitboxes.get(n * 2 + i) {
                     window.set_cursor_style(CursorStyle::PointingHand, hitbox);
                 }
@@ -559,7 +553,7 @@ impl Editor {
                         let dot = Bounds::new(zone.center() - point(px(7.), px(7.)), size(px(14.), px(14.)));
                         window.paint_quad(fill(dot, t.accent).corner_radii(px(7.)));
                         let icon = Bounds::new(zone.center() - point(px(5.), px(5.)), size(px(10.), px(10.)));
-                        window.paint_svg(icon, "plus.svg".into(), TransformationMatrix::unit(), t.bg, cx).ok();
+                        window.paint_svg(icon, "plus.svg".into(), None, TransformationMatrix::unit(), t.bg, cx).ok();
                     }
                     continue;
                 }
@@ -627,7 +621,7 @@ impl Editor {
                 .max(self.viewport.left() + px(4.));
             let area = Bounds::new(point(left, self.pointer.y + px(18.)), size(box_w, px(26.)));
             window.paint_quad(quad(area, px(6.), t.panel, px(1.), t.border, BorderStyle::default()));
-            line.paint(area.origin + point(px(8.), px(3.)), px(20.), window, cx).ok();
+            line.paint(area.origin + point(px(8.), px(3.)), px(20.), TextAlign::Left, None, window, cx).ok();
         }
         // The block being dragged: tinted, and a line where it would land.
         if let Some(drag) = self.handles.drag.as_ref().filter(|drag| drag.moved)
@@ -649,6 +643,7 @@ impl Editor {
                     .paint_svg(
                         mark,
                         icon.into(),
+                        None,
                         TransformationMatrix::unit(),
                         if on(spot) { t.text } else { t.soft },
                         cx,
@@ -684,10 +679,18 @@ impl Editor {
             }
             let size = format!("{cols} × {rows}");
             label(&size, t.text, window)
-                .paint(point(at.x + px(8.), panel.bottom() - px(24.)), px(20.), window, cx)
+                .paint(point(at.x + px(8.), panel.bottom() - px(24.)), px(20.), TextAlign::Left, None, window, cx)
                 .ok();
             let hint = label(tr("or type 12x5", "ou tapez 12x5"), t.soft, window);
-            hint.paint(point(panel.right() - px(8.) - hint.width, panel.bottom() - px(24.)), px(20.), window, cx).ok();
+            hint.paint(
+                point(panel.right() - px(8.) - hint.width, panel.bottom() - px(24.)),
+                px(20.),
+                TextAlign::Left,
+                None,
+                window,
+                cx,
+            )
+            .ok();
         }
         if focused && let Some((_, items)) = self.completion() {
             let chosen = self.ac_index.min(items.len() - 1);
@@ -716,8 +719,8 @@ impl Editor {
                     while main.width > room && cut.pop().is_some() {
                         main = label(&format!("{}…", cut.trim_end()), t.text, window);
                     }
-                    main.paint(point(at.x + px(12.), y + px(4.)), px(20.), window, cx).ok();
-                    detail.paint(point(right, y + px(4.)), px(20.), window, cx).ok();
+                    main.paint(point(at.x + px(12.), y + px(4.)), px(20.), TextAlign::Left, None, window, cx).ok();
+                    detail.paint(point(right, y + px(4.)), px(20.), TextAlign::Left, None, window, cx).ok();
                 };
                 match choice {
                     Choice::Name(name) => write(name, ""),

@@ -276,7 +276,15 @@ impl Editor {
             &[run(if hot { t.accent } else { t.soft })],
             None,
         );
-        text.paint(point(area.right() - PAD - text.width, area.top() + px(4.)), px(16.), window, cx).ok();
+        text.paint(
+            point(area.right() - PAD - text.width, area.top() + px(4.)),
+            px(16.),
+            TextAlign::Left,
+            None,
+            window,
+            cx,
+        )
+        .ok();
         if let Some(why) = &embed.message {
             let run = TextRun {
                 len: why.len(),
@@ -287,7 +295,8 @@ impl Editor {
                 strikethrough: None,
             };
             let line = window.text_system().shape_line(SharedString::from(why.clone()), px(13.), &[run], None);
-            line.paint(point(area.left() + BAR + PAD, area.top() + px(3.)), px(18.), window, cx).ok();
+            line.paint(point(area.left() + BAR + PAD, area.top() + px(3.)), px(18.), TextAlign::Left, None, window, cx)
+                .ok();
             return;
         }
         let Some(child) = &embed.child else { return };

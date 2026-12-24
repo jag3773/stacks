@@ -363,21 +363,21 @@ impl Shell {
         self.active = pane.min(self.panes.len() - 1);
         self.show_active(cx);
         if self.pane().settings() {
-            window.focus(&self.settings.focus);
+            window.focus(&self.settings.focus, cx);
             return cx.notify();
         }
         if let Some(figure) = self.pane().figure() {
-            window.focus(&figure.focus_handle(cx));
+            window.focus(&figure.focus_handle(cx), cx);
             return cx.notify();
         }
         match (self.pane().listing(), self.pane().file().map(|file| &file.kind)) {
-            (_, Some(FileKind::Sheet(sheet))) => window.focus(&sheet.focus_handle(cx)),
-            (Some(listing), _) => window.focus(&listing.filter().focus_handle(cx)),
-            (None, _) if let Some(health) = self.pane().health() => window.focus(&health.focus),
-            (None, Some(FileKind::Drawing(canvas))) => window.focus(&canvas.focus_handle(cx)),
-            (None, Some(FileKind::Svg(viewer))) => window.focus(&viewer.focus_handle(cx)),
-            (None, Some(FileKind::Image)) => window.focus(&self.pane().zone),
-            (None, None) => window.focus(&self.pane().editor.focus_handle(cx)),
+            (_, Some(FileKind::Sheet(sheet))) => window.focus(&sheet.focus_handle(cx), cx),
+            (Some(listing), _) => window.focus(&listing.filter().focus_handle(cx), cx),
+            (None, _) if let Some(health) = self.pane().health() => window.focus(&health.focus, cx),
+            (None, Some(FileKind::Drawing(canvas))) => window.focus(&canvas.focus_handle(cx), cx),
+            (None, Some(FileKind::Svg(viewer))) => window.focus(&viewer.focus_handle(cx), cx),
+            (None, Some(FileKind::Image)) => window.focus(&self.pane().zone, cx),
+            (None, None) => window.focus(&self.pane().editor.focus_handle(cx), cx),
         }
         cx.notify();
     }
@@ -451,7 +451,7 @@ impl Shell {
         self.split_off(group, side, tab);
         self.push_names_to(tab..tab + 1, cx);
         self.push_dirs(cx);
-        window.focus(&self.pane().editor.focus_handle(cx));
+        window.focus(&self.pane().editor.focus_handle(cx), cx);
         cx.notify();
         true
     }

@@ -23,7 +23,7 @@ impl Shell {
         let menu = self.menu.take();
         let share = menu.as_ref().and_then(Menu::share_of);
         if let Some(back) = menu.as_ref().and_then(Menu::back) {
-            window.focus(back);
+            window.focus(back, cx);
         }
         // Without a menu (from the palette), the icon grid opens near the top of the note.
         let at = menu.as_ref().map_or(point(px(80.), px(80.)), Menu::at);
@@ -51,7 +51,7 @@ impl Shell {
                 .and_then(|mine| ICON_SET.iter().position(|(file, _)| file[2..file.len() - 4] == *mine))
                 .map_or(0, |i| i + 1);
             self.icon_pick = Some(IconPick { at, path: path.clone(), chosen, back: window.focused(cx) });
-            window.focus(&self.menu_focus);
+            window.focus(&self.menu_focus, cx);
             return;
         }
         // Note menu: the editor's gestures, as with the keyboard, and the targeted link.
@@ -78,7 +78,7 @@ impl Shell {
             _ => None,
         };
         if let Some(action) = action {
-            window.focus(&self.pane().editor.focus_handle(cx));
+            window.focus(&self.pane().editor.focus_handle(cx), cx);
             return window.dispatch_action(action, cx);
         }
         let Some(root) = self.vault.clone() else {
@@ -268,7 +268,7 @@ impl Shell {
                 .filter(|_| matches!(event, PaletteEvent::Submit(_)));
             this.palette = None;
             if let Some(back) = &back {
-                window.focus(back);
+                window.focus(back, cx);
             }
             if let Some(dir) = chosen {
                 this.move_all(&items, &dir, cx);
@@ -276,7 +276,7 @@ impl Shell {
             cx.notify();
         })
         .detach();
-        window.focus(&palette.focus_handle(cx));
+        window.focus(&palette.focus_handle(cx), cx);
         self.palette = Some(palette);
         cx.notify();
     }
@@ -285,14 +285,14 @@ impl Shell {
     pub(super) fn show_menu(&mut self, menu: Menu, window: &mut Window, cx: &mut Context<Self>) {
         let back = self.menu.take().and_then(|old| old.back().cloned()).or_else(|| window.focused(cx));
         self.menu = Some(menu.with_back(back));
-        window.focus(&self.menu_focus);
+        window.focus(&self.menu_focus, cx);
         cx.notify();
     }
 
     /// Closes the menu, if one is open, and gives the focus back to what had it.
     pub(super) fn close_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(back) = self.menu.take().and_then(|menu| menu.back().cloned()) {
-            window.focus(&back);
+            window.focus(&back, cx);
         }
         cx.notify();
     }

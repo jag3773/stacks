@@ -85,7 +85,7 @@ impl Editor {
         self.find = Some(find);
         self.sel = at.min(self.content.len())..at.min(self.content.len());
         self.find_changed(cx);
-        window.focus(&self.focus);
+        window.focus(&self.focus, cx);
     }
 
     fn new_finder(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Finder {
@@ -142,7 +142,7 @@ impl Editor {
             find.with.update(cx, |field, cx| field.select_all(cx));
         }
         find.replace = replace;
-        window.focus(&find.aim(was_open || picked_any, cx));
+        window.focus(&find.aim(was_open || picked_any, cx), cx);
         self.find = Some(find);
         self.find_changed(cx);
     }
@@ -150,7 +150,7 @@ impl Editor {
     /// Escape: the bar closes, keeping its search for next time; the note has the keys, on the current match.
     pub(super) fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.found = self.find.take();
-        window.focus(&self.focus);
+        window.focus(&self.focus, cx);
         cx.notify();
     }
 
@@ -158,7 +158,7 @@ impl Editor {
     pub(super) fn flip_replace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(find) = &mut self.find {
             find.replace = !find.replace;
-            window.focus(&find.aim(true, cx));
+            window.focus(&find.aim(true, cx), cx);
         }
         cx.notify();
     }
@@ -167,7 +167,7 @@ impl Editor {
     pub(super) fn find_switch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(find) = self.find.as_ref().filter(|find| find.replace) {
             let to = if find.with.focus_handle(cx).is_focused(window) { &find.query } else { &find.with };
-            window.focus(&to.focus_handle(cx));
+            window.focus(&to.focus_handle(cx), cx);
         }
         cx.notify();
     }

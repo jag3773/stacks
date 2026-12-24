@@ -9,8 +9,8 @@ use std::{
 
 use gpui::{
     App, BorderStyle, Bounds, ContentMask, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, Hsla,
-    MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder, Pixels, Point, ScrollWheelEvent, SharedString, TextRun,
-    Window, actions, canvas, div, font, point, prelude::*, px, quad, size,
+    MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder, Pixels, Point, ScrollEvent, SharedString, TextAlign,
+    TextRun, Window, actions, canvas, div, font, point, prelude::*, px, quad, size,
 };
 
 use crate::{
@@ -331,7 +331,7 @@ impl Graph {
     }
 
     /// The wheel zooms around the pointer.
-    fn scroll(&mut self, e: &ScrollWheelEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn scroll(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let c = self.bounds.center();
         let at = (f32::from(e.position.x - c.x), f32::from(e.position.y - c.y));
         let wanted = zoom::wheel(self.zoom, f32::from(e.delta.pixel_delta(px(26.)).y));
@@ -427,7 +427,7 @@ impl Graph {
             };
             let label = window.text_system().shape_line(name, px(12.), &[run], None);
             let origin = point(c.x - label.width / 2., c.y + px(r + 3.));
-            label.paint(origin, px(15.), window, cx).ok();
+            label.paint(origin, px(15.), TextAlign::Left, None, window, cx).ok();
         }
     }
 }
@@ -468,7 +468,7 @@ impl Render for Graph {
                     cx.notify();
                 }),
             )
-            .on_scroll_wheel(cx.listener(Self::scroll))
+            .on_scroll(cx.listener(Self::scroll))
             .child(drawing)
     }
 }

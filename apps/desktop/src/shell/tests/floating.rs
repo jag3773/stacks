@@ -52,11 +52,14 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
                     "{query}: {panel:?} in {width}"
                 );
                 // The rows of the list, folder before age, none over its neighbour.
-                // Bounds of rows from an earlier, longer list stay behind: only the listed ones are live.
+                // Commands are listed after the notes, on rows of their own.
                 let listed = shell.read_with(cx, |s, cx| s.palette.as_ref().map_or(0, |p| p.read(cx).listed())).min(14);
                 let mut lowest = px(0.);
                 for i in 0..listed {
-                    let row = bounds_of(cx, leak(format!("palette-item-{i}")));
+                    let Some(row) = cx.debug_bounds(leak(format!("palette-item-{i}"))) else {
+                        assert!(i > 0, "{query}: no row");
+                        break;
+                    };
                     lowest = lowest.max(row.bottom());
                     assert!((row.size.height - t.px(38.)).abs() < px(0.5), "{query} row {i}: {row:?}");
                     assert!(

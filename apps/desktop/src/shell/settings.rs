@@ -98,13 +98,13 @@ impl Shell {
             }
             if !matches!(event, PaletteEvent::Preview(_)) {
                 this.palette = None;
-                window.focus(&this.pane().editor.focus_handle(cx));
+                window.focus(&this.pane().editor.focus_handle(cx), cx);
                 this.keep(config::File::Settings, &this.prefs.to_text(), cx);
             }
             this.restyle(window, cx);
         })
         .detach();
-        window.focus(&palette.focus_handle(cx));
+        window.focus(&palette.focus_handle(cx), cx);
         self.palette = Some(palette);
         cx.notify();
     }

@@ -127,7 +127,7 @@ impl Render for Canvas {
                         }
                     }))
                     .on_mouse_up(MouseButton::Middle, cx.listener(|this, _, _, _| this.drag = Drag::None))
-                    .on_scroll_wheel(cx.listener(Self::scroll))
+                    .on_scroll(cx.listener(Self::scroll))
                     .on_drop(cx.listener(|this, placing: &Placing, window, cx| {
                         this.place(placing.0, window.mouse_position(), cx)
                     }))

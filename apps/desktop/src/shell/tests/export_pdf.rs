@@ -19,7 +19,7 @@ fn a_note_is_saved_as_pdf(cx: &mut TestAppContext) {
     fs::write(root.join("cut.png"), &png[..40]).unwrap();
     shell.update(cx, |s, cx| s.rescan(&root, cx));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note, window, cx));
-    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     // An edit not saved yet: the title changes in the editor only.
     cx.simulate_keystrokes("secondary-home end");
     cx.simulate_input(" final");

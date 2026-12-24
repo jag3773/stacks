@@ -24,7 +24,12 @@ pub fn init_fonts(cx: &mut App) {
         eprintln!("stacks: bundled fonts not loaded: {e}");
     }
     FAMILIES.get_or_init(|| {
-        let names: &'static [String] = cx.text_system().all_font_names().leak();
+        // The system's own interface font has no name in gpui's list.
+        let mut names = cx.text_system().all_font_names();
+        names.push(".SystemUIFont".into());
+        names.sort();
+        names.dedup();
+        let names: &'static [String] = names.leak();
         names.iter().map(String::as_str).collect()
     });
 }

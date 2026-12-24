@@ -346,11 +346,11 @@ impl Shell {
         }
         // A tool of the panel as this tab holds the input itself, never the hidden note under it.
         if self.pane().tool().is_some() && self.pane().editor.focus_handle(cx).is_focused(window) {
-            window.focus(&self.pane().zone);
+            window.focus(&self.pane().zone, cx);
         }
         // The settings likewise: what had the keys over them (the palette of a font) gives them back to the page.
         if self.pane().settings() && self.pane().editor.focus_handle(cx).is_focused(window) {
-            window.focus(&self.settings.focus);
+            window.focus(&self.settings.focus, cx);
         }
         let board = self.board_shown(cx);
         // ponytail: the note is reread at each change (a search for `{==`); keep the
@@ -385,18 +385,18 @@ impl Shell {
         }
         // A note that is a kanban board hides the note, which must no longer receive keystrokes.
         if board && self.pane().editor.focus_handle(cx).is_focused(window) {
-            window.focus(self.pane().board.focus());
+            window.focus(self.pane().board.focus(), cx);
         }
         // The list page closed with input in its filter or one of its cells: nothing
         // receives it anymore, it goes back to the note.
         if active && !self.pane().listed() && window.focused(cx).is_none() {
-            window.focus(&self.pane().editor.focus_handle(cx));
+            window.focus(&self.pane().editor.focus_handle(cx), cx);
         }
         if !board {
             self.pane_mut().board.close_field();
             // The board left (another note opens), input goes back to the note.
             if self.pane().board.focus().is_focused(window) {
-                window.focus(&self.pane().editor.focus_handle(cx));
+                window.focus(&self.pane().editor.focus_handle(cx), cx);
             }
         }
         let boards = kanban::is_board(self.pane().editor.read(cx).text()) && self.pane().shows_note();
@@ -883,14 +883,14 @@ impl Shell {
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         cx.stop_propagation();
                                         this.pane().editor.update(cx, |e, cx| e.resolve_comment(at, cx));
-                                        window.focus(&this.pane().editor.focus_handle(cx));
+                                        window.focus(&this.pane().editor.focus_handle(cx), cx);
                                     })),
                             ),
                     )
                     .when(!noted.is_empty() || !scope.is_empty(), |d| d.child(words(div().px_1())))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.pane().editor.update(cx, |e, cx| e.jump(inside, false, cx));
-                        window.focus(&this.pane().editor.focus_handle(cx));
+                        window.focus(&this.pane().editor.focus_handle(cx), cx);
                     }))
             });
         let comments = column.map(|column| {

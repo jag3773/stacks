@@ -16,7 +16,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         s.open_note(&cols, cx);
     });
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().expect("the table is shown"));
-    shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx)));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx), cx));
     let all = |cx: &mut gpui::VisualTestContext| {
         sheet.read_with(cx, |sheet, _| {
             (0..sheet.table().rows()).map(|r| sheet.table().row(r).join("|")).collect::<Vec<_>>().join("/")
@@ -136,7 +136,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!((lines, columns), (1..3, 0..2));
     shell.update_in(cx, |s, window, cx| {
         let sheet = s.shown_sheet().unwrap();
-        window.focus(&sheet.focus_handle(cx));
+        window.focus(&sheet.focus_handle(cx), cx);
     });
     let cell =
         |cx: &mut gpui::VisualTestContext, r, c| sheet.read_with(cx, |sheet, _| sheet.table().cell(r, c).to_string());
@@ -182,7 +182,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let picked = |cx: &mut gpui::VisualTestContext| sheet.read_with(cx, |sheet, _| sheet.picked());
     let (first, second) = (spot(cx, 1, 0), spot(cx, 2, 1));
     cx.simulate_click(first, gpui::Modifiers::none());
-    cx.simulate_click(second, gpui::Modifiers::secondary_key());
+    cx.simulate_click(second, secondary_key());
     assert_eq!(picked(cx), [(1..2, 0..1), (2..3, 1..2)]);
     cx.simulate_keystrokes("secondary-c");
     assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("Anaïs\n27"));
@@ -262,7 +262,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         sheet.read_with(cx, |sheet, _| (0..4).map(|c| sheet.is_mono(c)).collect::<Vec<_>>())
     };
     assert_eq!(mono(cx), [true, false, true, false]);
-    shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx)));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx), cx));
     cx.simulate_keystrokes("down right right");
     cx.simulate_input("trente");
     cx.simulate_keystrokes("enter");
@@ -274,7 +274,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // In a note, selected table cells copy as a Markdown table, which pastes as a table in another note.
     shell.update_in(cx, |s, window, cx| {
         s.new_note("| a | b |\n| --- | --- |\n| 1 | 2 |\n".into(), cx);
-        window.focus(&s.pane().editor.focus_handle(cx));
+        window.focus(&s.pane().editor.focus_handle(cx), cx);
     });
     cx.simulate_keystrokes("secondary-a secondary-c");
     assert_eq!(
@@ -283,7 +283,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     );
     shell.update_in(cx, |s, window, cx| {
         s.new_note("autre\n\n".into(), cx);
-        window.focus(&s.pane().editor.focus_handle(cx));
+        window.focus(&s.pane().editor.focus_handle(cx), cx);
     });
     cx.simulate_keystrokes("secondary-end secondary-v");
     let pasted = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());

@@ -242,7 +242,7 @@ fn the_tree_scrolled_by_hand_stays_put(cx: &mut TestAppContext) {
     assert!(top(cx) > px(0.), "the tree comes to the note opened");
     // Back to the top by the wheel, over the panel.
     let panel = bounds(cx, "nav-panel".into()).unwrap();
-    cx.simulate_event(gpui::ScrollWheelEvent {
+    cx.simulate_event(gpui::ScrollEvent {
         position: panel.center(),
         delta: gpui::ScrollDelta::Pixels(point(px(0.), px(10_000.))),
         ..Default::default()

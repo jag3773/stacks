@@ -394,12 +394,12 @@ impl Shell {
                 field::FieldEvent::Done => {
                     this.settings.sel = this.settings_rows(cx).first().copied();
                     this.settings.reveal = true;
-                    window.focus(&this.settings.focus);
+                    window.focus(&this.settings.focus, cx);
                     cx.notify();
                 }
                 // Escape clears the search, then gives the keys back to the page.
                 field::FieldEvent::Cancel => match find.read(cx).text().is_empty() {
-                    true => window.focus(&this.settings.focus),
+                    true => window.focus(&this.settings.focus, cx),
                     false => find.update(cx, |find, cx| find.clear(cx)),
                 },
                 field::FieldEvent::Changed => this.settings.sel = None,
@@ -453,7 +453,7 @@ impl Shell {
     /// (or the one before).
     pub(super) fn settings_tab(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
         if self.settings.find.as_ref().is_some_and(|find| find.focus_handle(cx).is_focused(window)) {
-            window.focus(&self.settings.focus);
+            window.focus(&self.settings.focus, cx);
             if self.settings.sel.is_none() {
                 self.settings.sel = self.settings_rows(cx).first().copied();
                 self.settings.reveal = true;
@@ -622,7 +622,7 @@ impl Shell {
                 let Some(typed) = stroke.key_char.as_ref().filter(|c| !c.trim().is_empty()) else { return false };
                 let Some(find) = self.settings.find.clone() else { return false };
                 find.update(cx, |find, cx| find.insert(typed, cx));
-                window.focus(&find.focus_handle(cx));
+                window.focus(&find.focus_handle(cx), cx);
             }
         }
         true
@@ -694,7 +694,7 @@ impl Shell {
                 .child(section.label())
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.show_section(section, cx);
-                    window.focus(&this.settings.focus);
+                    window.focus(&this.settings.focus, cx);
                 }))
         });
         let nav = div()
@@ -794,11 +794,11 @@ impl Shell {
             }))
             // Up and Down in the search field: back to the rows.
             .on_action(cx.listener(|this, _: &palette::Prev, window, cx| {
-                window.focus(&this.settings.focus);
+                window.focus(&this.settings.focus, cx);
                 this.settings_step(false, cx);
             }))
             .on_action(cx.listener(|this, _: &palette::Next, window, cx| {
-                window.focus(&this.settings.focus);
+                window.focus(&this.settings.focus, cx);
                 this.settings_step(true, cx);
             }))
             .on_action(cx.listener(|this, _: &FocusNext, window, cx| this.settings_tab(1, window, cx)))
@@ -857,7 +857,7 @@ impl Shell {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.settings.sel = Some(row);
                 if !this.settings.find.as_ref().is_some_and(|find| find.focus_handle(cx).is_focused(window)) {
-                    window.focus(&this.settings.focus);
+                    window.focus(&this.settings.focus, cx);
                 }
                 cx.notify();
             }))

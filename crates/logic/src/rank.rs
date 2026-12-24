@@ -124,9 +124,9 @@ fn find_folded(text: &[u8], lower: &[u8], fold: &[u8], (one, two): (usize, usize
     // By blocks: a loop without a way out, which the compiler turns into comparisons of 16 bytes at
     // once. The places of a block are tried one by one only when it holds a pair.
     const BLOCK: usize = 32;
-    let (mut blocks_one, mut blocks_two) = (ones.chunks_exact(BLOCK), twos.chunks_exact(BLOCK));
+    let ((blocks_one, rest_one), (blocks_two, rest_two)) = (ones.as_chunks::<BLOCK>(), twos.as_chunks::<BLOCK>());
     let mut at = 0;
-    for (xs, ys) in blocks_one.by_ref().zip(blocks_two.by_ref()) {
+    for (xs, ys) in blocks_one.iter().zip(blocks_two) {
         if xs.iter().zip(ys).fold(false, |any, (&x, &y)| any | rare(x, y))
             && let Some(found) = (0..BLOCK).find(|&i| rare(xs[i], ys[i]) && whole(at + i))
         {
@@ -134,7 +134,7 @@ fn find_folded(text: &[u8], lower: &[u8], fold: &[u8], (one, two): (usize, usize
         }
         at += BLOCK;
     }
-    let (xs, ys) = (blocks_one.remainder(), blocks_two.remainder());
+    let (xs, ys) = (rest_one, rest_two);
     (0..xs.len()).find(|&i| rare(xs[i], ys[i]) && whole(at + i)).map(|found| at + found)
 }
 

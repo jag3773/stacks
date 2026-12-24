@@ -95,7 +95,7 @@ impl Shell {
                     focus: cx.focus_handle(),
                     scroll: Default::default(),
                 };
-                window.focus(&page.focus);
+                window.focus(&page.focus, cx);
                 self.pane_mut().peek = false;
                 self.pane_mut().set_cover(Cover::Health(page));
             }

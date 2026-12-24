@@ -6,7 +6,7 @@ default-members = ["apps/desktop"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.100"
 license = "MIT"
 repository = "https://github.com/jag3773/stacks"
 publish = false
@@ -23,7 +23,8 @@ base64 = "0.22.1"
 flate2 = "1.1.4"
 # Only the traits and the test executor: the library brings no runtime.
 futures = "0.3.31"
-gpui = "0.2.2"
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
 latex-rust = "2.1.0"
 libc = "0.2.177"
 mermaid-rs-renderer = { version = "0.3.1", default-features = false }
@@ -90,7 +91,7 @@ ashpd.opt-level = "s"
 oo7.opt-level = "s"
 num-bigint-dig.opt-level = "s"
 fontconfig-parser.opt-level = "s"
-xim-parser.opt-level = "s"
+zed-xim-parser.opt-level = "s"
 regex-syntax.opt-level = "s"
 image-webp.opt-level = "s"
 exr.opt-level = "s"

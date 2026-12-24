@@ -107,7 +107,8 @@ const NAMED: [&str; 16] = [
 ];
 
 fn parse(keys: &str) -> Option<Keystroke> {
-    let stroke = Keystroke::parse(keys).ok()?;
+    let os = if cfg!(target_os = "macos") { gpui::OperatingSystem::Mac } else { gpui::OperatingSystem::Linux };
+    let stroke = Keystroke::parse_with_os(keys, os).ok()?;
     let key = stroke.key.as_str();
     let function = key.strip_prefix('f').is_some_and(|n| n.parse::<u8>().is_ok_and(|n| (1..=35).contains(&n)));
     (key.chars().count() == 1 || NAMED.contains(&key) || function).then_some(stroke)

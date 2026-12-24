@@ -10,8 +10,8 @@ use std::time::SystemTime;
 
 use gpui::{
     App, Asset, Bounds, ContentMask, Context, Corners, CursorStyle, FocusHandle, Focusable, Image, ImageFormat,
-    ImgResourceLoader, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, RenderImage, Resource,
-    ScrollWheelEvent, Window, canvas, div, fill, point, prelude::*, px,
+    ImgResourceLoader, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, RenderImage, Resource, ScrollEvent,
+    Window, canvas, div, fill, point, prelude::*, px,
 };
 use resvg::usvg;
 
@@ -260,9 +260,9 @@ impl Viewer {
     }
 
     /// The wheel moves the view; with Ctrl (Cmd), it zooms around the pointer.
-    fn scroll(&mut self, e: &ScrollWheelEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn scroll(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let delta = e.delta.pixel_delta(px(26.));
-        if e.modifiers.secondary() {
+        if e.modifiers.secondary(cx) {
             let o = self.bounds.origin;
             let at = (f32::from(e.position.x - o.x), f32::from(e.position.y - o.y));
             self.zoom_at(zoom::wheel(self.zoom, f32::from(delta.y)), at, cx);
@@ -395,14 +395,14 @@ impl Viewer {
         window.paint_quad(fill(whole, t.bg).border_widths(px(1.)).border_color(t.border));
         let Some(doc) = doc else {
             if let Some(Some(image)) = picture {
-                window.paint_image(whole, Corners::default(), image, 0, false).ok();
+                window.paint_image(whole, whole, Corners::default(), image, 0, false).ok();
             }
             return;
         };
         let bg = self.bg();
         let base = Tile { doc: doc.clone(), level: None, x: 0, y: 0, bg };
         if let Some(image) = self.tile(base, window, cx) {
-            window.paint_image(whole, Corners::default(), image, 0, false).ok();
+            window.paint_image(whole, whole, Corners::default(), image, 0, false).ok();
         }
         // The tile level just fine enough for the screen: a tile weighs only its size, the
         // whole document is never rasterized at that level.
@@ -425,7 +425,7 @@ impl Viewer {
                 if let Some(image) = self.tile(tile, window, cx) {
                     let (ux, uy) = (x as f32 * side, y as f32 * side);
                     let cell = Bounds::from_corners(at(ux, uy), at((ux + side).min(w), (uy + side).min(h)));
-                    window.paint_image(cell, Corners::default(), image, 0, false).ok();
+                    window.paint_image(cell, cell, Corners::default(), image, 0, false).ok();
                 }
             }
         }
@@ -548,7 +548,7 @@ impl Render for Viewer {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                    window.focus(&this.focus);
+                    window.focus(&this.focus, cx);
                     this.drag = Some(e.position);
                     cx.notify();
                 }),
@@ -571,11 +571,11 @@ impl Render for Viewer {
                     cx.notify();
                 }),
             )
-            .on_scroll_wheel(cx.listener(Self::scroll))
+            .on_scroll(cx.listener(Self::scroll))
             // As in the canvas: + - 0 without modifier.
             .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| {
                 let k = &e.keystroke;
-                if k.modifiers.secondary() || k.modifiers.alt {
+                if k.modifiers.secondary(cx) || k.modifiers.alt {
                     return;
                 }
                 match k.key_char.as_deref() {

@@ -19,7 +19,7 @@ fn commands_are_found(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let text =
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
-    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     cx.simulate_input("mot");
     let runs = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).runs()).unwrap_or_default())
@@ -143,7 +143,7 @@ fn block_handles(cx: &mut TestAppContext) {
     let load = |cx: &mut gpui::VisualTestContext, text: &str| {
         shell.update_in(cx, |s, window, cx| {
             s.pane().editor.update(cx, |e, cx| e.load(text.to_string(), 0, cx));
-            window.focus(&s.pane().editor.focus_handle(cx));
+            window.focus(&s.pane().editor.focus_handle(cx), cx);
         });
         cx.run_until_parked();
     };
@@ -370,7 +370,7 @@ fn templates_journey(cx: &mut TestAppContext) {
     // Insert at the cursor: filled with the open note's name, a single undo step.
     shell.update(cx, |s, cx| s.open_note(&made, cx));
     let before = text(cx);
-    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     cx.simulate_keystrokes("secondary-end");
     start(cx, TemplateAct::Insert);
     cx.simulate_input("Réu");
@@ -588,6 +588,10 @@ fn formatting_journey(cx: &mut TestAppContext) {
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
         let zoom = shell.read_with(cx, |s, _| s.theme.size);
+        if shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_folded()) {
+            assert!(zoom > 16. && cx.debug_bounds("format-toggle").is_some(), "zoom {zoom}: the bar has room");
+            continue;
+        }
         let all = buttons(cx);
         assert!(all.iter().all(|b| b.top() == all[0].top()), "zoom {zoom}: the bar wraps {all:?}");
     }

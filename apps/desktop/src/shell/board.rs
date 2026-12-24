@@ -17,7 +17,7 @@ impl Shell {
     /// Switches from the board to the note's text, and back; the choice holds while it stays open.
     pub(super) fn toggle_board(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.pane_mut().board.toggle_text() {
-            window.focus(&self.pane().editor.focus_handle(cx));
+            window.focus(&self.pane().editor.focus_handle(cx), cx);
         }
         cx.notify();
     }
@@ -50,13 +50,13 @@ impl Shell {
             FieldEvent::Done => this.board_commit(true, window, cx),
             FieldEvent::Cancel => {
                 this.pane_mut().board.close_field();
-                window.focus(this.pane().board.focus());
+                window.focus(this.pane().board.focus(), cx);
                 cx.notify();
             }
             FieldEvent::Changed => {}
         })
         .detach();
-        window.focus(&field.focus_handle(cx));
+        window.focus(&field.focus_handle(cx), cx);
         // The column being added is at the end of the board: it scrolls to it.
         if slot == Slot::NewColumn {
             self.pane().board.scroll().scroll_to_item(columns(self.pane().editor.read(cx).text()).len());
@@ -85,7 +85,7 @@ impl Shell {
         );
         match slot {
             Slot::New(c) if again && written => self.board_write(Slot::New(c), window, cx),
-            _ => window.focus(self.pane().board.focus()),
+            _ => window.focus(self.pane().board.focus(), cx),
         }
         cx.notify();
     }
@@ -427,7 +427,7 @@ impl Shell {
                 };
                 if step != px(0.) && e.bounds.contains(&e.event.position) {
                     let scroll = &this.panes[pane].board.scroll();
-                    let max = scroll.max_offset().width;
+                    let max = scroll.max_offset().x;
                     let offset = scroll.offset();
                     scroll.set_offset(gpui::point((offset.x + step / 4.).clamp(-max, px(0.)), offset.y));
                     cx.notify();

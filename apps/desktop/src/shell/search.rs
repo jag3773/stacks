@@ -108,7 +108,7 @@ impl Shell {
             find.with.update(cx, |field, cx| field.set(&seed.with, cx));
             find.options = seed.options;
         }
-        window.focus(&find.query.focus_handle(cx));
+        window.focus(&find.query.focus_handle(cx), cx);
         self.put_tool(Mode::Search);
         self.vault_search(cx);
         self.settle_nav(window, cx);
@@ -130,7 +130,7 @@ impl Shell {
                 FieldEvent::Changed => this.vault_search(cx),
                 FieldEvent::Done if replacing => this.vault_replace(None, window, cx),
                 FieldEvent::Done => this.vault_open_selected(window, cx),
-                FieldEvent::Cancel => window.focus(&this.pane().editor.focus_handle(cx)),
+                FieldEvent::Cancel => window.focus(&this.pane().editor.focus_handle(cx), cx),
             }
         };
         let fields = [cx.subscribe_in(&query, window, on(false)), cx.subscribe_in(&with, window, on(true))];
@@ -316,14 +316,14 @@ impl Shell {
             }
             let agreed = matches!(event, PaletteEvent::Submit(_)) && palette.read(cx).chosen() == Some(0);
             this.palette = None;
-            window.focus(&this.pane().editor.focus_handle(cx));
+            window.focus(&this.pane().editor.focus_handle(cx), cx);
             if agreed {
                 this.swap_notes(found.clone(), cx);
             }
             cx.notify();
         })
         .detach();
-        window.focus(&palette.focus_handle(cx));
+        window.focus(&palette.focus_handle(cx), cx);
         self.palette = Some(palette);
         cx.notify();
     }
@@ -434,7 +434,7 @@ impl Shell {
         if let Some(find) = &mut self.vault_find {
             find.replace ^= true;
             let ready = find.replace && !find.query.read(cx).text().is_empty();
-            window.focus(&if ready { &find.with } else { &find.query }.focus_handle(cx));
+            window.focus(&if ready { &find.with } else { &find.query }.focus_handle(cx), cx);
         }
         cx.notify();
     }
@@ -443,7 +443,7 @@ impl Shell {
     fn vault_switch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(find) = self.vault_find.as_ref().filter(|find| find.replace) {
             let to = if find.with.focus_handle(cx).is_focused(window) { &find.query } else { &find.with };
-            window.focus(&to.focus_handle(cx));
+            window.focus(&to.focus_handle(cx), cx);
         }
     }
 
@@ -540,7 +540,7 @@ impl Shell {
             );
         let rows = find.rows().len();
         let list = uniform_list("vault-rows", rows, cx.processor(Self::render_vault_rows))
-            .track_scroll(find.scroll.clone())
+            .track_scroll(&find.scroll)
             .flex_1()
             .min_h_0()
             .px_1();

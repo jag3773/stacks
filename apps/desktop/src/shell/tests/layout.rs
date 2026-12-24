@@ -72,7 +72,7 @@ fn layout_reuse_matches_full_layout(cx: &mut TestAppContext) {
             if n == 1 { vec!["left", "right", "up", "down", "end", "backspace"] } else { keys.to_vec() };
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(doc, len / 2, cx)));
         cx.run_until_parked();
-        shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+        shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
         for _ in 0..steps {
             let size = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().len());
             match next(8) {

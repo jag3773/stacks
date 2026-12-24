@@ -80,13 +80,13 @@ impl Shell {
                 // No preview for a table: only the confirmed choice counts.
                 if !matches!(event, PaletteEvent::Preview(_)) {
                     this.palette = None;
-                    window.focus(&sheet.focus_handle(cx));
+                    window.focus(&sheet.focus_handle(cx), cx);
                     cx.notify();
                 }
                 return;
             };
             this.palette = None;
-            window.focus(&sheet.focus_handle(cx));
+            window.focus(&sheet.focus_handle(cx), cx);
             let style = styles.iter().find(|(label, _)| label == name).map(|&(_, style)| style);
             sheet.update(cx, |sheet, cx| match pick {
                 Pick::Delimiter | Pick::Encoding if name == auto => sheet.reformat(None, cx),
@@ -105,7 +105,7 @@ impl Shell {
             cx.notify();
         })
         .detach();
-        window.focus(&palette.focus_handle(cx));
+        window.focus(&palette.focus_handle(cx), cx);
         self.palette = Some(palette);
         cx.notify();
     }

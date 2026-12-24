@@ -173,7 +173,7 @@ impl Shell {
             viewer::ViewerEvent::ToCanvas(text) => this.mermaid_to_canvas(text, window, cx),
         })
         .detach();
-        window.focus(&figure.focus_handle(cx));
+        window.focus(&figure.focus_handle(cx), cx);
         self.pane_mut().set_cover(Cover::Figure(figure));
         cx.notify();
     }
@@ -231,9 +231,9 @@ impl Shell {
         self.load_note(&path, cx);
         self.nav.give_note_room();
         if let Some(canvas) = self.pane().drawing() {
-            window.focus(&canvas.focus_handle(cx));
+            window.focus(&canvas.focus_handle(cx), cx);
         } else if let Some(viewer) = self.pane().viewer() {
-            window.focus(&viewer.focus_handle(cx));
+            window.focus(&viewer.focus_handle(cx), cx);
         }
         self.settle_nav(window, cx);
     }

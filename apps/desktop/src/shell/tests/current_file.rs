@@ -27,8 +27,7 @@ fn frames(cx: &mut gpui::VisualTestContext) {
 
 fn current(cx: &mut gpui::VisualTestContext, name: &str) {
     frames(cx);
-    // GPUI 0.2.2 keeps old debug selectors between frames: compare the bounds of a stable
-    // selector, rather than treating an old selector's presence as a row still being current.
+    // The mark must be on this row, not only somewhere: compare the bounds of the two.
     let row = if name.ends_with(".md") { name.trim_end_matches(".md") } else { name };
     let expected = cx.debug_bounds(leak(format!("nav-row-{row}"))).unwrap();
     let current = cx.debug_bounds("nav-current").unwrap();
@@ -169,7 +168,7 @@ fn the_current_file_is_separate_from_tree_selection(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| {
         s.nav.clear_marked();
         s.nav.set_sel(Some(root.join("Drawing.svg")));
-        window.focus(s.nav.focus());
+        window.focus(s.nav.focus(), cx);
         cx.notify();
     });
     cx.simulate_keystrokes("down");

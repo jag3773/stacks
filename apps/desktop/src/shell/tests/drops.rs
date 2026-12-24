@@ -134,7 +134,7 @@ fn drops_journey(cx: &mut TestAppContext) {
         shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Idées")),
         "the dropped note is a note of the vault"
     );
-    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), notebook);
     // At the end of a note without a final newline, then in a note stored in a subfolder.

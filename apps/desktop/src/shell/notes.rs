@@ -194,7 +194,7 @@ impl Shell {
         self.new_note(String::new(), cx);
         self.pane_mut().new_dir = dir;
         self.nav.give_note_room();
-        window.focus(&self.pane().editor.focus_handle(cx));
+        window.focus(&self.pane().editor.focus_handle(cx), cx);
         self.settle_nav(window, cx);
     }
 
@@ -605,7 +605,7 @@ impl Shell {
             None => {
                 self.fresh_tab(window, cx);
                 self.new_note(vault::new_note_text(name), cx);
-                window.focus(&self.pane().editor.focus_handle(cx));
+                window.focus(&self.pane().editor.focus_handle(cx), cx);
             }
         }
     }

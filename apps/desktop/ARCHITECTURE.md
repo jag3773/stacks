@@ -166,7 +166,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 - **Interface text** always goes through `tr("English", "Français")`. Tests run in French.
 - **Pure first**: logic that can be a pure function lives in `logic/` and is unit-tested there;
   every user journey is tested end to end with simulated keystrokes (GPUI's test platform).
-- **No new dependency** without asking: `Cargo.lock` comes from GPUI 0.2.2's and is fragile.
+- **No new dependency** without asking: `Cargo.lock` descends from GPUI's own: add one at a time, never a global update.
 - **A diagram file never loses what it says**: its source starts with `version N` (`diagram::VERSION`).
   A line this version cannot read is kept and written back; a file of a higher (or unreadable)
   version is not a diagram for this build (`Diagram::from_svg` is `None`, `Diagram::newer` is true)

@@ -15,7 +15,7 @@ fn label_editing_goes_by_displayed_character(cx: &mut TestAppContext) {
     let canvas = shell.update_in(cx, |s, window, cx| {
         s.load_note(&file, cx);
         let canvas = s.pane().drawing().cloned().unwrap();
-        window.focus(&canvas.focus_handle(cx));
+        window.focus(&canvas.focus_handle(cx), cx);
         canvas
     });
     cx.run_until_parked();
@@ -220,11 +220,12 @@ fn the_cursor_follows_the_glyphs_in_classes_arrows_and_at_any_zoom(cx: &mut Test
             cx.simulate_input(zoom);
         }
         let inside = canvas.read_with(cx, |c, _| c.spot(100., 60.));
-        cx.simulate_event(gpui::ScrollWheelEvent {
+        cx.simulate_event(gpui::ScrollEvent {
             position: inside,
             delta: gpui::ScrollDelta::Pixels(point(px(37.), px(-21.))),
             modifiers: gpui::Modifiers::none(),
             touch_phase: gpui::TouchPhase::Moved,
+            ..Default::default()
         });
         cx.run_until_parked();
         let scale = canvas.read_with(cx, |c, _| f32::from(c.spot(1., 0.).x - c.spot(0., 0.).x));
@@ -387,11 +388,12 @@ fn an_input_method_composes_in_a_label(cx: &mut TestAppContext) {
         cx.simulate_input("+");
     }
     let inside = canvas.read_with(cx, |c, _| c.spot(100., 30.));
-    cx.simulate_event(gpui::ScrollWheelEvent {
+    cx.simulate_event(gpui::ScrollEvent {
         position: inside,
         delta: gpui::ScrollDelta::Pixels(point(px(-53.), px(17.))),
         modifiers: Modifiers::none(),
         touch_phase: gpui::TouchPhase::Moved,
+        ..Default::default()
     });
     cx.run_until_parked();
     canvas.update(cx, |c, cx| c.write_in(link, Slot::Start, cx));

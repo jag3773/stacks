@@ -75,10 +75,11 @@ use std::{
 };
 
 use gpui::{
-    Animation, AnimationExt, App, Application, Bounds, ClipboardItem, Context, CursorStyle, Decorations, Div, Entity,
-    FocusHandle, Focusable, KeyBinding, MouseButton, MouseMoveEvent, ObjectFit, PathPromptOptions, Pixels, Point,
-    ResizeEdge, Size, Stateful, TitlebarOptions, Transformation, Window, WindowBackgroundAppearance, WindowBounds,
-    WindowDecorations, WindowOptions, div, ease_out_quint, img, percentage, point, prelude::*, px, size, svg,
+    Animation, AnimationExt, App, Bounds, ClipboardItem, Context, CursorStyle, Decorations, Div, Entity, FocusHandle,
+    Focusable, KeyBinding, MouseButton, MouseMoveEvent, ObjectFit, PathPromptOptions, Pixels, Point, ResizeEdge, Size,
+    Stateful, Task, TitlebarOptions, Transformation, Window, WindowBackgroundAppearance, WindowBounds,
+    WindowDecorations, WindowHandle, WindowOptions, div, ease_out_quint, img, percentage, point, prelude::*, px, size,
+    svg,
 };
 
 use canvas::{Canvas, CanvasEvent};
@@ -357,10 +358,10 @@ impl Shell {
                 this.restore_panes(tree, saved, panes.starts_with("v3 "), &root, window, cx);
                 this.panes_saved = this.panes_state();
                 if this.nav.panel() == Panel::Full {
-                    window.focus(this.nav.focus());
+                    window.focus(this.nav.focus(), cx);
                 }
             }
-            None => window.focus(&this.focus),
+            None => window.focus(&this.focus, cx),
         }
         this.watch(cx);
         this.listen(window, cx);
@@ -408,11 +409,11 @@ impl Shell {
 pub fn run() {
     #[cfg(target_os = "linux")]
     platform::skip_absent_nvidia_driver();
-    Application::new().with_assets(Assets).run(|cx: &mut App| {
+    gpui_platform::application().with_assets(Assets).run(|cx: &mut App| {
         bind_keys(cx);
         init_fonts(cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
-        cx.on_window_closed(|cx| cx.quit()).detach();
+        cx.on_window_closed(|cx, _| cx.quit()).detach();
 
         let (vault, recent) = config::load_config();
         let lost = vault.clone().filter(|v| !v.is_dir());
@@ -420,7 +421,7 @@ pub fn run() {
         // `stacks --capture`: the input line alone, in a small undecorated window.
         // Without a chosen vault, the app opens as usual to ask for one.
         if let Some(root) = vault.clone().filter(|_| std::env::args().any(|arg| arg == "--capture")) {
-            cx.open_window(
+            let opened = cx.open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(560.), px(96.)), cx))),
                     titlebar: None,
@@ -431,12 +432,11 @@ pub fn run() {
                     ..Default::default()
                 },
                 |window, cx| cx.new(|cx| Capture::new(root, window, cx)),
-            )
-            .unwrap();
-            return cx.activate(true);
+            );
+            return show(opened, cx);
         }
         let bounds = Bounds::centered(None, size(px(860.), px(720.)), cx);
-        cx.open_window(
+        let opened = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions { title: Some("Stacks".into()), ..Default::default() }),
@@ -458,10 +458,18 @@ pub fn run() {
                     shell
                 })
             },
-        )
-        .unwrap();
-        cx.activate(true);
+        );
+        show(opened, cx);
     });
+}
+
+/// Brings the app to the front once its window is open. Without a window there is no app: it stops.
+fn show<V: 'static>(opened: Task<gpui::Result<WindowHandle<V>>>, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        opened.await.expect("the window did not open");
+        cx.update(|cx| cx.activate(true));
+    })
+    .detach();
 }
 
 #[cfg(test)]

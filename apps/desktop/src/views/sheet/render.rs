@@ -146,7 +146,7 @@ impl Render for Sheet {
             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, cx| this.let_go(cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, cx| this.let_go(cx)))
-            .on_scroll_wheel(cx.listener(|this, e: &ScrollWheelEvent, _, cx| this.wheel(e, cx)));
+            .on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| this.wheel(e, cx)));
 
         line::keys(div(), cx, |this| this.edit.as_mut(), |_, _| ())
             .size_full()

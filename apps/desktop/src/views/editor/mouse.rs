@@ -62,7 +62,7 @@ impl Editor {
                 window,
                 cx,
             );
-            for modifiers in [none, gpui::Modifiers::secondary_key(), gpui::Modifiers::shift()] {
+            for modifiers in [none, gpui::Modifiers::secondary_key(cx), gpui::Modifiers::shift()] {
                 self.aim_hand(at, modifiers, cx);
             }
             self.drop_point(at);
@@ -454,7 +454,7 @@ impl Editor {
         let lr = self.line_range(i);
         let line = &self.content[lr.clone()];
         let col = i - lr.start;
-        if e.modifiers.secondary()
+        if e.modifiers.secondary(cx)
             && let Some((range, link)) = md::links(line).into_iter().find(|(r, _)| r.contains(&col))
         {
             // A link to a heading or a block of a note opens the note there.
@@ -467,7 +467,7 @@ impl Editor {
             }
             return cx.emit(if e.modifiers.shift { EditorEvent::OpenAside(link) } else { EditorEvent::Open(link) });
         }
-        if !e.modifiers.secondary()
+        if !e.modifiers.secondary(cx)
             && let Some(at) = self.checkbox_at(e.position)
         {
             return self.flip_box(at, cx);
@@ -644,7 +644,7 @@ impl Editor {
         self.aim_hand(e.position, e.modifiers, cx);
     }
 
-    pub(super) fn scroll(&mut self, e: &ScrollWheelEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn scroll(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let delta = e.delta.pixel_delta(px(26.));
         // Shift + wheel, or horizontal touchpad gesture: a table too wide scrolls.
         let (dx, dy) = if e.modifiers.shift { (delta.y, delta.x) } else { (delta.x, delta.y) };

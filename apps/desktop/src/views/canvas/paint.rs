@@ -18,7 +18,7 @@ impl Line {
     ) -> gpui::Result<()> {
         let mut x = origin.x;
         for part in &self.parts {
-            part.paint(point(x, origin.y), line_height, window, cx)?;
+            part.paint(point(x, origin.y), line_height, TextAlign::Left, None, window, cx)?;
             x += part.width;
         }
         Ok(())

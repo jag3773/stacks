@@ -56,7 +56,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(finding(cx), Some(("hiver".into(), 1, 1)));
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load("hiver hiver".into(), 0, cx)));
     // What a click in the note does: the keys go back to it, the bar stays.
-    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     cx.run_until_parked();
     assert_eq!(finding(cx), Some(("hiver".into(), 1, 2)));
     cx.simulate_input("x");
@@ -126,7 +126,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         shell.read_with(cx, |s, cx| s.pane().editor.read(cx).hand())
     };
     assert_eq!(over(cx, gpui::Modifiers::none()), None);
-    assert_eq!(over(cx, gpui::Modifiers::secondary_key()), Some(CursorStyle::PointingHand));
+    assert_eq!(over(cx, secondary_key()), Some(CursorStyle::PointingHand));
     // A checkbox in code stays text.
     j.load(cx, "`[ ]` et\n\n```\n[ ]\n```\n", 0);
     let code = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(2).unwrap()) + gpui::point(px(3.), px(0.));

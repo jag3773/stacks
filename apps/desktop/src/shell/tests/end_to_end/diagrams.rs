@@ -61,9 +61,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_click(at, held);
     };
     click(cx, (20., 50.), gpui::Modifiers::none());
-    click(cx, (350., 40.), gpui::Modifiers::secondary_key());
+    click(cx, (350., 40.), secondary_key());
     assert_eq!(canvas.read_with(cx, |c, _| c.picked()), 2);
-    click(cx, (350., 40.), gpui::Modifiers::secondary_key());
+    click(cx, (350., 40.), secondary_key());
     assert_eq!(canvas.read_with(cx, |c, _| c.picked()), 1);
     // Delete removes the selected shape, and the arrow attached to it.
     drag(cx, (350., 40.), (350., 40.));
@@ -167,7 +167,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         s.toasts.clear();
         s.load_note(&newer, cx);
         let viewer = s.pane().viewer().cloned().unwrap();
-        window.focus(&viewer.focus_handle(cx));
+        window.focus(&viewer.focus_handle(cx), cx);
     });
     cx.run_until_parked();
     assert!(shell.read_with(cx, |s, _| s.pane().drawing().is_none()
@@ -183,7 +183,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         s.toasts.clear();
         s.load_note(&mixed, cx);
         let canvas = s.pane().drawing().cloned().unwrap();
-        window.focus(&canvas.focus_handle(cx));
+        window.focus(&canvas.focus_handle(cx), cx);
         canvas
     });
     cx.run_until_parked();
@@ -242,7 +242,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let canvas = shell.update_in(cx, |s, window, cx| {
         s.load_note(&old, cx);
         let canvas = s.pane().drawing().cloned().unwrap();
-        window.focus(&canvas.focus_handle(cx));
+        window.focus(&canvas.focus_handle(cx), cx);
         canvas
     });
     cx.run_until_parked();

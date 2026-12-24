@@ -54,7 +54,7 @@ impl Shell {
                 .cloned()
                 .filter(|_| matches!(event, PaletteEvent::Submit(_)));
             this.palette = None;
-            window.focus(&this.pane().editor.focus_handle(cx));
+            window.focus(&this.pane().editor.focus_handle(cx), cx);
             match (chosen, act) {
                 (Some(template), TemplateAct::New) => {
                     // The note is born in the folder chosen in the tree, never in the templates one.
@@ -72,7 +72,7 @@ impl Shell {
                         move |this, name, window, cx| {
                             // Note born, we write: the cursor is at its mark, focus in the editor.
                             if this.create_from(&template, &name, &dir, window, cx).is_some() {
-                                window.focus(&this.pane().editor.focus_handle(cx));
+                                window.focus(&this.pane().editor.focus_handle(cx), cx);
                             }
                         },
                     );
@@ -83,7 +83,7 @@ impl Shell {
             cx.notify();
         })
         .detach();
-        window.focus(&palette.focus_handle(cx));
+        window.focus(&palette.focus_handle(cx), cx);
         self.palette = Some(palette);
         cx.notify();
     }
@@ -164,7 +164,7 @@ impl Shell {
         let text = markdown::templatize(self.pane().editor.read(cx).text());
         let name = self.pane().path.as_deref().map(vault::stem).unwrap_or_default();
         self.ask(tr("Name of the template", "Nom du modèle"), &name, window, cx, move |this, name, window, cx| {
-            window.focus(&this.pane().editor.focus_handle(cx));
+            window.focus(&this.pane().editor.focus_handle(cx), cx);
             let Some(root) = this.vault.clone() else { return };
             let dir = vault::template_dir(&root, &this.dirs).unwrap_or_else(|| root.join("Templates"));
             let path = dir.join(format!("{name}.md"));

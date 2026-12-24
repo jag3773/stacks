@@ -16,6 +16,17 @@ fn areas(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> Vec<Bounds<
     (0..count).map(|g| cx.debug_bounds(leak(format!("pane-{g}"))).unwrap_or_else(|| panic!("pane-{g}"))).collect()
 }
 
+/// The bounds of the pane shown on the whole window: the others are not drawn.
+fn lone(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, group: usize) -> Bounds<Pixels> {
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let count = shell.read_with(cx, |s, _| s.groups.len());
+    for other in (0..count).filter(|g| *g != group) {
+        assert!(cx.debug_bounds(leak(format!("pane-{other}"))).is_none(), "pane {other} is drawn too");
+    }
+    cx.debug_bounds(leak(format!("pane-{group}"))).unwrap()
+}
+
 /// No two panes overlap, and each keeps its minimum size.
 fn apart(areas: &[Bounds<Pixels>]) {
     for (i, a) in areas.iter().enumerate() {
@@ -115,7 +126,7 @@ fn panes_split_move_resize_and_come_back(cx: &mut TestAppContext) {
     // Alt+Shift+Enter: the pane on the whole window, then back.
     cx.simulate_keystrokes("alt-shift-enter");
     assert_eq!(shell.read_with(cx, |s, _| s.zoomed), Some(2));
-    let alone = areas(&shell, cx)[2];
+    let alone = lone(&shell, cx, 2);
     assert!(alone.size.width > px(1000.) && alone.size.height > px(800.), "{alone:?}");
     cx.simulate_keystrokes("alt-shift-enter");
     assert_eq!(shell.read_with(cx, |s, _| s.zoomed), None);
@@ -128,7 +139,7 @@ fn panes_split_move_resize_and_come_back(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(320.), px(720.)));
     cx.run_until_parked();
     assert_eq!(shell.read_with(cx, |s, _| s.alone()), Some(2));
-    let alone = areas(&shell, cx)[2];
+    let alone = lone(&shell, cx, 2);
     assert!(alone.size.width > px(270.) && alone.size.height > px(650.), "{alone:?}");
     cx.simulate_resize(size(px(1400.), px(900.)));
     cx.run_until_parked();
@@ -369,7 +380,7 @@ fn an_outside_write_redraws_the_open_diagram(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.pane().drawing() == Some(&canvas)), "the same canvas, not a new one");
 
     // Undo goes back to what was shown, and that is written.
-    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().drawing().unwrap().focus_handle(cx)));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().drawing().unwrap().focus_handle(cx), cx));
     cx.simulate_keystrokes("secondary-z");
     cx.run_until_parked();
     assert_eq!(canvas.read_with(cx, |c, _| c.diagram().shapes.len()), 1);

@@ -353,9 +353,12 @@ pub(super) fn install(cx: &mut App, binds: &[keys::Bind]) {
     let binds: Vec<KeyBinding> = binds
         .iter()
         .filter_map(|bind| {
-            let action = cx.build_action(bind.action, None).ok()?;
+            let mut action = cx.build_action(bind.action, None).ok()?;
+            if action.as_any().is::<crate::ui::widgets::Press>() {
+                action = Box::new(gpui::NoAction);
+            }
             let context = bind.context.map(|context| gpui::KeyBindingContextPredicate::parse(context).unwrap().into());
-            KeyBinding::load(&bind.keys, action, context, false, None, &gpui::DummyKeyboardMapper).ok()
+            KeyBinding::load(&bind.keys, action, context, false, None, cx).ok()
         })
         .collect();
     cx.clear_key_bindings();

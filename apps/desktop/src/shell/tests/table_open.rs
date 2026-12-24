@@ -89,7 +89,7 @@ fn an_empty_csv_opens_as_a_table(cx: &mut TestAppContext) {
 fn a_table_opened_from_the_editor_stays(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = window(cx, "focus", &[("data.csv", b"a,b\n1,2\n")]);
     let focus_editor = |cx: &mut gpui::VisualTestContext| {
-        shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+        shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
         frames(cx);
     };
     for how in ["open_note", "palette", "link"] {
@@ -129,7 +129,7 @@ fn a_table_opened_in_the_second_pane_stays(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     frames(cx);
     assert_eq!(shell.read_with(cx, |s, _| s.active), 1);
-    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx)));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     frames(cx);
     open(&shell, cx, &root, "data.csv");
     shell.update(cx, |s, cx| s.open_note(&root.join("data.csv"), cx));

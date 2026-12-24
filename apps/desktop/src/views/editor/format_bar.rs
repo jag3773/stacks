@@ -192,7 +192,7 @@ impl Editor {
                     .tooltip(crate::ui::widgets::tip(names[i], String::new(), t))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        window.focus(&this.focus);
+                        window.focus(&this.focus, cx);
                         this.bar.swatches = false;
                         this.each(cx, |this, cx| this.paint_with(i, cx));
                     }))
@@ -271,7 +271,7 @@ impl Editor {
         let lit = |flag: u16| on & flag != 0;
         let styled = |i: usize, flag: u16, face: gpui::AnyElement| {
             button(i, face, lit(flag)).on_click(cx.listener(move |this, _, window, cx| {
-                window.focus(&this.focus);
+                window.focus(&this.focus, cx);
                 this.each(cx, |this, cx| this.mark(flag, cx));
             }))
         };
@@ -279,7 +279,7 @@ impl Editor {
         let listed = |i: usize, style: ListStyle, path: &'static str| {
             let lit = tools.list == Some(style);
             button(i, icon(path, lit), lit).on_click(cx.listener(move |this, _, window, cx| {
-                window.focus(&this.focus);
+                window.focus(&this.focus, cx);
                 this.restyle(if lit { ListStyle::Text } else { style }, cx);
             }))
         };
@@ -289,7 +289,7 @@ impl Editor {
                 .map(|n| {
                     button(7 + n, icon(paths[n], false), false)
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            window.focus(&this.focus);
+                            window.focus(&this.focus, cx);
                             this.table_op(ops[n], cx);
                         }))
                         .into_any_element()
@@ -303,7 +303,7 @@ impl Editor {
                 // The size is picked on the grid, as with `/table`.
                 button(10, icon("table.svg", false), false)
                     .on_click(cx.listener(|this, _, window, cx| {
-                        window.focus(&this.focus);
+                        window.focus(&this.focus, cx);
                         this.grid = Some((3, 3));
                         this.grid_typed.clear();
                         cx.notify();
@@ -363,7 +363,7 @@ impl Editor {
                     .tooltip(crate::ui::widgets::tip(tr("Highlight color", "Couleur du surlignage"), String::new(), t))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(|this, _, window, cx| {
-                        window.focus(&this.focus);
+                        window.focus(&this.focus, cx);
                         this.bar.swatches = !this.bar.swatches;
                         cx.notify();
                     }))
@@ -372,7 +372,7 @@ impl Editor {
             .child(separator())
             .child(styled(5, md::CODE, icon("code.svg", lit(md::CODE))))
             .child(button(6, icon("link.svg", false), false).on_click(cx.listener(|this, _, window, cx| {
-                window.focus(&this.focus);
+                window.focus(&this.focus, cx);
                 this.link(cx);
             })))
             .child(separator())
@@ -414,7 +414,7 @@ impl Editor {
             .tooltip(crate::ui::widgets::tip(tr("Formatting", "Mise en forme"), String::new(), t))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|this, _, window, cx| {
-                window.focus(&this.focus);
+                window.focus(&this.focus, cx);
                 this.bar.open = !this.bar.open;
                 this.bar.swatches = false;
                 cx.notify();

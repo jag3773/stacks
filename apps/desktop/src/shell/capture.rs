@@ -48,7 +48,7 @@ impl Capture {
             _ => {}
         })
         .detach();
-        window.focus(&field.focus_handle(cx));
+        window.focus(&field.focus_handle(cx), cx);
         field
     }
 }

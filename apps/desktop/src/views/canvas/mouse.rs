@@ -143,7 +143,7 @@ impl Canvas {
 
     /// A right click: what is under it is selected, and the menu of what can be done with it opens there.
     pub(super) fn context_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus);
+        window.focus(&self.focus, cx);
         self.set_tool(Tool::Select, cx);
         self.library = None;
         let p = self.world(e.position);
@@ -203,7 +203,7 @@ impl Canvas {
     }
 
     pub(super) fn mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus);
+        window.focus(&self.focus, cx);
         if self.press_text(e) {
             (self.context, self.shapes, self.relations) = (None, false, false);
             return cx.notify();
@@ -308,7 +308,7 @@ impl Canvas {
                     }
                     (None, None, Some(id)) => {
                         // Shift+click or Ctrl+click: the shape joins the selection, or leaves it.
-                        if e.modifiers.shift || e.modifiers.secondary() {
+                        if e.modifiers.shift || e.modifiers.secondary(cx) {
                             match self.selected.iter().position(|s| *s == id) {
                                 Some(i) => drop(self.selected.remove(i)),
                                 None => self.selected.push(id),
@@ -343,7 +343,7 @@ impl Canvas {
                         Drag::None
                     }
                     (None, None, None) => {
-                        if !(e.modifiers.shift || e.modifiers.secondary()) {
+                        if !(e.modifiers.shift || e.modifiers.secondary(cx)) {
                             self.selected.clear();
                         }
                         Drag::Marquee { from: p, to: p }
@@ -584,9 +584,9 @@ impl Canvas {
     }
 
     /// The wheel moves the view; with Ctrl (Cmd), it zooms around the pointer.
-    pub(super) fn scroll(&mut self, e: &ScrollWheelEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn scroll(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let delta = e.delta.pixel_delta(px(26.));
-        if e.modifiers.secondary() {
+        if e.modifiers.secondary(cx) {
             let o = self.bounds.origin;
             let at = (f32::from(e.position.x - o.x), f32::from(e.position.y - o.y));
             (self.zoom, self.pan) =

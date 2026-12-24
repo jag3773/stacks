@@ -90,7 +90,7 @@ fn sharing_empty_drafts_and_pending_dialogs(cx: &mut TestAppContext) {
         let before = state(&shell, cx);
         assert!(before.0.is_none());
         choose(cx, 0);
-        assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), text);
+        assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap_or_default(), text);
         choose(cx, 3);
         // Another tab can become active while the OS dialog is pending.
         shell.update_in(cx, |s, window, cx| s.focus_group(1, window, cx));

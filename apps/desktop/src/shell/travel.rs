@@ -104,14 +104,14 @@ impl Shell {
                         .editor
                         .update(cx, |editor, cx| editor.set_view(entry.place.at.0, entry.place.scroll.1, cx));
                 }
-                window.focus(&self.pane().editor.focus_handle(cx));
+                window.focus(&self.pane().editor.focus_handle(cx), cx);
             }
             Shown::File(path) => {
                 self.load_note(&path, cx);
                 // A table takes back its cell and input; an image has nothing to take back.
                 if let Some(sheet) = self.shown_sheet() {
                     sheet.update(cx, |sheet, cx| sheet.set_view(entry.place.at, entry.place.scroll, cx));
-                    window.focus(&sheet.focus_handle(cx));
+                    window.focus(&sheet.focus_handle(cx), cx);
                 }
             }
         }

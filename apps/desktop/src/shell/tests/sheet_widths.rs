@@ -23,7 +23,7 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
         let sheet = shell.read_with(cx, |s, _| s.shown_sheet().expect("the table is shown"));
-        shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx)));
+        shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx), cx));
         sheet
     };
     let sheet = open(cx, &csv);
@@ -48,7 +48,7 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     draw(cx);
     assert!(cx.debug_bounds("sheet-width").is_some(), "the width shows in a pill while dragging");
     cx.simulate_mouse_up(edge + point(px(60.), px(0.)), MouseButton::Left, Modifiers::none());
-    // The pill goes with the drag (GPUI keeps old debug bounds: the drag state says it).
+    // The pill goes with the drag.
     assert!(!sheet.read_with(cx, |s, _| s.resizing()), "released");
     draw(cx);
     let (a2, b2) = (col(cx, 0), col(cx, 1));

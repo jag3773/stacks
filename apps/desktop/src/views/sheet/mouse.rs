@@ -67,13 +67,13 @@ impl Sheet {
     }
 
     pub(super) fn press(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus);
+        window.focus(&self.focus, cx);
         self.finish(cx);
         let extend = e.modifiers.shift;
         let hit = self.hit(e.position);
         // Ctrl+click on a cell, a row or a column: what is selected stays so,
         // another selection starts. A plain click keeps only its own.
-        let adding = e.modifiers.secondary();
+        let adding = e.modifiers.secondary(cx);
         let mut kept = std::mem::take(&mut self.more);
         match hit {
             Hit::Cell(..) | Hit::Row(_) | Hit::Col(_) if adding && !extend => kept.push((self.anchor, self.cursor)),
@@ -188,7 +188,7 @@ impl Sheet {
     }
 
     /// The wheel scrolls; with Shift, sideways.
-    pub(super) fn wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
+    pub(super) fn wheel(&mut self, e: &ScrollEvent, cx: &mut Context<Self>) {
         let mut delta = e.delta.pixel_delta(px(ROW));
         if e.modifiers.shift && delta.x == px(0.) {
             delta = Point { x: delta.y, y: px(0.) };

@@ -67,7 +67,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // A preview does not enter the history: "back" returns to where we came from, and
     // "forward" still leads to the table.
     shell.update_in(cx, |s, window, cx| {
-        window.focus(s.nav.focus());
+        window.focus(s.nav.focus(), cx);
         s.preview_note(&hist_b, window, cx);
     });
     assert_eq!(seen(cx), on_note(&hist_b));
@@ -180,7 +180,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     fs::write(pane("C"), "# Pane C\n\n[[Pane E]]\n").unwrap();
     j.settle(cx);
     let link = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of("# Pane C\n\n[[Pa".len()).unwrap());
-    cx.simulate_click(link, gpui::Modifiers { shift: true, ..gpui::Modifiers::secondary_key() });
+    cx.simulate_click(link, gpui::Modifiers { shift: true, ..secondary_key() });
     assert_eq!(shown(cx), sides(1, &["C", "E"]));
     // « Ouvrir à côté » in the tree menu.
     shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::OpenAside, Some(pane("D")), window, cx));

@@ -52,6 +52,11 @@ pub(super) const WATCH: Duration = Duration::from_secs(3);
 /// A note's autosave (`SAVE_DELAY`) with some margin; the table's, 400 ms too, fires within it.
 pub(super) const SAVED: Duration = notes::SAVE_DELAY.saturating_add(Duration::from_millis(100));
 
+/// Cmd on macOS, Ctrl elsewhere: gpui's own asks for the `App`, which a test does not hold.
+pub(super) fn secondary_key() -> gpui::Modifiers {
+    if cfg!(target_os = "macos") { gpui::Modifiers::command() } else { gpui::Modifiers::control() }
+}
+
 /// Lets the vault watcher see what changed on disk: two of its rounds, the window drawn after each.
 pub(super) fn watch(cx: &mut gpui::VisualTestContext) {
     for _ in 0..2 {

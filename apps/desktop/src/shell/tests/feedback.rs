@@ -152,7 +152,7 @@ fn a_corrupt_picture_opened_alone_says_so(cx: &mut TestAppContext) {
         // As when it is picked in the panel: the focus is there, not in the note, which would take over again.
         shell.update_in(cx, |s, window, cx| {
             s.open_note(&path, cx);
-            window.focus(s.nav.focus());
+            window.focus(s.nav.focus(), cx);
         });
         for _ in 0..6 {
             cx.executor().advance_clock(SAVED);
@@ -251,8 +251,7 @@ fn a_long_list_page_draws_the_rows_in_view(cx: &mut TestAppContext) {
     shell.update(cx, |s, cx| s.rescan(&root, cx));
     shell.update_in(cx, |s, window, cx| s.open_listing(dir.clone(), window, cx));
     settle(cx);
-    // gpui keeps the debug bounds of earlier frames: the row under the middle must be there, at its
-    // place in this frame. Above it, the rows left out are a space (the first child after the titles).
+    // The row under the middle must be there, at its place in this frame. Above it, the rows left out are a space (the first child after the titles).
     let drawn = |cx: &mut gpui::VisualTestContext| {
         let (view, first, row) = shell.read_with(cx, |s, _| {
             let scroll = s.pane().listing().unwrap().scroll();
@@ -270,7 +269,7 @@ fn a_long_list_page_draws_the_rows_in_view(cx: &mut TestAppContext) {
     let (centre, _, skipped) = drawn(cx);
     assert_eq!(skipped, px(0.), "nothing left out above the first row");
     let wheel = |cx: &mut gpui::VisualTestContext, dy: f32| {
-        cx.simulate_event(gpui::ScrollWheelEvent {
+        cx.simulate_event(gpui::ScrollEvent {
             position: centre,
             delta: gpui::ScrollDelta::Pixels(point(px(0.), px(dy))),
             ..Default::default()
