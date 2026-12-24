@@ -1,50 +1,52 @@
-[package]
-name = "stacks"
+[workspace]
+resolver = "3"
+members = ["apps/desktop", "crates/logic", "crates/mcp", "crates/platform", "crates/store", "xtask"]
+default-members = ["apps/desktop"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
-description = "A fast desktop app for a vault of Markdown notes and a research library"
+rust-version = "1.89"
 license = "MIT"
 repository = "https://github.com/jag3773/stacks"
+publish = false
 
-[dependencies]
-# Déjà tirée par gpui, à la même version : images PNG du serveur MCP.
+[workspace.dependencies]
+logic = { path = "crates/logic" }
+mcp = { path = "crates/mcp" }
+platform = { path = "crates/platform" }
+store = { path = "crates/store" }
+
+# Many versions below are the ones GPUI already brings: sharing them keeps the binary small and the lock still.
 base64 = "0.22.1"
-# Déjà tirée par gpui, à la même version : l'archive de la sauvegarde.
 flate2 = "1.1.4"
 gpui = "0.2.2"
 latex-rust = "2.1.0"
+libc = "0.2.177"
 mermaid-rs-renderer = { version = "0.3.1", default-features = false }
-# Le système signale les changements du coffre (inotify, FSEvents…). La 7 et non la 8 : celle-ci
-# exige bitflags 2.11 (via kqueue-sys) et ferait bouger le Cargo.lock de GPUI.
+# File-change events (FSEvents, inotify). 7 and not 8: 8 needs bitflags 2.11 through kqueue-sys and would move GPUI's lock.
 notify = "7"
-# Comes with svg2pdf, at the same version: the pages and the links of an exported PDF.
 pdf-writer = "0.12.1"
-# Déjà tirée par gpui, à la même version : expressions régulières de la recherche.
 regex = "1.12.2"
-# Déjà tirées par gpui, aux mêmes versions : import et export des schémas.
 resvg = { version = "0.45.1", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 roxmltree = "0.20.0"
+# `rc`: the shared lists of a note go into JSON as they are.
+serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1.0.145"
-# A note exported as PDF: its pages drawn as SVG, the text kept as text. Reuses the usvg of gpui.
-svg2pdf = { version = "0.13.0", default-features = false, features = ["text", "image"] }
-# Comes with usvg and svg2pdf, at the same version: the widths of the letters, to lay out a printed page.
-ttf-parser = "0.25.1"
-# Déjà tirée par gpui, à la même version : somme de contrôle de la mise à jour.
 sha2 = "0.10.9"
+svg2pdf = { version = "0.13.0", default-features = false, features = ["text", "image"] }
+ttf-parser = "0.25.1"
 unicode-segmentation = "1.13.3"
 unicode-width = "0.2.2"
 
-# Déjà tirée par gpui, à la même version : la date locale, que la bibliothèque standard ignore.
-[target.'cfg(unix)'.dependencies]
-libc = "0.2.177"
+[profile.dev]
+debug = "line-tables-only"
 
-[dev-dependencies]
-gpui = { version = "0.2.2", features = ["test-support"] }
-
-# Déjà tirée par gpui, à la même version : icône de stacks.exe.
-[target.'cfg(windows)'.build-dependencies]
-embed-resource = "3.0"
+# Text shaping, SVG and layout run in most tests: built with some optimisation, once, the suite takes a
+# fraction of the time. Our own crates stay quick to compile.
+[profile.dev.package."*"]
+opt-level = 1
+debug = false
 
 [profile.release]
 # The whole program optimised as one: 6 % smaller than "thin", and no slower.

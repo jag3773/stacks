@@ -618,30 +618,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bref"
-version = "0.4.9"
-dependencies = [
- "base64",
- "embed-resource",
- "flate2",
- "gpui",
- "latex-rust",
- "libc",
- "mermaid-rs-renderer",
- "notify",
- "pdf-writer",
- "regex",
- "resvg",
- "roxmltree",
- "serde_json",
- "sha2",
- "svg2pdf",
- "ttf-parser 0.25.1",
- "unicode-segmentation",
- "unicode-width",
-]
-
-[[package]]
 name = "bstr"
 version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3049,6 +3025,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "logic"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "roxmltree",
+ "serde_json",
+ "unicode-segmentation",
+ "unicode-width",
+]
+
+[[package]]
 name = "loop9"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3138,6 +3125,20 @@ checksum = "8ea1f30cedd69f0a2954655f7188c6a834246d2bcf1e315e2ac40c4b24dc9519"
 dependencies = [
  "cfg-if",
  "rayon",
+]
+
+[[package]]
+name = "mcp"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "logic",
+ "platform",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "sha2",
+ "store",
 ]
 
 [[package]]
@@ -3849,6 +3850,23 @@ name = "pkg-config"
 version = "0.3.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7edddbd0b52d732b21ad9a5fab5c704c14cd949e5e9a1ec5929a24fded1b904c"
+
+[[package]]
+name = "platform"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "latex-rust",
+ "libc",
+ "logic",
+ "mermaid-rs-renderer",
+ "pdf-writer",
+ "resvg",
+ "serde_json",
+ "sha2",
+ "svg2pdf",
+ "ttf-parser 0.25.1",
+]
 
 [[package]]
 name = "png"
@@ -5027,6 +5045,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "stacks"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "embed-resource",
+ "gpui",
+ "logic",
+ "mcp",
+ "platform",
+ "regex",
+ "resvg",
+ "serde_json",
+ "store",
+ "ttf-parser 0.25.1",
+ "unicode-segmentation",
+ "unicode-width",
+]
+
+[[package]]
 name = "stacksafe"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5052,6 +5089,15 @@ name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
+
+[[package]]
+name = "store"
+version = "0.1.0"
+dependencies = [
+ "logic",
+ "notify",
+ "platform",
+]
 
 [[package]]
 name = "strict-num"
@@ -6920,6 +6966,13 @@ name = "xmlwriter"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
+
+[[package]]
+name = "xtask"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "yazi"

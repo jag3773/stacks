@@ -1,0 +1,20 @@
+[package]
+name = "logic"
+description = "Pure functions: Markdown, wikilinks, front matter, dates, diagrams, search"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+regex.workspace = true
+roxmltree.workspace = true
+serde_json.workspace = true
+unicode-segmentation.workspace = true
+unicode-width.workspace = true
+
+[features]
+# Test helpers other crates' tests use, and the interface in French as the tests expect. Dev-dependencies only.
+testing = []

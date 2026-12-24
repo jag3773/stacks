@@ -1,0 +1,22 @@
+[package]
+name = "store"
+description = "The vault files and their index: the only writer of both"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+logic.workspace = true
+notify.workspace = true
+platform.workspace = true
+
+[dev-dependencies]
+logic = { workspace = true, features = ["testing"] }
+platform = { workspace = true, features = ["testing"] }
+
+[features]
+# Test helpers other crates' tests use, and the interface in French as the tests expect. Dev-dependencies only.
+testing = ["logic/testing", "platform/testing"]
