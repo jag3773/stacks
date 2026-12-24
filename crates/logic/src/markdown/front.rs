@@ -1,6 +1,6 @@
 //! Front matter (YAML header): where it ends, its keys and values, list pages, aliases.
 
-use crate::front::{PropertyValue, get_property, properties, remove_property, set_property, typed};
+use crate::front::{PropertyValue, block, get_property, properties, remove_property, set_property, typed};
 
 /// Length of the front matter block, its closing line and that line's line ending
 /// included; zero if there is none. It starts on line 1 with `---` and closes with `---`
@@ -130,10 +130,39 @@ pub fn cell_order(a: &str, b: &str) -> std::cmp::Ordering {
     }
 }
 
-/// Other names of the note, given by the `aliases` key of its front matter: a `[[link]]` can
+/// Other names of the note, given by `aliases` or `alias` in its front matter: a `[[link]]` can
 /// target it by one of them.
 pub fn aliases(text: &str) -> Vec<String> {
-    front_values(text, "aliases")
+    front_list(text, ["aliases", "alias"], &[','])
+}
+
+/// The tags of the front matter, `tags` or `tag`, without their `#`, as written.
+pub fn front_tags(text: &str) -> Vec<String> {
+    let tags = front_list(text, ["tags", "tag"], &[',', ' ']);
+    tags.iter().map(|tag| tag.trim_start_matches('#').to_string()).filter(|tag| !tag.is_empty()).collect()
+}
+
+/// The items of a property known under two names, in any case and any form YAML has. A plain text is cut at
+/// `cuts`. When the block is not valid YAML, the line of the key is still read on its own.
+fn front_list(text: &str, keys: [&str; 2], cuts: &[char]) -> Vec<String> {
+    let Some(yaml) = block(text).map(|at| &text[at]) else { return Vec::new() };
+    // The second name is the start of the first: most notes have neither, and YAML is slow to read.
+    if !yaml.to_ascii_lowercase().contains(&keys[1][..3]) {
+        return Vec::new();
+    }
+    let properties = properties(text);
+    let found = properties.iter().filter(|(key, _)| keys.iter().any(|k| key.eq_ignore_ascii_case(k)));
+    let mut items: Vec<String> = found
+        .flat_map(|(_, value)| match value {
+            PropertyValue::List(items) => items.clone(),
+            other => other.text().split(cuts).map(|item| item.trim().trim_matches(['"', '\'']).to_string()).collect(),
+        })
+        .collect();
+    if properties.is_empty() {
+        let text = text.trim_start_matches('\u{feff}');
+        items = keys.iter().flat_map(|key| front_values(text, key)).collect();
+    }
+    items.into_iter().map(|item| item.trim().to_string()).filter(|item| !item.is_empty()).collect()
 }
 
 #[cfg(test)]
@@ -156,6 +185,30 @@ mod tests {
         assert_eq!(set_front(list, "a", "x, y, z"), list);
         // Not safe to edit: left as it is.
         assert_eq!(set_front("---\na: 1\na: 2\n---\n", "a", "3"), "---\na: 1\na: 2\n---\n");
+    }
+
+    #[test]
+    fn tags_and_aliases_come_in_every_form_of_yaml() {
+        for front in [
+            "tags: [a, B/c]",
+            "tags: a, B/c",
+            "tags: a B/c",
+            "Tags:\n  - a\n  - '#B/c'",
+            "tag:\n- a\n- B/c",
+            "tags:\n\n  - a\n  - B/c",
+            "tags: [a, B/c] # why",
+            "tag: [a,\n B/c]",
+            "\"tags\": [a, B/c]",
+            // Not YAML, for a key is written twice: the line is still read.
+            "tags: [a, B/c]\nx: 1\nx: 2",
+        ] {
+            assert_eq!(front_tags(&format!("---\n{front}\n---\n")), ["a", "B/c"], "{front}");
+            let marked = format!("\u{feff}---\r\n{}\r\n---\r\n", front.replace('\n', "\r\n"));
+            assert_eq!(front_tags(&marked), ["a", "B/c"], "{front}");
+        }
+        assert_eq!(aliases("---\nalias: One name\n---\n"), ["One name"]);
+        assert_eq!(aliases("---\naliases:\n  - One name\n  - \"Two, three\"\n---\n"), ["One name", "Two, three"]);
+        assert!(aliases("---\ntags: a\n---\nalias: b").is_empty() && front_tags("tags: a").is_empty());
     }
 
     #[test]

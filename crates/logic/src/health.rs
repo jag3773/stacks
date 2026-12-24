@@ -8,8 +8,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::markdown::{self, Link};
-use super::note::Note;
+use super::markdown::{self, Link, LinkStyle, Reference, WikiLink};
+use super::note::{Note, NoteKey, md_stem};
 use crate::lang::fold;
 
 /// A picture heavier than this is worth a look: 5 MB.
@@ -135,11 +135,13 @@ pub fn scan(vault: &Vault) -> Vec<Finding> {
 /// note counts once, as the index keeps it.
 pub fn broken_count(vault: &Vault) -> usize {
     let known = known_names(vault);
-    let templates: HashSet<String> =
-        vault.notes.iter().filter(|n| (vault.template)(n)).map(|n| n.name.to_lowercase()).collect();
+    let templates: HashSet<String> = vault.notes.iter().filter(|n| (vault.template)(n)).map(|n| key(&n.name)).collect();
     let live = vault.notes.iter().filter(|n| !(vault.template)(n));
     live.flat_map(|n| n.links.iter())
-        .filter(|link| !known.contains(link.as_str()) && !templates.contains(link.as_str()))
+        .map(|link| (link, link.name()))
+        .filter(|(link, name)| {
+            ![link.as_str(), name.as_str()].iter().any(|key| known.contains(*key) || templates.contains(*key))
+        })
         .count()
 }
 
@@ -147,8 +149,8 @@ pub fn broken_count(vault: &Vault) -> usize {
 fn known_names(vault: &Vault) -> HashSet<String> {
     let mut known: HashSet<String> = HashSet::new();
     for note in vault.notes.iter().filter(|n| !(vault.template)(n)) {
-        known.insert(note.name.to_lowercase());
-        known.extend(note.aliases.iter().map(|alias| alias.to_lowercase()));
+        known.insert(key(&note.name));
+        known.extend(note.aliases.iter().map(|alias| key(alias)));
     }
     known.extend(vault.files.iter().map(|file| file_key(&file.path)));
     known.extend(vault.dirs.iter().map(|dir| file_key(dir)));
@@ -208,11 +210,20 @@ pub fn unbracket(text: &str, row: usize, target: &str) -> Option<String> {
         let mut done = 0;
         for (range, link) in markdown::links(line) {
             let embed = range.start > 0 && line.as_bytes()[range.start - 1] == b'!';
-            if embed || !matches!(link, Link::Wiki(name) if name.to_lowercase() == wanted) {
+            let shown = match link {
+                Link::Wiki(name) if name.to_lowercase() == wanted => {
+                    let link = WikiLink::parse(&line[range.start + 2..range.end - 2]);
+                    link.alias.unwrap_or(link.to)
+                }
+                Link::File(path) if file_stem(&path).to_lowercase() == wanted => {
+                    markdown::web_link(&line[range.clone()])
+                        .map_or("", |(text, _)| &line[range.start + text.start..range.start + text.end])
+                }
+                _ => continue,
+            };
+            if embed {
                 continue;
             }
-            let inner = &line[range.start + 2..range.end - 2];
-            let shown = inner.split_once('|').map_or(inner, |(_, shown)| shown);
             out.push_str(&line[done..range.start]);
             out.push_str(shown.trim());
             done = range.end;
@@ -221,6 +232,12 @@ pub fn unbracket(text: &str, row: usize, target: &str) -> Option<String> {
         out.push_str(&line[done..]);
     }
     changed.then_some(out)
+}
+
+/// The name of the file of an address, as `links` reports it.
+fn file_stem(path: &str) -> &str {
+    let path = path.split('#').next().unwrap_or_default();
+    md_stem(path.rsplit('/').next().unwrap_or_default())
 }
 
 /// The existing names closest to `target`, ignoring case and accents: all those at the smallest
@@ -284,16 +301,27 @@ fn place(finding: &Finding) -> (&Path, usize) {
     }
 }
 
-/// The lowercase file name of a path, the way a link names a file.
+/// The file name of a path, the way a link names a file.
 fn file_key(path: &Path) -> String {
-    path.file_name().unwrap_or_default().to_string_lossy().to_lowercase()
+    key(&path.file_name().unwrap_or_default().to_string_lossy())
+}
+
+fn key(name: &str) -> String {
+    NoteKey::of(name).as_str().to_string()
+}
+
+/// A link written `link` answers to one of the names, with its folders or without.
+// ponytail: `Folder/Note` counts as found when a note of that name is in another folder; the index of the store
+// knows better.
+fn is_known(known: &HashSet<String>, link: &NoteKey) -> bool {
+    known.contains(link.as_str()) || known.contains(link.name().as_str())
 }
 
 /// Broken links and links to templates, line by line, outside code blocks and front matter.
 fn links(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
     let known = known_names(vault);
     let templates: HashMap<String, &Note> =
-        vault.notes.iter().filter(|n| (vault.template)(n)).map(|n| (n.name.to_lowercase(), n)).collect();
+        vault.notes.iter().filter(|n| (vault.template)(n)).map(|n| (key(&n.name), n)).collect();
     let names: Vec<&str> = live
         .iter()
         .map(|n| n.name.as_str())
@@ -302,40 +330,39 @@ fn links(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
     let mut found = Vec::new();
     for note in live {
         // The index already lists its links: most notes are passed over without reading their text.
-        if note.links.iter().all(|link| known.contains(link.as_str())) {
+        if note.links.iter().all(|link| is_known(&known, link)) {
             continue;
         }
-        let start = markdown::front_matter(&note.body);
-        let skipped = note.body[..start].lines().count();
-        let mut in_code = false;
-        for (row, line) in note.body[start..].lines().enumerate() {
-            if markdown::is_fence(line) {
-                in_code = !in_code;
+        let (mut row, mut at) = (0, 0);
+        let mut seen: Vec<(usize, NoteKey)> = Vec::new();
+        for link in markdown::read(&note.body).references.iter().filter(|link| !link.property) {
+            row += note.body[at..link.range.start].matches('\n').count();
+            at = link.range.start;
+            let target = link_name(link);
+            let name = NoteKey::of(target);
+            if target.is_empty() || is_known(&known, &name) || seen.contains(&(row, name.clone())) {
                 continue;
             }
-            if in_code {
-                continue;
-            }
-            let mut seen: Vec<String> = Vec::new();
-            for (_, link) in markdown::links(line) {
-                let Link::Wiki(target) = link else { continue };
-                let key = target.to_lowercase();
-                if known.contains(&key) || seen.contains(&key) {
-                    continue;
+            let (note, target) = (note.path.clone(), target.to_string());
+            found.push(match templates.get(name.name().as_str()) {
+                Some(template) => Finding::TemplateLink { note, row, target, template: template.path.clone() },
+                None => {
+                    let closest = closest(&target, names.iter().copied());
+                    Finding::BrokenLink { note, row, target, closest }
                 }
-                seen.push(key.clone());
-                let (at, row) = (note.path.clone(), skipped + row);
-                found.push(match templates.get(&key) {
-                    Some(template) => Finding::TemplateLink { note: at, row, target, template: template.path.clone() },
-                    None => {
-                        let closest = closest(&target, names.iter().copied());
-                        Finding::BrokenLink { note: at, row, target, closest }
-                    }
-                });
-            }
+            });
+            seen.push((row, name));
         }
     }
     found
+}
+
+/// What a link names, as the page shows it: a wikilink as written, a Markdown link by its file.
+fn link_name<'a>(link: &'a Reference) -> &'a str {
+    match link.style {
+        LinkStyle::Wiki => &link.target,
+        LinkStyle::Markdown => md_stem(link.target.rsplit('/').next().unwrap_or_default()),
+    }
 }
 
 /// Names and aliases answered by more than one note.
@@ -450,38 +477,15 @@ pub fn is_empty(text: &str) -> bool {
 }
 
 /// The files a note points to with a plain Markdown link, `[text](folder/file.pdf)`, by their lowercase
-/// file name: the index keeps only wikilinks and displayed pictures. Web addresses, anchors and code
-/// blocks are left out.
+/// file name. Web addresses, anchors, code and comments are left out.
 pub fn local_links(text: &str) -> Vec<String> {
     let mut found = Vec::new();
-    let mut in_code = false;
-    for line in text[markdown::front_matter(text)..].lines() {
-        if markdown::is_fence(line) {
-            in_code = !in_code;
-            continue;
-        }
-        if in_code {
-            continue;
-        }
-        let mut rest = line;
-        while let Some(at) = rest.find("](") {
-            let after = &rest[at + 2..];
-            let Some(end) = after.find(')') else { break };
-            // `<path with spaces>` and `path "title"` keep only the path.
-            let inner = after[..end].trim();
-            let target = match inner.strip_prefix('<') {
-                Some(quoted) => quoted.split('>').next().unwrap_or(""),
-                None => inner.split(' ').next().unwrap_or(""),
-            };
-            let target = target.split(['#', '?']).next().unwrap_or("").replace("%20", " ");
-            let web = target.contains("://") || target.starts_with("mailto:");
-            if !target.is_empty() && !web {
-                let name = target.rsplit(['/', '\\']).next().unwrap_or(&target).to_lowercase();
-                if !name.is_empty() && !found.contains(&name) {
-                    found.push(name);
-                }
-            }
-            rest = &after[end..];
+    for link in markdown::read(text).references.iter().filter(|link| link.style == LinkStyle::Markdown) {
+        // `file.pdf?raw=true`, as copied from a web page.
+        let path = link.target.split('?').next().unwrap_or_default();
+        let name = path.rsplit(['/', '\\']).next().unwrap_or_default().to_lowercase();
+        if !name.is_empty() && !found.contains(&name) {
+            found.push(name);
         }
     }
     found
@@ -490,9 +494,11 @@ pub fn local_links(text: &str) -> Vec<String> {
 /// Pictures and attachments nothing links, and pictures over `HEAVY`.
 fn files(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
     let mut linked: HashSet<String> =
-        live.iter().flat_map(|n| n.links.iter().map(|link| link.as_str().to_string())).collect();
+        live.iter().flat_map(|n| n.links.iter().map(|link| link.name().as_str().to_string())).collect();
     // A plain Markdown link to a file uses it too: only notes that point at a file are read.
-    linked.extend(live.iter().filter(|n| n.body.contains("](")).flat_map(|n| local_links(&n.body)));
+    linked.extend(
+        live.iter().filter(|n| n.body.contains("](")).flat_map(|n| local_links(&n.body)).map(|name| key(&name)),
+    );
     let mut found = Vec::new();
     for file in vault.files {
         if file.kind != FileKind::Document && !linked.contains(&file_key(&file.path)) {
@@ -516,23 +522,23 @@ fn is_dated(name: &str) -> bool {
 fn orphans(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
     let mut by_name: HashMap<String, usize> = HashMap::new();
     for (i, note) in live.iter().enumerate() {
-        by_name.entry(note.name.to_lowercase()).or_insert(i);
+        by_name.entry(key(&note.name)).or_insert(i);
     }
     for (i, note) in live.iter().enumerate() {
         for alias in note.aliases.iter() {
-            by_name.entry(alias.to_lowercase()).or_insert(i);
+            by_name.entry(key(alias)).or_insert(i);
         }
     }
     let files: HashSet<String> = vault.files.iter().map(|f| file_key(&f.path)).collect();
     let mut linked = vec![false; live.len()];
     for (i, note) in live.iter().enumerate() {
         for link in note.links.iter() {
-            match by_name.get(link.as_str()) {
+            match by_name.get(link.as_str()).or_else(|| by_name.get(link.name().as_str())) {
                 Some(&j) if j != i => {
                     linked[i] = true;
                     linked[j] = true;
                 }
-                _ if files.contains(link.as_str()) => linked[i] = true,
+                _ if files.contains(link.name().as_str()) => linked[i] = true,
                 _ => {}
             }
         }

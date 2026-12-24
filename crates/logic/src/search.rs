@@ -510,12 +510,17 @@ mod tests {
         assert_eq!(found("t").len(), 4);
         assert_eq!(found("2026-11-02"), [("", (2026, 11, 2))]);
         assert!(found("2026-02-30").is_empty() && found("2026-1-2").is_empty() && found("zz").is_empty());
-        // `[text](address)`: a single link, over its whole range; neither an image nor a path.
+        // `[text](address)`: a single link, over its whole range; not an image.
         let l = links("lire [la doc](https://a.b/c#d) et ![img](https://a.b/i.png)");
         assert_eq!(l[0], (5..30, Link::Url("https://a.b/c#d".into())));
         assert_eq!(l[1], (41..58, Link::Url("https://a.b/i.png".into())));
         assert_eq!(l.len(), 2);
-        assert!(links("[x](fichier.md) [y]( ) [a [b](c)").is_empty());
+        let file = |at, to: &str| (at, Link::File(to.into()));
+        assert_eq!(
+            links("[x](mon%20fichier.md#é) [y]( ) [a [b](c)"),
+            [file(0..24, "mon fichier.md#é"), file(35..41, "c")]
+        );
+        assert_eq!(links("[[#Titre]] [z](zotero://a)"), [(0..10, Link::Wiki("#Titre".into()))]);
         assert_eq!(web_link("[la doc](mailto:a@b.c) suite"), Some((1..7, 9..21)));
         assert!(is_url("https://a.b") && !is_url("https://") && !is_url("https://a b") && !is_url("a.b"));
         let mut flags = vec![0u16; 31];

@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use {
     logic::lang::{date_name, time_name},
-    logic::{embed, embed::Anchor, markdown, markdown::Link, rank},
+    logic::{embed, embed::Anchor, markdown, rank},
     platform::{clock, link},
     store::vault as files,
 };
@@ -218,7 +218,7 @@ pub fn read_note(vault: &Vault, args: &Value) -> Outcome {
         "tags": note.tags,
         "aliases": note.aliases,
         "text": shown,
-        "links": outgoing(vault, &text),
+        "links": outgoing(vault, &note.path, &text),
         "embeds": embeds(vault, &text),
         "comments": comments_of(&text),
         "revision": revision,
@@ -240,20 +240,20 @@ fn section_text(text: &str, section: &str) -> Result<String, String> {
     })
 }
 
-fn outgoing(vault: &Vault, text: &str) -> Vec<Value> {
+fn outgoing(vault: &Vault, path: &Path, text: &str) -> Vec<Value> {
     let mut found = Vec::new();
     let mut seen = Vec::new();
-    for (row, line) in markdown::walk(text).enumerate().filter(|(_, l)| l.outside()) {
-        for (_, link) in markdown::links(line.text) {
-            let Link::Wiki(name) = link else { continue };
-            let target = name;
-            if target.is_empty() || seen.contains(&target.to_lowercase()) {
-                continue;
-            }
-            seen.push(target.to_lowercase());
-            let resolved = wiki_path(vault, &target);
-            found.push(json!({"target": target, "path": resolved, "line": row + 1}));
+    let (mut row, mut at) = (1, 0);
+    for link in markdown::read(text).references {
+        row += text[at..link.range.start].matches('\n').count();
+        at = link.range.start;
+        if link.property || link.target.is_empty() || seen.contains(&link.target.to_lowercase()) {
+            continue;
         }
+        seen.push(link.target.to_lowercase());
+        let resolved = logic::wiki::resolve_from(&vault.notes, &link.target, Some(path), |n| vault.is_template(n));
+        let resolved = resolved.map(|note| vault::rel(&vault.root, &note.path));
+        found.push(json!({"target": link.target, "path": resolved, "line": row}));
     }
     found
 }
@@ -297,11 +297,12 @@ pub fn note_links(vault: &Vault, args: &Value) -> Outcome {
     let text = fs::read_to_string(&path).unwrap_or_default();
     let pictures: Vec<Value> = text
         .lines()
-        .filter_map(|line| markdown::image(line).map(|(_, name)| name))
+        .flat_map(markdown::images)
+        .map(|image| image.path)
         .map(|name| json!({"name": name, "path": vault.find_file(&name).ok().map(|p| vault::rel(&vault.root, &p))}))
         .collect();
     Outcome::ok(json!({
-        "outgoing": outgoing(vault, &text),
+        "outgoing": outgoing(vault, &path, &text),
         "backlinks": back,
         "tags": note.tags,
         "embeds": embeds(vault, &text),
@@ -492,11 +493,8 @@ pub fn append_to_note(vault: &mut Vault, args: &Value) -> Outcome {
             Err(message) => return Outcome::err(message),
         },
         None => {
-            let mut next = body.trim_end().to_string();
-            next.push_str("\n\n");
-            next.push_str(text.trim());
-            next.push('\n');
-            next
+            let end = files::line_ending(&body);
+            format!("{}{end}{end}{}{end}", body.trim_end(), with_ending(text.trim(), end))
         }
     };
     if let Err(message) = files::write(&path, &next).map_err(disk) {
@@ -524,17 +522,20 @@ fn append_under(text: &str, heading: &str, extra: &str) -> Result<String, String
     let level = heads[at].0;
     let end =
         heads[at + 1..].iter().find(|(next, _, _)| *next <= level).map(|(_, _, start)| *start).unwrap_or(text.len());
-    let mut out = text[..end].trim_end().to_string();
-    out.push_str("\n\n");
-    out.push_str(extra.trim());
-    out.push('\n');
+    let mark = files::line_ending(text);
+    let mut out = format!("{}{mark}{mark}{}{mark}", text[..end].trim_end(), with_ending(extra.trim(), mark));
     if end < text.len() {
-        if !text[end..].starts_with('\n') {
-            out.push('\n');
+        if !text[end..].starts_with(['\r', '\n']) {
+            out.push_str(mark);
         }
         out.push_str(&text[end..]);
     }
     Ok(out)
+}
+
+/// `text` with the line endings of the note it is added to.
+fn with_ending(text: &str, end: &str) -> String {
+    text.lines().collect::<Vec<_>>().join(end)
 }
 
 pub fn rename_note(vault: &mut Vault, args: &Value) -> Outcome {

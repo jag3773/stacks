@@ -1,9 +1,11 @@
 //! What the index keeps of a note's text. The reading itself is `logic::markdown` and `logic::front`: there
 //! is no parser here. A change to what this keeps moves `schema::VERSION`.
 
+use std::collections::HashSet;
+
 use logic::{
     front::{self, PropertyValue},
-    markdown::{self, CODE, Link, WikiLink},
+    markdown,
 };
 use platform::atomic::name_key;
 use unicode_segmentation::UnicodeSegmentation;
@@ -43,97 +45,47 @@ pub(super) fn parse(text: &str, stem: &str, template: bool) -> Parsed {
         return parsed;
     }
     parsed.properties = front::properties(text);
+    parsed.aliases = markdown::aliases(text);
+    let reading = markdown::read(text);
     let mut tags = Tags::default();
-    for item in listed(&parsed.properties, text, ["tags", "tag"], &[',', ' ']) {
-        tags.add(item.trim_start_matches('#'));
+    markdown::front_tags(text).iter().for_each(|tag| tags.add(tag));
+    reading.tags.into_iter().for_each(|tag| tags.add(text[tag].trim_start_matches('#')));
+    parsed.tags = tags.list;
+    let (mut line, mut at) = (1, 0);
+    for link in reading.references {
+        line += text[at..link.range.start].matches('\n').count();
+        at = link.range.start;
+        parsed.links.push(Written {
+            line,
+            text: shortened(text, at),
+            target: link.target.into_owned(),
+            anchor: link.anchor.map(|anchor| anchor.into_owned()),
+            embed: link.embed,
+        });
     }
-    parsed.aliases = listed(&parsed.properties, text, ["aliases", "alias"], &[',']);
-    // A property links as the text does.
-    for (at, line) in text[..meta].lines().enumerate() {
-        links(line, at + 1, &mut parsed.links, None);
-    }
-    let above = text[..meta].matches('\n').count();
-    for (at, line) in markdown::walk(&text[meta..]).enumerate().filter(|(_, line)| line.outside()) {
-        links(line.text.trim_end(), above + at + 1, &mut parsed.links, Some(&mut tags));
-    }
-    parsed.tags = tags.0;
     parsed
 }
 
 /// The tags of a note, once each whatever their case, as first written.
 #[derive(Default)]
-struct Tags(Vec<String>);
+struct Tags {
+    list: Vec<String>,
+    known: HashSet<String>,
+}
 
 impl Tags {
     fn add(&mut self, tag: &str) {
-        if !tag.is_empty() && !self.0.iter().any(|known| name_key(known) == name_key(tag)) {
-            self.0.push(tag.to_string());
+        if !tag.is_empty() && self.known.insert(name_key(tag)) {
+            self.list.push(tag.to_string());
         }
     }
 }
 
-/// The items of a property known under several names, in any case. A plain text is cut at `cuts`. When the
-/// block is not valid YAML, the line of the key is still read on its own.
-fn listed(properties: &[(String, PropertyValue)], text: &str, keys: [&str; 2], cuts: &[char]) -> Vec<String> {
-    let found = properties.iter().filter(|(key, _)| keys.iter().any(|k| key.eq_ignore_ascii_case(k)));
-    let mut items: Vec<String> = found
-        .flat_map(|(_, value)| match value {
-            PropertyValue::List(items) => items.clone(),
-            other => other.text().split(cuts).map(String::from).collect(),
-        })
-        .collect();
-    if properties.is_empty() {
-        items = keys.iter().flat_map(|key| markdown::front_values(text, key)).collect();
-    }
-    items.into_iter().map(|item| item.trim().to_string()).filter(|item| !item.is_empty()).collect()
-}
-
-/// The links and tags of a line outside code.
-fn links(line: &str, number: usize, found: &mut Vec<Written>, mut tags: Option<&mut Tags>) {
-    if !line.contains(['[', '#']) {
-        return;
-    }
-    let flags = if line.contains('`') { markdown::flags(line, 0) } else { Vec::new() };
-    let in_code = |at: usize| flags.get(at).is_some_and(|f| f & CODE != 0);
-    for (range, link) in markdown::links(line) {
-        if in_code(range.start) {
-            continue;
-        }
-        let written = &line[range.clone()];
-        match link {
-            Link::Tag(_) => {
-                if let Some(tags) = tags.as_deref_mut() {
-                    tags.add(written.trim_start_matches('#'));
-                }
-            }
-            Link::Wiki(_) => {
-                let Some(inner) = written.strip_prefix("[[").and_then(|w| w.strip_suffix("]]")) else { continue };
-                let link = WikiLink::parse(inner);
-                found.push(Written {
-                    line: number,
-                    text: shortened(line, range.start),
-                    // In a table the bar before the alias is written `\|`.
-                    target: link.target().trim_end_matches('\\').to_string(),
-                    anchor: link.anchor().map(|anchor| anchor.trim_end_matches('\\').to_string()),
-                    embed: line[..range.start].ends_with('!'),
-                });
-            }
-            _ => {}
-        }
-    }
-    // `![](picture.png)` shows a file of the vault as `![[picture.png]]` does.
-    if let Some((range, path)) = markdown::image(line)
-        && !line[range.start..].starts_with("![[")
-        && !markdown::is_url(&path)
-        && !in_code(range.start)
-    {
-        let text = shortened(line, range.start);
-        found.push(Written { line: number, text, target: path, anchor: None, embed: true });
-    }
-}
-
-/// The line, cut around the link at byte `at` when it is long.
-fn shortened(line: &str, at: usize) -> String {
+/// The line of byte `at`, where a link starts, cut around it when it is long.
+fn shortened(text: &str, at: usize) -> String {
+    let start = text[..at].rfind('\n').map_or(0, |end| end + 1);
+    let line = text[start..].lines().next().unwrap_or_default();
+    let at = at - start;
     let line_start = line.len() - line.trim_start().len();
     let trimmed = line.trim();
     if trimmed.chars().count() <= LINE {
@@ -167,6 +119,11 @@ mod tests {
             targets("| [[Note\\|alias]] |\n![](img/a%20b.png)\n![](https://x.org/a.png)"),
             [(1, "Note".into()), (2, "img/a b.png".into())]
         );
+        let text = "[t](../a/b.md#Part) [[#Here]]\n~~~\n[[no]]\n~~~\n%%\n[[no]]\n%%\n![](a.png) ![](b.png)";
+        let links = parse(text, "x", false).links;
+        assert_eq!((links[0].target.as_str(), links[0].anchor.as_deref()), ("../a/b.md", Some("Part")));
+        assert_eq!((links[1].target.as_str(), links[1].anchor.as_deref()), ("", Some("Here")));
+        assert_eq!((links[2].line, links[3].target.as_str(), links.len()), (8, "b.png", 4));
     }
 
     #[test]

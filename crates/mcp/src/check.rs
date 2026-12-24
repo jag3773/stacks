@@ -150,7 +150,8 @@ fn names_aliases_and_a_change_on_disk() {
     touch(&root.join("Named.md"), 3_000);
     let mut vault = open(&root);
     let first = ok(notes::read_note(&vault, &json!({"note": "Alpha"})));
-    assert_eq!(first["path"], "Other/Alpha.md");
+    // The nearest to the top, not the last one written: a link means the same note tomorrow.
+    assert_eq!(first["path"], "Alpha.md");
     // The alias is not the note that is also named that way: a real name wins, and here `nom` is only an alias.
     assert_eq!(ok(notes::read_note(&vault, &json!({"note": "nom"})))["path"], "Alpha.md");
     fs::write(root.join("Fresh.md"), "# Fresh\n\njust written\n").unwrap();
@@ -324,6 +325,12 @@ fn bytes_on_disk_stay_bytes() {
     ok(notes::edit_note(&mut vault, &json!({"note": "Crlf", "edits": [{"old": "word", "new": "autre"}]})));
     let text = fs::read_to_string(root.join("Crlf.md")).unwrap();
     assert!(text.starts_with('\u{feff}') && text.contains("\r\n") && text.contains("a: 1") && text.contains("autre"));
+    // What is added ends its lines as the note does.
+    ok(notes::append_to_note(&mut vault, &json!({"note": "Crlf", "text": "one\ntwo"})));
+    ok(notes::append_to_note(&mut vault, &json!({"note": "Crlf", "text": "three", "under": "Crlf"})));
+    let text = fs::read_to_string(root.join("Crlf.md")).unwrap();
+    assert!(text.ends_with("autre\r\n\r\none\r\ntwo\r\n\r\nthree\r\n"), "{text:?}");
+    assert_eq!(text.matches('\n').count(), text.matches("\r\n").count());
     let daily = ok(notes::daily_note(&mut vault, &json!({"date": "2026-01-02", "append": "a line"})));
     assert!(daily["path"].as_str().unwrap().contains("2026-01-02"));
     assert!(fs::read_to_string(root.join("2026-01-02.md")).unwrap().contains("a line"));

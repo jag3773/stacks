@@ -1,7 +1,10 @@
 //! Vault graph maths: edges from links, force-directed layout, node sizes, ring of unlinked notes,
 //! drag propagation. Pure functions; drawing and navigation are in `views/graph.rs`.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use crate::note::{Note, NoteKey};
 
@@ -24,12 +27,25 @@ pub fn edges(notes: &[Note], images: &[PathBuf]) -> Vec<(usize, usize)> {
     for (i, image) in images.iter().enumerate() {
         by_name.entry(NoteKey::of(&image_name(image))).or_insert(notes.len() + i);
     }
+    let mut namesakes: HashMap<NoteKey, Vec<usize>> = HashMap::new();
+    for (i, note) in notes.iter().enumerate() {
+        namesakes.entry(NoteKey::of(&note.name)).or_default().push(i);
+    }
     let mut edges: Vec<(usize, usize)> = notes
         .iter()
         .enumerate()
         .flat_map(|(i, note)| note.links.iter().map(move |link| (i, link)))
         .filter_map(|(i, link)| {
-            let j = *by_name.get(link)?;
+            let j = match by_name.get(link) {
+                Some(j) => *j,
+                None => {
+                    // `Folder/Name`: a note of that name in that folder, or a picture whatever its folder.
+                    let named = namesakes.get(&link.name());
+                    let note = named.and_then(|at| at.iter().copied().find(|&at| notes[at].named(link)));
+                    let picture = || by_name.get(&link.name()).copied().filter(|j| *j >= notes.len());
+                    note.or_else(picture)?
+                }
+            };
             (i != j).then_some((i.min(j), i.max(j)))
         })
         .collect();
@@ -191,8 +207,12 @@ mod tests {
         // No duplicate, no loop, no link to a missing note.
         assert_eq!(edges(&notes, &[]), [(0, 1), (1, 2)]);
         // An image shown by a note is linked to it; it comes after the notes.
-        let notes = [note("a", &["plan.png"]), note("b", &[])];
+        let notes = [note("a", &["img/plan.png"]), note("b", &[])];
         assert_eq!(edges(&notes, &[PathBuf::from("/v/img/Plan.PNG")]), [(0, 2)]);
+        // A path picks one of two namesakes; a folder that is not theirs, neither.
+        let mut notes = [note("n", &["x/b", "z/b"]), note("b", &[]), note("b", &[])];
+        notes[2].path = "/v/x/b.md".into();
+        assert_eq!(edges(&notes, &[]), [(0, 2)]);
     }
 
     #[test]

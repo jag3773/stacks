@@ -12,6 +12,13 @@ pub enum Enter {
 
 /// Behaviour of the Enter key on `line`, cursor at byte `col`.
 pub fn on_enter(line: &str, col: usize, in_code: bool) -> Enter {
+    // A line of a file of Windows ends with `\r`: the new one too.
+    if let Some(bare) = line.strip_suffix('\r').filter(|bare| col <= bare.len()) {
+        return match on_enter(bare, col, in_code) {
+            Enter::Insert(text) => Enter::Insert(text.replacen('\n', "\r\n", 1)),
+            clear => clear,
+        };
+    }
     let (kind, marker) = classify(line, in_code);
     let indent = &line[..indent_len(line)];
     let list = matches!(kind, Kind::Bullet | Kind::Ordered | Kind::Task(_) | Kind::Quote);

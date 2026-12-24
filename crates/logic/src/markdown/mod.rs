@@ -1,19 +1,30 @@
 //! Line-by-line Markdown analysis: pure functions, no dependency on the UI.
 
+mod destination;
+mod fences;
 mod front;
 mod lists;
+mod picture;
+mod refs;
+mod relink;
+mod scan;
 mod tables;
+mod tag;
 mod walk;
 mod wiki;
 
 pub use front::*;
 pub use lists::*;
+pub use picture::{Image, Size, images};
+pub use refs::{Footnote, LinkStyle, Reading, Reference, read};
+pub use relink::{relink, rewrite};
 pub use tables::*;
 pub use walk::{Line, lines as walk};
-pub use wiki::{WikiLink, rewrite as rewrite_wikilinks};
+pub use wiki::WikiLink;
 
-use std::ops::Range;
+use std::{collections::HashSet, ops::Range};
 
+use scan::{Found, What, scan_line};
 use unicode_width::UnicodeWidthStr;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -34,7 +45,10 @@ pub enum Kind {
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Link {
+    /// The note a wikilink names; `#Heading` for a link inside the note.
     Wiki(String),
+    /// The file a Markdown link names, `../folder/note.md#Heading`, its `%20` read as spaces.
+    File(String),
     Url(String),
     Tag(String),
 }
@@ -130,8 +144,8 @@ pub fn classify(line: &str, in_code: bool) -> (Kind, usize) {
     if rest.starts_with('|') {
         return (Kind::Table, 0);
     }
-    if rest == ">" || rest.starts_with("> ") {
-        return (Kind::Quote, indent + rest.len().min(2));
+    if let Some(quoted) = rest.strip_prefix('>') {
+        return (Kind::Quote, indent + 1 + usize::from(quoted.starts_with(' ')));
     }
     let b = rest.as_bytes();
     if b.len() >= 2 && matches!(b[0], b'-' | b'*' | b'+') && b[1] == b' ' {
@@ -158,65 +172,54 @@ pub fn is_url(text: &str) -> bool {
     known && !text.contains(char::is_whitespace)
 }
 
-/// If `rest` starts with a `[text](address)` link: the range of the text and that of the address.
-// ponytail: only addresses with a protocol, without `)`; a link to a vault file
-// is written `[[note]]`. Count parentheses if addresses containing them show up.
+/// If `rest` starts with a `[text](address)` link: the range of the text and that of the address, which leads to
+/// the web or to a file of the vault.
 pub fn web_link(rest: &str) -> Option<(Range<usize>, Range<usize>)> {
-    let close = rest.find("](")?;
-    let end = close + 2 + rest[close + 2..].find(')')?;
-    let (text, url) = (1..close, close + 2..end);
-    let ok = rest.starts_with('[') && !rest[text.clone()].contains(['[', ']']) && is_url(&rest[url.clone()]);
-    ok.then_some((text, url))
+    if !rest.starts_with('[') {
+        return None;
+    }
+    destination::bracketed(rest, false).map(|(parts, _)| (parts.text, parts.address))
 }
 
-/// Wikilinks, `[text](address)` links, URLs and tags of the line, with their byte range.
+/// Links, URLs and tags of the line, with their byte range: what the editor draws and follows. The line is read on
+/// its own; `read` knows the whole note.
 pub fn links(line: &str) -> Vec<(Range<usize>, Link)> {
-    let b = line.as_bytes();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < b.len() {
-        let rest = &line[i..];
-        if rest.starts_with("[[")
-            && let Some(e) = rest.find("]]")
-        {
-            let target = WikiLink::parse(&rest[2..e]).target();
-            if !target.is_empty() {
-                out.push((i..i + e + 2, Link::Wiki(target.to_string())));
-            }
-            i += e + 2;
-            continue;
+    let read = |found: Found| match &found.what {
+        // The web address of a picture opens; the picture itself is `images`.
+        What::Image(parts) => {
+            let at = parts.address.clone();
+            is_url(&line[at.clone()]).then(|| (at.clone(), Link::Url(line[at].to_string())))
         }
-        // `![…](…)` is an image, not a link.
-        if b[i] == b'['
-            && (i == 0 || b[i - 1] != b'!')
-            && let Some((_, url)) = web_link(rest)
-        {
-            out.push((i..i + url.end + 1, Link::Url(rest[url.clone()].to_string())));
-            i += url.end + 1;
-            continue;
-        }
-        if rest.starts_with("http://") || rest.starts_with("https://") {
-            let end = rest.find(|c: char| c.is_whitespace() || c == ')').unwrap_or(rest.len());
-            out.push((i..i + end, Link::Url(rest[..end].to_string())));
-            i += end;
-            continue;
-        }
-        if b[i] == b'#' && (i == 0 || b[i - 1].is_ascii_whitespace()) {
-            let n: usize = rest[1..]
-                .chars()
-                .take_while(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '/'))
-                .map(char::len_utf8)
-                .sum();
-            let tag = &rest[1..1 + n];
-            if tag.chars().any(|c| !c.is_ascii_digit()) {
-                out.push((i..i + 1 + n, Link::Tag(tag.to_lowercase())));
-                i += 1 + n;
-                continue;
+        _ => Some((found.at.clone(), link(line, found)?)),
+    };
+    scan_line(line).into_iter().filter_map(read).collect()
+}
+
+fn link(line: &str, found: Found) -> Option<Link> {
+    let written = &line[found.at];
+    Some(match found.what {
+        What::Wiki => {
+            let link = WikiLink::parse(&written[2..written.len() - 2]);
+            match (link.target(), link.anchor()) {
+                ("", Some(anchor)) => Link::Wiki(format!("#{anchor}")),
+                (target, _) => Link::Wiki(target.to_string()),
             }
         }
-        i += rest.chars().next().map_or(1, char::len_utf8);
-    }
-    out
+        What::Link(parts) => {
+            let address = &line[parts.address];
+            if is_url(address) {
+                return Some(Link::Url(address.to_string()));
+            }
+            if destination::is_outside(address) {
+                return None;
+            }
+            let (path, anchor) = destination::decode(address);
+            Link::File(anchor.map_or(path.to_string(), |anchor| format!("{path}#{anchor}")))
+        }
+        What::Url => Link::Url(written.to_string()),
+        What::Tag => Link::Tag(written[1..].to_lowercase()),
+        _ => return None,
+    })
 }
 
 /// The `[ ]` and `[x]` of the line from byte `from`, alone between spaces, `|` or
@@ -368,7 +371,7 @@ fn links_and_comments(line: &str, from: usize, flags: &mut [u16]) {
         match link {
             Link::Tag(_) => flags[r].iter_mut().for_each(|f| *f |= TAG),
             // `[text](address)`: the text is the link, the rest fades.
-            Link::Url(_) => match web_link(&line[r.start..]) {
+            Link::Url(_) | Link::File(_) => match web_link(&line[r.start..]) {
                 Some((text, address)) => {
                     flags[r.clone()].iter_mut().for_each(|f| *f |= DIM);
                     flags[r.start + text.start..r.start + text.end].iter_mut().for_each(|f| *f = *f & !DIM | LINK);
@@ -720,18 +723,7 @@ pub fn symbols(line: &str, from: usize, flags: &[u16]) -> Vec<(usize, usize, &'s
 /// First image of the line, `![alt](path)` or `![[path]]`: its range
 /// and its path.
 pub fn image(line: &str) -> Option<(Range<usize>, String)> {
-    let start = line.find("![")?;
-    let rest = &line[start + 2..];
-    let (len, path) = if let Some(inner) = rest.strip_prefix('[') {
-        let end = inner.find("]]")?;
-        (end + 5, inner[..end].split('|').next()?)
-    } else {
-        let open = rest.find("](")?;
-        let end = open + rest[open..].find(')')?;
-        (end + 3, rest[open + 2..end].split(" \"").next()?)
-    };
-    let path = path.trim().replace("%20", " ");
-    (!path.is_empty()).then(|| (start..start + len, path))
+    images(line).into_iter().next().map(|image| (image.range, image.path))
 }
 
 /// First formula of the line, `$$…$$` or `$…$`: its range, its source, and
@@ -758,90 +750,78 @@ pub fn math(line: &str) -> Option<(Range<usize>, &str, bool)> {
     None
 }
 
-fn file_name(path: &str) -> &str {
-    path.rsplit('/').next().unwrap_or(path)
-}
-
-/// Tags and wikilinks (lowercase) of a whole note, outside code blocks, deduplicated.
-/// Displayed images appear in it by their file name.
+/// Tags and links (lowercase) of a whole note, outside code, comments and formulas, deduplicated: a wikilink by its
+/// whole target, a Markdown link or picture by the name of its file.
 pub fn index(text: &str) -> (Vec<String>, Vec<String>) {
-    // Front matter tags (`tags: [a, b]`) count as the text's, with or without `#`.
-    let mut tags: Vec<String> = Vec::new();
-    for tag in front_values(text, "tags") {
-        let tag = tag.trim_start_matches('#').to_string();
-        if !tag.is_empty() && !tags.contains(&tag) {
+    let reading = read(text);
+    // Front matter tags (`tags: [a, b]`) count as the text's, with or without `#`. A tag is one whatever its case.
+    let (mut tags, mut known) = (Vec::new(), HashSet::new());
+    let written = reading.tags.into_iter().map(|tag| text[tag].trim_start_matches('#').to_lowercase());
+    for tag in front_tags(text).into_iter().chain(written) {
+        if known.insert(tag.to_lowercase()) {
             tags.push(tag);
         }
     }
-    let mut wikis = Vec::new();
-    for line in walk(&text[front_matter(text)..]).filter(Line::outside).map(|l| l.text) {
-        for (_, link) in links(line) {
-            let (list, item) = match link {
-                Link::Tag(t) => (&mut tags, t),
-                Link::Wiki(w) => (&mut wikis, w.to_lowercase()),
-                Link::Url(_) => continue,
-            };
-            if !list.contains(&item) {
-                list.push(item);
-            }
-        }
-        // A displayed image counts as a link to its file.
-        if let Some((_, path)) = image(line) {
-            let name = file_name(&path).to_lowercase();
-            if !wikis.contains(&name) {
-                wikis.push(name);
-            }
+    let (mut links, mut known) = (Vec::new(), HashSet::new());
+    for link in reading.references.iter().filter(|link| !link.property) {
+        let name = match link.style {
+            LinkStyle::Wiki => &link.target,
+            LinkStyle::Markdown => link.target.rsplit('/').next().unwrap_or_default(),
+        };
+        let name = name.to_lowercase();
+        if !name.is_empty() && known.insert(name.clone()) {
+            links.push(name);
         }
     }
-    (tags, wikis)
-}
-
-/// The text where wikilinks to `old` target `new` (alias and anchor kept,
-/// code blocks, inline code and front matter left as is); `None` if no link changes.
-pub fn relink(text: &str, old: &str, new: &str) -> Option<String> {
-    let old = old.to_lowercase();
-    let meta = front_matter(text);
-    let (body, _) =
-        rewrite_wikilinks(&text[meta..], |w| (w.target().to_lowercase() == old).then(|| w.with(new, w.anchor)));
-    let out = format!("{}{}", &text[..meta], reembed(&body, &old, new));
-    (out != text).then_some(out)
-}
-
-/// The text where `![…](folder/old)` images name the file `new`.
-fn reembed(text: &str, old: &str, new: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for l in walk(text) {
-        let line = &text[l.at..l.end];
-        if l.outside()
-            && let Some((range, path)) = image(line)
-            && !line[range.clone()].starts_with("![[")
-            && file_name(&path).to_lowercase() == old
-        {
-            // The name as written: with its spaces, or as `%20`.
-            let name = file_name(&path);
-            let spot = [name.to_string(), name.replace(' ', "%20")]
-                .into_iter()
-                .find_map(|written| Some((line[range.clone()].rfind(&written)?, written.len())));
-            if let Some((at, len)) = spot {
-                out.push_str(&line[..range.start + at]);
-                out.push_str(&new.replace(' ', "%20"));
-                out.push_str(&line[range.start + at + len..]);
-                continue;
-            }
-        }
-        out.push_str(line);
-    }
-    out
+    (tags, links)
 }
 
 // ----- Callouts and tables -----
 
-/// Kind of callout opened by a `> [!NOTE]` quote (GitHub syntax).
-pub fn callout(line: &str) -> Option<Range<usize>> {
+/// How a callout stands when the note is opened.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Fold {
+    /// No mark: it does not fold.
+    Fixed,
+    /// `[!note]+`
+    Open,
+    /// `[!note]-`
+    Closed,
+}
+
+/// The first line of a callout, `> [!type]- Title`, by the bytes of its parts.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Callout {
+    /// `[!type]`, its brackets included.
+    pub label: Range<usize>,
+    /// The type, without what may follow it after a `|`.
+    pub kind: Range<usize>,
+    pub fold: Fold,
+    /// What is after the marks; empty when the type is the title.
+    pub title: Range<usize>,
+}
+
+/// The callout that a quote line opens.
+pub fn callout_parts(line: &str) -> Option<Callout> {
     let open = line.find('>')? + 1;
     let open = open + indent_len(&line[open..]);
-    let close = line[open..].strip_prefix("[!")?.find(']')?;
-    Some(open..open + close + 3)
+    let inside = line[open..].strip_prefix("[!")?;
+    let close = open + 2 + inside.find(']')?;
+    let kind = line[open + 2..close].find('|').map_or(close, |bar| open + 2 + bar);
+    let (fold, from) = match line.as_bytes().get(close + 1) {
+        Some(b'-') => (Fold::Closed, close + 2),
+        Some(b'+') => (Fold::Open, close + 2),
+        _ => (Fold::Fixed, close + 1),
+    };
+    let title = &line[from..];
+    let start = from + title.len() - title.trim_start().len();
+    let title = start..start + title.trim().len();
+    Some(Callout { label: open..close + 1, kind: open + 2..kind, fold, title })
+}
+
+/// Kind of callout opened by a `> [!NOTE]` quote (GitHub syntax).
+pub fn callout(line: &str) -> Option<Range<usize>> {
+    callout_parts(line).map(|callout| callout.label)
 }
 
 // ----- Gestures on a table: pure functions on the `table` grid (the header, the dash line, the
@@ -1266,6 +1246,9 @@ mod tests {
         assert_eq!(on_enter("- ", 2, false), Enter::Clear);
         assert_eq!(on_enter("  x", 3, false), Enter::Insert("\n  ".into()));
         assert_eq!(on_enter("- a", 3, true), Enter::Insert("\n".into()));
+        assert_eq!(on_enter(">a", 2, false), Enter::Insert("\n>".into()));
+        assert_eq!(on_enter("- a\r", 3, false), Enter::Insert("\r\n- ".into()));
+        assert_eq!(on_enter("- \r", 2, false), Enter::Clear);
     }
 
     #[test]
@@ -1278,6 +1261,30 @@ mod tests {
         assert_eq!(body_start("# Titre"), "# Titre".len());
         assert_eq!(body_start(""), 0);
         assert_eq!(body_start(&format!("{front}seul")), format!("{front}seul").len());
+    }
+
+    #[test]
+    fn a_quote_needs_no_space() {
+        assert_eq!((classify(">a", false), classify("> a", false)), ((Kind::Quote, 1), (Kind::Quote, 2)));
+        assert_eq!((classify(">", false), classify("  >>a", false)), ((Kind::Quote, 1), (Kind::Quote, 3)));
+        assert_eq!(classify(">a", true).0, Kind::Code);
+    }
+
+    #[test]
+    fn a_callout_says_if_it_folds() {
+        let read = |line: &str| {
+            let c = callout_parts(line)?;
+            Some((line[c.kind].to_string(), c.fold, line[c.title].to_string()))
+        };
+        let is = |line: &str, kind: &str, fold, title: &str| {
+            assert_eq!(read(line), Some((kind.into(), fold, title.into())), "{line}");
+        };
+        is("> [!note]- A title ", "note", Fold::Closed, "A title");
+        is(">[!Tip]+", "Tip", Fold::Open, "");
+        is("> [!warning] É", "warning", Fold::Fixed, "É");
+        is("> [!note|left]-é", "note", Fold::Closed, "é");
+        assert_eq!((read("> [!note"), read("[!note]"), read("> x [!note]")), (None, None, None));
+        assert_eq!(callout("> [!note]- x"), Some(2..9));
     }
 
     #[test]

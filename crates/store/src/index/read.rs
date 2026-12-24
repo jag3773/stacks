@@ -134,9 +134,8 @@ impl Index {
         self.list(sql, [key], |row| Ok((path(row.get(0)?), write::from_json(&row.get::<_, String>(1)?))))
     }
 
-    /// The file that a link reaches from the note `from`: `Note`, `Folder/Note#Part|shown`, `[[Note]]`. In
-    /// order: the file at this very path, one whose path ends so, one in the same folder, the shortest
-    /// path, an alias.
+    /// The file that a link reaches from the note `from`: `Note`, `Folder/Note#Part|shown`, `[[Note]]`. The order
+    /// is that of `Names::reach`.
     pub fn resolve(&self, link: &str, from: &VaultPath) -> Option<VaultPath> {
         self.answer(self.names()).and_then(|names| names.resolve(link, from))
     }
@@ -178,7 +177,7 @@ impl Index {
             let (from, target, anchor) =
                 (path(row.get(0)?), row.get::<_, String>(1)?, row.get::<_, Option<String>>(2)?);
             // Without a name, a link stays in its note.
-            let to = if target.is_empty() { Some(from.clone()) } else { names.resolve(&target, &from) };
+            let to = if target.is_empty() { Some(from.clone()) } else { names.reach(&target, &from) };
             let (embed, line) = (row.get(3)?, row.get::<_, i64>(4)? as usize);
             Ok(LinkRow { from, to, target, anchor, embed, line, text: row.get(5)? })
         })
@@ -211,9 +210,9 @@ impl Index {
         Ok(Some(names))
     }
 
-    /// The names as they will be once `from` is called `to`.
-    pub(crate) fn names_after(&self, from: &VaultPath, to: &VaultPath) -> Option<Names> {
-        self.answer(self.names()).map(|names| names.renamed(from, to))
+    /// The names as they are, and as they will be once `from` is called `to`.
+    pub(crate) fn names_around(&self, from: &VaultPath, to: &VaultPath) -> Option<(Arc<Names>, Names)> {
+        self.answer(self.names()).map(|names| (names.clone(), names.renamed(from, to)))
     }
 
     /// The rows of a question.

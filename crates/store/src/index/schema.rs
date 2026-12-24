@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// The tables and what the parser puts in them. Raise it when either changes: every index is rebuilt.
-const VERSION: i32 = 1;
+const VERSION: i32 = 2;
 
 const BUILT: i32 = 0x5374_6b73;
 

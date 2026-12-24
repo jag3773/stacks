@@ -3,10 +3,18 @@
 //!
 //! This module owns the `rename-<process>.json` files beside `index.sqlite`.
 
-use std::{collections::BTreeMap, fs, path::PathBuf};
+mod target;
 
-use logic::{markdown, path::VaultPath};
-use platform::atomic::name_key;
+use std::{
+    collections::{BTreeMap, BTreeSet, HashSet},
+    fs,
+    path::PathBuf,
+};
+
+use logic::{
+    markdown::{self, LinkStyle, Reference},
+    path::VaultPath,
+};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -14,7 +22,7 @@ use crate::{
     error::StoreError,
     files::Expect,
     fs::running,
-    index::{Index, LinkRow, moved},
+    index::{Index, LinkRow, link_key, moved},
 };
 
 /// What a rename did to the notes that link to the file.
@@ -30,8 +38,6 @@ pub struct Relinked {
 struct Plan {
     from: VaultPath,
     to: VaultPath,
-    /// `![](folder/name.png)` is renamed too, by its name.
-    pictures: bool,
     notes: Vec<Rewrite>,
 }
 
@@ -40,7 +46,9 @@ struct Plan {
 struct Rewrite {
     /// Where the note is after the rename.
     note: VaultPath,
+    /// The names in wikilinks, and those in Markdown links: the same one may change in two ways.
     targets: BTreeMap<String, String>,
+    paths: BTreeMap<String, String>,
     /// Fingerprint of the text the rewrite was planned on.
     text: String,
 }
@@ -49,9 +57,7 @@ impl Index {
     /// Renames a file or a folder (`Vault::rename`) and rewrites the links that would no longer reach the
     /// same file, in the text and in the properties. A link that still does, by an alias or by a name that
     /// did not change, stays as written. The index follows. The index must be up to date: links it does not
-    /// know are not rewritten.
-    // ponytail: `![](folder/picture.png)` follows a new name, not a new folder, and only when no other file
-    // has the same name.
+    /// know are not rewritten. A link keeps the way it is written: see `target`.
     pub fn rename_and_relink(&mut self, from: &VaultPath, to: &VaultPath) -> Result<Relinked, StoreError> {
         let plan = self.plan(from, to);
         let journal = self.journal(std::process::id());
@@ -104,60 +110,48 @@ impl Index {
         self.apply(&changed)
     }
 
-    /// The links to rewrite: those of the notes that link to what moves, and of the notes that move.
+    /// The links to rewrite: those of the notes that link to what moves, of the notes that move, and of the notes
+    /// that name a file as the new one will be called, for it may stand in between.
     fn plan(&self, from: &VaultPath, to: &VaultPath) -> Plan {
-        let mut links: Vec<LinkRow> = self.all_links();
-        let linking: std::collections::BTreeSet<VaultPath> = links
+        let mut plan = Plan { from: from.clone(), to: to.clone(), notes: Vec::new() };
+        let Some((names, after)) = self.names_around(from, to) else { return plan };
+        let arriving: HashSet<String> = self
+            .files()
             .iter()
-            .filter(|link| link.from.is_in(from) || link.to.as_ref().is_some_and(|to| to.is_in(from)))
-            .map(|link| link.from.clone())
+            .filter(|file| file.path.is_in(from))
+            .map(|file| link_key(moved(&file.path, from, to).name()))
             .collect();
-        links.retain(|link| linking.contains(&link.from) && !link.target.is_empty());
-        let mut notes: BTreeMap<VaultPath, BTreeMap<String, String>> = BTreeMap::new();
-        let pictures = self.only_picture(from, to);
-        let Some(names) = self.names_after(from, to) else { return Plan::none(from, to) };
-        for link in links {
-            let Some(reached) = &link.to else { continue };
-            let (note, wanted) = (moved(&link.from, from, to), moved(reached, from, to));
-            let reaches = |text: &str| names.resolve(text, &note).as_ref() == Some(&wanted);
-            if reaches(&link.target) {
-                continue;
-            }
-            let with_extension = link.target.to_lowercase().ends_with(".md") || !wanted.is_note();
-            let written = |p: &VaultPath, name: &str| match (with_extension, p.is_root()) {
-                (true, true) => wanted.name().to_string(),
-                (false, true) => name.to_string(),
-                (true, false) => wanted.as_str().to_string(),
-                (false, false) => format!("{p}/{name}"),
-            };
-            // A plain name stays one as long as it is enough to find the file.
-            let plain = written(&VaultPath::root(), wanted.stem());
-            let new = if !link.target.contains('/') && reaches(&plain) {
-                plain
-            } else {
-                written(&wanted.parent(), wanted.stem())
-            };
-            notes.entry(note).or_default().insert(link.target, new);
-        }
-        let rewrite = |(note, targets): (VaultPath, _)| {
-            let before = moved(&note, to, from);
-            Rewrite { text: self.vault().read(&before).map(|text| sum(&text)).unwrap_or_default(), note, targets }
+        let touched = |link: &LinkRow| {
+            link.from.is_in(from)
+                || link.to.as_ref().is_some_and(|to| to.is_in(from) || arriving.contains(&link_key(&link.target)))
         };
-        Plan { from: from.clone(), to: to.clone(), pictures, notes: notes.into_iter().map(rewrite).collect() }
-    }
-
-    /// `from` is a file, not a note, that gets another name, and no other file has the one it had.
-    fn only_picture(&self, from: &VaultPath, to: &VaultPath) -> bool {
-        let key = name_key(from.name());
-        let same: Vec<_> = self.files().into_iter().filter(|f| name_key(f.path.name()) == key).collect();
-        from.name() != to.name() && matches!(&same[..], [one] if one.path == *from)
+        let linking: BTreeSet<VaultPath> = self.all_links().into_iter().filter(touched).map(|link| link.from).collect();
+        for was in linking {
+            // A note that cannot be read is tried again, and told, when its links are rewritten.
+            let Ok(text) = self.vault().read_text(&was) else { continue };
+            let note = moved(&was, from, to);
+            let (mut targets, mut paths) = (BTreeMap::new(), BTreeMap::new());
+            for link in markdown::read(&text).references.iter().filter(|link| !link.target.is_empty()) {
+                let Some(reached) = names.reach(&link.target, &was) else { continue };
+                let wanted = moved(&reached, from, to);
+                let change = target::Change { was: &was, note: &note, reached: &reached, wanted: &wanted };
+                if let Some(new) = change.target(link, &names, &after) {
+                    let map = if link.style == LinkStyle::Wiki { &mut targets } else { &mut paths };
+                    map.insert(link.target.to_string(), new);
+                }
+            }
+            if !targets.is_empty() || !paths.is_empty() {
+                plan.notes.push(Rewrite { note, targets, paths, text: sum(text.as_bytes()) });
+            }
+        }
+        plan
     }
 
     /// Rewrites the notes of the plan. Doing it twice changes nothing more.
     fn carry_out(&self, plan: &Plan) -> Relinked {
         let mut done = Relinked::default();
         for rewrite in &plan.notes {
-            match self.rewrite(rewrite, plan) {
+            match self.rewrite(rewrite) {
                 Ok(true) => done.rewritten.push(rewrite.note.clone()),
                 Ok(false) => {}
                 Err(e) => done.failed.push((rewrite.note.clone(), e)),
@@ -168,16 +162,17 @@ impl Index {
 
     /// Rewrites the links of one note; false if there is nothing to change. A note written by somebody else
     /// in the meantime is read again.
-    fn rewrite(&self, rewrite: &Rewrite, plan: &Plan) -> Result<bool, StoreError> {
+    fn rewrite(&self, rewrite: &Rewrite) -> Result<bool, StoreError> {
         let mut tries = 0;
         loop {
             let (text, stamp) = self.vault().read_text_stamped(&rewrite.note)?;
             // A new name that is also an old one would be changed twice: only on the text of the plan.
-            let chained = rewrite.targets.values().any(|new| rewrite.targets.contains_key(new));
+            let chained =
+                [&rewrite.targets, &rewrite.paths].iter().any(|map| map.values().any(|new| map.contains_key(new)));
             if chained && sum(text.as_bytes()) != rewrite.text {
                 return Ok(false);
             }
-            let new = relinked(&text, &rewrite.targets, plan);
+            let new = relinked(&text, rewrite);
             if new == text {
                 return Ok(false);
             }
@@ -190,21 +185,13 @@ impl Index {
 }
 
 /// The text with its links written anew: anchors, aliases, code and every other byte stay.
-fn relinked(text: &str, targets: &BTreeMap<String, String>, plan: &Plan) -> String {
-    let (meta, body) = text.split_at(markdown::front_matter(text));
-    let change = |part: &str, quoted: bool| {
-        let (new, _) = markdown::rewrite_wikilinks(part, |link| {
-            // In a table the bar before the alias is written `\|`: it is not part of the name.
-            let target = link.target();
-            let name = target.trim_end_matches('\\');
-            let new = targets.get(name).filter(|new| !quoted || !new.contains(['"', '\'']))?;
-            Some(link.with(&format!("{new}{}", &target[name.len()..]), link.anchor))
-        });
-        new
+fn relinked(text: &str, rewrite: &Rewrite) -> String {
+    let change = |link: &Reference| {
+        let map = if link.style == LinkStyle::Wiki { &rewrite.targets } else { &rewrite.paths };
+        let new = map.get(&*link.target)?;
+        Some((new.clone(), link.anchor.as_ref().map(|anchor| anchor.to_string())))
     };
-    let out = change(meta, true) + &change(body, false);
-    let pictures = plan.pictures.then(|| markdown::relink(&out, plan.from.name(), plan.to.name())).flatten();
-    pictures.unwrap_or(out)
+    markdown::rewrite(text, change).0
 }
 
 fn sum(bytes: &[u8]) -> String {
@@ -212,15 +199,11 @@ fn sum(bytes: &[u8]) -> String {
 }
 
 impl Plan {
-    fn none(from: &VaultPath, to: &VaultPath) -> Plan {
-        Plan { from: from.clone(), to: to.clone(), pictures: false, notes: Vec::new() }
-    }
-
     fn to_json(&self) -> String {
-        let notes: Vec<Value> =
-            self.notes.iter().map(|n| json!({"note": n.note.as_str(), "targets": n.targets, "text": n.text})).collect();
-        json!({"from": self.from.as_str(), "to": self.to.as_str(), "pictures": self.pictures, "notes": notes})
-            .to_string()
+        let note =
+            |n: &Rewrite| json!({"note": n.note.as_str(), "targets": n.targets, "paths": n.paths, "text": n.text});
+        let notes: Vec<Value> = self.notes.iter().map(note).collect();
+        json!({"from": self.from.as_str(), "to": self.to.as_str(), "notes": notes}).to_string()
     }
 
     /// `None` for a file that is not one of ours, whole.
@@ -228,16 +211,18 @@ impl Plan {
         let value: Value = serde_json::from_str(text).ok()?;
         let path = |value: &Value| VaultPath::new(value.as_str()?).ok();
         let note = |value: &Value| {
-            let targets = value["targets"].as_object()?;
-            let targets = targets.iter().map(|(old, new)| Some((old.clone(), new.as_str()?.to_string())));
+            let map = |value: &Value| -> Option<BTreeMap<String, String>> {
+                value.as_object()?.iter().map(|(old, new)| Some((old.clone(), new.as_str()?.to_string()))).collect()
+            };
             Some(Rewrite {
                 note: path(&value["note"])?,
-                targets: targets.collect::<Option<_>>()?,
+                targets: map(&value["targets"])?,
+                // The plans of the first versions had none.
+                paths: value.get("paths").map_or(Some(BTreeMap::new()), map)?,
                 text: value["text"].as_str()?.to_string(),
             })
         };
         let notes = value["notes"].as_array()?.iter().map(note).collect::<Option<_>>()?;
-        let pictures = value["pictures"].as_bool()?;
-        Some(Plan { from: path(&value["from"])?, to: path(&value["to"])?, pictures, notes })
+        Some(Plan { from: path(&value["from"])?, to: path(&value["to"])?, notes })
     }
 }

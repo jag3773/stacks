@@ -341,7 +341,7 @@ pub fn retitle(path: &Path, old: &str, new: &str) -> io::Result<()> {
 pub fn follow_heading(root: Option<&Path>, notes: &mut [Note], path: &Path, was: &str, now: &str) -> Vec<PathBuf> {
     let (name, key) = (stem(path), logic::note::NoteKey::of(&stem(path)));
     let mut rewritten = Vec::new();
-    for note in notes.iter_mut().filter(|n| n.path != path && n.links.contains(&key)) {
+    for note in notes.iter_mut().filter(|n| n.path != path && n.links.iter().any(|link| link.may_mean(&key))) {
         let fresh = fs::read_to_string(&note.path)
             .ok()
             .map(|text| logic::embed::rename_heading(&text, &name, was, now))

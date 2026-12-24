@@ -27,7 +27,7 @@ use rusqlite::Connection;
 
 use crate::{error::StoreError, files::Vault, walk::WalkReport};
 
-pub(crate) use names::moved;
+pub(crate) use names::{Names, is_relative, link_key, moved};
 pub use scan::{Progress, RefreshStats};
 pub use search::SearchHit;
 

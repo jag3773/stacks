@@ -252,7 +252,7 @@ fn inline(line: &str, from: usize, font: Font) -> Inline {
                 link[r].fill(Some(out.urls.len()));
                 out.urls.push(url);
             }
-            Link::Tag(_) => {}
+            Link::File(_) | Link::Tag(_) => {}
         }
     }
     let mut mark = vec![0u8; line.len()];

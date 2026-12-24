@@ -502,7 +502,7 @@ impl Shell {
             }
             EditorEvent::Open(link) => self.follow(link, window, cx),
             EditorEvent::OpenAside(link) => match link {
-                Link::Wiki(name) => match self.wiki_path(name) {
+                Link::Wiki(name) | Link::File(name) => match self.wiki_path(name) {
                     Some(path) => self.open_aside(&path, window, cx),
                     None => self.follow(link, window, cx),
                 },
@@ -528,14 +528,20 @@ impl Shell {
         match link {
             Link::Url(url) => cx.open_url(url),
             Link::Tag(tag) => self.show_palette(&format!("#{tag}"), window, cx),
+            // A place in a note, `[[#Heading]]` or `[text](note.md#Heading)`.
+            Link::Wiki(name) | Link::File(name) if name.contains('#') => {
+                if let Some(target) = embed::link_target(name) {
+                    self.open_at(&target, false, window, cx);
+                }
+            }
             // A folder reads as a list page, when no note bears its name.
-            Link::Wiki(name) if self.wiki_path(name).is_none() && self.wiki_file(name).is_none() => {
+            Link::Wiki(name) | Link::File(name) if self.wiki_path(name).is_none() && self.wiki_file(name).is_none() => {
                 match self.wiki_dir(name) {
                     Some(dir) => self.open_listing(dir, window, cx),
                     None => self.open_wiki(name, window, cx),
                 }
             }
-            Link::Wiki(name) => self.open_wiki(name, window, cx),
+            Link::Wiki(name) | Link::File(name) => self.open_wiki(name, window, cx),
         }
     }
 
@@ -543,6 +549,8 @@ impl Shell {
     /// the block (a note comes back from there with Alt+Left, like after any link).
     pub(super) fn open_at(&mut self, target: &embed::Target, aside: bool, window: &mut Window, cx: &mut Context<Self>) {
         match (aside, self.wiki_path(&target.note)) {
+            // The note itself: nothing to open.
+            _ if target.note.is_empty() => {}
             (true, Some(path)) => self.open_aside(&path, window, cx),
             _ => self.open_wiki(&target.note, window, cx),
         }
@@ -555,8 +563,9 @@ impl Shell {
     }
 
     /// The vault file (picture, table, attachment) that `[[name.ext]]` points to, case-insensitive.
+    // ponytail: by its name alone, whatever folder the link gives; the index of the store reads the folder.
     pub(super) fn wiki_file(&self, name: &str) -> Option<PathBuf> {
-        let wanted = name.to_lowercase();
+        let wanted = name.rsplit('/').next().unwrap_or_default().to_lowercase();
         self.images
             .iter()
             .find(|path| path.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == wanted))
@@ -596,7 +605,8 @@ impl Shell {
     /// front matter.
     pub(super) fn wiki_path(&self, name: &str) -> Option<PathBuf> {
         // A template answers no link: `[[Réunion]]` points to the note, not its template.
-        logic::wiki::resolve(&self.notes, name, |n| self.is_template(n)).map(|note| note.path.clone())
+        logic::wiki::resolve_from(&self.notes, name, self.pane().path.as_deref(), |n| self.is_template(n))
+            .map(|note| note.path.clone())
     }
 
     pub(super) fn open_wiki(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {

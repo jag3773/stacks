@@ -106,6 +106,54 @@ fn a_picture_with_a_namesake_only_moves_the_links_that_reach_it() {
     assert_eq!(text(&s, "n.md"), "[[x/b.png]] [[y/a.png]]\n\n![](y/a.png)\n");
 }
 
+/// A Markdown link is a path from its note, an address with `%20`, or a name: each stays what it was.
+#[test]
+fn markdown_links_follow_a_move_the_way_they_are_written() {
+    let s = small(
+        "relink-markdown",
+        &[
+            ("a/Old one.md", "[me](Old%20one.md) [near](near.md) ![](../img/p.png)\n"),
+            ("a/near.md", "[t](Old%20one.md#A%20part 'x') [t](<./Old one.md>) `[t](Old%20one.md)` [[Old one|o]]\r\n"),
+            (
+                "b/far.md",
+                "[t](../a/Old%20one.md) [t](a/Old%20one.md) [t](/a/Old%20one) [t](Old%20one) %%[t](Old%20one)%%",
+            ),
+            ("img/p.png", "x"),
+            ("[x].md", "[[a/Old one]] ~~~\n~~~\n[[a/Old one]]\n~~~\n"),
+        ],
+    );
+    let mut index = s.index();
+    let done = index.rename_and_relink(&path("a/Old one.md"), &path("c/d/New (1).md")).unwrap();
+    assert!(done.failed.is_empty(), "{done:?}");
+    assert_eq!(text(&s, "c/d/New (1).md"), "[me](New%20(1).md) [near](../../a/near.md) ![](../../img/p.png)\n");
+    assert_eq!(
+        text(&s, "a/near.md"),
+        "[t](../c/d/New%20(1).md#A%20part 'x') [t](<../c/d/New (1).md>) `[t](Old%20one.md)` [[New (1)|o]]\r\n"
+    );
+    assert_eq!(
+        text(&s, "b/far.md"),
+        "[t](../c/d/New%20(1).md) [t](c/d/New%20(1).md) [t](/c/d/New%20(1)) [t](New%20(1)) %%[t](Old%20one)%%"
+    );
+    assert_eq!(text(&s, "[x].md"), "[[c/d/New (1)]] ~~~\n~~~\n[[a/Old one]]\n~~~\n");
+    assert!(index.unresolved().is_empty(), "{:?}", index.unresolved());
+    let dump = index.dump();
+    index.rebuild().unwrap();
+    assert_eq!(index.dump(), dump);
+}
+
+/// `[[Note]]` reached the only one there was: it still does once a nearer one is called so.
+#[test]
+fn a_new_name_does_not_take_the_links_of_another_note() {
+    let s =
+        small("relink-taken-over", &[("x/y/Note.md", "1"), ("Old.md", "2"), ("n.md", "[[Note]] [[Old]] [[y/Note]]")]);
+    let mut index = s.index();
+    index.rename_and_relink(&path("Old.md"), &path("Note.md")).unwrap();
+    assert_eq!(text(&s, "n.md"), "[[x/y/Note]] [[Note]] [[y/Note]]");
+    // As many folders as before when a part of the path was written.
+    index.rename_and_relink(&path("x/y/Note.md"), &path("x/z/Other.md")).unwrap();
+    assert_eq!(text(&s, "n.md"), "[[x/z/Other]] [[Note]] [[z/Other]]");
+}
+
 /// The state a kill leaves: the plan noted, the file renamed, some notes rewritten and others not.
 #[test]
 fn a_rename_cut_short_is_finished_at_the_next_launch() {

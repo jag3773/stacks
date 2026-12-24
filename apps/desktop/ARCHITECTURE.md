@@ -73,7 +73,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 
 | To change… | Go to |
 |---|---|
-| how Markdown is read (headings, links, tags, styles) | `logic/markdown/` (`mod.rs`; `tables.rs` with the comment `Scope`, `lists.rs`, `front.rs`; `walk.rs`: the one walk over the lines outside code blocks, a stray ``` opens nothing; `wiki.rs`: `WikiLink` reads `target#anchor|alias`, `rewrite_wikilinks` is the one rewriter) |
+| how Markdown is read (headings, links, tags, styles) | `logic/markdown/` (`mod.rs`; `tables.rs` with the comment `Scope`, `lists.rs`, `front.rs`; `fences.rs` and `walk.rs`: the one walk over the lines outside code blocks, comments and formulas, a stray fence opens nothing; `scan.rs`: the one reader of what is inside the lines; `refs.rs`: `read` gives every link, tag and footnote of a note; `relink.rs`: `rewrite` is the one rewriter of links; `wiki.rs`: `WikiLink` reads `target#anchor|alias`; `picture.rs`: pictures and their size) |
 | dates (day numbers, calendar months, the dates offered after `@`), find and replace, word counts | `logic/dates.rs`, `logic/search.rs` |
 | CSV/TSV parsing and writing | `logic/table.rs` |
 | zooming around a point, with each surface's limits (viewer, canvas, graph) | `logic/zoom.rs` (`zoom_at`, `wheel`, `Limits`) |

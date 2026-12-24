@@ -44,18 +44,23 @@ impl Names {
         Names::new(self.files.iter().map(renamed).collect())
     }
 
-    /// The file that `link` reaches from the note `from`. `link` is what is between the brackets, or the
-    /// whole link. In order: the file at this very path; one whose path ends so; for a plain name, one in
-    /// the same folder, then the shortest path; an alias. The extension `.md` may be left out.
+    /// The file that a wikilink reaches from the note `from`. `link` is what is between the brackets, or the
+    /// whole link. Its name is read as `reach` does.
     pub fn resolve(&self, link: &str, from: &VaultPath) -> Option<VaultPath> {
         let link = link.trim().trim_start_matches('!');
         let inner = link.strip_prefix("[[").and_then(|l| l.strip_suffix("]]")).unwrap_or(link);
         let parsed = WikiLink::parse(inner);
-        let target = parsed.target().trim_end_matches('\\');
-        if target.is_empty() {
+        if parsed.target().is_empty() {
             // `[[#Heading]]`: the note itself.
             return parsed.anchor().map(|_| from.clone());
         }
+        self.reach(parsed.target(), from)
+    }
+
+    /// The file that a target reaches from the note `from`, whether a wikilink or a Markdown link names it. In
+    /// order: the file at this very path, from the top of the vault, then from the folder of the note; one whose
+    /// path ends so, the shortest first; an alias. The extension `.md` may be left out.
+    pub fn reach(&self, target: &str, from: &VaultPath) -> Option<VaultPath> {
         let found = match place(target, from) {
             Some((path, exact)) => self.by_path(&path, exact, from),
             None => None,
@@ -64,34 +69,46 @@ impl Names {
         found.or_else(alias).map(|at| self.files[at].path.clone())
     }
 
-    fn by_path(&self, path: &VaultPath, exact: bool, from: &VaultPath) -> Option<usize> {
-        let key = path.fold_key();
-        let keys = [format!("{key}.md"), key];
-        let named: Vec<usize> = keys
-            .iter()
-            .filter_map(|key| self.by_name.get(key.rsplit('/').next().unwrap_or(key)))
-            .flatten()
-            .copied()
-            .collect();
-        // On a disk that tells case apart, the very spelling first.
+    /// `target`, read from the folder of `from` and from nowhere else, is this file.
+    pub fn leads(&self, target: &str, from: &VaultPath, file: &VaultPath) -> bool {
+        let here = if is_relative(target) { target.to_string() } else { format!("./{target}") };
+        let found = place(&here, from).and_then(|(path, _)| self.at(&path));
+        !target.starts_with('/') && found.is_some_and(|at| self.files[at].path == *file)
+    }
+
+    /// The files called so, a note before another file, in the order of the paths.
+    fn named(&self, path: &VaultPath) -> impl Iterator<Item = usize> + Clone {
+        let key = name_key(path.name());
+        let files = |key: &str| self.by_name.get(key).map(Vec::as_slice).unwrap_or_default().iter().copied();
+        files(&format!("{key}.md")).chain(files(&key))
+    }
+
+    /// The file at this path. On a disk that tells case apart, the very spelling first.
+    fn at(&self, path: &VaultPath) -> Option<usize> {
         let is = |file: &str| file == path.as_str() || file.strip_suffix(".md") == Some(path.as_str());
-        let whole = named
-            .iter()
-            .copied()
+        let key = path.fold_key();
+        let folded = |file: String| file == key || file.strip_suffix(".md") == Some(&key);
+        let mut named = self.named(path);
+        named
+            .clone()
             .find(|&at| is(self.files[at].path.as_str()))
-            .or_else(|| named.iter().copied().find(|&at| keys.contains(&self.files[at].path.fold_key())));
+            .or_else(|| named.find(|&at| folded(self.files[at].path.fold_key())))
+    }
+
+    fn by_path(&self, path: &VaultPath, exact: bool, from: &VaultPath) -> Option<usize> {
+        let whole = self.at(path);
         if whole.is_some() || exact {
             return whole;
         }
-        if !path.as_str().contains('/') {
-            return self.nearest(named.into_iter(), from);
-        }
-        let ends = keys.map(|key| format!("/{key}"));
+        // Of a plain name, `nearest` finds the file of the same folder, templates aside.
+        let here = path.as_str().contains('/').then(|| from.parent().join(path.as_str()).ok()).flatten();
+        let beside = here.and_then(|path| self.at(&path));
+        let end = format!("/{}", path.fold_key());
         let ends_so = |at: &usize| {
             let file = self.files[*at].path.fold_key();
-            ends.iter().any(|end| file.ends_with(end))
+            file.ends_with(&end) || file.strip_suffix(".md").is_some_and(|file| file.ends_with(&end))
         };
-        self.nearest(named.into_iter().filter(ends_so), from)
+        beside.or_else(|| self.nearest(self.named(path).filter(ends_so), from))
     }
 
     /// The one in the folder of `from`, or the first.
@@ -110,9 +127,14 @@ pub(crate) fn moved(path: &VaultPath, from: &VaultPath, to: &VaultPath) -> Vault
     to.join(path.as_str()[from.as_str().len()..].trim_start_matches('/')).unwrap_or_else(|_| path.clone())
 }
 
+/// The target says that it starts from the folder of the note.
+pub(crate) fn is_relative(target: &str) -> bool {
+    target.starts_with("./") || target.starts_with("../")
+}
+
 /// The path a target means, and whether it can be no other: `./` and `../` start from the folder of the note.
 fn place(target: &str, from: &VaultPath) -> Option<(VaultPath, bool)> {
-    if !target.starts_with("./") && !target.starts_with("../") {
+    if !is_relative(target) {
         return VaultPath::new(target.trim_start_matches('/')).ok().filter(|p| !p.is_root()).map(|p| (p, false));
     }
     let folder = from.parent();
@@ -129,7 +151,7 @@ fn place(target: &str, from: &VaultPath) -> Option<(VaultPath, bool)> {
 
 /// The key under which a target is stored: its last part, folded, without `.md`. Whatever a link resolves
 /// to, its key is that of the file's name or of one of its aliases.
-pub(super) fn link_key(target: &str) -> String {
+pub(crate) fn link_key(target: &str) -> String {
     let last = target.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or(target);
     let key = name_key(last.trim());
     match key.strip_suffix(".md") {
@@ -159,6 +181,8 @@ mod tests {
     fn a_link_follows_the_order_of_the_rules() {
         let names = names(&[
             ("Plan.md", &[]),
+            ("d/Plan.md", &[]),
+            ("e/a/Note.md", &[]),
             ("a/Note.md", &[]),
             ("b/deep/Note.md", &[]),
             ("c/x/Note.md", &["Plan", "Other name", "TCP/IP"]),
@@ -180,6 +204,10 @@ mod tests {
         is("Note", "b/deep/z.md", "b/deep/Note.md");
         is("Note.md", "c/x/z.md", "c/x/Note.md");
         is("Note", "z.md", "a/Note.md");
+        is("Plan", "d/z.md", "Plan.md");
+        // The same folder as the start of a path; the top of the vault comes before.
+        is("x/Note.md", "c/z.md", "c/x/Note.md");
+        is("a/Note", "e/z.md", "a/Note.md");
         // An alias comes last; with a slash too.
         is("other NAME", "z.md", "c/x/Note.md");
         is("TCP/IP", "z.md", "c/x/Note.md");

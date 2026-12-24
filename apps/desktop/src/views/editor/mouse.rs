@@ -458,11 +458,12 @@ impl Editor {
             && let Some((range, link)) = md::links(line).into_iter().find(|(r, _)| r.contains(&col))
         {
             // A link to a heading or a block of a note opens the note there.
-            if let Some(target) = Some(&link)
-                .filter(|l| matches!(l, Link::Wiki(_)))
-                .and_then(|_| logic::embed::link_target(&line[range.start + 2..range.end - 2]))
-                .filter(|t| t.anchor != logic::embed::Anchor::Whole)
-            {
+            let target = match &link {
+                Link::Wiki(_) => logic::embed::link_target(&line[range.start + 2..range.end - 2]),
+                Link::File(path) => logic::embed::link_target(path),
+                _ => None,
+            };
+            if let Some(target) = target.filter(|t| t.anchor != logic::embed::Anchor::Whole) {
                 return cx.emit(EditorEvent::OpenAt(target, e.modifiers.shift));
             }
             return cx.emit(if e.modifiers.shift { EditorEvent::OpenAside(link) } else { EditorEvent::Open(link) });

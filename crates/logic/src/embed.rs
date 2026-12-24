@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use super::markdown as md;
+use super::{markdown as md, note::NoteKey};
 
 /// What an embed points at in its note.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -49,18 +49,19 @@ impl Target {
 /// An alias after `|` is left out. Whether `Note` is a note or a picture is for the caller to say.
 pub fn parse(line: &str) -> Option<Target> {
     let inner = line.trim().strip_prefix("![[")?.strip_suffix("]]")?;
-    link_target(inner)
+    link_target(inner).filter(|target| !target.note.is_empty())
 }
 
 /// What `[[…]]` points at, from what is between the brackets: `Note`, `Note#Heading`, `Note#^id`, an alias
-/// after `|` left out. `None` for an empty name or a nested bracket.
+/// after `|` left out. An empty name with an anchor is the note itself. `None` for a link that names nothing or a
+/// nested bracket.
 pub fn link_target(inner: &str) -> Option<Target> {
     if inner.contains(['[', ']']) {
         return None;
     }
     let link = md::WikiLink::parse(inner);
     let (note, anchor) = (link.target(), link.anchor().unwrap_or(""));
-    if note.is_empty() {
+    if note.is_empty() && anchor.is_empty() {
         return None;
     }
     let anchor = match anchor.strip_prefix('^') {
@@ -165,13 +166,14 @@ pub fn renamed_heading(before: &str, after: &str) -> Option<(String, String)> {
     Some((was.1.trim().to_string(), now.1.trim().to_string()))
 }
 
-/// Writes `![[note#old]]` and `[[note#old]]` as `…#new`, for every link of `text` that points at heading
-/// `old` of note `note`: the new text, and how many. (A renamed note is `markdown::relink`.)
+/// Points every link of `text` to heading `old` of note `note` at heading `new`, however it is written: the new
+/// text, and how many. (A renamed note is `markdown::relink`.)
 pub fn rename_heading(text: &str, note: &str, old: &str, new: &str) -> (String, usize) {
-    md::rewrite_wikilinks(text, |w| {
-        let hit = w.target().eq_ignore_ascii_case(note)
-            && w.anchor().is_some_and(|a| a.eq_ignore_ascii_case(old) && !a.starts_with('^'));
-        hit.then(|| w.with(w.target(), Some(new)))
+    let note = NoteKey::of(note);
+    md::rewrite(text, |link| {
+        let hit = NoteKey::of(&link.target).may_mean(&note)
+            && link.anchor.as_ref().is_some_and(|a| a.to_lowercase() == old.to_lowercase() && !a.starts_with('^'));
+        hit.then(|| (link.target.to_string(), Some(new.to_string())))
     })
 }
 
