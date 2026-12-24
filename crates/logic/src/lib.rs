@@ -40,6 +40,7 @@ pub mod tree;
 pub mod uml;
 pub mod undo;
 pub mod vaults;
+pub mod vim;
 pub mod wiki;
 pub mod xml;
 pub mod zoom;
