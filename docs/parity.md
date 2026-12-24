@@ -61,25 +61,25 @@ What the probe can and cannot show:
 
 | Feature | State | Detail | Evidence |
 |---|---|---|---|
-| `[[Folder/Note]]` | missing | Does not resolve, nor does `[[Note.md]]`. Clicking a missing link creates a note, so it can add duplicates [inferred]. Obsidian writes path links when names clash, so this is the first gap to close | `logic/wiki.rs:11` [ran] |
-| Relink after a rename | partial | `[[Note]]` is rewritten, `[[Folder/Note]]` is not | [ran] |
-| `[[#Heading]]` | missing | Not seen as a link | `logic/markdown/mod.rs:178-181` [ran] |
-| `[text](note.md)` | missing | Only addresses with a protocol are links | `mod.rs:152-160` [ran] |
-| `[[Note\|alias]]` in a table (escaped bar) | broken | Target is read as `Note\`, so it never resolves | `markdown/wiki.rs:18` [ran] |
-| Callouts | partial | Tinted by type. No folding (`[!note]-`), no icons, few types | `mod.rs:768`, `ui/theme.rs:336` |
-| Quotes without a space (`>text`) | missing | Read as a plain paragraph | `mod.rs:128` [ran] |
-| Footnotes `[^1]` | missing | No footnote code found | grep |
+| `[[Folder/Note]]` | has | With `[[Note.md]]`. In the index: the very path, then from the folder of the note, then the end of a path, the same folder first, then the shortest path, then path order. The app's own list of notes does not know the folder of a plain name yet: it takes the note nearest the top | `store/index/names.rs`, `logic/wiki.rs` |
+| Relink after a rename | has | Wikilinks and Markdown links, with or without a folder, `.md`, `%20` or `<…>`, written as they were. The app still renames through `vault::relink`, which follows a new name but not a new folder; `Index::rename_and_relink` follows both | `store/relink.rs`, `logic/markdown/relink.rs` |
+| `[[#Heading]]` | has | And `[[#^block]]` | `logic/markdown/refs.rs` |
+| `[text](note.md)` | has | Relative or from the top of the vault, with `#Heading`. `[text][label]` is not read | `logic/markdown/destination.rs` |
+| `[[Note\|alias]]` in a table (escaped bar) | has | | `logic/markdown/wiki.rs` |
+| Callouts | partial | Tinted by type. The fold mark (`[!note]-`) and the title are read, not used on screen. No icons, few types | `callout_parts` in `logic/markdown/mod.rs`, `ui/theme.rs` |
+| Quotes without a space (`>text`) | has | | `classify` in `logic/markdown/mod.rs` |
+| Footnotes `[^1]` | partial | Read, so they are neither links nor tags. Not drawn | `logic/markdown/refs.rs` |
 | Math | partial | `$$` blocks work; only the first formula of a line is drawn | `mod.rs:668`, `views/editor/layout.rs:1116` [ran] |
 | Mermaid | has | In triple-backtick fences | `views/editor/layout.rs` |
-| `~~~` fences | missing | Links and tags inside are indexed as if real | `mod.rs:69` [ran] |
-| Comments `%%` | missing | Hidden text is shown, and its links and tags are indexed | [ran] |
+| `~~~` fences | partial | Links, tags and headings inside do not count, nor inside fences of four marks or more. The editor still draws such a block as text | `logic/markdown/fences.rs`; `is_fence` for the editor |
+| Comments `%%` | partial | Links and tags inside do not count, nor inside `<!-- -->`. The text is still shown | `logic/markdown/scan.rs` |
 | HTML in a note | missing | Only `<u>` and `<mark>` | [read] |
 | Block refs `^id` | partial | Existing ids work in links and embeds. A block with no id does not get one | `logic/embed.rs`, `views/editor/completion.rs:108` |
-| Aliases | partial | `aliases:` works; `alias:` does not | `front.rs:133` [ran] |
-| Image size `![[p.png\|300]]` | missing | The size is dropped | `mod.rs:651` [ran] |
-| Two images on one line | partial | Only the first is drawn | `mod.rs:651` [ran] |
-| Nested tags `#a/b` | partial | Parsed, but shown flat. `#1a` after a space is accepted | `mod.rs:201-212` [ran] |
-| YAML tag forms | partial | Work: `[a, b]`, `a, b`, dash lists, `"#b"`. Fail: `tag: a`, `Tags:`, `a b`, a blank line before the list, `[..] # comment`, a list over two lines. Case is kept in YAML but lowered inline, so `B` and `b` are two tags | `front.rs:44` [ran] |
+| Aliases | has | `aliases:` and `alias:`, in any case and any form of YAML | `logic/markdown/front.rs` |
+| Image size `![[p.png\|300]]` | partial | Read (`300`, `300x200`, `![alt\|300](p.png)`), not used on screen | `logic/markdown/picture.rs` |
+| Two images on one line | partial | All are read and indexed; only the first is drawn | `images` in `logic/markdown/picture.rs` |
+| Nested tags `#a/b` | partial | Parsed, but shown flat | `logic/markdown/tag.rs` |
+| YAML tag forms | has | `tags` or `tag`, in any case, as a list, a text with commas or spaces, over several lines, with comments. `B` and `b` are one tag | `front_tags` in `logic/markdown/front.rs` |
 | Link completion | partial | Notes and aliases by plain substring, at most 6, with no ranking and no path for duplicates. `![[` offers images only | `views/editor/completion.rs:80` |
 | Heading and block completion | has | After `#` and `#^`. Rereads the target from disk | `completion.rs:108` |
 | Attachments folder | missing | Pasted and dropped files land beside the note | `views/editor/clipboard.rs:33-45`, `shell/drops.rs:51` |
@@ -111,7 +111,7 @@ What the probe can and cannot show:
 | D7 | Rewrites other notes | Renaming a heading updates links in other notes on each autosave, so half-typed headings are written to other files. It has no guard for two notes with the same name | `vault.rs:298` [read] | Do it once, when the cursor leaves the heading, and skip ambiguous names |
 | D8 | Half-finished rename | A kill during a relink leaves some notes updated and others not. It runs on the interface thread | `vault.rs:325` [read] | Journal the list of files and finish at next launch |
 | D9 | Damages front matter | `set_front` with a byte-order mark added a second block before the first. On a block-text value it left the old lines behind. `Title: sub` was written without quotes, which is invalid YAML. A comment on the edited line was dropped. A CRLF note got one LF line | `front.rs:81-95` [ran] | Task 9. Use these as its failing tests, and refuse a block that cannot be edited safely |
-| D10 | Mixes line endings | Enter, `capture` and agent appends insert LF in a CRLF note | `lists.rs:20, 35`, `mcp/notes.rs:486`, `vault.rs:590` [read] | Detect the line ending on load and use it for inserts |
+| D10 | Mixes line endings | Fixed for agents, `capture` and Enter before the end of a line. Left: with the cursor at the very end of a CRLF line, the editor still inserts LF, for its cursor stands after the `\r` | `lists.rs`, `mcp/notes.rs`, `vault.rs` [ran]; `views/editor/edit.rs` [read] | Keep the editor's cursor before the `\r` |
 | D11 | Leaves files behind | After a kill, `.bref-PID-N.tmp`, `.NAME.bref-part` and `.bref-export-*` stay forever. A rescan did not remove one. They are hidden, but git commits them | `vault.rs:506, 659` [ran for the first] | At launch, remove our own staging files whose process is gone |
 | D12 | Destroys `.gitignore` | A `.gitignore` that is not UTF-8 was replaced by `.trash/`. The folder it had excluded was then committed | `platform/git.rs:350-353` [ran] | Append bytes; stop on a read error |
 | D13 | Small race | Most "is the name free" checks are followed by a separate rename or copy, so a file created in between can be replaced | `vault.rs:250, 435`, `shell/menu.rs:209` [read] | "Do not replace" rename; `create_new` everywhere |

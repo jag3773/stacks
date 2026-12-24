@@ -15,7 +15,7 @@ Each kind is a group with its count. Click a group's header to fold it.
 
 | Kind | What it means | What you can do |
 |---|---|---|
-| **Broken links** | A `[[link]]` names no note, alias, file or folder. | **Open** the note at that line. **Create** the note. **Relink to** a close existing name, shown before you click. **Remove the brackets**: `[[Name\|shown]]` becomes `shown`. |
+| **Broken links** | A `[[link]]` or a `[text](note.md)` names no note, alias, file or folder. | **Open** the note at that line. **Create** the note. **Relink to** a close existing name, shown before you click. **Remove the brackets**: `[[Name\|shown]]` becomes `shown`. |
 | **Links to a template** | A `[[link]]` names only a note of the templates folder, which no link opens. | **Open** the note, or the template. |
 | **Same name in several notes** | Two notes, or a note and an alias, answer the same name: a link to it is ambiguous. | **Open** each note. **Rename** one; the links follow. |
 | **Sync conflict copies** | A copy named `Note (conflict 2026-10-09 laptop).md`, written by a [git sync](sync.md#conflicts). | **Compare side by side** in two panes. **Keep this copy**: the original goes to the trash and the copy takes its name; since the name is taken, restore the original from the trash under another name if you need it back. **Keep the original**: the copy goes to the trash. |
