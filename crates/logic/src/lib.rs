@@ -3,6 +3,7 @@
 
 #![cfg_attr(test, allow(clippy::disallowed_methods))] // tests build their own folders
 
+pub mod base;
 pub mod block;
 pub mod commands;
 pub mod daily;
