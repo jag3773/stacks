@@ -189,14 +189,19 @@ pub(crate) fn children(
 /// does not exist as written is looked for in its folder. What does not exist keeps the names given.
 pub fn locate(root: &Path, path: &VaultPath) -> PathBuf {
     let whole = root.join(path.as_str());
+    let exists = |at: &Path| at.symlink_metadata().is_ok();
+    // A Mac finds a file by either encoding of its name: finding it does not tell which one the disk has, and a
+    // file saved under the other would change its name for git and for a sync.
+    // ponytail: there, the folder is listed for each name with an accent; `getattrlist` would tell without.
+    let says_nothing = cfg!(target_os = "macos");
     // Only a letter outside ASCII can be spelled two ways.
-    if path.is_root() || path.as_str().is_ascii() || whole.symlink_metadata().is_ok() {
+    if path.is_root() || path.as_str().is_ascii() || (exists(&whole) && !says_nothing) {
         return whole;
     }
     let mut at = root.to_path_buf();
     for part in path.as_str().split('/') {
         let next = at.join(part);
-        at = if part.is_ascii() || next.symlink_metadata().is_ok() {
+        at = if part.is_ascii() || (exists(&next) && !says_nothing) {
             next
         } else {
             let mut same: Vec<_> = fs::read_dir(&at)
@@ -206,7 +211,7 @@ pub fn locate(root: &Path, path: &VaultPath) -> PathBuf {
                 .filter(|e| e.file_name().to_str().is_some_and(|name| name.nfc().eq(part.chars())))
                 .map(|e| e.path())
                 .collect();
-            same.sort();
+            same.sort_by_key(|found| (*found != next, found.clone()));
             same.into_iter().next().unwrap_or(next)
         };
     }
