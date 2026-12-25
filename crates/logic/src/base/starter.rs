@@ -97,27 +97,32 @@ pub fn starter_base(new: &StarterBase) -> String {
         ("properties", Yaml::Mapping(properties.into_iter().collect())),
         ("views", list(views)),
     ]);
+    written(&base)
+}
+
+/// The text of a base.
+pub(super) fn written(base: &Yaml) -> String {
     let mut out = String::new();
     // Writing to a `String` cannot fail.
-    let _ = YamlEmitter::new(&mut out).dump(&base);
+    let _ = YamlEmitter::new(&mut out).dump(base);
     // A base has one document: the `---` that opens it is not needed.
     format!("{}\n", out.trim_start_matches("---\n"))
 }
 
-fn text(s: impl Into<String>) -> Yaml<'static> {
+pub(super) fn text(s: impl Into<String>) -> Yaml<'static> {
     Yaml::Value(Scalar::String(s.into().into()))
 }
 
-fn list(items: Vec<Yaml<'static>>) -> Yaml<'static> {
+pub(super) fn list(items: Vec<Yaml<'static>>) -> Yaml<'static> {
     Yaml::Sequence(items)
 }
 
-fn map<const N: usize>(entries: [(&str, Yaml<'static>); N]) -> Yaml<'static> {
+pub(super) fn map<const N: usize>(entries: [(&str, Yaml<'static>); N]) -> Yaml<'static> {
     Yaml::Mapping(entries.into_iter().map(|(k, v)| (text(k), v)).collect())
 }
 
 /// A text literal of the Bases language.
-fn lit(s: &str) -> String {
+pub(super) fn lit(s: &str) -> String {
     serde_json::Value::from(s).to_string()
 }
 

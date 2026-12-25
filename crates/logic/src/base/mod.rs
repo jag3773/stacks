@@ -1,19 +1,24 @@
 //! Obsidian's `.base` files: a list of notes with its filters, columns and views, in YAML.
 //!
 //! `parse` reads the file, `expr` reads one filter expression and `eval` runs it on a note. `names`
-//! says what a base tells about the library it shows, and `starter` writes a new one. Ported from
+//! says what a base tells about the library it shows, `starter` writes the library's and `new` any other.
+//! `formula` reads the few formulas a table can show. Ported from
 //! the plugin's `src/bases.ts`, whose evaluator is Obsidian itself: the one here is ours.
 
 mod eval;
 mod expr;
+mod formula;
 mod lex;
 mod names;
+mod new;
 mod parse;
 mod starter;
 
-pub use eval::{RowFacts, evaluate, sort_order};
+pub use eval::{RowFacts, SortKey, evaluate, sort_order};
 pub use expr::{Cmp, Expr, Literal, Moment, Operand, compile, parse_expr, unsupported};
+pub use formula::{Formula, parse_formula};
 pub use names::{base_display_names, base_folder, base_property_names, note_property};
+pub use new::new_base;
 pub use parse::{BaseError, Must, parse_base};
 pub use starter::{DEFAULT_BASE_NAME, StarterBase, StarterField, free_base_path, starter_base};
 

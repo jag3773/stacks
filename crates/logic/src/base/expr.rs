@@ -179,7 +179,7 @@ fn is(kind: &Kind, name: &str) -> bool {
 }
 
 /// The note property these tokens name: `status`, `note.status` or `note["Reading status"]`.
-fn property(kinds: &[Kind]) -> Option<String> {
+pub(super) fn property(kinds: &[Kind]) -> Option<String> {
     // Names the language keeps for itself, and `a-b`, which subtracts.
     let plain = |w: &str| !w.contains('-') && !matches!(w, "file" | "formula" | "note" | "this" | "true" | "false");
     match kinds {

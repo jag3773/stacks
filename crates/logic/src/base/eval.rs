@@ -130,29 +130,46 @@ fn number(text: &str) -> Option<f64> {
 
 /// The order of two values in a column. Values without content come last, whatever the direction. Then
 /// checkboxes, numbers, and texts without regard to case or accents; dates are texts in the right order.
+/// To sort many rows, make each `SortKey` once.
 pub fn sort_order(a: Option<&PropertyValue>, b: Option<&PropertyValue>, descending: bool) -> Ordering {
-    let filled = |v: Option<&PropertyValue>| v.is_some_and(|v| !v.is_empty());
-    match (a.filter(|_| filled(a)), b.filter(|_| filled(b))) {
-        (Some(a), Some(b)) if descending => ascending(b, a),
-        (Some(a), Some(b)) => ascending(a, b),
-        (a, b) => a.is_none().cmp(&b.is_none()),
-    }
+    SortKey::of(a).order(&SortKey::of(b), descending)
 }
 
-fn ascending(a: &PropertyValue, b: &PropertyValue) -> Ordering {
-    let rank = |v: &PropertyValue| match v {
-        PropertyValue::Bool(_) => 0,
-        PropertyValue::Number(_) => 1,
-        _ => 2,
-    };
-    match (a, b) {
-        (PropertyValue::Bool(a), PropertyValue::Bool(b)) => a.cmp(b),
-        (PropertyValue::Number(a), PropertyValue::Number(b)) => a.total_cmp(b),
-        _ if rank(a) == 2 && rank(b) == 2 => {
+/// A value as `sort_order` compares it.
+#[derive(Clone, Debug)]
+pub enum SortKey {
+    Bool(bool),
+    Number(f64),
+    /// Without case nor accents.
+    Text(String),
+    Empty,
+}
+
+impl SortKey {
+    pub fn of(value: Option<&PropertyValue>) -> SortKey {
+        match value {
+            Some(PropertyValue::Bool(b)) => SortKey::Bool(*b),
+            Some(PropertyValue::Number(n)) => SortKey::Number(*n),
             // The brackets of a link are not part of its name.
-            let key = |v: &PropertyValue| fold(v.text().trim_start_matches("[["));
-            key(a).cmp(&key(b))
+            Some(value) if !value.is_empty() => SortKey::Text(fold(value.text().trim_start_matches("[["))),
+            _ => SortKey::Empty,
         }
-        _ => rank(a).cmp(&rank(b)),
+    }
+
+    pub fn order(&self, other: &SortKey, descending: bool) -> Ordering {
+        let rank = |key: &SortKey| match key {
+            SortKey::Bool(_) => 0,
+            SortKey::Number(_) => 1,
+            SortKey::Text(_) => 2,
+            SortKey::Empty => 3,
+        };
+        let ascending = match (self, other) {
+            (SortKey::Empty, _) | (_, SortKey::Empty) => return rank(self).cmp(&rank(other)),
+            (SortKey::Bool(a), SortKey::Bool(b)) => a.cmp(b),
+            (SortKey::Number(a), SortKey::Number(b)) => a.total_cmp(b),
+            (SortKey::Text(a), SortKey::Text(b)) => a.cmp(b),
+            _ => rank(self).cmp(&rank(other)),
+        };
+        if descending { ascending.reverse() } else { ascending }
     }
 }

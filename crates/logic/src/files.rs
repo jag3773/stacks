@@ -46,9 +46,14 @@ pub fn is_attachment(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| ATTACHMENTS.iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
 
-/// The file is an image, a table or an attachment: what the tree shows besides notes.
+/// The file is an image, a table, a base or an attachment: what the tree shows besides notes.
 pub fn is_file_shown(path: &Path) -> bool {
-    is_image(path) || is_table(path) || is_attachment(path)
+    is_image(path) || is_table(path) || is_base(path) || is_attachment(path)
+}
+
+/// The file is an Obsidian base: views of the notes as lists.
+pub fn is_base(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("base"))
 }
 
 /// The file is a table (CSV or TSV) the app opens in a grid.
@@ -84,6 +89,9 @@ mod tests {
             is_image(Path::new("x/Photo.JPG")) && is_file_shown(Path::new("p.svg")) && !is_image(Path::new("a.csv"))
         );
         assert!(is_table(Path::new("a.TSV")) && is_file_shown(Path::new("a.csv")) && !is_table(Path::new("csv")));
+        assert!(
+            is_base(Path::new("x/Library.BASE")) && is_file_shown(Path::new("a.base")) && !is_base(Path::new("base"))
+        );
         assert_eq!(
             pictures(&["a.png".into(), "b.md".into(), "c.GIF".into()]),
             [PathBuf::from("a.png"), PathBuf::from("c.GIF")]

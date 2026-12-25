@@ -34,7 +34,7 @@ impl Row {
             (Some(true), _) => "folder-open.svg",
             (Some(false), _) => "folder.svg",
             (_, "md") => "note.svg",
-            (_, "csv" | "tsv") => "table.svg",
+            (_, "csv" | "tsv" | "base") => "table.svg",
             (_, "svg") => "diagram.svg",
             _ if files::is_image(&self.path) => "image.svg",
             _ => "file.svg",
