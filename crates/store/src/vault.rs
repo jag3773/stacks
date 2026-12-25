@@ -15,7 +15,10 @@ use platform::signal::Signal;
 
 use logic::{lang::tr, markdown, note::Note};
 
-use crate::fs::{rename_new, respell, same_file};
+use crate::{
+    files::write_over,
+    fs::{rename_new, respell, same_file},
+};
 
 /// Folder offered for a first vault: `Notes` in the user's Documents, or
 /// in their home folder if they have no Documents.
@@ -321,6 +324,15 @@ pub fn rename_note(path: &Path, name: &str) -> io::Result<PathBuf> {
     Ok(to)
 }
 
+/// Replaces the text of a file read a moment ago as `was`. If another program wrote it since, nothing is written
+/// and the error says so.
+pub fn rewrite(path: &Path, was: &str, text: &str) -> io::Result<()> {
+    if write_over(path, Some(was.as_bytes()), text.as_bytes())? {
+        return Ok(());
+    }
+    Err(io::Error::other(tr("it changed on the disk meanwhile", "le fichier a changé entre-temps sur le disque")))
+}
+
 /// The note's title was `old` (its former name): its first line becomes `new`, written atomically.
 /// The front matter stays as is: the title is the first line after it.
 pub fn retitle(path: &Path, old: &str, new: &str) -> io::Result<()> {
@@ -331,7 +343,7 @@ pub fn retitle(path: &Path, old: &str, new: &str) -> io::Result<()> {
     {
         let hashes = first.trim_start().chars().take_while(|c| *c == '#').count();
         let title = if hashes > 0 { format!("{} {new}", "#".repeat(hashes)) } else { new.to_string() };
-        write(path, format!("{meta}{}", body.replacen(first, &title, 1)))?;
+        rewrite(path, &content, &format!("{meta}{}", body.replacen(first, &title, 1)))?;
     }
     Ok(())
 }
@@ -650,20 +662,25 @@ pub fn capture(root: &Path, name: &str, text: &str) -> io::Result<PathBuf> {
     if fs::metadata(&path).is_ok_and(|meta| !meta.is_file()) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    let mut body = match fs::read_to_string(&path) {
-        Ok(body) => body,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => new_note_text(name),
-        Err(e) => return Err(e),
-    };
-    let end = line_ending(&body);
-    if !body.ends_with('\n') {
-        body.push_str(end);
+    // Again when another program writes it in between: the line then goes below what that one wrote.
+    loop {
+        let was = match fs::read_to_string(&path) {
+            Ok(was) => Some(was),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
+        };
+        let mut body = was.clone().unwrap_or_else(|| new_note_text(name));
+        let end = line_ending(&body);
+        if !body.ends_with('\n') {
+            body.push_str(end);
+        }
+        // A list line, unless it is already written that way (`- [ ] …`).
+        let text = text.trim();
+        body.push_str(&if text.starts_with("- ") { format!("{text}{end}") } else { format!("- {text}{end}") });
+        if write_over(&path, was.as_deref().map(str::as_bytes), body.as_bytes())? {
+            return Ok(path);
+        }
     }
-    // A list line, unless it is already written that way (`- [ ] …`).
-    let text = text.trim();
-    body.push_str(&if text.starts_with("- ") { format!("{text}{end}") } else { format!("- {text}{end}") });
-    write(&path, &body)?;
-    Ok(path)
 }
 
 /// Saves the note and returns its path; a new note is created in `dir`. If `synced` (the file name already
@@ -672,26 +689,43 @@ pub fn capture(root: &Path, name: &str, text: &str) -> io::Result<PathBuf> {
 ///
 /// The text goes into the file as it is called now, and the file is renamed next. The other way round,
 /// writing the new name then deleting the old one, would delete the note on a disk where both are one file.
-pub fn save(dir: &Path, current: Option<&Path>, synced: bool, content: &str) -> io::Result<PathBuf> {
+///
+/// `was` is what the file held when it was last read, `None` when it was gone. `Ok(None)`: another program wrote it
+/// since, its text is there and this one is not. Read it, merge, and save again.
+pub fn save(
+    dir: &Path,
+    current: Option<&Path>,
+    was: Option<&str>,
+    synced: bool,
+    content: &str,
+) -> io::Result<Option<PathBuf>> {
     let title = title_of(content);
     let Some(path) = current else {
-        let target = create_free(dir, &title, "md")?.0;
-        if let Err(e) = write(&target, content) {
-            // A name reserved for a new note is not left empty behind a failed write.
-            let _ = fs::remove_file(&target);
-            return Err(e);
+        loop {
+            let target = create_free(dir, &title, "md")?.0;
+            match write_over(&target, Some(b""), content.as_bytes()) {
+                Ok(true) => return Ok(Some(target)),
+                // Another program wrote in it already: it is its own.
+                Ok(false) => continue,
+                Err(e) => {
+                    // A name reserved for a new note is not left empty behind a failed write.
+                    remove_if_empty(&target);
+                    return Err(e);
+                }
+            }
         }
-        return Ok(target);
     };
     let target = title_rename(path, &title, synced).filter(|to| !taken_by_other(path, to));
     if let Some(target) = &target {
         platform::atomic::allowed(target)?;
     }
-    write(path, content)?;
+    if !write_over(path, was.map(str::as_bytes), content.as_bytes())? {
+        return Ok(None);
+    }
     // The text is safe: a rename that fails leaves it under the old name, and the next save tries again.
     match target {
-        Some(target) if rename(path, &target).is_ok() => Ok(target),
-        _ => Ok(path.to_path_buf()),
+        Some(target) if rename(path, &target).is_ok() => Ok(Some(target)),
+        _ => Ok(Some(path.to_path_buf())),
     }
 }
 
@@ -753,10 +787,10 @@ mod tests {
         assert_eq!(free_path(&root, "Dossier", ""), root.join("Dossier"));
         // A new note takes the number, and a failed write leaves no empty file behind.
         fs::write(root.join("Idée.md"), "# Idée\n").unwrap();
-        let made = save(&root, None, false, "# Idée\nautre").unwrap();
+        let made = save(&root, None, None, false, "# Idée\nautre").unwrap().unwrap();
         assert_eq!(made, root.join("Idée 2.md"));
         refuse_writes(&root.join("Idée 3.md"), true);
-        assert!(save(&root, None, false, "# Idée\nencore").is_err());
+        assert!(save(&root, None, None, false, "# Idée\nencore").is_err());
         refuse_writes(&root.join("Idée 3.md"), false);
         assert!(!root.join("Idée 3.md").exists());
     }
@@ -771,25 +805,45 @@ mod tests {
         assert_eq!((h1_of("## Sous-titre"), h1_of("texte"), h1_of("# ")), (None, None, None));
     }
 
+    /// What another program wrote since the note was read is not written over, nor is a note it made again.
+    #[test]
+    fn a_save_over_another_program_s_writes_nothing() {
+        let root = TempDir::new("save-over");
+        let a = root.join("A.md");
+        fs::write(&a, "# A\ntheirs\n").unwrap();
+        for was in [Some("# A\n"), None] {
+            assert_eq!(save(&root, Some(&a), was, true, "# B\nours\n").unwrap(), None);
+        }
+        assert!(rewrite(&a, "# A\n", "# A\nours\n").is_err());
+        assert_eq!(fs::read_to_string(&a).unwrap(), "# A\ntheirs\n");
+        assert_eq!(save(&root, Some(&a), Some("# A\ntheirs\n"), true, "# A\nboth\n").unwrap(), Some(a.clone()));
+        // Deleted elsewhere: it is made again, if it was known to be gone.
+        fs::remove_file(&a).unwrap();
+        assert_eq!(save(&root, Some(&a), Some("# A\nboth\n"), true, "# A\nmore\n").unwrap(), None);
+        assert_eq!(save(&root, Some(&a), None, true, "# A\nmore\n").unwrap(), Some(a.clone()));
+        let names: Vec<_> = fs::read_dir(&root).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!((names, fs::read_to_string(&a).unwrap()), (vec!["A.md".into()], "# A\nmore\n".into()));
+    }
+
     #[test]
     fn saves_and_renames() {
         let root = TempDir::new("test");
-        let a = save(&root, None, true, "# A\n").unwrap();
+        let a = save(&root, None, None, true, "# A\n").unwrap().unwrap();
         assert_eq!(a, root.join("A.md"));
         // New note with the same title: no overwrite.
-        assert_eq!(save(&root, None, true, "# A\n").unwrap(), root.join("A 2.md"));
+        assert_eq!(save(&root, None, None, true, "# A\n").unwrap().unwrap(), root.join("A 2.md"));
         // The title changes: the file follows.
-        let b = save(&root, Some(&a), true, "# B\n").unwrap();
+        let b = save(&root, Some(&a), Some("# A\n"), true, "# B\n").unwrap().unwrap();
         assert_eq!(b, root.join("B.md"));
         assert!(!a.exists());
         // Name already taken or note not synced: the file is kept.
-        assert_eq!(save(&root, Some(&b), true, "# A 2\n").unwrap(), b);
-        assert_eq!(save(&root, Some(&b), false, "# Z\n").unwrap(), b);
+        assert_eq!(save(&root, Some(&b), Some("# B\n"), true, "# A 2\n").unwrap().unwrap(), b);
+        assert_eq!(save(&root, Some(&b), Some("# A 2\n"), false, "# Z\n").unwrap().unwrap(), b);
         assert_eq!(fs::read_to_string(&b).unwrap(), "# Z\n");
         assert_eq!(rescan(&root, &[]).0.len(), 2);
         // Front matter: the name comes from the title after it, and renaming touches only that title.
         let meta = "---\ntitle: autre\n---\n";
-        let c = save(&root, None, true, &format!("{meta}# Fiche\n---\n")).unwrap();
+        let c = save(&root, None, None, true, &format!("{meta}# Fiche\n---\n")).unwrap().unwrap();
         assert_eq!((c.clone(), h1_of(&format!("{meta}\n# Fiche\n"))), (root.join("Fiche.md"), Some("Fiche".into())));
         let c = rename_note(&c, "Carte").unwrap();
         assert_eq!(fs::read_to_string(&c).unwrap(), format!("{meta}# Carte\n---\n"));

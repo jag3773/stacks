@@ -138,7 +138,7 @@ impl Shell {
             }
             return;
         }
-        if let Err(e) = vault::write(&path, &new) {
+        if let Err(e) = vault::rewrite(&path, &old, &new) {
             return self.say(
                 super::Tone::Failed,
                 format!(

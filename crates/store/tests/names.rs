@@ -54,7 +54,7 @@ fn a_title_that_changes_only_its_case_keeps_the_note() {
     let root = TempDir::new("case-plain");
     let old = root.join("plan.md");
     fs::write(&old, "# plan\n").unwrap();
-    let new = save(&root, Some(&old), true, "# Plan\nmore\n").unwrap();
+    let new = save(&root, Some(&old), Some("# plan\n"), true, "# Plan\nmore\n").unwrap().unwrap();
     assert_eq!((new.clone(), names(&root)), (root.join("Plan.md"), vec!["Plan.md".to_string()]));
     assert_eq!(fs::read_to_string(new).unwrap(), "# Plan\nmore\n");
 }
@@ -64,7 +64,7 @@ fn a_disk_that_ignores_case_keeps_the_note() {
     let Some((_own, dir)) = folding("case") else { return };
     let old = dir.join("plan.md");
     fs::write(&old, "# plan\n").unwrap();
-    let new = save(&dir, Some(&old), true, "# Plan\nmore\n").unwrap();
+    let new = save(&dir, Some(&old), Some("# plan\n"), true, "# Plan\nmore\n").unwrap().unwrap();
     assert_eq!(names(&dir), ["Plan.md"]);
     assert_eq!(fs::read_to_string(&new).unwrap(), "# Plan\nmore\n");
     // The same by a rename asked for, and back.
@@ -73,7 +73,7 @@ fn a_disk_that_ignores_case_keeps_the_note() {
     // The accents alone change.
     let accents = dir.join(NFD);
     fs::write(&accents, "# x\n").unwrap();
-    save(&dir, Some(&accents), true, "# Caf\u{e9}\n").unwrap();
+    save(&dir, Some(&accents), Some("# x\n"), true, "# Caf\u{e9}\n").unwrap();
     assert_eq!(names(&dir).len(), 2);
     assert_eq!(fs::read_to_string(dir.join(NFC)).unwrap(), "# Caf\u{e9}\n");
 }
@@ -88,7 +88,7 @@ fn a_name_is_taken_whatever_its_accent_encoding() {
     assert!(rename(&root.join("other.md"), &root.join(NFC)).is_err());
     assert_eq!(free_path(&root, "Caf\u{e9}", "md"), root.join("Caf\u{e9} 2.md"));
     // A title that would take the name leaves the file where it is, its text saved.
-    let kept = save(&root, Some(&root.join("other.md")), true, "# Caf\u{e9}\n").unwrap();
+    let kept = save(&root, Some(&root.join("other.md")), Some("# other\n"), true, "# Caf\u{e9}\n").unwrap().unwrap();
     assert_eq!((kept, names(&root).len()), (root.join("other.md"), 2));
     assert_eq!(fs::read_to_string(root.join(NFD)).unwrap(), "first");
 }
@@ -112,12 +112,12 @@ fn a_twin_in_other_letters_is_not_replaced() {
 #[test]
 fn a_title_never_leaves_two_notes_or_none() {
     let root = TempDir::new("title");
-    let a = save(&root, None, true, "# A\n").unwrap();
+    let a = save(&root, None, None, true, "# A\n").unwrap().unwrap();
     // The new name is refused by the disk: nothing changes, and the error says so.
     platform::atomic::refuse_writes(&root.join("B.md"), true);
-    assert!(save(&root, Some(&a), true, "# B\n").is_err());
+    assert!(save(&root, Some(&a), Some("# A\n"), true, "# B\n").is_err());
     platform::atomic::refuse_writes(&root.join("B.md"), false);
     assert_eq!((names(&root), fs::read_to_string(&a).unwrap()), (vec!["A.md".into()], "# A\n".into()));
-    let b = save(&root, Some(&a), true, "# B\n").unwrap();
+    let b = save(&root, Some(&a), Some("# A\n"), true, "# B\n").unwrap().unwrap();
     assert_eq!((names(&root), fs::read_to_string(&b).unwrap()), (vec!["B.md".into()], "# B\n".into()));
 }

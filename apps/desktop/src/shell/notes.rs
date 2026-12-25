@@ -3,6 +3,10 @@
 use super::*;
 use platform::config;
 
+/// How many times in a row a save starts again because another program wrote the note first. Past that the text
+/// waits, unsaved, and it is said.
+const TRIES: usize = 5;
+
 /// How long typing must pause before the note is saved.
 pub(super) const SAVE_DELAY: Duration = Duration::from_millis(400);
 
@@ -364,24 +368,39 @@ impl Shell {
         let index = self.indexing.index.clone().filter(|_| !self.moving.is_empty());
         let _held = index.as_ref().map(|index| index.hold());
         let current = self.pane().path.as_deref().map(|path| self.whereabouts(path));
-        if let Some(path) = &current
-            && !self.take_outside(path, cx)
-        {
-            self.pane_mut().stuck = self.pane().dirty;
-            return false;
-        }
-        let content = self.pane().editor.read(cx).text().to_string();
-        if self.pane().path.is_none() && content.trim().is_empty() {
-            self.pane_mut().dirty = false;
-            return true;
-        }
-        // A note being created takes the name of its title as it is typed, as long as no note links to it. Any
-        // other keeps its name: `settle_title` has the last word.
-        let named = current.as_ref().is_none_or(|path| {
-            self.pane().fresh && self.pane().synced && self.moving.is_empty() && !self.linked(path, &content)
-        });
-        let dir = self.pane().new_dir.as_deref().unwrap_or(&root);
-        match vault::save(dir, current.as_deref(), named, &content) {
+        let mut tries = 0;
+        let (content, saved) = loop {
+            if let Some(path) = &current
+                && !self.take_outside(path, cx)
+            {
+                self.pane_mut().stuck = self.pane().dirty;
+                return false;
+            }
+            let content = self.pane().editor.read(cx).text().to_string();
+            if self.pane().path.is_none() && content.trim().is_empty() {
+                self.pane_mut().dirty = false;
+                return true;
+            }
+            // A note being created takes the name of its title as it is typed, as long as no note links to it. Any
+            // other keeps its name: `settle_title` has the last word.
+            let named = current.as_ref().is_none_or(|path| {
+                self.pane().fresh && self.pane().synced && self.moving.is_empty() && !self.linked(path, &content)
+            });
+            let dir = self.pane().new_dir.as_deref().unwrap_or(&root);
+            // What `take_outside` read a moment ago, unless the file is gone.
+            let was = current.as_ref().filter(|path| path.exists()).map(|_| self.pane().base.as_str());
+            match vault::save(dir, current.as_deref(), was, named, &content) {
+                // Another program wrote it in between: that is merged too.
+                Ok(None) if tries < TRIES => tries += 1,
+                Ok(None) => {
+                    let why = tr("it keeps changing on the disk", "le fichier change sans cesse sur le disque");
+                    break (content, Err(std::io::Error::other(why)));
+                }
+                Ok(Some(path)) => break (content, Ok(path)),
+                Err(e) => break (content, Err(e)),
+            }
+        };
+        match saved {
             Ok(path) => {
                 self.pane_mut().dirty = false;
                 self.pane_mut().unsettled = self.pane().followed != content;

@@ -41,6 +41,7 @@ mod sheet_widths;
 mod shortcuts_page;
 mod table_open;
 mod tabs;
+mod two_editors;
 mod vault_find;
 mod vault_health;
 mod vault_switch;

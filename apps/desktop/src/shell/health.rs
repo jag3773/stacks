@@ -179,8 +179,9 @@ impl Shell {
                 this.flush_one(cx)
             });
         }
-        let Some(text) = fs::read_to_string(path).ok().and_then(|old| change(&old)) else { return false };
-        if let Err(e) = vault::write(path, &text) {
+        let Ok(old) = fs::read_to_string(path) else { return false };
+        let Some(text) = change(&old) else { return false };
+        if let Err(e) = vault::rewrite(path, &old, &text) {
             self.fail(tr("Not rewritten", "Non réécrite"), path, e, cx);
             return false;
         }

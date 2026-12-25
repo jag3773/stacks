@@ -231,31 +231,58 @@ impl Vault {
         bytes: &[u8],
         swap: impl FnOnce(&Path, &Path) -> Result<()>,
     ) -> Result<Stamp> {
-        let done = place::<Stamp, Failed>(
-            path,
-            |file| Ok(file.write_all(bytes)?),
-            |staged, real| {
-                let _alone = alone(real);
-                // The state of our own file, not of what another program may write a moment later.
-                let stamp = Stamp::of(&fs::metadata(staged)?);
-                swap(staged, real).map_err(Failed::Told)?;
-                Ok(stamp)
-            },
-        );
-        done.map_err(|e| match e {
+        put(path, bytes, swap).map_err(|e| match e {
             Failed::Told(e) => e,
             Failed::Disk(e) => StoreError::from_io(p, e),
         })
     }
 }
 
-/// An error on the way of `place`: from the disk, or one that says what happened already.
-enum Failed {
-    Disk(io::Error),
-    Told(StoreError),
+/// Writes `bytes` beside `path`, then lets `swap` put them in place, the app's other processes kept out.
+fn put<E>(path: &Path, bytes: &[u8], swap: impl FnOnce(&Path, &Path) -> std::result::Result<(), E>) -> Placed<E> {
+    place(
+        path,
+        |file| Ok(file.write_all(bytes)?),
+        |staged, real| {
+            let _alone = alone(real);
+            // The state of our own file, not of what another program may write a moment later.
+            let stamp = Stamp::of(&fs::metadata(staged)?);
+            swap(staged, real).map_err(Failed::Told)?;
+            Ok(stamp)
+        },
+    )
 }
 
-impl From<io::Error> for Failed {
+/// `Vault::write_expecting` for a path of the disk: writes `bytes` if the file still holds `was` (`None`: if there
+/// is still no file), and says whether it did.
+pub(crate) fn write_over(path: &Path, was: Option<&[u8]>, bytes: &[u8]) -> io::Result<bool> {
+    // `None`: another program was there first.
+    let done = put(path, bytes, |staged, real| {
+        let placed = match was {
+            Some(was) => replace_if(staged, real, |file| fs::read(file).is_ok_and(|now| now == was)),
+            None => match rename_new(staged, real) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+                done => done.map(|()| true),
+            },
+        };
+        if placed.map_err(Some)? { Ok(()) } else { Err(None) }
+    });
+    match done {
+        Ok(_) => Ok(true),
+        Err(Failed::Told(None)) => Ok(false),
+        Err(Failed::Told(Some(e)) | Failed::Disk(e)) => Err(e),
+    }
+}
+
+type Placed<E> = std::result::Result<Stamp, Failed<E>>;
+
+/// An error on the way of `place`: from the disk, or one that says what happened already.
+enum Failed<E> {
+    Disk(io::Error),
+    Told(E),
+}
+
+impl<E> From<io::Error> for Failed<E> {
     fn from(e: io::Error) -> Self {
         Failed::Disk(e)
     }
