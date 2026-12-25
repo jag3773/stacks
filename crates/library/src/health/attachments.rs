@@ -72,7 +72,8 @@ fn broken_links(n: &HealthNote, has_key: bool, files: &ByName, r: &mut HealthRep
     r.legacy_pdf.extend(legacy.clone().map(|value| (n.path.clone(), value)));
     let mut linked: HashSet<&VaultPath> = n.attachments.iter().filter_map(|a| a.resolves_to.as_ref()).collect();
     for a in n.attachments.iter().filter(|a| a.resolves_to.is_none()) {
-        let found = candidate(n, &extension(a), files).filter(|_| has_key);
+        // A file the note has already repairs nothing.
+        let found = candidate(n, &extension(a), files).filter(|file| has_key && !linked.contains(file));
         let (path, value) = (n.path.clone(), a.value.clone());
         r.unresolved_attachments.push(BrokenAttachment { path, value, candidate: found.cloned() });
         if let Some(file) = found.filter(|file| linked.insert(file)) {

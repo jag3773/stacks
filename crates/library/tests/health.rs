@@ -290,3 +290,17 @@ fn the_report_links_each_problem_and_names_the_commands_that_fix_them() {
     }
     assert!(!md.contains("Nothing to fix"));
 }
+
+/// A dead link beside the good PDF is not offered a repair that does not exist.
+#[test]
+fn a_repair_is_offered_only_when_there_is_one() {
+    let n = HealthNote {
+        attachments: vec![attached("[[a.pdf]]", Some("R/att/a.pdf")), attached("[[gone.pdf]]", None)],
+        linked: vec![path("R/att/a.pdf")],
+        ..note("R/a.md", &book("a"))
+    };
+    let r = check(vec![n], files(&["R/att/a.pdf"]));
+    assert_eq!(r.unresolved_attachments.len(), 1);
+    assert!(r.repairs.is_empty());
+    assert_eq!(r.unresolved_attachments[0].candidate, None, "a file is proposed and nothing is repaired");
+}
