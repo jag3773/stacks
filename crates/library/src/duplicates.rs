@@ -13,7 +13,7 @@ use unicode_normalization::UnicodeNormalization;
 pub(crate) use body::gap_after;
 pub use body::{BodyMerge, merge_body, paragraphs, split_note};
 pub use choice::{MergeChoice, Ticket};
-pub use properties::{ChangeKind, MergeOptions, PropertyChange, merge_properties};
+pub use properties::{ChangeKind, MergeOptions, PropertyChange, PropertyConflict, conflicts, merge_properties};
 
 use crate::{
     identifiers::{canonical_isbn, normalize_doi},

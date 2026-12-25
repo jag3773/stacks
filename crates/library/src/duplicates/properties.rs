@@ -28,6 +28,14 @@ pub struct PropertyChange {
     pub added: PropertyValue,
 }
 
+/// A property both notes have, with another value in each.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PropertyConflict {
+    pub property: String,
+    pub kept: PropertyValue,
+    pub other: PropertyValue,
+}
+
 pub struct MergeOptions<'a> {
     /// The lists whose items are put together: collections, tags, attachments, aliases.
     pub list_properties: &'a [&'a str],
@@ -49,6 +57,23 @@ fn items(v: &PropertyValue) -> Vec<String> {
         v if is_empty(v) => Vec::new(),
         one => vec![as_text(one)],
     }
+}
+
+/// The properties where the notes disagree, for the user to choose: the kept note's value stays unless told
+/// otherwise. Lists that are put together never disagree.
+pub fn conflicts(keep: &Properties, drop: &Properties, o: &MergeOptions) -> Vec<PropertyConflict> {
+    let apart = |name: &str| !o.skip.contains(&name) && !o.list_properties.contains(&name);
+    let differ = |name: &str, other: &PropertyValue| {
+        let kept = keep.get(name);
+        !is_empty(kept) && !is_empty(other) && items(kept) != items(other)
+    };
+    let both = drop.iter().filter(|(name, other)| apart(name) && differ(name, other));
+    both.map(|(name, other)| PropertyConflict {
+        property: name.to_string(),
+        kept: keep.get(name).clone(),
+        other: other.clone(),
+    })
+    .collect()
 }
 
 /// What the kept note gains from the other: the items its lists lack, and a value for each property it has

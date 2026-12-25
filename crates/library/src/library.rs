@@ -15,6 +15,7 @@ mod create;
 mod edit;
 mod file;
 mod identity;
+mod keep;
 mod kindle;
 mod links;
 mod properties;
@@ -38,6 +39,7 @@ pub use content::KeyInputs;
 pub use create::Added;
 pub use file::Filed;
 pub use identity::Sought;
+pub use keep::{Kept, TakenBack};
 pub(crate) use links::filled;
 pub use links::{LinkResolver, VaultLinks, unlink};
 pub use properties::Properties;
@@ -57,6 +59,8 @@ use identity::Reservation;
 #[derive(Clone)]
 pub struct Library {
     inner: Arc<Inner>,
+    /// Where this handle writes down what it does.
+    kept: Option<Kept>,
 }
 
 struct Inner {
@@ -104,7 +108,7 @@ impl Library {
             writing: Mutex::default(),
             reservations: Mutex::default(),
         };
-        Library { inner: Arc::new(inner) }
+        Library { inner: Arc::new(inner), kept: None }
     }
 
     /// Waits for every earlier exclusive operation to end. `Cancelled` once the library is stopped.

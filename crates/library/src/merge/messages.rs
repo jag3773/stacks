@@ -34,6 +34,11 @@ impl MergePlan {
             };
             out.push(format!("{}{what} {}", c.property, c.added.text()));
         }
+        for c in &self.take {
+            let taken = tr("{}: takes {new} in place of {old}", "{} : prend {new} à la place de {old}");
+            let taken = taken.replace("{}", &c.property).replace("{new}", &c.other.text());
+            out.push(taken.replace("{old}", &c.kept.text()));
+        }
         if self.annotations_copied {
             let copied = tr(
                 "Its annotations are copied into {}, which has none.",

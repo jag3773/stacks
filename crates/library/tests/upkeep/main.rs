@@ -15,9 +15,11 @@ mod check;
 mod cite;
 mod extract;
 mod merge;
+mod merge_choice;
 mod merge_failures;
 mod merge_hostile;
 mod repair;
+mod taken_back;
 
 use std::sync::Arc;
 

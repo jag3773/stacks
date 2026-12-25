@@ -47,7 +47,13 @@ impl Library {
         self.assert_active()?;
         match self.vault().replace(note, before.as_bytes(), after.as_bytes()) {
             Err(LibraryError::Changed(_)) => Ok(false),
-            done => done.map(|()| true),
+            done => {
+                done?;
+                if let Some(kept) = &self.kept {
+                    kept.rewrote(note, before, after);
+                }
+                Ok(true)
+            }
         }
     }
 
@@ -58,7 +64,11 @@ impl Library {
             return Err(LibraryError::Changed(note.clone()));
         }
         self.assert_active()?;
-        self.vault().trash(note)
+        self.vault().trash(note)?;
+        if let Some(kept) = &self.kept {
+            kept.trashed(note, text);
+        }
+        Ok(())
     }
 
     /// Changes the properties of a note, as `edit_text` does its text. Only the lines of the properties that

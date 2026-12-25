@@ -83,6 +83,9 @@ impl Exclusive<'_> {
             match moved {
                 Ok(()) => {
                     self.follow(file, &path);
+                    if let Some(kept) = self.kept.as_ref().filter(|_| path.is_note()) {
+                        kept.moved(file, &path, self.vault().read(&path).unwrap_or_default());
+                    }
                     return Ok(path);
                 }
                 // Where the disk tells case apart, its own name in other letters may be another file's.
@@ -104,7 +107,7 @@ impl Exclusive<'_> {
     }
 
     /// What was just written about a file stays known under its new path.
-    fn follow(&self, from: &VaultPath, to: &VaultPath) {
+    pub(super) fn follow(&self, from: &VaultPath, to: &VaultPath) {
         for r in self.reservations().iter_mut().filter(|r| r.note == *from) {
             r.note = to.clone();
         }

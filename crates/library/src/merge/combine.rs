@@ -4,7 +4,9 @@ use logic::{front, path::VaultPath};
 
 use super::links::{assert_linkable, leads_to, relink_note, repoint, same};
 use crate::{
-    duplicates::{ChangeKind, MergeOptions, PropertyChange, merge_body, merge_properties, split_note},
+    duplicates::{
+        ChangeKind, MergeOptions, PropertyChange, PropertyConflict, conflicts, merge_body, merge_properties, split_note,
+    },
     library::{Library, Properties, cannot_carry, filled, unlink},
     links::{FoundLink, find_links},
     properties::PropertyKey::{Attachments, Citekey, Collections},
@@ -14,6 +16,7 @@ use crate::{
 pub(super) struct Combined {
     pub text: String,
     pub changes: Vec<PropertyChange>,
+    pub conflicts: Vec<PropertyConflict>,
     pub annotations_copied: bool,
     pub paragraphs_added: usize,
     /// How many more of its links lead to the kept note than before.
@@ -21,13 +24,14 @@ pub(super) struct Combined {
 }
 
 /// Puts two notes in one text. The links between them are changed before they are compared, so that doing it
-/// again on the result adds nothing.
+/// again on the result adds nothing. `take`: the values of the other note the user chose over those of the kept one.
 pub(super) fn combine(
     library: &Library,
     keep: &VaultPath,
     keep_text: &str,
     drop: &VaultPath,
     drop_text: &str,
+    take: &[PropertyConflict],
 ) -> Result<Combined, LibraryError> {
     let settings = library.settings();
     let (mine, _) = repoint(library, keep_text, keep, drop, keep)?;
@@ -53,7 +57,18 @@ pub(super) fn combine(
     let lists = [settings.prop(Collections), settings.prop(Attachments), "tags", "aliases"];
     let options = MergeOptions { list_properties: &lists, skip: &[settings.prop(Citekey)] };
     let changes = merge_properties(&old, &given, &options);
+    // One that holds other properties is not a value to choose.
+    let nested = |c: &PropertyConflict| [&mine, &theirs].iter().any(|t| front::nested_lines(t, &c.property).is_some());
+    let mut conflicts = conflicts(&old, &given, &options);
+    conflicts.retain(|c| !nested(c));
     let mut new = old.clone();
+    // One taken already, by a merge stopped before its end, no longer differs.
+    for now in conflicts.iter().filter(|now| take.iter().any(|t| t.property == now.property)) {
+        if !take.iter().any(|t| t.property == now.property && t.kept == now.kept) {
+            return Err(LibraryError::Changed(keep.clone()));
+        }
+        new.set(&now.property, now.other.clone());
+    }
     let mut nested = Vec::new();
     for c in &changes {
         // A property that holds others is not a value: its lines are carried as they are.
@@ -81,7 +96,7 @@ pub(super) fn combine(
     };
     let links = to_keep(&text).saturating_sub(to_keep(keep_text));
     let (annotations_copied, paragraphs_added) = (merged.annotations_copied, merged.paragraphs_added);
-    Ok(Combined { text, changes, annotations_copied, paragraphs_added, links })
+    Ok(Combined { text, changes, conflicts, annotations_copied, paragraphs_added, links })
 }
 
 /// The older PDF property of the other note becomes one of its attachments. Copied as it is, it would come

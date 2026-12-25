@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use logic::{lang::tr, path::VaultPath};
 
 use crate::{
-    duplicates::PropertyChange,
+    duplicates::{PropertyChange, PropertyConflict},
     js::trim,
     library::{Exclusive, Library, Properties},
     properties::PropertyKey::Citekey,
@@ -32,6 +32,10 @@ pub struct MergePlan {
     pub drop: VaultPath,
     /// What the properties of the kept note gain.
     pub changes: Vec<PropertyChange>,
+    /// The properties where they disagree. The kept note's values stay, but for those in `take`.
+    pub conflicts: Vec<PropertyConflict>,
+    /// Those of `conflicts` where the user chose the other's value.
+    pub take: Vec<PropertyConflict>,
     /// The kept note has no annotations and takes the other's.
     pub annotations_copied: bool,
     /// How many paragraphs only the other has.
@@ -62,11 +66,13 @@ pub struct MergeOutcome {
 pub fn plan_merge(library: &Library, keep: &VaultPath, drop: &VaultPath) -> Result<MergePlan, LibraryError> {
     assert_two(keep, drop)?;
     let drop_text = library.vault().read(drop)?;
-    let combined = combine(library, keep, &library.vault().read(keep)?, drop, &drop_text)?;
+    let combined = combine(library, keep, &library.vault().read(keep)?, drop, &drop_text, &[])?;
     Ok(MergePlan {
         keep: keep.clone(),
         drop: drop.clone(),
         changes: combined.changes,
+        conflicts: combined.conflicts,
+        take: Vec::new(),
         annotations_copied: combined.annotations_copied,
         paragraphs_added: combined.paragraphs_added,
         links: sources(library, keep, drop)?,
@@ -100,7 +106,7 @@ fn merge_one(
     seen: &mut [String],
     out: &mut MergeOutcome,
 ) -> Result<(), LibraryError> {
-    let MergePlan { keep, drop, .. } = &plans[at];
+    let MergePlan { keep, drop, take, .. } = &plans[at];
     assert_two(keep, drop)?;
     library.assert_active()?;
     let vault = library.vault();
@@ -121,7 +127,7 @@ fn merge_one(
 
     let mut count = 0;
     let kept = library.edit_text(keep, |text| {
-        let combined = combine(library, keep, text, drop, &drop_text)?;
+        let combined = combine(library, keep, text, drop, &drop_text, take)?;
         count = combined.links;
         Ok(combined.text)
     })?;
