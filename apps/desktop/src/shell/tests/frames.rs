@@ -32,3 +32,35 @@ fn the_notes_to_read_again_are_drawn_once(cx: &mut TestAppContext) {
     shell.update(cx, |s, _| s.habits = Rc::new(habits));
     assert!(shell.read_with(cx, |s, _| s.recalled().is_empty()));
 }
+
+#[gpui::test]
+fn the_rows_of_a_list_page_are_made_once(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "frames-list");
+    let dir = root.join("Livres");
+    fs::create_dir(&dir).unwrap();
+    for (name, rating) in [("Dune", 9), ("Emma", 10)] {
+        fs::write(dir.join(format!("{name}.md")), format!("---\nnote: {rating}\n---\n")).unwrap();
+    }
+    shell.update(cx, |s, cx| s.rescan(cx));
+    settle(cx);
+    shell.update_in(cx, |s, window, cx| s.open_listing(dir.clone(), window, cx));
+    settle(cx);
+    let rows = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.listed(cx).unwrap());
+    let cells = |of: &crate::views::nav::Listed| of.1.iter().map(|(_, cells)| cells.join(" ")).collect::<Vec<_>>();
+    let first = rows(cx);
+    assert_eq!(cells(&first), ["Dune 9", "Emma 10"]);
+    settle(cx);
+    assert!(Rc::ptr_eq(&rows(cx), &first), "made again for a frame");
+    // Sorted, filtered, then a property alone written by another program: no name, tag or link moves.
+    shell.update(cx, |s, cx| s.sort_listing(0, cx));
+    shell.update(cx, |s, cx| s.sort_listing(0, cx));
+    assert_eq!(cells(&rows(cx)), ["Dune 9", "Emma 10"]);
+    shell.update(cx, |s, cx| s.sort_listing(0, cx));
+    assert_eq!(cells(&rows(cx)), ["Emma 10", "Dune 9"]);
+    cx.simulate_input("dune");
+    assert_eq!(cells(&rows(cx)), ["Dune 9"]);
+    fs::write(dir.join("Dune.md"), "---\nnote: 7.5\n---\n").unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    settle(cx);
+    assert_eq!(cells(&rows(cx)), ["Dune 7.5"]);
+}

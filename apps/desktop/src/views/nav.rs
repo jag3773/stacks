@@ -4,8 +4,10 @@
 use logic::dock;
 use platform::config;
 use std::{
+    cell::RefCell,
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    rc::Rc,
 };
 
 use gpui::{
@@ -964,6 +966,12 @@ pub fn folder_of(sel: &Path) -> Option<PathBuf> {
     if sel.is_dir() { Some(sel.to_path_buf()) } else { sel.parent().map(Path::to_path_buf) }
 }
 
+/// What a list page shows: the names of its columns, then its notes with their cells.
+pub type Listed = (Vec<String>, Vec<(PathBuf, Vec<String>)>);
+
+/// A list, and what it was made from: the filter, then the state of the vault.
+type Made = (String, [u64; 3], Rc<Listed>);
+
 /// List page shown in place of the note.
 pub struct Listing {
     /// The folder, or the tag (`#tag`), whose notes are listed.
@@ -977,11 +985,21 @@ pub struct Listing {
     edit: Option<(PathBuf, String, Entity<Field>)>,
     /// The page's scroll: only the rows near the window are built.
     scroll: gpui::ScrollHandle,
+    /// What it shows, kept from one frame to the next.
+    listed: RefCell<Option<Made>>,
 }
 
 impl Listing {
     pub fn new(of: PathBuf, filter: Entity<Field>) -> Self {
-        Self { of, by: 0, back: false, filter, edit: None, scroll: gpui::ScrollHandle::new() }
+        Self {
+            of,
+            by: 0,
+            back: false,
+            filter,
+            edit: None,
+            scroll: gpui::ScrollHandle::new(),
+            listed: Default::default(),
+        }
     }
 
     pub fn of(&self) -> &Path {
@@ -1011,6 +1029,20 @@ impl Listing {
     /// Sorts by this column; asking again reverses the order.
     pub fn sort_by(&mut self, col: usize) {
         (self.back, self.by) = (self.by == col && !self.back, col);
+        self.listed.take();
+    }
+
+    /// What it shows, made by `make` only if the filter or the vault (`state`) changed: a frame asks for it, and it
+    /// goes through every note.
+    pub fn listed(&self, filter: &str, state: [u64; 3], make: impl FnOnce() -> Listed) -> Rc<Listed> {
+        if let Some((words, of, listed)) = &*self.listed.borrow()
+            && (words.as_str(), *of) == (filter, state)
+        {
+            return listed.clone();
+        }
+        let listed = Rc::new(make());
+        *self.listed.borrow_mut() = Some((filter.to_string(), state, listed.clone()));
+        listed
     }
 
     pub fn set_edit(&mut self, cell: Option<(PathBuf, String, Entity<Field>)>) {

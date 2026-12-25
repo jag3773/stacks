@@ -176,8 +176,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.run_until_parked();
     let listed = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, cx| {
-            s.listed(cx)
-                .map(|(keys, rows)| (keys, rows.into_iter().map(|(_, cells)| cells[0].clone()).collect::<Vec<_>>()))
+            s.listed(cx).map(|of| (of.0.clone(), of.1.iter().map(|(_, cells)| cells[0].clone()).collect::<Vec<_>>()))
         })
     };
     assert_eq!(

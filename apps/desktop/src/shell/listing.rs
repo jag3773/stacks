@@ -10,14 +10,12 @@ use logic::{front, markdown};
 use std::{
     fs,
     path::{Path, PathBuf},
+    rc::Rc,
 };
 use store::vault;
 
 /// Where the rows begin among the children of the page: after the title, the filter and the column titles.
 const FIRST_ROW: usize = 3;
-
-/// A note of a list page: its path and its cells.
-type ListedNote = (PathBuf, Vec<String>);
 
 /// The list page of `of` (a folder, or `#tag`) shows this note.
 pub(super) fn lists(of: &Path, note: &Note) -> bool {
@@ -45,9 +43,15 @@ impl Shell {
 
     /// List page: the columns ("Note", then the front-matter keys) and, sorted, the notes of the
     /// folder or tag that the filter keeps, with their cells.
-    pub(super) fn listed(&self, cx: &App) -> Option<(Vec<String>, Vec<ListedNote>)> {
+    pub(super) fn listed(&self, cx: &App) -> Option<Rc<Listed>> {
         let listing = self.pane().listing()?;
-        let (of, by, back, filter) = (listing.of(), listing.by(), listing.reversed(), listing.filter());
+        let (shown, filter) = (self.indexing.shown, listing.filter().read(cx).text());
+        let state = [shown.names, shown.texts, self.fronts.state];
+        Some(listing.listed(filter, state, || self.make_listed(listing, filter)))
+    }
+
+    fn make_listed(&self, listing: &Listing, filter: &str) -> Listed {
+        let (of, by, back) = (listing.of(), listing.by(), listing.reversed());
         let inside: Vec<&Note> = self.notes.iter().filter(|note| lists(of, note)).collect();
         // Read off the UI thread (`load_fronts`): the names show first, the cells follow.
         let fronts: Vec<&str> = inside.iter().map(|note| self.fronts.of(&note.path)).collect();
@@ -57,7 +61,6 @@ impl Shell {
             cells.insert(0, note.name.clone());
             (note.path.clone(), cells)
         };
-        let filter = filter.read(cx).text();
         let mut rows: Vec<(PathBuf, Vec<String>)> =
             inside.iter().zip(cells).map(named).filter(|(_, cells)| markdown::row_kept(&keys, cells, filter)).collect();
         let by = by.min(keys.len() - 1);
@@ -67,7 +70,7 @@ impl Shell {
         if back {
             rows.reverse();
         }
-        Some((keys, rows))
+        (keys, rows)
     }
 
     /// Sorts the list page by this column; asking again reverses the order.
@@ -166,7 +169,8 @@ impl Shell {
     // A note's name is not changed here.
     pub(super) fn render_listing(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = self.theme;
-        let (keys, rows) = self.listed(cx).unwrap_or_default();
+        let listed = self.listed(cx).unwrap_or_default();
+        let (keys, rows) = &*listed;
         let Some(listing) = self.pane().listing() else {
             return div().into_any_element();
         };
@@ -208,10 +212,10 @@ impl Shell {
         };
         // `flex_none`: in the column, a space would shrink to nothing.
         let mut lines = vec![div().flex_none().h(row * from as f32)];
-        for (i, (path, cells)) in rows.into_iter().enumerate().skip(from).take(to - from) {
+        for (i, (path, cells)) in rows.iter().enumerate().skip(from).take(to - from) {
             let mut shown = Vec::new();
-            for (c, text) in cells.into_iter().enumerate() {
-                let writing = edit.as_ref().filter(|(open, key, _)| *open == path && *key == keys[c] && c > 0);
+            for (c, text) in cells.iter().cloned().enumerate() {
+                let writing = edit.as_ref().filter(|(open, key, _)| open == path && *key == keys[c] && c > 0);
                 let path = path.clone();
                 let one = match (c, writing) {
                     // The cell being written shows all its text: it wraps, its row grows.

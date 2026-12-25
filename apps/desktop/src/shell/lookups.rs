@@ -32,6 +32,8 @@ pub(super) struct Outgoing {
 pub(super) struct Fronts {
     known: std::collections::HashMap<PathBuf, (SystemTime, Arc<str>)>,
     reading: bool,
+    /// Counts the times some were read.
+    pub(super) state: u64,
 }
 
 impl Fronts {
@@ -126,7 +128,10 @@ impl Shell {
         let lists: Vec<PathBuf> =
             self.panes.iter().filter_map(|pane| pane.listing()).map(|l| l.of().to_path_buf()).collect();
         if lists.is_empty() {
-            self.fronts.known.clear();
+            if !self.fronts.known.is_empty() {
+                self.fronts.known.clear();
+                self.fronts.state += 1;
+            }
             return;
         }
         if self.fronts.reading {
@@ -152,6 +157,7 @@ impl Shell {
             this.update(cx, |this, cx| {
                 this.fronts.reading = false;
                 this.fronts.known.extend(read);
+                this.fronts.state += 1;
                 cx.notify();
             })
             .ok();
