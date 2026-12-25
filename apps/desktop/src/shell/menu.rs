@@ -219,20 +219,31 @@ impl Shell {
             (Do::Duplicate, Some(_)) => {
                 // The copy starts from what is on screen, not from a lagging file.
                 self.flush(cx);
-                let mut last = None;
-                for path in all.iter().filter(|p| p.is_file()) {
-                    let extension = path.extension().unwrap_or_default().to_string_lossy();
-                    let twin = vault::free_path(path.parent().unwrap_or(&root), &vault::stem(path), &extension);
-                    match fs::copy(path, &twin) {
-                        Ok(_) => last = Some(twin),
-                        Err(e) => return self.fail(tr("Not duplicated", "Duplication impossible"), path, e, cx),
+                let copied = cx.background_executor().spawn(async move {
+                    let mut last = None;
+                    for path in all.into_iter().filter(|p| p.is_file()) {
+                        match vault::duplicate(&path) {
+                            Ok(twin) => last = Some(twin),
+                            Err(e) => return (last, Some((path, e))),
+                        }
                     }
-                }
-                if let Some(twin) = last {
-                    self.rescan(cx);
-                    self.nav.clear_marked();
-                    self.nav.reveal(&twin);
-                }
+                    (last, None)
+                });
+                cx.spawn(async move |this, cx| {
+                    let (last, failed) = copied.await;
+                    this.update(cx, |this, cx| {
+                        if let Some(twin) = last.filter(|_| this.vault.as_ref() == Some(&root)) {
+                            this.rescan(cx);
+                            this.nav.clear_marked();
+                            this.nav.reveal(&twin);
+                        }
+                        if let Some((path, e)) = failed {
+                            this.fail(tr("Not duplicated", "Duplication impossible"), &path, e, cx);
+                        }
+                    })
+                    .ok();
+                })
+                .detach();
             }
             _ => {}
         }

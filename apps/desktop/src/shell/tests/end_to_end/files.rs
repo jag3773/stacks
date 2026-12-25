@@ -90,6 +90,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     };
     mark(cx, "Courses.md", "Idées.md", false);
     cx.simulate_keystrokes("secondary-d");
+    cx.run_until_parked();
     assert!(root.join("Courses 2.md").is_file() && root.join("Idées 2.md").is_file());
     assert_eq!(fs::read_to_string(root.join("Courses 2.md")).unwrap(), text(cx));
     cx.run_until_parked();

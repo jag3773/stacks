@@ -66,8 +66,8 @@ impl Fail {
             ),
             Fail::Odd(Odd::Home) => crate::config::home_refusal(),
             Fail::Odd(Odd::Unsettled) => tr(
-                "a conflict could not be settled by keeping both versions (a rename against an edit): nothing was changed, merge with git.",
-                "un conflit ne se règle pas en gardant les deux versions (renommage contre modification) : rien n'a changé, fusionne avec git.",
+                "a conflict could not be settled by keeping both versions (a rename against an edit, a folder with a git of its own): nothing was changed, merge with git.",
+                "un conflit ne se règle pas en gardant les deux versions (renommage contre modification, dossier qui a son propre git) : rien n'a changé, fusionne avec git.",
             ),
         };
         text.to_string()
@@ -428,6 +428,10 @@ fn settle(root: &Path, files: &Unmerged, date: &str, host: &str, fresh: bool) ->
     if !files.iter().all(|(_, stages)| matches!(stages, [_, true, true] | [true, true, false] | [true, false, true])) {
         return Err(Fail::Odd(Odd::Unsettled));
     }
+    // Theirs, read before anything is written: git cannot always show one (a folder that is a repository of its own).
+    let theirs = files.iter().filter(|(_, stages)| matches!(stages, [_, true, true]));
+    let theirs = theirs.map(|(path, _)| blob(root, &format!(":3:{path}")).map_err(|_| Fail::Odd(Odd::Unsettled)));
+    let mut theirs = theirs.collect::<Result<Vec<_>, _>>()?.into_iter();
     let mut copies = Vec::new();
     let settled = files.iter().try_for_each(|(path, stages)| {
         let mine = match stages {
@@ -435,7 +439,7 @@ fn settle(root: &Path, files: &Unmerged, date: &str, host: &str, fresh: bool) ->
             [true, true, false] => return Ok(()),
             // Changed on both sides: theirs next to it, ours in its place.
             [_, true, true] => {
-                copies.push(keep_beside(&root.join(path), &blob(root, &format!(":3:{path}"))?, date, host, fresh)?);
+                copies.push(keep_beside(&root.join(path), &theirs.next().unwrap_or_default(), date, host, fresh)?);
                 "--ours"
             }
             // Deleted here, edited on the other side: it comes back.
@@ -815,6 +819,27 @@ mod tests {
         let why = Fail::Told(explain("timed out"));
         assert_eq!((fetched, pushed), (Err(why.clone()), Err(why)));
         drop(silent);
+    }
+
+    /// What the other side has under a name cannot always be read (a folder that is a repository of its own).
+    #[test]
+    fn a_version_git_cannot_show_is_not_given_as_an_empty_copy() {
+        let lab = Lab::new("unreadable-side");
+        let link = |root: &Path, id: char| {
+            let id = id.to_string().repeat(40);
+            run(root, &["update-index", "--add", "--cacheinfo", &format!("160000,{id},Sub")]).unwrap();
+            run(root, &["-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "sub"]).unwrap();
+        };
+        link(&lab.a, 'a');
+        push(&lab.a).unwrap();
+        link(&lab.b, 'b');
+        fetch(&lab.b).unwrap();
+        fs::create_dir_all(lab.b.join("Sub")).unwrap();
+        let merged = merge(&lab.b, "2026-10-09", "pc");
+        let copy = lab.b.join("Sub (conflict 2026-10-09 pc)");
+        assert!(!copy.exists(), "{merged:?}, copy: {:?}", fs::read(&copy));
+        assert_eq!(merged, Err(Fail::Odd(Odd::Unsettled)));
+        assert!(!lab.b.join(".git/MERGE_HEAD").exists(), "the merge is given up");
     }
 
     #[test]

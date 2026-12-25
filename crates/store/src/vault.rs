@@ -523,6 +523,21 @@ fn copy_into(from: &Path, to: &Path, skipped: &mut usize) -> io::Result<usize> {
     copied.map(|()| 1)
 }
 
+/// Copies a file next to itself, under a free name, which it returns. The copy is whole or it is not there.
+pub fn duplicate(file: &Path) -> io::Result<PathBuf> {
+    let twin = reserve(file.parent().unwrap_or(Path::new("")), file.file_name().unwrap_or_default(), false)?;
+    // Its own name was free: it is gone, and must not come back empty.
+    let gone = twin == file;
+    let copied = if gone { Err(io::ErrorKind::NotFound.into()) } else { copy_into(file, &twin, &mut 0) };
+    match copied {
+        Ok(_) => Ok(twin),
+        Err(e) => {
+            let _ = fs::remove_file(&twin);
+            Err(e)
+        }
+    }
+}
+
 /// Stores in `dir` files and folders from elsewhere (a drop): each under a free name, a
 /// folder with everything it holds except what is hidden or a symbolic link. Returns what was stored and,
 /// for each thing left out, why. A folder is never copied into itself.
@@ -1060,6 +1075,19 @@ mod tests {
         assert!(
             fs::read_dir(&vault).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".stacks-part"))
         );
+    }
+
+    #[test]
+    fn a_duplicate_takes_a_name_nobody_has() {
+        let dir = TempDir::new("duplicate");
+        fs::write(dir.join("Été.md"), "# Été").unwrap();
+        fs::write(dir.join("été 2.md"), "une autre").unwrap();
+        assert_eq!(duplicate(&dir.join("Été.md")).unwrap(), dir.join("Été 3.md"));
+        assert_eq!(fs::read_to_string(dir.join("Été 3.md")).unwrap(), "# Été");
+        assert_eq!(fs::read_to_string(dir.join("été 2.md")).unwrap(), "une autre");
+        // Nothing to copy: no empty file is left under the name.
+        assert!(duplicate(&dir.join("absente.md")).is_err());
+        assert_eq!(fs::read_dir(&*dir).unwrap().count(), 3);
     }
 
     #[test]
