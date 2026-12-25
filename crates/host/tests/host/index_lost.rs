@@ -147,12 +147,16 @@ fn a_merge_misses_no_link_whatever_it_is_written_with() {
         ("d/1.md", "[[smith's CAFE\u{301}]]"),
         ("d/2.md", "[a](../References/Smith's%20caf%C3%A9.md)"),
         ("d/3.md", "[a](<References/Smith\\'s café.md>)"),
-        ("d/4.md", "[[οδοσ/été|x]] %% [[οδος/ÉTÉ]] %%"),
+        ("d/4.md", "[[οδοσ/été|x]] <!-- [[οδος/ÉTÉ]] -->"),
         ("d/5.md", "[[References/Smith's café.md#T]] `[[Smith's café]]`"),
         ("d/6.md", "[[Smith]] and [[café]]"),
         ("d/7.md", "---\nsee: \"[[Smith's café]]\"\n---\n"),
         ("d/8.md", "[a](Smith's café.md)"),
+        ("d/9.md", "[[a/b/c/short.md]]"),
+        ("a/b/c/other.md", ""),
     ]);
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("../../../References/Smith's café.md", d.root.join("a/b/c/short.md")).unwrap();
     let shelf = d.shelf(&server::empty());
     let whole = library::library::Library::new(
         Arc::new(d.vault()),
