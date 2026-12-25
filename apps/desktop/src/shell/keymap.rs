@@ -2,6 +2,17 @@
 
 use super::*;
 
+/// The palette commands a line of the help tells in its own words, by the word to type (`p`).
+pub(super) const TOLD: [&str; 7] = [
+    "app::VaultHealth",
+    "app::NameVault",
+    "app::ColorVault",
+    "app::OpenTerminal",
+    "app::CloneVault",
+    "app::SetUpCapture",
+    "app::ImportDiagram",
+];
+
 /// Content of the help panel, and with it the list of shortcuts that can be changed: one `k`
 /// line per action, whose keys are the ones in force (`bound`); one `t` line for what
 /// is not a binding (mouse, typed text, palette command, fixed keys).
@@ -32,7 +43,7 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
     let click = tr("click", "clic");
     let shift = tr("Shift", "Maj");
     let word = if cfg!(target_os = "macos") { "Alt" } else { "Ctrl" };
-    vec![
+    let mut sections = vec![
         (
             "Notes",
             vec![
@@ -53,6 +64,9 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
                 k!(NewNote),
                 k!(NewFromTemplate),
                 p(tr("template", "modèle"), tr("Insert a template at the cursor, or make a template of the open note", "Insérer un modèle au curseur, ou faire un modèle de la note ouverte")),
+                k!(SplitNote),
+                k!(MergeNote),
+                k!(UndoMerge),
                 k!(Today),
                 p("capture", tr("Quick capture: sets up a shortcut of your desktop (Super+Shift+N on GNOME) that opens a one-line window anywhere; what you type goes to today's note", "Capture rapide : crée un raccourci du bureau (Super+Maj+N sous GNOME) qui ouvre partout une fenêtre d'une ligne ; ce qu'on y tape va dans la note du jour")),
                 k!(OpenVault),
@@ -85,6 +99,8 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
             vec![
                 k!(GoBack),
                 k!(GoForward),
+                k!(PreviewLink),
+                k!(RandomNote),
                 k!(SplitPane),
                 k!(SplitDown),
                 k!(PaneLeft),
@@ -99,6 +115,8 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
                 k!(TabToDown),
                 k!(EvenPanes),
                 k!(MaximizePane),
+                k!(Layouts),
+                k!(SaveLayout),
                 k!(MoveTool),
                 k!(ToolAsTab),
                 t(tr("Shift+click on the rail, title of a view", "Maj+clic sur le rail, titre d'une vue"), tr("Shift+click stacks the view under those shown in its dock; drag its title to another place in a dock, or to the right edge to open the right dock. Escape lets go", "Maj+clic empile la vue sous celles montrées dans son dock ; glisser son titre vers une autre place d'un dock, ou vers le bord droit pour ouvrir le dock de droite. Échap lâche")),
@@ -358,7 +376,14 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
             .chain(editor::BlockOp::ALL.into_iter().map(|op| row(op.action().name())))
             .collect(),
         ),
-    ]
+    ];
+    // The commands no line above tells: their name in the palette says enough.
+    let told: std::collections::HashSet<&str> =
+        sections.iter().flat_map(|(_, rows)| rows).filter_map(|row| row.action).chain(TOLD).collect();
+    let rest = table.iter().filter(|spec| spec.group.is_some() && !told.contains(spec.action));
+    let rest = rest.filter_map(|spec| Some(t(&keys::shown(bound, spec.action), spec.label?))).collect();
+    sections.push((tr("Others, in the palette", "Autres, dans la palette"), rest));
+    sections
 }
 
 /// The actions whose shortcut can be changed: those the table marks, which have their line in

@@ -28,6 +28,9 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | `Ctrl+N` | New note |
 |  | New note from a template (a note of the Templates folder: {{title}} {{date}} {{time}} {{cursor}}) |
 | `Ctrl+P › template` | Insert a template at the cursor, or make a template of the open note |
+|  | Split the note: the selection, or what follows the cursor, goes to a new note and leaves a link (palette) |
+|  | Merge the note into another: its links follow, and it goes to the trash (palette) |
+|  | Undo the last merge: both notes and the links as they were, but for what was written since (palette) |
 | `Ctrl+J` | Today's note: open it, or create it |
 | `Ctrl+P › capture` | Quick capture: sets up a shortcut of your desktop (Super+Shift+N on GNOME) that opens a one-line window anywhere; what you type goes to today's note |
 | `Ctrl+O` | Switch vault: the vaults opened before, each with its tabs, panes, panel and recent notes; or another folder |
@@ -60,6 +63,8 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 |---|---|
 | `Alt+Left` | Back: what was shown before, at the same place (also the mouse button, and the rail) |
 | `Alt+Right` | Forward: what was shown after going back |
+| `Ctrl+Shift+I` | Preview the link at the cursor: the first lines of its note, until the next key (or rest the pointer on a link) |
+|  | Random note: open one drawn from the whole vault (palette) |
 | `Ctrl+\` | Split the pane: a new one on its right, opened on the palette to choose what goes there |
 | `Ctrl+Alt+\` | Split the pane: a new one below it |
 | `Alt+Shift+Left` | Go to the pane on the left |
@@ -74,6 +79,8 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 |  | Move the tab to the pane below (split off if there is none) |
 |  | Give every pane the same room |
 | `Alt+Shift+Enter` | The pane on the whole window, and back (the others keep what they hold) |
+|  | Layouts: the panel, panes and tabs you saved under a name (palette; Shift+Delete there deletes one) |
+|  | Save this layout: the panel, panes and tabs, under a name (palette) |
 |  | Move the panel's view to the other dock (left or right of the panes); the rail shows or hides it where it lives |
 |  | Open the graph or the calendar as a tab; closing the tab gives it back to its dock |
 | `Shift+click on the rail, title of a view` | Shift+click stacks the view under those shown in its dock; drag its title to another place in a dock, or to the right edge to open the right dock. Escape lets go |
@@ -333,3 +340,31 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | `Alt+Up` | Block: move up (in a table, the row) |
 | `Alt+Down` | Block: move down (in a table, the row) |
 |  | Block: delete |
+
+## Others, in the palette
+
+| Keys | Action |
+|---|---|
+|  | Change the delimiter… |
+|  | Change the encoding… |
+|  | Header row… |
+|  | Copy the table as… |
+|  | Export the table… |
+| `Ctrl+A` | Select everything |
+| `Backspace` | Delete the selection |
+| `Ctrl+0` | Fit the whole diagram |
+| `Ctrl+=` / `Ctrl++` | Zoom in |
+| `Ctrl+-` | Zoom out |
+|  | Comments of the note |
+|  | Open in the other pane |
+|  | Copy the \[\[link\]\] of the note |
+|  | Copy the path of the note |
+|  | Copy the relative path of the note |
+|  | Show in the file manager |
+|  | Move the note to a folder… |
+|  | Icon of the note… |
+|  | Show the note's folder as a list |
+|  | New kanban board |
+|  | Restore from the trash… |
+|  | Back up the vault… |
+|  | Theme… |

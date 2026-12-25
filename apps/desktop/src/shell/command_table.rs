@@ -461,7 +461,8 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .help(tr("Merge the note into another: its links follow, and it goes to the trash (palette)", "Fusionner la note dans une autre : ses liens suivent, et elle va à la corbeille (palette)")).edit(),
         s::<UndoMerge>()
             .does(|this, _, cx| this.undo_merge(cx))
-            .label(tr("Undo the last merge of notes", "Annuler la dernière fusion de notes")).icon("sync.svg").group(Create),
+            .label(tr("Undo the last merge of notes", "Annuler la dernière fusion de notes")).icon("sync.svg").group(Create)
+            .help(tr("Undo the last merge: both notes and the links as they were, but for what was written since (palette)", "Annuler la dernière fusion : les deux notes et les liens comme avant, sauf ce qui a été écrit depuis (palette)")).edit(),
         s::<SearchVault>()
             .does(|this, window, cx| this.open_vault_find(window, cx))
             .label(tr("Search the whole vault", "Chercher dans tout le coffre")).icon("find-text.svg").group(Go)
@@ -594,7 +595,8 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         s::<SaveLayout>()
             .does(|this, window, cx| this.save_layout(window, cx))
             .label(tr("Save this layout…", "Enregistrer cette disposition…")).icon("panel.svg").group(Look)
-            .also("workspace espace de travail"),
+            .also("workspace espace de travail")
+            .help(tr("Save this layout: the panel, panes and tabs, under a name (palette)", "Enregistrer cette disposition : le panneau, les volets et les onglets, sous un nom (palette)")).edit(),
         s::<NameVault>()
             .does(|this, window, cx| this.name_vault(window, cx))
             .label(tr("Name this vault…", "Nommer ce coffre…")).icon("tree.svg").group(Vault),
@@ -1232,6 +1234,36 @@ mod tests {
                 "{}",
                 spec.action
             );
+        }
+    }
+
+    /// AGENTS.md, section 7: every command is in the help panel. A line for a family of commands counts for those in it.
+    #[test]
+    fn every_palette_command_is_in_the_help() {
+        let sections = keymap::help_sections(&keymap::defaults(), &crate::ui::keys::Changes::new());
+        let lines: Vec<_> = sections.iter().flat_map(|(_, rows)| rows).collect();
+        let missing: Vec<_> = specs()
+            .into_iter()
+            .filter(|spec| spec.group.is_some() && lines.iter().all(|line| line.action != Some(spec.action)))
+            .filter(|spec| {
+                !keymap::TOLD.contains(&spec.action) && lines.iter().all(|line| Some(line.effect) != spec.label)
+            })
+            .map(|spec| (spec.action, spec.label))
+            .collect();
+        assert!(missing.is_empty(), "{missing:#?}");
+        // The panel is where keys are given: a command that can take some has a line to take them on.
+        let deaf = |spec: &CommandSpec| spec.editable && lines.iter().all(|line| line.action != Some(spec.action));
+        let deaf: Vec<_> = specs().into_iter().filter(deaf).map(|spec| spec.action).collect();
+        assert!(deaf.is_empty(), "{deaf:#?}");
+    }
+
+    #[test]
+    fn a_key_has_one_command_in_a_context() {
+        let mut seen = std::collections::HashMap::new();
+        for bind in keymap::defaults() {
+            if let Some(other) = seen.insert((bind.keys.clone(), bind.context), bind.action) {
+                panic!("{} does {other} and {} in {:?}", bind.keys, bind.action, bind.context);
+            }
         }
     }
 
