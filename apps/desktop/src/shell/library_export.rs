@@ -57,7 +57,7 @@ impl Shell {
                 if !problems.is_empty() {
                     let named = |problem: &::library::bibliography::BibProblem| {
                         let name = problem.citekey.clone().unwrap_or_else(|| problem.path.to_string());
-                        format!("{name} : {}", problem.problem)
+                        logic::lang::colon(name, &problem.problem)
                     };
                     let sections = vec![(tr("To check", "À vérifier").into(), problems.iter().map(named).collect())];
                     let title = tr("Bibliography exported", "Bibliographie exportée").into();

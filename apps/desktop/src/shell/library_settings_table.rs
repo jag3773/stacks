@@ -99,7 +99,7 @@ fn chosen<T: Copy>(all: &[T], text: &str) -> Option<T> {
 fn path(text: &str) -> Result<(), String> {
     let hidden = tr("the app does not read a hidden folder", "l'app ne lit pas un dossier caché");
     match setting_path(text) {
-        Some(path) if path.is_hidden() => Err(format!("« {path} » : {hidden}")),
+        Some(path) if path.is_hidden() => Err(logic::lang::colon(format!("« {path} »"), hidden)),
         Some(_) => Ok(()),
         None if text.trim().is_empty() => Ok(()),
         None => Err(VaultPath::new(text.trim()).map_or_else(|e| e.to_string(), |_| needed_folder())),

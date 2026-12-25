@@ -246,7 +246,10 @@ impl Shell {
 
     /// A file the app just made is listed, and opens.
     pub(super) fn show_new_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        self.images.push(path.clone());
+        // The watcher may have seen it first.
+        if !self.images.contains(&path) {
+            self.images.push(path.clone());
+        }
         self.index_changed(cx);
         self.nav.reveal(&path);
         // The settings keep their tab: a file never takes their place.

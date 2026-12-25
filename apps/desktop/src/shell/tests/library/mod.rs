@@ -17,6 +17,7 @@ mod leaving;
 mod lists;
 mod pdfs;
 mod settings;
+mod size;
 mod typing;
 mod unasked;
 mod undo;

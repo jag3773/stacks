@@ -89,3 +89,15 @@ fn the_inbox_lists_what_waits(cx: &mut TestAppContext) {
     let picked = shell.read_with(cx, |s, _| s.settings.sel.map(|row| row.key()));
     assert_eq!(picked, Some("inbox-folder"), "the setting that names it");
 }
+
+/// The watcher may see the new list before the app is told that it is made: it is one file all the same.
+#[gpui::test]
+fn a_new_list_is_in_the_panel_once(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "library-once");
+    write(&root, "Stacks.base", "views:\n  - type: table\n    name: Tout\n");
+    watch(cx);
+    let list = root.join("Stacks.base");
+    shell.update_in(cx, |s, window, cx| s.show_new_file(list.clone(), window, cx));
+    settle(cx);
+    assert_eq!(shell.read_with(cx, |s, _| s.images.iter().filter(|file| **file == list).count()), 1);
+}

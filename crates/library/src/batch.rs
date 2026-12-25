@@ -2,7 +2,11 @@
 //! runner that can be stopped and tells the error of each note. Which notes is the caller's choice, always
 //! shown in the preview.
 
-use logic::{front::PropertyValue, lang::tr, path::VaultPath};
+use logic::{
+    front::PropertyValue,
+    lang::{number, tr},
+    path::VaultPath,
+};
 
 use crate::{
     js::{re, trim},
@@ -195,16 +199,16 @@ pub async fn run_batch<T: Clone, F: Future<Output = Result<bool, LibraryError>>>
 
 /// What a batch did, on one line.
 pub fn describe_result<T>(r: &Batch<T>) -> String {
-    let mut parts = vec![format!("{} {}", r.changed.len(), tr("changed", "modifié(s)"))];
+    let mut parts = vec![format!("{} {}", number(r.changed.len()), tr("changed", "modifié(s)"))];
     if !r.unchanged.is_empty() {
-        parts.push(format!("{} {}", r.unchanged.len(), tr("unchanged", "inchangé(s)")));
+        parts.push(format!("{} {}", number(r.unchanged.len()), tr("unchanged", "inchangé(s)")));
     }
     if !r.failed.is_empty() {
-        parts.push(format!("{} {}", r.failed.len(), tr("failed", "en échec")));
+        parts.push(format!("{} {}", number(r.failed.len()), tr("failed", "en échec")));
     }
     if r.cancelled {
         let stopped = tr("cancelled with {} not done", "arrêté, {} non traité(s)");
-        parts.push(stopped.replace("{}", &r.not_run.len().to_string()));
+        parts.push(stopped.replace("{}", &number(r.not_run.len())));
     }
     format!("{}.", parts.join(", "))
 }

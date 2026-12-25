@@ -34,7 +34,7 @@ pub(super) async fn extract_saved(shelf: &Shelf, pdf: &VaultPath) -> Vec<(Tone, 
                     said.push((Tone::Done, describe_extraction(&done.summary), None));
                 }
             }
-            Err(why) => said.push((Tone::Failed, format!("{} : {why}", note.stem()), None)),
+            Err(why) => said.push((Tone::Failed, logic::lang::colon(note.stem(), why), None)),
         }
     }
     said
@@ -115,10 +115,10 @@ impl Shell {
                         ticker.at(at, total);
                         match shelf.extract_asked(&note, true).await {
                             Ok(done) => {
-                                failed.extend(done.trouble.map(|why| format!("{} : {why}", note.stem())));
+                                failed.extend(done.trouble.map(|why| logic::lang::colon(note.stem(), why)));
                                 said.push(describe_extraction(&done.summary));
                             }
-                            Err(why) => failed.push(format!("{} : {why}", note.stem())),
+                            Err(why) => failed.push(logic::lang::colon(note.stem(), why)),
                         }
                     }
                     Ok((said, failed))

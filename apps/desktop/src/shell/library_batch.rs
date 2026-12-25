@@ -193,9 +193,9 @@ impl Shell {
                     Err(LibraryError::Cancelled) => return None,
                     Err(why) => return Some(Finished::said(Tone::Failed, why.to_string())),
                 };
-                let line = format!("{label} : {}", describe_result(&done));
+                let line = logic::lang::colon(label, describe_result(&done));
                 if !done.failed.is_empty() {
-                    let failed = done.failed.iter().map(|(note, why)| format!("{} : {why}", note.stem())).collect();
+                    let failed = done.failed.iter().map(|(note, why)| logic::lang::colon(note.stem(), why)).collect();
                     let mut sections = vec![(tr("Failed", "En échec").to_string(), failed)];
                     if !done.not_run.is_empty() {
                         let left = done.not_run.iter().map(|note| note.stem().to_string()).collect();
@@ -238,7 +238,7 @@ impl Shell {
                 if done.left.is_empty() {
                     return Some(Finished::said(Tone::Done, line));
                 }
-                let left = done.left.iter().map(|(note, why)| format!("{} : {why}", note.stem())).collect();
+                let left = done.left.iter().map(|(note, why)| logic::lang::colon(note.stem(), why)).collect();
                 let sections = vec![(tr("Left as they are", "Laissées telles quelles").to_string(), left)];
                 this.show_report(Report { title: label.into(), line: line.clone(), sections }, window, cx);
                 Some(Finished::said(Tone::Info, line))

@@ -117,7 +117,7 @@ impl Shell {
                         ("property updated", "propriété mise à jour"),
                         ("properties updated", "propriétés mises à jour"),
                     );
-                    let said = format!("{name} : {} {what}", logic::lang::number(count));
+                    let said = logic::lang::colon(name, format!("{} {what}", logic::lang::number(count)));
                     Some(Finished::undoable(Tone::Done, said, kept))
                 }
                 Err(LibraryError::Cancelled) => None,

@@ -103,7 +103,7 @@ impl Shell {
         self.settings.edit = None;
         match row.check(&text) {
             Ok(()) => self.set_library(row, text, window, cx),
-            Err(why) => self.say(Tone::Failed, format!("{} : {why}", row.name()), cx),
+            Err(why) => self.say(Tone::Failed, logic::lang::colon(row.name(), why), cx),
         }
         cx.notify();
     }

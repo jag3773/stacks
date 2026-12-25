@@ -77,6 +77,11 @@ pub fn io_reason(e: &std::io::Error) -> String {
     .to_string()
 }
 
+/// `name: what`, with the space French puts before a colon.
+pub fn colon(name: impl std::fmt::Display, what: impl std::fmt::Display) -> String {
+    format!("{name}{}{what}", tr(": ", " : "))
+}
+
 /// A count with its thousands set apart: `1,000` in English, `1 000` (narrow no-break space) in French.
 pub fn number(n: usize) -> String {
     let digits = n.to_string();

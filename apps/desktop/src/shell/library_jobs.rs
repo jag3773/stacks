@@ -48,13 +48,13 @@ impl Ticker {
     /// `Importing: 40 of 214`.
     fn said(&self, label: &str) -> String {
         if self.stopped() {
-            return format!("{label} : {}", tr("stopping after this note", "arrêt après cette note"));
+            return logic::lang::colon(label, tr("stopping after this note", "arrêt après cette note"));
         }
         match self.0.total.load(Ordering::Relaxed) {
             0 => format!("{label}…"),
             total => {
                 let done = number(self.0.done.load(Ordering::Relaxed));
-                format!("{label} : {done} {} {}", tr("of", "sur"), number(total))
+                logic::lang::colon(label, format!("{done} {} {}", tr("of", "sur"), number(total)))
             }
         }
     }

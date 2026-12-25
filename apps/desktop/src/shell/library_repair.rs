@@ -43,9 +43,9 @@ async fn repair_all(
             Ok(true) => done += 1,
             Ok(false) => {
                 let why = tr("it changed since the check", "elle a changé depuis la vérification");
-                left.push(format!("{} : {why}", repair.note.stem()));
+                left.push(logic::lang::colon(repair.note.stem(), why));
             }
-            Err(why) => left.push(format!("{} : {why}", repair.note.stem())),
+            Err(why) => left.push(logic::lang::colon(repair.note.stem(), why)),
         }
     }
     Ok((done, left, series.kept.clone()))

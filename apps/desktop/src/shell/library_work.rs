@@ -67,7 +67,7 @@ pub(super) async fn carry_out(shelf: Arc<Shelf>, work: Work) -> Ran {
     if !is_wanted(&work, &shelf.library.settings()) {
         return ran;
     }
-    let failed = |name: &str, why: String| (Tone::Failed, format!("{name} : {why}"), None);
+    let failed = |name: &str, why: String| (Tone::Failed, logic::lang::colon(name, why), None);
     match work {
         Work::File(Due { path, tries }) => {
             let why = match shelf.inbox.process(&path, Mode::Automatic).await {

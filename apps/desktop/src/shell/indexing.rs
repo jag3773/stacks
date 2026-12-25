@@ -220,14 +220,9 @@ impl Shell {
             }
             Found::Notes(rows) => {
                 self.indexing.listed = listed;
-                let mut renamed = false;
-                for (path, row) in rows {
-                    // Written again since: the next look has it.
-                    if !self.indexing.look.paths.contains(&path) {
-                        renamed |= self.follow_note(&path, row);
-                    }
-                }
-                if renamed {
+                // Written again since: the next look has it.
+                let rows = rows.into_iter().filter(|(path, _)| !self.indexing.look.paths.contains(path)).collect();
+                if self.follow_notes(rows) {
                     self.push_names(cx);
                 }
                 self.refresh_graph(cx);

@@ -110,7 +110,7 @@ fn counts(plan: &ImportPlan, zotero: bool) -> Vec<String> {
 pub fn page(plan: &ImportPlan, zotero: bool, t: Theme) -> Div {
     let problems = &plan.report.diagnostics;
     let row = |line: String| div().child(line);
-    let shown = problems.iter().take(PROBLEMS).map(|d| row(format!("{}{}{}", d.record, tr(": ", " : "), d.problem)));
+    let shown = problems.iter().take(PROBLEMS).map(|d| row(logic::lang::colon(&d.record, &d.problem)));
     let more = problems.len().saturating_sub(PROBLEMS);
     let wrong = tr("Problems in the file", "Problèmes dans le fichier");
     div()

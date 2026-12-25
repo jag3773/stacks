@@ -1,0 +1,41 @@
+//! A batch in a big vault: what the window does for it.
+
+use super::*;
+use indexing::Found;
+
+fn note(root: &Path, n: usize, at: u64) -> Note {
+    let when = SystemTime::UNIX_EPOCH + Duration::from_secs(at);
+    let path = root.join(format!("Dossier {}/Une note assez longue {n}.md", n % 50));
+    Note::from_text(vault::stem(&path), path, when, "[[Ailleurs]]".into(), false).light()
+}
+
+/// The notes a job wrote take their place, whatever their number; one that is gone leaves.
+#[gpui::test]
+fn the_list_follows_many_notes_at_once(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "size-order");
+    shell.update(cx, |s, cx| {
+        s.replace_notes((0..10).map(|n| note(&root, n, 100 - n as u64)).collect(), true);
+        let row = |n: usize, at: Option<u64>| (note(&root, n, 0).path, at.map(|at| (note(&root, n, at), None)));
+        let rows = vec![row(7, Some(200)), row(3, None), row(9, Some(300)), row(5, Some(1)), row(12, Some(99))];
+        s.found(Found::Notes(rows), None, 0, cx);
+        let names: Vec<_> = s.notes.iter().map(|note| note.name.rsplit(' ').next().unwrap().to_string()).collect();
+        assert_eq!(names, ["9", "7", "0", "12", "1", "2", "4", "6", "8", "5"]);
+    });
+}
+
+/// `cargo test --release --locked batch_followed -- --ignored --nocapture`: 500 notes written, of 21,000.
+#[gpui::test]
+#[ignore]
+fn batch_followed(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "size-bench");
+    shell.update(cx, |s, cx| {
+        s.replace_notes((0..21_000).map(|n| note(&root, n, 100_000 - n as u64)).collect(), true);
+        let row = |n: usize| (note(&root, n * 40, 0).path, Some((note(&root, n * 40, 200_000 + n as u64), None)));
+        let rows: Vec<_> = (0..500).map(row).collect();
+        let begin = Instant::now();
+        s.found(Found::Notes(rows), None, 0, cx);
+        let took = begin.elapsed();
+        println!("the lists follow 500 notes of 21,000: {took:?}");
+        assert!(took < Duration::from_millis(100), "{took:?}");
+    });
+}

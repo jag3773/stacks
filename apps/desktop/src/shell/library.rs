@@ -242,21 +242,35 @@ impl Shell {
         self.put_note(None, note);
     }
 
-    /// The note at `path` as the index has it now, or gone. True if a name to offer changed.
-    pub(super) fn follow_note(&mut self, path: &Path, row: Option<(Note, Option<std::io::ErrorKind>)>) -> bool {
-        self.health_stale = true;
-        self.unreadable.retain(|(of, _)| of != path);
-        let had = self.notes.iter().position(|note| note.path == path).map(|at| self.notes.remove(at));
-        let Some((note, why)) = row else {
-            self.graph_stale |= had.is_some();
-            return had.is_some();
-        };
-        self.unreadable.extend(why.map(|why| (path.to_path_buf(), why)));
-        let renamed = had.as_ref().is_none_or(|had| had.aliases != note.aliases);
-        self.graph_stale |= renamed || had.is_some_and(|had| had.links != note.links);
-        // The list goes from the most recent to the oldest.
-        let at = self.notes.partition_point(|other| other.mtime > note.mtime);
-        self.notes.insert(at, note);
+    /// These notes as the index has them now, or gone: one pass over the lists, however many they are, as a job
+    /// of the library writes hundreds between two looks. True if a name to offer changed.
+    pub(super) fn follow_notes(&mut self, rows: Vec<indexing::Row>) -> bool {
+        self.health_stale |= !rows.is_empty();
+        let mut had: std::collections::HashMap<PathBuf, Option<Note>> =
+            rows.iter().map(|(path, _)| (path.clone(), None)).collect();
+        self.unreadable.retain(|(of, _)| !had.contains_key(of));
+        let taken: Vec<Note> = self.notes.extract_if(.., |note| had.contains_key(&note.path)).collect();
+        for note in taken {
+            had.insert(note.path.clone(), Some(note));
+        }
+        let (mut renamed, mut fresh) = (false, Vec::with_capacity(rows.len()));
+        for (path, row) in rows {
+            let had = had.remove(&path).flatten();
+            let Some((note, why)) = row else {
+                renamed |= had.is_some();
+                continue;
+            };
+            self.unreadable.extend(why.map(|why| (path, why)));
+            renamed |= had.as_ref().is_none_or(|had| had.aliases != note.aliases);
+            self.graph_stale |= had.is_some_and(|had| had.links != note.links);
+            fresh.push(note);
+        }
+        self.graph_stale |= renamed;
+        // The list goes from the most recent to the oldest, and nearly all of it already does.
+        if !fresh.is_empty() {
+            self.notes.splice(0..0, fresh);
+            self.notes.sort_by_key(|note| std::cmp::Reverse(note.mtime));
+        }
         renamed
     }
 

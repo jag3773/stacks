@@ -156,7 +156,7 @@ impl Shell {
             said = format!("{what} {} {of} {}", number(stopped.done), number(stopped.total));
         }
         if !done.left.is_empty() {
-            let left = done.left.iter().map(|left| format!("{} : {}", left.note, left.why)).collect();
+            let left = done.left.iter().map(|left| logic::lang::colon(&left.note, &left.why)).collect();
             let title = tr("Left as they are", "Laissées telles quelles").to_string();
             let line = said.clone();
             said += &format!(
