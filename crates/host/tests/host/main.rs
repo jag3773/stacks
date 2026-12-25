@@ -10,10 +10,16 @@ mod made;
 mod make_vault;
 
 mod doors;
+mod hostile;
+mod index_lost;
 mod journeys;
+mod killed;
 mod large;
+mod names;
 mod server;
 mod tablet;
+mod to_kill;
+mod two_programs;
 mod vault;
 
 use std::{collections::BTreeMap, fs, path::Path, sync::Arc};
@@ -33,6 +39,23 @@ fn put(root: &Path, file: &str, bytes: impl AsRef<[u8]>) {
     let path = root.join(file);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, bytes).unwrap();
+}
+
+/// Every file under `root` and its bytes.
+fn all_files(root: &Path) -> BTreeMap<String, Vec<u8>> {
+    let (mut all, mut dirs) = (BTreeMap::new(), vec![root.to_path_buf()]);
+    while let Some(dir) = dirs.pop() {
+        for entry in fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else {
+                let name = path.strip_prefix(root).unwrap().to_str().unwrap().replace('\\', "/");
+                all.insert(name, fs::read(&path).unwrap());
+            }
+        }
+    }
+    all
 }
 
 /// A vault in a temporary folder, and its index in another.
@@ -70,19 +93,7 @@ impl Disk {
 
     /// Every file and its bytes, hidden ones included.
     fn files(&self) -> BTreeMap<String, Vec<u8>> {
-        let (mut all, mut dirs) = (BTreeMap::new(), vec![self.root.to_path_buf()]);
-        while let Some(dir) = dirs.pop() {
-            for entry in fs::read_dir(dir).unwrap().flatten() {
-                let path = entry.path();
-                if path.is_dir() {
-                    dirs.push(path);
-                } else {
-                    let name = path.strip_prefix(&*self.root).unwrap().to_str().unwrap().replace('\\', "/");
-                    all.insert(name, fs::read(&path).unwrap());
-                }
-            }
-        }
-        all
+        all_files(&self.root)
     }
 
     fn names(&self) -> Vec<String> {

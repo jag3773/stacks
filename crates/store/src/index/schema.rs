@@ -69,6 +69,8 @@ pub(super) fn renew(file: &Path) -> Result<Connection, StoreError> {
             _ => {}
         }
     }
+    // The folder may have gone with it.
+    file.parent().map(fs::create_dir_all).transpose().map_err(|e| StoreError::Index(e.to_string()))?;
     connect(file)?.ok_or_else(|| StoreError::Index("the new database has another version".into()))
 }
 

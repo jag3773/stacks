@@ -32,6 +32,15 @@ impl Exclusive<'_> {
 
     /// Makes the note of a source, in one write: a note without its properties never exists.
     pub fn create(&self, data: &ReferenceData, status: &str) -> Result<VaultPath, LibraryError> {
+        self.create_with_text(data, status).map(|(note, _)| note)
+    }
+
+    /// `create`, with the text the note was given.
+    pub(super) fn create_with_text(
+        &self,
+        data: &ReferenceData,
+        status: &str,
+    ) -> Result<(VaultPath, String), LibraryError> {
         let settings = self.settings();
         let inputs = KeyInputs::from(data);
         let citekey = self.make_citekey(&inputs, None)?;
@@ -46,6 +55,6 @@ impl Exclusive<'_> {
         self.assert_active()?;
         let note = self.create_free(&folder_of(&settings.references_folder)?, &name, "md", text.as_bytes())?;
         self.reserve(&note, &citekey, Identity::new(&Sought::from(data), &[]));
-        Ok(note)
+        Ok((note, text))
     }
 }

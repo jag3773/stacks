@@ -8,7 +8,7 @@ use std::{
 };
 
 use logic::path::VaultPath;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior::Immediate, params};
 use sha2::{Digest, Sha256};
 
 use super::{RefreshStats, State, parse, schema, write};
@@ -98,7 +98,7 @@ impl<'a> Pass<'a> {
             return Ok(());
         }
         let found = on_threads(&changed, |(entry, known)| examine(entry, known.as_ref()));
-        let write = self.db.transaction()?;
+        let write = writing(self.db)?;
         for folder in &folders {
             write::folder(&write, folder)?;
         }
@@ -129,8 +129,9 @@ impl<'a> Pass<'a> {
     pub fn finish(mut self, whole: bool) -> rusqlite::Result<(RefreshStats, bool)> {
         self.stats.removed += self.files.len() as u64;
         self.renamed |= !self.files.is_empty();
-        if whole || !self.files.is_empty() || !self.folders.is_empty() {
-            let write = self.db.transaction()?;
+        let unmarked = whole && !schema::is_built(self.db)?;
+        if unmarked || !self.files.is_empty() || !self.folders.is_empty() {
+            let write = writing(self.db)?;
             for path in self.files.keys() {
                 write::remove(&write, path)?;
             }
@@ -144,6 +145,12 @@ impl<'a> Pass<'a> {
         }
         Ok((self.stats, self.renamed))
     }
+}
+
+/// A transaction that writes from its first line. One that began by reading would fail, without waiting, when
+/// another process writes in between.
+fn writing(db: &mut Connection) -> rusqlite::Result<Transaction<'_>> {
+    db.transaction_with_behavior(Immediate)
 }
 
 impl Known {

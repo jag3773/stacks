@@ -5,7 +5,7 @@
 
 use std::fmt;
 
-use logic::lang::tr;
+use logic::{lang::tr, net::is_nearby};
 use serde_json::Value;
 use url::Url;
 
@@ -131,7 +131,7 @@ pub enum FollowError {
     TooManyRedirects,
     /// A redirect to something that is not an address.
     InvalidRedirect,
-    /// A redirect to a file of the computer or another program.
+    /// A redirect to a file, another program, or the local network.
     AwayFromWeb,
 }
 
@@ -161,7 +161,10 @@ pub async fn follow(http: &dyn Http, url: &str, accept: &str, timeout_ms: u64) -
         };
         let next = Url::parse(&current).and_then(|base| base.join(location));
         let next = next.map_err(|_| FollowError::InvalidRedirect)?;
-        if !matches!(next.scheme(), "https" | "http") {
+        let near = |url: &Url| url.host_str().is_some_and(is_nearby);
+        if !matches!(next.scheme(), "https" | "http")
+            || (near(&next) && !Url::parse(&current).is_ok_and(|at| near(&at)))
+        {
             return Err(FollowError::AwayFromWeb);
         }
         current = next.into();
@@ -253,7 +256,9 @@ async fn ask_landing_page(http: &dyn Http, url: &str) -> Result<String, String> 
         return Err(format!("{} {}.", tr("The landing page answered", "La page de l'article a répondu"), res.status));
     }
     let html = decode_text(&res.body, header(&res, "content-type"));
-    let pdf = if is_block_page(&html) { None } else { pdf_url_from_page(&html) };
+    // The page of a publisher has no file on this computer, nor on its network.
+    let near = |url: &str| Url::parse(url).is_ok_and(|url| url.host_str().is_some_and(is_nearby));
+    let pdf = if is_block_page(&html) { None } else { pdf_url_from_page(&html).filter(|pdf| !near(pdf) || near(url)) };
     pdf.ok_or_else(|| tr("The landing page links no PDF.", "La page de l'article ne mène à aucun PDF.").to_string())
 }
 

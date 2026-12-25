@@ -1,7 +1,7 @@
 //! Renaming a file or a folder with the links that lead to it. Several files are written, so what is to be
 //! done is noted first, beside the index: after a kill, `finish_renames` does the rest at the next launch.
 //!
-//! This module owns the `rename-<process>.json` files beside `index.sqlite`.
+//! This module owns the `rename-<process>.json` files and `rename.lock`, beside `index.sqlite`.
 
 mod target;
 
@@ -9,6 +9,8 @@ use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
     fs,
     path::PathBuf,
+    thread,
+    time::Duration,
 };
 
 use logic::{
@@ -59,8 +61,15 @@ impl Index {
     /// did not change, stays as written. The index follows. The index must be up to date: links it does not
     /// know are not rewritten. A link keeps the way it is written: see `target`.
     pub fn rename_and_relink(&mut self, from: &VaultPath, to: &VaultPath) -> Result<Relinked, StoreError> {
-        let plan = self.plan(from, to);
+        let mut plan = self.plan(from, to);
+        if self.is_damaged() {
+            // A damaged page reads as no link at all.
+            self.refresh()?;
+            plan = self.plan(from, to);
+        }
         let journal = self.journal(std::process::id());
+        // Whoever empties the system's cache takes the folder with it.
+        journal.parent().map(fs::create_dir_all).transpose().map_err(|e| StoreError::Index(e.to_string()))?;
         platform::atomic::write(&journal, plan.to_json()).map_err(|e| StoreError::Index(e.to_string()))?;
         if let Err(e) = self.vault().rename(from, to) {
             fs::remove_file(&journal).ok();
@@ -92,6 +101,22 @@ impl Index {
             fs::remove_file(entry.path()).ok();
         }
         Ok(all)
+    }
+
+    /// Waits until no other process renames in this vault, and keeps them waiting until the file is dropped, or
+    /// the process gone. Two renames at once would each miss what the other moves. To take before the
+    /// `refresh` that comes before a rename. After ten seconds, or without a file to lock, it goes on.
+    pub fn renaming_alone(&self) -> Option<fs::File> {
+        let lock =
+            fs::File::options().create(true).append(true).open(self.file().with_file_name("rename.lock")).ok()?;
+        for _ in 0..1000 {
+            match lock.try_lock() {
+                Err(fs::TryLockError::WouldBlock) => thread::sleep(Duration::from_millis(10)),
+                Ok(()) => return Some(lock),
+                Err(fs::TryLockError::Error(_)) => return None,
+            }
+        }
+        None
     }
 
     fn journal(&self, pid: u32) -> PathBuf {

@@ -154,8 +154,13 @@ impl Shelf {
     }
 
     /// The round trip with the tablet folder of the settings. `ui` tells the user, and asks when both copies
-    /// of a PDF changed.
+    /// of a PDF changed. What a killed write left in that folder goes first: a sync would send it on.
     pub fn round_trip<'a>(&'a self, ui: &'a dyn RoundTripUi) -> RoundTrip<'a> {
+        let settings = self.library.settings();
+        let folder = Path::new(settings.tablet_folder.trim());
+        if folder.is_absolute() {
+            store::clean::clean_folder(folder);
+        }
         RoundTrip::new(&self.library, &self.computer, &Pdfium, &self.annotations, ui, &self.trips)
     }
 }

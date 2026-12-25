@@ -9,10 +9,19 @@ Status: applied on the instruction to build it. To review with the pull request.
 ## Change
 
 1. A new crate, `crates/host`, in a tier of its own: above `library`, `query`, `pdf`, `store` and `platform`, below `mcp` and the app. It never reaches GPUI; `xtask/tests/graph.rs` holds this.
-2. The workspace `Cargo.toml` lists it. No new dependency.
+2. The workspace `Cargo.toml` lists it. No new dependency; `platform` now asks for `url`, which the library brought.
 3. `crates/store` answers two more questions, in `src/index/library.rs`: the properties of a note if the index read it in a given state (`Index::properties_at`), and the files with a given name (`Index::called`). Both only read. The schema does not change.
-4. `crates/platform` gains `shell` (a command of the user's shell with a limit), `temp` (a private folder) and `atomic::write_if` (a write that gives way to another program's). They write and remove files, which rule 2 allows there and not in `host`.
+4. `crates/platform` gains `shell` (a command of the user's shell with a limit) and `temp` (a private folder). They write and remove files, which rule 2 allows there and not in `host`.
 5. `host::VaultIndex` is the app's own `VaultIndex` (`apps/desktop/src/shell/indexing.rs`) made public, with the same `read`, `write` and `hold`. The app is to use this one in place of its own, and give it to `Shelf::over`. Until then the two are alike and a vault must be opened by one of them only: a rename notes what it does in a file named after the process.
+
+6. What a killed process, two programs at once and a lost index showed (`crates/host/tests/host/{killed,two_programs,index_lost,names,hostile}.rs`) changed the shared crates:
+   - `store::fs::replace_if`: a write over a file another program may be saving exchanges the two files, looks at the one that comes out, and puts it back if it is not the one expected. A plain rename lost about one save in a hundred of an editor that saved without a pause.
+   - `store::fs::alone`: a lock on the folder, for the moment a file takes its place, between processes of this app.
+   - `Index::renaming_alone`: one rename at a time in a vault. It adds `rename.lock` beside `index.sqlite`. The app's own rename (`apps/desktop/src/shell/renames.rs`) does not take it yet: it should, before its `refresh`.
+   - The index opens its write transactions as such, so that two processes wait for each other instead of failing. It says when it is damaged and when its file was replaced, so that a second connection follows.
+   - `store::clean::clean_folder`: what a killed write left in the tablet folder.
+   - `platform::http` follows redirects itself, and a page of the web may not send it to this computer or the local network (`logic::net`). It uses the crate `url`, which the library has already.
+   - The files the inbox takes (`kepub`, `mobi`, `azw`, `azw3`, `prc`) are attachments in `logic::files`: a home folder as the vault did not see them.
 
 ## Alternatives
 
@@ -22,4 +31,4 @@ Status: applied on the instruction to build it. To review with the pull request.
 
 ## Rules affected
 
-Rule 4 (shared roots: the workspace `Cargo.toml` and `crates/store`). No rule is relaxed, and there is no exception.
+Rule 4 (shared roots: the workspace `Cargo.toml` and `crates/store`). No rule is relaxed. The existing exception for `unsafe` in `crates/store/src/fs.rs` covers the exchange of two files, and says so.

@@ -13,9 +13,12 @@ use library::{
     roundtrip::{FileStat, TabletHost},
     traits::LibraryError,
 };
-use logic::lang::io_reason;
+use logic::{lang::io_reason, path::VaultPath};
 use platform::{atomic, shell, temp};
-use store::fs::rename_new;
+use store::{
+    fs::{rename_new, replace_if},
+    walk::locate,
+};
 
 /// This computer. Commands run in `folder`, the vault's.
 pub struct Computer {
@@ -46,8 +49,11 @@ fn aside<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> onesho
 }
 
 impl TabletHost for Computer {
+    /// The file of this name that is there, even if a sync wrote its accents in the other encoding.
     fn join(&self, dir: &str, name: &str) -> String {
-        Path::new(dir).join(name).to_string_lossy().into_owned()
+        let dir = Path::new(dir);
+        let place = VaultPath::new(name).map_or_else(|_| dir.join(name), |name| locate(dir, &name));
+        place.to_string_lossy().into_owned()
     }
 
     fn read_file(&self, path: &str) -> Result<Vec<u8>, LibraryError> {
@@ -56,14 +62,17 @@ impl TabletHost for Computer {
 
     fn write_file(&self, path: &str, bytes: &[u8], replaces: Option<FileStat>) -> Result<bool, LibraryError> {
         let place = Path::new(path);
-        let written = match replaces {
-            Some(known) => atomic::write_if(place, bytes, |real| stat_of(real) == Some(known)),
-            None => match atomic::place(place, |file| file.write_all(bytes), rename_new) {
-                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(false),
-                done => done.map(|()| true),
+        let swap = |staged: &Path, real: &Path| match replaces {
+            Some(known) => match replace_if(staged, real, |file| stat_of(file) == Some(known))? {
+                true => Ok(()),
+                false => Err(io::ErrorKind::AlreadyExists.into()),
             },
+            None => rename_new(staged, real),
         };
-        written.map_err(failed(path))
+        match atomic::place(place, |file| file.write_all(bytes), swap) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+            done => done.map(|()| true).map_err(failed(path)),
+        }
     }
 
     fn stat(&self, path: &str) -> Option<FileStat> {

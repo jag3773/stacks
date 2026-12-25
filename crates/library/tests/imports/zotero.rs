@@ -208,7 +208,7 @@ fn an_import_that_fails_partway_is_the_one_undo_takes() {
     assert!(e.contains("write failed") && e.contains("5/6"), "{e}");
     let log = s.vault.disk.log();
     assert_eq!(log[0], (Op::Create, ".stacks/backups/zotero-import 2026-01-31 1200.json".to_string()));
-    assert_eq!(log[1], (Op::Write, SETTINGS_PATH.to_string()), "announced before anything is written");
+    assert_eq!(log[1], (Op::Create, SETTINGS_PATH.to_string()), "announced before anything is written");
     assert_eq!(s.undo_last().unwrap().trashed, 1);
     assert_eq!(s.files(), before);
 }

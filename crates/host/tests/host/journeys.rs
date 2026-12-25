@@ -27,7 +27,7 @@ const WORK: &str = r#"{"message": {"type": "journal-article", "title": ["Quiet H
 const NOTE: &str = "References/quistQuietHarbours2020.md";
 const PDF: &str = "References/attachments/quistQuietHarbours2020.pdf";
 
-fn crossref() -> Server {
+pub fn crossref() -> Server {
     serve(|path| match path.starts_with("api.crossref.org/works/10.5555%2Fquiet") {
         true => json(WORK),
         false => not_found(),
@@ -35,7 +35,7 @@ fn crossref() -> Server {
 }
 
 /// A page of a paper, with its DOI, and a highlight if `marked`.
-fn paper(marked: bool) -> Vec<u8> {
+pub fn paper(marked: bool) -> Vec<u8> {
     let mark =
         made::Annot { quads: made::line_quad(96., 160., 650.), ..made::annot("Highlight", [96., 645., 160., 662.]) };
     let page = made::PageOf {
@@ -170,7 +170,7 @@ fn a_merge_points_every_link_to_the_note_kept() {
 }
 
 #[derive(Default)]
-struct Ui(Mutex<Vec<String>>);
+pub struct Ui(Mutex<Vec<String>>);
 
 impl RoundTripUi for Ui {
     fn notice(&self, message: &str) {

@@ -5,15 +5,18 @@ use std::{
     fmt,
     io::{self, Read},
     sync::{Arc, LazyLock},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
-use logic::lang::tr;
+use logic::{lang::tr, net::is_nearby};
 use ureq::{
-    Agent, Error, ResponseExt,
-    http::Uri,
+    Agent, Body, Error,
+    http::{self, Uri},
     tls::{RootCerts, TlsConfig},
 };
+use url::Url;
+
+const MAX_REDIRECTS: usize = 5;
 
 /// Whatever the server answered, an error status included.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -84,7 +87,8 @@ static AGENT: LazyLock<Agent> = LazyLock::new(|| {
         .tls_config(tls.build())
         // A 404 is an answer.
         .http_status_as_error(false)
-        .max_redirects(5)
+        // `get` follows them itself: it looks at where each one leads.
+        .max_redirects(0)
         .user_agent("stacks");
     config.build().into()
 });
@@ -99,14 +103,44 @@ fn is_loopback(url: &str) -> bool {
 /// Asks for a web address, follows at most five redirects, and reads a body of `max_bytes` at most.
 /// `timeout` is for everything together, from the name of the server to the last byte.
 pub fn get(url: &str, headers: &[(String, String)], timeout: Duration, max_bytes: u64) -> Result<Response, Failure> {
+    let start = Instant::now();
+    let mut url = url.to_string();
+    for _ in 0..=MAX_REDIRECTS {
+        let left = timeout.checked_sub(start.elapsed()).filter(|left| !left.is_zero()).ok_or(Failure::Timeout)?;
+        let response = ask_once(&url, headers, left)?;
+        let location = response.headers().get("location").filter(|_| response.status().is_redirection());
+        let Some(location) = location else { return read(response, url, max_bytes) };
+        url = redirected(&url, &String::from_utf8_lossy(location.as_bytes()))?;
+    }
+    Err(Failure::Other(tr("too many redirects", "trop de redirections").into()))
+}
+
+/// Where a redirect leads. A page of the web never sends to a file, nor to this computer or its network, where
+/// another program would answer in its place.
+fn redirected(from: &str, location: &str) -> Result<String, Failure> {
+    let refused = |why: &str| Failure::Other(why.into());
+    let bad = || refused(tr("a redirect to an invalid address", "une redirection vers une adresse non valide"));
+    let from = Url::parse(from).map_err(|_| bad())?;
+    let mut to = from.join(location).map_err(|_| bad())?;
+    let near = |url: &Url| url.host_str().is_some_and(is_nearby);
+    if !matches!(to.scheme(), "http" | "https") || (near(&to) && !near(&from)) {
+        return Err(refused(tr("a redirect away from the web", "une redirection hors du web")));
+    }
+    to.set_fragment(None);
+    Ok(to.into())
+}
+
+fn ask_once(url: &str, headers: &[(String, String)], timeout: Duration) -> Result<http::Response<Body>, Error> {
     let mut request = AGENT.get(url).config().timeout_global(Some(timeout));
     if is_loopback(url) {
         request = request.proxy(None);
     }
-    let request = headers.iter().fold(request.build(), |request, (name, value)| request.header(name, value));
-    let response = request.call()?;
-    let (status, url) = (response.status().as_u16(), response.get_uri().to_string());
-    let text = |value: &ureq::http::HeaderValue| String::from_utf8_lossy(value.as_bytes()).into_owned();
+    headers.iter().fold(request.build(), |request, (name, value)| request.header(name, value)).call()
+}
+
+fn read(response: http::Response<Body>, url: String, max_bytes: u64) -> Result<Response, Failure> {
+    let status = response.status().as_u16();
+    let text = |value: &http::HeaderValue| String::from_utf8_lossy(value.as_bytes()).into_owned();
     let headers = response.headers().iter().map(|(name, value)| (name.to_string(), text(value))).collect();
     let mut body = Vec::new();
     // Counted once decompressed: a small file can unfold into gigabytes.
@@ -185,6 +219,81 @@ mod tests {
             let answer = ask(&format!("{server}{path}"), 1000);
             assert!(matches!(answer, Err(Failure::Other(_))), "{answer:?}");
         }
+    }
+
+    /// No test can be a page of the web: what it may do is asked of `redirected`.
+    #[test]
+    fn a_page_of_the_web_never_sends_to_this_computer() {
+        let web = "https://example.org/a/b?c";
+        for (location, to) in [
+            ("d", "https://example.org/a/d"),
+            ("/d#part", "https://example.org/d"),
+            ("//example.com/x", "https://example.com/x"),
+            ("http://8.8.8.8/", "http://8.8.8.8/"),
+        ] {
+            assert_eq!(redirected(web, location).as_deref(), Ok(to), "{location}");
+        }
+        // `Url` reads the other ways to write an address: 2130706433 is 127.0.0.1.
+        for location in [
+            "http://127.0.0.1:631/",
+            "http://2130706433/",
+            "http://0x7f.1/",
+            "http://[::1]/",
+            "http://localhost/",
+            "http://192.168.1.1/",
+            "//169.254.169.254/latest",
+            "file:///etc/passwd",
+            "javascript:1",
+            "http://",
+        ] {
+            assert!(redirected(web, location).is_err(), "{location}");
+        }
+        // A library on the user's own network is free to.
+        assert!(redirected("http://192.168.1.5/", "http://192.168.1.6/x").is_ok());
+    }
+
+    /// Data that never ends, in the headers or in the body, and a server that sends one byte at a time.
+    #[test]
+    fn a_server_without_end_is_left() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                thread::spawn(move || {
+                    let mut line = String::new();
+                    BufReader::new(stream.try_clone().unwrap()).read_line(&mut line).unwrap();
+                    let (first, again, pause) = match line.split(' ').nth(1).unwrap() {
+                        "/headers" => ("HTTP/1.1 200 OK\r\n", "X-More: again and again\r\n", 0),
+                        "/slow" => ("HTTP/1.1 200 OK\r\n\r\n", "a", 20),
+                        _ => ("HTTP/1.1 200 OK\r\n\r\n", "again and again", 0),
+                    };
+                    let mut sent = stream.write_all(first.as_bytes());
+                    while sent.is_ok() {
+                        sent = stream.write_all(again.as_bytes());
+                        thread::sleep(Duration::from_millis(pause));
+                    }
+                });
+            }
+        });
+        let start = Instant::now();
+        let ask = |path: &str, ms| get(&format!("{address}/{path}"), &[], Duration::from_millis(ms), 1 << 20);
+        assert_eq!(ask("body", 20_000), Err(Failure::TooLarge));
+        assert!(matches!(ask("headers", 20_000), Err(Failure::Other(_))));
+        assert_eq!(ask("slow", 400), Err(Failure::Timeout));
+        assert!(start.elapsed() < Duration::from_secs(15));
+    }
+
+    /// Five redirects that each take their time still end when the time is over.
+    #[test]
+    fn redirects_share_one_timeout() {
+        let server = serve(|_, _| {
+            thread::sleep(Duration::from_millis(150));
+            reply("302 Found", "Location: /again\r\n", b"")
+        });
+        let start = Instant::now();
+        assert_eq!(get(&server, &[], Duration::from_millis(400), 1000), Err(Failure::Timeout));
+        assert!(start.elapsed() < Duration::from_millis(800), "{:?}", start.elapsed());
     }
 
     #[test]

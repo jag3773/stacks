@@ -13,7 +13,7 @@ use platform::atomic::{name_key, place};
 
 use crate::{
     error::StoreError,
-    fs::{rename_new, respell, same_file},
+    fs::{alone, rename_new, replace_if, respell, same_file},
     policy::ScanPolicy,
     stamp::{Stamp, read_file, text_of},
     vault::{name_taken, taken_by_other},
@@ -126,10 +126,10 @@ impl Vault {
             .map(drop)
     }
 
-    /// Writes the file if it is still as expected, and returns its new state. The check comes last, just
-    /// before the file takes its place.
-    // ponytail: a program that writes between that check and the rename is overwritten. No call closes
-    // the gap on every system; it lasts some microseconds.
+    /// Writes the file if it is still as expected, and returns its new state. The check comes last, as the file
+    /// takes its place.
+    // ponytail: on Windows and on disks that cannot exchange two files, a program that writes between that
+    // check and the rename is overwritten; it lasts some microseconds.
     pub fn write_expecting(&self, p: &VaultPath, bytes: &[u8], expect: Expect) -> Result<Stamp> {
         let path = self.writable(p)?;
         match expect {
@@ -146,10 +146,10 @@ impl Vault {
                     return Err(StoreError::ChangedOnDisk(p.clone()));
                 }
                 self.put(p, &path, bytes, |staged, real| {
-                    if !same(real) {
-                        return Err(StoreError::ChangedOnDisk(p.clone()));
+                    match replace_if(staged, real, same).map_err(|e| StoreError::from_io(p, e))? {
+                        true => Ok(()),
+                        false => Err(StoreError::ChangedOnDisk(p.clone())),
                     }
-                    fs::rename(staged, real).map_err(|e| StoreError::from_io(p, e))
                 })
             }
         }
@@ -171,6 +171,7 @@ impl Vault {
         }
         platform::atomic::allowed(&new).map_err(|e| StoreError::from_io(to, e))?;
         self.make_folder(to, &new)?;
+        let _alone = alone(&old);
         if taken_by_other(&old, &new) {
             return Err(StoreError::NameTaken(to.clone()));
         }
@@ -181,6 +182,7 @@ impl Vault {
     /// Moves a file or a folder to `.trash`, under a free name, and returns where it is now.
     pub fn trash(&self, p: &VaultPath) -> Result<VaultPath> {
         let path = self.writable(p)?;
+        let _alone = alone(&path);
         let gone = crate::vault::trash(&self.root, &path).map_err(|e| StoreError::from_io(p, e))?;
         self.relative(&gone).ok_or_else(|| StoreError::Outside(p.clone()))
     }
@@ -230,6 +232,7 @@ impl Vault {
             path,
             |file| Ok(file.write_all(bytes)?),
             |staged, real| {
+                let _alone = alone(real);
                 // The state of our own file, not of what another program may write a moment later.
                 let stamp = Stamp::of(&fs::metadata(staged)?);
                 swap(staged, real).map_err(Failed::Told)?;

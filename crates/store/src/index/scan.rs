@@ -52,6 +52,8 @@ impl Index {
         // The old connection must let go of the file before it is replaced.
         self.db = Connection::open_in_memory()?;
         self.db = schema::renew(&self.file)?;
+        self.renewed += 1;
+        self.names.take();
         self.broken.set(false);
         Ok(self.pass(&root, progress)?)
     }

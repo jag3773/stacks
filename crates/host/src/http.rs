@@ -1,7 +1,7 @@
-//! Web requests on a few threads: the client waits for each answer, and the library must not.
+//! Web requests, each on a thread of its own: the client waits for the answer, and the library must not.
 
 use std::{
-    sync::{Arc, Mutex, PoisonError, mpsc},
+    sync::{Arc, Condvar, Mutex, PoisonError},
     thread,
     time::{Duration, Instant},
 };
@@ -12,68 +12,75 @@ use platform::http::{Failure, get};
 
 /// Requests at once, for all hosts together: the library asks one or two things at a time, and no service sees
 /// more than this from one user.
-const THREADS: usize = 4;
+const AT_ONCE: usize = 4;
 /// A PDF larger than this is no paper.
 const LARGEST: u64 = 200 << 20;
 
-struct Job {
-    request: Request,
-    end: Instant,
-    answer: oneshot::Sender<Result<Response, HttpError>>,
+/// The network.
+#[derive(Default)]
+pub struct Web(Arc<Places>);
+
+/// How many requests are out.
+#[derive(Default)]
+struct Places {
+    taken: Mutex<usize>,
+    freed: Condvar,
 }
 
-/// The network. Its threads end with it.
-pub struct Web(mpsc::Sender<Job>);
+/// One of them, given back when dropped.
+struct Place<'a>(&'a Places);
 
-impl Web {
-    pub fn new() -> Web {
-        let (jobs, waiting) = mpsc::channel();
-        let waiting = Arc::new(Mutex::new(waiting));
-        for _ in 0..THREADS {
-            let waiting = waiting.clone();
-            thread::spawn(move || {
-                loop {
-                    let next = waiting.lock().unwrap_or_else(PoisonError::into_inner).recv();
-                    let Ok(job) = next else { return };
-                    carry_out(job);
-                }
-            });
+impl Places {
+    /// Waits for a place until `end`.
+    fn take(&self, end: Instant) -> Option<Place<'_>> {
+        let taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        let left = end.saturating_duration_since(Instant::now());
+        let waited = self.freed.wait_timeout_while(taken, left, |taken| *taken >= AT_ONCE);
+        let (mut taken, _) = waited.unwrap_or_else(PoisonError::into_inner);
+        if *taken >= AT_ONCE {
+            return None;
         }
-        Web(jobs)
+        *taken += 1;
+        Some(Place(self))
     }
 }
 
-impl Default for Web {
-    fn default() -> Web {
-        Web::new()
+impl Drop for Place<'_> {
+    fn drop(&mut self) {
+        *self.0.taken.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+        self.0.freed.notify_one();
+    }
+}
+
+impl Web {
+    pub fn new() -> Web {
+        Web::default()
     }
 }
 
 impl Http for Web {
-    // ponytail: the time spent waiting for a thread counts, but a request that never gets one is only told when
-    // one is free, at the end of another's timeout. It takes five requests at once.
+    // ponytail: a request that waits holds a thread. The library asks one or two at a time.
     fn send(&self, request: Request) -> BoxFuture<'_, Result<Response, HttpError>> {
         let (answer, answered) = oneshot::channel();
         // A timeout without end would overflow the clock.
-        let timeout = Duration::from_millis(request.timeout_ms.min(3_600_000));
-        let asked = self.0.send(Job { request, end: Instant::now() + timeout, answer });
+        let end = Instant::now() + Duration::from_millis(request.timeout_ms.min(3_600_000));
+        let places = self.0.clone();
+        let started = thread::Builder::new().spawn(move || {
+            let place = places.take(end);
+            // Nobody waits for the answer any more.
+            if answer.is_canceled() {
+                return;
+            }
+            let left = end.saturating_duration_since(Instant::now());
+            let done = if place.is_none() || left.is_zero() { Err(HttpError::Timeout) } else { ask(&request, left) };
+            answer.send(done).ok();
+        });
         async move {
-            let gone = || HttpError::Other("the network threads have stopped".into());
-            asked.map_err(|_| gone())?;
-            answered.await.unwrap_or_else(|_| Err(gone()))
+            started.map_err(|e| HttpError::Other(e.to_string()))?;
+            answered.await.unwrap_or_else(|_| Err(HttpError::Other("the network thread stopped".into())))
         }
         .boxed()
     }
-}
-
-fn carry_out(job: Job) {
-    // Nobody waits for the answer any more.
-    if job.answer.is_canceled() {
-        return;
-    }
-    let left = job.end.saturating_duration_since(Instant::now());
-    let answer = if left.is_zero() { Err(HttpError::Timeout) } else { ask(&job.request, left) };
-    job.answer.send(answer).ok();
 }
 
 fn ask(request: &Request, timeout: Duration) -> Result<Response, HttpError> {

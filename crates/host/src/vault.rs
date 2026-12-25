@@ -115,6 +115,7 @@ impl VaultAccess for IndexedVault {
     fn rename_and_relink(&self, from: &VaultPath, to: &VaultPath) -> Result<(), LibraryError> {
         let (from, to) = (self.spelled(from), self.placed(to));
         let done = self.0.write(|index| {
+            let _alone = index.renaming_alone();
             index.refresh()?;
             let _held = self.0.hold();
             index.rename_and_relink(&from, &to)

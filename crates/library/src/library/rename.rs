@@ -68,8 +68,9 @@ impl Exclusive<'_> {
     /// Moves a file into a folder under a name, or that name with a number, and every link to it follows,
     /// except to a file of the inbox whose name another file has. It gives the file's new path.
     pub fn move_to(&self, file: &VaultPath, folder: &VaultPath, name: &str) -> Result<VaultPath, LibraryError> {
+        let mut own = Some(file);
         loop {
-            let path = self.free_path(folder, name, extension_as_written(file), Some(file))?;
+            let path = self.free_path(folder, name, extension_as_written(file), own)?;
             if path == *file {
                 return Ok(path);
             }
@@ -84,7 +85,10 @@ impl Exclusive<'_> {
                     self.follow(file, &path);
                     return Ok(path);
                 }
-                Err(LibraryError::NameTaken(_)) if self.vault().exists(&path) => {}
+                // Where the disk tells case apart, its own name in other letters may be another file's.
+                Err(LibraryError::NameTaken(_)) if self.vault().exists(&path) => own = None,
+                // Another program moved it first: the file there is not this work's.
+                Err(LibraryError::NotFound(gone)) if gone == *file => return Err(LibraryError::NotFound(gone)),
                 // The file moved, and something after it failed.
                 Err(e) if !self.vault().exists(file) && self.vault().exists(&path) => {
                     self.follow(file, &path);

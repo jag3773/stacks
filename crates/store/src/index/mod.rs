@@ -43,6 +43,8 @@ pub struct Index {
     names: RefCell<Option<(i64, Arc<names::Names>)>>,
     /// A reader met a damaged page: the next refresh starts from nothing.
     broken: Cell<bool>,
+    /// How many times the database file was replaced by a new one.
+    renewed: usize,
     report: WalkReport,
 }
 
@@ -124,6 +126,7 @@ impl Index {
             db,
             names: RefCell::default(),
             broken: Cell::new(false),
+            renewed: 0,
             report: WalkReport::default(),
         })
     }
@@ -146,6 +149,22 @@ impl Index {
     /// listed, names that cannot be a path of the vault.
     pub fn report(&self) -> &WalkReport {
         &self.report
+    }
+
+    /// An answer met a damaged page, and may lack something. The next `refresh` makes a new database.
+    pub fn is_damaged(&self) -> bool {
+        self.broken.get()
+    }
+
+    /// Another connection to this database met a damaged page.
+    pub fn set_damaged(&self) {
+        self.broken.set(true);
+    }
+
+    /// How many times this connection replaced the database: the others still read the old file, and must be
+    /// opened again (`attach`).
+    pub fn renewed(&self) -> usize {
+        self.renewed
     }
 
     /// The answer of a reader. A damaged database gives an empty one, and the next refresh rebuilds it.

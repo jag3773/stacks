@@ -18,11 +18,13 @@ use crate::{
 /// Hidden folders of the vault the app writes in.
 const OURS: [&str; 2] = [".trash", ".stacks"];
 
+const AGE: Duration = Duration::from_secs(60);
+
 /// Removes our staged files whose process is gone, wherever a scan of `root` goes, and says how many. One
 /// younger than a minute stays: another computer that shares the folder may be writing it. To run at
 /// launch, off the interface thread: it reads every folder.
 pub fn clean_up(root: &Path) -> usize {
-    clean_up_older(root, Duration::from_secs(60))
+    clean_up_older(root, AGE)
 }
 
 /// `clean_up` with another age.
@@ -41,13 +43,24 @@ pub fn clean_up_older(root: &Path, age: Duration) -> usize {
                 if OURS.contains(&name) || policy.judge(&info) == Verdict::Index {
                     folders.push((entry.path(), path));
                 }
-            } else if kind.is_file() && staged_by(name).is_some_and(|pid| !running(pid)) {
-                let old = |modified| SystemTime::now().duration_since(modified).is_ok_and(|gone| gone >= age);
-                if entry.metadata().and_then(|m| m.modified()).is_ok_and(old) && fs::remove_file(entry.path()).is_ok() {
-                    removed += 1;
-                }
+            } else if is_left(&entry, age) && fs::remove_file(entry.path()).is_ok() {
+                removed += 1;
             }
         }
     }
     removed
+}
+
+/// `clean_up` for one folder outside the vault, such as that of a tablet: its own files, not its folders.
+pub fn clean_folder(dir: &Path) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten().filter(|entry| is_left(entry, AGE)) {
+        fs::remove_file(entry.path()).ok();
+    }
+}
+
+/// A file one of our processes staged at least `age` ago, and did not live to put in its place.
+fn is_left(entry: &fs::DirEntry, age: Duration) -> bool {
+    let staged = entry.file_name().to_str().and_then(staged_by).is_some_and(|pid| !running(pid));
+    let old = |modified| SystemTime::now().duration_since(modified).is_ok_and(|gone| gone >= age);
+    staged && entry.metadata().is_ok_and(|m| m.is_file() && m.modified().is_ok_and(old))
 }

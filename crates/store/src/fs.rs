@@ -1,4 +1,4 @@
-//! What the standard library cannot ask of the disk: a rename that never replaces a file, whether two
+//! What the standard library cannot ask of the disk: a rename that never destroys a file, whether two
 //! paths are one file, whether a process still runs. The one module of this crate with `unsafe` code.
 
 use std::{
@@ -8,6 +8,8 @@ use std::{
 };
 
 use platform::atomic::{free_path, sync_dir};
+
+use crate::stamp::Stamp;
 
 /// Moves or renames, and fails with `AlreadyExists` rather than replace what has the new name, even if it
 /// appeared a moment ago. On a disk that cannot promise it (some network shares), the name is checked
@@ -29,24 +31,71 @@ pub fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
     Ok(())
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+/// Puts `staged` at `real`, unless what is there is not `expected`: it says whether it did, and `staged` is gone
+/// if so. Another program may save between a look and a rename, and a plain rename would destroy what it saved.
+/// So the two files change places, and the one that comes out is looked at. Where the disk cannot do that, the
+/// gap remains.
+pub fn replace_if(staged: &Path, real: &Path, expected: impl Fn(&Path) -> bool) -> io::Result<bool> {
+    if !expected(real) {
+        return Ok(false);
+    }
+    let state = |path: &Path| path.symlink_metadata().map(|meta| Stamp::of(&meta));
+    let own = state(staged)?;
+    match rename_with(staged, real, How::Exchange) {
+        Err(e) if unsupported(&e) => return fs::rename(staged, real).map(|()| true),
+        done => done?,
+    }
+    if expected(staged) {
+        fs::remove_file(staged)?;
+        return Ok(true);
+    }
+    // Its file goes back. If it saved once more meanwhile, over ours, that newer one came out: it goes back too.
+    rename_with(staged, real, How::Exchange)?;
+    if state(staged)? != own {
+        rename_with(staged, real, How::Exchange)?;
+    }
+    Ok(false)
+}
+
+#[derive(Clone, Copy)]
+enum How {
+    /// Never replaces.
+    New,
+    /// Each file takes the other's name.
+    Exchange,
+}
+
 fn rename_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+    rename_with(from, to, How::New)
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn rename_with(from: &Path, to: &Path, how: How) -> io::Result<()> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
     let (from, to) = (CString::new(from.as_os_str().as_bytes())?, CString::new(to.as_os_str().as_bytes())?);
     let (from, to) = (from.as_ptr(), to.as_ptr());
+    #[cfg(target_os = "linux")]
+    let flag = match how {
+        How::New => libc::RENAME_NOREPLACE,
+        How::Exchange => libc::RENAME_EXCHANGE,
+    };
+    #[cfg(target_os = "macos")]
+    let flag = match how {
+        How::New => libc::RENAME_EXCL,
+        How::Exchange => libc::RENAME_SWAP,
+    };
     // SAFETY: both pointers are to C strings that live until the end of this function, and the call only
     // reads them. The kernel checks the paths and the flags, and keeps nothing.
     #[cfg(target_os = "linux")]
-    let done =
-        unsafe { libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, from, libc::AT_FDCWD, to, libc::RENAME_NOREPLACE) };
+    let done = unsafe { libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, from, libc::AT_FDCWD, to, flag) };
     // SAFETY: as above.
     #[cfg(target_os = "macos")]
-    let done = unsafe { libc::renamex_np(from, to, libc::RENAME_EXCL) };
+    let done = unsafe { libc::renamex_np(from, to, flag) };
     if done == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-fn rename_exclusive(_: &Path, _: &Path) -> io::Result<()> {
+fn rename_with(_: &Path, _: &Path, _: How) -> io::Result<()> {
     Err(io::ErrorKind::Unsupported.into())
 }
 
@@ -73,6 +122,22 @@ pub fn same_file(a: &Path, b: &Path) -> bool {
     {
         fs::canonicalize(a).is_ok_and(|a| fs::canonicalize(b).is_ok_and(|b| a == b))
     }
+}
+
+/// Keeps this app's other processes out of the folder of `path` until it is dropped: two that look at a file at
+/// once, then both replace it, would lose the edit of the first. A lock on the folder itself leaves no file, and
+/// ends with its process. After a second, or on a disk without locks, it goes on: a save matters more.
+/// Other programs know nothing of it: `replace_if` is for them.
+pub fn alone(path: &Path) -> Option<fs::File> {
+    let dir = fs::File::open(path.parent()?).ok()?;
+    for _ in 0..1000 {
+        match dir.try_lock() {
+            Err(fs::TryLockError::WouldBlock) => std::thread::sleep(std::time::Duration::from_millis(1)),
+            Ok(()) => return Some(dir),
+            Err(fs::TryLockError::Error(_)) => return None,
+        }
+    }
+    None
 }
 
 /// Changes how the name of a file is written, its case or its accents, when `from` and `to` are one file.
@@ -136,6 +201,46 @@ mod tests {
         rename_new(&a, &c).unwrap();
         assert!(!a.exists() && fs::read_to_string(&c).unwrap() == "a");
         assert_eq!(rename_new(&a, &root.join("d.md")).unwrap_err().kind(), io::ErrorKind::NotFound);
+    }
+
+    /// `expected` is asked twice: the second look is at what the exchange took out.
+    #[test]
+    fn a_file_saved_at_the_last_moment_comes_back() {
+        let root = TempDir::new("replace-if");
+        let (staged, real) = (root.join("staged"), root.join("a.md"));
+        let text = |path: &Path| fs::read_to_string(path).unwrap();
+        let put = |path: &Path, text: &str| fs::write(path, text).unwrap();
+        put(&staged, "ours");
+        put(&real, "old");
+        assert!(!replace_if(&staged, &real, |_| false).unwrap());
+        assert!(replace_if(&staged, &real, |path| text(path) == "old").unwrap());
+        assert!(text(&real) == "ours" && !staged.exists());
+        if cfg!(windows) {
+            return;
+        }
+        let looks = std::cell::Cell::new(0);
+        put(&staged, "ours again");
+        let done = replace_if(&staged, &real, |path| {
+            looks.set(looks.get() + 1);
+            // Saved just after the first look.
+            if looks.get() == 1 {
+                put(path, "theirs");
+                return true;
+            }
+            text(path) == "ours"
+        });
+        assert!(!done.unwrap() && text(&real) == "theirs" && text(&staged) == "ours again");
+        // Saved again, over ours, before it is put back: the last save stays.
+        looks.set(0);
+        let done = replace_if(&staged, &real, |_| {
+            looks.set(looks.get() + 1);
+            if looks.get() == 2 {
+                put(&root.join("new"), "their last");
+                fs::rename(root.join("new"), &real).unwrap();
+            }
+            looks.get() == 1
+        });
+        assert!(!done.unwrap() && text(&real) == "their last", "{}", text(&real));
     }
 
     #[cfg(unix)]

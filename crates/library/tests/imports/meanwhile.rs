@@ -8,7 +8,7 @@ fn a_note_edited_while_the_import_runs_keeps_the_edit_and_is_named() {
     let edited = "---\ntitle: mine\n---\nAn hour of work.\n";
     s.vault.before(move |disk, op, p| {
         // Right after the backup, before any note is written.
-        if op == "write" && p.as_str() == SETTINGS_PATH {
+        if op != "read" && p.as_str() == SETTINGS_PATH {
             for note in ["doeExampleBook2006", "smithOldKey2020"] {
                 disk.put(&format!("References/{note}.md"), edited);
             }

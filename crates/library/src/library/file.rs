@@ -39,14 +39,19 @@ impl Exclusive<'_> {
         status: &str,
         file: &VaultPath,
     ) -> Result<Filed, LibraryError> {
-        let note = self.create(data, status)?;
+        let (note, made) = self.create_with_text(data, status)?;
         let e = match self.attach(&note, file, &data.into()) {
             Ok(file) => return Ok(Filed { note, file }),
             Err(e) => e,
         };
-        let not_moved = self.vault().exists(file) || e == LibraryError::NotFound(file.clone());
-        if not_moved && self.vault().trash(&note).is_ok() {
-            return Err(e);
+        let gone = e == LibraryError::NotFound(file.clone());
+        if gone || self.vault().exists(file) {
+            match self.trash_unchanged(&note, &made) {
+                Ok(()) => return Err(e),
+                // Another program filed the file, and gave it to this very note.
+                Err(LibraryError::Changed(_)) if gone => return Err(e),
+                Err(_) => {}
+            }
         }
         let done = tr("The reference was made:", "La référence a été créée :");
         Err(after(&format!("{done} {note}."), e))

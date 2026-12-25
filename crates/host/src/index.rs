@@ -1,8 +1,9 @@
 //! The index of one vault, as several parts of a program share it: the app's lists, the library, searches.
 
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Mutex, MutexGuard, PoisonError},
+    time::{Duration, Instant},
 };
 
 use platform::config;
@@ -13,10 +14,19 @@ use store::{Index, StoreError, Vault, clean};
 /// after the process, so two would write over each other's.
 pub struct VaultIndex {
     vault: Vault,
+    cache: PathBuf,
     writer: Mutex<Index>,
-    reader: Mutex<Index>,
+    reader: Mutex<Reader>,
     /// Held while files change name: what is saved meanwhile waits for its new name.
     gate: Mutex<()>,
+    /// When the vault was last looked at for a question the index had no answer to, and how long it took.
+    looked: Mutex<Option<(Instant, Duration)>>,
+}
+
+struct Reader {
+    index: Index,
+    /// The database the writer was at when this one was opened: see `Index::renewed`.
+    of: usize,
 }
 
 fn lock<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -36,7 +46,14 @@ impl VaultIndex {
     pub fn open_in(root: &Path, cache: &Path) -> Result<VaultIndex, StoreError> {
         let vault = Vault::open(root)?;
         let (writer, reader) = (Index::attach(&vault, cache)?, Index::attach(&vault, cache)?);
-        Ok(VaultIndex { vault, writer: Mutex::new(writer), reader: Mutex::new(reader), gate: Mutex::default() })
+        Ok(VaultIndex {
+            vault,
+            cache: cache.to_path_buf(),
+            writer: Mutex::new(writer),
+            reader: Mutex::new(Reader { index: reader, of: 0 }),
+            gate: Mutex::default(),
+            looked: Mutex::default(),
+        })
     }
 
     /// What a launch does once: removes what a killed write left, ends a rename that was cut short, and takes
@@ -44,6 +61,7 @@ impl VaultIndex {
     pub fn catch_up(&self) -> Result<(), StoreError> {
         clean::clean_up(self.vault.root());
         self.write(|index| {
+            let _alone = index.renaming_alone();
             index.finish_renames()?;
             index.refresh().map(drop)
         })
@@ -53,13 +71,56 @@ impl VaultIndex {
         &self.vault
     }
 
-    /// A refresh may hold it for long.
+    /// A refresh may hold it for long. Never ask for `write` or `read` inside it.
     pub fn write<T>(&self, act: impl FnOnce(&mut Index) -> T) -> T {
-        act(&mut lock(&self.writer))
+        let mut writer = lock(&self.writer);
+        let done = act(&mut writer);
+        self.follow(&writer);
+        done
     }
 
-    pub fn read<T>(&self, act: impl FnOnce(&Index) -> T) -> T {
-        act(&lock(&self.reader))
+    /// A question for the index. When it is found damaged, it is made again first, from the whole vault.
+    pub fn read<T>(&self, ask: impl Fn(&Index) -> T) -> T {
+        let answer = {
+            let reader = lock(&self.reader);
+            let answer = ask(&reader.index);
+            if !reader.index.is_damaged() {
+                return answer;
+            }
+            answer
+        };
+        let mended = self.write(|index| {
+            // Another thread may have been quicker.
+            if lock(&self.reader).index.is_damaged() {
+                index.set_damaged();
+                return index.refresh().is_ok();
+            }
+            true
+        });
+        if mended { ask(&lock(&self.reader).index) } else { answer }
+    }
+
+    /// The reader goes to the new database when the writer had to make one: it still has the old file open.
+    fn follow(&self, writer: &Index) {
+        let mut reader = lock(&self.reader);
+        if reader.of != writer.renewed()
+            && let Ok(index) = Index::attach(&self.vault, &self.cache)
+        {
+            *reader = Reader { index, of: writer.renewed() };
+        }
+    }
+
+    /// Looks at the whole vault for what the index has not been told of. It says whether it did: not again
+    /// before ten times what the last look took, or a note full of broken links would never end.
+    pub(crate) fn look_again(&self) -> bool {
+        let mut looked = lock(&self.looked);
+        if looked.is_some_and(|(at, took)| at.elapsed() < took * 10) {
+            return false;
+        }
+        let start = Instant::now();
+        let done = self.write(Index::refresh).is_ok();
+        *looked = Some((Instant::now(), start.elapsed()));
+        done
     }
 
     /// While it is held, no file changes name. Never ask for `write` with it in hand: a rename takes the two in

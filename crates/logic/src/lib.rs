@@ -25,6 +25,7 @@ pub mod library;
 pub mod markdown;
 pub mod merge;
 pub mod mermaid;
+pub mod net;
 pub mod note;
 pub mod path;
 pub mod prefs;

@@ -164,8 +164,8 @@ impl<'a> RoundTrip<'a> {
             rec.file = name.to_string();
             rec.attachment = target.pdf.to_string();
             rec.note = target.note.to_string();
-            rec.vault_hash = now.vault_hash;
-            rec.external_hash = now.external_hash;
+            rec.vault_hash = now.vault_hash.clone();
+            rec.external_hash = now.external_hash.clone();
             rec.external_size = now.stat.size as f64;
             rec.external_mtime = now.stat.mtime_ms as f64;
             if event == Event::Sent || rec.sent_at.is_empty() {
@@ -173,7 +173,7 @@ impl<'a> RoundTrip<'a> {
             }
             match event {
                 Event::Sent => rec.returned_at = None,
-                Event::Returned => rec.returned_at = Some(time),
+                Event::Returned => rec.returned_at = Some(time.clone()),
                 Event::Checked => {}
             }
         })

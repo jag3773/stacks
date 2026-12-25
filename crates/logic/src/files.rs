@@ -36,10 +36,10 @@ pub fn is_image(path: &Path) -> bool {
 
 /// Files kept in the vault without being read: they are listed in the tree, found in
 /// the palette, targeted by `[[name.pdf]]` and opened in the system's application.
-const ATTACHMENTS: [&str; 34] = [
+const ATTACHMENTS: [&str; 39] = [
     "pdf", "mp4", "m4v", "mov", "mkv", "webm", "avi", "mp3", "m4a", "wav", "ogg", "opus", "flac", "zip", "7z", "tar",
-    "gz", "rar", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "epub", "txt", "json", "xml",
-    "html", "rtf", "log",
+    "gz", "rar", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "epub", "kepub", "mobi", "azw",
+    "azw3", "prc", "txt", "json", "xml", "html", "rtf", "log",
 ];
 
 pub fn is_attachment(path: &Path) -> bool {
