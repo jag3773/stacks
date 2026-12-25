@@ -12,6 +12,7 @@ fn line(command: &str) -> String {
     command.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// `command` was allowed on this computer. The git commands of a vault are kept as their fingerprint (`sync`).
 /// It reads a file: not on the UI thread for what comes back often.
 pub(super) fn is_allowed(command: &str) -> bool {
     config::load(config::File::Commands).lines().any(|known| known == line(command))

@@ -279,6 +279,50 @@ fn the_home_folder_is_neither_synced_nor_packed(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "dossier personnel")));
 }
 
+/// A vault received with its `.git` folder may name any command: none runs before the user lets it.
+#[cfg(unix)]
+#[gpui::test]
+fn the_commands_of_a_git_folder_wait_for_the_user(cx: &mut TestAppContext) {
+    use crate::views::library::ask::Ask;
+    let (root, shell, cx, _config) = start(cx, "git-orders");
+    let (server, vault) = (root.join("srv.git"), root.join("reçu"));
+    let git = |dir: &Path, args: &[&str]| {
+        fs::create_dir_all(dir).unwrap();
+        assert!(std::process::Command::new("git").current_dir(dir).args(args).status().unwrap().success(), "{args:?}");
+    };
+    fs::create_dir_all(&vault).unwrap();
+    git(&server, &["init", "-q", "--bare", "-b", "main"]);
+    fs::write(vault.join("A.md"), "a\n").unwrap();
+    platform::git::connect(&vault, server.to_str().unwrap()).unwrap();
+    let ran = root.join("ran");
+    git(&vault, &["config", "core.fsmonitor", &format!("touch '{}'; false", ran.display())]);
+    fs::write(vault.join("A.md"), "b\n").unwrap();
+    shell.update_in(cx, |s, window, cx| s.set_vault(vault.clone(), window, cx));
+    cx.run_until_parked();
+    let asked = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.dialog_of::<Ask>().is_some());
+    let sync = |cx: &mut gpui::VisualTestContext| {
+        shell.update_in(cx, |s, window, cx| s.git_sync(window, cx));
+        cx.run_until_parked();
+    };
+    sync(cx);
+    assert!(asked(cx) && !ran.exists());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!asked(cx) && !ran.exists());
+    // Refused, it is asked again; allowed, the sync goes on and the next one asks nothing.
+    sync(cx);
+    assert!(asked(cx));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(ran.exists() && shell.read_with(cx, |s, _| s.told(Tone::Done, "Synchronisé")));
+    sync(cx);
+    assert!(!asked(cx) && shell.read_with(cx, |s, _| s.told(Tone::Done, "Déjà à jour")));
+    // Another command is another question.
+    git(&vault, &["config", "core.sshCommand", "autre"]);
+    sync(cx);
+    assert!(asked(cx));
+}
+
 /// A cell whose key cannot be written without damaging the front matter says so.
 #[gpui::test]
 fn a_refused_cell_says_why(cx: &mut TestAppContext) {

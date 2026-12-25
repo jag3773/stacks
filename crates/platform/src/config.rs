@@ -26,7 +26,8 @@ pub enum File {
     Tables,
     /// Changed shortcuts.
     Keys,
-    /// Commands of the vaults' settings that the user let this computer run: one per line.
+    /// Commands of the vaults' settings that the user let this computer run: one per line. Those of a git folder: `git` and
+    /// their fingerprint.
     Commands,
     /// Panes of the window.
     Panes,

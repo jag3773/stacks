@@ -7,6 +7,9 @@ use std::process::{Output, Stdio};
 
 use logic::lang::tr;
 
+mod orders;
+pub use orders::{Orders, orders};
+
 /// A repository in a state the sync does not touch: we say so, without guessing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Odd {

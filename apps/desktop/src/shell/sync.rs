@@ -2,6 +2,14 @@
 
 use super::*;
 
+/// Commands of a vault's git folder shown in the question about them.
+const SHOWN: usize = 8;
+
+/// What is kept of them once the user let them run.
+fn allowed(orders: &git::Orders) -> String {
+    format!("git {}", orders.fingerprint)
+}
+
 impl Shell {
     /// Syncs the vault in one action: commit everything, fetch, merge, push. The
     /// network works in a background task, input stays free; a vault with no linked repository
@@ -12,13 +20,18 @@ impl Shell {
             return;
         }
         self.flush(cx);
-        match git::linked(&root) {
-            Ok(true) => {}
-            Ok(false) => {
-                let label = tr("Address of an empty git repository", "Adresse d'un dépôt git vide");
-                return self.ask_text(label, window, cx, |this, url, _, cx| this.git_connect(url, cx));
-            }
+        let linked = match git::linked(&root) {
+            Ok(linked) => linked,
             Err(e) => return self.sync_failed(&e, cx),
+        };
+        match git::orders(&root) {
+            Ok(orders) if orders.list.is_empty() || library_command::is_allowed(&allowed(&orders)) => {}
+            Ok(orders) => return self.ask_orders(orders, window, cx),
+            Err(e) => return self.sync_failed(&e, cx),
+        }
+        if !linked {
+            let label = tr("Address of an empty git repository", "Adresse d'un dépôt git vide");
+            return self.ask_text(label, window, cx, |this, url, _, cx| this.git_connect(url, cx));
         }
         // What an interrupted sync left to settle counts as this one's.
         let settled = match git::save(&root) {
@@ -122,6 +135,30 @@ impl Shell {
             .ok();
         })
         .detach();
+    }
+
+    /// The `.git` folder came with commands of its own: they run once the user let them, on this computer.
+    fn ask_orders(&mut self, orders: git::Orders, window: &mut Window, cx: &mut Context<Self>) {
+        let more = orders.list.len().saturating_sub(SHOWN);
+        let more = format!("… {} {more}", tr("and others:", "et d'autres :"));
+        let mut lines = vec![tr(
+            "The git folder of this vault has commands of its own, which a sync runs:",
+            "Le dossier git de ce coffre a ses propres commandes, qu'une synchronisation lance :",
+        )];
+        lines.extend(orders.list.iter().take(SHOWN).map(String::as_str));
+        lines.extend((orders.list.len() > SHOWN).then_some(more.as_str()));
+        lines.push(tr(
+            "Allow them only if you know what they do: they can do anything you can on this computer. You are asked again only if they change.",
+            "Ne les autorisez que si vous savez ce qu'elles font : elles peuvent tout ce que vous pouvez sur cet ordinateur. La question n'est reposée que si elles changent.",
+        ));
+        let title = tr("Run this vault's git commands?", "Lancer les commandes git de ce coffre ?");
+        let known = allowed(&orders);
+        let allow = move |this: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
+            this.close_dialog(window, cx);
+            this.allow_command(&known, cx);
+            this.git_sync(window, cx);
+        };
+        self.question(title, &lines, tr("Allow", "Autoriser"), allow, window, cx);
     }
 
     pub(super) fn sync_failed(&mut self, why: &git::Fail, cx: &mut Context<Self>) {
