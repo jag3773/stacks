@@ -274,9 +274,10 @@ fn editing_renames_and_comments_follow_the_app() {
         ok(notes::edit_note(&mut vault, &json!({"note": "Old.md", "edits": [{"old": "# Old", "new": "# New"}]})));
     assert_eq!(renamed["renamed"], true);
     assert_eq!(renamed["path"], "New.md");
-    assert_eq!(renamed["rewritten"], 0);
+    // The link meant the note at the top, which was renamed, not the other one.
+    assert_eq!(renamed["rewritten"], 1);
     let link = fs::read_to_string(root.join("Link.md")).unwrap();
-    assert!(link.contains("[[Old#part|the old]]"), "{link}");
+    assert!(link.contains("[[New#part|the old]]"), "{link}");
     let moved = ok(notes::rename_note(&mut vault, &json!({"note": "Shot.png", "name": "Pic"})));
     assert_eq!(moved["path"], "Pic.png");
     let link = fs::read_to_string(root.join("Link.md")).unwrap();

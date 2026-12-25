@@ -1,6 +1,5 @@
 //! Reading and writing notes. The rules are the app's: a taken name is refused, a write is
-//! atomic, a rename rewrites links unless another note still has the old name, and nothing
-//! is deleted.
+//! atomic, a rename rewrites the links to the note, and nothing is deleted.
 
 use std::{fs, path::Path};
 
@@ -15,7 +14,7 @@ use {
 
 use super::{
     Outcome, arg_opt, arg_str, arg_usize, disk,
-    vault::{self, Vault},
+    vault::{self, Followed, Vault},
 };
 
 /// How many times a change begins again because another program wrote the note first.
@@ -449,10 +448,16 @@ pub fn edit_note(vault: &mut Vault, args: &Value) -> Outcome {
         Ok(done) => done,
         Err(message) => return Outcome::err(message),
     };
-    let (path, renamed, reason, (rewritten, relink_errors)) = follow_title(vault, &path, &text, &next);
+    let (path, renamed, reason, mut followed) = follow_title(vault, &path, &text, &next);
     // A renamed heading is followed by the links that point at it, as in the app.
     if let Some((was, now)) = embed::renamed_heading(&text, &next) {
-        files::follow_heading(Some(&vault.root), &mut vault.notes, &path, &was, &now);
+        match vault.follow_heading(&path, &was, &now) {
+            Ok(more) => {
+                followed.rewritten += more.rewritten;
+                followed.failed += more.failed;
+            }
+            Err(_) => followed.failed += 1,
+        }
     }
     let revision = vault::revision(next.as_bytes());
     Outcome::ok(json!({
@@ -460,8 +465,8 @@ pub fn edit_note(vault: &mut Vault, args: &Value) -> Outcome {
         "revision": revision,
         "renamed": renamed,
         "name_kept": reason,
-        "rewritten": rewritten,
-        "relink_errors": relink_errors,
+        "rewritten": followed.rewritten,
+        "relink_errors": followed.failed,
     }))
 }
 
@@ -472,28 +477,27 @@ fn follow_title(
     path: &Path,
     before: &str,
     after: &str,
-) -> (std::path::PathBuf, bool, Option<String>, (usize, usize)) {
+) -> (std::path::PathBuf, bool, Option<String>, Followed) {
     let was = files::h1_of(before);
     let now = files::h1_of(after);
     let Some(title) = now.filter(|title| was.as_ref() != Some(title)) else {
         vault.rescan();
-        return (path.to_path_buf(), false, None, (0, 0));
+        return (path.to_path_buf(), false, None, Followed::default());
     };
-    let old = files::stem(path);
     let Some(dest) = files::title_rename(path, &title, true) else {
         vault.rescan();
-        return (path.to_path_buf(), false, None, (0, 0));
+        return (path.to_path_buf(), false, None, Followed::default());
     };
     if files::taken_by_other(path, &dest) {
         vault.rescan();
-        return (path.to_path_buf(), false, Some("this name is already taken".into()), (0, 0));
+        return (path.to_path_buf(), false, Some("this name is already taken".into()), Followed::default());
     }
-    if let Err(error) = files::rename(path, &dest) {
-        vault.rescan();
-        return (path.to_path_buf(), false, Some(disk(error)), (0, 0));
-    }
+    let followed = match vault.rename(path, &dest, false) {
+        Ok(followed) => followed,
+        Err(message) => return (path.to_path_buf(), false, Some(message), Followed::default()),
+    };
     let _ = files::relocate_icons(&vault.root, path, &dest); // ponytail: a failed icon save is not worth undoing the rename
-    (dest, true, None, vault::relink(vault, &old, &title))
+    (dest, true, None, followed)
 }
 
 pub fn append_to_note(vault: &mut Vault, args: &Value) -> Outcome {
@@ -582,9 +586,6 @@ pub fn rename_note(vault: &mut Vault, args: &Value) -> Outcome {
             Err(outcome) => return outcome,
         },
     };
-    if let Err(message) = fs::create_dir_all(&dir).map_err(disk) {
-        return Outcome::err(message);
-    }
     let file_name = if let Some(name) = &name {
         if image {
             let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("svg");
@@ -611,42 +612,27 @@ pub fn rename_note(vault: &mut Vault, args: &Value) -> Outcome {
             vault::rel(&vault.root, &dest)
         ));
     }
-    if dest != path
-        && let Err(message) = files::rename(&path, &dest).map_err(disk)
-    {
-        return Outcome::err(message);
-    }
     let new_stem = files::stem(&dest);
-    let (old_link, new_link) = if image || !dest.extension().is_some_and(|e| e == "md") {
-        (old_file, dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(new_stem.clone()))
-    } else {
-        (old_stem.clone(), new_stem.clone())
+    let note = dest.extension().is_some_and(|e| e == "md");
+    // A note whose title was its name keeps the title in step.
+    let followed = match dest != path {
+        true => vault.rename(&path, &dest, note && old_stem != new_stem),
+        false => Ok(Followed::default()),
     };
-    // A note whose title was its name keeps the title in step; if that fails, nothing changed.
-    if dest.extension().is_some_and(|e| e == "md")
-        && old_stem != new_stem
-        && let Err(error) = files::retitle(&dest, &old_stem, &new_stem)
-    {
-        if dest != path {
-            files::rename(&dest, &path).ok();
-        }
-        vault.rescan();
-        return Outcome::err(disk(error));
-    }
+    let followed = match followed {
+        Ok(followed) => followed,
+        Err(message) => return Outcome::err(message),
+    };
     let icons = if dest != path { files::relocate_icons(&vault.root, &path, &dest).err().map(disk) } else { None };
-    let (rewritten, relink_errors) = if old_link != new_link {
-        vault::relink(vault, &old_link, &new_link)
-    } else {
-        vault.rescan();
-        (0, 0)
-    };
-    let left =
-        old_link != new_link && rewritten == 0 && vault.notes.iter().any(|n| n.name.eq_ignore_ascii_case(&old_link));
+    let left = note
+        && old_stem != new_stem
+        && followed.rewritten == 0
+        && vault.notes.iter().any(|n| n.name.eq_ignore_ascii_case(&old_stem));
     Outcome::ok(json!({
         "path": vault::rel(&vault.root, &dest),
-        "rewritten": rewritten,
+        "rewritten": followed.rewritten,
         "links_left": left,
-        "relink_errors": relink_errors,
+        "relink_errors": followed.failed,
         "icons_error": icons,
     }))
 }

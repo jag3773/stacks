@@ -242,7 +242,7 @@ fn tools() -> Vec<Tool> {
         Tool {
             name: "rename_note",
             title: "Rename or move a note",
-            description: "Gives a note, diagram, picture or attachment a new name, a new folder, or both. Rewrites [[links]] (keeping |alias and #heading) and picture links, unless another note still has the old name: then links_left is true and nothing is rewritten. relink_errors counts the notes that could not be rewritten (0 when all went well). A taken name is refused. Files are never overwritten.",
+            description: "Gives a note, diagram, picture or attachment a new name, a new folder, or both. Rewrites every link that would no longer reach it, by name or by path (keeping |alias and #heading), picture links, and the relative links of the file that moves. A link that means another note of the same name stays; links_left is true when another note has the old name and nothing was rewritten. relink_errors counts the notes that could not be rewritten (0 when all went well). A taken name is refused. Files are never overwritten.",
             properties: json!({
                 "note": {"type": "string"},
                 "name": {"type": "string"},

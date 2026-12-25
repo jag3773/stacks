@@ -8,13 +8,18 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use host::VaultIndex;
 use sha2::{Digest, Sha256};
 
 use {
     logic::note::Note,
     logic::{markdown, rank, wiki},
     platform::signal::Signal,
-    store::vault::{self, Watching},
+    store::{
+        Index, StoreError, VaultPath,
+        relink::Relinked,
+        vault::{self, Watching},
+    },
 };
 
 use super::disk;
@@ -32,6 +37,15 @@ pub struct Vault {
     fingerprint: u64,
     signal: Arc<Signal>,
     watcher: Option<Watching>,
+    /// The index the app keeps too, opened by the first tool that needs it: this process has only this one.
+    index: Option<Arc<VaultIndex>>,
+}
+
+/// What a new name did to the other notes: how many were rewritten, how many could not be.
+#[derive(Default)]
+pub struct Followed {
+    pub rewritten: usize,
+    pub failed: usize,
 }
 
 impl Vault {
@@ -57,12 +71,63 @@ impl Vault {
             fingerprint: 0,
             signal,
             watcher,
+            index: None,
         };
         vault.rescan();
         if vault.unreadable.iter().any(|(path, _)| path == &vault.root) {
             return Err(disk_kind(vault.unreadable[0].1));
         }
         Ok(vault)
+    }
+
+    pub fn index(&mut self) -> Result<Arc<VaultIndex>, String> {
+        if let Some(index) = &self.index {
+            return Ok(index.clone());
+        }
+        let index = Arc::new(VaultIndex::open(&self.root).map_err(|e| e.to_string())?);
+        self.index = Some(index.clone());
+        Ok(index)
+    }
+
+    /// Changes names through the index, as the app does: alone among the programs that rename in this vault, with a
+    /// journal that ends what a kill cut short, and without writing over what another program saved meanwhile.
+    fn renaming(&mut self, act: impl FnOnce(&mut Index) -> Result<Relinked, StoreError>) -> Result<Followed, String> {
+        let done = self.index()?.renaming(|index| {
+            index.finish_renames()?;
+            index.refresh()?;
+            act(index)
+        });
+        self.rescan();
+        let done = done.map_err(|e| e.to_string())?;
+        Ok(Followed { rewritten: done.rewritten.len(), failed: done.failed.len() })
+    }
+
+    /// Gives a file another name or folder, and rewrites the links that would no longer reach what they did. With
+    /// `retitle`, the title of a note that was its name follows; if it cannot, that counts as a failure.
+    pub fn rename(&mut self, from: &Path, to: &Path, retitle: bool) -> Result<Followed, String> {
+        let (old, new) = (self.place(from)?, self.place(to)?);
+        self.renaming(|index| {
+            let mut done = index.rename_and_relink(&old, &new)?;
+            if retitle {
+                if let Err(e) = vault::retitle(to, &vault::stem(from), &vault::stem(to)) {
+                    done.failed.push((new.clone(), StoreError::Io(new.clone(), e)));
+                }
+                index.apply(std::slice::from_ref(&new))?;
+            }
+            Ok(done)
+        })
+    }
+
+    /// Heading `was` of a note is now `now`: the links to it follow.
+    pub fn follow_heading(&mut self, note: &Path, was: &str, now: &str) -> Result<Followed, String> {
+        let note = self.place(note)?;
+        self.renaming(|index| index.follow_heading(&note, was, now))
+    }
+
+    fn place(&mut self, path: &Path) -> Result<VaultPath, String> {
+        // `--vault` may have been given relative.
+        let path = std::path::absolute(path).map_err(disk)?;
+        self.index()?.vault().relative(&path).ok_or_else(|| "a path cannot leave the vault".to_string())
     }
 
     /// Rereads the vault when another program changed it, or when it cannot be watched.
@@ -258,13 +323,4 @@ pub fn name_taken(dir: &Path, name: &str, extension: &str) -> Option<PathBuf> {
 
 fn disk_kind(kind: io::ErrorKind) -> String {
     disk(io::Error::from(kind))
-}
-
-/// Rewrites `[[old]]` into `[[new]]` in every note that links to it, unless another note
-/// is still called `old`. Returns how many notes changed and how many could not be rewritten.
-pub fn relink(vault: &mut Vault, old: &str, new: &str) -> (usize, usize) {
-    vault.rescan();
-    let done = vault::relink(Some(&vault.root), &mut vault.notes, old, new);
-    vault.rescan();
-    (done.rewritten.len(), done.failed.len())
 }

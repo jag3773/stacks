@@ -1,7 +1,7 @@
 //! The library's tools: adding a source by its identifier, finding one, citing some. The library is the app's
 //! own (`host`), so a note made here is the note the app would have made.
 
-use std::{path::Path, sync::Arc};
+use std::sync::Arc;
 
 use ::library::{
     citation::CslItem,
@@ -87,11 +87,6 @@ pub struct Shelved {
 }
 
 impl Shelved {
-    fn at(root: &Path, read_only: bool) -> Result<Shelved, String> {
-        let index = VaultIndex::open(root).map_err(|e| e.to_string())?;
-        Shelved::open(Arc::new(index), None, read_only)
-    }
-
     /// `network` stands for the web in the tests.
     fn open(index: Arc<VaultIndex>, network: Option<Arc<dyn Http>>, read_only: bool) -> Result<Shelved, String> {
         // A read-only server leaves the clean-up of the vault to the programs that write in it.
@@ -120,7 +115,7 @@ pub fn call(server: &mut Server, name: &str, args: &Value) -> Outcome {
 fn answer(server: &mut Server, name: &str, args: &Value) -> Result<Value, String> {
     let Some(vault) = server.vault.as_mut() else { return Err(server.blind.clone()) };
     if server.shelf.is_none() {
-        server.shelf = Some(Shelved::at(&vault.root, server.read_only)?);
+        server.shelf = Some(Shelved::open(vault.index()?, None, server.read_only)?);
     }
     let shelf = server.shelf.as_ref().ok_or("the library is not open")?;
     // The app or a sync may have changed them since the last call.

@@ -356,63 +356,6 @@ pub fn retitle(path: &Path, old: &str, new: &str) -> io::Result<()> {
     Ok(())
 }
 
-/// Heading `was` of the note at `path` is now `now`: the other notes that link to it, `[[Note#was]]` and
-/// `![[Note#was]]`, are rewritten on disk and re-indexed. Returns the notes rewritten.
-pub fn follow_heading(root: Option<&Path>, notes: &mut [Note], path: &Path, was: &str, now: &str) -> Vec<PathBuf> {
-    let (name, key) = (stem(path), logic::note::NoteKey::of(&stem(path)));
-    let mut rewritten = Vec::new();
-    for note in notes.iter_mut().filter(|n| n.path != path && n.links.iter().any(|link| link.may_mean(&key))) {
-        let fresh = fs::read_to_string(&note.path)
-            .ok()
-            .map(|text| logic::embed::rename_heading(&text, &name, was, now))
-            .filter(|(_, count)| *count > 0)
-            .filter(|(text, _)| write(&note.path, text).is_ok());
-        if let Some((text, _)) = fresh {
-            note.set_text(text.as_str().into(), root.is_some_and(|r| in_templates(r, &note.path)));
-            rewritten.push(note.path.clone());
-        }
-    }
-    rewritten
-}
-
-/// What `relink` did: the notes rewritten, and those it could not read or write (with why).
-#[derive(Default)]
-pub struct Relinked {
-    pub rewritten: Vec<PathBuf>,
-    pub failed: Vec<(PathBuf, io::Error)>,
-}
-
-/// `[[old]]` becomes `[[new]]` in every note that links to it, on disk and in the index, unless
-/// another note is still called `old` (the links may be meant for it). A note that cannot be read or
-/// written is skipped, kept in `failed`: the others are still rewritten.
-pub fn relink(root: Option<&Path>, notes: &mut [Note], old: &str, new: &str) -> Relinked {
-    let Some(targets) = logic::wiki::relink_set(notes, old, new) else {
-        return Relinked::default();
-    };
-    let paths: Vec<PathBuf> = targets.iter().map(|n| n.path.clone()).collect();
-    let mut done = Relinked::default();
-    for note in notes.iter_mut().filter(|n| paths.contains(&n.path)) {
-        let text = match fs::read_to_string(&note.path) {
-            Ok(text) => text,
-            Err(e) => {
-                done.failed.push((note.path.clone(), e));
-                continue;
-            }
-        };
-        let Some(text) = markdown::relink(&text, old, new) else {
-            continue;
-        };
-        match write(&note.path, &text) {
-            Ok(()) => {
-                note.set_text(text.as_str().into(), root.is_some_and(|r| in_templates(r, &note.path)));
-                done.rewritten.push(note.path.clone());
-            }
-            Err(e) => done.failed.push((note.path.clone(), e)),
-        }
-    }
-    done
-}
-
 /// Vault file that keeps the icons: one `icon<tab>path` line per item,
 /// the path relative to the vault and written with `/`. It travels with the vault.
 const ICONS: &str = ".stacks-icons";
