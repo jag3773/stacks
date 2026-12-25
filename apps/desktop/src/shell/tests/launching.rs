@@ -54,8 +54,10 @@ fn launching(cx: &mut TestAppContext) {
             println!("  {what}: {:?}", start.elapsed());
         };
         timed("palette opened", "secondary-p", "");
-        timed("a word of the text in the palette", "", "water");
-        timed("the same in every note, in the panel", "escape secondary-shift-f", "water");
+        timed("palette closed", "escape", "");
+        timed("palette opened again", "secondary-p", "");
+        timed("a word of the text in the palette", "", "harbour");
+        timed("the same in every note, in the panel", "escape secondary-shift-f", "harbour");
         let start = Instant::now();
         cx.executor().advance_clock(Duration::from_secs(60));
         cx.run_until_parked();
