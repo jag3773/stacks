@@ -189,7 +189,7 @@ impl Library {
 
     /// The folder of what waits to be filed. Nothing waits when it is not set, or when it holds the library:
     /// everything filed would be filed again.
-    pub(crate) fn inbox_folder(&self) -> Option<VaultPath> {
+    pub fn inbox_folder(&self) -> Option<VaultPath> {
         let settings = self.settings();
         let inbox = folder_of(&settings.inbox_folder).ok().filter(|f| !f.is_root())?;
         // In other letters it is the same folder on most disks.

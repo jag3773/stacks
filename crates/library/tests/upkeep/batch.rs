@@ -131,7 +131,7 @@ fn a_note_given_another_identifier_or_removed_during_the_lookup_is_not_written()
         });
         let batch = BatchActions::new(&s.library, &http);
         let why = in_english(|| run(batch.apply(&path("References/n.md"), &BatchAction::Complete))).unwrap_err();
-        assert_eq!(why.to_string(), wanted);
+        assert_eq!(in_english(|| why.to_string()), wanted);
         assert_eq!(s.vault.disk.text("References/n.md").as_deref(), after);
     }
 }

@@ -7,7 +7,7 @@ use crate::{
     citekey::{CitekeyInput, disambiguate, generate_citekey},
     identifiers::{Identifier, IdentifierKind, canonical_isbn, normalize_doi, normalize_isbn},
     js::{re, trim},
-    metadata::types::ReferenceData,
+    metadata::{pubmed::pubmed_url, types::ReferenceData},
     properties::PropertyKey,
     settings::Settings,
     text::as_text,
@@ -122,6 +122,21 @@ impl Library {
     /// The identifier a note has: its DOI, else its ISBN, else its URL.
     pub fn identifier_of(&self, note: &VaultPath) -> Option<Identifier> {
         self.identifier_in(&self.properties(note))
+    }
+
+    /// The note that has this identifier, before any request: it answers offline too.
+    pub fn find_identified(&self, id: &Identifier) -> Result<Option<VaultPath>, LibraryError> {
+        let page = match id.kind {
+            IdentifierKind::Arxiv => format!("https://arxiv.org/abs/{}", id.value),
+            IdentifierKind::Pmid => pubmed_url(&id.value),
+            _ => id.value.clone(),
+        };
+        let sought = match id.kind {
+            IdentifierKind::Doi => Sought { doi: Some(&id.value), ..Sought::default() },
+            IdentifierKind::Isbn => Sought { isbn: Some(&id.value), ..Sought::default() },
+            _ => Sought { url: Some(&page), ..Sought::default() },
+        };
+        self.find_existing_on_disk(&sought, None)
     }
 
     /// The same, from properties already read.

@@ -269,3 +269,37 @@ fn a_vault_opens_by_its_folder() {
     // It is in the user's own cache folder: the test leaves nothing there.
     fs::remove_dir_all(index).unwrap();
 }
+
+/// The app has notes open while the library gives them another name: it asks where they went.
+#[test]
+fn the_files_the_library_renames_are_told_once_in_order() {
+    let (d, server) = (disk(&[("References/one.md", "[[two]]\n"), ("References/two.md", "Two.\n")]), crossref());
+    let shelf = d.shelf(&server);
+    let vault = shelf.library.vault();
+    assert_eq!(shelf.moves(), []);
+    vault.rename_and_relink(&path("References/two.md"), &path("References/three.md")).unwrap();
+    vault.rename(&path("References/three.md"), &path("Drafts/four.md")).unwrap();
+    assert!(vault.rename(&path("References/gone.md"), &path("References/x.md")).is_err());
+    let moves = [
+        (path("References/two.md"), path("References/three.md")),
+        (path("References/three.md"), path("Drafts/four.md")),
+    ];
+    assert_eq!((shelf.moves(), shelf.take_moves()), (moves.to_vec(), moves.to_vec()));
+    assert_eq!(shelf.moves(), []);
+}
+
+/// Open Library gives an ISBN for a title and its author; the book is then looked up as any other.
+#[test]
+fn a_book_is_looked_up_by_its_title_and_author() {
+    let server = serve(|path| match path {
+        p if p.starts_with("openlibrary.org/search.json") => {
+            json(r#"{"docs": [{"title": "Quiet Harbours", "author_name": ["Ada Quist"], "isbn": ["9780306406157"]}]}"#)
+        }
+        _ => not_found(),
+    });
+    let d = disk(&[]);
+    block_on(d.shelf(&server).look_up_book("Quiet Harbours", "Ada Quist"));
+    let asked = server.asked();
+    assert!(asked[0].contains("search.json?title=Quiet+Harbours&author=Quist"), "{asked:?}");
+    assert!(asked.iter().skip(1).any(|url| url.contains("9780306406157")), "{asked:?}");
+}

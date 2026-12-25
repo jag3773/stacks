@@ -6,6 +6,7 @@ use std::fmt;
 use futures::future::BoxFuture;
 use logic::{
     front::{self, PropertyValue},
+    lang::tr,
     path::{PathError, VaultPath},
 };
 
@@ -28,10 +29,10 @@ pub enum LibraryError {
 impl fmt::Display for LibraryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            LibraryError::NameTaken(p) => write!(f, "{p} already exists"),
-            LibraryError::NotFound(p) => write!(f, "{p} does not exist"),
-            LibraryError::Changed(p) => write!(f, "{p} changed on disk"),
-            LibraryError::Cancelled => write!(f, "the work was cancelled"),
+            LibraryError::NameTaken(p) => write!(f, "{p} {}", tr("already exists", "existe déjà")),
+            LibraryError::NotFound(p) => write!(f, "{p} {}", tr("does not exist", "n'existe pas")),
+            LibraryError::Changed(p) => write!(f, "{p} {}", tr("changed on disk", "a changé sur le disque")),
+            LibraryError::Cancelled => f.write_str(tr("the work was cancelled", "le travail a été interrompu")),
             LibraryError::Invalid(why) | LibraryError::Io(why) => f.write_str(why),
         }
     }
@@ -104,7 +105,7 @@ pub enum HttpError {
 impl fmt::Display for HttpError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            HttpError::Timeout => write!(f, "no answer in time"),
+            HttpError::Timeout => f.write_str(tr("no answer in time", "pas de réponse à temps")),
             HttpError::Offline(why) | HttpError::Other(why) => f.write_str(why),
         }
     }

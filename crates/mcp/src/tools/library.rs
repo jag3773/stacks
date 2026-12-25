@@ -8,9 +8,9 @@ use ::library::{
     citations::{Citations, library_sources, picker_refs, records},
     cite::{CiteRef, cite_ref, search_refs},
     csl::{BUNDLED_STYLE_TITLE, Cite, incomplete},
-    identifiers::{Identifier, IdentifierKind, detect_identifier},
-    library::{Added, Library, Sought},
-    metadata::{lookup::SourceFailure, pubmed::pubmed_url},
+    identifiers::{IdentifierKind, detect_identifier},
+    library::{Added, Library},
+    metadata::lookup::SourceFailure,
     settings,
     traits::{Http, LibraryError},
 };
@@ -147,7 +147,7 @@ fn add(shelf: &Shelved, args: &Value) -> Result<Value, String> {
         return Err(format!("`{given}` is not on the web"));
     }
     let library = &shelf.library;
-    if let Some(note) = already_there(library, &id).map_err(say)? {
+    if let Some(note) = library.find_identified(&id).map_err(say)? {
         return Ok(added(library, &note, true, None, &[]));
     }
     let found = block_on(shelf.look_up(&id));
@@ -166,21 +166,6 @@ fn add(shelf: &Shelved, args: &Value) -> Result<Value, String> {
     // Looked for again among the notes: what was found may have a DOI that the identifier does not say.
     let done = block_on(async { library.exclusive().await?.add(&data, &status) }).map_err(say)?;
     Ok(added(library, done.path(), matches!(done, Added::Existing(_)), Some(&data.source), &found.failed))
-}
-
-/// The note that has this identifier, before any request: it answers offline too.
-fn already_there(library: &Library, id: &Identifier) -> Result<Option<VaultPath>, LibraryError> {
-    let page = match id.kind {
-        IdentifierKind::Arxiv => format!("https://arxiv.org/abs/{}", id.value),
-        IdentifierKind::Pmid => pubmed_url(&id.value),
-        _ => id.value.clone(),
-    };
-    let sought = match id.kind {
-        IdentifierKind::Doi => Sought { doi: Some(&id.value), ..Sought::default() },
-        IdentifierKind::Isbn => Sought { isbn: Some(&id.value), ..Sought::default() },
-        _ => Sought { url: Some(&page), ..Sought::default() },
-    };
-    library.find_existing_on_disk(&sought, None)
 }
 
 fn added(library: &Library, note: &VaultPath, there: bool, source: Option<&str>, failed: &[SourceFailure]) -> Value {

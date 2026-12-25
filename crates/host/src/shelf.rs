@@ -1,6 +1,9 @@
 //! The library of a vault, ready to use.
 
-use std::{path::Path, sync::Arc};
+use std::{
+    path::Path,
+    sync::{Arc, PoisonError},
+};
 
 use futures::{FutureExt, future::BoxFuture, lock::Mutex};
 use library::{
@@ -13,7 +16,7 @@ use library::{
     importers::plan::ImportPlan,
     inbox::Inbox,
     library::Library,
-    metadata::lookup::{LookupOptions, LookupResult, lookup},
+    metadata::lookup::{LookupOptions, LookupResult, lookup, lookup_book_by_title},
     roundtrip::{Extraction, RoundTrip, RoundTripUi},
     settings::{self, ImportChoices, PLUGIN_FOLDER, SETTINGS_PATH},
     traits::{Http, LibraryError},
@@ -22,7 +25,7 @@ use library::{
 use logic::{lang::tr, path::VaultPath};
 use store::Vault;
 
-use crate::{Computer, IndexLinks, IndexedVault, LocalClock, Pdfium, VaultIndex, Web, refused};
+use crate::{Computer, IndexLinks, IndexedVault, LocalClock, Pdfium, VaultIndex, Web, refused, vault::Moves};
 
 /// The library of one vault with what it needs of the computer. What only needs a `Library` (`file_import::plan`,
 /// `zotero_import::plan`, `maintenance`, `merge`, `cite`) takes `library`.
@@ -37,6 +40,7 @@ pub struct Shelf {
     annotations: Annotations,
     /// One round trip at a time.
     trips: Mutex<()>,
+    moves: Moves,
 }
 
 /// The Stacks plugin for Obsidian is installed in the vault: the app's automations then start off, for both
@@ -62,7 +66,7 @@ impl Shelf {
     /// `over`, with another network.
     pub fn with_network(index: Arc<VaultIndex>, http: Arc<dyn Http>) -> Result<Shelf, LibraryError> {
         let vault = Arc::new(IndexedVault::new(index.clone()));
-        let settings = settings::load(&*vault)?;
+        let (moves, settings) = (vault.moves(), settings::load(&*vault)?);
         let library = Library::new(vault, Arc::new(IndexLinks::new(index.clone())), Arc::new(LocalClock), settings);
         Ok(Shelf {
             inbox: Inbox::new(library.clone(), http.clone(), Arc::new(Pdfium)),
@@ -71,6 +75,7 @@ impl Shelf {
             computer: Computer::new(index.vault().root()),
             annotations: Annotations(library.clone()),
             trips: Mutex::default(),
+            moves,
             library,
             index,
             http,
@@ -85,11 +90,32 @@ impl Shelf {
         &*self.http
     }
 
+    /// The files the library gave another name and `take_moves` did not give yet, oldest first. A program with
+    /// one of them open asks before it writes, once it holds the index (`VaultIndex::hold`): the new name is
+    /// then in the list.
+    pub fn moves(&self) -> Vec<(VaultPath, VaultPath)> {
+        self.moves.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// `moves`, given once.
+    pub fn take_moves(&self) -> Vec<(VaultPath, VaultPath)> {
+        std::mem::take(&mut *self.moves.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
     /// Looks a source up by its identifier, as the settings ask. `Exclusive::add` then makes its note.
     pub async fn look_up(&self, id: &Identifier) -> LookupResult {
+        lookup(id, &*self.http, self.library.clock(), &self.lookup_options()).await
+    }
+
+    /// Looks a book up by its title and its first author, for a source whose identifier nobody has at hand.
+    pub async fn look_up_book(&self, title: &str, author: &str) -> LookupResult {
+        let authors = [author.to_string()];
+        lookup_book_by_title(title, &authors, &*self.http, self.library.clock(), &self.lookup_options()).await
+    }
+
+    fn lookup_options(&self) -> LookupOptions {
         let mailto = self.library.settings().crossref_mailto.trim().to_string();
-        let options = LookupOptions { crossref_mailto: Some(mailto).filter(|m| !m.is_empty()), ..Default::default() };
-        lookup(id, &*self.http, self.library.clock(), &options).await
+        LookupOptions { crossref_mailto: Some(mailto).filter(|m| !m.is_empty()), ..Default::default() }
     }
 
     /// Takes in `.stacks/library.json`, which another program changed: for the app's watcher, or before a
