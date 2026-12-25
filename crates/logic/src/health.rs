@@ -132,8 +132,8 @@ pub fn scan(vault: &Vault) -> Vec<Finding> {
     found
 }
 
-/// How many links name nothing, from the index alone (no text read): cheap enough to count each
-/// time the palette opens, for the dot on the health page's command. A link written twice in a
+/// How many links name nothing, from the index alone (no text read), for the dot on the health page's
+/// command. It goes through every link: about 80 ms for 21,000 notes, to spend off the interface thread. A link written twice in a
 /// note counts once, as the index keeps it.
 pub fn broken_count(vault: &Vault) -> usize {
     let known = known_names(vault);

@@ -322,6 +322,13 @@ impl Palette {
         self
     }
 
+    /// The same for a palette on screen: what the dot says was counted since.
+    pub fn set_dot(&mut self, action: Option<&'static str>, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.dot, action) != action {
+            cx.notify();
+        }
+    }
+
     pub fn with_undo_swap(mut self, possible: bool) -> Self {
         self.undo_swap = possible;
         self.refresh();

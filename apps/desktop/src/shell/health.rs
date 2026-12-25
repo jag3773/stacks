@@ -36,6 +36,24 @@ fn title() -> &'static str {
     tr("Vault health", "Santé du coffre")
 }
 
+/// The dot of the palette's command: there are more broken links than the page last showed.
+#[derive(Default)]
+pub(super) struct Dot {
+    /// The vault the counts are of.
+    of: Option<PathBuf>,
+    /// How many there were when the page was last looked at, or at the first count.
+    seen: Option<usize>,
+    /// The last count, and the lists it was made from.
+    counted: Option<(indexing::Shown, usize)>,
+    running: bool,
+}
+
+impl Dot {
+    pub(super) fn is_lit(&self) -> bool {
+        self.counted.zip(self.seen).is_some_and(|((_, broken), seen)| broken > seen)
+    }
+}
+
 impl HealthPage {
     /// Its title in its tab.
     pub(super) fn title(&self) -> &'static str {
@@ -131,7 +149,7 @@ impl Shell {
         let Some(root) = self.vault.clone() else { return };
         (self.health_stale, self.health_running) = (false, true);
         let (notes, images, dirs) = (self.notes.clone(), self.images.clone(), self.dirs.clone());
-        let scanned = root.clone();
+        let (scanned, shown) = (root.clone(), self.indexing.shown);
         cx.spawn(async move |this, cx| {
             let (found, broken) =
                 cx.background_executor().spawn(async move { scan(&scanned, &with_text(notes), &images, &dirs) }).await;
@@ -142,7 +160,8 @@ impl Shell {
                 }
                 // Looking at the page is seeing its broken links: the palette's dot goes out. The count is
                 // `health_dot`'s own, taken on the same snapshot, so the two always compare like with like.
-                this.health_seen = Some(broken);
+                this.health_dot.seen = Some(broken);
+                this.health_dot.counted = Some((shown, broken));
                 for pane in &mut this.panes {
                     if let Some(page) = pane.health_mut().filter(|page| page.is_of_vault()) {
                         page.found = Some(found.clone());
@@ -156,17 +175,44 @@ impl Shell {
         .detach();
     }
 
-    /// The palette's command shows a dot when there are more broken links than the page last showed.
-    /// The first time it is asked, what is there is taken as seen.
-    // ponytail: counted on the UI thread each time the palette opens, about 40 ms for 21,000 notes. Count it off
-    // the thread when the lists change if it is felt; the page must then count the same way.
-    pub(super) fn health_dot(&mut self) -> bool {
+    /// The palette's command shows a dot when there are more broken links than the page last showed: whether
+    /// there were at the last count. If the lists changed since, they are counted again off the UI thread (it goes
+    /// through every link of the vault), and the palette on screen follows. At the first count, what is there is
+    /// taken as seen.
+    pub(super) fn health_dot(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(root) = self.vault.clone() else { return false };
-        let broken = broken_count(&root, &self.notes, &self.images, &self.dirs);
-        let seen = *self.health_seen.get_or_insert(broken);
-        // Fewer than seen (fixed elsewhere): the next new one counts from there.
-        self.health_seen = Some(seen.min(broken));
-        broken > seen
+        if self.health_dot.of.as_ref() != Some(&root) {
+            // The other vault was looked at for itself.
+            self.health_dot = Dot { of: Some(root.clone()), ..Dot::default() };
+        }
+        let shown = self.indexing.shown;
+        if self.health_dot.running || self.health_dot.counted.is_some_and(|(of, _)| of == shown) {
+            return self.health_dot.is_lit();
+        }
+        self.health_dot.running = true;
+        let (notes, images, dirs) = (self.notes.clone(), self.images.clone(), self.dirs.clone());
+        let counted = root.clone();
+        cx.spawn(async move |this, cx| {
+            let broken =
+                cx.background_executor().spawn(async move { broken_count(&counted, &notes, &images, &dirs) }).await;
+            this.update(cx, |this, cx| {
+                let dot = &mut this.health_dot;
+                if dot.of.as_ref() != Some(&root) {
+                    return;
+                }
+                dot.running = false;
+                // Fewer than seen (fixed elsewhere): the next new one counts from there.
+                dot.seen = Some(dot.seen.map_or(broken, |seen| seen.min(broken)));
+                dot.counted = Some((shown, broken));
+                if let Some(palette) = this.palette.clone() {
+                    let dot = this.health_dot(cx).then(<crate::actions::VaultHealth as gpui::Action>::name_for_type);
+                    palette.update(cx, |palette, cx| palette.set_dot(dot, cx));
+                }
+            })
+            .ok();
+        })
+        .detach();
+        self.health_dot.is_lit()
     }
 
     /// The findings of the page in the active tab, for the tests.

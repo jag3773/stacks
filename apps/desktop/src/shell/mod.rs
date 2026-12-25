@@ -202,10 +202,10 @@ struct Shell {
     /// Notes or their links changed since the graph was last computed.
     graph_stale: bool,
     /// The vault health page: a scan is running, the index changed since the last one began, and
-    /// how many broken links there were when the page was last looked at (the palette's dot).
+    /// the dot its command wears in the palette.
     health_running: bool,
     health_stale: bool,
-    health_seen: Option<usize>,
+    health_dot: health::Dot,
     palette: Option<Entity<Palette>>,
     dialog: Option<library_dialog::OpenDialog>,
     /// What is under a dialog and round it: the keys are in it while there is one.
@@ -390,7 +390,7 @@ impl Shell {
             graph_stale: true,
             health_running: false,
             health_stale: true,
-            health_seen: None,
+            health_dot: health::Dot::default(),
             palette: None,
             dialog: None,
             dialog_area: cx.focus_handle(),

@@ -27,6 +27,34 @@ fn broken(shell: &Entity<Shell>, cx: &mut Cx) -> usize {
     counts(shell, cx).iter().find(|(kind, _)| *kind == Kind::BrokenLink).map_or(0, |(_, n)| *n)
 }
 
+/// Whether the command wears its dot, once the links are counted.
+fn dot(shell: &Entity<Shell>, cx: &mut Cx) -> bool {
+    shell.update(cx, |s, cx| s.health_dot(cx));
+    cx.run_until_parked();
+    shell.read_with(cx, |s, _| s.health_dot.is_lit())
+}
+
+/// The palette does not wait for the count, which goes through every link of the vault.
+#[gpui::test]
+fn the_palette_opens_before_the_links_are_counted(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "health-dot");
+    assert!(!dot(&shell, cx));
+    fs::write(root.join("Mardi.md"), "# Mardi\n\n[[Absente]]\n").unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    cx.run_until_parked();
+    let lit = shell.update_in(cx, |s, window, cx| {
+        s.show_palette(">", window, cx);
+        s.health_dot.is_lit()
+    });
+    assert!(!lit, "counted while the palette opened");
+    // Then the palette on screen gets it.
+    cx.run_until_parked();
+    cx.simulate_input("santé");
+    cx.run_until_parked();
+    let action = <crate::actions::VaultHealth as gpui::Action>::name_for_type();
+    assert!(cx.debug_bounds(leak(format!("command-dot-{action}"))).is_some());
+}
+
 #[gpui::test]
 fn the_vault_health_page(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-health");
@@ -50,11 +78,11 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     // The first look at the palette takes the broken links there as seen: no dot. A new one lights it.
-    assert!(!shell.update(cx, |s, _| s.health_dot()));
+    assert!(!dot(&shell, cx));
     fs::write(root.join("Mardi.md"), "# Mardi\n\n[[Recetes]] encore\n[[recetes#Tarte]]\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
-    assert!(shell.update(cx, |s, _| s.health_dot()));
+    assert!(dot(&shell, cx));
 
     // Palette › santé: the page opens in a tab of its own, beside the note, and lists by kind.
     cx.simulate_keystrokes("secondary-p");
@@ -69,7 +97,7 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
         [(Kind::BrokenLink, 5), (Kind::Conflict, 2), (Kind::Unused, 1), (Kind::Orphan, 2)]
     );
     // The page was looked at: the dot is out.
-    assert!(!shell.update(cx, |s, _| s.health_dot()));
+    assert!(!dot(&shell, cx));
 
     // The missing picture comes first: its note opens, and nothing else is offered.
     assert!(cx.debug_bounds("health-fix-BrokenLink-0-0").is_some());
@@ -121,7 +149,7 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
     assert_eq!(counts(&shell, cx), []);
     shell.read_with(cx, |s, _| assert!(s.health_found().is_some_and(|f| f.is_empty()), "{:?}", s.health_found()));
     // Nothing new since the page was seen: no dot.
-    assert!(!shell.update(cx, |s, _| s.health_dot()));
+    assert!(!dot(&shell, cx));
     // Each fix of the open note is one undo step there: undo brings the brackets back, and only them.
     shell.update_in(cx, |s, window, cx| {
         let lundi = s.panes.iter().position(|p| p.path.as_deref() == Some(&root.join("Lundi.md"))).unwrap();

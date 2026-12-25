@@ -103,7 +103,7 @@ pub(super) enum Found {
 
 /// What the rows of the panel are made from, as two counts: comparing them costs nothing, however many notes there
 /// are. Both move with the lists, in `library.rs`.
-#[derive(Clone, Copy, Default, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(super) struct Shown {
     /// The notes, folders and files there are, and their names.
     pub(super) names: u64,

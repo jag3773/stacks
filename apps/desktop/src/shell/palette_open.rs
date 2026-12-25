@@ -139,7 +139,7 @@ impl Shell {
         let swap = !self.swapped.is_empty();
         let (commands, here) = self.palette_commands(window, cx);
         let context = self.here_group(cx).1;
-        let dot = self.health_dot().then(<crate::actions::VaultHealth as gpui::Action>::name_for_type);
+        let dot = self.health_dot(cx).then(<crate::actions::VaultHealth as gpui::Action>::name_for_type);
         let palette = cx.new(|cx| {
             Palette::new(entries, query, theme, cx)
                 .with_root(root)
