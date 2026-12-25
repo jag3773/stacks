@@ -141,6 +141,8 @@ impl Shell {
 
     /// The palette's command shows a dot when there are more broken links than the page last showed.
     /// The first time it is asked, what is there is taken as seen.
+    // ponytail: counted on the UI thread each time the palette opens, about 40 ms for 21,000 notes. Count it off
+    // the thread when the lists change if it is felt; the page must then count the same way.
     pub(super) fn health_dot(&mut self) -> bool {
         let Some(root) = self.vault.clone() else { return false };
         let broken = broken_count(&root, &self.notes, &self.images, &self.dirs);

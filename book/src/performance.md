@@ -14,6 +14,17 @@ Measured on the author's machine (Intel Core i9-13900H, Linux, release build), o
 
 At rest, Stacks uses 0.3 % of one processor core.
 
+## Opening a big vault
+
+Stacks keeps an index of each vault in the cache folder of your system. The first time, it reads every note; after that, only those that changed. Measured on a vault of 21,000 notes (84 MB on disk), files already in the system's cache, on a shared virtual machine with four cores:
+
+| | First time | Next times |
+|---|---|---|
+| The notes are listed | 3.3 to 5.7 s | 0.21 to 0.29 s |
+| What changed since is read too | the same | 0.54 to 0.62 s |
+
+A search of the whole vault takes 0.5 to 1.2 s there: it reads the files, so it finds any piece of a word. The palette asks the index, which finds words by their beginning.
+
 ## One gesture
 
 The time Stacks spends between a key and the frame it hands to the graphics card, measured without a display. Drawing comes on top; a screen at 120 Hz leaves 8 ms for both.
