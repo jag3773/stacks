@@ -150,4 +150,4 @@ Stacks keeps its own state in a configuration folder, outside the vault:
 | `update` | the time of the last [update check](updates.md) |
 | `crash` | the last crash, with the version of Stacks, to attach to a bug report |
 
-In the vault itself, Stacks only writes `.stacks-icons` (the [icons](navigation.md#icons) you gave), the `.trash` folder (where `.origins` keeps the place each item had), and, for a vault it [connects to git](sync.md#a-vault-not-in-git-yet), a `.gitignore` that leaves the trash out.
+In the vault itself, beside your notes and the files you ask for (a `.base` list, a bibliography you export, a report such as "Stacks health check"), Stacks writes `.stacks-icons` (the [icons](navigation.md#icons) you gave), the `.trash` folder (where `.origins` keeps the place each item had), and, for a vault it [connects to git](sync.md#a-vault-not-in-git-yet), a `.gitignore` that leaves the trash out. [The library](library.md) adds `.stacks/library.json`, its settings, and `.stacks/backups`, a copy of the notes an import of Zotero data changes.
