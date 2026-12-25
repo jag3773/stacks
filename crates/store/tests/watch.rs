@@ -92,6 +92,11 @@ fn a_folder_that_refuses_does_not_stop_the_watch() {
 #[test]
 fn a_file_asked_for_is_told_although_hidden() {
     let settings = path(".stacks/library.json");
+    let paths = |told| match told {
+        Ok(Seen::Paths(paths)) => paths,
+        Ok(Seen::Lost) => panic!("events were lost"),
+        Err(_) => Vec::new(),
+    };
     for there in [false, true] {
         let s = small("watch-also", &[("a.md", "a")]);
         if there {
@@ -105,9 +110,17 @@ fn a_file_asked_for_is_told_although_hidden() {
             write(&s.root, ".stacks/other.txt", text);
             write(&s.root, ".stacks/.stacks-1-1.tmp", text);
             fs::rename(s.root.join(".stacks/.stacks-1-1.tmp"), s.root.join(".stacks/library.json")).unwrap();
-            let told = seen.recv_timeout(Duration::from_secs(20));
-            assert_eq!(told, Ok(Seen::Paths(vec![settings.clone()])), "{there} {text}");
-            while seen.recv_timeout(Duration::from_millis(300)).is_ok() {}
+            let mut told = Vec::new();
+            let start = Instant::now();
+            while !told.contains(&settings) {
+                assert!(start.elapsed() < Duration::from_secs(20), "{there} {text}: only {told:?}");
+                told.extend(paths(seen.recv_timeout(Duration::from_millis(200))));
+            }
+            while let Ok(more) = seen.recv_timeout(Duration::from_millis(300)) {
+                told.extend(paths(Ok(more)));
+            }
+            // A Mac also tells of what was written just before the watch: the making of this vault.
+            assert!(told.iter().all(|p| *p == settings || !p.is_hidden()), "{there} {text}: {told:?}");
         }
     }
 }
