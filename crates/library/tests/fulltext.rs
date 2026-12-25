@@ -148,6 +148,9 @@ fn a_page_of_the_web_never_leads_to_the_local_network() {
     assert_eq!(found("https://example.org/a", "https://example.org/a.pdf"), 1);
     assert_eq!(found("https://example.org/a", "http://127.0.0.1:631/a.pdf"), 0);
     assert_eq!(found("https://example.org/a", "http://192.168.1.1/a.pdf"), 0);
-    // Nor does a note: it may come from anywhere, so its address is asked only if it is on the web.
-    assert_eq!(found("http://192.168.1.5/a", "http://192.168.1.5/a.pdf"), 0);
+    let places =
+        r#"{"oa_locations": [{"url_for_pdf": "http://192.168.1.1/a.pdf"}, {"url_for_pdf": "http://localhost/b.pdf"}]}"#;
+    assert!(parse_unpaywall(&serde_json::from_str(places).unwrap()).is_empty());
+    // The user's own server is free to.
+    assert_eq!(found("http://192.168.1.5/a", "http://192.168.1.5/a.pdf"), 1);
 }

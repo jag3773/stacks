@@ -206,8 +206,7 @@ pub async fn find_pdf_candidates(http: &dyn Http, doi: Option<&str>, url: Option
     }
     let landing = match doi {
         Some(doi) => Some(format!("https://doi.org/{}", encode_uri(doi))),
-        // The address of the note is no better known than another: as for a lookup, only the web is asked.
-        None => url.and_then(web).filter(|url| !leads_nearby(url)),
+        None => url.and_then(web),
     };
     if let Some(landing) = landing {
         match ask_landing_page(http, &landing).await {
@@ -263,7 +262,11 @@ async fn ask_landing_page(http: &dyn Http, url: &str) -> Result<String, String> 
     }
     let html = decode_text(&res.body, header(&res, "content-type"));
     // The page of a publisher has no file on this computer, nor on its network.
-    let pdf = if is_block_page(&html) { None } else { pdf_url_from_page(&html).filter(|pdf| !leads_nearby(pdf)) };
+    let pdf = if is_block_page(&html) {
+        None
+    } else {
+        pdf_url_from_page(&html).filter(|pdf| !leads_nearby(pdf) || leads_nearby(url))
+    };
     pdf.ok_or_else(|| tr("The landing page links no PDF.", "La page de l'article ne mène à aucun PDF.").to_string())
 }
 
