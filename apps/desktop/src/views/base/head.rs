@@ -56,7 +56,14 @@ impl ListView {
             .flex_col()
             .gap(t.px(14.))
             .child(
-                div().flex().items_center().gap(t.px(8.)).child(title.flex_1().min_w_0().truncate()).children(actions),
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(t.px(8.))
+                    // In a narrow page the buttons, then the filter, go under what they are beside.
+                    .child(title.flex_1().min_w(t.px(100.)).truncate())
+                    .children(actions),
             )
             .child(
                 div()

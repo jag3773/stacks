@@ -80,7 +80,7 @@ pub fn frame(
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .w_full()
         .max_w(t.px(600.))
-        .max_h(relative(0.8))
+        .max_h(relative(0.95))
         .p(t.px(24.))
         .flex()
         .flex_col()
@@ -134,6 +134,7 @@ pub fn button(id: &'static str, label: impl Into<SharedString>, main: bool, off:
         .id(id)
         .debug_selector(move || id.into())
         .flex_none()
+        .max_w_full()
         .h(t.px(34.))
         .px(t.px(14.))
         .flex()
@@ -146,7 +147,7 @@ pub fn button(id: &'static str, label: impl Into<SharedString>, main: bool, off:
             false => d.border_color(t.border),
         })
         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-        .child(label.into());
+        .child(div().min_w_0().truncate().child(label.into()));
     if off {
         return button.opacity(0.45);
     }

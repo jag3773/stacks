@@ -15,6 +15,7 @@ mod jobs;
 mod keyboard;
 mod leaving;
 mod lists;
+mod narrow;
 mod pdfs;
 mod settings;
 mod size;

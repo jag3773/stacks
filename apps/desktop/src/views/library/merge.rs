@@ -141,8 +141,8 @@ impl Merge {
                 "Les autres y sont fusionnées, puis vont à la corbeille.",
             ),
             None => tr(
-                "None of these notes is named after its citekey: choose the one to keep.",
-                "Aucune de ces notes ne porte le nom de sa clé : choisissez celle à garder.",
+                "Choose the one to keep. The others merge into it.",
+                "Choisissez celle à garder. Les autres y seront fusionnées.",
             ),
         };
         let keep = div()
