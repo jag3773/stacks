@@ -22,7 +22,7 @@ A message says what was sent and received, or why it failed. The sync button of 
 
 - Two computers that changed different notes, or different parts of the same note, are merged without a question.
 - When the same lines changed on both sides, both versions are kept, as Dropbox and Syncthing do. The note keeps the version of this computer. The other one is written next to it as `Note (conflict 2026-10-09 laptop).md`, and the sync completes. The [vault health](health.md) page lists these copies, to compare and keep one.
-- You never get `<<<<<<<` markers in a note.
+- You never get `<<<<<<<` markers in a note once a sync is over. A merge that cannot be finished is taken back. If Stacks is killed in the middle of one, the next sync finishes it, and keeps what you wrote in the note meanwhile.
 - A note deleted on one side and edited on the other stays, edited.
 - A note renamed on one side and edited on the other is a conflict two copies cannot settle: the sync stops, changes nothing, and asks you to merge with git yourself.
 - Line endings are never converted.
@@ -48,7 +48,7 @@ The trash (`.trash`) is left out of the repository, through a `.gitignore`. A re
 
 Stacks refuses to sync, says why, and touches nothing, when it finds:
 
-- a merge or a rebase in progress;
+- a merge or a rebase in progress that Stacks did not start;
 - a detached HEAD;
 - a branch that follows no branch of the server;
 - a locked index;

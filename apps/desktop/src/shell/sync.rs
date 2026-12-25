@@ -20,14 +20,16 @@ impl Shell {
             }
             Err(e) => return self.sync_failed(&e, cx),
         }
-        if let Err(e) = git::save(&root) {
-            return self.sync_failed(&e, cx);
-        }
+        // What an interrupted sync left to settle counts as this one's.
+        let settled = match git::save(&root) {
+            Ok(copies) => copies.len(),
+            Err(e) => return self.sync_failed(&e, cx),
+        };
         self.syncing = true;
         self.say(Tone::Busy, tr("Syncing the vault…", "Synchronisation du coffre…"), cx);
         let (date, host) = (date_name(today()), git::host());
         cx.spawn(async move |this, cx| {
-            let (mut received, mut conflicts, mut sent) = (0, 0, 0);
+            let (mut received, mut conflicts, mut sent) = (0, settled, 0);
             // Rejected because another machine pushed in the meantime: fetch again,
             // three times at most.
             let busy = tr(

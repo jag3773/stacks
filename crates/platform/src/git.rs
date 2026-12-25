@@ -125,16 +125,21 @@ fn unmerged(out: &str) -> Vec<(String, [bool; 3])> {
     files
 }
 
+/// The longest name of a copy, in bytes: disks take 255, and a number may follow.
+const LONGEST: usize = 245;
+
 /// Where to write the other side's version of a conflicting note: next to it, as Dropbox
-/// and Syncthing do.
+/// and Syncthing do. The end of a name too long for the disk is left out.
 fn conflict_path(path: &Path, date: &str, host: &str) -> PathBuf {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let mark = if host.is_empty() { format!("conflict {date}") } else { format!("conflict {date} {host}") };
-    let name = match path.extension() {
-        Some(extension) => format!("{stem} ({mark}).{}", extension.to_string_lossy()),
-        None => format!("{stem} ({mark})"),
+    let end = match path.extension() {
+        Some(extension) => format!(" ({mark}).{}", extension.to_string_lossy()),
+        None => format!(" ({mark})"),
     };
-    path.with_file_name(name)
+    let room = LONGEST.saturating_sub(end.len());
+    let cut = stem[..stem.floor_char_boundary(room)].trim_end();
+    path.with_file_name(format!("{cut}{end}"))
 }
 
 /// `conflict_path`, numbered when that name is taken: nothing is overwritten.
@@ -256,10 +261,15 @@ fn not_home(root: &Path) -> Result<(), Fail> {
     if crate::config::holds_home(root) { Err(Fail::Odd(Odd::Home)) } else { Ok(()) }
 }
 
+/// The folder where git keeps the repository.
+fn git_dir(root: &Path) -> Result<PathBuf, Fail> {
+    run(root, &["rev-parse", "--absolute-git-dir"]).map(PathBuf::from)
+}
+
 /// Refuses a repository in an unusual state, before touching it.
 fn usual(root: &Path) -> Result<(), Fail> {
     not_home(root)?;
-    let dir = PathBuf::from(run(root, &["rev-parse", "--absolute-git-dir"])?);
+    let dir = git_dir(root)?;
     if dir.join("index.lock").exists() {
         return Err(Fail::Odd(Odd::Locked));
     }
@@ -302,9 +312,13 @@ fn commit(root: &Path, extra: &[&str]) -> Result<(), Fail> {
 
 /// First step, local: everything that changed is committed. Never a `stash`: a commit puts
 /// everything into history, and `merge --abort` always goes back to a clean state.
-pub fn save(root: &Path) -> Result<(), Fail> {
+///
+/// A merge of ours that a kill cut short is finished first: returns the copies that made.
+pub fn save(root: &Path) -> Result<Vec<PathBuf>, Fail> {
+    let copies = resume(root)?;
     usual(root)?;
-    commit(root, &[])
+    commit(root, &[])?;
+    Ok(copies)
 }
 
 /// Second step, network: what the server has that is new.
@@ -312,57 +326,198 @@ pub fn fetch(root: &Path) -> Result<(), Fail> {
     run(root, &["fetch", "-q"]).map(drop)
 }
 
+/// The file of the git folder that says a merge is ours: the commit it started from, the one it brings in, then
+/// the date and the computer the copies are named after. It is there from just before the merge to its end.
+const MARK: &str = "stacks-merge";
+
+/// The files of a merge that git could not settle, and which of their versions exist.
+type Unmerged = Vec<(String, [bool; 3])>;
+
+fn unsettled(root: &Path) -> Result<Unmerged, Fail> {
+    run(root, &["ls-files", "-u", "-z"]).map(|out| unmerged(&out))
+}
+
 /// Third step, local: what was typed since `save` is committed, then what was received
 /// is merged. When git cannot merge a file, both versions are kept:
 /// the note stays the local one, the other side's is written next to it.
+///
+/// A merge that cannot be finished is undone: no note is left with git's markers in it.
 pub fn merge(root: &Path, date: &str, host: &str) -> Result<Merged, Fail> {
-    save(root)?;
+    let mut conflicts = save(root)?;
     let count = |range: &str| run(root, &["diff", "--name-only", range]).map(|out| out.lines().count());
     let (sent, received) = (count("@{u}...HEAD")?, count("HEAD...@{u}")?);
     let (ahead, behind) =
         counts(&run(root, &["rev-list", "--left-right", "--count", "HEAD...@{u}"])?).unwrap_or_default();
-    let mut conflicts = Vec::new();
     if behind > 0 && ahead == 0 {
         run(root, &["merge", "-q", "--ff-only", "@{u}"])?;
     } else if behind > 0 {
-        let mut args = signature(root);
-        args.extend(["merge", "-q", "--no-edit", "@{u}"]);
-        let out = call(root, &args)?;
-        let files = if out.status.success() { Vec::new() } else { unmerged(&run(root, &["ls-files", "-u", "-z"])?) };
-        // A failure without a conflicting file: git started nothing, it says why.
-        if !out.status.success() && files.is_empty() {
-            return Err(Fail::Told(explain(&String::from_utf8_lossy(&out.stderr))));
-        }
-        if !files
-            .iter()
-            .all(|(_, stages)| matches!(stages, [_, true, true] | [true, true, false] | [true, false, true]))
-        {
-            run(root, &["merge", "--abort"])?;
-            return Err(Fail::Odd(Odd::Unsettled));
-        }
-        for (path, stages) in &files {
-            match stages {
-                // Changed on both sides: theirs next to it, ours in its place.
-                [_, true, true] => {
-                    let theirs = call(root, &["show", &format!(":3:{path}")])?.stdout;
-                    let other = free_conflict_path(&root.join(path), date, host);
-                    std::fs::write(&other, theirs).map_err(|e| Fail::Told(e.to_string()))?;
-                    run(root, &["checkout", "-q", "--ours", "--", path])?;
-                    conflicts.push(other);
-                }
-                // Edited here, deleted on the other side: it stays.
-                [true, true, false] => {}
-                // Deleted here, edited on the other side: it comes back.
-                _ => drop(run(root, &["checkout", "-q", "--theirs", "--", path])?),
+        let mark = git_dir(root)?.join(MARK);
+        let started = start(root, &mark, date, host);
+        let settled = started.and_then(|(out, files)| {
+            // A failure without a conflicting file: git merged nothing, or could not commit; it says why.
+            if !out.status.success() && files.is_empty() {
+                return Err(Fail::Told(explain(&String::from_utf8_lossy(&out.stderr))));
             }
+            let copies = settle(root, &files, date, host, true)?;
+            if !files.is_empty()
+                && let Err(e) = commit(root, &["--no-edit"])
+            {
+                forget(&copies);
+                return Err(e);
+            }
+            Ok(copies)
+        });
+        if settled.is_err() {
+            abort(root)?;
         }
-        if !files.is_empty() {
-            commit(root, &["--no-edit"])?;
-        }
+        std::fs::remove_file(&mark).ok();
+        conflicts.extend(settled?);
     }
     let ahead = counts(&run(root, &["rev-list", "--left-right", "--count", "HEAD...@{u}"])?)
         .is_some_and(|(ahead, _)| ahead > 0);
     Ok(Merged { sent, received, conflicts, ahead })
+}
+
+/// Marks the merge as ours, then starts it: what git answered, and the files it leaves to settle.
+fn start(root: &Path, mark: &Path, date: &str, host: &str) -> Result<(Output, Unmerged), Fail> {
+    let (ours, theirs) = (run(root, &["rev-parse", "HEAD"])?, run(root, &["rev-parse", "@{u}"])?);
+    crate::atomic::write(mark, format!("{ours}\n{theirs}\n{date}\n{host}\n")).map_err(told)?;
+    let mut args = signature(root);
+    args.extend(["merge", "-q", "--no-edit", "@{u}"]);
+    let out = call(root, &args)?;
+    let files = if out.status.success() { Vec::new() } else { unsettled(root)? };
+    Ok((out, files))
+}
+
+fn told(e: std::io::Error) -> Fail {
+    Fail::Told(logic::lang::io_reason(&e))
+}
+
+/// Takes back the merge in progress, if there is one: the notes are again as they were before it.
+fn abort(root: &Path) -> Result<(), Fail> {
+    if git_dir(root)?.join("MERGE_HEAD").exists() {
+        run(root, &["merge", "--abort"])?;
+    }
+    Ok(())
+}
+
+/// Removes copies that a merge wrote, when it is taken back: what they hold is in the history.
+fn forget(copies: &[PathBuf]) {
+    for copy in copies {
+        std::fs::remove_file(copy).ok();
+    }
+}
+
+/// Settles each file git could not merge by keeping both versions, and returns the copies written next to the
+/// notes. `fresh`: git wrote the files a moment ago, and after an error no copy is left. If not, somebody may have
+/// worked in them since: what they wrote is kept too, and every copy stays.
+fn settle(root: &Path, files: &Unmerged, date: &str, host: &str, fresh: bool) -> Result<Vec<PathBuf>, Fail> {
+    if !files.iter().all(|(_, stages)| matches!(stages, [_, true, true] | [true, true, false] | [true, false, true])) {
+        return Err(Fail::Odd(Odd::Unsettled));
+    }
+    let mut copies = Vec::new();
+    let settled = files.iter().try_for_each(|(path, stages)| {
+        let mine = match stages {
+            // Edited here, deleted on the other side: it stays.
+            [true, true, false] => return Ok(()),
+            // Changed on both sides: theirs next to it, ours in its place.
+            [_, true, true] => {
+                copies.push(keep_beside(&root.join(path), &blob(root, &format!(":3:{path}"))?, date, host, fresh)?);
+                "--ours"
+            }
+            // Deleted here, edited on the other side: it comes back.
+            _ => "--theirs",
+        };
+        if !fresh && let Some(written) = written_since(root, path)? {
+            if !has_markers(&written) {
+                // Settled by hand: it stays as it is.
+                return Ok(());
+            }
+            copies.push(keep_beside(&root.join(path), &written, date, host, fresh)?);
+        }
+        run(root, &["checkout", "-q", mine, "--", path]).map(drop)
+    });
+    if settled.is_err() && fresh {
+        forget(&copies);
+    }
+    settled.map(|()| copies)
+}
+
+/// Writes `bytes` next to the note, unless a merge cut short (not `fresh`) had already done it. Returns where.
+fn keep_beside(path: &Path, bytes: &[u8], date: &str, host: &str, fresh: bool) -> Result<PathBuf, Fail> {
+    let named = conflict_path(path, date, host);
+    if !fresh && std::fs::read(&named).is_ok_and(|there| there == bytes) {
+        return Ok(named);
+    }
+    let free = free_conflict_path(path, date, host);
+    crate::atomic::write(&free, bytes).map_err(told)?;
+    Ok(free)
+}
+
+/// One version of a file, byte for byte.
+fn blob(root: &Path, name: &str) -> Result<Vec<u8>, Fail> {
+    let out = call(root, &["show", name])?;
+    match out.status.success() {
+        true => Ok(out.stdout),
+        false => Err(Fail::Told(explain(&String::from_utf8_lossy(&out.stderr)))),
+    }
+}
+
+/// What somebody wrote in a file since git left it unsettled. `None`: nothing, it still is what git wrote
+/// (`AUTO_MERGE`), or one of the two versions, or gone.
+fn written_since(root: &Path, path: &str) -> Result<Option<Vec<u8>>, Fail> {
+    if !root.join(path).is_file() {
+        return Ok(None);
+    }
+    let now = run(root, &["hash-object", "--", path])?;
+    let known = [format!("AUTO_MERGE:{path}"), format!(":2:{path}"), format!(":3:{path}")];
+    if known.iter().any(|name| run(root, &["rev-parse", "-q", "--verify", name]).is_ok_and(|id| id == now)) {
+        return Ok(None);
+    }
+    std::fs::read(root.join(path)).map(Some).map_err(told)
+}
+
+fn has_markers(text: &[u8]) -> bool {
+    text.split(|&byte| byte == b'\n').any(|line| line.starts_with(b"<<<<<<< ") || line.starts_with(b">>>>>>> "))
+}
+
+/// Finishes a merge that `merge` started and a kill cut short, and returns the copies written. One that somebody
+/// else started is left alone.
+fn resume(root: &Path) -> Result<Vec<PathBuf>, Fail> {
+    not_home(root)?;
+    let dir = git_dir(root)?;
+    let Ok(mark) = std::fs::read_to_string(dir.join(MARK)) else { return Ok(Vec::new()) };
+    if dir.join("index.lock").exists() {
+        return Err(Fail::Odd(Odd::Locked));
+    }
+    let mut lines = mark.lines().map(str::to_string);
+    let mut line = || lines.next().unwrap_or_default();
+    let (ours, theirs, date, host) = (line(), line(), line(), line());
+    let files = unsettled(root)?;
+    // Without `MERGE_HEAD`, git itself was cut short, before it wrote it.
+    let bringing = std::fs::read_to_string(dir.join("MERGE_HEAD")).ok();
+    let going = bringing.as_ref().map_or(!files.is_empty(), |head| head.trim() == theirs);
+    let mut copies = Vec::new();
+    if going && run(root, &["rev-parse", "HEAD"])? == ours {
+        match settle(root, &files, &date, &host, false) {
+            Ok(kept) => {
+                copies = kept;
+                commit(root, &["--allow-empty", "-m", "Stacks: sync"])?;
+            }
+            // Two copies do not settle it: taken back, unless somebody worked in these files since.
+            Err(Fail::Odd(Odd::Unsettled)) => {
+                for (path, _) in &files {
+                    if written_since(root, path)?.is_some() {
+                        return Err(Fail::Odd(Odd::Merging));
+                    }
+                }
+                abort(root)?;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    std::fs::remove_file(dir.join(MARK)).ok();
+    Ok(copies)
 }
 
 /// Last step, network: push. Refused when another machine pushed in the meantime.
@@ -700,7 +855,7 @@ mod tests {
         fs::create_dir_all(home.join("Notes")).unwrap();
         let refused = Err(Fail::Odd(Odd::Home));
         assert_eq!(connect(&home, "/nowhere"), refused);
-        assert_eq!((linked(&home), save(&home)), (Err(Fail::Odd(Odd::Home)), refused));
+        assert_eq!((linked(&home), save(&home)), (Err(Fail::Odd(Odd::Home)), Err(Fail::Odd(Odd::Home))));
         assert!(!home.join(".git").exists());
         let out = base.join("out");
         fs::create_dir_all(&out).unwrap();
@@ -708,5 +863,125 @@ mod tests {
         assert_eq!(fs::read_dir(&out).unwrap().count(), 0);
         // A folder of notes in it is a vault like any other.
         assert_eq!(linked(&home.join("Notes")), Ok(false));
+    }
+}
+
+#[cfg(test)]
+mod halfway {
+    use super::*;
+    use crate::scratch::TempDir;
+    use std::fs;
+
+    /// Two copies of a vault that changed the same line of the note `name`; the first is ready to merge.
+    fn apart(base: &Path, name: &str) -> PathBuf {
+        let srv = base.join("srv.git");
+        fs::create_dir_all(&srv).unwrap();
+        run(&srv, &["init", "-q", "--bare", "-b", "main"]).unwrap();
+        let (a, b) = (base.join("a"), base.join("b"));
+        fs::create_dir_all(&a).unwrap();
+        fs::write(a.join(name), "one\n").unwrap();
+        connect(&a, srv.to_str().unwrap()).unwrap();
+        clone(srv.to_str().unwrap(), &b).unwrap();
+        fs::write(b.join(name), "from b\n").unwrap();
+        save(&b).unwrap();
+        push(&b).unwrap();
+        fs::write(a.join(name), "from a\n").unwrap();
+        save(&a).unwrap();
+        fetch(&a).unwrap();
+        a
+    }
+
+    /// The merge as a kill right after git's own step leaves it: markers in the note.
+    fn cut_short(a: &Path) {
+        start(a, &a.join(".git").join(MARK), "2026-12-25", "laptop").unwrap();
+        assert!(fs::read_to_string(a.join("Note.md")).unwrap().contains("<<<<<<<"));
+    }
+
+    fn read(path: PathBuf) -> String {
+        fs::read_to_string(path).unwrap()
+    }
+
+    /// 80 letters, as `clean_name` allows, are 240 bytes here: the copy's name is cut.
+    #[test]
+    fn a_long_name_keeps_both_versions() {
+        let base = TempDir::new("git-long");
+        let name = format!("{}.md", "\u{928}".repeat(80));
+        let a = apart(&base, &name);
+        let merged = merge(&a, "2026-12-25", "laptop").unwrap();
+        assert_eq!(read(a.join(&name)), "from a\n");
+        let [copy] = &merged.conflicts[..] else { panic!("{:?}", merged.conflicts) };
+        assert_eq!(read(copy.clone()), "from b\n");
+        assert!(copy.to_string_lossy().ends_with("\u{928} (conflict 2026-12-25 laptop).md"));
+        // The next one the same day has room for its number.
+        fs::write(copy, "again").unwrap();
+        assert!(fs::write(free_conflict_path(&a.join(&name), "2026-12-25", "laptop"), "").is_ok());
+    }
+
+    /// What stops a merge halfway (here a commit that a hook refuses) leaves the vault as it was.
+    #[cfg(unix)]
+    #[test]
+    fn a_merge_that_fails_is_taken_back() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = TempDir::new("git-refused");
+        let a = apart(&base, "Note.md");
+        let hook = a.join(".git/hooks/pre-commit");
+        fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        fs::write(&hook, "#!/bin/sh\necho no >&2\nexit 1\n").unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(merge(&a, "2026-12-25", "laptop"), Err(Fail::Told("no".into())));
+        assert_eq!(read(a.join("Note.md")), "from a\n");
+        assert_eq!(run(&a, &["status", "--porcelain"]).unwrap(), "");
+        // Once the reason is gone, the sync goes on.
+        fs::remove_file(hook).unwrap();
+        assert_eq!(merge(&a, "2026-12-25", "laptop").unwrap().conflicts.len(), 1);
+    }
+
+    #[test]
+    fn a_merge_cut_short_is_finished_by_the_next_sync() {
+        let base = TempDir::new("git-killed");
+        let a = apart(&base, "Note.md");
+        cut_short(&a);
+        let copy = a.join("Note (conflict 2026-12-25 laptop).md");
+        assert_eq!(save(&a).unwrap(), std::slice::from_ref(&copy));
+        assert_eq!((read(a.join("Note.md")), read(copy)), ("from a\n".into(), "from b\n".into()));
+        assert!(!a.join(".git").join(MARK).exists());
+        let merged = merge(&a, "2026-12-26", "laptop").unwrap();
+        assert_eq!((merged.conflicts.len(), merged.ahead), (0, true));
+        assert_eq!(push(&a), Ok(Pushed::Done));
+    }
+
+    /// What was written between the kill and the next sync is kept, in the note once its markers are gone, next to
+    /// it otherwise. Another note changed meanwhile stays changed.
+    #[test]
+    fn what_was_written_after_a_kill_is_kept() {
+        let base = TempDir::new("git-edited");
+        let a = apart(&base, "Note.md");
+        cut_short(&a);
+        fs::write(a.join("Note.md"), "from both\n").unwrap();
+        fs::write(a.join("New.md"), "new\n").unwrap();
+        assert_eq!(save(&a).unwrap().len(), 1);
+        assert_eq!((read(a.join("Note.md")), read(a.join("New.md"))), ("from both\n".into(), "new\n".into()));
+
+        let base = TempDir::new("git-half-edited");
+        let a = apart(&base, "Note.md");
+        cut_short(&a);
+        let half = read(a.join("Note.md")) + "typed since\n";
+        fs::write(a.join("Note.md"), &half).unwrap();
+        let copies = save(&a).unwrap();
+        assert_eq!(read(a.join("Note.md")), "from a\n");
+        assert_eq!(copies.iter().map(|copy| read(copy.clone())).collect::<Vec<_>>(), ["from b\n".to_string(), half]);
+    }
+
+    /// A merge the user started with git is theirs to finish.
+    #[test]
+    fn a_merge_of_the_user_is_left_alone() {
+        let base = TempDir::new("git-theirs");
+        let a = apart(&base, "Note.md");
+        let mut args = signature(&a);
+        args.extend(["merge", "-q", "--no-edit", "@{u}"]);
+        call(&a, &args).unwrap();
+        let before = read(a.join("Note.md"));
+        assert_eq!(save(&a), Err(Fail::Odd(Odd::Merging)));
+        assert_eq!(read(a.join("Note.md")), before);
     }
 }
