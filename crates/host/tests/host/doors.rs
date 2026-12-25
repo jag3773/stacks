@@ -40,7 +40,7 @@ fn a_silent_server_is_a_timeout_and_no_server_is_offline() {
     let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
     let offline = block_on(web.send(ask(format!("http://{free}/"), 20_000)));
     assert!(matches!(offline, Err(HttpError::Offline(_))), "{offline:?}");
-    assert!(matches!(block_on(web.send(ask("no address".into(), 1000))), Err(HttpError::Other(_))));
+    assert!(matches!(block_on(web.send(ask("no address".into(), 20_000))), Err(HttpError::Other(_))));
 }
 
 #[test]

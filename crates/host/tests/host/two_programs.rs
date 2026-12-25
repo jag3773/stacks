@@ -1,10 +1,12 @@
-//! Two programs on one vault at the same time: two copies of the app, the app and the agent server, or
-//! another editor.
+//! Two programs on one vault at the same time: two copies of the app, or the app and the agent server.
 
 use std::process::{Child, Command, Stdio};
 
 use library::{
     automatic::Mode,
+    maintenance::duplicate_groups,
+    merge::{merge, plan_merge},
+    settings::ImportChoices,
     traits::{LibraryError, VaultAccess},
 };
 
@@ -16,19 +18,21 @@ use super::{
 /// The work of a child, its name, its vault and its cache: the child is this very test, run again.
 const JOB: &str = "STACKS_HOST_SECOND";
 
+/// Starts a work, its name being `name`.
+pub fn start(job: &str, name: &str, d: &Disk, out: Stdio) -> Child {
+    Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "two_programs::the_child", "--nocapture"])
+        .env(JOB, format!("{job}|{name}|{}|{}", d.root.display(), d._cache.display()))
+        .stdout(out)
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap()
+}
+
 /// Runs a work in two processes at once, `a` and `b`, over one vault and one index.
 #[track_caller]
 fn two(job: &str, d: &Disk) {
-    let start = |name: &str| -> Child {
-        Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "two_programs::the_child", "--nocapture"])
-            .env(JOB, format!("{job}|{name}|{}|{}", d.root.display(), d._cache.display()))
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap()
-    };
-    for child in ["a", "b"].map(start) {
+    for child in ["a", "b"].map(|name| start(job, name, d, Stdio::null())) {
         let done = child.wait_with_output().unwrap();
         assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
     }
@@ -103,47 +107,69 @@ fn a_note_two_programs_edit_keeps_every_edit() {
     assert!(missing.is_empty(), "{} lost: {missing:?}", missing.len());
 }
 
-/// Another editor, which knows nothing of our locks, saves the note while the app edits it. After each of its
-/// saves, the note is what it wrote, or what the app made of that.
+/// The same merge asked of the app and of the agent server: one does it, or each a part, and a third ends it.
 #[test]
-fn what_another_editor_saves_is_never_written_over() {
-    let d = disk(&[("a.md", "0\n")]);
-    let done = std::sync::atomic::AtomicBool::new(false);
-    let lost: Vec<u32> = std::thread::scope(|threads| {
-        threads.spawn(|| {
-            let vault = d.vault();
-            while !done.load(std::sync::atomic::Ordering::Relaxed) {
-                let was = vault.read(&path("a.md")).unwrap();
-                let first = was.lines().next().unwrap();
-                match vault.replace(&path("a.md"), was.as_bytes(), format!("{first}\nours\n").as_bytes()) {
-                    Err(LibraryError::Changed(_)) => {}
-                    done => done.unwrap(),
-                }
-            }
-        });
-        let save = |n: &u32| {
-            let (note, staged) = (d.root.join("a.md"), d.root.join("other.tmp"));
-            fs::write(&staged, format!("{n}\n")).unwrap();
-            fs::rename(&staged, &note).unwrap();
-            let kept = || fs::read_to_string(&note).unwrap().lines().next() == Some(&n.to_string());
-            // What the app was writing meanwhile is mostly written by then.
-            std::thread::sleep(std::time::Duration::from_micros(700));
-            // While the app gives it back, what it wrote shows for a moment, longer on a busy machine. A save that
-            // is lost never comes back.
-            let end = std::time::Instant::now() + std::time::Duration::from_secs(2);
-            while !kept() && std::time::Instant::now() < end {
-                std::thread::sleep(std::time::Duration::from_millis(1));
-            }
-            !kept()
-        };
-        let lost = (1..SAVES).filter(save).collect();
-        done.store(true, std::sync::atomic::Ordering::Relaxed);
-        lost
-    });
-    assert!(lost.is_empty(), "{} of {SAVES} lost", lost.len());
+fn a_merge_two_programs_do_at_once_is_whole() {
+    let drafts: Vec<(String, String)> =
+        (0..25).map(|n| (format!("Drafts/d{n}.md"), format!("[[b]] and [[b#T|t]] {n}\r\n"))).collect();
+    let mut files: Vec<(&str, &str)> = drafts.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+    files.push(("References/a.md", "---\ncitekey: a\ndoi: 10.1000/x\n---\n# T\n\nKept.\n"));
+    files.push(("References/b.md", "---\ncitekey: b\ndoi: 10.1000/x\npublisher: P\n---\n# T\n\nOnly here.\n"));
+    let alone = disk(&files);
+    merge_all(&alone.shelf(&server::empty()));
+    for round in 0..8 {
+        let d = disk(&files);
+        two("merge", &d);
+        merge_all(&d.shelf(&server::empty()));
+        assert_eq!(d.visible(), alone.visible(), "round {round}");
+        assert!(d.names().iter().any(|name| name.starts_with(".trash/")), "round {round}");
+    }
 }
 
-const SAVES: u32 = 3000;
+/// Merges what is left to merge. Another program may have done it meanwhile, which is said and harms nothing.
+fn merge_all(shelf: &Shelf) {
+    for group in duplicate_groups(&shelf.library).unwrap() {
+        let Ok(plan) = plan_merge(&shelf.library, &group.paths[0], &group.paths[1]) else { continue };
+        println!("{:?}", block_on(async { merge(&shelf.library.exclusive().await.unwrap(), &[plan]) }));
+    }
+}
+
+/// The same file imported by two programs at once: what the user wrote is there once, and so is each new source.
+#[test]
+fn an_import_two_programs_do_at_once_loses_nothing() {
+    let mut files = Vec::new();
+    let mut records = Vec::new();
+    for n in 0..12 {
+        files.push((
+            format!("References/old {n}.md"),
+            format!("---\ndoi: 10.1000/{n}\n---\nMine {n}, see [[old {}]].\n", (n + 1) % 12),
+        ));
+        records.push(format!(r#"{{"id": "key{n}", "type": "book", "title": "Title {n}", "DOI": "10.1000/{n}"}}"#));
+        records.push(format!(r#"{{"id": "new{n}", "type": "book", "title": "New {n}", "DOI": "10.2000/{n}"}}"#));
+    }
+    files.push(("library.json".into(), format!("[{}]", records.join(","))));
+    let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+    for round in 0..4 {
+        let d = disk(&files);
+        two("import", &d);
+        d.index.catch_up().unwrap();
+        let visible = d.visible();
+        let all: Vec<String> = visible.values().map(|text| String::from_utf8_lossy(text).into_owned()).collect();
+        for n in 0..12 {
+            let with = |what: String| all.iter().filter(|text| text.contains(&what)).count();
+            let count = (
+                with(format!("Mine {n}, see")),
+                with(format!("doi: 10.1000/{n}\n")),
+                with(format!("doi: 10.2000/{n}\n")),
+            );
+            assert_eq!(count, (1, 1, 1), "round {round}, {n}: {:?}", visible.keys());
+        }
+        // The report of an import tells the old names as links, on purpose: it is not in this folder.
+        let mut lost = d.index.read(|index| index.unresolved());
+        lost.retain(|link| link.from.as_str().starts_with("References/"));
+        assert!(lost.is_empty(), "round {round}: {lost:?}");
+    }
+}
 
 #[test]
 fn the_child() {
@@ -194,6 +220,25 @@ fn the_child() {
                         done => break done.unwrap(),
                     }
                 }
+            }
+        }
+        "merge" => merge_all(&shelf),
+        "import" => {
+            let choices = ImportChoices {
+                export_path: "library.json".into(),
+                rename_to_current_keys: true,
+                ..Default::default()
+            };
+            let plan = library::file_import::plan(&shelf.library, &choices).unwrap().plan;
+            // What the other one did first is left, or said.
+            println!("{:?}", block_on(shelf.import(&plan, &choices, &mut |_, _| (), &|| false)));
+        }
+        "edit" => {
+            println!("\nready");
+            loop {
+                let was = vault.read(&path("a.md")).unwrap();
+                let first = was.lines().next().unwrap();
+                vault.replace(&path("a.md"), was.as_bytes(), format!("{first}\nours\n").as_bytes()).ok();
             }
         }
         other => panic!("{other}"),

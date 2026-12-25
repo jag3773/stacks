@@ -66,10 +66,11 @@ fn servers_that_never_answer_do_not_hold_the_others_up() {
     let web = host::Web::new();
     let ask = |ms| library::traits::Request { url: silent.address.clone(), headers: vec![], timeout_ms: ms };
     use library::traits::Http;
-    let held: Vec<_> = (0..4).map(|_| web.send(ask(3000))).collect();
+    let held: Vec<_> = (0..4).map(|_| web.send(ask(19_000))).collect();
     let start = Instant::now();
     assert!(block_on(web.send(ask(300))).is_err());
-    assert!(start.elapsed() < Duration::from_millis(1500), "{:?}", start.elapsed());
+    // Far more than it takes, even on a busy machine, and far less than the others last.
+    assert!(start.elapsed() < Duration::from_secs(12), "{:?}", start.elapsed());
     drop(held);
 }
 

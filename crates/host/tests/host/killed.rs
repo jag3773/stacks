@@ -8,6 +8,7 @@ use std::{
 };
 
 use library::settings::SETTINGS_PATH;
+use platform::atomic::staged_by;
 
 use super::{journeys::paper, *};
 
@@ -77,7 +78,7 @@ impl Place {
         let yesterday = SystemTime::now() - Duration::from_secs(86_400);
         let mut staged = 0;
         for folder in [&*self.root, &*self.tablet] {
-            for left in all_files(folder).into_keys().filter(|name| name.ends_with(".tmp")) {
+            for left in all_files(folder).into_keys().filter(|name| staged_by(last(name)).is_some()) {
                 let file = fs::File::options().write(true).open(folder.join(left)).unwrap();
                 file.set_modified(yesterday).unwrap();
                 staged += 1;
@@ -96,10 +97,21 @@ impl Place {
 
     /// The notes and the files of the user, without the reports of the imports.
     fn visible(&self) -> BTreeMap<String, Vec<u8>> {
-        let mut files = self.files();
+        let mut files = without_held(self.files());
         files.retain(|name, _| !name.starts_with('.') && !name.contains(" import "));
         files
     }
+}
+
+fn last(name: &str) -> &str {
+    name.rsplit('/').next().unwrap()
+}
+
+/// Without the hidden files a kill left just as they changed places with another. Their name says their date, so they
+/// cannot be made old here; a launch a minute later deals with them, and `editor` has a test of that.
+fn without_held(mut files: BTreeMap<String, Vec<u8>>) -> BTreeMap<String, Vec<u8>> {
+    files.retain(|name, _| !last(name).starts_with(".stacks-") || staged_by(last(name)).is_some());
+    files
 }
 
 /// Kills `job` at random moments of its course; `after` then starts the program again and looks.
@@ -264,13 +276,15 @@ fn a_killed_send_leaves_nothing_in_the_tablet_folder() {
     let whole = Place::new(&files);
     settings(&whole);
     let took = whole.run("send");
-    let mut staged = 0;
-    for n in 0..kills() {
+    let (mut staged, mut n) = (0, 0);
+    // The work may be quicker than when it was measured: it goes on until a kill came in the middle of the write.
+    while n < kills() || staged == 0 {
+        assert!(n < 40 * kills(), "no kill came in the middle of the write");
         let place = Place::new(&files);
         settings(&place);
         // A fast disk writes the file between two moments chosen in advance: every other kill waits to see it.
         staged += if n % 2 == 0 {
-            place.kill("send", took.mul_f64(n as f64 / kills() as f64))
+            place.kill("send", took.mul_f64((n % kills()) as f64 / kills() as f64))
         } else {
             place.kill_when("send", |child| {
                 while !all_names(&place.tablet).any(|name| name.ends_with(".tmp"))
@@ -281,10 +295,11 @@ fn a_killed_send_leaves_nothing_in_the_tablet_folder() {
             })
         };
         place.run("send");
-        assert_eq!(all_files(&place.tablet).into_keys().collect::<Vec<_>>(), ["a b.pdf"], "kill {n}");
-        assert!(all_files(&place.tablet)["a b.pdf"] == files[1].1, "kill {n}");
+        let sent = without_held(all_files(&place.tablet));
+        assert_eq!(sent.keys().collect::<Vec<_>>(), ["a b.pdf"], "kill {n}");
+        assert!(sent["a b.pdf"] == files[1].1, "kill {n}");
+        n += 1;
     }
-    assert!(staged > 0, "no kill came in the middle of the write");
 }
 
 fn all_names(folder: &Path) -> impl Iterator<Item = String> {

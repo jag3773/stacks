@@ -105,6 +105,31 @@ fn a_pdf_the_tablet_spells_in_another_way_is_the_same() {
     assert_eq!(d.vault().read_bytes(&path(&format!("References/attachments/{composed}"))).unwrap(), paper(true));
 }
 
+/// A note a Mac named, with its accents apart: found, renamed and merged as any other.
+#[test]
+fn a_note_named_by_a_mac_is_merged_with_the_links_to_it() {
+    let text = |citekey: &str, body: &str| format!("---\ncitekey: {citekey}\ndoi: 10.1000/x\n---\n{body}\n");
+    let (kept, split) = (text("kept", "Kept."), text("cafe", "Only here."));
+    let d = disk(&[
+        ("References/kept.md", kept.as_str()),
+        ("References/Cafe\u{301}.md", split.as_str()),
+        ("a.md", "[[Caf\u{e9}]] [[cafe\u{301}|x]] [y](References/Caf%C3%A9.md)\n"),
+    ]);
+    d.vault().rename_and_relink(&path("References/Caf\u{e9}.md"), &path("References/Th\u{e9}.md")).unwrap();
+    assert_eq!(d.text("a.md"), "[[Th\u{e9}]] [[Th\u{e9}|x]] [y](References/Th%C3%A9.md)\n");
+    fs::rename(d.root.join("References/Th\u{e9}.md"), d.root.join("References/The\u{301}.md")).unwrap();
+    let shelf = d.shelf(&server::empty());
+    let plan = plan_merge(&shelf.library, &path("References/kept.md"), &path("References/Th\u{e9}.md")).unwrap();
+    let done = block_on(async { library::merge::merge(&shelf.library.exclusive().await.unwrap(), &[plan]) });
+    assert_eq!((done.merged, done.stopped), (1, None));
+    assert_eq!(d.text("a.md"), "[[kept]] [[kept|x]] [y](kept.md)\n");
+    assert!(d.text("References/kept.md").contains("Only here."));
+    let files = d.files();
+    assert!(
+        files.len() == 3 && files.iter().any(|(name, text)| name.starts_with(".trash/") && *text == split.as_bytes())
+    );
+}
+
 /// Runs a test of this file again in a process of its own, with another home folder or fewer rights.
 fn again(test: &str, key: &str, root: &Path, command: &mut std::process::Command) {
     let done = command.args(["--exact", test, "--nocapture"]).env(key, root).output().unwrap();

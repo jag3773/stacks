@@ -10,6 +10,7 @@ mod made;
 mod make_vault;
 
 mod doors;
+mod editor;
 mod hostile;
 mod index_lost;
 mod journeys;
