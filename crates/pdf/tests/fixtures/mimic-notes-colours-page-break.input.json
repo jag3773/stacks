@@ -1,0 +1,1205 @@
+{
+ "pdfjs": "4.10.38",
+ "file": "mimic-notes-colours-page-break.pdf",
+ "pageLabels": [
+  "iv",
+  "1"
+ ],
+ "pages": [
+  {
+   "page": 1,
+   "annotations": [
+    {
+     "id": "13R",
+     "subtype": "Highlight",
+     "rect": [
+      150,
+      670.05,
+      400,
+      708.8
+     ],
+     "quadPoints": [
+      336.8927001953125,
+      708.7999877929688,
+      400,
+      708.7999877929688,
+      336.8927001953125,
+      697.25,
+      400,
+      697.25,
+      150,
+      695.2000122070312,
+      400,
+      695.2000122070312,
+      150,
+      683.6500244140625,
+      400,
+      683.6500244140625,
+      150,
+      681.5999755859375,
+      226.83590698242188,
+      681.5999755859375,
+      150,
+      670.0499877929688,
+      226.83590698242188,
+      670.0499877929688
+     ],
+     "color": [
+      255,
+      255,
+      0
+     ],
+     "contentsObj": {
+      "str": "Compare with *Lamarck* [1809] & the Vestiges.\rSecond line of the note.",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "15R",
+     "subtype": "Text",
+     "rect": [
+      402,
+      636,
+      424,
+      658
+     ],
+     "color": [
+      255,
+      209,
+      0
+     ],
+     "contentsObj": {
+      "str": "Agreed, but see chapter IV.",
+      "dir": "ltr"
+     },
+     "inReplyTo": "13R",
+     "replyType": "R",
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "16R",
+     "subtype": "Highlight",
+     "rect": [
+      233.63400268554688,
+      697.25,
+      333.6582946777344,
+      708.7999877929688
+     ],
+     "quadPoints": [
+      233.63400268554688,
+      708.7999877929688,
+      333.6582946777344,
+      708.7999877929688,
+      233.63400268554688,
+      697.25,
+      333.6582946777344,
+      697.25
+     ],
+     "color": [
+      255,
+      64,
+      64
+     ],
+     "contentsObj": {
+      "str": "Titre abrégé – vérifier l’édition",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "17R",
+     "subtype": "Highlight",
+     "rect": [
+      274.3949890136719,
+      656.4500122070312,
+      374.3169860839844,
+      668
+     ],
+     "quadPoints": [
+      274.3949890136719,
+      668,
+      374.3169860839844,
+      668,
+      274.3949890136719,
+      656.4500122070312,
+      374.3169860839844,
+      656.4500122070312
+     ],
+     "color": [
+      46,
+      168,
+      230
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "18R",
+     "subtype": "Highlight",
+     "rect": [
+      245.8280029296875,
+      629.25,
+      343.2485046386719,
+      640.7999877929688
+     ],
+     "quadPoints": [
+      245.8280029296875,
+      640.7999877929688,
+      343.2485046386719,
+      640.7999877929688,
+      245.8280029296875,
+      629.25,
+      343.2485046386719,
+      629.25
+     ],
+     "color": [
+      153,
+      89,
+      217
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "19R",
+     "subtype": "Underline",
+     "rect": [
+      150,
+      615.6500244140625,
+      400,
+      640.7999877929688
+     ],
+     "quadPoints": [
+      385.9530029296875,
+      640.7999877929688,
+      400,
+      640.7999877929688,
+      385.9530029296875,
+      629.25,
+      400,
+      629.25,
+      150,
+      627.2000122070312,
+      334.20599365234375,
+      627.2000122070312,
+      150,
+      615.6500244140625,
+      334.20599365234375,
+      615.6500244140625
+     ],
+     "color": [
+      0,
+      153,
+      51
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "20R",
+     "subtype": "StrikeOut",
+     "rect": [
+      169.29910278320312,
+      539.6500244140625,
+      227.3571014404297,
+      551.2000122070312
+     ],
+     "quadPoints": [
+      169.29910278320312,
+      551.2000122070312,
+      227.3571014404297,
+      551.2000122070312,
+      169.29910278320312,
+      539.6500244140625,
+      227.3571014404297,
+      539.6500244140625
+     ],
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "contentsObj": {
+      "str": "spelling?",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "21R",
+     "subtype": "Text",
+     "rect": [
+      120.4,
+      651.6,
+      142.4,
+      673.6
+     ],
+     "color": [
+      255,
+      209,
+      0
+     ],
+     "contentsObj": {
+      "str": "Sticky note: the argument starts here.",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "22R",
+     "subtype": "Highlight",
+     "rect": [
+      150,
+      526.0499877929688,
+      400,
+      551.2000122070312
+     ],
+     "quadPoints": [
+      230.7722930908203,
+      551.2000122070312,
+      400,
+      551.2000122070312,
+      230.7722930908203,
+      539.6500244140625,
+      400,
+      539.6500244140625,
+      150,
+      537.5999755859375,
+      169.86599731445312,
+      537.5999755859375,
+      150,
+      526.0499877929688,
+      169.86599731445312,
+      526.0499877929688
+     ],
+     "color": [
+      102,
+      217,
+      89
+     ],
+     "contentsObj": {
+      "str": "Continues on the next page.",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "14R",
+     "subtype": "Popup",
+     "rect": [
+      420,
+      600,
+      580,
+      700
+     ],
+     "color": [
+      255,
+      255,
+      0
+     ],
+     "contentsObj": {
+      "str": "Compare with *Lamarck* [1809] & the Vestiges.\rSecond line of the note.",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z"
+     }
+    }
+   ],
+   "items": [
+    {
+     "str": "In considering the",
+     "dir": "ltr",
+     "width": 80.39966,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      700
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "width": 3.2343400000000315,
+     "height": 0,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      230.39965999999995,
+      700
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": "Origin of Species",
+     "dir": "ltr",
+     "width": 77.35266,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      233.634,
+      700
+     ],
+     "fontName": "g_d7_f3",
+     "hasEOL": false
+    },
+    {
+     "str": ", it is quite conceiv-",
+     "dir": "ltr",
+     "width": 89.01332000000001,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      310.987,
+      700
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "able that a naturalist, reflecting on the mutual affinities",
+     "dir": "ltr",
+     "width": 249.99963999999977,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      686.4
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "of organic beings, on their embryological relations, their",
+     "dir": "ltr",
+     "width": 250.0000799999999,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      672.8
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "geographical",
+     "dir": "ltr",
+     "width": 56.815,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      659.2
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "width": 7.049020000000013,
+     "height": 0,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      206.81499999999994,
+      659.2
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": "distribution,",
+     "dir": "ltr",
+     "width": 53.482,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      213.86401999999995,
+      659.2
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "width": 7.0490199999999845,
+     "height": 0,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      267.34601999999995,
+      659.2
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": "geological",
+     "dir": "ltr",
+     "width": 45.826,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      274.39503999999994,
+      659.2
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "width": 7.0490199999999845,
+     "height": 0,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      320.22103999999996,
+      659.2
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": "succession,",
+     "dir": "ltr",
+     "width": 49.797000000000004,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      327.27005999999994,
+      659.2
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "width": 7.0490199999999845,
+     "height": 0,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      377.06705999999997,
+      659.2
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": "and",
+     "dir": "ltr",
+     "width": 15.884,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      384.11607999999995,
+      659.2
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "other such facts, might come to the conclusion that each",
+     "dir": "ltr",
+     "width": 250.00018999999992,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      645.6
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "species had not been independently created, but had de-",
+     "dir": "ltr",
+     "width": 250.00007999999997,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      632
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "scended, like varieties, from other species.",
+     "dir": "ltr",
+     "width": 186.95599999999993,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      618.4
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "Nevertheless, such a conclusion, even if well founded,",
+     "dir": "ltr",
+     "width": 249.99963999999997,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      596.8
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "would be unsatisfactory, until it could be shown how the",
+     "dir": "ltr",
+     "width": 250.00007999999994,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      583.2
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "innumerable species inhabiting this world have been",
+     "dir": "ltr",
+     "width": 250.00008000000003,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      569.6
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "modified, so as to acquire that perfection of structure",
+     "dir": "ltr",
+     "width": 250.00008000000003,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      556
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "and",
+     "dir": "ltr",
+     "width": 15.884,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      542.4
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "width": 3.4150000000000205,
+     "height": 0,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      165.884,
+      542.4
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    },
+    {
+     "str": "coadaptation",
+     "dir": "ltr",
+     "width": 58.058,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      169.299,
+      542.4
+     ],
+     "fontName": "g_d7_f3",
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "width": 3.4150000000000205,
+     "height": 0,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      227.35699999999997,
+      542.4
+     ],
+     "fontName": "g_d7_f3",
+     "hasEOL": false
+    },
+    {
+     "str": "which most justly excites our admira-",
+     "dir": "ltr",
+     "width": 169.2278499999999,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      230.772,
+      542.4
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "tion.",
+     "dir": "ltr",
+     "width": 19.866,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      528.8
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    }
+   ],
+   "fontWidths": {
+    "g_d7_f2": {
+     "I": 333,
+     "n": 500,
+     "c": 444,
+     "o": 500,
+     "s": 389,
+     "i": 278,
+     "d": 500,
+     "e": 444,
+     "r": 333,
+     "g": 500,
+     "t": 278,
+     "h": 500,
+     ",": 250,
+     "q": 500,
+     "u": 500,
+     "v": 500,
+     "-": 333,
+     "a": 444,
+     "b": 500,
+     "l": 278,
+     "f": 333,
+     "m": 778,
+     "y": 500,
+     "p": 500,
+     "k": 500,
+     ".": 250,
+     "N": 722,
+     "w": 722,
+     "j": 278,
+     "x": 500
+    },
+    "g_d7_f3": {
+     "O": 722,
+     "r": 389,
+     "i": 278,
+     "g": 500,
+     "n": 500,
+     "o": 500,
+     "f": 278,
+     "S": 500,
+     "p": 500,
+     "e": 444,
+     "c": 444,
+     "s": 389,
+     "a": 500,
+     "d": 500,
+     "t": 278
+    }
+   }
+  },
+  {
+   "page": 2,
+   "annotations": [
+    {
+     "id": "23R",
+     "subtype": "Highlight",
+     "rect": [
+      150,
+      697.25,
+      373.8634948730469,
+      708.7999877929688
+     ],
+     "quadPoints": [
+      150,
+      708.7999877929688,
+      373.8634948730469,
+      708.7999877929688,
+      150,
+      697.25,
+      373.8634948730469,
+      697.25
+     ],
+     "color": [
+      102,
+      217,
+      89
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "24R",
+     "subtype": "FreeText",
+     "rect": [
+      420,
+      640,
+      560,
+      670
+     ],
+     "color": null,
+     "contentsObj": {
+      "str": "Typed in the margin",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "25R",
+     "subtype": "Square",
+     "rect": [
+      148,
+      640,
+      402,
+      668
+     ],
+     "color": [
+      0,
+      0,
+      255
+     ],
+     "contentsObj": {
+      "str": "Figure to keep",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    },
+    {
+     "id": "26R",
+     "subtype": "Ink",
+     "rect": [
+      430,
+      700,
+      470,
+      720
+     ],
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "A. Reader",
+      "modificationDate": "D:20260502120000Z",
+      "creationDate": null
+     }
+    }
+   ],
+   "items": [
+    {
+     "str": "Naturalists continually refer to external conditions, such",
+     "dir": "ltr",
+     "width": 250.00029999999984,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      700
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "as climate, food, &c., as the only possible cause of vari-",
+     "dir": "ltr",
+     "width": 250.00029999999995,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      686.4
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "ation. In one very limited sense, as we shall hereafter",
+     "dir": "ltr",
+     "width": 250.00029999999973,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      672.8
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "see, this may be true.",
+     "dir": "ltr",
+     "width": 92.87299999999999,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150,
+      659.2
+     ],
+     "fontName": "g_d7_f2",
+     "hasEOL": false
+    }
+   ],
+   "fontWidths": {
+    "g_d7_f2": {
+     "N": 722,
+     "a": 444,
+     "t": 278,
+     "u": 500,
+     "r": 333,
+     "l": 278,
+     "i": 278,
+     "s": 389,
+     "c": 444,
+     "o": 500,
+     "n": 500,
+     "y": 500,
+     "e": 444,
+     "f": 333,
+     "x": 500,
+     "d": 500,
+     ",": 250,
+     "h": 500,
+     "m": 778,
+     "&": 778,
+     ".": 250,
+     "p": 500,
+     "b": 500,
+     "v": 500,
+     "-": 333,
+     "I": 333,
+     "w": 722
+    }
+   }
+  }
+ ],
+ "result": {
+  "annotations": [
+   {
+    "id": "4xs5xd",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "iv",
+    "color": "yellow",
+    "text": "quite conceivable that a naturalist, reflecting on the mutual affinities of organic beings,",
+    "comments": [
+     "Compare with *Lamarck* [1809] & the Vestiges.\nSecond line of the note.",
+     "Agreed, but see chapter IV."
+    ],
+    "top": 708.7999877929688,
+    "left": 150
+   },
+   {
+    "id": "oc7skr",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "iv",
+    "color": "red",
+    "text": "Origin of Species , it is",
+    "comments": [
+     "Titre abrégé – vérifier l’édition"
+    ],
+    "top": 708.7999877929688,
+    "left": 233.63400268554688
+   },
+   {
+    "id": "g1ey6w",
+    "kind": "note",
+    "page": 1,
+    "pageLabel": "iv",
+    "color": "yellow",
+    "text": "",
+    "comments": [
+     "Sticky note: the argument starts here."
+    ],
+    "top": 673.6,
+    "left": 120.4
+   },
+   {
+    "id": "268gki",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "iv",
+    "color": "blue",
+    "text": "geological succession,",
+    "comments": [],
+    "top": 668,
+    "left": 274.3949890136719
+   },
+   {
+    "id": "3o1knu",
+    "kind": "underline",
+    "page": 1,
+    "pageLabel": "iv",
+    "color": "green",
+    "text": "descended, like varieties, from other species.",
+    "comments": [],
+    "top": 640.7999877929688,
+    "left": 150
+   },
+   {
+    "id": "l7cx96",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "iv",
+    "color": "purple",
+    "text": "independently created,",
+    "comments": [],
+    "top": 640.7999877929688,
+    "left": 245.8280029296875
+   },
+   {
+    "id": "4961ti",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "iv",
+    "color": "green",
+    "text": "which most justly excites our admiration.",
+    "comments": [
+     "Continues on the next page."
+    ],
+    "top": 551.2000122070312,
+    "left": 150
+   },
+   {
+    "id": "ti7qz7",
+    "kind": "strikeout",
+    "page": 1,
+    "pageLabel": "iv",
+    "color": "red",
+    "text": "coadaptation",
+    "comments": [
+     "spelling?"
+    ],
+    "top": 551.2000122070312,
+    "left": 169.29910278320312
+   },
+   {
+    "id": "9lrmxx",
+    "kind": "highlight",
+    "page": 2,
+    "pageLabel": "1",
+    "color": "green",
+    "text": "Naturalists continually refer to external conditions,",
+    "comments": [],
+    "top": 708.7999877929688,
+    "left": 150
+   },
+   {
+    "id": "m5nrr7",
+    "kind": "note",
+    "page": 2,
+    "pageLabel": "1",
+    "text": "",
+    "comments": [
+     "Typed in the margin"
+    ],
+    "top": 670,
+    "left": 420
+   },
+   {
+    "id": "0gnisr",
+    "kind": "image",
+    "page": 2,
+    "pageLabel": "1",
+    "color": "blue",
+    "text": "",
+    "comments": [
+     "Figure to keep"
+    ],
+    "top": 668,
+    "left": 148
+   }
+  ],
+  "pageCount": 2,
+  "skipped": 1,
+  "pagesWithoutText": []
+ }
+}

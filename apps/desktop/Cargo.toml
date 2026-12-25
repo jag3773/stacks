@@ -1,0 +1,40 @@
+[package]
+name = "stacks"
+description = "A fast desktop app for a vault of Markdown notes and a research library"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "stacks"
+path = "src/main.rs"
+
+[dependencies]
+base64.workspace = true
+futures.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+query.workspace = true
+host.workspace = true
+library.workspace = true
+logic.workspace = true
+mcp.workspace = true
+platform.workspace = true
+regex.workspace = true
+resvg.workspace = true
+serde_json.workspace = true
+store.workspace = true
+ttf-parser.workspace = true
+unicode-segmentation.workspace = true
+unicode-width.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+store = { workspace = true, features = ["testing"] }
+pdf.workspace = true
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3.0"

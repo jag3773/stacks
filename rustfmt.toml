@@ -1,0 +1,3 @@
+# Inherited code runs wide, and dense lines read as tables here. One pass formatted it all.
+max_width = 120
+use_small_heuristics = "Max"

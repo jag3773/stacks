@@ -1,0 +1,7 @@
+filters:
+  and:
+    - file.inFolder("Refs")
+views:
+  - type: table
+    name: All
+    order: [file.name, author, year]

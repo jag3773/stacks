@@ -1,0 +1,1139 @@
+{
+ "pdfjs": "4.10.38",
+ "file": "extra-edge-cases.pdf",
+ "pageLabels": null,
+ "pages": [
+  {
+   "page": 1,
+   "annotations": [
+    {
+     "id": "12R",
+     "subtype": "Highlight",
+     "rect": [
+      159.38400268554688,
+      697,
+      267.4320068359375,
+      709.5999755859375
+     ],
+     "quadPoints": [
+      159.38400268554688,
+      709.5999755859375,
+      267.4320068359375,
+      709.5999755859375,
+      159.38400268554688,
+      697,
+      267.4320068359375,
+      697
+     ],
+     "color": null,
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "13R",
+     "subtype": "Highlight",
+     "rect": [
+      159.38400268554688,
+      667,
+      267.4320068359375,
+      679.5999755859375
+     ],
+     "quadPoints": [
+      159.38400268554688,
+      679.5999755859375,
+      267.4320068359375,
+      679.5999755859375,
+      159.38400268554688,
+      667,
+      267.4320068359375,
+      667
+     ],
+     "color": [
+      128,
+      128,
+      128
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "14R",
+     "subtype": "Highlight",
+     "rect": [
+      159.38400268554688,
+      637,
+      267.4320068359375,
+      649.5999755859375
+     ],
+     "quadPoints": [
+      159.38400268554688,
+      649.5999755859375,
+      267.4320068359375,
+      649.5999755859375,
+      159.38400268554688,
+      637,
+      267.4320068359375,
+      637
+     ],
+     "color": [
+      2,
+      175,
+      217
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "15R",
+     "subtype": "Highlight",
+     "rect": [
+      159.38400268554688,
+      607,
+      267.4320068359375,
+      619.5999755859375
+     ],
+     "quadPoints": [
+      159.38400268554688,
+      619.5999755859375,
+      267.4320068359375,
+      619.5999755859375,
+      159.38400268554688,
+      607,
+      267.4320068359375,
+      607
+     ],
+     "color": null,
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "18R",
+     "subtype": "Highlight",
+     "rect": [
+      159.38400268554688,
+      517,
+      267.4320068359375,
+      529.5999755859375
+     ],
+     "quadPoints": [
+      159.38400268554688,
+      529.5999755859375,
+      267.4320068359375,
+      529.5999755859375,
+      159.38400268554688,
+      517,
+      267.4320068359375,
+      517
+     ],
+     "color": [
+      255,
+      255,
+      0
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "19R",
+     "subtype": "Highlight",
+     "rect": [
+      159.38400268554688,
+      487,
+      267.4320068359375,
+      499.6000061035156
+     ],
+     "quadPoints": [
+      159.38400268554688,
+      499.6000061035156,
+      267.4320068359375,
+      499.6000061035156,
+      159.38400268554688,
+      487,
+      267.4320068359375,
+      487
+     ],
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "contentsObj": {
+      "str": "group parent",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "20R",
+     "subtype": "Underline",
+     "rect": [
+      159.38400268554688,
+      457,
+      267.4320068359375,
+      469.6000061035156
+     ],
+     "quadPoints": [
+      159.38400268554688,
+      469.6000061035156,
+      267.4320068359375,
+      469.6000061035156,
+      159.38400268554688,
+      457,
+      267.4320068359375,
+      457
+     ],
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "contentsObj": {
+      "str": "group parent",
+      "dir": "ltr"
+     },
+     "inReplyTo": "19R",
+     "replyType": "Group",
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "21R",
+     "subtype": "Highlight",
+     "rect": [
+      72,
+      440,
+      180,
+      452
+     ],
+     "quadPoints": [
+      72,
+      452,
+      90,
+      452,
+      72,
+      440,
+      90,
+      440,
+      100,
+      452,
+      180,
+      452,
+      100,
+      440,
+      180,
+      440
+     ],
+     "color": [
+      0,
+      255,
+      255
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "22R",
+     "subtype": "Squiggly",
+     "rect": [
+      72,
+      350.6666666666667,
+      572,
+      381.3333333333333
+     ],
+     "quadPoints": [
+      72,
+      412,
+      572,
+      412,
+      72,
+      366,
+      572,
+      366
+     ],
+     "color": [
+      255,
+      128,
+      0
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "23R",
+     "subtype": "Highlight",
+     "rect": [
+      545,
+      195,
+      575,
+      330
+     ],
+     "quadPoints": [
+      545,
+      330,
+      575,
+      330,
+      545,
+      195,
+      575,
+      195
+     ],
+     "color": [
+      255,
+      255,
+      0
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "24R",
+     "subtype": "Highlight",
+     "rect": [
+      72,
+      297,
+      260,
+      310
+     ],
+     "quadPoints": [
+      72,
+      310,
+      260,
+      310,
+      72,
+      297,
+      260,
+      297
+     ],
+     "color": [
+      255,
+      255,
+      0
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "25R",
+     "subtype": "Highlight",
+     "rect": [
+      108,
+      267,
+      160,
+      280
+     ],
+     "quadPoints": [
+      108,
+      280,
+      160,
+      280,
+      108,
+      267,
+      160,
+      267
+     ],
+     "color": [
+      255,
+      255,
+      0
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "26R",
+     "subtype": "Highlight",
+     "rect": [
+      72,
+      237,
+      200,
+      250
+     ],
+     "quadPoints": [
+      72,
+      250,
+      200,
+      250,
+      72,
+      237,
+      200,
+      237
+     ],
+     "color": [
+      255,
+      255,
+      0
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "27R",
+     "subtype": "Highlight",
+     "rect": [
+      72,
+      207,
+      300,
+      219
+     ],
+     "quadPoints": [
+      72,
+      219,
+      300,
+      219,
+      72,
+      207,
+      300,
+      207
+     ],
+     "color": [
+      255,
+      255,
+      0
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "28R",
+     "subtype": "Highlight",
+     "rect": [
+      400,
+      100,
+      500,
+      112
+     ],
+     "quadPoints": [
+      400,
+      112,
+      500,
+      112,
+      400,
+      100,
+      500,
+      100
+     ],
+     "color": [
+      255,
+      255,
+      0
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    },
+    {
+     "id": "29R",
+     "subtype": "Text",
+     "rect": [
+      30,
+      96,
+      52,
+      118
+     ],
+     "color": null,
+     "contentsObj": {
+      "str": "   ",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "",
+      "modificationDate": null,
+      "creationDate": null
+     }
+    }
+   ],
+   "items": [
+    {
+     "str": "Line 1 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 366.1920000000004,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      700
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Line 2 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 366.1920000000004,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      670
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Line 3 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 366.1920000000004,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      640
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Line 4 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 366.1920000000004,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      610
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Line 5 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 366.1920000000004,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      580
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Line 6 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 366.1920000000004,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      550
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Line 7 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 366.1920000000004,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      520
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Line 8 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 366.1920000000004,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      490
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Line 9 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 366.1920000000004,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      460
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Line 10 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 372.86400000000043,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      430
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Line 11 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 372.86400000000043,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      400
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Line 12 says that quiet facts are worth a careful second reading today.",
+     "dir": "ltr",
+     "width": 372.86400000000043,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      370
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Rotated margin words",
+     "dir": "ltr",
+     "width": 117.37199999999997,
+     "height": 12,
+     "transform": [
+      0,
+      12,
+      -12,
+      0,
+      560,
+      200
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "L e t t e r s p a c e d",
+     "dir": "ltr",
+     "width": 102.37199999999997,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      300
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "width": 9.336000000000013,
+     "height": 0,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      174.37199999999996,
+      300
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": false
+    },
+    {
+     "str": "h e a d i n g",
+     "dir": "ltr",
+     "width": 60.696,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      183.70799999999997,
+      300
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Condensed line of words",
+     "dir": "ltr",
+     "width": 105.64800000000001,
+     "height": 12,
+     "transform": [
+      9.600000000000001,
+      0,
+      0,
+      12,
+      72,
+      270
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": true
+    },
+    {
+     "str": "Water is H",
+     "dir": "ltr",
+     "width": 56.004,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      72,
+      240
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": false
+    },
+    {
+     "str": "2",
+     "dir": "ltr",
+     "width": 4.448,
+     "height": 8,
+     "transform": [
+      8,
+      0,
+      0,
+      8,
+      128.004,
+      237
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": false
+    },
+    {
+     "str": "O, he said.",
+     "dir": "ltr",
+     "width": 58.032000000000025,
+     "height": 12,
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      132.454,
+      240
+     ],
+     "fontName": "g_d1_f1",
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "width": 0,
+     "height": 0,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      72,
+      210
+     ],
+     "fontName": "g_d1_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "The office file, naïve café, 10 km",
+     "dir": "ltr",
+     "width": 181.14551070000005,
+     "height": 11,
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      72,
+      210
+     ],
+     "fontName": "g_d1_f2",
+     "hasEOL": false
+    }
+   ],
+   "fontWidths": {
+    "g_d1_f1": {
+     "0": 556,
+     "1": 556,
+     "2": 556,
+     "3": 556,
+     "4": 556,
+     "5": 556,
+     "6": 556,
+     "7": 556,
+     "8": 556,
+     "9": 556,
+     "L": 556,
+     "i": 222,
+     "n": 556,
+     "e": 556,
+     " ": 278,
+     "s": 500,
+     "a": 556,
+     "y": 500,
+     "t": 278,
+     "h": 556,
+     "q": 556,
+     "u": 556,
+     "f": 278,
+     "c": 500,
+     "r": 333,
+     "w": 722,
+     "o": 556,
+     "l": 222,
+     "d": 556,
+     "g": 556,
+     ".": 278,
+     "R": 722,
+     "m": 833,
+     "p": 556,
+     "C": 722,
+     "W": 944,
+     "H": 722,
+     "O": 778,
+     ",": 278
+    },
+    "g_d1_f2": {
+     "0": 636.2305,
+     "1": 636.2305,
+     "T": 666.9922,
+     "h": 644.043,
+     "e": 591.7969,
+     " ": 317.8711,
+     "o": 602.0508,
+     "ﬃ": 1027.832,
+     "c": 560.0586,
+     "ﬁ": 666.9922,
+     "l": 319.8242,
+     ",": 317.8711,
+     "n": 644.043,
+     "a": 596.1914,
+     "ï": 319.8242,
+     "v": 564.9414,
+     "f": 370.1172,
+     "é": 591.7969,
+     "k": 605.957,
+     "m": 948.2422
+    }
+   }
+  }
+ ],
+ "result": {
+  "annotations": [
+   {
+    "id": "it38f6",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "quiet facts are worth",
+    "comments": [],
+    "top": 709.5999755859375,
+    "left": 159.38400268554688
+   },
+   {
+    "id": "25hb7b",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "gray",
+    "text": "quiet facts are worth",
+    "comments": [],
+    "top": 679.5999755859375,
+    "left": 159.38400268554688
+   },
+   {
+    "id": "c8ksgn",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "blue",
+    "text": "quiet facts are worth",
+    "comments": [],
+    "top": 649.5999755859375,
+    "left": 159.38400268554688
+   },
+   {
+    "id": "67ci8b",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "quiet facts are worth",
+    "comments": [],
+    "top": 619.5999755859375,
+    "left": 159.38400268554688
+   },
+   {
+    "id": "hj6y3b",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "quiet facts are worth",
+    "comments": [],
+    "top": 529.5999755859375,
+    "left": 159.38400268554688
+   },
+   {
+    "id": "bb5zry",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "red",
+    "text": "quiet facts are worth",
+    "comments": [
+     "group parent"
+    ],
+    "top": 499.6000061035156,
+    "left": 159.38400268554688
+   },
+   {
+    "id": "b2eso3",
+    "kind": "underline",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "red",
+    "text": "quiet facts are worth",
+    "comments": [
+     "group parent"
+    ],
+    "top": 469.6000061035156,
+    "left": 159.38400268554688
+   },
+   {
+    "id": "fzzivt",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "cyan",
+    "text": "",
+    "comments": [],
+    "top": 452,
+    "left": 72
+   },
+   {
+    "id": "ujdiy0",
+    "kind": "squiggly",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "orange",
+    "text": "Line 11 says that quiet facts are worth a careful second reading today. Line 12 says that quiet facts are worth a careful second reading today.",
+    "comments": [],
+    "top": 412,
+    "left": 72
+   },
+   {
+    "id": "8zdts4",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "Rotated margin words",
+    "comments": [],
+    "top": 330,
+    "left": 545
+   },
+   {
+    "id": "9mn0w7",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "L e t t e r s p a c e d h e a d i n g",
+    "comments": [],
+    "top": 310,
+    "left": 72
+   },
+   {
+    "id": "us3z5p",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "line of",
+    "comments": [],
+    "top": 280,
+    "left": 108
+   },
+   {
+    "id": "g625w4",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "Water is H 2 O, he said.",
+    "comments": [],
+    "top": 250,
+    "left": 72
+   },
+   {
+    "id": "09lk83",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "The office file, naïve café, 10 km",
+    "comments": [],
+    "top": 219,
+    "left": 72
+   },
+   {
+    "id": "wntbz0",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "",
+    "comments": [],
+    "top": 112,
+    "left": 400
+   }
+  ],
+  "pageCount": 1,
+  "skipped": 0,
+  "pagesWithoutText": []
+ }
+}

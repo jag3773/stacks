@@ -1,0 +1,10 @@
+# Files are written, renamed and removed in `crates/store` and `crates/platform` only (AGENTS.md, rule 2).
+# Those two crates allow these calls at their root; the tests of the others allow them too, to build their folders.
+disallowed-methods = [
+    { path = "std::fs::write", reason = "vault files go through crates/store" },
+    { path = "std::fs::copy", reason = "vault files go through crates/store" },
+    { path = "std::fs::rename", reason = "vault files go through crates/store" },
+    { path = "std::fs::remove_file", reason = "vault files go through crates/store" },
+    { path = "std::fs::remove_dir_all", reason = "vault files go through crates/store" },
+    { path = "std::fs::File::create", reason = "vault files go through crates/store" },
+]

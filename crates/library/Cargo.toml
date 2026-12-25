@@ -1,0 +1,38 @@
+[package]
+name = "library"
+description = "The research library: lookups, citekeys, inbox, annotations, importers, citations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = ["citeproc"]
+# Formatting citations. QuickJS is written in C: a web view would run the same script itself.
+citeproc = ["dep:icu_collator", "dep:icu_locale_core", "dep:rquickjs"]
+
+[dependencies]
+# The Rust backend of `zip`, so the crate builds for the web too.
+flate2.workspace = true
+futures.workspace = true
+icu_collator = { workspace = true, optional = true }
+icu_locale_core = { workspace = true, optional = true }
+logic.workspace = true
+regex.workspace = true
+rquickjs = { workspace = true, optional = true }
+roxmltree.workspace = true
+scraper.workspace = true
+serde.workspace = true
+# Settings and exports keep the order they were written in, as JavaScript does.
+serde_json = { workspace = true, features = ["preserve_order"] }
+sha2.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+logic = { workspace = true, features = ["testing"] }
+# To compare extraction with the plugin's: the library itself never uses it (see `pdf`).
+pdf.workspace = true

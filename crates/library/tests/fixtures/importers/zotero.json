@@ -1,0 +1,79 @@
+{
+  "collections": {
+    "A": { "name": "Queued", "items": [1, 3] },
+    "B": { "name": "Read", "items": [2] },
+    "C": { "name": "References", "items": [1, 2, 3, 4, 5, 6] },
+    "D": { "name": "Climate", "items": [1] }
+  },
+  "items": [
+    {
+      "key": "AAAAAAA1",
+      "itemID": 1,
+      "itemType": "book",
+      "citationKey": "doeExampleBook2006",
+      "title": "Example Book",
+      "creators": [
+        { "creatorType": "author", "firstName": "Jane", "lastName": "Doe" },
+        { "creatorType": "translator", "firstName": "Gijs", "lastName": "de Lange" }
+      ],
+      "date": "2006-03",
+      "dateAdded": "2022-12-14T10:00:00Z",
+      "publisher": "Example Press",
+      "place": "Chicago",
+      "ISBN": "978-0-14-312837-3 0143128379",
+      "tags": [
+        { "tag": "Own" },
+        { "tag": "Reviewed in 2024" },
+        { "tag": "_reviewing" },
+        { "tag": "Leadership", "type": 1 }
+      ],
+      "attachments": [
+        { "title": "pdf", "path": "/Users/x/Vault/archive/zotero/doeExampleBook2006.pdf" },
+        { "title": "snap", "path": "/Users/x/Zotero/storage/ABCD1234/page.html" },
+        { "title": "elsewhere", "path": "/Users/x/Downloads/scan.pdf" }
+      ],
+      "callNumber": "QA76",
+      "shortTitle": "Example"
+    },
+    {
+      "key": "AAAAAAA2",
+      "itemID": 2,
+      "itemType": "journalArticle",
+      "citationKey": "smithNewKey2020",
+      "title": "Changed Key Article",
+      "creators": [{ "creatorType": "author", "firstName": "Ann", "lastName": "Smith" }],
+      "date": "2020-05-01",
+      "publicationTitle": "Journal of Things",
+      "volume": "12",
+      "issue": "3",
+      "pages": "1-10",
+      "extra": "DOI: 10.1000/abc",
+      "tags": []
+    },
+    {
+      "key": "AAAAAAA3",
+      "itemID": 3,
+      "itemType": "videoRecording",
+      "citationKey": "acmTalk2021",
+      "title": "A Talk Found By Title",
+      "creators": [{ "creatorType": "director", "name": "ACM SIGCHI" }],
+      "date": "2021",
+      "tags": []
+    },
+    {
+      "key": "AAAAAAA4",
+      "itemID": 4,
+      "itemType": "webpage",
+      "citationKey": "newItemNoNote2024",
+      "title": "An Item With No Note",
+      "url": "https://example.com/new",
+      "accessDate": "2024-01-02T03:04:05Z",
+      "abstractNote": "Abstract here.",
+      "notes": [{ "note": "<p>A <b>Zotero</b> note.</p>" }],
+      "tags": []
+    },
+    { "key": "AAAAAAA5", "itemID": 5, "itemType": "book", "citationKey": "dupInZotero2019a", "title": "Example Book", "tags": [] },
+    { "key": "AAAAAAA6", "itemID": 6, "itemType": "blogPost", "citationKey": "brokenYaml2023", "title": "Broken Yaml Post", "blogTitle": "A Blog", "tags": [] },
+    { "key": "AAAAAAA7", "itemID": 7, "itemType": "attachment", "title": "loose file" }
+  ]
+}

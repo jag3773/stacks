@@ -1,0 +1,50 @@
+//! Repository chores: `cargo xtask make-vault` writes a vault to measure and test with, `cargo xtask pdfium`
+//! fetches the PDF library, `cargo xtask licences` gathers the licences a package ships.
+
+// These write into an empty folder or under `target`, never into a user's vault.
+#![allow(clippy::disallowed_methods)]
+
+mod licences;
+mod make_vault;
+mod pdfium;
+
+const USAGE: &str = "usage: cargo xtask make-vault [--notes 21000] [--refs 3000] [--seed 1] <empty folder>
+       cargo xtask pdfium
+       cargo xtask licences <folder>   (after `cargo xtask pdfium`)";
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Err(why) = run(&args) {
+        eprintln!("{why}");
+        std::process::exit(2);
+    }
+}
+
+fn run(args: &[String]) -> Result<(), String> {
+    match args.split_first().map(|(name, rest)| (name.as_str(), rest)) {
+        Some(("make-vault", rest)) => make_vault(rest),
+        Some(("pdfium", [])) => pdfium::fetch(),
+        Some(("licences", [to])) => licences::write(to.as_ref(), &pdfium::folder()?),
+        _ => Err(USAGE.into()),
+    }
+}
+
+fn make_vault(rest: &[String]) -> Result<(), String> {
+    let mut plan = make_vault::Plan { notes: 21_000, refs: 3_000, seed: 1 };
+    let mut dir = None;
+    let mut rest = rest.iter();
+    while let Some(arg) = rest.next() {
+        let mut number = || rest.next().and_then(|n| n.parse::<u64>().ok()).ok_or(format!("{arg} needs a number"));
+        match arg.as_str() {
+            "--notes" => plan.notes = number()?,
+            "--refs" => plan.refs = number()?,
+            "--seed" => plan.seed = number()?,
+            flag if flag.starts_with("--") => return Err(format!("{flag}: unknown option\n{USAGE}")),
+            path => dir = Some(std::path::PathBuf::from(path)),
+        }
+    }
+    let dir = dir.ok_or(USAGE)?;
+    let files = make_vault::write(&dir, &plan).map_err(|e| format!("{}: {e}", dir.display()))?;
+    println!("{files} files in {}", dir.display());
+    Ok(())
+}

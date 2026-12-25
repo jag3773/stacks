@@ -1,0 +1,36 @@
+[package]
+name = "platform"
+description = "Processes, git, network and the operating system, without the interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+flate2.workspace = true
+latex-rust.workspace = true
+logic.workspace = true
+mermaid-rs-renderer.workspace = true
+pdf-writer.workspace = true
+resvg.workspace = true
+rustls.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+svg2pdf.workspace = true
+unicode-normalization.workspace = true
+ureq.workspace = true
+url.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+xattr.workspace = true
+
+[dev-dependencies]
+logic = { workspace = true, features = ["testing"] }
+ttf-parser.workspace = true
+
+[features]
+# Test helpers other crates' tests use, and the interface in French as the tests expect. Dev-dependencies only.
+testing = ["logic/testing"]
