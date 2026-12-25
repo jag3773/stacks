@@ -192,3 +192,74 @@ fn a_batch_goes_on_after_a_note_that_fails_and_ends_when_the_library_stops() {
     ));
     assert!(r.cancelled && r.not_run.len() == 3);
 }
+
+fn three(change: impl FnOnce(&mut Settings)) -> Setup {
+    let note = |key: &str, status: &str| format!("---\ncitekey: {key}\ntitle: T\nstatus: {status}\n---\nbody {key}\n");
+    let [a, b, c] = [note("a", "reading"), note("b", "queued"), note("c", "queued")];
+    setup(&[("References/a.md", &a), ("References/b.md", &b), ("References/c.md", &c)], change)
+}
+
+#[test]
+fn status_and_collections_are_set_on_many_notes_under_the_users_own_names() {
+    let s = three(|s| s.property_names.set(library::properties::PropertyKey::Collections, "topics"));
+    let http = none();
+    let batch = BatchActions::new(&s.library, &http);
+    let go = |note: &str, action: BatchAction| run(batch.apply(&path(note), &action)).unwrap();
+    let [a, b, c] = ["References/a.md", "References/b.md", "References/c.md"];
+    assert!([a, b, c].map(|note| go(note, BatchAction::AddCollection("[[Climate]]".into()))).iter().all(|done| *done));
+    assert!(!go(a, BatchAction::AddCollection("[[climate]]".into())), "already there");
+    assert!(go(b, BatchAction::Status("processed".into())));
+    assert!(go(c, BatchAction::RemoveCollection("[[Climate]]".into())));
+    assert_eq!((s.list(a, "topics"), s.prop(b, "status")), (texts(&["[[Climate]]"]), Some("processed".into())));
+    assert_eq!(s.text(c), "---\ncitekey: c\ntitle: T\nstatus: queued\ntopics: []\n---\nbody c\n");
+}
+
+#[test]
+fn making_citekeys_again_renames_the_notes_and_says_which_one_is_gone() {
+    let old = "---\ncitekey: old\ntitle: T\nauthors: [Ada Lovelace]\nyear: 1843\n---\n";
+    let s = setup(&[("References/old.md", old)], |s| s.citekey_pattern = "auth.lower + year".into());
+    let http = none();
+    let batch = BatchActions::new(&s.library, &http);
+    let go = |note: &str| run(batch.apply(&path(note), &BatchAction::RegenerateCitekey));
+    assert_eq!(go("References/old.md"), Ok(true));
+    assert_eq!(s.vault.disk.paths(), ["References/lovelace1843.md"]);
+    assert_eq!(s.prop("References/lovelace1843.md", "citekey").as_deref(), Some("lovelace1843"));
+    assert_eq!(go("References/gone.md"), Err(LibraryError::NotFound(path("References/gone.md"))));
+}
+
+/// The app closes once the first note is written.
+#[test]
+fn a_library_stopped_after_the_first_note_leaves_the_second_as_it_was() {
+    let (s, http) = (three(|_| {}), none());
+    let batch = BatchActions::new(&s.library, &http);
+    let (action, c) = (BatchAction::Status("processed".into()), path("References/c.md"));
+    let apply = |note| {
+        let (batch, action, library) = (&batch, &action, &s.library);
+        async move {
+            let changed = batch.apply(&note, action).await;
+            library.cancel();
+            changed
+        }
+    };
+    let r = run(run_batch(vec![path("References/b.md"), c.clone()], apply, || false, |_, _, _| {}));
+    assert_eq!(s.prop("References/b.md", "status").as_deref(), Some("processed"));
+    assert_eq!(s.prop(c.as_str(), "status").as_deref(), Some("queued"));
+    assert!(r.cancelled && r.changed.len() == 1 && r.not_run == [c]);
+}
+
+#[test]
+fn a_note_that_waited_for_the_network_is_completed_and_named_the_next_time() {
+    let s = with(&[("References/draft.md", DOI)]);
+    let go = |http: FakeHttp| {
+        run(BatchActions::new(&s.library, &http).apply(&path("References/draft.md"), &BatchAction::Complete))
+    };
+    assert!(go(none()).is_err());
+    let work = r#"{"message": {"type": "journal-article", "title": ["Batch Paper"], "DOI": "10.1000/x",
+        "author": [{"given": "Ada", "family": "Lovelace"}], "issued": {"date-parts": [[1843]]}}}"#;
+    assert_eq!(go(FakeHttp::routes(vec![("api.crossref.org/", Reply::json(work))])), Ok(true));
+    assert_eq!(s.vault.disk.paths(), ["References/lovelaceBatchPaper1843.md"]);
+}
+
+fn texts(items: &[&str]) -> Vec<String> {
+    items.iter().map(|s| s.to_string()).collect()
+}

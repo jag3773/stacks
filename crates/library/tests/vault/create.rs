@@ -1,12 +1,15 @@
 use std::{collections::BTreeSet, thread};
 
 use library::{
+    citation::note_to_csl,
     library::Added,
     manual::{ManualInput, manual_reference},
-    properties::PropertyKey,
+    metadata::webpage::parse_webpage,
+    properties::{PropertyKey, PropertyNames},
     traits::LibraryError,
 };
-use logic::front::{PropertyValue, get_property};
+use logic::front::{PropertyValue, get_property, properties};
+use serde_json::json;
 
 use super::*;
 
@@ -238,4 +241,29 @@ fn a_manual_reference_with_a_known_identifier_is_the_existing_note() {
     let s = with(&[("References/old.md", "---\ncitekey: old\nisbn: \"9780143128373\"\n---\n")]);
     assert_eq!(add(&s, &by_hand("Dup", "", "", "014312837X")), Added::Existing(path("References/old.md")));
     assert_eq!(s.paths().len(), 1);
+}
+
+/// A page says which part of a name is the family name, and that an author is an organization. The note keeps
+/// both, so what is cited from it says the same.
+#[test]
+fn the_parts_of_a_name_on_a_page_survive_in_the_note_and_in_its_citation() {
+    let page = r#"<script type="application/ld+json">{"@type": "Book", "name": "Cien años", "isbn": "9780060883287",
+        "datePublished": "1967", "publisher": "P",
+        "author": {"@type": "Person", "givenName": "Gabriel", "familyName": "García Márquez"},
+        "editor": {"@type": "Person", "givenName": "Ana", "familyName": "de la Cruz Pérez"},
+        "translator": {"@type": "Organization", "name": "National Geographic"}}</script>"#;
+    let found = parse_webpage(page, "https://books.example/cien");
+    assert_eq!(found.authors, ["Gabriel García Márquez"]);
+    let s = with(&[]);
+    let note = run(async { s.library.exclusive().await?.create(&found, "queued") }).unwrap();
+    let text = s.text(note.as_str());
+    let of = |name| get_property(&text, name).unwrap();
+    assert_eq!(of("authors"), PropertyValue::List(vec!["[[Gabriel García Márquez|García Márquez, Gabriel]]".into()]));
+    let organization = "[[National Geographic|{National Geographic}]]";
+    assert_eq!(of("translators"), PropertyValue::List(vec![organization.into()]));
+    let item = note_to_csl(&properties(&text), &PropertyNames::default()).unwrap();
+    let item = serde_json::to_value(item).unwrap();
+    assert_eq!(item["author"], json!([{"family": "García Márquez", "given": "Gabriel"}]));
+    assert_eq!(item["editor"], json!([{"family": "Cruz Pérez", "given": "Ana", "non-dropping-particle": "de la"}]));
+    assert_eq!(item["translator"], json!([{"literal": "National Geographic"}]));
 }

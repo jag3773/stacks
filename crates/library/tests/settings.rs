@@ -102,8 +102,8 @@ fn a_round_trip_keeps_every_value_and_the_keys_it_does_not_know() {
 #[test]
 fn a_value_of_the_wrong_type_takes_its_default_and_leaves_the_others() {
     let s = read(json!({
-        "statuses": "queued", "urlProperties": 3, "exportFormat": "docx", "citeFormat": null, "colorMap": 1,
-        "libraryBase": [], "citationStyle": null, "healthStaleDays": -1, "tabletSent": [], "authorsAsLinks": "no",
+        "statuses": "queued", "urlProperties": 3, "exportFormat": "docx", "citeFormat": "nonsense", "colorMap": 1,
+        "libraryBase": [], "citationStyle": 3, "healthStaleDays": -1, "tabletSent": [], "authorsAsLinks": "no",
         "healthStaleStatuses": ["queued", 2], "preferredFormats": [".PDF", 1, "docx"], "zoteroImport": "x",
         "bibliographyImport": { "automaticTags": 1, "tagRules": "a = b: c", "collections": { "x": { "kind": "?" } } },
         "propertyNames": { "title": 4, "doi": "digitalId", "year": "" }, "app": 3, "inboxFolder": "In"

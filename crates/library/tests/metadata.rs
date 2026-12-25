@@ -87,6 +87,18 @@ fn csl_names_keep_their_parts_and_fields_their_first_value() {
     assert_eq!((r.issn.as_deref(), r.year, r.doi.as_deref()), (Some("1234-5678"), Some(1999), Some("10.1/x")));
 }
 
+/// doi.org writes one text where Crossref writes a list.
+#[test]
+fn identifiers_are_read_from_a_text_and_from_a_list() {
+    let read = |work, from| parse_csl(&work, "10.1/x", from).unwrap();
+    let text = json!({ "type": "book", "title": "T", "ISSN": "1234-5678", "ISBN": "978-0-14-312837-3 014312837X" });
+    let r = read(text, "doi.org");
+    assert_eq!((r.issn.as_deref(), r.isbn.as_deref()), (Some("1234-5678"), Some("9780143128373")));
+    let list = json!({ "title": ["T"], "ISSN": ["0017-8012", "1234-5678"], "ISBN": ["9780143128373"] });
+    let r = read(list, "Crossref");
+    assert_eq!((r.issn.as_deref(), r.isbn.as_deref()), (Some("0017-8012"), Some("9780143128373")));
+}
+
 #[test]
 fn an_answer_of_another_shape_gives_nothing() {
     for odd in [json!(null), json!([]), json!("x"), json!({ "title": 5 }), json!({ "title": [] })] {

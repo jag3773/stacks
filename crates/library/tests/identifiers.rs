@@ -71,6 +71,8 @@ fn pubmed_ids_are_named_or_in_a_record_url() {
     assert_eq!(pubmed_id_from_url(" https://www.ncbi.nlm.nih.gov/pubmed/12345678 ").as_deref(), Some("12345678"));
     assert_eq!(pubmed_id_from_url("PMID: 12345678"), None);
     assert_eq!(find_identifier_in_text("(PMID: 123)"), Some(Identifier::new(Pmid, "123")));
+    let both = find_identifier_in_text("PMID: 12345678 and doi:10.1000/x");
+    assert_eq!(both, Some(Identifier::new(Doi, "10.1000/x")), "a DOI comes before it");
 }
 
 #[test]
