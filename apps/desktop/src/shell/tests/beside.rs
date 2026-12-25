@@ -253,3 +253,19 @@ fn a_prompt_left_over_a_list_leaves_the_list_there(cx: &mut TestAppContext) {
         assert!(w.cx.debug_bounds("base").is_some(), "{name}: the list is gone");
     }
 }
+
+#[gpui::test]
+fn the_keys_work_over_a_base_that_cannot_be_read(cx: &mut TestAppContext) {
+    let mut w = open(cx, "keys-broken", "# Fiche\n");
+    fs::write(w.root.join("Cassée.base"), "views: [").unwrap();
+    let file = w.root.join("Cassée.base");
+    w.shell.update_in(w.cx, |s, window, cx| s.open_from_nav(&file, window, cx));
+    w.settle();
+    assert!(w.cx.debug_bounds("base-problem").is_some());
+    assert!(w.cx.debug_bounds("base-count").is_none(), "no count of notes nobody could read");
+    w.keys("secondary-p");
+    assert!(w.shell.read_with(w.cx, |s, _| s.palette.is_some()));
+    w.keys("escape");
+    w.keys("secondary-p");
+    assert!(w.shell.read_with(w.cx, |s, _| s.palette.is_some()));
+}

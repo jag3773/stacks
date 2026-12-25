@@ -33,6 +33,12 @@ impl Render for ListView {
             }
             Ok(_) => self.render_table(window, cx),
         };
+        // Without the table, something still has the keys: the shortcuts of the window go through it.
+        let body = match self.base.is_ok() && self.shown.read {
+            true => body,
+            false => Self::listen(div().track_focus(&self.focus).flex_1().min_h_0().flex().flex_col().child(body), cx)
+                .into_any_element(),
+        };
         div()
             .debug_selector(|| "base".into())
             .size_full()
@@ -207,8 +213,7 @@ impl ListView {
             .text_color(t.soft)
             .child(div().min_w_0().truncate().child(name))
             .children(
-                self.shown
-                    .read
+                (self.shown.read && self.base.is_ok())
                     .then(|| div().debug_selector(|| "base-count".into()).flex_none().whitespace_nowrap().child(said)),
             )
     }
@@ -225,17 +230,17 @@ impl ListView {
             .flex()
             .flex_col()
             .items_center()
+            .text_center()
             .gap(t.px(6.))
             .text_color(t.soft);
         match why {
             None => page.child(said),
-            Some(why) => page
-                .child(div().text_color(t.text).child(said))
-                .child(div().max_w(t.px(520.)).text_center().child(why))
-                .child(tr(
+            Some(why) => {
+                page.child(div().text_color(t.text).child(said)).child(div().max_w(t.px(520.)).child(why)).child(tr(
                     "The view comes back when the file is corrected.",
                     "La vue revient quand le fichier est corrigé.",
-                )),
+                ))
+            }
         }
         .into_any_element()
     }
