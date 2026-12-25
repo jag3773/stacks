@@ -7,7 +7,7 @@ use crate::views::base::ListView;
 
 const BASE: &str = "views:\n  - name: Tout\n    order: [file.name, statut]\n";
 
-fn list(window: &mut Window) -> Entity<ListView> {
+pub(super) fn list(window: &mut Window) -> Entity<ListView> {
     let file = window.root.join("B.base");
     fs::write(&file, BASE).unwrap();
     window.shell.update(window.cx, |s, cx| s.rescan(cx));
@@ -17,7 +17,7 @@ fn list(window: &mut Window) -> Entity<ListView> {
     window.shell.read_with(window.cx, |s, _| s.pane().list_view().cloned().expect("a list"))
 }
 
-fn said(w: &mut Window) -> Vec<String> {
+pub(super) fn said(w: &mut Window) -> Vec<String> {
     w.shell.read_with(w.cx, |s, _| s.toasts.iter().map(|t| t.text.to_string()).collect())
 }
 
@@ -110,7 +110,7 @@ fn a_split_never_replaces_a_note_the_app_does_not_know_yet(cx: &mut TestAppConte
     assert_eq!(w.saved(), "# Fiche\n\nun\n");
 }
 
-fn merge(w: &mut Window, into: &str) {
+pub(super) fn merge(w: &mut Window, into: &str) {
     w.cx.dispatch_action(crate::actions::MergeNote);
     w.typed(into);
     w.keys("enter");
