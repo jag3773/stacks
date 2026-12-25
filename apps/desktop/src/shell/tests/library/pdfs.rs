@@ -132,7 +132,7 @@ fn a_command_of_the_vault_needs_a_yes(cx: &mut TestAppContext) {
     }
     assert!(!ran.exists());
     act(&shell, cx, Shell::extract_note);
-    cx.simulate_keystrokes("enter");
+    press_button(2, cx);
     until("read", cx, |_| note(&root).contains("quick brown"));
     assert!(ran.exists());
     // Allowed, it is not asked again, and a saved PDF is read by itself; its own writing starts nothing.

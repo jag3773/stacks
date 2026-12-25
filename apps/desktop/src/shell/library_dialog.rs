@@ -104,6 +104,19 @@ impl Shell {
         view
     }
 
+    /// The same for commands that came with the vault: Enter alone does not let them run.
+    pub(super) fn risky_question(
+        &mut self,
+        title: &str,
+        lines: &[&str],
+        act: impl Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let view = self.question(title, lines, tr("Allow", "Autoriser"), act, window, cx);
+        view.update(cx, |ask, _| ask.risky = true);
+    }
+
     /// The question shown says where the work it began is, or why it failed.
     pub(super) fn answer_step(&self, step: Step, cx: &mut Context<Self>) {
         if let Some(view) = self.dialog_of::<Ask>() {

@@ -158,7 +158,7 @@ impl Shell {
             this.allow_command(&known, cx);
             this.git_sync(window, cx);
         };
-        self.question(title, &lines, tr("Allow", "Autoriser"), allow, window, cx);
+        self.risky_question(title, &lines, allow, window, cx);
     }
 
     pub(super) fn sync_failed(&mut self, why: &git::Fail, cx: &mut Context<Self>) {

@@ -312,7 +312,7 @@ fn the_commands_of_a_git_folder_wait_for_the_user(cx: &mut TestAppContext) {
     // Refused, it is asked again; allowed, the sync goes on and the next one asks nothing.
     sync(cx);
     assert!(asked(cx));
-    cx.simulate_keystrokes("enter");
+    super::library::press_button(2, cx);
     cx.run_until_parked();
     assert!(ran.exists() && shell.read_with(cx, |s, _| s.told(Tone::Done, "Synchronisé")));
     sync(cx);

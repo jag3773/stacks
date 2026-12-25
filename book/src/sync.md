@@ -47,7 +47,7 @@ The trash (`.trash`) is left out of the repository, through a `.gitignore`. A re
 
 ### Commands that a vault brings
 
-A `.git` folder can name commands that git runs by itself: hooks, and settings such as `core.fsmonitor`, `core.sshCommand` or a filter. A clone never brings any, but a vault received as an archive, or copied from another computer, may. Before the first sync that would run them, Stacks shows them and asks. Your answer is kept on this computer, and you are asked again only if they change. The commands of your own git settings are not concerned.
+A `.git` folder can name commands that git runs by itself: hooks, and settings such as `core.fsmonitor`, `core.sshCommand` or a filter. A clone never brings any, but a vault received as an archive, or copied from another computer, may. Before the first sync that would run them, Stacks shows them and asks. Enter does not answer this question: press **Allow**, with the mouse or by Tab. Your answer is kept on this computer, and you are asked again only if they change. The commands of your own git settings are not concerned.
 
 ### What it refuses
 

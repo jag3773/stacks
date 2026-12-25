@@ -72,6 +72,25 @@ fn a_question_stays_until_it_is_answered(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<Ask>().is_none()));
 }
 
+/// A command that a vault brings is not let run by a key pressed once too often: its button must be reached.
+#[gpui::test]
+fn enter_alone_does_not_allow_a_vaults_command(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "dialog-risky");
+    let allowed = std::rc::Rc::new(std::cell::Cell::new(0));
+    let count = allowed.clone();
+    shell.update_in(cx, |s, window, cx| {
+        let act = move |_: &mut Shell, _: &mut Window, _: &mut Context<Shell>| count.set(count.get() + 1);
+        s.risky_question("Lancer ?", &["rm"], act, window, cx);
+    });
+    cx.simulate_keystrokes("enter enter");
+    settle(cx);
+    assert_eq!(allowed.get(), 0);
+    assert!(shell.read_with(cx, |s, _| s.dialog_of::<Ask>().is_some()), "the question stays");
+    // Cancel, then Allow.
+    press_button(2, cx);
+    assert_eq!(allowed.get(), 1);
+}
+
 /// A report is copied whole, whatever it shows.
 #[gpui::test]
 fn a_report_is_copied_whole(cx: &mut TestAppContext) {

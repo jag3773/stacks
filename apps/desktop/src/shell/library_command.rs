@@ -61,6 +61,6 @@ impl Shell {
                 act(this, window, cx);
             }
         };
-        self.question(title, &lines, tr("Allow", "Autoriser"), allow, window, cx);
+        self.risky_question(title, &lines, allow, window, cx);
     }
 }
