@@ -625,3 +625,31 @@ fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Schéma", "Données", "Photo"]);
     assert!(shell.read_with(cx, |s, _| matches!(s.pane().file().map(|f| &f.kind), Some(FileKind::Image))));
 }
+
+/// What shows nothing in the window, a PDF the system opens or a file that cannot be read, leaves the tab shown.
+#[gpui::test]
+fn opening_an_attachment_keeps_the_tab_shown(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "tabs-attachment");
+    for name in ["Alpha", "Beta", "Gamma"] {
+        fs::write(root.join(format!("{name}.md")), format!("# {name}\n\n[[rapport.pdf]]\n")).unwrap();
+    }
+    fs::write(root.join("rapport.pdf"), "%PDF").unwrap();
+    fs::write(root.join("Illisible.md"), [0xff, 0xfe, 0x00]).unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    settle(cx);
+    for name in ["Alpha", "Beta", "Gamma"] {
+        shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join(format!("{name}.md")), window, cx));
+    }
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Beta.md"), window, cx));
+    let shown = |cx: &mut gpui::VisualTestContext| {
+        settle(cx);
+        shell.read_with(cx, |s, _| (s.pane().path.clone(), s.panes.len()))
+    };
+    let beta = (Some(root.join("Beta.md")), 3);
+    assert_eq!(shown(cx), beta);
+    shell.update_in(cx, |s, window, cx| s.follow(&Link::Wiki("rapport.pdf".into()), window, cx));
+    assert_eq!(shell.read_with(cx, |s, _| s.opened.len()), 1);
+    assert_eq!(shown(cx), beta, "after the PDF");
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Illisible.md"), window, cx));
+    assert_eq!(shown(cx), beta, "after the file that cannot be read");
+}

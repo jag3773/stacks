@@ -734,15 +734,16 @@ impl Shell {
                 self.touch(path);
             }
             None => {
-                let spare = self.spare_tab(cx);
+                let (from, spare) = (self.active, self.spare_tab(cx));
                 if !spare {
                     self.add_tab(window, cx);
                 }
                 self.open_note(path, cx);
                 // Nothing to show (an attachment, opened by the system; an unreadable file): the
-                // new tab goes away.
+                // new tab goes away, and the tab that was shown is again. It is the last one made: no index shifts.
                 if !spare && self.pane().path.is_none() && self.pane().file().is_none() {
-                    return self.close_tab(self.active, window, cx);
+                    self.close_tab(self.active, window, cx);
+                    self.active = from;
                 }
             }
         }
