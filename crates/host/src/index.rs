@@ -7,7 +7,7 @@ use std::{
 };
 
 use platform::config;
-use store::{Index, StoreError, Vault, clean, relink::renaming_alone};
+use store::{Index, StoreError, Vault, clean, index::Progress, relink::renaming_alone};
 
 /// Two connections to the index, each used by one thread at a time: a question does not wait for a refresh.
 /// A program opens one of these for a vault and shares it (`Arc`): a rename notes what it does in a file named
@@ -59,11 +59,15 @@ impl VaultIndex {
     /// What a launch does once: removes what a killed write left, ends a rename that was cut short, and takes
     /// in what changed on the disk since.
     pub fn catch_up(&self) -> Result<(), StoreError> {
+        self.catch_up_with(&mut |_| {})
+    }
+
+    /// `catch_up`, telling `progress` how far it is: the first time, every note is read.
+    pub fn catch_up_with(&self, progress: &mut dyn FnMut(Progress)) -> Result<(), StoreError> {
         clean::clean_up(self.vault.root());
-        self.renaming(|index| {
-            index.finish_renames()?;
-            index.refresh().map(drop)
-        })
+        // Not for the reading: a rename of another program would wait for the whole vault.
+        self.renaming(Index::finish_renames)?;
+        self.write(|index| index.refresh_with(progress).map(drop))
     }
 
     pub fn vault(&self) -> &Vault {

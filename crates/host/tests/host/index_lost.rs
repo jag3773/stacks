@@ -171,3 +171,23 @@ fn a_merge_misses_no_link_whatever_it_is_written_with() {
     let notes: Vec<&str> = found.iter().map(|(note, _)| note.stem()).collect();
     assert_eq!(notes, ["1", "2", "3", "4", "5", "7", "8"]);
 }
+
+/// The first reading of a vault says how far it is, and a rename of another program does not wait for its end.
+#[test]
+fn the_first_reading_says_how_far_it_is() {
+    let (d, cache) = (small(), TempDir::new("host-first"));
+    let (index, other) = (VaultIndex::open_in(&d.root, &cache).unwrap(), VaultIndex::open_in(&d.root, &cache).unwrap());
+    let (mut told, mut free) = (Vec::new(), true);
+    index
+        .catch_up_with(&mut |progress| {
+            told.push(progress.reparsed);
+            let start = std::time::Instant::now();
+            let file = other.read(|index| index.file().to_path_buf());
+            free &= store::relink::renaming_alone(&file).is_some() && start.elapsed().as_secs() < 5;
+        })
+        .unwrap();
+    assert!(told.is_sorted() && told.last() == Some(&300), "{told:?}");
+    assert!(free);
+    // The next launch reads nothing again.
+    index.catch_up_with(&mut |progress| assert_eq!(progress.reparsed, 0)).unwrap();
+}
