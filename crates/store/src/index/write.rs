@@ -129,6 +129,12 @@ fn to_json(value: &PropertyValue) -> String {
 }
 
 pub(super) fn from_json(json: &str) -> PropertyValue {
+    // Most are plain texts, and a list view reads a hundred thousand of them at once.
+    if let Some(text) = json.strip_prefix('"').and_then(|rest| rest.strip_suffix('"'))
+        && !text.contains('\\')
+    {
+        return PropertyValue::Text(text.to_string());
+    }
     match serde_json::from_str(json) {
         Ok(Value::String(s)) => PropertyValue::Text(s),
         Ok(Value::Number(n)) => n.as_f64().map_or(PropertyValue::Null, PropertyValue::Number),

@@ -7,6 +7,7 @@
 //! This module owns `index.sqlite` and its tables (AGENTS.md, rule 3); `scan` is their only writer.
 
 mod dump;
+mod facts;
 mod library;
 mod listing;
 mod names;
@@ -29,6 +30,7 @@ use rusqlite::Connection;
 
 use crate::{error::StoreError, files::Vault, walk::WalkReport};
 
+pub use facts::{Asked, Facts};
 pub use listing::{Listing, Version};
 pub(crate) use names::{Names, is_relative, moved};
 pub use scan::{Progress, RefreshStats};
