@@ -106,6 +106,8 @@ mod tests {
     fn cleaning_a_home_folder_stays_on_its_disk() {
         let top = platform::scratch::TempDir::new("clean-disks");
         let _config = platform::config::isolate(&top.join("me"));
+        // A home folder exists: one that does not is not known by its real path, which on a Mac is another.
+        fs::create_dir_all(platform::config::home().unwrap()).unwrap();
         let staged = |folder: &str| {
             let dir = top.join(folder);
             fs::create_dir_all(&dir).unwrap();
