@@ -35,6 +35,8 @@ pub struct Editor {
     pub mode: Mode,
     pub selection: Option<Range<usize>>,
     pub clipboard: String,
+    /// An insertion began and nothing changed yet.
+    fresh_insertion: bool,
     /// The searches and `:` commands asked for.
     pub asked: Vec<String>,
     undo: Vec<(String, usize)>,
@@ -110,12 +112,18 @@ impl Editor {
 
     fn apply(&mut self, ops: &[EditOp]) {
         let before = (self.text.clone(), self.cursor);
+        // The change that opened an insertion and what was typed in it are one step.
+        let joined = self.mode == Mode::Insert && !self.fresh_insertion;
+        self.fresh_insertion = false;
         for op in ops {
             match op {
                 EditOp::MoveCursor(at) => (self.cursor, self.selection) = (*at, None),
                 EditOp::Select(range) => self.selection = Some(range.clone()),
                 EditOp::Replace { range, with } => self.text.replace_range(range.clone(), with),
-                EditOp::SetMode(mode) => self.mode = *mode,
+                EditOp::SetMode(mode) => {
+                    self.mode = *mode;
+                    self.fresh_insertion = *mode == Mode::Insert && self.text == before.0;
+                }
                 EditOp::Undo => self.go_back(false),
                 EditOp::Redo => self.go_back(true),
                 EditOp::Yank { text, .. } => self.clipboard = text.clone(),
@@ -129,7 +137,9 @@ impl Editor {
         assert!(self.text.is_char_boundary(self.cursor));
         assert_eq!(self.mode, self.state.mode());
         if self.text != before.0 && !ops.iter().any(|op| matches!(op, EditOp::Undo | EditOp::Redo)) {
-            self.undo.push(before);
+            if !joined {
+                self.undo.push(before);
+            }
             self.redo.clear();
         }
     }

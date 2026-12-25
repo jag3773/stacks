@@ -12,11 +12,15 @@ use super::editor::{Editor, Row, marked};
 fn in_vim(cases: &[(String, Vec<(String, String)>)]) -> Vec<(String, bool)> {
     const SCRIPT: &str = r#"
 set encoding=utf-8 shiftwidth=4 expandtab nojoinspaces noautoindent belloff=all viminfo=
+" Columns count in characters here, wide ones too: a note is not drawn on a grid.
+call setcellwidths([[0x5b57, 0x5b57, 1], [0x6f22, 0x6f22, 1], [0x1f642, 0x1f642, 1]])
 for line in readfile('cases')
   let [text, row, col, commands] = json_decode(line)
   exe "normal! \<Esc>"
   enew!
+  set undolevels=-1
   call setline(1, split(text, "\n", 1))
+  set undolevels=1000
   call setreg('"', '', 'c')
   call cursor(row, col)
   for [keys, typed] in commands
@@ -119,7 +123,7 @@ fn command(dice: &mut Dice, visual: bool, on_empty: bool) -> (String, String) {
         5 | 6 if visual => dice.pick(objects).to_string(),
         // Past the last line, Vim's `4J` moves the cursor for nothing.
         5 if !visual => "J".into(),
-        6..=7 if !visual => c + dice.pick(&["x", "D", "ra", "~", "p", "P", "p"]),
+        6..=7 if !visual => c + dice.pick(&["x", "D", "ra", "~", "p", "P", "p", "ré", "r🙂", "ugg0", "<C-r>gg0"]),
         8 if !visual => c + dice.pick(&["i", "a", "I", "A", "o", "O"]),
         _ if visual => dice.pick(&["v", "V"]).to_string(),
         _ => dice.pick(&["v", "V", "."]).to_string(),
@@ -143,10 +147,12 @@ fn random_keys_do_what_vim_does() {
     let common = ["a", "b", "ab", " ", " ", "\n", "\n", ".", "é", "\n\n", "  ", "x_1"];
     let brackets = [&common[..], &["(", ")", "[", "]", "{", "}", "(a)"]].concat();
     let quotes = [&common[..], &["\"", "'", "\"", "'"]].concat();
+    // What notes are made of, characters of two code points left out: Vim joins them its own way.
+    let notes = [&common[..], &["🙂", "漢字", "| a | é |", "|---|", "- [ ] ", "# ", "[[", "]]", "…", "l’"]].concat();
     let steps = std::env::var("STEPS").ok().and_then(|s| s.parse().ok()).unwrap_or(3);
     let mut cases = Vec::new();
     for turn in 0..total {
-        let bits = if turn % 2 == 0 { &brackets } else { &quotes };
+        let bits = [&brackets, &quotes, &notes][turn % 3];
         let mut text: String = (0..dice.roll(24) + 1).map(|_| dice.pick(bits)).collect();
         let cuts: Vec<usize> = (0..=text.len()).filter(|&i| text.is_char_boundary(i)).collect();
         let mut at = cuts[dice.roll(cuts.len())];
