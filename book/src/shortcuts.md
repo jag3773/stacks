@@ -14,6 +14,13 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | `Ctrl+Shift+A` | Add a source to the library, from its DOI, ISBN, address or title |
 |  | New reference, entered by hand |
 | `Ctrl+Alt+K` | Cite one source or several where the cursor is; or type \[@ in the note |
+|  | Write at the end of the note the bibliography of what it cites, or write it again |
+|  | Copy the citation of the open reference, in the style of the settings |
+|  | Copy the bibliography of the open note or list: a source, or all that is cited or listed |
+|  | The same bibliography, in Markdown |
+|  | Copy the open reference as \[@citekey\] |
+|  | Copy the open reference in the format of the bibliography file |
+|  | Write the bibliography file of the settings, for Pandoc, Quarto or LaTeX |
 | `Ctrl+Shift+Y` | The library: the list of your sources |
 | `Ctrl+Alt+I` | The inbox: what waits to be filed in the library |
 |  | Create the library's list, a .base file |

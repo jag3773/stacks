@@ -48,7 +48,7 @@ The **Library** section holds the settings of [the library](library.md): its fol
 
 **File, complete and export by itself** decides if Stacks may work on the library without being asked. When the Stacks plugin for Obsidian is installed in the vault it is off, because both would act on the same files. Turning it on then asks you first. Turn off the plugin's own automatic work before you do.
 
-The settings of [citations](library.md#cite-a-source) say how one is inserted.
+The settings of citations say how [one is inserted](library.md#cite-a-source), and in which [style](library.md#bibliographies). Those of the bibliography file say [what is exported](library.md#export-for-pandoc-quarto-or-latex), and where.
 
 ## Theme
 

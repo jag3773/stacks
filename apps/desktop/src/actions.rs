@@ -65,6 +65,7 @@ actions!(
         CopyBibliographyMarkdown,
         CopyPandoc,
         CopyEntry,
+        ExportBibliography,
         ShowLibrary,
         ShowInbox,
         LibrarySettings,

@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 
 use ::library::{
     automatic::{Event, Settling},
+    export::AutoExport,
     properties::PropertyKey,
     roundtrip::FileStat,
     settings::{Settings, setting_path},
@@ -58,6 +59,8 @@ pub(super) struct Watch {
     sources: Settling,
     pdfs: Settling,
     copies: Settling,
+    /// The bibliography file, written once the sources are left alone.
+    export: AutoExport,
     /// What the inbox is filed from, as it was last looked at.
     inbox_of: Option<Option<VaultPath>>,
     known: HashMap<VaultPath, Stamp>,
@@ -87,6 +90,7 @@ impl Watch {
             sources: Settling::notes(),
             pdfs: Settling::notes(),
             copies: Settling::notes(),
+            export: AutoExport::default(),
             inbox_of: None,
             known: HashMap::new(),
             version: None,
@@ -117,6 +121,9 @@ impl Watch {
         self.todo.extend(self.sources.due(now).into_iter().map(Work::Complete));
         self.todo.extend(self.pdfs.due(now).into_iter().map(Work::Extract));
         self.todo.extend(self.copies.due(now).into_iter().map(Work::Check));
+        if self.export.due(&settings, now) {
+            self.todo.push_back(Work::Export);
+        }
         let mut stopped = held && self.tablet.is_some();
         if held {
             // Given back, they wait for the next save.
@@ -129,7 +136,7 @@ impl Watch {
         }
         let work = if news.busy { None } else { self.todo.pop_front() };
         let dues = [&self.inbox, &self.sources, &self.pdfs, &self.copies].into_iter().filter_map(Settling::next_due);
-        let next = dues.chain(self.tablet.as_ref().map(|tablet| tablet.next)).min();
+        let next = dues.chain(self.tablet.as_ref().map(|tablet| tablet.next)).chain(self.export.next_due()).min();
         Round { work, wait: next.map(|next| Duration::from_millis(next.saturating_sub(now))), command: stopped }
     }
 
@@ -139,7 +146,7 @@ impl Watch {
             Work::Complete(due) => (&mut self.sources, due),
             Work::Extract(due) => (&mut self.pdfs, due),
             Work::Check(due) => (&mut self.copies, due),
-            Work::Send(_) | Work::CheckAll => return,
+            Work::Send(_) | Work::CheckAll | Work::Export => return,
         };
         queue.finished(&due.path, now, ended == Ended::Retry);
         if ended == Ended::Typing {
@@ -227,6 +234,7 @@ impl Watch {
             _ => Event::Changed,
         };
         shelf.inbox.notice(&mut self.inbox, &path, event, now);
+        self.export.changed(settings, &path, now);
         if path.is_note() {
             shelf.completer.notice(&mut self.sources, &path, event, now);
             self.follow_status(shelf, settings, path, event);

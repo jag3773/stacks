@@ -56,6 +56,7 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
                 k!(CopyBibliographyMarkdown),
                 k!(CopyPandoc),
                 k!(CopyEntry),
+                k!(ExportBibliography),
                 k!(ShowLibrary),
                 k!(ShowInbox),
                 k!(CreateLibraryList),

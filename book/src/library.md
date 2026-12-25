@@ -49,6 +49,26 @@ Three settings say how it is written:
 
 The list is offered in notes, not in the cards of a canvas or a board.
 
+## Bibliographies
+
+These commands are in the palette. They use the citation style of the settings: Chicago, author and date, unless you name a `.csl` file of your vault. A second setting names a CSL locale file, for a language other than American English.
+
+- **Copy formatted bibliography** copies the bibliography of what is open. For a source, that is its entry. For the library's list, it is every source of its folder: the filters of the list do not count. For any other note, it is what the note cites, with links or with `[@citekey]`. The menu of a file or a folder has it too.
+- **Copy bibliography as Markdown** does the same, and keeps the italics as `*…*`. The first one copies plain text, without italics.
+- **Insert or refresh the bibliography** writes it at the end of the note, between two comment lines (`<!-- stacks:bibliography:start -->` and its end). You can move all of it elsewhere in the note. Ask again once the note cites something else: only what is between those lines changes. `Ctrl + Z` undoes it.
+- **Copy formatted citation for current reference** copies `(Smith 2020)`, and **Copy citekey as Pandoc citation** copies `[@smith2020]`.
+- In the library's list, select several sources: the bar offers **Copy citation** and **Copy bibliography**.
+
+The message says what was left out: a citekey that is not in your library, a source without a citekey, a source that lacks an author, a title or a date.
+
+## Export for Pandoc, Quarto or LaTeX
+
+**Export bibliography** writes one file with all your sources, at the place and in the format the settings say: CSL-JSON, BibLaTeX or BibTeX. A filter, such as `status: processed`, keeps only some of them. If something is wrong with a source, a report says what.
+
+With **Write it again when a source changes** on, the file is written again a few seconds after a source changes. This needs **File, complete and export by itself** too.
+
+**Copy bibliography entry for current reference** copies the entry of one source, in the same format.
+
 ## The inbox
 
 Drop a page saved by a web clipper, a PDF, an EPUB, a Kindle book, a Word or an OpenDocument file in the folder `Inbox` of the vault. Stacks reads the identifier in it, looks the source up, writes its note, and puts the file with your attachments. A message says what was filed. What came while the app was closed is filed when you open it.

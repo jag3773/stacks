@@ -127,3 +127,57 @@ fn the_style_and_the_language_are_those_of_the_settings(cx: &mut TestAppContext)
     act(CopyCitation, cx);
     said(&shell, Tone::Failed, "Styles/gone.csl", cx);
 }
+
+#[gpui::test]
+fn the_bibliography_file_is_written_when_asked(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = library(cx, "export");
+    settings(&root, r#"{"exportPath": ""}"#, cx);
+    act(ExportBibliography, cx);
+    said(&shell, Tone::Failed, "Choisissez d'abord un fichier de bibliographie", cx);
+    settings(&root, r#"{"exportPath": "out/library.bib", "exportFormat": "bibtex"}"#, cx);
+    act(ExportBibliography, cx);
+    said(&shell, Tone::Done, "2 références écrites dans out/library.bib (BibTeX)", cx);
+    let file = fs::read_to_string(root.join("out/library.bib")).unwrap();
+    assert!(file.contains("{quist2020,") && file.contains("{vendel1998,"), "{file}");
+    act(ExportBibliography, cx);
+    said(&shell, Tone::Done, "déjà à jour", cx);
+    // A filter, and a source without a citekey: a report says what to check.
+    write(&root, "References/sans.md", "---\ntitle: Sans clé\nyear: 1998\n---\n");
+    settings(&root, r#"{"exportPath": "out/library.json", "exportFilter": "year: 1998"}"#, cx);
+    act(ExportBibliography, cx);
+    said(&shell, Tone::Done, "1 laissées de côté par le filtre", cx);
+    assert!(cx.debug_bounds("dialog-report").is_some());
+    let file = fs::read_to_string(root.join("out/library.json")).unwrap();
+    assert!(file.contains("vendel1998") && !file.contains("quist2020"), "{file}");
+}
+
+#[gpui::test]
+fn the_file_follows_the_sources_when_the_settings_say_so(cx: &mut TestAppContext) {
+    let (root, _shell, cx, _config) = library(cx, "export-auto");
+    let file = root.join("library.json");
+    let auto = r#"{"exportPath": "library.json", "autoExport": true}"#;
+    settings(&root, auto, cx);
+    pass(6000, cx);
+    assert!(!file.exists(), "nothing changed yet");
+    source(&root, "ong1982", "Orality", "Walter Ong", 1982);
+    // One round of the watcher, and some.
+    cx.executor().advance_clock(WATCH + Duration::from_secs(1));
+    settle(cx);
+    assert!(!file.exists(), "one may still be typing");
+    by_itself("the file", cx, |_| fs::read_to_string(&file).is_ok_and(|text| text.contains("ong1982")));
+    // A source put away leaves it too.
+    fs::remove_file(root.join("References/quist2020.md")).unwrap();
+    pass(1000, cx);
+    by_itself("one less", cx, |_| fs::read_to_string(&file).is_ok_and(|text| !text.contains("quist2020")));
+    // Another note is none of its business; and off is off.
+    fs::remove_file(&file).unwrap();
+    write(&root, "Courses.md", "du lait\n");
+    pass(1000, cx);
+    pass(6000, cx);
+    assert!(!file.exists());
+    settings(&root, r#"{"exportPath": "library.json", "autoExport": true, "app": {"automations": false}}"#, cx);
+    source(&root, "ong1983", "Orality", "Walter Ong", 1983);
+    pass(1000, cx);
+    pass(6000, cx);
+    assert!(!file.exists());
+}

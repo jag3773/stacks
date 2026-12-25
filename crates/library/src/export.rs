@@ -67,6 +67,11 @@ impl AutoExport {
         self.due_ms.take_if(|due| *due <= now_ms).is_some() && settings.auto_export
     }
 
+    /// When it is due, in the milliseconds the changes were told with.
+    pub fn next_due(&self) -> Option<u64> {
+        self.due_ms
+    }
+
     /// Forgets the export that waits: the setting was turned off, or the vault is closing.
     pub fn cancel(&mut self) {
         self.due_ms = None;

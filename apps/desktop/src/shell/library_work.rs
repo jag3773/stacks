@@ -21,6 +21,8 @@ pub(super) enum Work {
     /// The whole tablet folder, or one file of it.
     CheckAll,
     Check(Due),
+    /// The bibliography file of the settings.
+    Export,
 }
 
 /// How it ended.
@@ -93,6 +95,12 @@ pub(super) async fn carry_out(shelf: Arc<Shelf>, work: Work) -> Ran {
                 ran.said.push((Tone::Failed, e.to_string(), None));
             }
             ran.said.extend(ui.told());
+        }
+        // In silence, as nobody asked: only a failure is told.
+        Work::Export => {
+            let failure = library_export::write_out(&shelf).err().map(|why| why.to_string());
+            let what = tr("Bibliography not exported", "Bibliographie non exportée");
+            ran.said.extend(failure.map(|why| failed(what, why)));
         }
         Work::Check(Due { path, .. }) => {
             let ui = Listener::default();

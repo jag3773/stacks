@@ -100,6 +100,17 @@ pub(super) fn rows() -> Vec<CommandSpec> {
                 "Copier la référence ouverte dans le format du fichier de bibliographie",
             ))
             .edit(),
+        s::<ExportBibliography>()
+            .does(|this, window, cx| this.export_bibliography(window, cx))
+            .label(tr("Export bibliography", "Exporter la bibliographie"))
+            .icon("c-up.svg")
+            .group(Library)
+            .also("bibtex biblatex csl json pandoc")
+            .help(tr(
+                "Write the bibliography file of the settings, for Pandoc, Quarto or LaTeX",
+                "Écrire le fichier de bibliographie des réglages, pour Pandoc, Quarto ou LaTeX",
+            ))
+            .edit(),
         s::<ShowLibrary>()
             .does(|this, window, cx| this.show_library(window, cx))
             .label(tr("Show the library", "Afficher la bibliothèque"))
