@@ -76,11 +76,16 @@ fn web(written: &str) -> Option<String> {
     web_url(trim(written)).map(String::from)
 }
 
+/// The address is this computer's, or one of its network.
+fn leads_nearby(url: &str) -> bool {
+    Url::parse(url).is_ok_and(|url| url.host_str().is_some_and(is_nearby))
+}
+
 /// The places an Unpaywall record gives, the best one first and none twice.
 pub fn parse_unpaywall(record: &Value) -> Vec<PdfCandidate> {
     let mut out: Vec<PdfCandidate> = Vec::new();
     for place in record.get("best_oa_location").into_iter().chain(items(record, "oa_locations")).take(50) {
-        let Some(url) = field(place, "url_for_pdf").and_then(web) else { continue };
+        let Some(url) = field(place, "url_for_pdf").and_then(web).filter(|url| !leads_nearby(url)) else { continue };
         if out.iter().any(|c| c.url == url) {
             continue;
         }
@@ -201,7 +206,8 @@ pub async fn find_pdf_candidates(http: &dyn Http, doi: Option<&str>, url: Option
     }
     let landing = match doi {
         Some(doi) => Some(format!("https://doi.org/{}", encode_uri(doi))),
-        None => url.and_then(web),
+        // The address of the note is no better known than another: as for a lookup, only the web is asked.
+        None => url.and_then(web).filter(|url| !leads_nearby(url)),
     };
     if let Some(landing) = landing {
         match ask_landing_page(http, &landing).await {
@@ -257,8 +263,7 @@ async fn ask_landing_page(http: &dyn Http, url: &str) -> Result<String, String> 
     }
     let html = decode_text(&res.body, header(&res, "content-type"));
     // The page of a publisher has no file on this computer, nor on its network.
-    let near = |url: &str| Url::parse(url).is_ok_and(|url| url.host_str().is_some_and(is_nearby));
-    let pdf = if is_block_page(&html) { None } else { pdf_url_from_page(&html).filter(|pdf| !near(pdf) || near(url)) };
+    let pdf = if is_block_page(&html) { None } else { pdf_url_from_page(&html).filter(|pdf| !leads_nearby(pdf)) };
     pdf.ok_or_else(|| tr("The landing page links no PDF.", "La page de l'article ne mène à aucun PDF.").to_string())
 }
 

@@ -2,7 +2,7 @@
 //! their answers complete each other.
 
 use futures::future::{BoxFuture, FutureExt, ready};
-use logic::lang::tr;
+use logic::{lang::tr, net::is_nearby};
 
 use super::{
     arxiv::lookup_arxiv,
@@ -196,6 +196,13 @@ impl Asked<'_> {
     }
 
     async fn url(&mut self, url: &str) -> Option<ReferenceData> {
+        // A note may come from anywhere: its address must not have this app ask a router or another program here.
+        if url::Url::parse(url).is_ok_and(|url| url.host_str().is_some_and(is_nearby)) {
+            let why = tr("this address is not one of the web", "cette adresse n'est pas sur le web");
+            let why = SourceError::Http(HttpError::Other(why.into()));
+            self.failed.push(SourceFailure { source: tr("web page", "page web"), why });
+            return None;
+        }
         let found = lookup_github(self.http, url).await;
         if let Some(repo) = self.note("GitHub", found) {
             return Some(repo);
