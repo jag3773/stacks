@@ -42,34 +42,32 @@ impl Index {
             self.refresh()?;
         }
         let (plan, body) = self.plan_merge(from, into, &body)?;
-        // Before anything is written: what each note says now.
-        let read = |note: &VaultPath| self.vault().read_text(note).ok().map(|text| (note.clone(), text));
-        let before: Vec<_> = plan.notes.iter().map(|rewrite| &rewrite.note).filter_map(read).collect();
-        let host = self.vault().read_text(into)?;
-
         let journal = self.journal(std::process::id());
         journal.parent().map(fs::create_dir_all).transpose().map_err(|e| StoreError::Index(e.to_string()))?;
         platform::atomic::write(&journal, plan.to_json()).map_err(|e| StoreError::Index(e.to_string()))?;
-        let moved = self.edit(into, |text| Some(joined(text, &body))).and_then(|_| self.vault().trash(from));
+        // Each text as it was when it was written over: another program may write until that moment, and after it.
+        let mut texts = Vec::new();
+        let moved = self.edit(into, |text| Some(joined(text, &body))).and_then(|text| {
+            texts.extend(text);
+            self.vault().trash(from)
+        });
         let trashed = match moved {
             Ok(trashed) => trashed,
             Err(e) => {
                 fs::remove_file(&journal).ok();
                 // The note stayed: its text does not stay twice.
-                self.edit(into, |text| (text == joined(&host, &body)).then(|| host.clone())).ok();
+                for text in texts {
+                    self.edit(into, |now| (now == text.now).then(|| text.was.clone())).ok();
+                }
                 return Err(e);
             }
         };
-        let done = self.carry_out(&plan);
+        let done = self.carry_out(&plan, |text| match texts.iter_mut().find(|known| known.note == text.note) {
+            Some(known) if known.now == text.was => known.now = text.now,
+            _ => texts.push(text),
+        });
         fs::remove_file(&journal).ok();
         self.follow(&plan, &done)?;
-        let mut texts = Vec::new();
-        for (note, was) in std::iter::once((into.clone(), host)).chain(before.into_iter().filter(|(n, _)| n != into)) {
-            let now = self.vault().read_text(&note).unwrap_or_default();
-            if now != was {
-                texts.push(Text { note, was, now });
-            }
-        }
         Ok(Merged { from: from.clone(), into: into.clone(), trashed, texts, failed: done.failed })
     }
 
@@ -81,10 +79,11 @@ impl Index {
         back.parent().map(fs::create_dir_all).transpose().map_err(|e| StoreError::from_io(&merged.from, e))?;
         crate::vault::rename(&gone, &back).map_err(|e| StoreError::from_io(&merged.from, e))?;
         let mut done = Relinked::default();
-        for text in &merged.texts {
+        // The last one written first: a note may have been written twice.
+        for text in merged.texts.iter().rev() {
             match self.edit(&text.note, |now| (now == text.now).then(|| text.was.clone())) {
-                Ok(true) => done.rewritten.push(text.note.clone()),
-                Ok(false) => done.failed.push((text.note.clone(), StoreError::ChangedOnDisk(text.note.clone()))),
+                Ok(Some(_)) => done.rewritten.push(text.note.clone()),
+                Ok(None) => done.failed.push((text.note.clone(), StoreError::ChangedOnDisk(text.note.clone()))),
                 Err(e) => done.failed.push((text.note.clone(), e)),
             }
         }

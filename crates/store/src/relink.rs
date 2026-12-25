@@ -78,7 +78,7 @@ impl Index {
             fs::remove_file(&journal).ok();
             return Err(e);
         }
-        let done = self.carry_out(&plan);
+        let done = self.carry_out(&plan, drop);
         fs::remove_file(&journal).ok();
         self.follow(&plan, &done)?;
         Ok(done)
@@ -96,7 +96,7 @@ impl Index {
             let plan = fs::read_to_string(self.journal(pid)).ok().and_then(|text| Plan::from_json(&text));
             // Killed before the rename itself: nothing happened.
             if let Some(plan) = plan.filter(|p| self.vault().exists(&p.to) && !self.still_there(p)) {
-                let done = self.carry_out(&plan);
+                let done = self.carry_out(&plan, drop);
                 self.follow(&plan, &done)?;
                 all.rewritten.extend(done.rewritten);
                 all.failed.extend(done.failed);
@@ -144,22 +144,25 @@ impl Index {
         plan
     }
 
-    /// Rewrites the notes of the plan. Doing it twice changes nothing more.
-    fn carry_out(&self, plan: &Plan) -> Relinked {
+    /// Rewrites the notes of the plan, and gives `keep` each text. Doing it twice changes nothing more.
+    fn carry_out(&self, plan: &Plan, mut keep: impl FnMut(Text)) -> Relinked {
         let mut done = Relinked::default();
         for rewrite in &plan.notes {
             match self.rewrite(rewrite) {
-                Ok(true) => done.rewritten.push(rewrite.note.clone()),
-                Ok(false) => {}
+                Ok(Some(text)) => {
+                    done.rewritten.push(rewrite.note.clone());
+                    keep(text);
+                }
+                Ok(None) => {}
                 Err(e) => done.failed.push((rewrite.note.clone(), e)),
             }
         }
         done
     }
 
-    /// Rewrites the links of one note; false if there is nothing to change. A note written by somebody else
+    /// Rewrites the links of one note; `None` if there is nothing to change. A note written by somebody else
     /// in the meantime is read again.
-    fn rewrite(&self, rewrite: &Rewrite) -> Result<bool, StoreError> {
+    fn rewrite(&self, rewrite: &Rewrite) -> Result<Option<Text>, StoreError> {
         // A new name that is also an old one would be changed twice: only on the text of the plan.
         let chained =
             [&rewrite.targets, &rewrite.paths].iter().any(|map| map.values().any(|new| map.contains_key(new)));
@@ -168,16 +171,16 @@ impl Index {
         })
     }
 
-    /// Writes what `change` makes of the text of a note; false if it leaves it as it is. A note written by
+    /// Writes what `change` makes of the text of a note; `None` if it leaves it as it is. A note written by
     /// somebody else in the meantime is read again.
-    fn edit(&self, note: &VaultPath, change: impl Fn(&str) -> Option<String>) -> Result<bool, StoreError> {
+    fn edit(&self, note: &VaultPath, change: impl Fn(&str) -> Option<String>) -> Result<Option<Text>, StoreError> {
         let mut tries = 0;
         loop {
             let text = self.vault().read_text(note)?;
-            let Some(new) = change(&text).filter(|new| *new != text) else { return Ok(false) };
+            let Some(new) = change(&text).filter(|new| *new != text) else { return Ok(None) };
             match self.vault().write_expecting(note, new.as_bytes(), Expect::Content(text.as_bytes())) {
                 Err(StoreError::ChangedOnDisk(_)) if tries < 3 => tries += 1,
-                other => return other.map(|_| true),
+                other => return other.map(|_| Some(Text { note: note.clone(), was: text, now: new })),
             }
         }
     }

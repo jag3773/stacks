@@ -75,3 +75,39 @@ fn a_note_is_not_merged_into_itself_nor_into_another_file() {
     assert!(index.merge_note(&path("absent.md"), &path("Host.md")).is_err());
     assert_eq!(text(&s, "Host.md"), HOST);
 }
+
+/// Another program writes in a note of the merge, at any moment of it: undoing the merge never takes its text away.
+#[test]
+fn what_another_program_writes_during_a_merge_outlives_its_undo() {
+    let s = vault("merge-during");
+    let mut index = s.index();
+    let mut lost = Vec::new();
+    for round in 0..120 {
+        for (name, text) in [("Host.md", HOST), ("d/Old.md", SOURCE), ("a.md", LINKS)] {
+            write(&s.root, name, text);
+        }
+        index.refresh().unwrap();
+        let name = if round % 2 == 0 { "Host.md" } else { "a.md" };
+        let merged = std::thread::scope(|threads| {
+            threads.spawn(|| {
+                std::thread::sleep(std::time::Duration::from_micros(round * 40));
+                let staged = s.root.join("other.tmp");
+                // As an editor saves: what it had read, and one line more, if nobody wrote in between.
+                let was = text(&s, name);
+                fs::write(&staged, format!("{was}\ntheirs")).unwrap();
+                if text(&s, name) == was {
+                    fs::rename(&staged, s.root.join(name)).unwrap();
+                }
+            });
+            index.merge_note(&path("d/Old.md"), &path("Host.md"))
+        });
+        let merged = merged.unwrap();
+        let there = text(&s, name).contains("theirs");
+        index.undo_merge(&merged).unwrap();
+        if there && !text(&s, name).contains("theirs") {
+            lost.push(round);
+        }
+        assert!(text(&s, "d/Old.md").ends_with("## Part\n"));
+    }
+    assert!(lost.is_empty(), "lost in the rounds {lost:?}");
+}
