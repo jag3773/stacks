@@ -34,7 +34,7 @@ impl Capture {
         let field = cx.new(|cx| Palette::prompt(label, text, theme, cx).at_top());
         cx.subscribe_in(&field, window, |this, _, event, window, cx| match event {
             PaletteEvent::Submit(text) if !text.is_empty() => {
-                match vault::capture(&this.root, &date_name(today()), text) {
+                match vault::capture_in(&this.root, &platform::obsidian::habits(&this.root).daily, today(), text) {
                     Ok(_) => window.remove_window(),
                     // Nothing is lost: the line stays, with the reason.
                     Err(e) => {

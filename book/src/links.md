@@ -2,7 +2,7 @@
 
 ## Links between notes
 
-- `[[` suggests your notes. A link to a note that does not exist creates it.
+- `[[` suggests your notes. A link to a note that does not exist creates it when you open it: `[[Folder/Note]]` in that folder, made if needed, and `[[Note]]` where [new notes go](vault.md#notes).
 - `[[Groceries]]` finds the note by file name, in any subfolder, ignoring case.
 - `[[Note|alias]]` shows another text. `[[Note#Heading]]` points at a heading, `[[#Heading]]` at one of the same note.
 - `[[Folder/Groceries]]` tells two notes of the same name apart. Without a folder, the link opens the one nearest the top of the vault.
@@ -59,7 +59,7 @@ The file stays plain Markdown: other apps show the line as a link.
 
 `![](picture.png)` or `![[picture.png]]` shows the picture under its line: PNG, JPEG, GIF, WebP, SVG, BMP, TIFF or AVIF. Stacks looks for it next to the note, then at the top of the vault, then by its file name anywhere in the vault.
 
-- `Ctrl + V` with a picture in the clipboard saves it next to the note and inserts its `![](…)` line.
+- `Ctrl + V` with a picture in the clipboard saves it next to the note, or where the [settings of Obsidian](vault.md#settings-of-obsidian) say, and inserts its `![](…)` line.
 - Typing `![[` suggests the diagrams and pictures of the vault.
 - **Enlarge**: point at a picture (PNG, JPEG, GIF, WebP…), a formula, an SVG or a Mermaid diagram, and a magnifier button appears at its corner, or beside it when it is too small to hold it. It opens a viewer: `Ctrl + wheel` zooms around the pointer, and dragging moves the picture. See [the viewer](diagrams.md#svg-files-from-elsewhere).
 - A click on the picture itself still places the cursor. A missing or unreadable picture has no button.
@@ -70,7 +70,7 @@ Pictures are part of the vault. See [Files on disk](vault.md#pictures-csv-and-ot
 
 Drag files or folders from your file manager onto the window. The originals never move, and nothing is overwritten: a name already taken becomes `name 2`.
 
-**On a note.** A line shows between two lines of the text, never inside a table, a code block or the YAML header. A label next to the pointer says where the items will land. They are copied next to the note, like a pasted picture, and each gets a line at that place:
+**On a note.** A line shows between two lines of the text, never inside a table, a code block or the YAML header. A label next to the pointer says where the items will land. They are copied next to the note, like a pasted picture (notes and folders always, other files unless the [settings of Obsidian](vault.md#settings-of-obsidian) name a folder for attachments), and each gets a line at that place:
 
 | Dropped | Line written |
 |---|---|

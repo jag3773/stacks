@@ -175,6 +175,12 @@ impl Editor {
             Choice::Name(name) => {
                 let name = name.to_string();
                 let closed = self.content[c..].starts_with("]]");
+                if let Some(link) = self.link_said(start, &name) {
+                    let from = start - if link.starts_with('!') { 3 } else { 2 };
+                    self.push_undo(true);
+                    self.edit(from..c + if closed { 2 } else { 0 }, &link, cx);
+                    return true;
+                }
                 self.edit(start..c, &format!("{name}]]"), cx);
                 if closed {
                     let end = self.cursor();
@@ -200,7 +206,8 @@ impl Editor {
             }
             Choice::Date(_, _, date) => {
                 self.push_undo(true);
-                self.edit(start - 1..c, &format!("[[{}]]", logic::lang::date_name(date)), cx);
+                let link = self.day_link(date);
+                self.edit(start - 1..c, &link, cx);
             }
             Choice::Command(&(name, _, _, before, after)) => {
                 let slash = start - 1;

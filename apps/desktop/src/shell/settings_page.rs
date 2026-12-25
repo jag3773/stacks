@@ -199,12 +199,12 @@ impl Row {
                 "Le dossier de vos notes, de simples fichiers Markdown.",
             ),
             Row::NewNotes => tr(
-                "In the folder selected in the tree, otherwise at the root of the vault.",
-                "Dans le dossier choisi dans l'arbre, sinon à la racine du coffre.",
+                "Where the Obsidian settings of the vault say, otherwise in the folder selected in the tree, or at the root.",
+                "Là où le disent les réglages Obsidian du coffre, sinon dans le dossier choisi dans l'arbre, ou à la racine.",
             ),
             Row::Daily => tr(
-                "Named by the date, at the root; born from a template named Daily or Journal if there is one.",
-                "Nommée par la date, à la racine ; née d'un modèle nommé Daily ou Journal s'il y en a un.",
+                "Named by the date, at the root, unless the Obsidian settings of the vault say otherwise; made from a template named Daily or Journal if there is one.",
+                "Nommée par la date, à la racine, sauf si les réglages Obsidian du coffre disent autrement ; faite d'un modèle nommé Daily ou Journal s'il y en a un.",
             ),
             Row::Trash => tr(
                 "What you delete goes to the vault's .trash folder, never destroyed.",
@@ -1149,7 +1149,8 @@ impl Shell {
                 )
                 .into_any_element(),
             ),
-            Row::Daily => Some(value(format!("{}.md", date_name(today()))).into_any_element()),
+            Row::Daily => Some(value(self.daily_said()).into_any_element()),
+            Row::NewNotes => self.new_notes_said().map(|said| value(said).into_any_element()),
             Row::Git => Some(
                 value(match (&self.settings.remote, self.sync_broken, &self.settings.synced) {
                     (None, ..) if self.vault.as_ref().is_some_and(|root| root.join(".git").exists()) => tr(

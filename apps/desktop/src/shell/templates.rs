@@ -1,15 +1,13 @@
 //! Templates: the folder, the daily note template, creating from and saving as a template.
 
 use super::*;
+use logic::dates::Date;
 
 impl Shell {
     /// The vault's templates, by name.
     pub(super) fn templates(&self) -> Vec<PathBuf> {
-        let Some(root) = &self.vault else {
-            return Vec::new();
-        };
         let mut found: Vec<PathBuf> =
-            self.notes.iter().filter(|n| vault::in_templates(root, &n.path)).map(|n| n.path.clone()).collect();
+            self.notes.iter().filter(|n| self.is_template(n)).map(|n| n.path.clone()).collect();
         found.sort_by_key(|path| vault::natural(&vault::stem(path)));
         found
     }
@@ -71,7 +69,7 @@ impl Shell {
                         cx,
                         move |this, name, window, cx| {
                             // Note born, we write: the cursor is at its mark, focus in the editor.
-                            if this.create_from(&template, &name, &dir, window, cx).is_some() {
+                            if this.create_from(&template, &name, &dir, today(), window, cx).is_some() {
                                 window.focus(&this.pane().editor.focus_handle(cx), cx);
                             }
                         },
@@ -89,12 +87,13 @@ impl Shell {
     }
 
     /// Note `name` in `dir`, written from the template, opened, the cursor at its mark. Nothing is
-    /// overwritten: a taken name is refused. `None` if it could not be born.
+    /// overwritten (its dates are those of `date`): a taken name is refused. `None` if it could not be born.
     pub(super) fn create_from(
         &mut self,
         template: &Path,
         name: &str,
         dir: &Path,
+        date: Date,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<PathBuf> {
@@ -118,7 +117,8 @@ impl Shell {
             );
             return None;
         }
-        let (body, cursor) = markdown::fill(&text, name, &date_name(today()), &time_name(clock()));
+        let (body, cursor) =
+            markdown::fill(&logic::moment::dated(&text, date, clock()), name, &date_name(date), &time_name(clock()));
         if let Err(e) = vault::write(&path, &body) {
             self.say(
                 Tone::Failed,
@@ -151,7 +151,12 @@ impl Shell {
             }
         };
         let title = self.pane().path.as_deref().map(vault::stem).unwrap_or_default();
-        let (body, cursor) = markdown::fill(&text, &title, &date_name(today()), &time_name(clock()));
+        let (body, cursor) = markdown::fill(
+            &logic::moment::dated(&text, today(), clock()),
+            &title,
+            &date_name(today()),
+            &time_name(clock()),
+        );
         self.pane().editor.update(cx, |editor, cx| editor.insert_filled(&body, cursor, cx));
     }
 
@@ -166,7 +171,8 @@ impl Shell {
         self.ask(tr("Name of the template", "Nom du modèle"), &name, window, cx, move |this, name, window, cx| {
             window.focus(&this.pane().editor.focus_handle(cx), cx);
             let Some(root) = this.vault.clone() else { return };
-            let dir = vault::template_dir(&root, &this.dirs).unwrap_or_else(|| root.join("Templates"));
+            let said = this.habits.templates.as_ref().map(|folder| root.join(folder));
+            let dir = vault::template_dir(&root, &this.dirs).or(said).unwrap_or_else(|| root.join("Templates"));
             let path = dir.join(format!("{name}.md"));
             if vault::name_taken(&dir, &format!("{name}.md")).is_some() {
                 return this.say(
@@ -196,8 +202,13 @@ impl Shell {
     // ponytail: recomputed on every render of an empty page (one hash per note, 5,000 notes:
     // a fraction of a millisecond); keep it from one render to the next if much bigger
     // vaults make it felt.
-    /// The note is a vault template.
+    /// The note is a vault template: in the folder of the templates, or in the one the vault says.
+    // ponytail: the index knows the first folder only, so a template of the second still counts in the tags.
     pub(super) fn is_template(&self, note: &Note) -> bool {
-        self.vault.as_ref().is_some_and(|root| vault::in_templates(root, &note.path))
+        let said = |root: &Path| {
+            let folder = self.habits.templates.as_ref();
+            folder.is_some_and(|folder| note.path.strip_prefix(root).is_ok_and(|path| path.starts_with(folder)))
+        };
+        self.vault.as_ref().is_some_and(|root| vault::in_templates(root, &note.path) || said(root))
     }
 }

@@ -643,11 +643,30 @@ pub fn line_ending(text: &str) -> &'static str {
 /// A capture reads only file names, never notes: it stays instant
 /// in a big vault.
 pub fn capture(root: &Path, name: &str, text: &str) -> io::Result<PathBuf> {
-    let file = format!("{name}.md");
+    append_line(root, &root.join(format!("{name}.md")), true, text)
+}
+
+/// `capture` in the note of `date`, where the settings of the vault put it.
+pub fn capture_in(
+    root: &Path,
+    daily: &logic::obsidian::Daily,
+    date: (i32, u32, u32),
+    text: &str,
+) -> io::Result<PathBuf> {
+    let at = root.join(format!("{}.md", daily.path(date)));
+    if let Some(dir) = at.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    append_line(root, &at, !daily.by_path(), text)
+}
+
+/// The line `text` goes in the note `at`, or, with `anywhere`, in the first one found with its name.
+fn append_line(root: &Path, at: &Path, anywhere: bool, text: &str) -> io::Result<PathBuf> {
+    let (name, file) = (stem(at), at.file_name().unwrap_or_default().to_string_lossy());
     let mut visited = HashSet::new();
     first_visit(&mut visited, root);
-    let mut dirs = vec![root.to_path_buf()];
-    let mut found = None;
+    let mut dirs = if anywhere { vec![root.to_path_buf()] } else { Vec::new() };
+    let mut found = at.is_file().then(|| at.to_path_buf());
     while let (None, Some(dir)) = (&found, dirs.pop()) {
         for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
             let path = entry.path();
@@ -663,7 +682,7 @@ pub fn capture(root: &Path, name: &str, text: &str) -> io::Result<PathBuf> {
             }
         }
     }
-    let path = found.unwrap_or_else(|| root.join(&file));
+    let path = found.unwrap_or_else(|| at.to_path_buf());
     // A pipe or a folder with the name of the note: reading the first would wait for ever.
     if fs::metadata(&path).is_ok_and(|meta| !meta.is_file()) {
         return Err(io::ErrorKind::InvalidInput.into());
@@ -675,7 +694,7 @@ pub fn capture(root: &Path, name: &str, text: &str) -> io::Result<PathBuf> {
             Err(e) if e.kind() == io::ErrorKind::NotFound => None,
             Err(e) => return Err(e),
         };
-        let mut body = was.clone().unwrap_or_else(|| new_note_text(name));
+        let mut body = was.clone().unwrap_or_else(|| new_note_text(&name));
         let end = line_ending(&body);
         if !body.ends_with('\n') {
             body.push_str(end);

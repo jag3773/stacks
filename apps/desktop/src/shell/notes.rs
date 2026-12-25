@@ -189,9 +189,9 @@ impl Shell {
         }
     }
 
-    /// New note, filed in the selected folder when the tree is shown.
+    /// New note, filed where the vault says (`habits.rs`), otherwise in the selected folder when the tree is shown.
     pub(super) fn new_note_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.new_note_in(self.nav.target_dir(), window, cx);
+        self.new_note_in(self.new_note_dir().or_else(|| self.nav.target_dir()), window, cx);
     }
 
     /// New note filed in `dir`; `None`: at the vault root.
@@ -208,6 +208,11 @@ impl Shell {
     }
 
     pub(super) fn new_note(&mut self, text: String, cx: &mut Context<Self>) {
+        self.new_note_at(text, None, cx);
+    }
+
+    /// The same, filed in `dir`; `None`: at the vault root.
+    pub(super) fn new_note_at(&mut self, text: String, dir: Option<PathBuf>, cx: &mut Context<Self>) {
         self.pane_mut().peek = false;
         if !self.leave(cx) {
             return;
@@ -218,7 +223,7 @@ impl Shell {
         (self.pane_mut().unsettled, self.pane_mut().followed) = (false, text.clone());
         self.pane_mut().synced = true;
         self.pane_mut().preview = false;
-        self.pane_mut().new_dir = None;
+        self.pane_mut().new_dir = dir;
         self.pane_mut().fresh = true;
         self.pane_mut().dirty = !text.is_empty();
         self.pane_mut().board.reloaded(false, kanban::is_board(&text));
@@ -553,6 +558,8 @@ impl Shell {
             // The note itself: nothing to open.
             _ if target.note.is_empty() => {}
             (true, Some(path)) => self.open_aside(&path, window, cx),
+            // The note is made in the background: there is no place to go to in it.
+            (_, None) if self.wiki_file(&target.note).is_none() => return self.open_wiki(&target.note, window, cx),
             _ => self.open_wiki(&target.note, window, cx),
         }
         let anchor = target.anchor.clone();
@@ -588,18 +595,7 @@ impl Shell {
     /// Daily note: the note named after the local date, wherever it is in the
     /// vault; created with that date as title if it does not exist yet.
     pub(super) fn open_today(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(root) = self.vault.clone() else {
-            return;
-        };
-        let name = date_name(today());
-        // No daily note yet, and a `Daily` or `Journal` template: it is born from it.
-        if self.wiki_path(&name).is_none()
-            && let Some(template) = self.daily_template()
-            && self.create_from(&template, &name, &root, window, cx).is_some()
-        {
-            return;
-        }
-        self.open_wiki(&name, window, cx);
+        self.open_daily(today(), window, cx);
     }
 
     /// The note a `[[link]]` points to: by its name first, otherwise by an alias in its
@@ -613,11 +609,7 @@ impl Shell {
     pub(super) fn open_wiki(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         match self.wiki_path(name).or_else(|| self.wiki_file(name)) {
             Some(path) => self.open(&path, window, cx),
-            None => {
-                self.fresh_tab(window, cx);
-                self.new_note(vault::new_note_text(name), cx);
-                window.focus(&self.pane().editor.focus_handle(cx), cx);
-            }
+            None => self.create_missing(name, window, cx),
         }
     }
 }

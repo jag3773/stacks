@@ -173,6 +173,7 @@ fn drops_journey(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.follow(&markdown::Link::Wiki("Photos".into()), window, cx));
     assert_eq!(shell.read_with(cx, |s, _| s.pane().listing().map(|l| l.of().to_path_buf())), Some(root.join("Photos")));
     shell.update_in(cx, |s, window, cx| s.follow(&markdown::Link::Wiki("nuage".into()), window, cx));
+    settle(cx);
     assert!(
         shell.read_with(cx, |s, cx| s.pane().listing().is_none()
             && s.pane().editor.read(cx).text().starts_with("# nuage"))

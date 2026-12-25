@@ -12,9 +12,9 @@ impl Shell {
         let start = RandomState::new().build_hasher().finish() as usize % count.max(1);
         let shown = self.pane().path.clone();
         // From the drawn one to the next that will do: the whole list is not read.
-        let drawn = (0..count)
-            .map(|step| &self.notes[(start + step) % count])
-            .find(|note| !note.blank && Some(&note.path) != shown.as_ref() && !self.is_template(note));
+        let drawn = (0..count).map(|step| &self.notes[(start + step) % count]).find(|note| {
+            !note.blank && !self.excluded(&note.path) && Some(&note.path) != shown.as_ref() && !self.is_template(note)
+        });
         match drawn.map(|note| note.path.clone()) {
             Some(path) => self.open(&path, window, cx),
             None => self.say(Tone::Info, tr("No other note to open", "Aucune autre note à ouvrir"), cx),
@@ -64,7 +64,8 @@ impl Shell {
             let what = tr("Note not created", "Note non créée");
             return self.say(Tone::Failed, format!("{what} « {name} » : {}", e.why()), cx);
         }
-        self.pane().editor.update(cx, |editor, cx| editor.replace_part(part, &format!("[[{name}]]"), cx));
+        let link = self.link_to(&to, path.parent().unwrap_or(Path::new("")), false);
+        self.pane().editor.update(cx, |editor, cx| editor.replace_part(part, &link, cx));
         self.learn(&to, &text);
         self.touched(&to);
         self.pane_mut().dirty = true;

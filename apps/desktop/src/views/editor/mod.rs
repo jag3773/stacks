@@ -18,6 +18,7 @@ mod front_edit;
 pub mod grid;
 mod input;
 mod layout;
+mod linking;
 mod links;
 mod mouse;
 mod notes;
@@ -232,12 +233,19 @@ pub struct VaultLookups {
     pub images: HashMap<String, PathBuf>,
     /// Notes and aliases (lowercase) → file, for the sections embedded from them.
     pub sources: HashMap<String, PathBuf>,
+    /// Where attachments go, how links are written and days are named.
+    pub habits: Rc<logic::obsidian::Habits>,
 }
 
 impl VaultLookups {
-    pub fn new(notes: Vec<String>, images: &[PathBuf], sources: HashMap<String, PathBuf>) -> Self {
+    pub fn new(
+        notes: Vec<String>,
+        images: &[PathBuf],
+        sources: HashMap<String, PathBuf>,
+        habits: Rc<logic::obsidian::Habits>,
+    ) -> Self {
         let images = images.iter().map(|p| (graph::image_name(p).to_lowercase(), p.clone())).collect();
-        Self { notes, images, sources }
+        Self { notes, images, sources, habits }
     }
 }
 

@@ -50,7 +50,7 @@ pub fn vault_info(vault: &Vault) -> Outcome {
         "attachments": vault.attachments.len(),
         "folders": folders,
         "tags": tags.into_iter().map(|(tag, count)| json!({"tag": tag, "count": count})).collect::<Vec<_>>(),
-        "daily": date_name(clock::today()),
+        "daily": platform::obsidian::habits(&vault.root).daily.link(clock::today()),
         "version": env!("CARGO_PKG_VERSION"),
         "diagram_version": logic::diagram::VERSION,
         "unreadable": vault.unreadable.iter().map(|(path, kind)| json!({
@@ -369,6 +369,7 @@ pub fn create_note(vault: &mut Vault, args: &Value) -> Outcome {
             Ok(text) => text,
             Err(message) => return Outcome::err(message),
         };
+        let text = logic::moment::dated(&text, clock::today(), clock::clock());
         markdown::fill(&text, &name, &date_name(clock::today()), &time_name(clock::clock())).0
     } else {
         let mut body = files::new_note_text(&name);
@@ -713,22 +714,36 @@ pub fn daily_note(vault: &mut Vault, args: &Value) -> Outcome {
         },
         None => clock::today(),
     };
-    let name = date_name(date);
+    let daily = platform::obsidian::habits(&vault.root).daily;
+    let path = vault.root.join(format!("{}.md", daily.path(date)));
+    // Its file, or, if its name tells the day alone, the note of that name wherever it is.
+    let filed = vault::rel(&vault.root, &path);
+    let name = if daily.by_path() || vault.find_note(&filed).is_ok() { filed } else { daily.name(date) };
     if vault.find_note(&name).is_err() {
-        let template = daily_template(vault);
+        let title = daily.name(date);
+        let said = daily.template.as_ref().map(|path| format!("{}.md", path.strip_suffix(".md").unwrap_or(path)));
+        let said = said.and_then(|path| vault.inside(&path, false).ok()).filter(|path| path.is_file());
+        let template = said.or_else(|| daily_template(vault));
         let body = match template {
             Some(path) => {
                 let text = match fs::read_to_string(&path).map_err(disk) {
                     Ok(text) => text,
                     Err(message) => return Outcome::err(message),
                 };
-                markdown::fill(&text, &name, &name, &time_name(clock::clock())).0
+                let text = logic::moment::dated(&text, date, clock::clock());
+                markdown::fill(&text, &title, &date_name(date), &time_name(clock::clock())).0
             }
-            None => files::new_note_text(&name),
+            None => files::new_note_text(&title),
         };
-        let path = vault.root.join(format!("{name}.md"));
-        if let Some(taken) = vault::name_taken(&vault.root, &name, "md") {
-            return Outcome::err(format!("a note already has the name `{name}` ({})", vault::rel(&vault.root, &taken)));
+        let dir = path.parent().unwrap_or(&vault.root).to_path_buf();
+        if let Err(message) = fs::create_dir_all(&dir).map_err(disk) {
+            return Outcome::err(message);
+        }
+        if let Some(taken) = vault::name_taken(&dir, &title, "md") {
+            return Outcome::err(format!(
+                "a note already has the name `{title}` ({})",
+                vault::rel(&vault.root, &taken)
+            ));
         }
         if let Err(message) = create(&path, &body) {
             return Outcome::err(message);

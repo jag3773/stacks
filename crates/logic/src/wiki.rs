@@ -92,6 +92,32 @@ pub fn relink_set<'a>(notes: &'a [Note], old: &str, new: &str) -> Option<Vec<&'a
     Some(notes.iter().filter(|n| n.links.iter().any(|link| link.may_mean(&key))).collect())
 }
 
+/// Where the note that `link` names would be created, from a note of the folder `from`: its folder, from the top of the
+/// vault (`None` when the link gives none), and its name. `None` if the link leads out of the vault or names nothing.
+pub fn birthplace(link: &str, from: &str) -> Option<(Option<String>, String)> {
+    let link = if link.to_lowercase().ends_with(".md") { &link[..link.len() - ".md".len()] } else { link };
+    let (folder, name) = match link.rsplit_once('/') {
+        Some((folder, name)) => (Some(folder), name),
+        None => (None, link),
+    };
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    let Some(folder) = folder else { return Some((None, name.to_string())) };
+    let relative = link.starts_with("./") || link.starts_with("../");
+    let mut parts: Vec<&str> =
+        if relative { from.split('/').filter(|part| !part.is_empty()).collect() } else { Vec::new() };
+    for part in folder.split('/').map(str::trim) {
+        match part {
+            "" | "." => {}
+            ".." => drop(parts.pop()?),
+            _ => parts.push(part),
+        }
+    }
+    Some((Some(parts.join("/")), name.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,5 +244,26 @@ mod tests {
         let set = relink_set(&notes, "Ancien", "Nouveau").unwrap();
         assert_eq!(set.len(), 1);
         assert_eq!(set[0].name, "Autre");
+    }
+
+    #[test]
+    fn a_missing_note_is_born_in_the_folder_its_link_names() {
+        let born = |link: &str| {
+            birthplace(link, "a/b").map(|(folder, name)| format!("{}|{name}", folder.as_deref().unwrap_or("-")))
+        };
+        for (link, wanted) in [
+            ("Note", "-|Note"),
+            ("Note.md", "-|Note"),
+            ("Ideas/Otto", "Ideas|Otto"),
+            ("/Ideas/ Deep /Otto.MD", "Ideas/Deep|Otto"),
+            ("./Otto", "a/b|Otto"),
+            ("../c/Otto", "a/c|Otto"),
+            ("/Otto", "|Otto"),
+        ] {
+            assert_eq!(born(link).as_deref(), Some(wanted), "{link}");
+        }
+        for link in ["", "Ideas/", "../../../x", "x/../../y", ".md"] {
+            assert_eq!(born(link), None, "{link}");
+        }
     }
 }

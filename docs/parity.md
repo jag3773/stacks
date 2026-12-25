@@ -44,7 +44,7 @@ What the probe can and cannot show:
 | Hover preview | has | Text only: a picture or an attachment shows nothing. Links in the property card have none | `shell/glance.rs` |
 | Properties: read | partial | Hand-written parser: nested YAML, multi-line `[a,` lists, comments after a list, quoted commas | `logic/markdown/front.rs:44` [ran] |
 | Properties: edit | partial | Edited only as a cell of a list page, with no types. Untouched keys are kept, but the edited value can become invalid YAML (D9) | `front.rs:81`, `shell/listing.rs:111` [ran] |
-| Templates (Bref's placeholders) | has | Folder must be called `Templates` or `Modèles` | `platform/vault.rs:45`, `lists.rs:42` |
+| Templates (Bref's placeholders) | has | In `Templates` or `Modèles`, and in the folder that Obsidian's settings name | `store/vault.rs`, `shell/templates.rs` |
 | Vim mode | missing | All of it | no code found by grep |
 | `.base` list view | missing | Bref's folder and tag list pages are the base to build on | `shell/listing.rs`, `front.rs:66` |
 | Trash and recovery | partial | Restore from the palette puts a note at the vault root; its old folder is not recorded. No older versions of a note | `platform/vault.rs:355, 407`, `shell/files.rs:125` |
@@ -53,7 +53,7 @@ What the probe can and cannot show:
 | Split and merge notes | has | After a split, a link to a heading of the part that left still names the first note | `shell/joining.rs`, `store/relink/merge.rs` |
 | Saved window layouts | has | Named, for each vault. The sizes of the window itself are not kept in one | `shell/layouts.rs`, `logic/layouts.rs` |
 | Agents (MCP) | has | Library tools, as planned | `mcp/` |
-| Daily-note calendar | has, as Bref ships it | Obsidian's folder and date format are ignored | `shell/notes.rs:537-550`, `logic/daily.rs:7` |
+| Daily-note calendar | has | | `shell/sidebar.rs`, `shell/habits.rs` |
 | Kanban | has, as Bref ships it | Nothing found | `book/src/boards.md` |
 | Git on demand | has | Refused when the vault is the home folder or holds it | `platform/git.rs`, `shell/sync.rs` |
 
@@ -82,10 +82,10 @@ What the probe can and cannot show:
 | YAML tag forms | has | `tags` or `tag`, in any case, as a list, a text with commas or spaces, over several lines, with comments. `B` and `b` are one tag | `front_tags` in `logic/markdown/front.rs` |
 | Link completion | partial | Notes and aliases by plain substring, at most 6, with no ranking and no path for duplicates. `![[` offers images only | `views/editor/completion.rs:80` |
 | Heading and block completion | has | After `#` and `#^`. Rereads the target from disk | `completion.rs:108` |
-| Attachments folder | missing | Pasted and dropped files land beside the note | `views/editor/clipboard.rs:33-45`, `shell/drops.rs:51` |
-| `.obsidian` settings | missing | Nothing is read: daily-note folder and format, templates folder, attachment folder, link style | grep for "obsidian" finds nothing |
-| Daily notes | partial | Always `YYYY-MM-DD`, created at the vault root | `shell/notes.rs:537-550` |
-| Template formats `{{date:FORMAT}}` | missing | Only title, date, time, cursor | `lists.rs:42` |
+| Attachments folder | has | Pasted pictures and dropped files follow it; notes and folders dropped stay beside the note | `shell/habits.rs`, `views/editor/linking.rs` |
+| `.obsidian` settings | has | Read when the vault opens, never written: new-note location, attachments, link style, excluded files, daily notes, templates folder. A change made meanwhile counts at the next opening. The index and the agents know only the `Templates` folder | `logic/obsidian.rs`, `platform/obsidian.rs`, `shell/habits.rs` |
+| Daily notes | has | Folder, format and template of the vault. A link to a day more than 400 days away is not seen as a day | `shell/habits.rs`, `mcp/notes.rs` |
+| Template formats `{{date:FORMAT}}` | has | Seconds are always `00` | `logic/moment.rs` |
 | Folder notes | missing | `[[Folder]]` opens a list page | `shell/notes.rs:500` |
 | Task states `[/]`, `[-]` | missing | Shown as plain bullets | [ran] |
 | `.canvas` files | missing | Bref has its own drawings | [read] |

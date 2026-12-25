@@ -845,3 +845,23 @@ fn a_note_that_cannot_be_relinked_is_counted() {
     assert_eq!(clean["relink_errors"], 0);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn the_daily_note_goes_where_the_obsidian_settings_say() {
+    let root = scratch();
+    for dir in [".obsidian", "Models"] {
+        fs::create_dir_all(root.join(dir)).unwrap();
+    }
+    let said = r#"{"folder": "Journal", "format": "YYYY/MM/DD", "template": "Models/Day"}"#;
+    fs::write(root.join(".obsidian/daily-notes.json"), said).unwrap();
+    fs::write(root.join("Models/Day.md"), "# {{date:D.M.YYYY}}\n").unwrap();
+    let mut vault = open(&root);
+    let made = ok(notes::daily_note(&mut vault, &json!({"date": "2026-01-02"})));
+    assert_eq!(made["path"], "Journal/2026/01/02.md");
+    assert_eq!(fs::read_to_string(root.join("Journal/2026/01/02.md")).unwrap(), "# 2.1.2026\n");
+    // The same day of another month is another note; the first is found again.
+    ok(notes::daily_note(&mut vault, &json!({"date": "2026-02-02", "append": "x"})));
+    ok(notes::daily_note(&mut vault, &json!({"date": "2026-01-02", "append": "y"})));
+    assert_eq!(fs::read_to_string(root.join("Journal/2026/01/02.md")).unwrap().matches('y').count(), 1);
+    let _ = fs::remove_dir_all(&root);
+}

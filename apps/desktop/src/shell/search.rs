@@ -241,9 +241,15 @@ impl Shell {
             (find.groups, find.busy) = (Vec::new(), None);
             return cx.notify();
         }
-        let notes = self.notes.iter().map(|note| (note.path.clone(), note.name.clone())).collect();
+        let mut notes: Vec<_> = self.notes.iter().map(|note| (note.path.clone(), note.name.clone())).collect();
+        let (habits, root) = ((*self.habits).clone(), self.vault.clone().unwrap_or_default());
         let stop = find.stop.clone();
-        let work = cx.background_executor().spawn(async move { find_in(notes, &swap, &stop) });
+        let work = cx.background_executor().spawn(async move {
+            if habits.excludes_some() {
+                notes.retain(|(path, _)| !habits.excludes(&vault::rel(&root, path)));
+            }
+            find_in(notes, &swap, &stop)
+        });
         find.busy = Some(cx.spawn(async move |this, cx| {
             let groups = work.await;
             this.update(cx, |this, cx| {

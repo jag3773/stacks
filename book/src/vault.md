@@ -5,7 +5,7 @@ A vault is an ordinary folder of plain files. Stacks adds nothing to your notes 
 ## Notes
 
 - One `.md` file per note. Notes in subfolders are found too. Hidden folders (`.git`…) are ignored.
-- New notes are created at the top of the vault, or in the selected folder when the tree is on display.
+- New notes are created at the top of the vault, or in the selected folder when the tree is on display. In a vault with [Obsidian settings](#settings-of-obsidian), they go where those say.
 - A note is saved shortly after you stop typing, and when you switch note or quit. Saving is atomic: a crash never leaves a half-written file.
 - A note opens with the cursor at the start of its body, under its title and its front matter. What you type first goes into the text; it does not rename the note.
 
@@ -108,6 +108,21 @@ In the palette, **Name this vault…** gives it a short name for the list, and *
 If the vault of last time cannot be found when Stacks starts, the welcome page offers the other vaults it knows.
 
 Two vaults side by side in one window, and searching across vaults, are not possible.
+
+## Settings of Obsidian
+
+Stacks reads a few settings that Obsidian keeps in the `.obsidian` folder of a vault, so that both apps file things in the same place. It has no setting of its own for these. It reads them when the vault opens, and never writes in that folder.
+
+| Setting in Obsidian | In Stacks |
+|---|---|
+| Default location for new notes | where `Ctrl + N` and a link to a missing note create it. **New note here**, on a folder of the tree, still uses that folder |
+| Default location for new attachments | where pasted pictures and files dropped on a note go |
+| New link format, Use Markdown links | how Stacks writes a link when you pick a note, a picture or a day, drop a file, or split a note |
+| Excluded files | notes left out of the search and the replacement in the vault, the graph, the random note and the notes to read again. They stay in the tree, and links to them work |
+| Daily notes: folder, date format, template | [the daily note](daily-notes.md) |
+| Templates: folder | one more folder of [templates](daily-notes.md#templates) |
+
+What was changed in Obsidian while the vault was open counts the next time it opens. The settings page shows, under **Files & links**, where new notes and daily notes go.
 
 ## Configuration files
 

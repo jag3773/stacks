@@ -11,6 +11,7 @@ mod docks;
 mod drops;
 mod files;
 mod glance;
+mod habits;
 mod health;
 mod help;
 mod indexing;
@@ -22,6 +23,7 @@ mod linked;
 mod listing;
 mod lookups;
 mod menu;
+mod missing;
 mod note_card;
 mod notes;
 mod opening;
@@ -209,6 +211,8 @@ struct Shell {
     /// Last replace across the vault, to undo it: each rewritten note, its text
     /// before and after.
     swapped: Vec<(PathBuf, String, String)>,
+    /// What the vault's Obsidian settings say (`habits.rs`).
+    habits: std::rc::Rc<logic::obsidian::Habits>,
     /// The last merge of two notes, to undo it (`joining.rs`).
     merged: Option<store::relink::Merged>,
     /// The vault search of the panel, once opened.
@@ -371,6 +375,7 @@ impl Shell {
             recent: Vec::new(),
             save_gen: 0,
             swapped: Vec::new(),
+            habits: Default::default(),
             merged: None,
             vault_find: None,
             glance: Default::default(),

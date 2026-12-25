@@ -64,12 +64,32 @@ impl Shell {
             return;
         }
         self.say(Tone::Busy, tr("Copying…", "Copie…"), cx);
+        // On a note, attachments go where the vault files them; notes and folders stay beside it.
+        let apart = match &aim {
+            Aim::Note { .. } => self.attachment_dir(&dir),
+            _ => dir.clone(),
+        };
+        let beside = |path: &PathBuf| path.is_dir() || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("md"));
+        let (notes, files): (Vec<_>, Vec<_>) =
+            if apart == dir { (paths, Vec::new()) } else { paths.into_iter().partition(beside) };
         cx.spawn(async move |this, cx| {
-            let copied = cx.background_executor().spawn({
-                let dir = dir.clone();
-                async move { vault::import(&paths, &dir) }
+            let (near, far) = (dir.clone(), apart.clone());
+            let copied = cx.background_executor().spawn(async move {
+                let (mut done, mut problems) = vault::import(&notes, &near);
+                if !files.is_empty() {
+                    let made = fs::create_dir_all(&far).map(|()| vault::import(&files, &far));
+                    match made {
+                        Ok((more, wrong)) => {
+                            done.extend(more);
+                            problems.extend(wrong);
+                        }
+                        Err(e) => problems.push(logic::lang::io_reason(&e)),
+                    }
+                }
+                (done, problems)
             });
             let (done, problems) = copied.await;
+            let dir = done.first().and_then(|item| item.to.parent()).map_or(dir, Path::to_path_buf);
             this.update(cx, |this, cx| this.dropped(done, problems, &root, &dir, aim, cx)).ok();
         })
         .detach();
@@ -97,6 +117,7 @@ impl Shell {
             self.nav.reveal(&first.to);
         }
         if let Aim::Note { pane, at, version } = aim {
+            let folder = self.panes.get(pane).and_then(|p| p.path.as_deref()).and_then(Path::parent).unwrap_or(root);
             // One line per item: a picture is shown, another file is linked by its name.
             let lines: Vec<String> = done
                 .iter()
@@ -109,10 +130,7 @@ impl Shell {
                 .map(|item| {
                     let name = item.to.file_name().unwrap_or_default().to_string_lossy();
                     match (item.dir, vault::is_image(&item.to)) {
-                        (false, true) => format!("![[{name}]]"),
-                        (false, false) if item.to.extension().is_some_and(|e| e.eq_ignore_ascii_case("md")) => {
-                            format!("[[{}]]", vault::stem(&item.to))
-                        }
+                        (false, shown) => self.link_to(&item.to, folder, shown),
                         _ => format!("[[{name}]]"),
                     }
                 })

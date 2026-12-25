@@ -31,9 +31,9 @@ impl Editor {
             _ => None,
         });
         let text = match (image, self.dirs.first()) {
-            // A pasted picture is saved next to the note, which points to it.
-            (Some((image, extension)), Some(dir)) => match vault::save_image(dir, extension, &image.bytes) {
-                Ok(name) => format!("![]({name})"),
+            // A pasted picture is saved next to the note, or where the vault says, and the note points to it.
+            (Some((image, extension)), Some(_)) => match self.file_picture(extension, &image.bytes) {
+                Ok(link) => link,
                 Err(e) => {
                     cx.emit(EditorEvent::Failed(format!(
                         "{} : {}",

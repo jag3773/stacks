@@ -624,8 +624,14 @@ impl Shell {
     }
 
     pub(super) fn recalled(&self) -> Vec<recall::Recalled> {
-        let notes: Vec<Note> = self.notes.iter().filter(|n| !self.is_template(n)).cloned().collect();
-        recall::recall(&notes, today(), std::time::SystemTime::now())
+        let notes: Vec<Note> =
+            self.notes.iter().filter(|n| !self.is_template(n) && !self.excluded(&n.path)).cloned().collect();
+        let (daily, by_path) = (&self.habits.daily, self.habits.daily.by_path());
+        let of_day = |date| {
+            let (name, file) = (daily.name(date), self.day_file(date));
+            notes.iter().find(|n| if by_path { n.path == file } else { n.name == name })
+        };
+        recall::recall(&notes, of_day, today(), std::time::SystemTime::now())
     }
 
     /// The empty page, under the line where you write: the day (which opens its note), the useful

@@ -4,6 +4,8 @@
 
 `Ctrl + J` (or **Today's note** in the palette) opens the note of the day, `2026-10-09.md`, wherever it is in the vault. If there is none yet, it creates it, with the date as its title.
 
+If the vault has [settings of Obsidian](vault.md#settings-of-obsidian) for daily notes, Stacks follows them: the folder, the date format (`YYYY/MM/YYYY-MM-DD` files the notes by year and month) and the template. The calendar, `@today`, the capture and the agents follow them too.
+
 - `@today`, `@tomorrow`, `@yesterday`, `@monday` or `@2026-10-09` in the text links to the daily note of that day. See [Links between notes](links.md#links-between-notes).
 - The [blank page](first-steps.md#the-blank-page) offers the daily notes of a week, a month and a year ago.
 - With a [template](#templates) named `Daily`, `Journal`, `Today`, `Note du jour` or `Aujourd'hui`, `Ctrl + J` creates the note of the day from it.
@@ -40,6 +42,8 @@ A name already taken is refused; nothing is overwritten.
 | `{{title}}` | the name you typed |
 | `{{date}}` | `2026-10-09` |
 | `{{time}}` | `09:05` |
+| `{{date:D MMMM YYYY}}` | `9 October 2026`: the letters of Obsidian's date formats, text between `[` and `]` kept |
+| `{{time:HH[h]mm}}` | `09h05`, in the same way |
 | `{{cursor}}` | where the cursor goes (the placeholder disappears) |
 
 Any other `{{word}}` stays as written.

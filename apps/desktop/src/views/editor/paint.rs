@@ -734,7 +734,7 @@ impl Editor {
                 match choice {
                     Choice::Name(name) => write(name, ""),
                     Choice::Command((name, en, fr, ..)) => write(tr(en, fr), &format!("/{name}")),
-                    Choice::Date(en, fr, date) => write(tr(en, fr), &logic::lang::date_name(*date)),
+                    Choice::Date(en, fr, date) => write(tr(en, fr), &self.vault.habits.daily.name(*date)),
                     Choice::Word((name, en, fr, after)) => write(tr(en, fr), &format!("{name}{after}")),
                     Choice::Column(letter, header) => write(header, letter),
                     Choice::Anchor(text) => write(text, ""),

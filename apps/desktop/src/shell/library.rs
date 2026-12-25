@@ -307,7 +307,8 @@ impl Shell {
             .into_iter()
             .map(|(key, i)| (key.as_str().to_string(), notes[i].path.clone()))
             .collect();
-        let lookups = std::rc::Rc::new(crate::views::editor::VaultLookups::new(names, &pictures, sources));
+        let lookups =
+            std::rc::Rc::new(crate::views::editor::VaultLookups::new(names, &pictures, sources, self.habits.clone()));
         let me = |pane: &Pane| pane.path.as_deref().and_then(Path::file_stem).map(|s| s.to_string_lossy().to_string());
         for pane in &self.panes[tabs] {
             let me = me(pane);

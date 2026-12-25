@@ -224,6 +224,7 @@ fn the_tree_previews_in_a_single_tab(cx: &mut TestAppContext) {
     assert_eq!(tabs(&shell, cx, 0).0.len(), 4);
     // A link to a note that does not exist yet: the new note takes that empty tab too.
     shell.update_in(cx, |s, window, cx| s.open_wiki("Delta", window, cx));
+    settle(cx);
     assert_eq!(tabs(&shell, cx, 0).0.len(), 4);
     assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)[3].clone()), "Delta");
     // An attachment opens in the system's application: no tab is left behind for it.

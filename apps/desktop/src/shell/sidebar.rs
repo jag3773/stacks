@@ -48,7 +48,8 @@ impl Shell {
         self.refresh_health(cx);
         if self.graph_stale && self.tool_shown(Mode::Graph) {
             self.graph_stale = false;
-            let notes: Vec<Note> = self.notes.iter().filter(|n| !self.is_template(n)).cloned().collect();
+            let notes: Vec<Note> =
+                self.notes.iter().filter(|n| !self.is_template(n) && !self.excluded(&n.path)).cloned().collect();
             self.graph.update(cx, |graph, cx| graph.set_notes(&notes, &vault::pictures(&self.images), cx));
         }
     }
@@ -218,7 +219,7 @@ impl Shell {
     /// Opens the daily note for `day`, or creates it: the one `@` and Ctrl+J point to.
     pub(super) fn open_day(&mut self, day: Date, window: &mut Window, cx: &mut Context<Self>) {
         self.nav.set_day(day);
-        self.open_wiki(&logic::lang::date_name(day), window, cx);
+        self.open_daily(day, window, cx);
         cx.notify();
     }
 
@@ -230,8 +231,17 @@ impl Shell {
         // The week starts on Monday in French, on Sunday in English.
         let monday = tr("sunday", "monday") == "monday";
         let (lead, days) = logic::dates::month(year, month, monday);
-        let names: HashSet<&str> = self.notes.iter().map(|n| n.name.as_str()).collect();
-        let (today, open) = (platform::clock::today(), self.pane().path.as_deref().map(vault::stem));
+        // The notes of the days are known by their name, or by their path if the vault files them by month.
+        let (daily, by_path) = (&self.habits.daily, self.habits.daily.by_path());
+        let names: HashSet<&str> = match by_path {
+            true => self.notes.iter().filter_map(|n| n.path.to_str()).collect(),
+            false => self.notes.iter().map(|n| n.name.as_str()).collect(),
+        };
+        let shown = self.pane().path.as_deref();
+        let (today, open) = (
+            platform::clock::today(),
+            shown.map(|path| if by_path { path.display().to_string() } else { vault::stem(path) }),
+        );
         let (en, fr) = logic::dates::MONTHS[month as usize - 1];
         let step = |id: &'static str, icon: &'static str, by: i32, cx: &mut Context<Self>| {
             button(id, icon, false, t).on_click(cx.listener(move |this, _, _, cx| this.day_step(0, by, cx)))
@@ -262,7 +272,7 @@ impl Shell {
         let cells = (-(lead as i64)..i64::from(days + trail)).map(|offset| {
             let date = logic::dates::day_of(first + offset);
             let inside = date.1 == month;
-            let name = logic::lang::date_name(date);
+            let name = if by_path { self.day_file(date).display().to_string() } else { daily.name(date) };
             let has = names.contains(name.as_str());
             let (is_today, is_open) = (date == today, open.as_deref() == Some(name.as_str()));
             // The digit sits in a round box (the board's 22 px circle: a pill would be wider than a

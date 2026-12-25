@@ -20,17 +20,21 @@ pub struct Recalled {
 }
 
 /// The notes to reread `today`: the daily notes from a week, a month and a year ago, when
-/// they exist, then a note untouched for a long time. That one is drawn at
+/// they exist (`of_day` finds them), then a note untouched for a long time. That one is drawn at
 /// random from the date: the same all day, another the next day.
-pub fn recall(notes: &[Note], today: Date, now: SystemTime) -> Vec<Recalled> {
+pub fn recall<'a>(
+    notes: &'a [Note],
+    of_day: impl Fn(Date) -> Option<&'a Note>,
+    today: Date,
+    now: SystemTime,
+) -> Vec<Recalled> {
     let day = crate::dates::day_number(today);
     let past =
         [crate::dates::day_of(day - 7), crate::dates::add_months(today, -1), crate::dates::add_months(today, -12)];
     let mut found: Vec<Recalled> = past
         .iter()
         .filter_map(|&date| {
-            let name = date_name(date);
-            let note = notes.iter().find(|n| n.name == name)?;
+            let (name, note) = (date_name(date), of_day(date)?);
             Some(Recalled { path: note.path.clone(), name, days: day - crate::dates::day_number(date) })
         })
         .collect();
@@ -81,6 +85,10 @@ pub fn long_date(date: Date) -> String {
 mod tests {
     use super::*;
 
+    fn recalled(notes: &[Note], today: Date, now: SystemTime) -> Vec<Recalled> {
+        recall(notes, |date| notes.iter().find(|n| n.name == date_name(date)), today, now)
+    }
+
     const DAY: Duration = Duration::from_secs(86_400);
 
     fn note(name: &str, age: u32, now: SystemTime) -> Note {
@@ -105,7 +113,7 @@ mod tests {
             note("2026-09-10", 30, now),
             note("2026-10-09", 1, now),
         ];
-        let found = recall(&notes, (2026, 10, 10), now);
+        let found = recalled(&notes, (2026, 10, 10), now);
         let said: Vec<(&str, i64)> = found.iter().map(|r| (r.name.as_str(), r.days)).collect();
         assert_eq!(said, [("2026-10-03", 7), ("2026-09-10", 30), ("2025-10-10", 365)]);
     }
@@ -117,23 +125,23 @@ mod tests {
         // Neither a recent note nor an empty note is offered.
         notes.push(note("Récente", 3, now));
         notes.push(Note { blank: true, ..note("Vide", 400, now) });
-        let today = recall(&notes, (2026, 10, 10), now);
+        let today = recalled(&notes, (2026, 10, 10), now);
         assert_eq!(today.len(), 1);
         assert!(today[0].name.starts_with("Ancienne") && today[0].days >= 90, "{today:?}");
         // The same on every call of the day, whatever the order of the notes.
         notes.reverse();
-        assert_eq!(recall(&notes, (2026, 10, 10), now), today);
+        assert_eq!(recalled(&notes, (2026, 10, 10), now), today);
         // From one day to the next the draw changes: over a month, several notes come out.
         let drawn: std::collections::HashSet<String> =
-            (1..=30).map(|d| recall(&notes, (2026, 11, d), now)[0].name.clone()).collect();
+            (1..=30).map(|d| recalled(&notes, (2026, 11, d), now)[0].name.clone()).collect();
         assert!(drawn.len() > 5, "{drawn:?}");
     }
 
     #[test]
     fn recall_is_empty_for_a_young_vault() {
         let now = SystemTime::now();
-        assert!(recall(&[note("Hier", 1, now)], (2026, 10, 10), now).is_empty());
-        assert!(recall(&[], (2026, 10, 10), now).is_empty());
+        assert!(recalled(&[note("Hier", 1, now)], (2026, 10, 10), now).is_empty());
+        assert!(recalled(&[], (2026, 10, 10), now).is_empty());
     }
 
     #[test]

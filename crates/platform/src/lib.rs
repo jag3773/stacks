@@ -14,6 +14,7 @@ pub mod git;
 pub mod http;
 pub mod link;
 pub mod locale;
+pub mod obsidian;
 pub mod pdf;
 #[cfg(any(test, feature = "testing"))]
 pub mod scratch;

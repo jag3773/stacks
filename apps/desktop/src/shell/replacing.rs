@@ -82,7 +82,8 @@ impl Shell {
     /// Replace in the whole vault: counts first, and writes only once the count is accepted.
     pub(super) fn replace_in_vault(&mut self, swap: Swap, window: &mut Window, cx: &mut Context<Self>) {
         // The matches set aside in the panel's results of this same search stay as they are.
-        let notes = self.notes.iter().map(|note| (note.path.clone(), self.set_aside(&note.path, &swap))).collect();
+        let searched = self.notes.iter().filter(|note| !self.excluded(&note.path));
+        let notes = searched.map(|note| (note.path.clone(), self.set_aside(&note.path, &swap))).collect();
         self.count_then(notes, swap, window, cx, |this, planned, count, swap, window, cx| {
             if count == 0 {
                 let what = tr("Nothing to replace in the vault", "Rien à remplacer dans le coffre");
