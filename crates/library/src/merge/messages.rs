@@ -74,11 +74,11 @@ impl MergeOutcome {
     /// What was done, on one line, into the note called `keep`.
     pub fn message(&self, keep: &VaultPath) -> String {
         if let Some(why) = &self.stopped {
-            let stopped = tr("merge stopped after {} of {all}.", "fusion arrêtée après {} sur {all}.");
+            let stopped = tr("Merge stopped after {} of {all}.", "Fusion arrêtée après {} sur {all}.");
             let stopped = stopped.replace("{}", &number(self.merged)).replace("{all}", &number(self.planned));
             return format!("{stopped} {why}");
         }
-        let merged = plural(self.merged, ("merged", "fusionnée"), ("merged", "fusionnées"));
+        let merged = plural(self.merged, ("Merged", "fusionnée"), ("Merged", "fusionnées"));
         let merged = match tr("en", "fr") {
             "en" => format!("{merged} {}", notes(self.merged)),
             _ => format!("{} {merged}", notes(self.merged)),

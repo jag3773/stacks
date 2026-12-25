@@ -30,8 +30,7 @@ fn counts(plan: &ImportPlan, zotero: bool) -> Vec<String> {
         ("note à compléter", "notes à compléter"),
     ));
     lines.extend(r.matched.iter().map(|(by, n)| {
-        line(*n, ("found by", "found by"), ("trouvée par", "trouvées par"))
-            .map(|line| format!("{line}{}{}", tr(" ", " : "), by.label()))
+        line(*n, ("found by", "found by"), ("trouvée par", "trouvées par")).map(|line| format!("{line} {}", by.label()))
     }));
     lines.extend([
         line(plan.creates.len(), ("note to create", "notes to create"), ("note à créer", "notes à créer")),

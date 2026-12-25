@@ -76,7 +76,7 @@ fn the_preview_and_the_result_are_said_in_words() {
     );
     let r = go(&s, &[plan]);
     let said = in_english(|| r.message(&path(KEEP)));
-    assert_eq!(said, "merged 1 note into smith2020; 4 links in 2 notes now point to it.");
+    assert_eq!(said, "Merged 1 note into smith2020; 4 links in 2 notes now point to it.");
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn an_edit_of_the_second_duplicate_is_not_hidden_by_the_link_the_first_merge_cha
     assert_eq!((r.merged, r.stopped.is_some()), (1, true));
     assert_eq!(s.text("References/c.md"), "---\ncitekey: c\n---\nSee [[a]].\n\nA thought since.\n");
     let said = in_english(|| r.message(&path("References/a.md")));
-    assert!(said.starts_with("merge stopped after 1 of 2. c changed since the preview."), "{said}");
+    assert!(said.starts_with("Merge stopped after 1 of 2. c changed since the preview."), "{said}");
 }
 
 #[test]
