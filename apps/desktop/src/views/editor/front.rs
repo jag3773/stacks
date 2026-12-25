@@ -92,6 +92,12 @@ impl Editor {
         self.focus.is_focused(window) || self.property_card().is_some_and(|card| card.read(cx).has_keys(window, cx))
     }
 
+    /// The properties are being typed: in a cell of the card, or the caret is in their YAML.
+    pub fn types_properties(&self, window: &Window, cx: &App) -> bool {
+        let in_yaml = || self.focus.is_focused(window) && self.cursor() < md::front_matter(&self.content);
+        in_yaml() || self.property_card().is_some_and(|card| card.read(cx).is_typed_in())
+    }
+
     #[cfg(test)]
     pub fn front_shown(&self) -> Shown {
         self.front.shown

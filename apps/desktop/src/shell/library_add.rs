@@ -14,7 +14,7 @@ use super::*;
 use crate::views::library::{
     add::{Add, AddEvent, Answer, Found, Sought},
     dialog::Step,
-    new_reference::{NewReference, NewReferenceEvent},
+    new_reference::{Known, NewReference, NewReferenceEvent},
 };
 use ::library::{identifiers::IdentifierKind, metadata::http::SourceError, settings::setting_path};
 
@@ -26,11 +26,20 @@ enum Looked {
     Nothing(Vec<SourceFailure>),
 }
 
-/// A source just filed: its note, its citekey, and the text the note was made with; `None`: it was there.
+/// A source just filed: its note, its citekey, and what was done.
 struct Filed {
     note: VaultPath,
     citekey: String,
-    text: Option<String>,
+    origin: Origin,
+}
+
+enum Origin {
+    /// The library had it.
+    There,
+    /// The text its note was made with.
+    New(String),
+    /// A file of the inbox went with it.
+    File,
 }
 
 async fn look_up(shelf: Arc<Shelf>, sought: Sought) -> Result<Looked, LibraryError> {
@@ -105,7 +114,7 @@ impl Shell {
             AddEvent::File => {
                 let Answer::Found(found) = &view.read(cx).answer else { return };
                 let data = found.data.clone();
-                let step = this.file_source(data, window, cx);
+                let step = this.file_source(data, None, window, cx);
                 view.update(cx, |view, _| view.step = step);
             }
             AddEvent::ByHand => {
@@ -156,15 +165,26 @@ impl Shell {
 
     /// « New reference », with what was typed elsewhere: an identifier or a title, and an author.
     pub(super) fn new_reference(&mut self, typed: &str, author: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.describe_source(&Known::typed(typed, author), None, window, cx);
+    }
+
+    /// The same, for a `file` of the inbox that goes with the source.
+    pub(super) fn describe_source(
+        &mut self,
+        known: &Known,
+        file: Option<VaultPath>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.shelf_or_say(cx).is_none() {
             return;
         }
         let theme = self.theme;
-        let view = cx.new(|cx| NewReference::new(typed, author, theme, window, cx));
-        cx.subscribe_in(&view, window, |this, view, event, window, cx| match event {
+        let view = cx.new(|cx| NewReference::new(known, theme, window, cx));
+        cx.subscribe_in(&view, window, move |this, view, event, window, cx| match event {
             NewReferenceEvent::Create(input) => {
                 let step = match manual_reference(input) {
-                    Ok(data) => this.file_source(data, window, cx),
+                    Ok(data) => this.file_source(data, file.clone(), window, cx),
                     Err(why) => Step::Failed(why.to_string()),
                 };
                 view.update(cx, |view, cx| {
@@ -179,18 +199,39 @@ impl Shell {
     }
 
     /// Makes the note of a source and opens it. The step the dialog is then in: it closes once the note is there.
-    fn file_source(&mut self, data: ReferenceData, window: &mut Window, cx: &mut Context<Self>) -> Step {
+    fn file_source(
+        &mut self,
+        data: ReferenceData,
+        attached: Option<VaultPath>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Step {
         let Some(shelf) = self.shelf_or_say(cx) else { return Step::Idle };
+        // The source that takes the file may be one that is open.
+        if attached.is_some() && !self.ready_for_library(None, cx) {
+            return Step::Idle;
+        }
         let from = data.source.clone();
         let file = |shelf: Arc<Shelf>| async move {
             let turn = shelf.library.exclusive().await?;
-            let added = turn.add(&data, &turn.settings().default_status)?;
+            let status = turn.settings().default_status.clone();
+            if let Some(attached) = attached {
+                let note = match turn.find_existing_on_disk(&Same::from(&data), None)? {
+                    Some(note) => {
+                        turn.attach(&note, &attached, &(&data).into())?;
+                        note
+                    }
+                    None => turn.create_with_file(&data, &status, &attached)?.note,
+                };
+                return Ok(Filed { citekey: turn.citekey_of(&note), note, origin: Origin::File });
+            }
+            let added = turn.add(&data, &status)?;
             let (note, new) = match added {
                 Added::New(note) => (note, true),
                 Added::Existing(note) => (note, false),
             };
-            let text = if new { Some(turn.vault().read(&note)?) } else { None };
-            Ok(Filed { citekey: turn.citekey_of(&note), note, text })
+            let origin = if new { Origin::New(turn.vault().read(&note)?) } else { Origin::There };
+            Ok(Filed { citekey: turn.citekey_of(&note), note, origin })
         };
         self.ask_library(
             &shelf,
@@ -212,9 +253,17 @@ impl Shell {
         }
         let Some(shelf) = self.library.shelf.clone() else { return };
         let path = shelf.index().vault().absolute(&filed.note);
-        let Some(text) = filed.text else {
-            self.say(Tone::Info, tr("Already in your library", "Déjà dans votre bibliothèque"), cx);
-            return self.open_source(&filed.note, window, cx);
+        let text = match filed.origin {
+            Origin::New(text) => text,
+            Origin::There => {
+                self.say(Tone::Info, tr("Already in your library", "Déjà dans votre bibliothèque"), cx);
+                return self.open_source(&filed.note, window, cx);
+            }
+            Origin::File => {
+                self.follow_library_moves(cx);
+                self.say(Tone::Done, format!("{} {}", tr("Filed with", "Rangé avec"), filed.citekey), cx);
+                return self.open_source(&filed.note, window, cx);
+            }
         };
         self.made_by_library(&path, &text, cx);
         self.open_source(&filed.note, window, cx);

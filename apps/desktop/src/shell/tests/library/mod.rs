@@ -5,14 +5,19 @@ use std::time::Instant;
 use super::*;
 use host::Shelf;
 
+mod auto;
 mod dialogs;
 mod jobs;
 mod lists;
+mod pdfs;
 mod settings;
 // The host's own: a server on this computer that stands for the whole web.
 #[allow(dead_code, reason = "each test program uses a part of it")]
 #[path = "../../../../../../crates/host/tests/host/server.rs"]
 pub mod server;
+// PDFs made in memory, and the PDFium that reads them.
+#[path = "../../../../../../crates/pdf/tests/common/mod.rs"]
+pub mod made;
 
 pub(super) type Cx = gpui::VisualTestContext;
 
@@ -76,4 +81,42 @@ pub(super) fn write(root: &Path, file: &str, text: &str) {
 /// The settings in use.
 pub(super) fn set(shell: &Entity<Shell>, cx: &mut Cx) -> Arc<::library::settings::Settings> {
     shell.read_with(cx, |s, _| s.library.shelf.as_ref().unwrap().library.settings())
+}
+
+/// Lets `ms` pass, for the watcher of the vault and for what waits.
+pub(super) fn pass(ms: u64, cx: &mut Cx) {
+    watch(cx);
+    cx.executor().advance_clock(Duration::from_millis(ms));
+    settle(cx);
+}
+
+/// `until`, with time going on: for what the app does by itself. In small steps, so that no message is missed.
+pub(super) fn by_itself(what: &str, cx: &mut Cx, mut done: impl FnMut(&mut Cx) -> bool) {
+    until(what, cx, |cx| {
+        cx.executor().advance_clock(Duration::from_millis(500));
+        settle(cx);
+        done(cx)
+    });
+}
+
+/// Writes the settings as another program would, and lets the app see them.
+pub(super) fn settings(root: &Path, json: &str, cx: &mut Cx) {
+    write(root, ::library::settings::SETTINGS_PATH, json);
+    watch(cx);
+    settle(cx);
+}
+
+/// A page of the article of `WORK`, with a highlight on « quick brown » if `marked`.
+pub(super) fn paper(marked: bool) -> Vec<u8> {
+    let mark =
+        made::Annot { quads: made::line_quad(96., 160., 650.), ..made::annot("Highlight", [96., 645., 160., 662.]) };
+    let page = made::PageOf {
+        text: vec![
+            made::text(72., 700., "Quiet Harbours"),
+            made::text(72., 675., "doi: 10.5555/quiet"),
+            made::text(72., 650., "The quick brown fox jumps."),
+        ],
+        annots: if marked { vec![mark] } else { vec![] },
+    };
+    made::build_pdf(&[page], &made::Options::default())
 }

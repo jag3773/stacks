@@ -23,6 +23,17 @@ pub(super) struct Lists {
 /// The button that adds a source, on the library's own list.
 const ADD_SOURCE: &str = "library-add";
 
+/// The highlights of the PDFs of the selected sources, on the library's own list.
+const EXTRACT: &str = "library-extract";
+
+fn selection_actions(library: bool) -> Vec<BatchAction> {
+    let mut actions = vec![BatchAction { id: COPY_LINKS, label: tr("Copy links", "Copier les liens").into() }];
+    if library {
+        actions.push(BatchAction { id: EXTRACT, label: tr("Extract highlights", "Extraire les surlignages").into() });
+    }
+    actions
+}
+
 fn library_actions() -> Vec<BatchAction> {
     vec![BatchAction { id: ADD_SOURCE, label: tr("+ Add source", "+ Ajouter une source").into() }]
 }
@@ -38,8 +49,7 @@ impl Shell {
                 let theme = self.theme;
                 let list = cx.new(|cx| {
                     let mut list = ListView::new(path.to_path_buf(), theme, cx);
-                    let label = tr("Copy links", "Copier les liens").into();
-                    list.set_actions(vec![BatchAction { id: COPY_LINKS, label }]);
+                    list.set_actions(selection_actions(false));
                     list
                 });
                 cx.subscribe(&list, Self::on_list_event).detach();
@@ -72,7 +82,9 @@ impl Shell {
         for group in &self.groups {
             if let Some(list) = self.panes.get(group.shown).and_then(Pane::list_view) {
                 list.update(cx, |list, cx| {
-                    let head = if library.as_deref() == Some(list.path()) { library_actions() } else { Vec::new() };
+                    let is_library = library.as_deref() == Some(list.path());
+                    list.set_actions(selection_actions(is_library));
+                    let head = if is_library { library_actions() } else { Vec::new() };
                     list.set_head_actions(head, cx);
                     list.follow(&index, state, cx);
                 });
@@ -100,6 +112,7 @@ impl Shell {
                 return self.say(Tone::Info, said, cx);
             }
             ListEvent::Act(ADD_SOURCE, _) => ListEvent::Act(ADD_SOURCE, Vec::new()),
+            ListEvent::Act(EXTRACT, notes) => ListEvent::Act(EXTRACT, notes.clone()),
             ListEvent::Act(id, notes) => return self.act_on_notes(id, notes, cx),
         };
         // Opening needs the window, which `settle_lists` has.
@@ -126,6 +139,7 @@ impl Shell {
             }
             ListEvent::Follow(link, _) => self.follow(&link, window, cx),
             ListEvent::Act(ADD_SOURCE, _) => self.add_source(window, cx),
+            ListEvent::Act(EXTRACT, notes) => self.extract_notes(notes, window, cx),
             _ => {}
         }
     }

@@ -5,7 +5,7 @@ Stacks keeps your sources as notes: one note for each book, article or web page,
 The side panel has two rows for it:
 
 - **Library** (`Ctrl + Shift + Y`) opens the list of your sources, with how many there are. A source is counted once it has a citekey, the short name used to cite it.
-- **Inbox** (`Ctrl + Alt + I`) shows the files that wait in the inbox folder. Choose one with the arrows, and `Enter` opens it.
+- **Inbox** (`Ctrl + Alt + I`) shows the files that wait in the [inbox folder](#the-inbox).
 
 On a Mac, `Cmd` takes the place of `Ctrl`.
 
@@ -32,6 +32,46 @@ Looking something up sends what you typed, and nothing else from your vault, to 
 ## Enter one by hand
 
 **New reference by hand** in the palette, or **Enter by hand** in the dialog. Only the title is needed. Write the authors one to a line: `Enter` makes a line, `Ctrl + Enter` files the source. The identifier you typed before is kept.
+
+## The inbox
+
+Drop a page saved by a web clipper, a PDF, an EPUB, a Kindle book, a Word or an OpenDocument file in the folder `Inbox` of the vault. Stacks reads the identifier in it, looks the source up, writes its note, and puts the file with your attachments. A message says what was filed. What came while the app was closed is filed when you open it.
+
+What cannot be filed stays where it is. `Ctrl + Alt + I` shows it, with the reason under each name:
+
+- `Enter`, or **File it now**, tries again. **File all** does so for everything, and so does **Process inbox now** in the palette.
+- **Enter by hand** opens the form for a file no service knows. The file goes with the source you describe.
+- `Ctrl + Enter`, or **Open**, opens it.
+
+Without a network, a source waits and is tried again, less and less often.
+
+## Work done without being asked
+
+While **File, complete and export by itself** is on in the settings, Stacks files the inbox, completes a source when you give it a DOI, an ISBN or an address, and follows the tablet folder. It waits until you have finished typing in the properties. If the Stacks plugin is installed in the vault, this starts off, so that they do not both do the same work. Two windows of Stacks on one vault do not either: the first one does it.
+
+Everything it does has a command too, so you can leave it off.
+
+## The PDF of a source
+
+With a source open:
+
+- **Find PDF for current reference** looks for a copy that is free to read: on Unpaywall, if you gave an address in the settings, and on the page of the source. It shows where each copy comes from. Choose one and `Enter` downloads it. What is not a PDF is refused, and you can try another.
+- **Extract annotations for current note** writes the highlights and comments of its PDF in the note. What you wrote around them stays. In the list of your sources, select several and choose **Extract highlights** to do them all.
+- **Complete current reference** looks up a source that has an identifier and no citekey yet.
+
+The settings can take the highlights each time a PDF is saved by another program. They can also name a command to run on a PDF first. That command comes with the vault, so Stacks shows it to you and asks before it runs on this computer for the first time.
+
+## Read on a tablet
+
+Choose the **Tablet folder** in the settings: a folder outside the vault that your reading app syncs. Then:
+
+1. Give a source the status that sends it (`reading` at first), or use **Send PDF to tablet folder**. A copy of its PDF goes there.
+2. Read and highlight on the tablet.
+3. When the file comes back, Stacks brings it into the vault, writes its highlights in the note and changes its status, if the settings name one. **Check tablet folder for returned PDFs** does it at once.
+
+If the PDF changed in both places, Stacks changes nothing by itself. A message offers to **Review**: you see both copies, with their date, their size and how many highlights they have, and choose the one to go on with. The other is kept beside it. `Esc` decides later.
+
+**Show what was sent to the tablet** lists what is there, and what came back.
 
 ## Its settings
 

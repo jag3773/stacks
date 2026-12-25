@@ -1,6 +1,8 @@
 //! The research library of the open vault (`host::Shelf`), over the index the lists use: opened off the UI thread
 //! once the vault is read, and told when another program changes its settings.
 
+use std::collections::BTreeMap;
+
 use super::*;
 use ::library::traits::LibraryError;
 use host::Shelf;
@@ -24,7 +26,10 @@ pub(super) struct OpenLibrary {
     /// The Stacks plugin for Obsidian is in the vault too.
     pub(super) plugin: bool,
     pub(super) jobs: library_jobs::Jobs,
+    pub(super) auto: library_auto::Automation,
     pub(super) counts: library_places::Counts,
+    /// What was tried in the inbox and stayed there, and why.
+    pub(super) stayed: BTreeMap<VaultPath, String>,
     /// Settings being written, as they will be.
     pub(super) saving: Vec<(LibraryRow, String)>,
 }
@@ -86,7 +91,6 @@ impl Shell {
     }
 
     /// The source whose note the active tab shows.
-    #[expect(dead_code, reason = "for the commands on one source")]
     pub(super) fn source_here(&self) -> Option<VaultPath> {
         let path = self.pane().path.as_ref().filter(|_| self.pane().shows_note())?;
         let shelf = self.library.shelf.as_ref()?;
@@ -95,7 +99,6 @@ impl Shell {
 
     /// The app may file, complete, export or sync by itself. All that starts without a gesture asks here first:
     /// the library does not look at the setting everywhere.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the first automation"))]
     pub(super) fn may_automate(&self) -> bool {
         self.library.shelf.as_ref().is_some_and(|shelf| shelf.library.settings().app.automations)
     }
@@ -106,6 +109,7 @@ impl Shell {
         let fault = match found {
             Ok((shelf, changed)) => {
                 self.library.shelf = Some(shelf);
+                self.library.auto.wake();
                 // Not at each look: a redraw for nothing.
                 if changed {
                     cx.notify();

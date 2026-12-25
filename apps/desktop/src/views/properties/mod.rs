@@ -173,6 +173,11 @@ impl PropertyCard {
         self.draft.is_some()
     }
 
+    /// The field of a cell is open.
+    pub fn is_typed_in(&self) -> bool {
+        self.typing.is_some()
+    }
+
     /// The card has the keys, or the field of one of its cells does.
     pub fn has_keys(&self, window: &Window, cx: &App) -> bool {
         self.focus.contains_focused(window, cx)

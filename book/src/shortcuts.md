@@ -16,6 +16,13 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | `Ctrl+Shift+Y` | The library: the list of your sources |
 | `Ctrl+Alt+I` | The inbox: what waits to be filed in the library |
 |  | Create the library's list, a .base file |
+|  | Complete the open reference from its DOI, ISBN or address |
+|  | File everything that waits in the inbox |
+|  | Find an open copy of the PDF of the open reference |
+|  | Write the highlights of its PDF in the open reference |
+|  | Send the PDF of the open reference to the tablet folder |
+|  | Bring back the PDFs that changed on the tablet |
+|  | The PDFs sent to the tablet, and those that came back |
 
 ## Notes
 

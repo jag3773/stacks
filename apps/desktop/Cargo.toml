@@ -34,6 +34,7 @@ unicode-width.workspace = true
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 store = { workspace = true, features = ["testing"] }
+pdf.workspace = true
 
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3.0"

@@ -17,6 +17,8 @@ pub(super) struct Toast {
     pub(super) tone: Tone,
     pub(super) text: String,
     pub(super) undo: Option<Undo>,
+    /// What to do about it, on a button.
+    pub(super) offer: Option<Offer>,
     /// The job of the library it tells of (`library_jobs.rs`): only that job replaces it.
     pub(super) job: Option<usize>,
 }
@@ -31,6 +33,19 @@ pub(super) enum Undo {
     Import,
     /// The note `.0`, just made with the text `.1`, goes to the trash, unless it has another text by now.
     TrashNew(PathBuf, String),
+}
+
+/// What a message asks for: its button does it, and so does a command.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Offer {
+    /// Both copies of a PDF changed: the check that asks which one to keep.
+    CheckTablet,
+    /// The vault's settings name a command this computer never ran.
+    ReviewCommand,
+    /// What stayed in the inbox, and why.
+    ShowInbox,
+    /// More messages than fit.
+    ShowMessages,
 }
 
 /// Display duration of a status message.
@@ -74,13 +89,21 @@ impl Shell {
 
     /// `say`, with an « Undo » button.
     pub(super) fn say_with(&mut self, tone: Tone, text: impl Into<String>, undo: Option<Undo>, cx: &mut Context<Self>) {
-        let text = text.into();
+        self.say_all(tone, text.into(), undo, None, cx);
+    }
+
+    /// `say`, with a button that does what `offer` says.
+    pub(super) fn say_offering(&mut self, tone: Tone, text: impl Into<String>, offer: Offer, cx: &mut Context<Self>) {
+        self.say_all(tone, text.into(), None, Some(offer), cx);
+    }
+
+    fn say_all(&mut self, tone: Tone, text: String, undo: Option<Undo>, offer: Option<Offer>, cx: &mut Context<Self>) {
         // Repeated retries of one failed save refresh its message instead of covering the view.
         let repeated = |t: &Toast| tone == Tone::Failed && t.tone == Tone::Failed && t.text == text;
         self.toasts.retain(|t| t.job.is_some() || (t.tone != Tone::Busy && !repeated(t)));
         self.toasted += 1;
         let id = self.toasted;
-        self.toasts.push(Toast { id, tone, text, undo, job: None });
+        self.toasts.push(Toast { id, tone, text, undo, offer, job: None });
         if tone != Tone::Busy {
             // A failure stays longest; a long message is given time to be read.
             let text_len = self.toasts.last().map_or(0, |t| t.text.chars().count());
@@ -107,6 +130,15 @@ impl Shell {
             Undo::PutBack(from, to) => self.put_back(&from, &to, cx),
             Undo::Import => self.undo_import(window, cx),
             Undo::TrashNew(note, text) => self.trash_new(&note, &text, cx),
+        }
+    }
+
+    fn take_offer(&mut self, offer: Offer, window: &mut Window, cx: &mut Context<Self>) {
+        match offer {
+            Offer::CheckTablet => self.check_tablet(window, cx),
+            Offer::ReviewCommand => self.with_command(window, cx, |_, _, _| {}),
+            Offer::ShowInbox => self.show_inbox(window, cx),
+            Offer::ShowMessages => self.show_messages(window, cx),
         }
     }
 
@@ -172,25 +204,43 @@ impl Shell {
                         .on_click(cx.listener(move |this, _, window, cx| this.stop_job(job, window, cx)));
                     return card.child(stop);
                 }
+                let act = |name: &'static str, label: &'static str| {
+                    div()
+                        .id((name, id))
+                        .debug_selector(move || name.into())
+                        .flex_none()
+                        .px_2()
+                        .rounded(t.small())
+                        .text_color(t.accent)
+                        .hover(|s| s.bg(t.hover))
+                        .child(label)
+                };
                 card.cursor_pointer()
                     .children(toast.undo.clone().map(|undo| {
-                        div()
-                            .id(("toast-undo", id))
-                            .debug_selector(|| "toast-undo".into())
-                            .flex_none()
-                            .px_2()
-                            .rounded(t.small())
-                            .text_color(t.accent)
-                            .hover(|s| s.bg(t.hover))
-                            .child(tr("Undo", "Annuler"))
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |this, _, window, cx| {
-                                    this.toasts.retain(|t| t.id != id);
-                                    this.undo(undo.clone(), window, cx);
-                                    cx.stop_propagation();
-                                }),
-                            )
+                        act("toast-undo", tr("Undo", "Annuler")).on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, window, cx| {
+                                this.toasts.retain(|t| t.id != id);
+                                this.undo(undo.clone(), window, cx);
+                                cx.stop_propagation();
+                            }),
+                        )
+                    }))
+                    .children(toast.offer.map(|offer| {
+                        let label = match offer {
+                            Offer::CheckTablet | Offer::ReviewCommand => tr("Review", "Examiner"),
+                            Offer::ShowInbox | Offer::ShowMessages => tr("Show", "Afficher"),
+                        };
+                        act("toast-offer", label).on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, window, cx| {
+                                this.toasts.retain(|t| t.id != id);
+                                this.take_offer(offer, window, cx);
+                                // A dialog keeps the keys it was just given.
+                                window.prevent_default();
+                                cx.stop_propagation();
+                            }),
+                        )
                     }))
                     .child(svg().path("close.svg").size(t.px(14.)).flex_none().text_color(t.soft))
                     .on_mouse_down(

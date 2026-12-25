@@ -32,7 +32,6 @@ struct Progress {
 }
 
 impl Ticker {
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the first job of many notes"))]
     pub(super) fn at(&self, done: usize, total: usize) {
         self.0.done.store(done, Ordering::Relaxed);
         self.0.total.store(total, Ordering::Relaxed);
@@ -117,7 +116,39 @@ impl Shell {
         self.toasted += 1;
         let (id, label) = (self.toasted, label.into());
         let text = format!("{label} : {}", tr("waiting for its turn", "attend son tour"));
-        self.toasts.push(Toast { id, tone: Tone::Busy, text, undo: None, job: Some(id) });
+        self.toasts.push(Toast { id, tone: Tone::Busy, text, undo: None, offer: None, job: Some(id) });
+        self.queue_job(id, label, shelf, work, end, window, cx);
+        cx.notify();
+        true
+    }
+
+    /// `start_job` for what the app does by itself: nothing says that it runs, and it is never refused. The caller
+    /// has one at a time, so the jobs of the user come in between.
+    pub(super) fn start_quiet<T: Send + 'static>(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        work: impl FnOnce(Arc<Shelf>, Ticker) -> BoxFuture<'static, Result<T, LibraryError>> + Send + 'static,
+        end: impl FnOnce(&mut Shell, Result<T, LibraryError>, &mut Window, &mut Context<Shell>) -> Option<Finished>
+        + 'static,
+    ) {
+        let Some(shelf) = self.library.shelf.clone() else { return };
+        self.toasted += 1;
+        self.queue_job(self.toasted, String::new(), shelf, work, end, window, cx);
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "what `start_job` was given, kept until the job's turn")]
+    fn queue_job<T: Send + 'static>(
+        &mut self,
+        id: usize,
+        label: String,
+        shelf: Arc<Shelf>,
+        work: impl FnOnce(Arc<Shelf>, Ticker) -> BoxFuture<'static, Result<T, LibraryError>> + Send + 'static,
+        end: impl FnOnce(&mut Shell, Result<T, LibraryError>, &mut Window, &mut Context<Shell>) -> Option<Finished>
+        + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let start: Start = Box::new(move |this, stopped, window, cx| {
             if stopped {
                 this.job_done(id, &shelf, Err(LibraryError::Cancelled), end, window, cx);
@@ -127,8 +158,6 @@ impl Shell {
         });
         self.library.jobs.waiting.push_back((id, start));
         self.next_job(window, cx);
-        cx.notify();
-        true
     }
 
     fn next_job(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -8,11 +8,7 @@ use host::Shelf;
 use store::VaultPath;
 
 use super::*;
-use crate::views::library::{
-    ask::Ask,
-    dialog::Step,
-    inbox::{InboxEvent, InboxList},
-};
+use crate::views::library::{ask::Ask, dialog::Step};
 
 /// How many sources there are, and how many files wait. Both are counted on the disk, one count at a time; the last
 /// ones stay while they are.
@@ -53,6 +49,7 @@ impl Shell {
                 counts.counting = false;
                 if (counts.sources, counts.inbox) != (sources, inbox) {
                     (counts.sources, counts.inbox) = (sources, inbox);
+                    this.reread_inbox(cx);
                     cx.notify();
                 }
                 // What changed meanwhile.
@@ -125,42 +122,5 @@ impl Shell {
             },
         )
         .detach();
-    }
-
-    /// What waits to be filed.
-    pub(super) fn show_inbox(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(shelf) = self.shelf_or_say(cx) else { return };
-        let (theme, folder) = (self.theme, shelf.library.inbox_folder());
-        let read = folder.is_some();
-        let view = cx.new(|cx| InboxList::new(folder, theme, cx));
-        cx.subscribe_in(&view, window, |this, _, event, window, cx| {
-            this.close_dialog(window, cx);
-            match event {
-                InboxEvent::Open(item) => {
-                    if let Some(shelf) = this.library.shelf.clone() {
-                        this.open(&shelf.index().vault().absolute(item), window, cx);
-                    }
-                }
-                InboxEvent::ChooseFolder => this.show_library_setting("inbox-folder", window, cx),
-                InboxEvent::Cancel => {}
-            }
-        })
-        .detach();
-        self.show_dialog(&view, window, cx);
-        if read {
-            self.ask_library(
-                &shelf,
-                window,
-                cx,
-                |shelf| Box::pin(async move { shelf.inbox.items() }),
-                move |_, items, _, cx| {
-                    view.update(cx, |list, _| match items {
-                        Ok(items) => (list.items, list.step) = (items, Step::Ready),
-                        Err(why) => list.step = Step::Failed(why.to_string()),
-                    });
-                },
-            )
-            .detach();
-        }
     }
 }

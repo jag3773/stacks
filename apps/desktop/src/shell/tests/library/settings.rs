@@ -21,6 +21,30 @@ fn automations_stay_off_beside_the_plugin(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.set_vault(other.clone(), window, cx));
     settle(cx);
     assert!(!shell.read_with(cx, |s, _| s.may_automate()));
+    // What the plugin acts on is left to it: a clip, a status, a source to complete, a PDF that comes back.
+    let (server, tablet) = (crossref(), other.join(".tablette"));
+    ask(&shell, &server, cx);
+    settings(&other, &format!(r#"{{"tabletFolder": {:?}, "sendStatus": "reading"}}"#, tablet.to_str().unwrap()), cx);
+    let source =
+        |status: &str| format!("---\ndoi: 10.5555/quiet\nstatus: {status}\nattachments: [\"[[a.pdf]]\"]\n---\n");
+    write(&other, "References/a.md", &source("queued"));
+    write(&other, "References/attachments/a.pdf", "%PDF-1.4 du coffre");
+    pass(1000, cx);
+    write(&other, "References/a.md", &source("reading"));
+    write(&other, "Inbox/clip.md", "---\nurl: https://quiet.example/page\n---\n");
+    write(&other, ".tablette/a.pdf", "%PDF-1.4 de la tablette");
+    for _ in 0..10 {
+        pass(5000, cx);
+    }
+    assert!(server.asked().is_empty() && other.join("Inbox/clip.md").exists());
+    assert_eq!(fs::read_to_string(other.join("References/a.md")).unwrap(), source("reading"));
+    assert_eq!(fs::read_to_string(other.join("References/attachments/a.pdf")).unwrap(), "%PDF-1.4 du coffre");
+    assert_eq!(fs::read_to_string(tablet.join("a.pdf")).unwrap(), "%PDF-1.4 de la tablette");
+    // Turned on below, these would be acted on: the rest is about the switch.
+    for file in ["Inbox/clip.md", "References/a.md", "References/attachments/a.pdf", SETTINGS_PATH] {
+        fs::remove_file(other.join(file)).unwrap();
+    }
+    watch(cx);
     shell.update_in(cx, |s, window, cx| s.open_settings(Some(Section::Library), window, cx));
     settle(cx);
     assert!(cx.debug_bounds("settings-automations-note").is_some(), "why it is off");

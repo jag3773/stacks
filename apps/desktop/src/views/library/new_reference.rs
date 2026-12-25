@@ -24,6 +24,23 @@ pub enum NewReferenceEvent {
     Cancel,
 }
 
+/// What the form begins with.
+#[derive(Default)]
+pub struct Known {
+    pub title: String,
+    pub identifier: String,
+    pub author: String,
+}
+
+impl Known {
+    /// `typed` was given to « Add source »: an identifier, or a title.
+    pub fn typed(typed: &str, author: &str) -> Known {
+        let known = detect_identifier(typed).is_some() || (!typed.is_empty() && !typed.contains(' '));
+        let (title, identifier) = if known { ("", typed) } else { (typed, "") };
+        Known { title: title.into(), identifier: identifier.into(), author: author.into() }
+    }
+}
+
 pub struct NewReference {
     card: FocusHandle,
     kind: &'static str,
@@ -44,10 +61,8 @@ impl Focusable for NewReference {
 }
 
 impl NewReference {
-    /// `typed` was given to « Add source »: an identifier, or a title.
-    pub fn new(typed: &str, author: &str, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> NewReference {
-        let known = detect_identifier(typed).is_some() || (!typed.is_empty() && !typed.contains(' '));
-        let (title, identifier) = if known { ("", typed) } else { (typed, "") };
+    pub fn new(known: &Known, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> NewReference {
+        let (title, identifier) = (&known.title, &known.identifier);
         let mut field = |text: &str| {
             let field = cx.new(|cx| Field::new(text, theme, cx).scrolling().in_form());
             cx.subscribe(&field, |this: &mut NewReference, _, event, cx| match event {
@@ -60,7 +75,7 @@ impl NewReference {
         };
         let (title, date, identifier) = (field(title), field(""), field(identifier));
         let name = tr("Authors, one to a line", "Auteurs, un par ligne");
-        let authors = cx.new(|cx| Lines::new(author, name, "", theme, window, cx));
+        let authors = cx.new(|cx| Lines::new(&known.author, name, "", theme, window, cx));
         cx.subscribe(&authors, |this, _, event, cx| match event {
             LinesEvent::Changed => this.changed(cx),
             LinesEvent::Cancel => this.cancel(cx),

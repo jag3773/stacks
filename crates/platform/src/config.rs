@@ -26,6 +26,8 @@ pub enum File {
     Tables,
     /// Changed shortcuts.
     Keys,
+    /// Commands of the vaults' settings that the user let this computer run: one per line.
+    Commands,
     /// Panes of the window.
     Panes,
     /// The last panic.
@@ -49,6 +51,7 @@ impl File {
             File::Update => "update",
             File::Tables => "tables",
             File::Keys => "keys",
+            File::Commands => "commands",
             File::Panes => "panes",
             File::Crash => "crash",
             File::Agent => "agent",

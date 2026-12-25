@@ -58,7 +58,7 @@ fn the_library_opens_its_list(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("library-add").is_none());
 }
 
-/// What waits is listed, the arrows choose, Enter opens; with nothing or no folder, it says so.
+/// What waits is listed, the arrows choose, a key opens; with nothing or no folder, it says so.
 #[gpui::test]
 fn the_inbox_lists_what_waits(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-inbox");
@@ -75,8 +75,8 @@ fn the_inbox_lists_what_waits(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.library.counts.inbox), Some(2));
     cx.simulate_keystrokes("secondary-alt-i");
     settle(cx);
-    assert_eq!(list(cx).unwrap().read_with(cx, |list, _| list.items.len()), 2);
-    cx.simulate_keystrokes("down enter");
+    assert_eq!(list(cx).unwrap().read_with(cx, |list, _| list.items().len()), 2);
+    cx.simulate_keystrokes("down secondary-enter");
     settle(cx);
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("Inbox/b.md")));
     write(&root, ::library::settings::SETTINGS_PATH, r#"{"inboxFolder": ""}"#);

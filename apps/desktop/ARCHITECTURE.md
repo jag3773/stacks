@@ -49,6 +49,9 @@ each, all `impl Shell`:
 | `library_jobs.rs` | long work on the library, one job at a time with a message (`start_job`, `Ticker`, `Finished`), and one answer for a dialog (`ask_library`) |
 | `library_notes.rs` | open notes the library is about to change or has renamed: `ready_for_library` before, `follow_library_moves` after |
 | `library_places.rs`, `library_add.rs` | the Library and Inbox rows with their counts; adding a source, by lookup or by hand |
+| `library_auto.rs`, `library_watch.rs`, `library_work.rs` | what the library does by itself while `app.automations` is on: the loop and its messages; what changed and what to do about it, off the UI thread; doing one thing |
+| `library_inbox.rs`, `library_pdf.rs`, `library_tablet.rs` | the inbox page; finding a PDF, its highlights, completing a source; the tablet folder and the question about two copies |
+| `library_command.rs` | the yes a vault's `preExtractionCommand` needs before it runs on this computer |
 | `library_settings*.rs` | the Library section of the settings page: `library_settings_table.rs` has one row for each setting |
 | `renames.rs` | files that change name and headings that change words, with the links that follow (`Change`, `Shell::carry`), and when a title being typed counts as one (`settle_titles`) |
 | `lookups.rs` | what the panels ask the index off the UI thread: backlinks, the palette's text search, the front matter of list pages |

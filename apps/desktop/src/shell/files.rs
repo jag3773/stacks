@@ -60,6 +60,7 @@ impl Shell {
             Err(_) => p.clone(),
         };
         self.library_list_moved(from, to, cx);
+        self.tablet_follows(from, to, cx);
         self.move_notes(shift);
         self.dirs = self.dirs.iter().map(shift).collect();
         self.images = self.images.iter().map(shift).collect();

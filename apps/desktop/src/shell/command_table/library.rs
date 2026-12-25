@@ -50,6 +50,72 @@ pub(super) fn rows() -> Vec<CommandSpec> {
             ))
             .edit()
             .key("secondary-alt-i"),
+        s::<CompleteNote>()
+            .does(|this, window, cx| this.complete_note(window, cx))
+            .label(tr("Complete current reference", "Compléter la référence ouverte"))
+            .icon("sync.svg")
+            .group(Library)
+            .also("doi isbn lookup")
+            .help(tr(
+                "Complete the open reference from its DOI, ISBN or address",
+                "Compléter la référence ouverte depuis son DOI, son ISBN ou son adresse",
+            ))
+            .edit(),
+        s::<ProcessInbox>()
+            .does(|this, window, cx| this.process_inbox(window, cx))
+            .label(tr("Process inbox now", "Traiter la boîte de réception"))
+            .icon("i-inbox.svg")
+            .group(Library)
+            .help(tr("File everything that waits in the inbox", "Ranger tout ce qui attend dans la boîte de réception"))
+            .edit(),
+        s::<FindPdf>()
+            .does(|this, window, cx| this.find_pdf(window, cx))
+            .label(tr("Find PDF for current reference", "Trouver le PDF de la référence ouverte"))
+            .icon("search.svg")
+            .group(Library)
+            .help(tr(
+                "Find an open copy of the PDF of the open reference",
+                "Trouver une copie en libre accès du PDF de la référence ouverte",
+            ))
+            .edit(),
+        s::<ExtractHighlights>()
+            .does(|this, window, cx| this.extract_note(window, cx))
+            .label(tr("Extract annotations for current note", "Extraire les annotations de la note ouverte"))
+            .icon("c-highlight.svg")
+            .group(Library)
+            .also("highlights surlignages pdf")
+            .help(tr(
+                "Write the highlights of its PDF in the open reference",
+                "Écrire dans la référence ouverte les surlignages de son PDF",
+            ))
+            .edit(),
+        s::<SendToTablet>()
+            .does(|this, window, cx| this.send_to_tablet(window, cx))
+            .label(tr("Send PDF to tablet folder", "Envoyer le PDF sur la tablette"))
+            .icon("c-up.svg")
+            .group(Library)
+            .help(tr(
+                "Send the PDF of the open reference to the tablet folder",
+                "Envoyer le PDF de la référence ouverte dans le dossier de la tablette",
+            ))
+            .edit(),
+        s::<CheckTablet>()
+            .does(|this, window, cx| this.check_tablet(window, cx))
+            .label(tr("Check tablet folder for returned PDFs", "Chercher les PDF revenus de la tablette"))
+            .icon("c-down.svg")
+            .group(Library)
+            .help(tr("Bring back the PDFs that changed on the tablet", "Rapporter les PDF modifiés sur la tablette"))
+            .edit(),
+        s::<ShowTablet>()
+            .does(|this, window, cx| this.show_tablet(window, cx))
+            .label(tr("Show what was sent to the tablet", "Afficher ce qui est sur la tablette"))
+            .icon("c-outline.svg")
+            .group(Library)
+            .help(tr(
+                "The PDFs sent to the tablet, and those that came back",
+                "Les PDF envoyés sur la tablette, et ceux qui en sont revenus",
+            ))
+            .edit(),
         s::<LibrarySettings>()
             .does(|this, window, cx| this.open_settings(Some(settings_page::Section::Library), window, cx))
             .label(tr("Library settings", "Réglages de la bibliothèque"))

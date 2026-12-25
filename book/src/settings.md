@@ -48,7 +48,7 @@ The **Library** section holds the settings of [the library](library.md): its fol
 
 **File, complete and export by itself** decides if Stacks may work on the library without being asked. When the Stacks plugin for Obsidian is installed in the vault it is off, because both would act on the same files. Turning it on then asks you first. Turn off the plugin's own automatic work before you do.
 
-Automatic work, exporting, citing and the tablet folder are not in this version yet. Their settings are here because the plugin uses the same ones.
+Exporting and citing are not in this version yet. Their settings are here because the plugin uses the same ones.
 
 ## Theme
 

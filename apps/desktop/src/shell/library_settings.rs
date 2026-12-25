@@ -209,7 +209,12 @@ impl Shell {
                 if !this.is_library(&shelf) {
                     return;
                 }
-                this.library.saving.remove(0);
+                let (row, value) = this.library.saving.remove(0);
+                this.library.auto.wake();
+                if written.is_ok() && row.key() == "pre-extraction-command" {
+                    // Typed here: the user knows it.
+                    this.allow_command(&value, cx);
+                }
                 if let Err(why) = written {
                     let what = tr("The setting was not changed:", "Le réglage n'a pas été changé :");
                     this.say(Tone::Failed, format!("{what} {why}"), cx);

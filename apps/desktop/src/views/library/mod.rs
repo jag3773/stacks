@@ -3,7 +3,9 @@
 
 pub mod add;
 pub mod ask;
+pub mod conflict;
 pub mod dialog;
+pub mod find_pdf;
 pub mod inbox;
 pub mod lines;
 pub mod new_reference;

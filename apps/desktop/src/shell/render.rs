@@ -293,6 +293,7 @@ impl Shell {
         self.sync_window(window);
         self.each_shown_pane(|this, active| this.settle_pane(active, window, cx));
         self.count_library(cx);
+        self.start_automation(window, cx);
         self.release_drag_aims(cx);
         if self.vault.is_some() {
             self.sync_docks(window, cx);

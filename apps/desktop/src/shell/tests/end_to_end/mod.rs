@@ -15,6 +15,8 @@ mod git_sync;
 mod history_panes;
 mod library_capture;
 mod library_external_settings;
+mod library_inbox_formats;
+mod library_roundtrip;
 mod md_tables;
 mod media;
 mod outline;
@@ -144,6 +146,8 @@ fn end_to_end(cx: &mut TestAppContext) {
     chapter(&mut failed, "bases", || bases::run(&j, cx));
     chapter(&mut failed, "library_capture", || library_capture::run(&j, cx));
     chapter(&mut failed, "library_external_settings", || library_external_settings::run(&j, cx));
+    chapter(&mut failed, "library_inbox_formats", || library_inbox_formats::run(&j, cx));
+    chapter(&mut failed, "library_roundtrip", || library_roundtrip::run(&j, cx));
     chapter(&mut failed, "history_panes", || history_panes::run(&j, cx));
     chapter(&mut failed, "git_sync", || git_sync::run(&j, cx));
     chapter(&mut failed, "vim", || vim::run(&j, cx));

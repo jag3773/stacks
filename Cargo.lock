@@ -5996,6 +5996,7 @@ dependencies = [
  "library",
  "logic",
  "mcp",
+ "pdf",
  "platform",
  "query",
  "regex",

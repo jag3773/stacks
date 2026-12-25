@@ -175,11 +175,13 @@ impl Shell {
                 });
                 let Ok(Some((look, made, listed))) = next else { return };
                 let work = index.clone();
-                let (found, took) = cx
+                let (found, look, took) = cx
                     .background_executor()
                     .spawn(async move {
                         let start = Instant::now();
-                        (take_in(&work, &look, listed), look.all.then(|| start.elapsed()))
+                        let found = take_in(&work, &look, listed);
+                        let took = look.all.then(|| start.elapsed());
+                        (found, look, took)
                     })
                     .await;
                 let current = this.update(cx, |this, cx| {
@@ -191,6 +193,7 @@ impl Shell {
                         Ok((found, listed)) => this.found(found, listed, made, cx),
                         Err(e) => this.index_failed(&e, cx),
                     }
+                    this.automation_saw(look);
                     true
                 });
                 if !current.unwrap_or(false) {
