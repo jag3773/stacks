@@ -38,7 +38,7 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     fs::write(root.join("Liste.base"), BATCH_VIEW).unwrap();
     j.settle(cx);
 
-    command("créer la base de la bibliothèque", cx);
+    command("créer la liste de la bibliothèque", cx);
     until("the list", cx, |cx| shell.read_with(cx, |s, _| s.library_in_sight()));
     assert_eq!(set(shell, cx).library_base, "Stacks.base");
     assert_eq!(fs::read_to_string(root.join("Liste.base")).unwrap(), BATCH_VIEW);

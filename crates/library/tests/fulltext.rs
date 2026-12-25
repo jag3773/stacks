@@ -148,6 +148,6 @@ fn a_page_of_the_web_never_leads_to_the_local_network() {
     assert_eq!(found("https://example.org/a", "https://example.org/a.pdf"), 1);
     assert_eq!(found("https://example.org/a", "http://127.0.0.1:631/a.pdf"), 0);
     assert_eq!(found("https://example.org/a", "http://192.168.1.1/a.pdf"), 0);
-    // The user's own server is free to.
-    assert_eq!(found("http://192.168.1.5/a", "http://192.168.1.5/a.pdf"), 1);
+    // Nor does a note: it may come from anywhere, so its address is asked only if it is on the web.
+    assert_eq!(found("http://192.168.1.5/a", "http://192.168.1.5/a.pdf"), 0);
 }

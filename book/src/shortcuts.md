@@ -24,6 +24,7 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 |  | Bring a Zotero library in, or complete what is here: a preview says what will change |
 |  | Bring in the references of a file of your vault: a preview says what will change |
 |  | Give the notes the text they had before the last import |
+|  | Press the button of the last message: undo, review or show |
 | `Ctrl+Shift+Y` | The library: the list of your sources |
 | `Ctrl+Alt+I` | The inbox: what waits to be filed in the library |
 |  | Create the library's list, a .base file |

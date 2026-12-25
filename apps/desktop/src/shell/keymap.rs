@@ -60,6 +60,7 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
                 k!(ImportZotero),
                 k!(ImportFile),
                 k!(UndoImport),
+                k!(AnswerMessage),
                 k!(ShowLibrary),
                 k!(ShowInbox),
                 k!(CreateLibraryList),
