@@ -165,7 +165,9 @@ impl ListView {
             .occlude()
             .p(t.px(8.))
             .pl(t.px(16.))
+            .max_w_full()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(t.px(8.))
             .child(div().mr(t.px(8.)).whitespace_nowrap().child(format!("{} {said}", number(count))))
@@ -179,7 +181,7 @@ impl ListView {
                         this.let_go(cx);
                     })),
             );
-        div().absolute().left_0().right_0().bottom(t.px(52.)).flex().justify_center().child(bar)
+        div().absolute().left_0().right_0().px(t.px(8.)).bottom(t.px(52.)).flex().justify_center().child(bar)
     }
 
     fn render_foot(&self) -> Div {

@@ -28,11 +28,13 @@ impl ListView {
             }))
         });
         let pills: Vec<_> = pills.collect();
+        let alone = pills.is_empty();
         let field = self.filter.read(cx);
         let (typing, empty) = (field.focus_handle(cx).is_focused(window), field.text().is_empty());
         let filter = field_frame("base-filter", self.filter.clone(), typing, empty, tr("Filter", "Filtrer"), t)
             .flex_none()
             .w(t.px(200.))
+            .max_w_full()
             .h(t.px(30.));
         div()
             .flex_none()
@@ -46,9 +48,14 @@ impl ListView {
             .child(
                 div()
                     .flex()
+                    // The filter goes under the views when they would not have room for one.
+                    .flex_wrap()
                     .items_start()
                     .gap(t.px(12.))
-                    .child(div().flex_1().min_w_0().flex().flex_wrap().gap(t.px(6.)).children(pills))
+                    .when(!pills.is_empty(), |d| {
+                        d.child(div().flex_1().min_w(t.px(100.)).flex().flex_wrap().gap(t.px(6.)).children(pills))
+                    })
+                    .when(alone, |d| d.justify_end())
                     .child(filter),
             )
     }

@@ -129,3 +129,24 @@ fn a_new_base_lists_the_folder_and_follows_its_name(cx: &mut TestAppContext) {
     assert!(w.root.join("Lectures/Lectures 2.base").exists());
     assert_eq!(fs::read_to_string(&made).unwrap(), text);
 }
+
+/// A window of 420 points, the least the app is drawn for.
+#[gpui::test]
+fn nothing_of_the_view_lies_over_the_rest_in_a_narrow_window(cx: &mut TestAppContext) {
+    let mut w = open(cx, "base-narrow", "# Fiche\n");
+    let base = "views:\n  - {name: Tout, order: [file.name]}\n  - {name: À lire plus tard, order: [file.name]}\n";
+    list(&mut w, "B.base", base);
+    w.keys("space");
+    for wide in [420., 560., 860., 1360.] {
+        w.cx.simulate_resize(gpui::size(px(wide), px(840.)));
+        w.settle();
+        let mut at = |name: &'static str| w.cx.debug_bounds(name).unwrap_or_else(|| panic!("{name}"));
+        let (view, bar, filter) = (at("base"), at("base-bar"), at("base-filter"));
+        assert!(bar.left() >= view.left() && bar.right() <= view.right(), "{wide}: {bar:?} in {view:?}");
+        assert!(filter.left() >= view.left() && filter.right() <= view.right(), "{wide}: {filter:?} in {view:?}");
+        for pill in ["base-view-0", "base-view-1"] {
+            let pill = at(pill);
+            assert!(!pill.intersects(&filter), "{wide}: {pill:?} under {filter:?}");
+        }
+    }
+}
