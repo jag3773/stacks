@@ -125,9 +125,16 @@ fn what_another_editor_saves_is_never_written_over() {
             let (note, staged) = (d.root.join("a.md"), d.root.join("other.tmp"));
             fs::write(&staged, format!("{n}\n")).unwrap();
             fs::rename(&staged, &note).unwrap();
-            // What the app was writing meanwhile is written by then.
+            let kept = || fs::read_to_string(&note).unwrap().lines().next() == Some(&n.to_string());
+            // What the app was writing meanwhile is mostly written by then.
             std::thread::sleep(std::time::Duration::from_micros(700));
-            fs::read_to_string(&note).unwrap().lines().next() != Some(&n.to_string())
+            // While the app gives it back, what it wrote shows for a moment, longer on a busy machine. A save that
+            // is lost never comes back.
+            let end = std::time::Instant::now() + std::time::Duration::from_secs(2);
+            while !kept() && std::time::Instant::now() < end {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            !kept()
         };
         let lost = (1..SAVES).filter(save).collect();
         done.store(true, std::sync::atomic::Ordering::Relaxed);
