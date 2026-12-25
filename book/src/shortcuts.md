@@ -381,6 +381,7 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 |  | Move the note to a folder… |
 |  | Icon of the note… |
 |  | Show the note's folder as a list |
+|  | Library settings |
 |  | New kanban board |
 |  | Restore from the trash… |
 |  | Back up the vault… |
