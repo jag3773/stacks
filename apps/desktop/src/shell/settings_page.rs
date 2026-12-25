@@ -1251,10 +1251,14 @@ impl Shell {
         let t = self.theme;
         let colors =
             |name: &str| THEMES.iter().find(|th| th.0 == name).map(|th| th.1.map(|c| gpui::Hsla::from(gpui::rgb(c))));
+        // Inside the border of the card, whose corners it follows.
+        let round = t.large() - px(1.);
         let swatch = |c: [gpui::Hsla; 7]| {
             let [bg, text, dim, accent, code, ..] = c;
             div()
                 .flex_1()
+                .min_w_0()
+                .overflow_hidden()
                 .h_full()
                 .bg(bg)
                 .p(t.px(8.))
@@ -1275,11 +1279,11 @@ impl Shell {
         let cards = theme_keys().into_iter().enumerate().map(|(i, name)| {
             let on = name == current || (name.is_empty() && colors(&current).is_none());
             let preview = match colors(name) {
-                Some(c) => div().size_full().flex().child(swatch(c)),
-                None => div()
-                    .size_full()
-                    .flex()
-                    .children([1, 0].map(|i| swatch(THEMES[i].1.map(|c| gpui::Hsla::from(gpui::rgb(c)))))),
+                Some(c) => div().size_full().flex().child(swatch(c).rounded_t(round)),
+                None => div().size_full().flex().children([1, 0].map(|i| {
+                    let half = swatch(THEMES[i].1.map(|c| gpui::Hsla::from(gpui::rgb(c))));
+                    if i == 1 { half.rounded_tl(round) } else { half.rounded_tr(round) }
+                })),
             };
             let label = if name.is_empty() { tr("Default", "Par défaut") } else { name };
             card(("settings-theme-card", i), on, t)
