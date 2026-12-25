@@ -12,6 +12,12 @@ impl VimState {
     pub(super) fn act_visual(&mut self, c: char, operator: Option<Operator>, text: &dyn TextRead) -> Outcome {
         match c {
             'v' | 'V' => Ok(self.turn_visual(if c == 'v' { Mode::Visual } else { Mode::VisualLine }, text)),
+            // The other end of the selection moves from now on.
+            'o' => {
+                self.pending = Pending::default();
+                std::mem::swap(&mut self.anchor, &mut self.head);
+                Ok(vec![self.selection(text)])
+            }
             'x' => self.operator(Operator::Delete, text),
             'D' | 'C' => {
                 self.mode = Mode::VisualLine;

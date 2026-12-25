@@ -77,8 +77,8 @@ fn without_a_page_they_go_line_by_line() {
 }
 
 #[test]
-fn arrows_are_motions_when_vim_waits_for_one() {
-    check(&[("a|bcd", "v<Left>", "|abcd", V), ("ab|cd", "d<Left>", "a|cd", N)]);
+fn arrows_and_the_other_end_in_a_selection() {
+    check(&[("a|bcd", "v<Left>", "|abcd", V), ("ab|cd", "d<Left>", "a|cd", N), ("a|bcd", "vlohd", "|d", N)]);
 }
 
 #[test]
