@@ -227,8 +227,24 @@ pub fn command(query: &str, label: &str) -> bool {
     if label.contains(query.trim()) {
         return true;
     }
+    starts_words(&query, &label)
+}
+
+/// Each typed word starts one of the words of `label`, both folded.
+fn starts_words(query: &str, label: &str) -> bool {
     let words: Vec<&str> = label.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
     query.split_whitespace().all(|typed| words.iter().any(|word| word.starts_with(typed)))
+}
+
+/// The place of a command that matches: its label starts with what was typed, then one of its words does, then the
+/// rest (`graph`: "Graph of the notes" comes before "bibliography").
+fn rank(query: &str, label: &str, also: &str) -> usize {
+    let (query, label, also) = (fold(query), fold(label), fold(also));
+    match () {
+        _ if label.starts_with(query.trim()) => 0,
+        _ if starts_words(&query, &label) || starts_words(&query, &also) => 1,
+        _ => 2,
+    }
 }
 
 impl Palette {
@@ -488,10 +504,11 @@ impl Palette {
         }
         if self.commands_only {
             let q = self.query.text.trim().to_lowercase();
-            let found = (0..self.commands.len()).filter(|&i| {
-                q.is_empty() || command(&q, self.commands[i].label) || command(&q, &self.commands[i].keys)
-            });
-            self.items = found.map(Item::Command).collect();
+            let mut found: Vec<usize> = (0..self.commands.len())
+                .filter(|&i| q.is_empty() || command(&q, self.commands[i].label) || command(&q, &self.commands[i].keys))
+                .collect();
+            found.sort_by_key(|&i| rank(&q, self.commands[i].label, self.commands[i].also));
+            self.items = found.into_iter().map(Item::Command).collect();
             self.selected = 0;
             return;
         }
@@ -578,12 +595,16 @@ impl Palette {
         }
         // The app's commands, by what they do (the pinned ones are above already).
         if !q.is_empty() {
-            let found = (0..self.commands.len()).filter(|&i| {
-                !self.commands[i].pinned
-                    && !named.contains(&i)
-                    && (command(&q, self.commands[i].label) || command(&q, self.commands[i].also))
-            });
-            items.extend(found.take(8).map(Item::Command));
+            let mut found: Vec<usize> = (0..self.commands.len())
+                .filter(|&i| {
+                    !self.commands[i].pinned
+                        && !named.contains(&i)
+                        && (command(&q, self.commands[i].label) || command(&q, self.commands[i].also))
+                })
+                .collect();
+            // Stable: the order of the table is kept in each group.
+            found.sort_by_key(|&i| rank(&q, self.commands[i].label, self.commands[i].also));
+            items.extend(found.into_iter().take(8).map(Item::Command));
         }
         // The settings do not clutter the list until searched for.
         for setting in [Setting::Font, Setting::Mono, Setting::Page, Setting::Wide, Setting::Bar, Setting::Motion] {

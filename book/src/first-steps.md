@@ -47,7 +47,7 @@ With nothing typed, on a CSV table or in a table of a note, the palette offers t
 
 `F10` (or `Ctrl + Shift + P`, or the first button of the rail) opens the command palette. It lists every command the current view can do, with an icon, a short name and its keys. Commands are grouped, and those of what you are on (a block, a table, a diagram) come first.
 
-Type to find a command by what it does, then `Enter` runs it where you were. Any word of its name works, accents ignored:
+Type to find a command by what it does, then `Enter` runs it where you were. Any word of its name works, accents ignored. Names that start with what you typed come first, then those with a word that does:
 
 - `folder` offers **New folder**;
 - `table` offers the settings of the CSV table on display (delimiter, encoding, header row, copy as, export);

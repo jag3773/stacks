@@ -66,3 +66,18 @@ fn enter_on_the_whole_name_of_a_command_runs_it(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(root.join("Stacks.base").exists());
 }
+
+/// « graph » is in « bibliographie » too: the command that has a word starting with what is typed comes first.
+#[gpui::test]
+fn a_word_that_starts_with_what_is_typed_comes_first(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "palette-order");
+    settle(cx);
+    cx.simulate_keystrokes("secondary-shift-p");
+    cx.simulate_input("graph");
+    settle(cx);
+    assert!(shows(cx, "nav::ShowGraph"));
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    let said = shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.to_string()).collect::<Vec<_>>());
+    assert!(shell.read_with(cx, |s, _| s.tool_shown(nav::Mode::Graph)), "Enter ran another command: {said:?}");
+}
