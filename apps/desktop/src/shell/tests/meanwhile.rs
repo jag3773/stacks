@@ -193,3 +193,37 @@ fn a_note_vim_cannot_save_stays_open(cx: &mut TestAppContext) {
     }
     assert!(said(&mut w).iter().any(|text| text.contains("Non enregistrée")), "{:?}", said(&mut w));
 }
+
+#[gpui::test]
+fn a_merge_is_undone_in_its_own_vault_only(cx: &mut TestAppContext) {
+    let mut w = open(cx, "merge-vaults", "# Fiche\n");
+    // Another vault whose trash holds a note of the same name.
+    let other = w.root.with_file_name(format!("{}-autre", w.root.file_name().unwrap().to_string_lossy()));
+    let _ = fs::remove_dir_all(&other);
+    fs::create_dir_all(other.join(".trash")).unwrap();
+    fs::write(other.join(".trash/Fiche.md"), "jetée exprès").unwrap();
+    merge(&mut w, "andy");
+    w.shell.update_in(w.cx, |s, window, cx| s.switch_to(other.clone(), window, cx));
+    w.settle();
+    w.cx.dispatch_action(crate::actions::UndoMerge);
+    w.settle();
+    assert!(!other.join("Fiche.md").exists() && other.join(".trash/Fiche.md").exists());
+    // The vault is left while the merge is still at work: what it did is not told to the other one.
+    let back = w.root.to_path_buf();
+    w.shell.update_in(w.cx, |s, window, cx| s.switch_to(back, window, cx));
+    w.settle();
+    let autre = w.root.join("Autre.md");
+    w.shell.update_in(w.cx, |s, window, cx| s.open(&autre, window, cx));
+    w.settle();
+    w.cx.dispatch_action(crate::actions::MergeNote);
+    w.typed("andy");
+    let palette = w.shell.read_with(w.cx, |s, _| s.palette.clone().unwrap());
+    w.cx.update(|_, cx| palette.update(cx, |_, cx| cx.emit(PaletteEvent::Submit(String::new()))));
+    fs::write(other.join(".trash/Autre.md"), "jetée exprès").unwrap();
+    w.shell.update_in(w.cx, |s, window, cx| s.switch_to(other.clone(), window, cx));
+    w.settle();
+    w.cx.dispatch_action(crate::actions::UndoMerge);
+    w.settle();
+    assert!(!other.join("Autre.md").exists(), "{:?}", said(&mut w));
+    fs::remove_dir_all(&other).unwrap();
+}

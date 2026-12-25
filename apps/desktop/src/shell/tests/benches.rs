@@ -1019,3 +1019,41 @@ fn base_scroll(cx: &mut TestAppContext) {
     println!("base: a page further and its frame, median {middle:?}, worst {:?}", frames.last().unwrap());
     assert!(middle < Duration::from_millis(8), "{middle:?}");
 }
+
+/// A list view of 21,000 notes, each gesture until its rows are drawn: opening, sorting, a letter in the filter,
+/// everything selected, a cell rewritten. A test has one thread: what the app does off the UI thread counts too.
+#[gpui::test]
+#[ignore]
+fn base_of_a_big_vault(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "base-big");
+    for n in 0..21_000 {
+        let dir = root.join(format!("d{}", n % 40));
+        fs::create_dir_all(&dir).unwrap();
+        let front = format!("title: Étude {n}\nyear: {}\nstatus: queued\ntags: [a, b{}]", 1900 + n % 126, n % 7);
+        fs::write(dir.join(format!("Note {n}.md")), format!("---\n{front}\n---\n# {n}\n[[Note {}]]\n", n / 2)).unwrap();
+    }
+    let file = root.join("All.base");
+    fs::write(&file, "views: [{order: [file.name, title, year, status, file.tags, file.folder]}]\n").unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    settle(cx);
+    let mut timed = |what: &str, act: &mut dyn FnMut(&mut gpui::VisualTestContext)| {
+        let start = Instant::now();
+        act(cx);
+        let handled = start.elapsed();
+        settle(cx);
+        println!("{what}: {handled:?} to the end of the event, {:?} with all its work", start.elapsed());
+        assert!(start.elapsed() < GESTURE, "{what}");
+    };
+    timed("opening", &mut |cx| shell.update_in(cx, |s, window, cx| s.open_from_nav(&file, window, cx)));
+    timed("sorting", &mut |cx| cx.simulate_keystrokes("right alt-down"));
+    for letter in ["1", "9", "9"] {
+        timed("a letter in the filter", &mut |cx| cx.simulate_input(letter));
+    }
+    timed("back to every row", &mut |cx| cx.simulate_keystrokes("escape"));
+    timed("everything selected", &mut |cx| cx.simulate_keystrokes("secondary-a"));
+    timed("a page with everything selected", &mut |cx| cx.simulate_keystrokes("pagedown"));
+    timed("everything let go", &mut |cx| cx.simulate_keystrokes("escape"));
+    timed("a cell typed in", &mut |cx| cx.simulate_keystrokes("f2"));
+    timed("a letter in the cell", &mut |cx| cx.simulate_input("x"));
+    timed("a cell rewritten", &mut |cx| cx.simulate_keystrokes("enter"));
+}

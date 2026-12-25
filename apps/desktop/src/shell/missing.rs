@@ -54,9 +54,12 @@ impl Shell {
         let dir = dir.unwrap_or_else(|| self.new_note_dir().map(|dir| vault::rel(&root, &dir)).unwrap_or_default());
         let (index, link, title) = (self.indexing.index.clone(), link.to_string(), name.clone());
         cx.spawn_in(window, async move |this, cx| {
+            let vault = root.clone();
             let work = async move { prepare(index.as_deref(), &link, from.as_deref(), &root, &dir, &name) };
             let found = cx.background_executor().spawn(work).await;
             this.update_in(cx, |this, window, cx| match found {
+                // Another vault was opened meanwhile.
+                _ if this.vault.as_ref() != Some(&vault) => {}
                 Found::Note(path) => this.open(&path, window, cx),
                 Found::Folder(dir) => {
                     this.fresh_tab(window, cx);

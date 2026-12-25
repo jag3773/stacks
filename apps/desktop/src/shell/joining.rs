@@ -123,6 +123,7 @@ impl Shell {
         }
         let waiting: Vec<PathBuf> = self.indexing.look.paths.iter().cloned().collect();
         let all = self.indexing.look.all;
+        let vault = self.vault.clone();
         cx.spawn_in(window, async move |this, cx| {
             let (old, new) = (from.clone(), into.clone());
             let work = move || {
@@ -140,7 +141,13 @@ impl Shell {
                 })
             };
             let done = cx.background_executor().spawn(async move { work() }).await;
-            this.update_in(cx, |this, window, cx| this.merged_into(&from, &into, done, window, cx)).ok();
+            this.update_in(cx, |this, window, cx| {
+                // Another vault was opened meanwhile: the merge is done, and is nothing to it.
+                if this.vault == vault {
+                    this.merged_into(&from, &into, done, window, cx);
+                }
+            })
+            .ok();
         })
         .detach();
     }
@@ -196,6 +203,7 @@ impl Shell {
         let Some((merged, index)) = self.merged.take().zip(self.indexing.index.clone()) else {
             return self.say(Tone::Info, tr("No merge to undo", "Aucune fusion à annuler"), cx);
         };
+        let vault = self.vault.clone();
         cx.spawn(async move |this, cx| {
             let (merged, done) = cx
                 .background_executor()
@@ -208,6 +216,9 @@ impl Shell {
                 })
                 .await;
             this.update(cx, |this, cx| {
+                if this.vault != vault {
+                    return;
+                }
                 let done = match done {
                     Ok(done) => done,
                     Err(e) => {

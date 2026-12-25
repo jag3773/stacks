@@ -142,6 +142,8 @@ impl Shell {
         self.groups = vec![Group::of(0)];
         (self.layout, self.zoomed) = (Node::default(), None);
         self.closed.clear();
+        // Its paths would name the files of the other vault.
+        self.merged = None;
         self.vault = Some(root.clone());
         self.lost = None;
         self.remember_vault(&root);
