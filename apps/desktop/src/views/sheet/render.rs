@@ -300,7 +300,7 @@ impl Sheet {
         let (title, groups): (String, Vec<Vec<Tool>>) = if whole_cols {
             let named = self.table.cell(0, cols.start).trim().to_string();
             let title = match (cols.len(), self.format.header && !named.is_empty()) {
-                (1, true) => format!("{} « {named} »", tr("Column", "Colonne")),
+                (1, true) => format!("{} {}", tr("Column", "Colonne"), logic::lang::quoted(named)),
                 (1, false) => format!("{} {}", tr("Column", "Colonne"), logic::markdown::column_letters(cols.start)),
                 (n, _) => format!("{n} {}", tr("columns", "colonnes")),
             };

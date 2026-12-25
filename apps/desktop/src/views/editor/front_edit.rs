@@ -58,7 +58,7 @@ impl Editor {
             }
             CardEvent::Rename(_, to) if logic::front::get_property(text, to).is_some() => {
                 let said = tr("The note already has a property called", "La note a déjà une propriété nommée");
-                cx.emit(EditorEvent::Failed(format!("{said} « {to} »")));
+                cx.emit(EditorEvent::Failed(format!("{said} {}", logic::lang::quoted(to))));
             }
             CardEvent::Rename(from, to) => {
                 let new = rename_property(text, from, to);

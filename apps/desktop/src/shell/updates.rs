@@ -77,7 +77,7 @@ impl Shell {
                 Ok(()) => cx.quit(),
                 Err(e) => {
                     this.updating = false;
-                    this.say(Tone::Failed, format!("{} : {e}", tr("Update failed", "Mise à jour impossible")), cx);
+                    this.say(Tone::Failed, logic::lang::colon(tr("Update failed", "Mise à jour impossible"), e), cx);
                 }
             })
             .ok();

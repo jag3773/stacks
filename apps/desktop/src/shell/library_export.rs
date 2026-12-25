@@ -7,7 +7,7 @@ use ::library::{
     traits::LibraryError,
 };
 use host::Shelf;
-use logic::lang::{number, plural};
+use logic::lang::{colon, number, plural, quoted};
 
 use super::*;
 use crate::views::library::report::Report;
@@ -31,7 +31,7 @@ fn line(done: &ExportResult, filter: &str) -> String {
     let mut line = format!("{} {what} {there} {} ({})", number(count), done.path, done.format.label());
     if done.bibliography.filtered > 0 {
         let out = tr("left out by the filter", "laissées de côté par le filtre");
-        line += &format!(" · {} {out} « {} »", number(done.bibliography.filtered), filter.trim());
+        line += &format!(" · {} {out} {}", number(done.bibliography.filtered), quoted(filter.trim()));
     }
     line
 }
@@ -57,7 +57,7 @@ impl Shell {
                 if !problems.is_empty() {
                     let named = |problem: &::library::bibliography::BibProblem| {
                         let name = problem.citekey.clone().unwrap_or_else(|| problem.path.to_string());
-                        logic::lang::colon(name, &problem.problem)
+                        colon(name, &problem.problem)
                     };
                     let sections = vec![(tr("To check", "À vérifier").into(), problems.iter().map(named).collect())];
                     let title = tr("Bibliography exported", "Bibliographie exportée").into();

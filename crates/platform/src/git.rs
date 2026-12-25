@@ -50,7 +50,7 @@ impl Fail {
                 "le dépôt n'est sur aucune branche (HEAD détachée).",
             ),
             Fail::Odd(Odd::NoUpstream) => tr(
-                "the branch follows no branch of the server: run « git push -u origin <branch> » once.",
+                "the branch follows no branch of the server: run \"git push -u origin <branch>\" once.",
                 "la branche ne suit aucune branche du serveur : lance « git push -u origin <branche> » une fois.",
             ),
             Fail::Odd(Odd::Locked) => tr(
@@ -425,7 +425,7 @@ pub fn connect(root: &Path, url: &str) -> Result<(), Fail> {
         true => Ok(()),
         false if ["rejected", "non-fast-forward", "fetch first"].iter().any(|mark| stderr.contains(mark)) => Err(Fail::Told(
             tr(
-                "this repository already holds something: use « Clone a vault » to get it, or connect an empty one.",
+                "this repository already holds something: use \"Clone a vault\" to get it, or connect an empty one.",
                 "ce dépôt contient déjà quelque chose : utilise « Cloner un coffre » pour le récupérer, ou relie un dépôt vide.",
             )
             .to_string(),

@@ -82,6 +82,12 @@ pub fn colon(name: impl std::fmt::Display, what: impl std::fmt::Display) -> Stri
     format!("{name}{}{what}", tr(": ", " : "))
 }
 
+/// A name between the quotation marks of the language: `"name"` in English, `« name »` in French.
+pub fn quoted(name: impl std::fmt::Display) -> String {
+    let (open, close) = (tr("\"", "« "), tr("\"", " »"));
+    format!("{open}{name}{close}")
+}
+
 /// A count with its thousands set apart: `1,000` in English, `1 000` (narrow no-break space) in French.
 pub fn number(n: usize) -> String {
     let digits = n.to_string();
@@ -166,6 +172,12 @@ mod tests {
         let word = |n| plural(n, ("word", "mot"), ("words", "mots"));
         assert_eq!([0, 1, 2, 1000].map(word), ["mot", "mot", "mots", "mots"]);
         in_english(|| assert_eq!([0, 1, 2, 1000].map(word), ["words", "word", "words", "words"]));
+    }
+
+    #[test]
+    fn a_message_has_the_marks_of_its_language() {
+        let said = || colon(quoted("Plan"), "introuvable");
+        assert_eq!((said(), in_english(said)), ("« Plan » : introuvable".into(), "\"Plan\": introuvable".into()));
     }
 
     #[test]

@@ -445,7 +445,7 @@ impl Shell {
                             "Retour arrière : aucun raccourci · Échap : annuler",
                         )),
                         Some(KeyIssue::Refused(why)) => {
-                            div().text_size(t.font_small()).child(format!("{} : {why}", keys::show(&edit.keys)))
+                            div().text_size(t.font_small()).child(logic::lang::colon(keys::show(&edit.keys), why))
                         }
                         Some(KeyIssue::Taken(others)) => div()
                             .text_size(t.font_small())
@@ -453,11 +453,13 @@ impl Shell {
                             .flex_wrap()
                             .items_center()
                             .gap_1()
-                            .child(div().w_full().child(format!(
-                                "{} : {} {}",
+                            .child(div().w_full().child(logic::lang::colon(
                                 keys::show(&edit.keys),
-                                tr("already used by:", "déjà utilisé par :"),
-                                others.iter().map(|other| label(other)).collect::<Vec<_>>().join(", "),
+                                format!(
+                                    "{} {}",
+                                    tr("already used by:", "déjà utilisé par :"),
+                                    others.iter().map(|other| label(other)).collect::<Vec<_>>().join(", ")
+                                ),
                             )))
                             .child(
                                 small("key-replace".into(), tr("Replace (Enter)", "Remplacer (Entrée)"))

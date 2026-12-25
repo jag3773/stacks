@@ -106,7 +106,11 @@ impl Shell {
                 } else {
                     tr("The links to this heading were not updated", "Les liens vers ce titre n'ont pas été mis à jour")
                 };
-                return self.say(Tone::Failed, format!("{what} « {name} » : {}", e.why()), cx);
+                return self.say(
+                    Tone::Failed,
+                    logic::lang::colon(format!("{what} {}", logic::lang::quoted(name)), e.why()),
+                    cx,
+                );
             }
         };
         if let Some(to) = &change.to {
@@ -115,7 +119,11 @@ impl Shell {
         // A note that could not be rewritten keeps its old links: say which, the others went on.
         for (path, e) in done.failed {
             let what = tr("Links not updated in", "Liens non mis à jour dans");
-            self.say(Tone::Failed, format!("{what} « {} » : {}", path.stem(), e.why()), cx);
+            self.say(
+                Tone::Failed,
+                logic::lang::colon(format!("{what} {}", logic::lang::quoted(path.stem())), e.why()),
+                cx,
+            );
         }
         if let Some(index) = &self.indexing.index {
             let rewritten: Vec<PathBuf> = done.rewritten.iter().map(|path| index.vault().absolute(path)).collect();

@@ -89,7 +89,7 @@ impl Shell {
                 let what = tr("Nothing to replace in the vault", "Rien à remplacer dans le coffre");
                 return this.say(Tone::Info, what, cx);
             }
-            let title = format!("{} {count} · notes : {}", tr("Matches:", "Passages :"), planned.len());
+            let title = logic::lang::colon(format!("{} {count} · notes", tr("Matches:", "Passages :")), planned.len());
             let options =
                 vec![tr("Replace them all", "Tout remplacer").to_string(), tr("Cancel", "Annuler").to_string()];
             let theme = this.theme;
@@ -150,18 +150,15 @@ impl Shell {
             let work = async move { replace(index.vault(), planned, &swap) };
             let done = cx.background_executor().spawn(work).await;
             this.update(cx, |this, cx| {
-                let mut said = format!(
-                    "{} {} · notes : {} ({})",
-                    tr("Replaced:", "Remplacés :"),
-                    done.count,
-                    done.written.len(),
-                    tr("the palette can undo it", "la palette peut l'annuler")
+                let mut said = logic::lang::colon(
+                    format!("{} {} · notes", tr("Replaced:", "Remplacés :"), done.count),
+                    format!("{} ({})", done.written.len(), tr("the palette can undo it", "la palette peut l'annuler")),
                 );
                 said += &left_alone(done.changed);
                 this.say(Tone::Done, said, cx);
                 for (path, e) in &done.failed {
                     let what = tr("Not rewritten:", "Non réécrite :");
-                    this.say(Tone::Failed, format!("{what} {} : {}", path.display(), e.why()), cx);
+                    this.say(Tone::Failed, logic::lang::colon(format!("{what} {}", path.display()), e.why()), cx);
                 }
                 this.after_swap(&done.written, cx);
                 this.swapped = done.written;

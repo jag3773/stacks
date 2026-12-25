@@ -7,7 +7,7 @@ use ::library::{
     citekey::parse_pattern,
     settings::{BibFormat, CiteFormat, Settings, setting_path},
 };
-use logic::lang::tr;
+use logic::lang::{colon, quoted, tr};
 use store::VaultPath;
 
 /// A text in both languages.
@@ -99,7 +99,7 @@ fn chosen<T: Copy>(all: &[T], text: &str) -> Option<T> {
 fn path(text: &str) -> Result<(), String> {
     let hidden = tr("the app does not read a hidden folder", "l'app ne lit pas un dossier caché");
     match setting_path(text) {
-        Some(path) if path.is_hidden() => Err(logic::lang::colon(format!("« {path} »"), hidden)),
+        Some(path) if path.is_hidden() => Err(colon(quoted(path), hidden)),
         Some(_) => Ok(()),
         None if text.trim().is_empty() => Ok(()),
         None => Err(VaultPath::new(text.trim()).map_or_else(|e| e.to_string(), |_| needed_folder())),
@@ -131,7 +131,7 @@ fn filter(text: &str) -> Result<(), String> {
     if text.trim().is_empty() || parse_filter(text).is_some() {
         return Ok(());
     }
-    Err(tr("Write it as « property: value, value ».", "Écrivez-le ainsi : « propriété: valeur, valeur ».").into())
+    Err(tr("Write it as \"property: value, value\".", "Écrivez-le ainsi : « propriété: valeur, valeur ».").into())
 }
 
 fn colors(text: &str) -> Result<(), String> {
@@ -218,7 +218,7 @@ pub(super) const TABLE: &[Spec] = &[
     spec!("export-path" BIBLIOGRAPHY ("File", "Fichier"),
         ("Where the bibliography is written, in the vault.", "Où la bibliographie est écrite, dans le coffre."), Text, needed_path, export_path),
     spec!("export-filter" BIBLIOGRAPHY ("Only these sources", "Seulement ces sources"),
-        ("As « status: reading, processed ». Empty: all of them.", "Par exemple « status: reading, processed ». Vide : toutes."), Text, filter, export_filter),
+        ("As \"status: reading, processed\". Empty: all of them.", "Par exemple « status: reading, processed ». Vide : toutes."), Text, filter, export_filter),
     spec!("auto-export" BIBLIOGRAPHY ("Write it again when a source changes", "La réécrire quand une source change"), ("", ""), Automatic, on auto_export),
     spec!("cite-format" CITATIONS ("How a citation is inserted", "Comment une citation est insérée"), ("", ""), Choice(|_| numbered(&CiteFormat::ALL, CiteFormat::label)), any,
         |s| at(&CiteFormat::ALL, s.cite_format),
@@ -247,7 +247,7 @@ pub(super) const TABLE: &[Spec] = &[
     spec!("stale-statuses" HEALTH ("Statuses it watches", "États surveillés"),
         ("With commas between them. Empty: all.", "Séparés par des virgules. Vide : tous."), Text, any, list health_stale_statuses),
     spec!("library-base" LIST ("File of the list", "Fichier de la liste"),
-        ("A .base file of the vault: what « Library » opens.", "Un fichier .base du coffre : ce que « Bibliothèque » ouvre."), Text, path, library_base),
+        ("A .base file of the vault: what \"Library\" opens.", "Un fichier .base du coffre : ce que « Bibliothèque » ouvre."), Text, path, library_base),
 ];
 
 #[cfg(test)]

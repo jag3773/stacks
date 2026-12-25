@@ -49,7 +49,7 @@ impl Shell {
         // Anywhere in the vault: the link left here must lead to the new note and to no other.
         if self.wiki_path(name).is_some() {
             let said = tr("A note already has the name", "Une note porte déjà le nom");
-            return self.say(Tone::Failed, format!("{said} « {name} »"), cx);
+            return self.say(Tone::Failed, format!("{said} {}", logic::lang::quoted(name)), cx);
         }
         let text = &editor.text()[part.clone()];
         let titled = text.starts_with('#') && vault::title_of(text) == name;
@@ -65,7 +65,11 @@ impl Shell {
         // The new note first: a kill in between leaves the text twice, never lost.
         if let Err(e) = made {
             let what = tr("Note not created", "Note non créée");
-            return self.say(Tone::Failed, format!("{what} « {name} » : {}", e.why()), cx);
+            return self.say(
+                Tone::Failed,
+                logic::lang::colon(format!("{what} {}", logic::lang::quoted(name)), e.why()),
+                cx,
+            );
         }
         let link = self.link_to(&to, path.parent().unwrap_or(Path::new("")), false);
         self.pane().editor.update(cx, |editor, cx| editor.replace_part(part, &link, cx));
@@ -90,8 +94,11 @@ impl Shell {
             return self.say(Tone::Info, tr("No other note to merge into", "Aucune autre note où fusionner"), cx);
         }
         let notes: Vec<PathBuf> = entries.iter().map(|entry| entry.path.clone()).collect();
-        let label =
-            format!("{} « {} »", tr("Merge into another note:", "Fusionner dans une autre note :"), vault::stem(&from));
+        let label = format!(
+            "{} {}",
+            tr("Merge into another note:", "Fusionner dans une autre note :"),
+            logic::lang::quoted(vault::stem(&from))
+        );
         let (theme, root) = (self.theme, self.vault.clone().unwrap_or_default());
         let palette = cx.new(|cx| Palette::choose_entries(&label, entries, 0, None, theme, cx).with_root(root));
         cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
@@ -164,7 +171,11 @@ impl Shell {
             Ok(merged) => merged,
             Err(e) => {
                 let what = tr("Not merged", "Fusion impossible");
-                return self.say(Tone::Failed, format!("{what} « {} » : {}", vault::stem(from), e.why()), cx);
+                return self.say(
+                    Tone::Failed,
+                    logic::lang::colon(format!("{what} {}", logic::lang::quoted(vault::stem(from))), e.why()),
+                    cx,
+                );
             }
         };
         let Some(index) = self.indexing.index.clone() else { return };
@@ -188,10 +199,18 @@ impl Shell {
         self.files_changed(cx);
         for (note, e) in std::mem::take(&mut merged.failed) {
             let what = tr("Links not updated in", "Liens non mis à jour dans");
-            self.say(Tone::Failed, format!("{what} « {} » : {}", note.stem(), e.why()), cx);
+            self.say(
+                Tone::Failed,
+                logic::lang::colon(format!("{what} {}", logic::lang::quoted(note.stem())), e.why()),
+                cx,
+            );
         }
-        let said =
-            format!("« {} » {} « {} »", vault::stem(from), tr("merged into", "fusionnée dans"), vault::stem(into));
+        let said = format!(
+            "{} {} {}",
+            logic::lang::quoted(vault::stem(from)),
+            tr("merged into", "fusionnée dans"),
+            logic::lang::quoted(vault::stem(into))
+        );
         let trashed = index.vault().absolute(&merged.trashed);
         self.merged = Some(merged);
         self.say_undoable(Tone::Done, said, Some((trashed, from.to_path_buf())), cx);
@@ -223,7 +242,7 @@ impl Shell {
                     Ok(done) => done,
                     Err(e) => {
                         let what = tr("Merge not undone", "Fusion non annulée");
-                        this.say(Tone::Failed, format!("{what} : {}", e.why()), cx);
+                        this.say(Tone::Failed, logic::lang::colon(what, e.why()), cx);
                         // The name may be free again later.
                         this.merged = Some(merged);
                         return;
@@ -235,10 +254,10 @@ impl Shell {
                 this.reread_panes(cx);
                 this.files_changed(cx);
                 let said = tr("Merge undone:", "Fusion annulée :");
-                this.say(Tone::Done, format!("{said} « {} »", merged.from.stem()), cx);
+                this.say(Tone::Done, format!("{said} {}", logic::lang::quoted(merged.from.stem())), cx);
                 for (note, _) in done.failed {
                     let what = tr("Written since, left as it is:", "Modifiée depuis, laissée telle quelle :");
-                    this.say(Tone::Info, format!("{what} « {} »", note.stem()), cx);
+                    this.say(Tone::Info, format!("{what} {}", logic::lang::quoted(note.stem())), cx);
                 }
             })
             .ok();

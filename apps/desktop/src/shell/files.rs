@@ -3,7 +3,7 @@
 use super::*;
 use crate::views::nav::*;
 use gpui::{Context, Window};
-use logic::lang::tr;
+use logic::lang::{colon, quoted, tr};
 use platform::config;
 use std::path::{Path, PathBuf};
 use store::vault;
@@ -23,7 +23,7 @@ impl Shell {
     /// A disk operation on `path` failed: what was tried, on which file, and why.
     pub(super) fn fail(&mut self, what: &str, path: &Path, e: std::io::Error, cx: &mut Context<Self>) {
         let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
-        self.say(Tone::Failed, format!("{what} « {name} » : {}", logic::lang::io_reason(&e)), cx);
+        self.say(Tone::Failed, colon(format!("{what} {}", quoted(name)), logic::lang::io_reason(&e)), cx);
     }
 
     /// Moves everything that was dragged into the folder `dir`.
@@ -103,7 +103,7 @@ impl Shell {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.say_undoable(
             Tone::Done,
-            format!("{} « {name} »", tr("Moved to the trash:", "Mis à la corbeille :")),
+            format!("{} {}", tr("Moved to the trash:", "Mis à la corbeille :"), quoted(name)),
             Some((trashed, path.to_path_buf())),
             cx,
         );
@@ -140,9 +140,9 @@ impl Shell {
                 self.say(
                     Tone::Done,
                     format!(
-                        "{} « {} »",
+                        "{} {}",
                         tr("Put back:", "Remis en place :"),
-                        to.file_name().unwrap_or_default().to_string_lossy()
+                        quoted(to.file_name().unwrap_or_default().to_string_lossy())
                     ),
                     cx,
                 );

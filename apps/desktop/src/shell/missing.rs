@@ -49,7 +49,7 @@ impl Shell {
         let born = logic::wiki::birthplace(link, &beside);
         let Some((dir, name)) = born.and_then(|(dir, name)| Some((dir, vault::clean_name(&name)?))) else {
             let said = tr("This link names no note of the vault", "Ce lien ne nomme aucune note du coffre");
-            return self.say(Tone::Info, format!("{said} : {link}"), cx);
+            return self.say(Tone::Info, logic::lang::colon(said, link), cx);
         };
         let dir = dir.unwrap_or_else(|| self.new_note_dir().map(|dir| vault::rel(&root, &dir)).unwrap_or_default());
         let (index, link, title) = (self.indexing.index.clone(), link.to_string(), name.clone());

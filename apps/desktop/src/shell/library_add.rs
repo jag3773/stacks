@@ -85,7 +85,11 @@ pub(super) fn silent(failed: &[SourceFailure]) -> String {
 fn nothing(typed: &str, failed: &[SourceFailure]) -> String {
     let next = tr("Try again, or enter the source by hand.", "Réessayez, ou saisissez la source à la main.");
     if failed.is_empty() {
-        return format!("{} « {typed} ». {next}", tr("Nothing was found for", "Rien n'a été trouvé pour"));
+        return format!(
+            "{} {}. {next}",
+            tr("Nothing was found for", "Rien n'a été trouvé pour"),
+            logic::lang::quoted(typed)
+        );
     }
     let offline = |f: &SourceFailure| matches!(f.why, SourceError::Http(HttpError::Offline(_)));
     if failed.iter().all(offline) {

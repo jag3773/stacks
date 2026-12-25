@@ -109,7 +109,7 @@ impl Shell {
         self.toasts.retain(|t| t.tone != Tone::Busy);
         if done.is_empty() {
             let why = problems.first().cloned().unwrap_or_default();
-            return self.say(Tone::Failed, format!("{} : {why}", tr("Nothing copied", "Rien n'a été copié")), cx);
+            return self.say(Tone::Failed, logic::lang::colon(tr("Nothing copied", "Rien n'a été copié"), why), cx);
         }
         self.rescan(cx);
         if let Some(first) = done.first() {
@@ -229,7 +229,7 @@ impl Shell {
                 .flex()
                 .gap_1()
                 .child(div().text_color(t.accent).child(verb))
-                .child(format!("« {place} » · {count}")),
+                .child(format!("{} · {count}", logic::lang::quoted(place))),
         )
     }
 }

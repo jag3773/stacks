@@ -35,10 +35,9 @@ impl Editor {
             (Some((image, extension)), Some(_)) => match self.file_picture(extension, &image.bytes) {
                 Ok(link) => link,
                 Err(e) => {
-                    cx.emit(EditorEvent::Failed(format!(
-                        "{} : {}",
+                    cx.emit(EditorEvent::Failed(logic::lang::colon(
                         tr("Picture not pasted", "Image non collée"),
-                        logic::lang::io_reason(&e)
+                        logic::lang::io_reason(&e),
                     )));
                     return;
                 }

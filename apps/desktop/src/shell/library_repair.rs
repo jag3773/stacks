@@ -34,7 +34,7 @@ async fn repair_all(
     for (at, repair) in repairs.iter().enumerate() {
         if ticker.stopped() {
             left.extend(
-                repairs[at..].iter().map(|r| format!("{} : {}", r.note.stem(), tr("not reached", "non traitée"))),
+                repairs[at..].iter().map(|r| logic::lang::colon(r.note.stem(), tr("not reached", "non traitée"))),
             );
             break;
         }

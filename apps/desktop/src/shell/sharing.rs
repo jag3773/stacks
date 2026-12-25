@@ -87,7 +87,7 @@ impl Shell {
             Err(e) => {
                 self.say(
                     Tone::Failed,
-                    format!("{} : {}", tr("Copy unavailable", "Copie indisponible"), logic::lang::io_reason(&e)),
+                    logic::lang::colon(tr("Copy unavailable", "Copie indisponible"), logic::lang::io_reason(&e)),
                     cx,
                 );
                 return;
@@ -126,16 +126,22 @@ impl Shell {
                         match result {
                             Ok(()) => this.say(
                                 Tone::Done,
-                                format!("{} « {} »", tr("Copy saved", "Copie enregistrée"), path.display()),
+                                format!(
+                                    "{} {}",
+                                    tr("Copy saved", "Copie enregistrée"),
+                                    logic::lang::quoted(path.display())
+                                ),
                                 cx,
                             ),
                             Err(e) => this.say(
                                 Tone::Failed,
-                                format!(
-                                    "{} « {} » : {}",
-                                    tr("Copy not saved", "Copie non enregistrée"),
-                                    path.display(),
-                                    logic::lang::io_reason(&e)
+                                logic::lang::colon(
+                                    format!(
+                                        "{} {}",
+                                        tr("Copy not saved", "Copie non enregistrée"),
+                                        logic::lang::quoted(path.display())
+                                    ),
+                                    logic::lang::io_reason(&e),
                                 ),
                                 cx,
                             ),

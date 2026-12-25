@@ -16,7 +16,7 @@ use unicode_width::UnicodeWidthChar;
 use crate::ui::assets::{FONT_FILES, Fonts, MONO_AT, SANS_AT, TITLE, TITLE_AT};
 use crate::ui::theme;
 use logic::diagram::Diagram;
-use logic::lang::tr;
+use logic::lang::{colon, tr};
 use logic::markdown::{self as md, Kind, Link};
 use platform::{figure, svg};
 
@@ -521,7 +521,7 @@ impl Rows {
 
     fn missing(&mut self, what: String, ink: &Ink) {
         let font = Font { serif: false, size: BODY };
-        let said = format!("[{} : {what}]", tr("Not printed", "Non imprimé"));
+        let said = colon(format!("[{}", tr("Not printed", "Non imprimé")), format!("{what}]"));
         let text = Inline::plain(&said, md::ITALIC, font);
         self.lines(&text, 0., font, &ink.soft, ink, 0., "", None, false);
         self.missing.push(what);

@@ -1,7 +1,7 @@
 //! What waits to be filed: the files of the inbox folder, why one is still there, and what files it.
 
 use gpui::{Context, EventEmitter, FocusHandle, Focusable, ScrollHandle, Window, div, prelude::*};
-use logic::lang::tr;
+use logic::lang::{quoted, tr};
 use store::VaultPath;
 
 use super::dialog::{Step, button, frame};
@@ -111,7 +111,7 @@ impl InboxList {
         };
         if self.items.is_empty() {
             let empty = tr("Nothing waits to be filed in", "Rien n'attend d'être rangé dans");
-            let said = matches!(self.step, Step::Ready).then(|| format!("{empty} « {folder} »"));
+            let said = matches!(self.step, Step::Ready).then(|| format!("{empty} {}", quoted(folder)));
             return div().debug_selector(|| "inbox-empty".into()).children(said).into_any_element();
         }
         let rows = self.items.iter().take(SHOWN).enumerate().map(|(at, (item, why))| {

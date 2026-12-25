@@ -38,7 +38,7 @@ impl Capture {
                     Ok(_) => window.remove_window(),
                     // Nothing is lost: the line stays, with the reason.
                     Err(e) => {
-                        let label = format!("{} : {}", tr("Not saved", "Non enregistré"), logic::lang::io_reason(&e));
+                        let label = logic::lang::colon(tr("Not saved", "Non enregistré"), logic::lang::io_reason(&e));
                         this.field = Self::ask(label, text, this.theme, window, cx);
                         cx.notify();
                     }
@@ -70,9 +70,9 @@ impl Shell {
             let made = cx.background_executor().spawn(async move { shortcut::capture_shortcut(&exe) }).await;
             this.update(cx, |this, cx| {
                 let told = match made {
-                    shortcut::Shortcut::Bound(keys) => format!(
-                        "{} : {keys}",
-                        tr("Quick capture, from anywhere", "Capture rapide, depuis n'importe où")
+                    shortcut::Shortcut::Bound(keys) => logic::lang::colon(
+                        tr("Quick capture, from anywhere", "Capture rapide, depuis n'importe où"),
+                        keys,
                     ),
                     shortcut::Shortcut::Unbound(keys) => format!(
                         "{keys} {}",

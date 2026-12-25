@@ -102,7 +102,7 @@ impl Shell {
             Err(e) => {
                 self.say(
                     Tone::Failed,
-                    format!("{} : {}", tr("Template not read", "Modèle illisible"), logic::lang::io_reason(&e)),
+                    logic::lang::colon(tr("Template not read", "Modèle illisible"), logic::lang::io_reason(&e)),
                     cx,
                 );
                 return None;
@@ -112,7 +112,11 @@ impl Shell {
         if vault::name_taken(dir, &format!("{name}.md")).is_some() {
             self.say(
                 Tone::Failed,
-                format!("{} « {name} »", tr("A note already has the name", "Une note porte déjà le nom")),
+                format!(
+                    "{} {}",
+                    tr("A note already has the name", "Une note porte déjà le nom"),
+                    logic::lang::quoted(name)
+                ),
                 cx,
             );
             return None;
@@ -122,7 +126,7 @@ impl Shell {
         if let Err(e) = vault::write(&path, &body) {
             self.say(
                 Tone::Failed,
-                format!("{} : {}", tr("Note not created", "Note non créée"), logic::lang::io_reason(&e)),
+                logic::lang::colon(tr("Note not created", "Note non créée"), logic::lang::io_reason(&e)),
                 cx,
             );
             return None;
@@ -145,7 +149,7 @@ impl Shell {
             Err(e) => {
                 return self.say(
                     Tone::Failed,
-                    format!("{} : {}", tr("Template not read", "Modèle illisible"), logic::lang::io_reason(&e)),
+                    logic::lang::colon(tr("Template not read", "Modèle illisible"), logic::lang::io_reason(&e)),
                     cx,
                 );
             }
@@ -177,7 +181,11 @@ impl Shell {
             if vault::name_taken(&dir, &format!("{name}.md")).is_some() {
                 return this.say(
                     Tone::Failed,
-                    format!("{} « {name} »", tr("A template already has the name", "Un modèle porte déjà le nom")),
+                    format!(
+                        "{} {}",
+                        tr("A template already has the name", "Un modèle porte déjà le nom"),
+                        logic::lang::quoted(name)
+                    ),
                     cx,
                 );
             }
@@ -189,7 +197,7 @@ impl Shell {
                 }
                 Err(e) => this.say(
                     Tone::Failed,
-                    format!("{} : {}", tr("Template not saved", "Modèle non enregistré"), logic::lang::io_reason(&e)),
+                    logic::lang::colon(tr("Template not saved", "Modèle non enregistré"), logic::lang::io_reason(&e)),
                     cx,
                 ),
             }

@@ -40,15 +40,18 @@ impl Shell {
                 match saved {
                     Ok((path, missing)) => {
                         let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                        let mut said = format!("{} « {file} »", tr("PDF saved", "PDF enregistré"));
+                        let mut said = format!("{} {}", tr("PDF saved", "PDF enregistré"), logic::lang::quoted(file));
                         if !missing.is_empty() {
-                            said.push_str(&format!(" ; {} : {}", tr("not printed", "non imprimé"), missing.join(", ")));
+                            said.push_str(&logic::lang::colon(
+                                format!("{}{}", tr("; ", " ; "), tr("not printed", "non imprimé")),
+                                missing.join(", "),
+                            ));
                         }
                         this.say(if missing.is_empty() { Tone::Done } else { Tone::Info }, said, cx);
                     }
                     Err(e) => this.say(
                         Tone::Failed,
-                        format!("{} : {}", tr("PDF not saved", "PDF non enregistré"), logic::lang::io_reason(&e)),
+                        logic::lang::colon(tr("PDF not saved", "PDF non enregistré"), logic::lang::io_reason(&e)),
                         cx,
                     ),
                 }

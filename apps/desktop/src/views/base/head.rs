@@ -2,7 +2,7 @@
 
 use super::*;
 use gpui::{Div, Stateful, div, svg};
-use logic::lang::tr;
+use logic::lang::{quoted, tr};
 use query::Unsupported;
 
 use super::render::SIDE;
@@ -92,8 +92,9 @@ impl ListView {
                     values.push(column.map_or(id.clone(), |column| column.title.clone()));
                 }
                 Unsupported::Kind(kind) => said.push(format!(
-                    "{} « {kind} » {}",
+                    "{} {} {}",
                     tr("The layout", "La disposition"),
+                    quoted(kind),
                     tr("is not available yet: this is a table.", "n'est pas encore disponible : voici un tableau.")
                 )),
             }

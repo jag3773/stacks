@@ -9,7 +9,7 @@ use gpui::{
     Action, Animation, AnimationExt, ClipboardItem, Context, Focusable, MouseButton, MouseDownEvent, Window, div,
     ease_out_quint, prelude::*, px,
 };
-use logic::lang::tr;
+use logic::lang::{quoted, tr};
 use logic::markdown::Link;
 use std::{
     fs,
@@ -132,7 +132,7 @@ impl Shell {
                 // The folder is created in the selection's: the field says so.
                 let label = match dir.file_name().filter(|_| dir != root) {
                     Some(name) => {
-                        format!("{} « {} »", tr("Folder name, in", "Nom du dossier, dans"), name.to_string_lossy())
+                        format!("{} {}", tr("Folder name, in", "Nom du dossier, dans"), quoted(name.to_string_lossy()))
                     }
                     None => tr("Folder name", "Nom du dossier").to_string(),
                 };

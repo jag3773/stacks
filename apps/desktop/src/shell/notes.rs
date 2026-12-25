@@ -135,7 +135,11 @@ impl Shell {
             }
             Err(e) => {
                 let what = tr("Cannot open", "Impossible d'ouvrir");
-                self.say(Tone::Failed, format!("{what} {} : {}", path.display(), logic::lang::io_reason(&e)), cx);
+                self.say(
+                    Tone::Failed,
+                    logic::lang::colon(format!("{what} {}", path.display()), logic::lang::io_reason(&e)),
+                    cx,
+                );
                 false
             }
         }
@@ -320,7 +324,11 @@ impl Shell {
                     "Non enregistrée, le fichier a changé ailleurs et n'est plus lisible :",
                 );
                 let name = vault::stem(path);
-                self.say(Tone::Failed, format!("{what} « {name} » : {}", logic::lang::io_reason(&e)), cx);
+                self.say(
+                    Tone::Failed,
+                    logic::lang::colon(format!("{what} {}", logic::lang::quoted(name)), logic::lang::io_reason(&e)),
+                    cx,
+                );
                 return false;
             }
         };
@@ -341,7 +349,10 @@ impl Shell {
                         );
                         self.say(
                             Tone::Failed,
-                            format!("{what} « {} » : {}", path.display(), logic::lang::io_reason(&e)),
+                            logic::lang::colon(
+                                format!("{what} {}", logic::lang::quoted(path.display())),
+                                logic::lang::io_reason(&e),
+                            ),
                             cx,
                         );
                         return false;
@@ -454,10 +465,9 @@ impl Shell {
                 let name = self.pane().path.as_deref().map_or_else(|| vault::title_of(&content), vault::stem);
                 self.say(
                     Tone::Failed,
-                    format!(
-                        "{} « {name} » : {}",
-                        tr("Note not saved", "Note non enregistrée"),
-                        logic::lang::io_reason(&e)
+                    logic::lang::colon(
+                        format!("{} {}", tr("Note not saved", "Note non enregistrée"), logic::lang::quoted(name)),
+                        logic::lang::io_reason(&e),
                     ),
                     cx,
                 )

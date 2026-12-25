@@ -9,7 +9,7 @@ use gpui::{
     Stateful, Window, div, point, prelude::*, px, svg, uniform_list,
 };
 use logic::dates::Date;
-use logic::lang::tr;
+use logic::lang::{quoted, tr};
 use logic::note::Note;
 use logic::wiki;
 use std::{
@@ -1240,10 +1240,10 @@ impl Shell {
                             .items_center()
                             .gap_1()
                             .child(format!(
-                                "{} {}\n« {} »",
+                                "{} {}\n{}",
                                 tr("This vault cannot be read:", "Ce coffre ne peut pas être lu :"),
                                 logic::lang::io_reason(&std::io::Error::from(*why)),
-                                vault::shown(root)
+                                quoted(vault::shown(root))
                             ))
                             .child(
                                 div()

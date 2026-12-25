@@ -209,9 +209,9 @@ impl Shell {
         self.say(
             Tone::Done,
             format!(
-                "{} « {} » ({})",
+                "{} {} ({})",
                 tr("Taken off the list:", "Retiré de la liste :"),
-                known.label(),
+                logic::lang::quoted(known.label()),
                 tr("its folder is untouched", "son dossier est intact")
             ),
             cx,

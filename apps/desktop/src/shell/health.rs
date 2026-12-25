@@ -9,7 +9,7 @@ use gpui::{AnyElement, Context, FocusHandle, Window, div, prelude::*};
 
 use crate::ui::widgets::{group_header, page_head, pill};
 use logic::health::{self, File, FileKind, Finding, Kind};
-use logic::lang::tr;
+use logic::lang::{quoted, tr};
 use store::vault;
 
 use super::*;
@@ -264,7 +264,7 @@ impl Shell {
                                 "Copy kept; the original is in the trash, to restore under another name if needed:",
                                 "Copie gardée ; l'original est dans la corbeille, à restaurer sous un autre nom au besoin :",
                             );
-                            self.say(Tone::Done, format!("{said} « {name} »"), cx);
+                            self.say(Tone::Done, format!("{said} {}", quoted(name)), cx);
                         }
                         Err(e) => self.fail(tr("Not renamed", "Renommage impossible"), &copy, e, cx),
                     }
@@ -315,10 +315,10 @@ impl Shell {
                 if logic::files::is_image(Path::new(target)) {
                     return (what, fixes);
                 }
-                fixes.push((format!("{} « {target} »", tr("Create", "Créer")), Fix::Create(target.clone())));
+                fixes.push((format!("{} {}", tr("Create", "Créer"), quoted(target)), Fix::Create(target.clone())));
                 fixes.extend(closest.iter().take(3).map(|near| {
                     (
-                        format!("{} « {near} »", tr("Relink to", "Relier à")),
+                        format!("{} {}", tr("Relink to", "Relier à"), quoted(near)),
                         Fix::Relink(note.clone(), target.clone(), near.clone()),
                     )
                 }));
@@ -343,7 +343,11 @@ impl Shell {
                     fixes.push((format!("{} {shown}", tr("Rename", "Renommer")), Fix::Rename(path.clone())));
                 }
                 (
-                    format!("« {name} » · {}", notes.iter().map(|p| self.shown_path(p)).collect::<Vec<_>>().join(", ")),
+                    format!(
+                        "{} · {}",
+                        quoted(name),
+                        notes.iter().map(|p| self.shown_path(p)).collect::<Vec<_>>().join(", ")
+                    ),
                     fixes,
                 )
             }

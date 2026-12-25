@@ -4,7 +4,7 @@ use super::*;
 use crate::views::field::{Field, FieldEvent};
 use crate::views::nav::*;
 use gpui::{App, Context, Focusable, MouseButton, Pixels, Window, div, prelude::*, px};
-use logic::lang::tr;
+use logic::lang::{colon, quoted, tr};
 use logic::note::Note;
 use logic::{front, markdown};
 use std::{
@@ -134,18 +134,16 @@ impl Shell {
             let same = markdown::front_values(&old, &key).join(", ") == value.trim();
             if let Some(problem) = front::front_matter_problem(&old).filter(|_| !same) {
                 let what = tr("Not rewritten", "Non réécrite");
-                self.say(super::Tone::Failed, format!("{what} « {} » : {problem}", vault::stem(&path)), cx);
+                self.say(super::Tone::Failed, colon(format!("{what} {}", quoted(vault::stem(&path))), problem), cx);
             }
             return;
         }
         if let Err(e) = vault::rewrite(&path, &old, &new) {
             return self.say(
                 super::Tone::Failed,
-                format!(
-                    "{} {} : {}",
-                    tr("Not rewritten:", "Non réécrite :"),
-                    path.display(),
-                    logic::lang::io_reason(&e)
+                colon(
+                    format!("{} {}", tr("Not rewritten:", "Non réécrite :"), path.display()),
+                    logic::lang::io_reason(&e),
                 ),
                 cx,
             );

@@ -51,11 +51,13 @@ impl Shell {
             Err(e) => {
                 self.say(
                     Tone::Failed,
-                    format!(
-                        "{} « {} » : {}",
-                        tr("Diagram not saved", "Schéma non enregistré"),
-                        path.display(),
-                        logic::lang::io_reason(&e)
+                    logic::lang::colon(
+                        format!(
+                            "{} {}",
+                            tr("Diagram not saved", "Schéma non enregistré"),
+                            logic::lang::quoted(path.display())
+                        ),
+                        logic::lang::io_reason(&e),
                     ),
                     cx,
                 );
@@ -91,7 +93,7 @@ impl Shell {
                     Ok(path) => {
                         this.say(
                             Tone::Done,
-                            format!("{} « {} »", tr("PNG exported", "PNG exporté"), path.display()),
+                            format!("{} {}", tr("PNG exported", "PNG exporté"), logic::lang::quoted(path.display())),
                             cx,
                         );
                         this.images.push(path);
@@ -100,10 +102,9 @@ impl Shell {
                     }
                     Err(e) => this.say(
                         Tone::Failed,
-                        format!(
-                            "{} : {}",
+                        logic::lang::colon(
                             tr("Picture not saved", "Image non enregistrée"),
-                            logic::lang::io_reason(&e)
+                            logic::lang::io_reason(&e),
                         ),
                         cx,
                     ),
@@ -175,7 +176,7 @@ impl Shell {
                     self.say(Tone::Info, format!("{} {said}", imported.skipped), cx);
                 }
             }
-            (Err(e), _) => self.say(Tone::Failed, format!("{} : {}", tr("Import failed", "Import impossible"), e), cx),
+            (Err(e), _) => self.say(Tone::Failed, logic::lang::colon(tr("Import failed", "Import impossible"), e), cx),
             _ => {}
         }
         cx.notify();
@@ -237,7 +238,7 @@ impl Shell {
         if let Err(e) = vault::write(&path, diagram.to_svg(diagram::COLORS[0])) {
             return self.say(
                 Tone::Failed,
-                format!("{} : {}", tr("Diagram not saved", "Schéma non enregistré"), logic::lang::io_reason(&e)),
+                logic::lang::colon(tr("Diagram not saved", "Schéma non enregistré"), logic::lang::io_reason(&e)),
                 cx,
             );
         }

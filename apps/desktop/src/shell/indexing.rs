@@ -147,7 +147,7 @@ impl Shell {
             return cx.notify();
         }
         let what = tr("The notes could not be looked at again", "Les notes n'ont pas pu être relues");
-        self.say(Tone::Failed, format!("{what} : {}", e.why()), cx);
+        self.say(Tone::Failed, logic::lang::colon(what, e.why()), cx);
     }
 
     /// The app wrote, moved or removed this file: its lists already know, the index will (`look`).

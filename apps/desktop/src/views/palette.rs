@@ -15,7 +15,7 @@ use crate::{
     ui::theme::Theme,
     ui::widgets::keycaps,
 };
-use logic::lang::{fold, tr};
+use logic::lang::{fold, quoted, tr};
 use logic::markdown::ListStyle;
 use logic::rank::fuzzy;
 
@@ -784,7 +784,7 @@ impl Render for Palette {
                     (self.entries[*entry].name.clone(), excerpt.clone())
                 }
                 Item::Create => (
-                    format!("{} « {} »", tr("Create", "Créer"), self.query.text.trim()),
+                    format!("{} {}", tr("Create", "Créer"), quoted(self.query.text.trim())),
                     tr("new note", "nouvelle note").into(),
                 ),
                 Item::Updates => (updates_label(self.updates.unwrap_or(true)).to_string(), String::new()),

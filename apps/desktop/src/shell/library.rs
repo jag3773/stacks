@@ -177,7 +177,11 @@ impl Shell {
             Ok(()) => self.switch_to(root, window, cx),
             Err(e) => {
                 let what = tr("Cannot create the vault", "Impossible de créer le coffre");
-                self.say(Tone::Failed, format!("{what} {} : {}", root.display(), logic::lang::io_reason(&e)), cx);
+                self.say(
+                    Tone::Failed,
+                    logic::lang::colon(format!("{what} {}", root.display()), logic::lang::io_reason(&e)),
+                    cx,
+                );
             }
         }
     }
@@ -409,7 +413,7 @@ impl Shell {
         {
             self.say(
                 Tone::Failed,
-                format!("{} : {}", tr("Icons not saved", "Icônes non enregistrées"), logic::lang::io_reason(&e)),
+                logic::lang::colon(tr("Icons not saved", "Icônes non enregistrées"), logic::lang::io_reason(&e)),
                 cx,
             );
         }
@@ -466,7 +470,7 @@ impl Shell {
                 ),
                 Err(e) => this.say(
                     Tone::Failed,
-                    format!("{} : {}", tr("Backup failed", "Sauvegarde impossible"), logic::lang::io_reason(&e)),
+                    logic::lang::colon(tr("Backup failed", "Sauvegarde impossible"), logic::lang::io_reason(&e)),
                     cx,
                 ),
             })
@@ -523,7 +527,7 @@ impl Shell {
                 }
                 Some(Err(e)) => this.say(
                     Tone::Failed,
-                    format!("{} : {}", tr("Not restored", "Restauration impossible"), logic::lang::io_reason(&e)),
+                    logic::lang::colon(tr("Not restored", "Restauration impossible"), logic::lang::io_reason(&e)),
                     cx,
                 ),
                 None => {}

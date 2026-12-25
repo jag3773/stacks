@@ -24,10 +24,12 @@ pub(super) fn stamp_of(path: &Path) -> Option<(SystemTime, u64)> {
 /// Reads the file. Without `forced`, encoding, delimiter and header are guessed, except
 /// those the user has already chosen for this file.
 pub fn load(path: &Path, forced: Option<Format>) -> Result<Loaded, String> {
-    let fail = |e: std::io::Error| format!("{} {} : {e}", tr("Cannot open", "Impossible d'ouvrir"), path.display());
+    let fail = |e: std::io::Error| {
+        logic::lang::colon(format!("{} {}", tr("Cannot open", "Impossible d'ouvrir"), path.display()), e)
+    };
     let size = fs::metadata(path).map_err(fail)?.len();
     if size > table::MAX_BYTES as u64 {
-        return Err(format!("{} : {}", path.display(), tr("file too large", "fichier trop gros")));
+        return Err(logic::lang::colon(path.display(), tr("file too large", "fichier trop gros")));
     }
     // ponytail: synchronous read and parse (100 MB: about 0.3 s); move to a background
     // task with a "loading" state if files of several hundred MB get opened.
@@ -37,7 +39,7 @@ pub fn load(path: &Path, forced: Option<Format>) -> Result<Loaded, String> {
     let seen = Seen::new(&bytes);
     let format = forced.or_else(|| kept(path).format).unwrap_or_else(|| table::detect(&bytes));
     // Checked after decoding: Latin-1 and UTF-16 text is longer than the file.
-    let too_big = || format!("{} : {}", path.display(), tr("file too large", "fichier trop gros"));
+    let too_big = || logic::lang::colon(path.display(), tr("file too large", "fichier trop gros"));
     let text = table::decode_within(bytes, format.encoding, table::MAX_BYTES).ok_or_else(too_big)?;
     let table = Table::parse(text, format.delimiter);
     Ok(Loaded { table, format, stamp, seen })
@@ -276,7 +278,10 @@ impl Sheet {
     }
 
     pub(super) fn not_saved(&self, e: WriteError) -> String {
-        format!("{} « {} » : {e}", tr("Table not saved", "Tableau non enregistré"), self.path.display())
+        logic::lang::colon(
+            format!("{} {}", tr("Table not saved", "Tableau non enregistré"), logic::lang::quoted(self.path.display())),
+            e,
+        )
     }
 
     /// Whether a write or a cell edit still needs saving.

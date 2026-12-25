@@ -101,7 +101,7 @@ impl Shell {
         }
         if matches!(row.kind(), Kind::Automatic) && self.library_value(alone).as_deref() != Some("on") {
             let off = tr("Off as long as this one is:", "Désactivé tant que celui-ci l'est :");
-            return Some(format!("{off} « {} »", alone.name()));
+            return Some(format!("{off} {}", logic::lang::quoted(alone.name())));
         }
         let inbox = row.key() == "inbox-folder" && !row.get(&shelf.library.settings()).trim().is_empty();
         (inbox && shelf.library.inbox_folder().is_none()).then(|| {

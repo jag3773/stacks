@@ -554,7 +554,7 @@ impl Shell {
                         .border_color(t.border)
                         .bg(t.panel)
                         .text_size(t.font_body())
-                        .child(format!("{} « {} »", tr("The vault was not found:", "Le coffre est introuvable :"), vault::shown(gone)))
+                        .child(format!("{} {}", tr("The vault was not found:", "Le coffre est introuvable :"), logic::lang::quoted(vault::shown(gone))))
                         .child(div().text_color(t.soft).child(tr(
                             "Moved, renamed, or on a disk that is not plugged in? Open it again, or start another one.",
                             "Déplacé, renommé, ou sur un disque qui n'est pas branché ? Rouvrez-le, ou commencez-en un autre.",
@@ -572,7 +572,7 @@ impl Shell {
                         .cursor_pointer()
                         .text_color(t.accent)
                         .hover(|s| s.bg(t.hover))
-                        .child(format!("{} « {} »", tr("Open the vault", "Ouvrir le coffre"), known.label()))
+                        .child(format!("{} {}", tr("Open the vault", "Ouvrir le coffre"), logic::lang::quoted(known.label())))
                         .on_click(cx.listener(move |this, _, window, cx| this.switch_to(path.clone(), window, cx)))
                 }))
                 // Shortest path first: a ready-made vault, in one click, without a picker

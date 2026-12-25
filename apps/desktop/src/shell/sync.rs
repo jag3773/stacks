@@ -102,12 +102,12 @@ impl Shell {
                         if conflicts > 0 {
                             let kept = if conflicts > 1 {
                                 tr(
-                                    "conflicts, both versions kept (see « (conflict …) »)",
+                                    "conflicts, both versions kept (see \"(conflict …)\")",
                                     "conflits, les deux versions gardées (voir « (conflict …) »)",
                                 )
                             } else {
                                 tr(
-                                    "conflict, both versions kept (see « (conflict …) »)",
+                                    "conflict, both versions kept (see \"(conflict …)\")",
                                     "conflit, les deux versions gardées (voir « (conflict …) »)",
                                 )
                             };
@@ -125,7 +125,7 @@ impl Shell {
     pub(super) fn sync_failed(&mut self, why: &git::Fail, cx: &mut Context<Self>) {
         self.syncing = false;
         self.sync_broken = true;
-        self.say(Tone::Failed, format!("{} : {}", tr("Sync failed", "Synchronisation impossible"), why.text()), cx);
+        self.say(Tone::Failed, logic::lang::colon(tr("Sync failed", "Synchronisation impossible"), why.text()), cx);
     }
 
     /// Links the vault to an empty remote repository, and pushes what it contains.
@@ -155,7 +155,7 @@ impl Shell {
                     }
                     Err(e) => this.say(
                         Tone::Failed,
-                        format!("{} : {}", tr("Not connected", "Liaison impossible"), e.text()),
+                        logic::lang::colon(tr("Not connected", "Liaison impossible"), e.text()),
                         cx,
                     ),
                 }
@@ -203,7 +203,7 @@ impl Shell {
                     this.say(Tone::Done, tr("Vault cloned", "Coffre cloné"), cx)
                 }
                 Err(e) => {
-                    this.say(Tone::Failed, format!("{} : {}", tr("Not cloned", "Clonage impossible"), e.text()), cx)
+                    this.say(Tone::Failed, logic::lang::colon(tr("Not cloned", "Clonage impossible"), e.text()), cx)
                 }
             })
             .ok();

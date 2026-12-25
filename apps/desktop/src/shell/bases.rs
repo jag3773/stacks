@@ -229,7 +229,11 @@ impl Shell {
         if let Err(why) = written {
             list.update(cx, |list, cx| list.refused(&edit.note, cx));
             let what = tr("Not rewritten", "Non réécrite");
-            self.say(Tone::Failed, format!("{what} « {} » : {why}", edit.note.stem()), cx);
+            self.say(
+                Tone::Failed,
+                logic::lang::colon(format!("{what} {}", logic::lang::quoted(edit.note.stem())), why),
+                cx,
+            );
         }
         self.look(cx);
         cx.notify();
@@ -265,7 +269,7 @@ impl Shell {
         let made = made.and_then(|path| vault.create(&path, text.as_bytes()).map_err(|e| e.why()));
         if let Err(why) = made {
             let what = tr("The base could not be created", "La base n'a pas pu être créée");
-            return self.say(Tone::Failed, format!("{what} : {why}"), cx);
+            return self.say(Tone::Failed, logic::lang::colon(what, why), cx);
         }
         self.show_new_file(path, window, cx);
     }
@@ -282,7 +286,7 @@ fn rewritten(text: &str, edit: &CellEdit) -> Result<Option<String>, String> {
     let alike = || cells.iter().find(|cell| cell.name.to_lowercase() == edit.property.to_lowercase());
     if let Some(alike) = alike().filter(|_| old.is_none()) {
         let what = tr("this note writes the property", "cette note écrit la propriété");
-        return Err(format!("{what} « {} »", alike.name));
+        return Err(format!("{what} {}", logic::lang::quoted(&alike.name)));
     }
     if old.is_some_and(|cell| !cell.one_line) {
         return Err(tr("this value has several lines", "cette valeur a plusieurs lignes").to_string());

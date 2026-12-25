@@ -57,7 +57,7 @@ impl Shell {
                         this.scanning = false;
                         this.unreadable = vec![(root.clone(), kind_of(&e))];
                         let what = tr("The vault cannot be read", "Le coffre ne peut pas être lu");
-                        this.say(Tone::Failed, format!("{what} : {}", e.why()), cx);
+                        this.say(Tone::Failed, logic::lang::colon(what, e.why()), cx);
                         None
                     }
                     _ => None,
