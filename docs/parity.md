@@ -36,12 +36,12 @@ What the probe can and cannot show:
 | Vault search and replace | has | Replace works from memory, not from disk (D5). Undo is lost on quit | `shell/search.rs:247-345` |
 | Wikilinks | partial | Path links, `.md` in a link, `[[#Heading]]` in the same note, `alias:`. Duplicate names resolve to whichever note comes first in a list sorted by date, so a link can change target | `logic/wiki.rs:11`, `logic/note.rs:13`, `platform/vault.rs:219` [ran] |
 | Backlinks | has | Unlinked mentions. If two notes share a name, only the first gets backlinks | `logic/wiki.rs:42`, `shell/sidebar.rs:138` |
-| Outgoing links | missing in the app | Only agents can ask for them | `mcp/notes.rs:288-307`; no UI found by grep |
+| Outgoing links | has | In the pane beside the note, under the notes that link to it. Agents can ask for them too | `shell/linked.rs`, `mcp/tools` |
 | Embeds | partial | Only when alone on a line. PDF, audio and video | `logic/embed.rs:50` [ran] |
 | Tags | partial | Panel is flat; counts are exact-match. YAML gaps are in section 2 | `logic/tree.rs:99`, `shell/sidebar.rs:549` |
 | Outline | partial | A palette list, not a panel that stays open | `shell/command_table.rs:318` |
 | Graph | has | Whole vault only, no local graph | `views/graph.rs`, `logic/graph.rs` |
-| Hover preview | missing | All of it | grep finds only button tooltips |
+| Hover preview | has | Text only: a picture or an attachment shows nothing. Links in the property card have none | `shell/glance.rs` |
 | Properties: read | partial | Hand-written parser: nested YAML, multi-line `[a,` lists, comments after a list, quoted commas | `logic/markdown/front.rs:44` [ran] |
 | Properties: edit | partial | Edited only as a cell of a list page, with no types. Untouched keys are kept, but the edited value can become invalid YAML (D9) | `front.rs:81`, `shell/listing.rs:111` [ran] |
 | Templates (Bref's placeholders) | has | Folder must be called `Templates` or `Modèles` | `platform/vault.rs:45`, `lists.rs:42` |
@@ -49,8 +49,8 @@ What the probe can and cannot show:
 | `.base` list view | missing | Bref's folder and tag list pages are the base to build on | `shell/listing.rs`, `front.rs:66` |
 | Trash and recovery | partial | Restore from the palette puts a note at the vault root; its old folder is not recorded. No older versions of a note | `platform/vault.rs:355, 407`, `shell/files.rs:125` |
 | Word count | has | Nothing found | `views/editor/mod.rs:669`, `logic/search.rs:170` |
-| Random note | missing | There is a daily "recall" suggestion on an empty page, but no command | `logic/recall.rs:25` |
-| Split and merge notes | missing | All of it | no code found by grep |
+| Random note | has | | `shell/joining.rs` |
+| Split and merge notes | has | After a split, a link to a heading of the part that left still names the first note | `shell/joining.rs`, `store/relink/merge.rs` |
 | Saved window layouts | partial | One layout a vault, with no names | `shell/vaults.rs:73-105` |
 | Agents (MCP) | has | Library tools, as planned | `mcp/` |
 | Daily-note calendar | has, as Bref ships it | Obsidian's folder and date format are ignored | `shell/notes.rs:537-550`, `logic/daily.rs:7` |

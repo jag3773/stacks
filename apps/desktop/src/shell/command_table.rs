@@ -445,6 +445,23 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("Today's note", "Note du jour")).icon("c-calendar.svg").group(Go)
             .help(tr("Today's note: open it, or create it", "Note du jour : l'ouvrir, ou la créer")).edit()
             .key("secondary-j"),
+        s::<RandomNote>()
+            .does(|this, window, cx| this.random_note(window, cx))
+            .label(tr("Random note", "Note au hasard")).icon("target.svg").group(Go)
+            .help(tr("Random note: open one drawn from the whole vault (palette)", "Note au hasard : en ouvrir une de tout le coffre (palette)")).edit(),
+        s::<SplitNote>()
+            .does(|this, window, cx| this.split_note(window, cx))
+            .label(tr("Split the note here…", "Séparer la note ici…")).icon("c-split.svg").group(Create)
+            .also("extract extraire selection sélection")
+            .help(tr("Split the note: the selection, or what follows the cursor, goes to a new note and leaves a link (palette)", "Séparer la note : la sélection, ou ce qui suit le curseur, va dans une nouvelle note et laisse un lien (palette)")).edit(),
+        s::<MergeNote>()
+            .does(|this, window, cx| this.choose_merge(window, cx))
+            .label(tr("Merge the note into another…", "Fusionner la note dans une autre…")).icon("sync.svg").group(Create)
+            .also("join combine réunir")
+            .help(tr("Merge the note into another: its links follow, and it goes to the trash (palette)", "Fusionner la note dans une autre : ses liens suivent, et elle va à la corbeille (palette)")).edit(),
+        s::<UndoMerge>()
+            .does(|this, _, cx| this.undo_merge(cx))
+            .label(tr("Undo the last merge of notes", "Annuler la dernière fusion de notes")).icon("sync.svg").group(Create),
         s::<SearchVault>()
             .does(|this, window, cx| this.open_vault_find(window, cx))
             .label(tr("Search the whole vault", "Chercher dans tout le coffre")).icon("find-text.svg").group(Go)

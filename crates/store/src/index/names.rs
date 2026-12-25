@@ -50,6 +50,11 @@ impl Names {
         files.flat_map(|file| file.aliases.iter().map(String::as_str).chain([file.path.name()])).map(link_key).collect()
     }
 
+    /// The same files without this one.
+    pub fn without(&self, gone: &VaultPath) -> Names {
+        Names::new(self.files.iter().filter(|file| file.path != *gone).cloned().collect())
+    }
+
     /// The file that a wikilink reaches from the note `from`. `link` is what is between the brackets, or the
     /// whole link. Its name is read as `reach` does.
     pub fn resolve(&self, link: &str, from: &VaultPath) -> Option<VaultPath> {

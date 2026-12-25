@@ -8,6 +8,7 @@ mod completion;
 mod cursor;
 mod edit;
 mod embed;
+mod extract;
 mod find;
 mod format_bar;
 mod formulas;

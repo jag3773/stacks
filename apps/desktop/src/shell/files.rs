@@ -127,6 +127,9 @@ impl Shell {
     /// « Undo » of the trash: `from` (in the trash) goes back to `to`, in its folder, which is made again if it is gone. The
     /// watcher finds it; nothing is overwritten (`vault::rename` refuses a name that is taken).
     pub(super) fn put_back(&mut self, from: &Path, to: &Path, cx: &mut Context<Self>) {
+        if self.is_merged(from) {
+            return self.undo_merge(cx);
+        }
         let made = to.parent().map_or(Ok(()), std::fs::create_dir_all);
         match made.and_then(|()| vault::rename(from, to)) {
             Ok(()) => {

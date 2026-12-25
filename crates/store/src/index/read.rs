@@ -233,6 +233,11 @@ impl Index {
         self.answer(self.names()).map(|names| (names.clone(), names.renamed(from, to)))
     }
 
+    /// The names as they are, and without this file.
+    pub(crate) fn names_without(&self, gone: &VaultPath) -> Option<(Arc<Names>, Names)> {
+        self.answer(self.names()).map(|names| (names.clone(), names.without(gone)))
+    }
+
     /// The rows of a question.
     pub(super) fn list<T>(
         &self,

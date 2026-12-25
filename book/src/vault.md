@@ -19,6 +19,18 @@ A vault is an ordinary folder of plain files. Stacks adds nothing to your notes 
 - If another note still carries the old name, the links are left alone: they may be meant for it.
 - Nothing is ever overwritten. A name already taken is refused.
 
+## Splitting and merging notes
+
+Three commands of the palette (`F10`, then a few letters of the name):
+
+- **Split the note here…** moves the selected text to a new note of the same folder, and leaves a link in its place. With nothing selected, it takes all that follows the cursor. Stacks proposes the first line of that text as the name. A name that a note already has is refused, wherever that note is.
+- **Merge the note into another…** adds the text of the open note at the end of the one you choose. Its properties are not added. The links that led to it lead to the other note, and it goes to the trash.
+- **Random note** opens one drawn from the whole vault, never a template nor an empty note.
+
+`Ctrl + Z` takes back the text you split; the new note stays. To take back a merge, click **Undo** in its message, or choose **Undo the last merge of notes** in the palette: the note leaves the trash and every link is as before. A note you wrote in since is left as it is, and named.
+
+A link to a heading of the part you split still names the first note.
+
 ## Front matter
 
 A YAML front matter is a block that starts on the first line with `---` and ends with `---` or `...`.

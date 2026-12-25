@@ -112,6 +112,9 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | the tree, recent notes, calendar | `views/nav.rs` (state), `shell/sidebar.rs` (drawing) |
 | the command palette | `views/palette.rs`, `shell/palette_open.rs` |
 | what the vault health page finds (broken links, orphans, conflict copies…) and its fixes | `logic/health.rs` (pure, unit-tested); the page: `shell/health.rs` |
+| the links of the open note, both ways | `shell/linked.rs` (rows and drawing), `shell/lookups.rs` (read off the UI thread) |
+| the preview of a link | `views/editor/aim.rs` (which link is pointed at), `shell/glance.rs` (when it shows, what it reads, the card) |
+| splitting, merging and drawing a note | `views/editor/extract.rs`, `shell/joining.rs`; the merge itself: `store/relink/merge.rs` |
 | the vaults Stacks knows, and what each had on screen | `logic/vaults.rs` (formats), `platform/config.rs` (`File::Vaults`, `File::Session`: the `vaults` and `session-{id}` files), `shell/vaults.rs` |
 | the list views (`.base`): which notes, the columns, the order | `crates/query` (`view.rs` runs a view, `columns.rs` what an id stands for); expressions in `logic/base/` |
 | the list views: the table, its keys, its selection | `views/base/` (`load.rs` reads off the UI thread, `select.rs`, `typing.rs`, `cells.rs`, `render.rs`); opening them and writing the cells: `shell/bases.rs` |

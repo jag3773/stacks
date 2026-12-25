@@ -3,6 +3,7 @@
 //!
 //! This module owns the `rename-<process>.json` files and `rename.lock`, beside `index.sqlite`.
 
+mod merge;
 mod target;
 
 use std::{
@@ -24,8 +25,10 @@ use crate::{
     error::StoreError,
     files::Expect,
     fs::running,
-    index::{Index, LinkRow, moved},
+    index::{Index, LinkRow, Names, link_key, moved},
 };
+
+pub use merge::{Merged, Text};
 
 /// What a rename did to the notes that link to the file.
 #[derive(Debug, Default)]
@@ -135,20 +138,8 @@ impl Index {
         for was in linking {
             // A note that cannot be read is tried again, and told, when its links are rewritten.
             let Ok(text) = self.vault().read_text(&was) else { continue };
-            let note = moved(&was, from, to);
-            let (mut targets, mut paths) = (BTreeMap::new(), BTreeMap::new());
-            for link in markdown::read(&text).references.iter().filter(|link| !link.target.is_empty()) {
-                let Some(reached) = names.reach(&link.target, &was) else { continue };
-                let wanted = moved(&reached, from, to);
-                let change = target::Change { was: &was, note: &note, reached: &reached, wanted: &wanted };
-                if let Some(new) = change.target(link, &names, &after) {
-                    let map = if link.style == LinkStyle::Wiki { &mut targets } else { &mut paths };
-                    map.insert(link.target.to_string(), new);
-                }
-            }
-            if !targets.is_empty() || !paths.is_empty() {
-                plan.notes.push(Rewrite { note, targets, paths, text: sum(text.as_bytes()) });
-            }
+            let rewrite = rewrite_of(&text, (&was, moved(&was, from, to)), (from, to), (&names, &after));
+            plan.notes.extend(rewrite);
         }
         plan
     }
@@ -169,25 +160,48 @@ impl Index {
     /// Rewrites the links of one note; false if there is nothing to change. A note written by somebody else
     /// in the meantime is read again.
     fn rewrite(&self, rewrite: &Rewrite) -> Result<bool, StoreError> {
+        // A new name that is also an old one would be changed twice: only on the text of the plan.
+        let chained =
+            [&rewrite.targets, &rewrite.paths].iter().any(|map| map.values().any(|new| map.contains_key(new)));
+        self.edit(&rewrite.note, |text| {
+            (!chained || sum(text.as_bytes()) == rewrite.text).then(|| relinked(text, rewrite))
+        })
+    }
+
+    /// Writes what `change` makes of the text of a note; false if it leaves it as it is. A note written by
+    /// somebody else in the meantime is read again.
+    fn edit(&self, note: &VaultPath, change: impl Fn(&str) -> Option<String>) -> Result<bool, StoreError> {
         let mut tries = 0;
         loop {
-            let text = self.vault().read_text(&rewrite.note)?;
-            // A new name that is also an old one would be changed twice: only on the text of the plan.
-            let chained =
-                [&rewrite.targets, &rewrite.paths].iter().any(|map| map.values().any(|new| map.contains_key(new)));
-            if chained && sum(text.as_bytes()) != rewrite.text {
-                return Ok(false);
-            }
-            let new = relinked(&text, rewrite);
-            if new == text {
-                return Ok(false);
-            }
-            match self.vault().write_expecting(&rewrite.note, new.as_bytes(), Expect::Content(text.as_bytes())) {
+            let text = self.vault().read_text(note)?;
+            let Some(new) = change(&text).filter(|new| *new != text) else { return Ok(false) };
+            match self.vault().write_expecting(note, new.as_bytes(), Expect::Content(text.as_bytes())) {
                 Err(StoreError::ChangedOnDisk(_)) if tries < 3 => tries += 1,
                 other => return other.map(|_| true),
             }
         }
     }
+}
+
+/// The links to write anew in the text of a note, `was` before and `note` after, once `from` is called `to`.
+fn rewrite_of(
+    text: &str,
+    (was, note): (&VaultPath, VaultPath),
+    (from, to): (&VaultPath, &VaultPath),
+    (names, after): (&Names, &Names),
+) -> Option<Rewrite> {
+    let (mut targets, mut paths) = (BTreeMap::new(), BTreeMap::new());
+    for link in markdown::read(text).references.iter().filter(|link| !link.target.is_empty()) {
+        let Some(reached) = names.reach(&link.target, was) else { continue };
+        let wanted = moved(&reached, from, to);
+        let change = target::Change { was, note: &note, reached: &reached, wanted: &wanted };
+        if let Some(new) = change.target(link, names, after) {
+            let map = if link.style == LinkStyle::Wiki { &mut targets } else { &mut paths };
+            map.insert(link.target.to_string(), new);
+        }
+    }
+    let some = !targets.is_empty() || !paths.is_empty();
+    some.then(|| Rewrite { note, targets, paths, text: sum(text.as_bytes()) })
 }
 
 /// The text with its links written anew: anchors, aliases, code and every other byte stay.
