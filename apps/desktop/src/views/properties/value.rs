@@ -18,9 +18,9 @@ pub(super) fn pieces(text: &str) -> Vec<(String, Option<Link>)> {
                 let link = WikiLink::parse(&text[at.start + 2..at.end - 2]);
                 link.alias.unwrap_or(link.to).trim().to_string()
             }
-            Link::Url(url) => {
+            Link::Url(address) | Link::File(address) => {
                 let named = text[at.clone()].strip_prefix('[').and_then(|rest| rest.split_once(']'));
-                named.map_or(url.clone(), |(name, _)| name.to_string())
+                named.map_or(address.clone(), |(name, _)| name.to_string())
             }
         };
         if at.start > done {
@@ -140,6 +140,7 @@ mod tests {
         assert_eq!(shown("[[Andy Clark]]"), one("Andy Clark", true));
         assert_eq!(shown("[[a/Clark#Life|Andy]]"), one("Andy", true));
         assert_eq!(shown("[site](https://a.org)"), one("site", true));
+        assert_eq!(shown("[the paper](a%20b/c.md)"), one("the paper", true));
         assert_eq!(
             shown("voir [[É]] et https://a.org/x ici"),
             [("voir ", false), ("É", true), (" et ", false), ("https://a.org/x", true), (" ici", false)]
