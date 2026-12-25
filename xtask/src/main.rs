@@ -1,14 +1,16 @@
 //! Repository chores: `cargo xtask make-vault` writes a vault to measure and test with, `cargo xtask pdfium`
-//! fetches the PDF library.
+//! fetches the PDF library, `cargo xtask licences` gathers the licences a package ships.
 
 // These write into an empty folder or under `target`, never into a user's vault.
 #![allow(clippy::disallowed_methods)]
 
+mod licences;
 mod make_vault;
 mod pdfium;
 
 const USAGE: &str = "usage: cargo xtask make-vault [--notes 21000] [--refs 3000] [--seed 1] <empty folder>
-       cargo xtask pdfium";
+       cargo xtask pdfium
+       cargo xtask licences <folder>   (after `cargo xtask pdfium`)";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -22,6 +24,7 @@ fn run(args: &[String]) -> Result<(), String> {
     match args.split_first().map(|(name, rest)| (name.as_str(), rest)) {
         Some(("make-vault", rest)) => make_vault(rest),
         Some(("pdfium", [])) => pdfium::fetch(),
+        Some(("licences", [to])) => licences::write(to.as_ref(), &pdfium::folder()?),
         _ => Err(USAGE.into()),
     }
 }

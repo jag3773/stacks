@@ -39,7 +39,7 @@ fn sha256(bytes: &[u8]) -> String {
 }
 
 /// `<target>/pdfium`: this program is `<target>/debug/xtask`, wherever the target folder is.
-fn folder() -> Result<PathBuf, String> {
+pub fn folder() -> Result<PathBuf, String> {
     let exe = env::current_exe().map_err(|e| e.to_string())?;
     let target = exe.ancestors().nth(2).ok_or("no target folder")?;
     Ok(target.join("pdfium"))

@@ -8,21 +8,19 @@ Where Stacks can install itself, the banner offers **Update** (also **Update Sta
 
 | Installed with | What Update does |
 |---|---|
-| Windows installer | runs the new installer silently. It replaces `stacks.exe` and opens Stacks again. |
 | macOS `.dmg` | replaces `Stacks.app` in place, and opens it again. It needs write access to the folder that holds it: `/Applications` for most people. |
-| Arch, prebuilt package | installs the new package with `pacman -U`, through `pkexec`, which asks for your password in a desktop window |
 
-Elsewhere (Windows zip, compiled from source, `stacks-git`, other Linux distributions), the banner links to the download page. Follow [Upgrading](install.md#upgrading).
+Elsewhere (compiled from source), the banner links to the download page. Follow [Upgrading](install.md#upgrading).
 
 If an update fails, Stacks stays as it was and says why.
 
 ## Trust
 
-Stacks checks nothing but HTTPS. The files are not signed (see [Install](install.md#macos)), so an update is as trustworthy as downloading the same file by hand from the repository's releases.
+Stacks downloads over HTTPS only, and checks the file against the SHA-256 sum that GitHub publishes with the release. The files are not signed (see [Install](install.md#macos)), so an update is as trustworthy as downloading the same file by hand from the repository's releases.
 
 ## Privacy
 
-The check is the only network request the app makes until you press **Update**. It runs `curl` against `api.github.com/repos/jag3773/stacks/releases/latest`, which sees your IP address and the client name `stacks`, and nothing else. Without `curl`, or offline, nothing is shown.
+The check is the only network request the app makes for itself until you press **Update**. Looking up a source for the library asks the services that know it. It runs `curl` against `api.github.com/repos/jag3773/stacks/releases/latest`, which sees your IP address and the client name `stacks`, and nothing else. Without `curl`, or offline, nothing is shown.
 
 ## Controls
 

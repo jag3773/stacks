@@ -2,9 +2,10 @@
 
 | System | Status |
 |---|---|
-| Linux, GNOME on Wayland | first-class: this is what Stacks is built and used on (Arch Linux) |
-| Linux, other desktops, Wayland or X11 | should work, with the same built-in title bar. Not tested. |
-| macOS 11 or later, Windows 10 or 11 | built and tested by CI on every commit, and the downloads are built there too. Not used day to day by the author. |
+| macOS 13 or later, Apple Silicon | what Stacks is made for first. Its tests run there on every change. |
+| Linux, Wayland or X11 | its tests run on Ubuntu 24.04 on every change. The app Stacks comes from was made on GNOME. |
+| macOS, Intel | should work, built from source. Not tested. |
+| Windows | not supported yet. Nobody has built or run it there. |
 
 ## Linux
 

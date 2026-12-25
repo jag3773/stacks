@@ -1,8 +1,11 @@
-.PHONY: check test bench docs install uninstall run
+.PHONY: build check test bench docs install uninstall run
+.DEFAULT_GOAL := build
 
 PREFIX ?= /usr/local
 DESTDIR ?=
 APP := io.github.jag3773.Stacks
+BUILT := $(or $(CARGO_TARGET_DIR),target)
+PDFIUM := $(BUILT)/pdfium
 
 # Everything that must be green before a review, tests aside.
 check:
@@ -27,16 +30,23 @@ docs:
 	STACKS_WRITE_DOCS=1 cargo nextest run --locked -p stacks shortcuts_page_is_current
 	mdbook build book
 
-install:
+# `make` as yourself, then `sudo make install`: nothing is compiled or fetched as root.
+build:
 	cargo build --release --locked -p stacks
-	install -Dm755 target/release/stacks $(DESTDIR)$(PREFIX)/bin/stacks
+	cargo xtask pdfium
+	rm -rf "$(BUILT)/licences"
+	cargo xtask licences "$(BUILT)/licences"
+
+install:
+	install -Dm755 "$(BUILT)/release/stacks" $(DESTDIR)$(PREFIX)/bin/stacks
 	install -Dm644 packaging/$(APP).desktop $(DESTDIR)$(PREFIX)/share/applications/$(APP).desktop
 	install -Dm644 packaging/$(APP).svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/$(APP).svg
-	install -Dm644 LICENSE $(DESTDIR)$(PREFIX)/share/licenses/stacks/LICENSE
-	install -Dm644 LICENSE-BREF $(DESTDIR)$(PREFIX)/share/licenses/stacks/LICENSE-BREF
+	install -Dm755 "$(PDFIUM)/libpdfium.so" $(DESTDIR)$(PREFIX)/lib/stacks/libpdfium.so
+	install -d $(DESTDIR)$(PREFIX)/share/licenses/stacks
+	cp -r "$(BUILT)/licences/." $(DESTDIR)$(PREFIX)/share/licenses/stacks/
 
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/stacks \
 	  $(DESTDIR)$(PREFIX)/share/applications/$(APP).desktop \
 	  $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/$(APP).svg
-	rm -rf $(DESTDIR)$(PREFIX)/share/licenses/stacks
+	rm -rf $(DESTDIR)$(PREFIX)/share/licenses/stacks $(DESTDIR)$(PREFIX)/lib/stacks

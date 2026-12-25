@@ -12,14 +12,10 @@ The client starts Stacks itself, often without the `PATH` of your terminal (Clau
 
 | Installed with | Path |
 |---|---|
-| The Arch package (`pacman -U` or `makepkg -si`) | `/usr/bin/stacks` |
 | `sudo make install` | `/usr/local/bin/stacks`, or `/usr/bin/stacks` with `PREFIX=/usr` |
-| `cargo install` | `~/.cargo/bin/stacks`; on Windows `%USERPROFILE%\.cargo\bin\stacks.exe` |
 | The macOS disk image | `/Applications/Stacks.app/Contents/MacOS/stacks` |
-| The Windows installer | `%LOCALAPPDATA%\Programs\Stacks\stacks.exe`; `C:\Program Files\Stacks\stacks.exe` if you chose to install for all users |
-| The Windows zip | `stacks.exe` in the folder you unzipped it to |
 
-The examples below use `/usr/bin/stacks`: put yours. A configuration file does not expand `%LOCALAPPDATA%` or `~`: write the whole path, such as `C:\Users\you\AppData\Local\Programs\Stacks\stacks.exe`.
+The examples below use `/usr/bin/stacks`: put yours. A configuration file does not expand `~`: write the whole path.
 
 ### 2. The arguments
 

@@ -21,7 +21,7 @@ These are settled. Work inside them; open a proposal (section 9) to change one.
 | PDF engine | PDFium through `pdfium-render` |
 | Licence | MIT for our code; dependencies from the allow-list in `deny.toml` |
 | Interface text | Through `tr("English", "Français")`, inherited from Bref. Tests run in French |
-| Tests | `cargo nextest`; they run offline, in any order, with no display |
+| Tests | `cargo nextest`; they run offline, in any order, with no display. Those that read PDFs need `cargo xtask pdfium` once |
 | Commands | `make check` (format, lint, licences, wasm check) and `make test`; `make bench` for the budgets |
 | Commits | Subject starts with `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `build:` or `chore:`; linear history |
 
