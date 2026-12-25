@@ -550,6 +550,7 @@ pub fn rename_note(vault: &mut Vault, args: &Value) -> Outcome {
     let old_stem = files::stem(&path);
     let image = files::is_image(&path)
         || files::is_table(&path)
+        || files::is_base(&path)
         || files::is_attachment(&path)
         || vault.diagrams.iter().any(|p| p == &path);
     let name = arg_opt(args, "name").map(|n| n.to_string());

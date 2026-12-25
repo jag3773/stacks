@@ -83,7 +83,7 @@ impl Vault {
         for path in files {
             if vault::is_table(&path) {
                 tables.push(path);
-            } else if vault::is_attachment(&path) {
+            } else if vault::is_attachment(&path) || vault::is_base(&path) {
                 attachments.push(path);
             } else if is_diagram(&path) {
                 diagrams.push(path);

@@ -17,6 +17,7 @@ apps/desktop      the window
     tests/        the whole app driven by simulated keystrokes
 crates/mcp        `stacks mcp`: JSON-RPC over stdio for an agent. Its texts stay in English
 crates/host       the library's doors to the real computer, and the index of a vault as a program shares it
+crates/query      list views: the notes a .base file asks for, as rows
 crates/library    the research library: lookups, citekeys, inbox, importers, citations
 crates/store      the vault on disk and its index: the only crate that writes the user's files
 crates/platform   the outside world: processes, network, the OS, the app's own files, fonts, drawings
