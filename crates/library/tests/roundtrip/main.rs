@@ -10,6 +10,7 @@ mod conflicts;
 mod doubles;
 mod failures;
 mod returns;
+mod unsure;
 
 use std::sync::Arc;
 

@@ -44,13 +44,14 @@ impl RoundTrip<'_> {
 
     /// Puts the returned copy in place of the PDF, then writes the status and the annotations. `ours` is what
     /// it replaces; if that changed meanwhile, for a command can take minutes, nothing is replaced. With
-    /// `to_trash`, `ours` holds something the new copy has not, and a copy of it goes to the trash.
+    /// `to_trash`, `ours` may hold something the new copy has not: a copy of it goes to the trash, and the
+    /// user is told so in these words.
     pub(super) async fn bring_back(
         &self,
         target: &Target,
         theirs: &Theirs,
         ours: &[u8],
-        to_trash: bool,
+        to_trash: Option<&str>,
     ) -> Result<bool, LibraryError> {
         let processed = self.processed(target, theirs).await;
         let bytes = processed.as_deref().unwrap_or(&theirs.bytes);
@@ -65,21 +66,28 @@ impl RoundTrip<'_> {
                 self.ui.notice(&format!("{name} {why}"));
                 return Ok(false);
             }
-            if to_trash {
+            if let Some(why) = to_trash {
                 let copy = self.save_beside(&turn, &target.pdf, ours, "vault")?;
                 turn.vault().trash(&copy)?;
-                let why = tr(
-                    "came back without some of its annotations; the copy that had them is in the trash:",
-                    "est revenu sans certaines de ses annotations ; la copie qui les avait est dans la corbeille :",
-                );
                 self.ui.notice(&format!("{name} {why} {}", copy.name()));
             }
             turn.assert_active()?;
             turn.vault().write_bytes(&target.pdf, bytes)?;
         }
+        // The PDF of the vault is ours, and its return is not finished: a check after a kill takes it up again,
+        // and does not take it for an edit of the user. Without this note it would ask, or see nothing.
+        let hash = sha256(bytes);
+        let before = self.library.settings().tablet_sent.get(&theirs.name).map(|rec| rec.external_hash.clone());
+        let begun = Synced {
+            vault_hash: hash.clone(),
+            external_hash: before.unwrap_or_default(),
+            stat: super::FileStat::default(),
+        };
+        if let Err(LibraryError::Cancelled) = self.record(&theirs.name, target, begun, Event::Checked).await {
+            return Err(LibraryError::Cancelled);
+        }
         self.after_return(target, bytes).await?;
-        // Last, so that a return cut short is taken up again at the next check.
-        let synced = Synced { vault_hash: sha256(bytes), external_hash: theirs.hash.clone(), stat: theirs.stat };
+        let synced = Synced { vault_hash: hash, external_hash: theirs.hash.clone(), stat: theirs.stat };
         self.record(&theirs.name, target, synced, Event::Returned).await?;
         Ok(true)
     }

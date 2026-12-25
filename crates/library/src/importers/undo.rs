@@ -82,8 +82,17 @@ pub struct Moved(HashMap<String, usize>);
 
 impl Moved {
     fn of(renamed: &[Renamed]) -> Moved {
-        let names = renamed.iter().enumerate().flat_map(|(i, r)| [(name_key(&r.from), i), (name_key(&r.to), i)]);
-        Moved(names.collect())
+        let mut names: HashMap<String, usize> = HashMap::new();
+        for (i, r) in renamed.iter().enumerate() {
+            let keys = [name_key(&r.from), name_key(&r.to)];
+            // Notes of two folders can have one name, and a link does not say which it means: all the names
+            // they had and have then count as one.
+            for known in keys.iter().filter_map(|key| names.get(key).copied()).collect::<Vec<_>>() {
+                names.values_mut().filter(|name| **name == known).for_each(|name| *name = i);
+            }
+            names.extend(keys.map(|key| (key, i)));
+        }
+        Moved(names)
     }
 
     /// The text with every link to a renamed note written in one way, be it to its old name or its new one.

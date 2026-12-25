@@ -28,13 +28,17 @@ pub(super) struct Theirs {
 pub(super) struct Contents {
     pages: usize,
     annotations: Vec<Annotation>,
+    /// Drawings, stamps and the like, which only count.
+    others: usize,
 }
 
 impl Contents {
     /// This one has the pages of `old` and every one of its annotations, so nothing goes with `old`.
     fn has_all_of(&self, old: &Contents) -> bool {
         let same = |a: &Annotation, b: &Annotation| a.id == b.id && b.comments.iter().all(|c| a.comments.contains(c));
-        self.pages == old.pages && old.annotations.iter().all(|a| self.annotations.iter().any(|b| same(b, a)))
+        self.pages == old.pages
+            && self.others >= old.others
+            && old.annotations.iter().all(|a| self.annotations.iter().any(|b| same(b, a)))
     }
 }
 
@@ -56,7 +60,8 @@ impl RoundTrip<'_> {
 
     fn contents(&self, bytes: &[u8], name: &str) -> Result<Contents, LibraryError> {
         let read = self.reader.annotations(bytes).map_err(|e| e.into_library_error(name))?;
-        Ok(Contents { pages: read.page_count, annotations: collect_annotations(&read).annotations })
+        let all = collect_annotations(&read);
+        Ok(Contents { pages: read.page_count, annotations: all.annotations, others: all.skipped })
     }
 
     /// A copy that cannot be opened never replaces one that may be.
@@ -159,7 +164,20 @@ impl RoundTrip<'_> {
         let nothing_lost = old.as_ref().is_some_and(|old| new.has_all_of(old));
         // Of a file Stacks did not send, only the name says it is this source: it must also hold as much.
         if state == ReturnState::Returned && (rec.is_some() || nothing_lost) {
-            return self.bring_back(target, &theirs, ours, !nothing_lost).await;
+            let to_trash = if !nothing_lost {
+                Some(tr(
+                    "came back without some of its annotations; the copy that had them is in the trash:",
+                    "est revenu sans certaines de ses annotations ; la copie qui les avait est dans la corbeille :",
+                ))
+            } else if rec.is_none() {
+                Some(tr(
+                    "was replaced by a file of the same name that Stacks did not send; the copy it had is in the trash:",
+                    "a été remplacé par un fichier du même nom que Stacks n'a pas envoyé ; sa copie est dans la corbeille :",
+                ))
+            } else {
+                None
+            };
+            return self.bring_back(target, &theirs, ours, to_trash).await;
         }
         let info = ConflictInfo {
             note: target.note.clone(),
@@ -202,6 +220,6 @@ impl RoundTrip<'_> {
             self.ui.notice(&format!("{} {kept}", target.pdf.name()));
             return Ok(false);
         }
-        self.bring_back(target, &theirs, ours, false).await
+        self.bring_back(target, &theirs, ours, None).await
     }
 }

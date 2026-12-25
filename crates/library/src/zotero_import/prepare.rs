@@ -31,6 +31,8 @@ pub struct Left {
 pub(super) struct Update<'a> {
     pub planned: &'a PlannedUpdate,
     pub before: String,
+    /// What the import writes, but for the links to notes it renames.
+    pub after: String,
     pub rename_to: Option<&'a VaultPath>,
 }
 
@@ -56,7 +58,6 @@ pub(super) fn prepare<'a>(
     date: &str,
 ) -> Result<Work<'a>, LibraryError> {
     let mut work = Work { updates: Vec::new(), creates: Vec::new(), backup: ImportBackup::default(), left: Vec::new() };
-    let mut after = Vec::new();
     for planned in &plan.updates {
         let rename_to = planned.rename_to.as_ref().filter(|to| !library.vault().exists(to));
         let read = || {
@@ -65,10 +66,7 @@ pub(super) fn prepare<'a>(
             Ok((before, after))
         };
         match read() {
-            Ok((before, text)) => {
-                work.updates.push(Update { planned, before, rename_to });
-                after.push(text);
-            }
+            Ok((before, after)) => work.updates.push(Update { planned, before, after, rename_to }),
             Err(e) => work.leave(&planned.note, e)?,
         }
     }
@@ -82,7 +80,7 @@ pub(super) fn prepare<'a>(
             Err(e) => work.leave(&planned.path, e)?,
         }
     }
-    work.back_up(library, date, &after)?;
+    work.back_up(library, date)?;
     Ok(work)
 }
 
@@ -96,8 +94,8 @@ impl Work<'_> {
         Ok(())
     }
 
-    /// Fills the backup with all that is to be done. `after` has the new texts of the updates.
-    fn back_up(&mut self, library: &Library, date: &str, after: &[String]) -> Result<(), LibraryError> {
+    /// Fills the backup with all that is to be done.
+    fn back_up(&mut self, library: &Library, date: &str) -> Result<(), LibraryError> {
         let renamed = |u: &Update| Some(Renamed { from: u.planned.note.to_string(), to: u.rename_to?.to_string() });
         let renamed = self.updates.iter().filter_map(renamed).collect();
         let mut backup = ImportBackup { version: 1, date: date.to_string(), renamed, ..ImportBackup::default() };
@@ -108,8 +106,8 @@ impl Work<'_> {
             written: Some(moved.mark(after)),
         };
         // A note already as the import wants it is not touched.
-        let changes = self.updates.iter().zip(after).filter(|(u, after)| u.rename_to.is_some() || u.before != **after);
-        backup.modified = changes.map(|(u, after)| saved(&u.planned.note, &u.before, after)).collect();
+        let changes = self.updates.iter().filter(|u| u.rename_to.is_some() || u.before != u.after);
+        backup.modified = changes.map(|u| saved(&u.planned.note, &u.before, &u.after)).collect();
         if !backup.renamed.is_empty() {
             // The vault rewrites the links to a note it renames, in any other note.
             let known: HashSet<String> = backup.modified.iter().map(|note| note.path.clone()).collect();

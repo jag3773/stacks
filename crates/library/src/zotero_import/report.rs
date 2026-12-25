@@ -1,6 +1,8 @@
 //! The report of an import, as Markdown: the counts, then each list that needs a look. In the plugin's
 //! English, but for the reasons the plan gives, which are in the user's language.
 
+use std::collections::HashSet;
+
 use logic::path::VaultPath;
 
 use super::Left;
@@ -56,6 +58,8 @@ impl Page {
 pub fn import_report_markdown(plan: &ImportPlan, choices: &ImportChoices, done: Option<&Done>) -> String {
     let (r, zotero) = (&plan.report, plan.source == "Zotero");
     let either = |a: &'static str, b: &'static str| if zotero { a } else { b };
+    let renamed: HashSet<&str> =
+        done.iter().flat_map(|done| &done.backup.renamed).map(|renamed| renamed.from.as_str()).collect();
     let mut page = Page::default();
     let written = if done.is_some() { "Written" } else { "Dry run: nothing written" };
     page.add(&[&format!("# {} import", plan.source), "", &format!("From `{}`. {written}.", choices.export_path), ""]);
@@ -95,8 +99,10 @@ pub fn import_report_markdown(plan: &ImportPlan, choices: &ImportChoices, done: 
     page.section(
         either("Citekeys that changed in Better BibTeX", "Citekeys that differ from the file"),
         r.key_changes.iter().map(|k| {
+            // Since the plan, the note may have changed or its new name been taken.
+            let renamed = done.map_or(k.renamed, |_| renamed.contains(k.note.as_str()));
             let outcome = match k.reason {
-                _ if k.renamed => " (renamed)".to_string(),
+                _ if renamed => " (renamed)".to_string(),
                 Some(why) => format!(" (not renamed: {why})"),
                 None => String::new(),
             };

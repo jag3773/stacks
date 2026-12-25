@@ -12,7 +12,7 @@ use super::{
 use crate::{
     importers::{
         plan::ImportPlan,
-        undo::{ImportBackup, Stopped},
+        undo::{ImportBackup, Moved, Stopped},
     },
     library::{Exclusive, Library, folder_of},
     settings::ImportChoices,
@@ -64,6 +64,7 @@ pub async fn apply(
     let steps = updates.iter().map(Step::Update).chain(creates.iter().map(Step::Create));
     let mut written: HashMap<String, String> = HashMap::new();
     let mut updated = 0;
+    let moved = work.backup.moved();
     for (done, step) in steps.enumerate() {
         if (run.stop)() {
             work.backup.stopped = Some(Stopped { done, total });
@@ -71,7 +72,7 @@ pub async fn apply(
         }
         let turn = library.exclusive().await?;
         let (note, result) = match step {
-            Step::Update(update) => (&update.planned.note, change(&turn, update, choices, &work.backup)),
+            Step::Update(update) => (&update.planned.note, change(&turn, update, choices, &moved)),
             Step::Create(create) => {
                 (create.path, turn.vault().create(create.path, create.text.as_bytes()).map(|()| create.text.clone()))
             }
@@ -98,20 +99,23 @@ enum Step<'a> {
 
 /// Renames a note and writes its properties. It gives its new text. Nothing changes when the note was edited
 /// since it was read, or its new name was taken.
-fn change(
-    turn: &Exclusive,
-    u: &Update,
-    choices: &ImportChoices,
-    backup: &ImportBackup,
-) -> Result<String, LibraryError> {
-    let (note, moved) = (&u.planned.note, backup.moved());
+fn change(turn: &Exclusive, u: &Update, choices: &ImportChoices, moved: &Moved) -> Result<String, LibraryError> {
+    let note = &u.planned.note;
     // Earlier renames of this import may have changed its links.
-    let before = moved.normal(&u.before);
-    let unchanged = |now: &str| match moved.normal(now) == before {
-        true => Ok(()),
-        false => Err(LibraryError::Changed(note.clone())),
+    let (before, after) = (moved.normal(&u.before), moved.normal(&u.after));
+    let new_text = |now: &str| {
+        if moved.normal(now) != before {
+            return Err(LibraryError::Changed(note.clone()));
+        }
+        let text = updated(turn, u.planned, choices, u.rename_to.is_some(), now)?;
+        // Of another text, the backup could not tell that it is the import's.
+        if moved.normal(&text) != after {
+            let why = tr("the settings changed during the import", "les réglages ont changé pendant l'import");
+            return Err(LibraryError::Invalid(why.to_string()));
+        }
+        Ok(text)
     };
-    unchanged(&turn.vault().read(note)?)?;
+    new_text(&turn.vault().read(note)?)?;
     turn.assert_active()?;
     // Once the note may have its new name, an error ends the import: the backup then keeps the rename, and
     // the undo gives the old name back.
@@ -128,8 +132,7 @@ fn change(
     }
     let mut text = String::new();
     let edited = turn.edit_text(u.rename_to.unwrap_or(note), |now| {
-        unchanged(now)?;
-        text = updated(turn, u.planned, choices, u.rename_to.is_some(), now)?;
+        text = new_text(now)?;
         Ok(text.clone())
     });
     edited.map_err(late)?;

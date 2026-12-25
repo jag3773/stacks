@@ -9,6 +9,7 @@ mod crashing;
 mod import_support;
 
 mod files;
+mod hostile;
 mod kills;
 mod meanwhile;
 mod zotero;

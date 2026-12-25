@@ -1,6 +1,6 @@
 //! Which attachment of the vault a file of the tablet folder is.
 
-use logic::path::VaultPath;
+use logic::{lang::tr, path::VaultPath};
 
 use super::{FileStat, RoundTrip, sha256};
 use crate::{settings::SentRecord, traits::LibraryError};
@@ -40,15 +40,28 @@ impl RoundTrip<'_> {
         Ok(None)
     }
 
-    /// For a file Stacks did not send: the attachment of the same name, if the file is newer and the user
+    /// For a file Stacks did not send: the one attachment of the same name, if the file is newer and the user
     /// wants those too.
     pub(super) fn adopt(&self, name: &str, stat: FileStat) -> Result<Option<Target>, LibraryError> {
         if !self.library.settings().tablet_adopt_unknown {
             return Ok(None);
         }
-        let Some(pdf) = self.filed_pdfs()?.into_iter().find(|pdf| pdf.name() == name) else { return Ok(None) };
-        let newer = self.library.vault().modified_ms(&pdf).is_some_and(|ours| stat.mtime_ms > ours);
-        if newer { self.with_note(pdf) } else { Ok(None) }
+        let mut named = self.filed_pdfs()?;
+        named.retain(|pdf| pdf.name() == name);
+        let newer = |pdf: &VaultPath| self.library.vault().modified_ms(pdf).is_some_and(|ours| stat.mtime_ms > ours);
+        if !named.iter().any(newer) {
+            return Ok(None);
+        }
+        if named.len() > 1 {
+            // Nothing says which source was read.
+            let why = tr(
+                "was not brought back: several PDFs of the vault have this name.",
+                "n'a pas été rapporté : plusieurs PDF du coffre portent ce nom.",
+            );
+            self.ui.notice(&format!("{name} {why}"));
+            return Ok(None);
+        }
+        named.pop().map_or(Ok(None), |pdf| self.with_note(pdf))
     }
 
     /// The PDFs of the attachments folder.

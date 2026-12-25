@@ -17,6 +17,7 @@ fn a_note_edited_while_the_import_runs_keeps_the_edit_and_is_named() {
     let done = s.import();
     let left: Vec<_> = done.left.iter().map(|left| left.note.stem()).collect();
     assert_eq!(left, ["doeExampleBook2006", "smithOldKey2020"]);
+    assert!(done.left.iter().all(|left| left.why.ends_with("changed on disk")), "{:?}", done.left);
     for note in left {
         assert_eq!(s.text(&format!("References/{note}.md")), edited);
     }

@@ -1,7 +1,10 @@
 //! A vault that stops working at a chosen operation, for good as after a kill, or once as a disk that
 //! refuses; and one where another program acts in the middle of an operation.
 
-use std::sync::Mutex;
+use std::sync::{
+    Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 
 use library::traits::{LibraryError, VaultAccess};
 use logic::path::VaultPath;
@@ -27,6 +30,8 @@ pub struct Crashing {
     fuse: Mutex<Option<(usize, Failure)>>,
     count: Mutex<usize>,
     before: Mutex<Option<Hook>>,
+    /// Renames look for no link, which the vault in memory does by reading every note.
+    pub plain_renames: AtomicBool,
 }
 
 impl Crashing {
@@ -107,6 +112,9 @@ impl VaultAccess for Crashing {
                 self.disk.rename(from, to)?;
             }
             return Err(e);
+        }
+        if self.plain_renames.load(Ordering::SeqCst) {
+            return self.disk.rename(from, to);
         }
         self.disk.rename_and_relink(from, to)
     }
