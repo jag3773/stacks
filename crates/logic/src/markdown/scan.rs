@@ -52,8 +52,16 @@ pub(super) fn scan_line(line: &str) -> Vec<Found> {
 
 /// `scan`, once the code blocks are known.
 pub(super) fn scan_around(text: &str, blocks: &[Block]) -> Vec<Found> {
-    let mut scanner =
-        Scanner { text, blocks, block: 0, paragraph: 0, unclosed: Vec::new(), absent: Vec::new(), found: Vec::new() };
+    let mut scanner = Scanner {
+        text,
+        blocks,
+        block: 0,
+        paragraph: 0,
+        unclosed: Vec::new(),
+        absent: Vec::new(),
+        closed: 0,
+        found: Vec::new(),
+    };
     let mut at = 0;
     while at < text.len() {
         at = scanner.line(at);
@@ -83,6 +91,8 @@ struct Scanner<'a> {
     unclosed: Vec<usize>,
     /// The marks that were looked for from the place reached, and are not there before this byte.
     absent: Vec<(&'static str, usize)>,
+    /// Where the next `]]` is, from the place where it was last looked for; the end of the text if there is none.
+    closed: usize,
     found: Vec<Found>,
 }
 
@@ -209,6 +219,13 @@ impl Scanner<'_> {
         // A link of 8 kB is none: a line of a million brackets is then read in one go.
         let rest = &self.text[i..self.text.floor_char_boundary(end.min(i + 8192))];
         if rest.starts_with("[[") {
+            if self.closed < i + 2 {
+                self.closed = self.text[i + 2..].find("]]").map_or(self.text.len(), |n| i + 2 + n);
+            }
+            // Never closed, it is not read to the end of the line again from each `[[`.
+            if self.closed >= i + rest.len() {
+                return i + 1;
+            }
             return match wiki_len(rest) {
                 Some(len) => self.push(i..i + len, What::Wiki),
                 None => i + 1,

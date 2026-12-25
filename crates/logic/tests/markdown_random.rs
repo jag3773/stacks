@@ -236,7 +236,7 @@ fn marks_never_closed_cost_little() {
             md::walk(&text).count();
             start.elapsed()
         };
-        // Up to 1.6 s in a debug build. A busy machine can double one try, not three in a row.
+        // Well under a second in a debug build. A busy machine can double one try, not three in a row.
         let tries: Vec<_> = std::iter::repeat_with(time).take(3).take_while(|took| took.as_secs() >= 3).collect();
         assert!(tries.len() < 3, "{piece:?} took {tries:?}");
     }

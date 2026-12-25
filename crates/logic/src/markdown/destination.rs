@@ -20,6 +20,10 @@ impl Bracketed {
 /// Longest text, and longest address, of a link: a line of a million `[` is then read in one go.
 const LONGEST: usize = 2000;
 
+/// Most pictures in a text, and parentheses in an address, one inside the other: CommonMark asks for 32. Without
+/// it, a line of `[a](` never closed is read again from each of them, `LONGEST` at a time.
+const DEEPEST: usize = 32;
+
 /// The link at the start of `rest`, a line from its `[`, and its length. A picture may have spaces in its address.
 pub(super) fn bracketed(rest: &str, image: bool) -> Option<(Bracketed, usize)> {
     let close = text_end(rest)?;
@@ -44,7 +48,7 @@ fn text_end(rest: &str) -> Option<usize> {
                 let mark = &rest[i..i + count];
                 i += rest[i + count..].find(mark).map_or(count, |n| 2 * count + n) - 1;
             }
-            b'[' if b[i - 1] == b'!' => depth += 1,
+            b'[' if b[i - 1] == b'!' && depth < DEEPEST => depth += 1,
             b'[' => return None,
             b']' if depth == 0 => return Some(i),
             b']' => depth -= 1,
@@ -69,6 +73,7 @@ fn address(rest: &str, from: usize) -> Option<Range<usize>> {
             b'<' if angle => return None,
             _ if angle => {}
             b' ' | b'\t' | b'\r' => return (depth == 0).then_some(start..i),
+            b'(' if depth == DEEPEST => return None,
             b'(' => depth += 1,
             b')' if depth == 0 => return Some(start..i),
             b')' => depth -= 1,
@@ -202,6 +207,11 @@ mod tests {
             ["[a]", "[a] (b)", "[a]()", "[a](b c)", "[a](b", "[a](<b)", "[a [b](c)](d)", "[a](b \"c)", "[é", "[a](\\"]
         {
             assert_eq!(read(none), None, "{none}");
+        }
+        for (deep, whole) in [(DEEPEST, true), (DEEPEST + 1, false)] {
+            let address = format!("[a]({}b{})", "(".repeat(deep), ")".repeat(deep));
+            let pictures = format!("[{}{}](b)", "![".repeat(deep), "](c)".repeat(deep));
+            assert_eq!((read(&address).is_some(), read(&pictures).is_some()), (whole, whole), "{deep}");
         }
         let spaced = "[a](my cat.png \"t\") x";
         assert_eq!(bracketed(spaced, true).map(|(b, end)| (&spaced[b.address], end)), Some(("my cat.png", 19)));
