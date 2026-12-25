@@ -6,7 +6,7 @@
 mod target;
 
 use std::{
-    collections::{BTreeMap, BTreeSet, HashSet},
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
     thread,
@@ -24,7 +24,7 @@ use crate::{
     error::StoreError,
     files::Expect,
     fs::running,
-    index::{Index, LinkRow, link_key, moved},
+    index::{Index, LinkRow, moved},
 };
 
 /// What a rename did to the notes that link to the file.
@@ -124,17 +124,14 @@ impl Index {
     fn plan(&self, from: &VaultPath, to: &VaultPath) -> Plan {
         let mut plan = Plan { from: from.clone(), to: to.clone(), notes: Vec::new() };
         let Some((names, after)) = self.names_around(from, to) else { return plan };
-        let arriving: HashSet<String> = self
-            .files()
-            .iter()
-            .filter(|file| file.path.is_in(from))
-            .map(|file| link_key(moved(&file.path, from, to).name()))
-            .collect();
-        let touched = |link: &LinkRow| {
-            link.from.is_in(from)
-                || link.to.as_ref().is_some_and(|to| to.is_in(from) || arriving.contains(&link_key(&link.target)))
-        };
-        let linking: BTreeSet<VaultPath> = self.all_links().into_iter().filter(touched).map(|link| link.from).collect();
+        let arriving = after.keys_in(to);
+        let leaving = names.keys_in(from);
+        let mut linking: BTreeSet<VaultPath> = self.linking_in(from).into_iter().collect();
+        for key in leaving.union(&arriving) {
+            let arrives = arriving.contains(key);
+            let touched = |link: &LinkRow| link.to.as_ref().is_some_and(|to| arrives || to.is_in(from));
+            linking.extend(self.links_by_key(key).into_iter().filter(touched).map(|link| link.from));
+        }
         for was in linking {
             // A note that cannot be read is tried again, and told, when its links are rewritten.
             let Ok(text) = self.vault().read_text(&was) else { continue };

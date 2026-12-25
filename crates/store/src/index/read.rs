@@ -157,11 +157,24 @@ impl Index {
         keys.extend(self.list(aliases, [p.as_str()], |row| row.get::<_, String>(0)).iter().map(|a| link_key(a)));
         keys.sort();
         keys.dedup();
-        let sql = format!("{LINK} WHERE l.key = ?1 ORDER BY f.path, l.ord");
-        let mut found: Vec<LinkRow> = keys.iter().flat_map(|key| self.links(&sql, [key])).collect();
+        let mut found: Vec<LinkRow> = keys.iter().flat_map(|key| self.links_by_key(key)).collect();
         found.retain(|link| link.to.as_ref() == Some(p) && link.from != *p);
         found.sort_by(|a, b| (&a.from, a.line).cmp(&(&b.from, b.line)));
         found
+    }
+
+    /// The links with this key (`link_key`), whatever they reach.
+    pub(crate) fn links_by_key(&self, key: &str) -> Vec<LinkRow> {
+        self.links(&format!("{LINK} WHERE l.key = ?1 ORDER BY f.path, l.ord"), [key])
+    }
+
+    /// The notes that have links: the one at `p`, or those in it.
+    pub(crate) fn linking_in(&self, p: &VaultPath) -> Vec<VaultPath> {
+        let sql = "SELECT path FROM files WHERE (path = ?1 OR (path > ?2 AND path < ?3))
+                   AND EXISTS (SELECT 1 FROM links WHERE file = files.id)";
+        // `0` follows `/`.
+        let (from, to) = (format!("{p}/"), format!("{p}0"));
+        self.list(sql, params![p.as_str(), from, to], |row| Ok(path(row.get(0)?)))
     }
 
     /// The links no file answers, by path then line.

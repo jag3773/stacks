@@ -1,7 +1,7 @@
 //! What a link reaches. Every name of the vault is kept in memory, so a link is resolved without a question
 //! to the database.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use logic::{markdown::WikiLink, path::VaultPath};
 use platform::atomic::name_key;
@@ -42,6 +42,12 @@ impl Names {
     pub fn renamed(&self, from: &VaultPath, to: &VaultPath) -> Names {
         let renamed = |file: &Named| Named { path: moved(&file.path, from, to), ..file.clone() };
         Names::new(self.files.iter().map(renamed).collect())
+    }
+
+    /// The keys (`link_key`) of every link that can reach the file `at`, or one in it.
+    pub fn keys_in(&self, at: &VaultPath) -> HashSet<String> {
+        let files = self.files.iter().filter(|file| file.path.is_in(at));
+        files.flat_map(|file| file.aliases.iter().map(String::as_str).chain([file.path.name()])).map(link_key).collect()
     }
 
     /// The file that a wikilink reaches from the note `from`. `link` is what is between the brackets, or the

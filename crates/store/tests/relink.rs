@@ -154,6 +154,16 @@ fn a_new_name_does_not_take_the_links_of_another_note() {
     assert_eq!(text(&s, "n.md"), "[[x/z/Other]] [[Note]] [[z/Other]]");
 }
 
+/// The same in a note that has no link to what is renamed.
+#[test]
+fn a_new_name_does_not_take_a_link_from_a_note_that_names_nothing_else() {
+    let s =
+        small("relink-arriving", &[("x/Note.md", ""), ("Old.md", ""), ("n.md", "[[Note]]"), ("m.md", "[[note|x]]")]);
+    let mut index = s.index();
+    index.rename_and_relink(&path("Old.md"), &path("Note.md")).unwrap();
+    assert_eq!((text(&s, "n.md"), text(&s, "m.md")), ("[[x/Note]]".into(), "[[x/Note|x]]".into()));
+}
+
 /// The state a kill leaves: the plan noted, the file renamed, some notes rewritten and others not.
 #[test]
 fn a_rename_cut_short_is_finished_at_the_next_launch() {
