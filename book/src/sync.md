@@ -42,6 +42,7 @@ The trash (`.trash`) is left out of the repository, through a `.gitignore`. A re
 - `git` must be installed, and able to reach the repository without asking anything: an SSH key, or a credential helper for HTTPS.
 - Stacks never shows a password prompt: ssh runs in batch mode, unless you set `GIT_SSH_COMMAND` yourself. A refused sign-in is reported.
 - Without `git`, the sync says so.
+- When the server stops answering, the sync gives up after about a minute, says so, and you can try again.
 - Without a name and an email in the git configuration, the commits are signed `Stacks`.
 
 ### Commands that a vault brings

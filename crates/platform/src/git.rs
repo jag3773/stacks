@@ -175,6 +175,8 @@ pub fn explain(stderr: &str) -> String {
         "could not resolve host",
         "unable to access",
         "timed out",
+        "operation too slow",
+        "timeout, server",
         "network is unreachable",
         "connection refused",
         "could not read from remote",
@@ -203,14 +205,22 @@ pub fn host() -> String {
     named.map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string()).unwrap_or_default()
 }
 
+/// How long a server may stay silent before git gives up, in seconds. A live one says something every few
+/// seconds, even while it prepares a long answer.
+const SILENCE: u32 = if cfg!(test) { 3 } else { 60 };
+
+/// The same for ssh, for a repository reached that way: no answer at first, then three questions unanswered.
+const SSH: &str = "ssh -oBatchMode=yes -oConnectTimeout=20 -oServerAliveInterval=20 -oServerAliveCountMax=3";
+
 /// Runs git in `root`, never waiting for input: no password prompt (neither from
-/// git nor from ssh), the failure is reported. Line endings of notes are never converted.
+/// git nor from ssh), nor without end for a server; the failure is reported. Line endings of notes are never converted.
 fn call(root: &Path, args: &[&str]) -> Result<Output, Fail> {
     let mut command = crate::command("git");
-    command.current_dir(root).args(["-c", "core.quotepath=off", "-c", "core.autocrlf=false"]).args(args);
+    command.current_dir(root).args(["-c", "core.quotepath=off", "-c", "core.autocrlf=false"]);
+    command.args(["-c", "http.lowSpeedLimit=1", "-c", &format!("http.lowSpeedTime={SILENCE}")]).args(args);
     command.env("GIT_TERMINAL_PROMPT", "0").env("LC_ALL", "C").stdin(Stdio::null());
     if std::env::var_os("GIT_SSH_COMMAND").is_none() {
-        command.env("GIT_SSH_COMMAND", "ssh -oBatchMode=yes");
+        command.env("GIT_SSH_COMMAND", SSH);
     }
     // Tests do not depend on the machine's git settings (signature, templates…).
     #[cfg(any(test, feature = "testing"))]
@@ -655,6 +665,12 @@ mod tests {
                 "ssh: connect to host example.org port 22: Connection timed out\nfatal: Could not read from remote repository.\n"
             )
         );
+        for silent in [
+            "error: RPC failed; curl 28 Operation too slow. Less than 1 bytes/sec transferred the last 60 seconds\nfatal: expected flush after ref listing\n",
+            "Timeout, server example.org not responding.\nfatal: early EOF\n",
+        ] {
+            assert_eq!(network, explain(silent));
+        }
         assert_ne!(auth, network);
         // The rest: git's last line, without its prefix.
         assert_eq!(
@@ -782,6 +798,23 @@ mod tests {
         let again = lab.sync(&lab.b);
         assert_eq!(again.conflicts, [lab.b.join("Note (conflict 2026-10-09 pc) 2.md")]);
         assert_eq!(fs::read_to_string(&other).unwrap(), "# Note\n\nun\nA\ntrois\n");
+    }
+
+    /// A server that takes the connection and never answers: the sync gives up by itself, and says why.
+    #[test]
+    fn a_silent_server_does_not_hold_the_sync_for_ever() {
+        let lab = Lab::new("silent");
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/vault.git", silent.local_addr().unwrap());
+        run(&lab.a, &["remote", "set-url", "origin", &url]).unwrap();
+        // The connections are taken by the system, and nobody reads them.
+        let (told, heard) = std::sync::mpsc::channel();
+        let root = lab.a.clone();
+        std::thread::spawn(move || told.send((fetch(&root), push(&root))));
+        let (fetched, pushed) = heard.recv_timeout(std::time::Duration::from_secs(60)).expect("git gives up");
+        let why = Fail::Told(explain("timed out"));
+        assert_eq!((fetched, pushed), (Err(why.clone()), Err(why)));
+        drop(silent);
     }
 
     #[test]
