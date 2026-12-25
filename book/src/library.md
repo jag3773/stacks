@@ -140,7 +140,7 @@ Choose the **Tablet folder** in the settings: a folder outside the vault that yo
 2. Read and highlight on the tablet.
 3. When the file comes back, Stacks brings it into the vault, writes its highlights in the note and changes its status, if the settings name one. **Check tablet folder for returned PDFs** does it at once.
 
-If the PDF changed in both places, Stacks changes nothing by itself. A message offers to **Review**: you see both copies, with their date, their size and how many highlights they have, and choose the one to go on with. The other is kept beside it. `Esc` decides later.
+If the PDF changed in both places, Stacks changes nothing by itself. A message offers to **Review**: you see both copies, with their date, their size and how many highlights they have, and choose the one to go on with. The other is kept beside it. `Esc` decides later: the PDF is then named as waiting for your choice, and the next check asks again.
 
 **Show what was sent to the tablet** lists what is there, and what came back.
 

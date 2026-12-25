@@ -2,7 +2,13 @@
 
 use logic::{lang::tr, path::VaultPath};
 
-use super::{Event, RoundTrip, Synced, back::Theirs, command::run_pre_extraction, find::Target, sha256};
+use super::{
+    Event, RoundTrip, Synced,
+    back::{Looked, Theirs},
+    command::run_pre_extraction,
+    find::Target,
+    sha256,
+};
 use crate::{js::trim, library::Exclusive, properties::PropertyKey, traits::LibraryError};
 
 impl RoundTrip<'_> {
@@ -52,7 +58,7 @@ impl RoundTrip<'_> {
         theirs: &Theirs,
         ours: &[u8],
         to_trash: Option<&str>,
-    ) -> Result<bool, LibraryError> {
+    ) -> Result<Looked, LibraryError> {
         let processed = self.processed(target, theirs).await;
         let bytes = processed.as_deref().unwrap_or(&theirs.bytes);
         let name = target.pdf.name();
@@ -64,7 +70,7 @@ impl RoundTrip<'_> {
                     "a changé dans le coffre pendant son retour ; rien n'a été remplacé, et il sera vérifié de nouveau.",
                 );
                 self.ui.notice(&format!("{name} {why}"));
-                return Ok(false);
+                return Ok(Looked::Told);
             }
             if let Some(why) = to_trash {
                 let copy = self.save_beside(&turn, &target.pdf, ours, "vault")?;
@@ -89,7 +95,7 @@ impl RoundTrip<'_> {
         self.after_return(target, bytes).await?;
         let synced = Synced { vault_hash: hash, external_hash: theirs.hash.clone(), stat: theirs.stat };
         self.record(&theirs.name, target, synced, Event::Returned).await?;
-        Ok(true)
+        Ok(Looked::Back)
     }
 
     /// The PDF as the user's command makes it; `None` without one, or when it fails, which is told.

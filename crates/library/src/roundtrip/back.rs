@@ -15,6 +15,21 @@ use crate::{
 const SETTLE_MS: u64 = 1500;
 const SETTLE_TRIES: usize = 20;
 
+/// What became of one file of the tablet folder.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Looked {
+    /// The vault has it now.
+    Back,
+    /// Nothing new in it, or not a file of ours.
+    Unchanged,
+    /// It changed and stays where it is, which was told.
+    Told,
+    /// It changed, and the user chose to decide later.
+    Waiting,
+    /// It was still being written.
+    Moving,
+}
+
 /// The tablet's copy.
 pub(super) struct Theirs {
     /// As the records name it.
@@ -80,20 +95,23 @@ impl RoundTrip<'_> {
         }
     }
 
-    /// Brings one file back if it changed. It says whether the vault has it now.
-    pub(super) async fn handle(&self, folder: &str, name: &str) -> Result<bool, LibraryError> {
+    /// Brings one file back if it changed. It says what became of it.
+    pub(super) async fn handle(&self, folder: &str, name: &str) -> Result<Looked, LibraryError> {
         let path = self.host.join(folder, name);
         let settings = self.library.settings();
         // A disk may spell the accents of a name in another way than the vault.
         let key = VaultPath::new(name).map_or_else(|_| name.to_string(), |name| name.to_string());
         let rec = settings.tablet_sent.get(name).or_else(|| settings.tablet_sent.get(&key));
-        let Some(quick) = self.host.stat(&path) else { return Ok(false) };
+        let Some(quick) = self.host.stat(&path) else { return Ok(Looked::Unchanged) };
         let seen =
             |rec: &SentRecord| rec.external_size == quick.size as f64 && rec.external_mtime == quick.mtime_ms as f64;
         if rec.is_some_and(seen) {
-            return Ok(false);
+            return Ok(Looked::Unchanged);
         }
-        let Some(stat) = self.settled(&path).await else { return Ok(false) };
+        let Some(stat) = self.settled(&path).await else {
+            // It went away, or it never stopped changing.
+            return Ok(if self.host.stat(&path).is_some() { Looked::Moving } else { Looked::Unchanged });
+        };
         self.library.assert_active()?;
         let target = match rec {
             Some(rec) => self.target_of(rec)?,
@@ -109,8 +127,9 @@ impl RoundTrip<'_> {
                     "a changé sur la tablette, mais sa pièce jointe n'est plus dans le coffre.",
                 );
                 self.ui.notice(&format!("{name} {gone}"));
+                return Ok(Looked::Told);
             }
-            return Ok(false);
+            return Ok(Looked::Unchanged);
         };
         let bytes = self.host.read_file(&path)?;
         if !is_pdf(&bytes) {
@@ -132,7 +151,7 @@ impl RoundTrip<'_> {
         target: &Target,
         theirs: Theirs,
         ours: &[u8],
-    ) -> Result<bool, LibraryError> {
+    ) -> Result<Looked, LibraryError> {
         let (our_hash, their_hash) = (sha256(ours), theirs.hash.clone());
         // Without a record, the copy of the vault is what was synced.
         let unknown =
@@ -150,17 +169,17 @@ impl RoundTrip<'_> {
                 let rec = rec.unwrap_or(&unknown);
                 let still = synced(&rec.vault_hash, &rec.external_hash);
                 self.record(&theirs.name, target, still, Event::Checked).await?;
-                return Ok(false);
+                return Ok(Looked::Unchanged);
             }
             let same = synced(&our_hash, &their_hash);
             // The same new content on both sides: it was being brought back when the program was killed.
             if rec.is_some_and(|rec| rec.external_hash != their_hash) {
                 self.after_return(target, ours).await?;
                 self.record(&theirs.name, target, same, Event::Returned).await?;
-                return Ok(true);
+                return Ok(Looked::Back);
             }
             self.record(&theirs.name, target, same, Event::Checked).await?;
-            return Ok(false);
+            return Ok(Looked::Unchanged);
         }
         let new = self.readable(&theirs.bytes, &theirs.name)?;
         let old = self.contents(ours, target.pdf.name()).ok();
@@ -196,7 +215,7 @@ impl RoundTrip<'_> {
         };
         let choice = self.ui.conflict(info).await;
         if choice == ConflictChoice::Later {
-            return Ok(false);
+            return Ok(Looked::Waiting);
         }
         {
             let turn = self.library.exclusive().await?;
@@ -207,7 +226,7 @@ impl RoundTrip<'_> {
                     "a changé dans le coffre pendant votre choix ; rien n'a été remplacé, et la question reviendra.",
                 );
                 self.ui.notice(&format!("{} {why}", target.pdf.name()));
-                return Ok(false);
+                return Ok(Looked::Told);
             }
             match choice {
                 ConflictChoice::Vault => self.keep_copy(&turn, target, &theirs.bytes, "tablet")?,
@@ -221,7 +240,7 @@ impl RoundTrip<'_> {
                 "reste tel quel dans le coffre ; la copie de la tablette est enregistrée à côté.",
             );
             self.ui.notice(&format!("{} {kept}", target.pdf.name()));
-            return Ok(false);
+            return Ok(Looked::Told);
         }
         self.bring_back(target, &theirs, ours, None).await
     }

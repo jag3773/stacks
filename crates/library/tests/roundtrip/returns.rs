@@ -163,3 +163,26 @@ fn a_check_the_user_asked_for_says_what_it_found() {
     in_english(|| run(s.round_trip().check_all(true))).unwrap();
     assert!(s.ui.told("No changed PDFs in the tablet folder"));
 }
+
+/// A changed PDF left undecided, or that could not be brought back, is not « No changed PDFs ».
+#[test]
+fn a_check_that_left_something_does_not_say_nothing_changed() {
+    let waiting = "Still waiting for your choice: smith2020.pdf";
+    for (case, said) in
+        [("later", waiting), ("vault", "stays as it is in the vault"), ("failed", "couldn't be brought back")]
+    {
+        let s = setup();
+        s.send().unwrap();
+        match case {
+            "failed" => s.tablet("not a PDF"),
+            _ => {
+                s.vault.disk.put(PDF, ONE);
+                s.tablet(HIGHLIGHTED);
+                s.ui.choose(if case == "later" { ConflictChoice::Later } else { ConflictChoice::Vault });
+            }
+        }
+        assert_eq!(in_english(|| run(s.round_trip().check_all(true))).unwrap(), 0);
+        assert!(!s.ui.told("No changed PDFs in the tablet folder"), "{case}");
+        assert!(s.ui.told(said), "{case}");
+    }
+}

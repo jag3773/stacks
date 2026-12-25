@@ -28,6 +28,7 @@ use crate::{
     settings::{SentRecord, Settings},
     traits::LibraryError,
 };
+use back::Looked;
 use find::Target;
 
 /// How the copy on the tablet compares with the one that was synced.
@@ -185,18 +186,28 @@ impl<'a> RoundTrip<'a> {
         let _turn = self.turn.lock().await;
         self.library.assert_active()?;
         let folder = self.folder()?;
-        let mut count = 0;
+        let mut looked = Vec::new();
         for name in self.host.list(&folder)? {
-            count += usize::from(self.look_at(&folder, &name).await?);
+            looked.push((self.look_at(&folder, &name).await?, name));
         }
+        let count = looked.iter().filter(|(what, _)| *what == Looked::Back).count();
         if explicit {
-            let told = match count {
-                0 => tr("No changed PDFs in the tablet folder.", "Aucun PDF modifié sur la tablette.").to_string(),
-                n => {
-                    format!("{} {n}", tr("PDFs brought back from the tablet folder:", "PDF rapportés de la tablette :"))
+            if count > 0 {
+                let back = tr("PDFs brought back from the tablet folder:", "PDF rapportés de la tablette :");
+                self.ui.notice(&format!("{back} {count}"));
+            }
+            for (what, said) in [
+                (Looked::Waiting, tr("Still waiting for your choice:", "En attente de votre choix :")),
+                (Looked::Moving, tr("Still being written, check again later:", "En cours d'écriture, à revoir :")),
+            ] {
+                let names: Vec<&str> = looked.iter().filter(|(is, _)| *is == what).map(|(_, name)| &**name).collect();
+                if !names.is_empty() {
+                    self.ui.notice(&format!("{said} {}", names.join(", ")));
                 }
-            };
-            self.ui.notice(&told);
+            }
+            if looked.iter().all(|(what, _)| *what == Looked::Unchanged) {
+                self.ui.notice(tr("No changed PDFs in the tablet folder.", "Aucun PDF modifié sur la tablette."));
+            }
         }
         Ok(count)
     }
@@ -206,23 +217,23 @@ impl<'a> RoundTrip<'a> {
         let _turn = self.turn.lock().await;
         self.library.assert_active()?;
         match self.folder() {
-            Ok(folder) => self.look_at(&folder, name).await,
+            Ok(folder) => Ok(self.look_at(&folder, name).await? == Looked::Back),
             // The disk of the folder was unplugged, or the round trip turned off.
             Err(_) => Ok(false),
         }
     }
 
     /// One file; what goes wrong with it is told, and does not stop the others. Only a stop is an error.
-    async fn look_at(&self, folder: &str, name: &str) -> Result<bool, LibraryError> {
+    async fn look_at(&self, folder: &str, name: &str) -> Result<Looked, LibraryError> {
         if !name.to_lowercase().ends_with(".pdf") {
-            return Ok(false);
+            return Ok(Looked::Unchanged);
         }
         match self.handle(folder, name).await {
             Err(LibraryError::Cancelled) => Err(LibraryError::Cancelled),
             Err(e) => {
                 let why = tr("couldn't be brought back", "n'a pas pu être rapporté");
                 self.ui.notice(&format!("{name} {why}: {e}"));
-                Ok(false)
+                Ok(Looked::Told)
             }
             done => done,
         }
