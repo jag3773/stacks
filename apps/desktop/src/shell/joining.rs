@@ -126,8 +126,7 @@ impl Shell {
                 let vault = index.vault();
                 let inside = |path: &Path| vault.relative(path).ok_or(StoreError::Outside(store::VaultPath::root()));
                 let (old, new) = (inside(&old)?, inside(&new)?);
-                index.write(|index_now| {
-                    let _alone = index_now.renaming_alone();
+                index.renaming(|index_now| {
                     if all {
                         index_now.refresh()?;
                     } else {
@@ -198,8 +197,7 @@ impl Shell {
             let (merged, done) = cx
                 .background_executor()
                 .spawn(async move {
-                    let done = index.write(|index_now| {
-                        let _alone = index_now.renaming_alone();
+                    let done = index.renaming(|index_now| {
                         let _held = index.hold();
                         index_now.undo_merge(&merged)
                     });

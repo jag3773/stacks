@@ -25,7 +25,7 @@ use crate::{
     error::StoreError,
     files::Expect,
     fs::running,
-    index::{Index, LinkRow, Names, link_key, moved},
+    index::{Index, LinkRow, Names, moved},
 };
 
 pub use merge::{Merged, Text};

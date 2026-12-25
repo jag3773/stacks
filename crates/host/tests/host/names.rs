@@ -124,7 +124,9 @@ fn a_note_named_by_a_mac_is_merged_with_the_links_to_it() {
     assert_eq!((done.merged, done.stopped), (1, None));
     assert_eq!(d.text("a.md"), "[[kept]] [[kept|x]] [y](kept.md)\n");
     assert!(d.text("References/kept.md").contains("Only here."));
-    let files = d.files();
+    let mut files = d.files();
+    // Where the note was, for its way back.
+    files.retain(|name, _| name != ".trash/.origins");
     assert!(
         files.len() == 3 && files.iter().any(|(name, text)| name.starts_with(".trash/") && *text == split.as_bytes())
     );
