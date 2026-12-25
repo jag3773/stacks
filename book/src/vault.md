@@ -5,6 +5,7 @@ A vault is an ordinary folder of plain files. Stacks adds nothing to your notes 
 ## Notes
 
 - One `.md` file per note. Notes in subfolders are found too. Hidden folders (`.git`…) are ignored.
+- When the vault is your home folder, or a folder that holds it, some folders are left out wherever they are, because programs fill them: `node_modules`, `target`, `vendor`, `venv`, `__pycache__`, `dist`, `build`, `Library`, `Applications` and `AppData`. Other disks mounted in it are left out too. The notes in them are not listed, searched or linked. To work on them, open that folder as [a vault of its own](#several-vaults).
 - New notes are created at the top of the vault, or in the selected folder when the tree is on display. In a vault with [Obsidian settings](#settings-of-obsidian), they go where those say.
 - A note is saved shortly after you stop typing, and when you switch note or quit. Saving is atomic: a crash never leaves a half-written file.
 - A note opens with the cursor at the start of its body, under its title and its front matter. What you type first goes into the text; it does not rename the note.

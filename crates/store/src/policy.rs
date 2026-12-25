@@ -34,7 +34,8 @@ pub enum Verdict {
     Index,
     /// Known by its name, never read.
     ListOnly,
-    /// Not scanned, not watched, not searched. It can still be browsed to and opened.
+    /// Not scanned, not watched, not searched, and not in the lists: the guide (`book/src/vault.md`) says which
+    /// folders. Opened as a vault of its own, such a folder shows its notes.
     Skip,
 }
 
