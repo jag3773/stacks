@@ -348,6 +348,8 @@ fn write_message(output: &mut impl Write, message: &Value) -> io::Result<()> {
 
 #[cfg(test)]
 mod check;
+#[cfg(test)]
+mod check_two_editors;
 
 #[cfg(test)]
 mod tests {

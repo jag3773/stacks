@@ -226,9 +226,9 @@ fn write_closed(vault: &store::Vault, edit: &CellEdit) -> Result<Option<String>,
     let mut tries = 0;
     loop {
         tries += 1;
-        let (text, stamp) = vault.read_text_stamped(&edit.note).map_err(|e| e.why())?;
+        let text = vault.read_text(&edit.note).map_err(|e| e.why())?;
         let Some(new) = rewritten(&text, edit)? else { return Ok(None) };
-        match vault.write_expecting(&edit.note, new.as_bytes(), Expect::Unchanged(stamp)) {
+        match vault.write_expecting(&edit.note, new.as_bytes(), Expect::Content(text.as_bytes())) {
             Ok(_) => return Ok(Some(new)),
             Err(StoreError::ChangedOnDisk(_)) if tries < TRIES => {}
             Err(e) => return Err(e.why()),

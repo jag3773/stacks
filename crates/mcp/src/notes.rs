@@ -18,6 +18,9 @@ use super::{
     vault::{self, Vault},
 };
 
+/// How many times a change begins again because another program wrote the note first.
+const TRIES: usize = 5;
+
 pub fn vault_info(vault: &Vault) -> Outcome {
     let mut tags: Vec<(String, usize)> = Vec::new();
     for note in vault.notes.iter().filter(|n| !vault.is_template(n)) {
@@ -332,6 +335,14 @@ fn open<'a>(vault: &'a Vault, args: &Value) -> Result<&'a logic::note::Note, Out
     vault.find_note(name).map_err(Outcome::err)
 }
 
+/// Writes a new file. One that took its name a moment ago stays as it is.
+pub(super) fn create(path: &Path, text: &str) -> Result<(), String> {
+    match files::write_if(path, None, text).map_err(disk)? {
+        true => Ok(()),
+        false => Err(format!("a file already has the name `{}`", files::stem(path))),
+    }
+}
+
 pub fn create_note(vault: &mut Vault, args: &Value) -> Outcome {
     let title = match arg_str(args, "title") {
         Ok(title) => title,
@@ -370,7 +381,7 @@ pub fn create_note(vault: &mut Vault, args: &Value) -> Outcome {
         body
     };
     let path = dir.join(format!("{name}.md"));
-    if let Err(message) = files::write(&path, &body).map_err(disk) {
+    if let Err(message) = create(&path, &body) {
         return Outcome::err(message);
     }
     vault.rescan();
@@ -389,39 +400,54 @@ fn template_path(vault: &Vault, name: &str) -> Option<std::path::PathBuf> {
     vault.notes.iter().find(|n| vault.is_template(n) && n.name.to_lowercase() == want).map(|n| n.path.clone())
 }
 
+/// Changes the text of a note, and returns it before and after. The app or another program may write the note between
+/// the reading and the writing: the change is then made again, on what that one wrote.
+fn change(
+    path: &Path,
+    revision: Option<&str>,
+    next: impl Fn(&str) -> Result<String, String>,
+) -> Result<(String, String), String> {
+    for _ in 0..TRIES {
+        let (text, now) = vault::read_text(path)?;
+        if revision.is_some_and(|expected| expected != now) {
+            return Err("the note changed since it was read; read it again and retry".into());
+        }
+        let next = next(&text)?;
+        if files::write_if(path, Some(&text), &next).map_err(disk)? {
+            return Ok((text, next));
+        }
+    }
+    Err("another program keeps writing this note; nothing was changed, try again later".into())
+}
+
 pub fn edit_note(vault: &mut Vault, args: &Value) -> Outcome {
     let path = match vault_note(vault, args) {
         Ok(path) => path,
         Err(outcome) => return outcome,
     };
-    let (text, revision) = match vault::read_text(&path).map_err(Outcome::err) {
-        Ok(read) => read,
-        Err(outcome) => return outcome,
-    };
-    if let Some(expected) = arg_opt(args, "revision")
-        && expected != revision
-    {
-        return Outcome::err("the note changed since it was read; read it again and retry");
-    }
     let Some(edits) = args.get("edits").and_then(|v| v.as_array()) else {
         return Outcome::err("`edits` must be a list");
     };
-    let mut next = text.clone();
-    for edit in edits {
-        let old = edit.get("old").and_then(|v| v.as_str()).unwrap_or("");
-        let new = edit.get("new").and_then(|v| v.as_str()).unwrap_or("");
-        if old.is_empty() {
-            return Outcome::err("an empty passage cannot be replaced");
+    let edited = |text: &str| {
+        let mut next = text.to_string();
+        for edit in edits {
+            let old = edit.get("old").and_then(|v| v.as_str()).unwrap_or("");
+            let new = edit.get("new").and_then(|v| v.as_str()).unwrap_or("");
+            if old.is_empty() {
+                return Err("an empty passage cannot be replaced".into());
+            }
+            match next.matches(old).count() {
+                0 => return Err(format!("`{old}` was not found")),
+                1 => next = next.replacen(old, new, 1),
+                n => return Err(format!("`{old}` was found {n} times; it must occur once")),
+            }
         }
-        match next.matches(old).count() {
-            0 => return Outcome::err(format!("`{old}` was not found")),
-            1 => next = next.replacen(old, new, 1),
-            n => return Outcome::err(format!("`{old}` was found {n} times; it must occur once")),
-        }
-    }
-    if let Err(message) = files::write(&path, &next).map_err(disk) {
-        return Outcome::err(message);
-    }
+        Ok(next)
+    };
+    let (text, next) = match change(&path, arg_opt(args, "revision"), edited) {
+        Ok(done) => done,
+        Err(message) => return Outcome::err(message),
+    };
     let (path, renamed, reason, (rewritten, relink_errors)) = follow_title(vault, &path, &text, &next);
     // A renamed heading is followed by the links that point at it, as in the app.
     if let Some((was, now)) = embed::renamed_heading(&text, &next) {
@@ -478,28 +504,17 @@ pub fn append_to_note(vault: &mut Vault, args: &Value) -> Outcome {
         Ok(text) => text,
         Err(message) => return Outcome::err(message),
     };
-    let (body, revision) = match vault::read_text(&path).map_err(Outcome::err) {
-        Ok(read) => read,
-        Err(outcome) => return outcome,
-    };
-    if let Some(expected) = arg_opt(args, "revision")
-        && expected != revision
-    {
-        return Outcome::err("the note changed since it was read; read it again and retry");
-    }
-    let next = match arg_opt(args, "under") {
-        Some(heading) => match append_under(&body, heading, text) {
-            Ok(next) => next,
-            Err(message) => return Outcome::err(message),
-        },
+    let longer = |body: &str| match arg_opt(args, "under") {
+        Some(heading) => append_under(body, heading, text),
         None => {
-            let end = files::line_ending(&body);
-            format!("{}{end}{end}{}{end}", body.trim_end(), with_ending(text.trim(), end))
+            let end = files::line_ending(body);
+            Ok(format!("{}{end}{end}{}{end}", body.trim_end(), with_ending(text.trim(), end)))
         }
     };
-    if let Err(message) = files::write(&path, &next).map_err(disk) {
-        return Outcome::err(message);
-    }
+    let (_, next) = match change(&path, arg_opt(args, "revision"), longer) {
+        Ok(done) => done,
+        Err(message) => return Outcome::err(message),
+    };
     vault.rescan();
     Outcome::ok(json!({"path": vault::rel(&vault.root, &path), "revision": vault::revision(next.as_bytes())}))
 }
@@ -715,7 +730,7 @@ pub fn daily_note(vault: &mut Vault, args: &Value) -> Outcome {
         if let Some(taken) = vault::name_taken(&vault.root, &name, "md") {
             return Outcome::err(format!("a note already has the name `{name}` ({})", vault::rel(&vault.root, &taken)));
         }
-        if let Err(message) = files::write(&path, &body).map_err(disk) {
+        if let Err(message) = create(&path, &body) {
             return Outcome::err(message);
         }
         vault.rescan();
@@ -760,17 +775,10 @@ pub fn add_comment(vault: &mut Vault, args: &Value) -> Outcome {
         Ok(comment) => comment.to_string(),
         Err(message) => return Outcome::err(message),
     };
-    let (text, _) = match vault::read_text(&path).map_err(Outcome::err) {
-        Ok(read) => read,
-        Err(outcome) => return outcome,
-    };
-    let next = match comment_on(&text, &passage, &comment) {
-        Ok(next) => next,
+    let (_, next) = match change(&path, None, |text| comment_on(text, &passage, &comment)) {
+        Ok(done) => done,
         Err(message) => return Outcome::err(message),
     };
-    if let Err(message) = files::write(&path, &next).map_err(disk) {
-        return Outcome::err(message);
-    }
     vault.rescan();
     Outcome::ok(json!({"path": vault::rel(&vault.root, &path), "revision": vault::revision(next.as_bytes())}))
 }

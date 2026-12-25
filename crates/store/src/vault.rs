@@ -324,10 +324,16 @@ pub fn rename_note(path: &Path, name: &str) -> io::Result<PathBuf> {
     Ok(to)
 }
 
+/// Writes a file that still holds `was`, the text read a moment ago (`None`: there is still no file), and says
+/// whether it did: if not, another program wrote it since, and nothing changed.
+pub fn write_if(path: &Path, was: Option<&str>, text: &str) -> io::Result<bool> {
+    write_over(path, was.map(str::as_bytes), text.as_bytes())
+}
+
 /// Replaces the text of a file read a moment ago as `was`. If another program wrote it since, nothing is written
 /// and the error says so.
 pub fn rewrite(path: &Path, was: &str, text: &str) -> io::Result<()> {
-    if write_over(path, Some(was.as_bytes()), text.as_bytes())? {
+    if write_if(path, Some(was), text)? {
         return Ok(());
     }
     Err(io::Error::other(tr("it changed on the disk meanwhile", "le fichier a changé entre-temps sur le disque")))
