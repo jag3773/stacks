@@ -254,8 +254,8 @@ impl Shell {
         }
         self.index_changed(cx);
         self.nav.reveal(&path);
-        // The settings keep their tab: a file never takes their place.
-        if self.pane().settings() {
+        // The settings and the tools (the graph, the calendar…) keep their tab: a file never takes their place.
+        if self.pane().settings() || self.pane().tool().is_some() {
             self.add_tab(window, cx);
         }
         self.load_note(&path, cx);

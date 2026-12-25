@@ -653,3 +653,27 @@ fn opening_an_attachment_keeps_the_tab_shown(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Illisible.md"), window, cx));
     assert_eq!(shown(cx), beta, "after the file that cannot be read");
 }
+
+/// What is made while the tab shows a tool has a tab of its own, and is shown.
+#[gpui::test]
+fn a_file_made_from_the_graph_is_shown(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "tabs-tool-made");
+    fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
+    cx.simulate_resize(size(px(1360.), px(860.)));
+    shell.update(cx, |s, cx| s.rescan(cx));
+    settle(cx);
+    for list in [false, true] {
+        super::library::click("nav-graph", cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.pane().tool()), Some(nav::Mode::Graph));
+        shell.update_in(cx, |s, window, cx| match list {
+            true => s.create_library_list(window, cx),
+            false => s.add_diagram(&root, "Schéma", logic::diagram::Diagram::blank(), window, cx),
+        });
+        settle(cx);
+        shell.read_with(cx, |s, _| {
+            assert_eq!((s.pane().list_view().is_some(), s.pane().drawing().is_some()), (list, !list));
+            assert_eq!(s.pane().tool(), None, "list {list}: the graph still covers what was made");
+            assert!(s.panes.iter().any(|pane| pane.tool() == Some(nav::Mode::Graph)), "the graph went");
+        });
+    }
+}
