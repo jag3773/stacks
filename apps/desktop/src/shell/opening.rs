@@ -31,6 +31,7 @@ impl Shell {
         self.load_habits(&root, cx);
         self.indexing = Indexing::default();
         self.library = Default::default();
+        self.toasts.retain(|toast| toast.job.is_none());
         self.scanning = true;
         cx.spawn(async move |this, cx| {
             let folder = root.clone();

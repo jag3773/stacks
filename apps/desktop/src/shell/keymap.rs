@@ -45,6 +45,16 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
     let word = if cfg!(target_os = "macos") { "Alt" } else { "Ctrl" };
     let mut sections = vec![
         (
+            tr("Library", "Bibliothèque"),
+            vec![
+                k!(AddSource),
+                k!(NewReference),
+                k!(ShowLibrary),
+                k!(ShowInbox),
+                k!(CreateLibraryList),
+            ],
+        ),
+        (
             "Notes",
             vec![
                 k!(OpenPalette),

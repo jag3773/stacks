@@ -8,7 +8,7 @@ On the first launch a panel is open on the left. From top to bottom:
 
 - the logo, back and forward, and the button that folds the panel;
 - **Find or run anything**, which opens the command palette (`F10`);
-- the places: **Notes** (with their number), **Calendar** and **Graph**. The place shown is on a tint;
+- the places: **Library** and **Inbox** (see [The library](library.md)), **Notes** (with their number), **Calendar** and **Graph**. The place shown is on a tint;
 - what the place holds: for the notes, the tree of the vault. Point at its title, or press `Tab`, for the buttons that sort and create;
 - a strip of small buttons: new note, recent notes, tags, links, search, trash, sync and settings.
 

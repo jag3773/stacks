@@ -54,19 +54,19 @@ fn folded_bar_button_hides_what_it_covers() {
 fn keys_survive_a_restart(cx: &mut TestAppContext) {
     let root = TempDir::new("keys");
     let _config = isolated_config(&root);
-    config::keep(config::File::Keys, "nav::ShowTags=secondary-shift-y\nno::Such=f8\n");
+    config::keep(config::File::Keys, "nav::ShowTags=secondary-shift-u\nno::Such=f8\n");
     cx.update(bind_keys);
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx.run_until_parked();
     assert_eq!(
         shell.read_with(cx, |s, _| s.changes.clone()),
-        keys::Changes::from([("nav::ShowTags".to_string(), "secondary-shift-y".to_string())])
+        keys::Changes::from([("nav::ShowTags".to_string(), "secondary-shift-u".to_string())])
     );
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "no::Such=f8")));
     cx.simulate_keystrokes("secondary-t");
     assert_ne!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tags);
-    cx.simulate_keystrokes("secondary-shift-y");
+    cx.simulate_keystrokes("secondary-shift-u");
     assert_eq!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tags);
     // A file from before this version, or empty: the original shortcuts.
 }

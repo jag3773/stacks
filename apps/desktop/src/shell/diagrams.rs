@@ -249,6 +249,10 @@ impl Shell {
         self.images.push(path.clone());
         self.index_changed(cx);
         self.nav.reveal(&path);
+        // The settings keep their tab: a file never takes their place.
+        if self.pane().settings() {
+            self.add_tab(window, cx);
+        }
         self.load_note(&path, cx);
         self.nav.give_note_room();
         if let Some(canvas) = self.pane().drawing() {

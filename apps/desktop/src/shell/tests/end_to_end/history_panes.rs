@@ -228,6 +228,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.panes.len()), 1, "the last tab does not close");
     // Dropped near the right edge of a pane, a note opens in a new pane split off there.
     let whole = cx.debug_bounds("pane-0").unwrap();
+    // The tree may have scrolled to the note shown.
+    let row = cx.debug_bounds("nav-row-Pane B").unwrap().center();
     let half = gpui::point(whole.right() - px(40.), whole.center().y);
     cx.simulate_mouse_down(row, MouseButton::Left, gpui::Modifiers::none());
     cx.simulate_mouse_move(row + gpui::point(px(12.), px(4.)), Some(MouseButton::Left), gpui::Modifiers::none());

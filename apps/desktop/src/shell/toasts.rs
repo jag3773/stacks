@@ -16,8 +16,21 @@ pub(super) struct Toast {
     pub(super) id: usize,
     pub(super) tone: Tone,
     pub(super) text: String,
-    /// What the « Undo » button of the message does: puts back where it was (`.0`, now in the trash) what went to `.1`.
-    pub(super) undo: Option<(PathBuf, PathBuf)>,
+    pub(super) undo: Option<Undo>,
+    /// The job of the library it tells of (`library_jobs.rs`): only that job replaces it.
+    pub(super) job: Option<usize>,
+}
+
+/// What the « Undo » button of a message does.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Undo {
+    /// Puts back at `.1`, where it was, what is now at `.0`, in the trash.
+    PutBack(PathBuf, PathBuf),
+    /// The last import of the library.
+    #[expect(dead_code, reason = "for the import")]
+    Import,
+    /// The note `.0`, just made with the text `.1`, goes to the trash, unless it has another text by now.
+    TrashNew(PathBuf, String),
 }
 
 /// Display duration of a status message.
@@ -28,8 +41,7 @@ pub(super) const FAILED: Duration = Duration::from_secs(12);
 impl Shell {
     /// Shows a status message, which goes on click or after `TOAST`. It replaces the
     /// "in progress" message whose outcome it is.
-    // ponytail: a single "in progress" operation at a time; return the message number to
-    // the caller the day two long operations can overlap.
+    // ponytail: a single "in progress" operation at a time, beside the jobs of the library, which have a message each.
     pub(super) fn say(&mut self, tone: Tone, text: impl Into<String>, cx: &mut Context<Self>) {
         self.say_undoable(tone, text, None, cx);
     }
@@ -57,13 +69,18 @@ impl Shell {
         undo: Option<(PathBuf, PathBuf)>,
         cx: &mut Context<Self>,
     ) {
+        self.say_with(tone, text, undo.map(|(from, to)| Undo::PutBack(from, to)), cx);
+    }
+
+    /// `say`, with an « Undo » button.
+    pub(super) fn say_with(&mut self, tone: Tone, text: impl Into<String>, undo: Option<Undo>, cx: &mut Context<Self>) {
         let text = text.into();
         // Repeated retries of one failed save refresh its message instead of covering the view.
-        self.toasts
-            .retain(|t| t.tone != Tone::Busy && !(tone == Tone::Failed && t.tone == Tone::Failed && t.text == text));
+        let repeated = |t: &Toast| tone == Tone::Failed && t.tone == Tone::Failed && t.text == text;
+        self.toasts.retain(|t| t.job.is_some() || (t.tone != Tone::Busy && !repeated(t)));
         self.toasted += 1;
         let id = self.toasted;
-        self.toasts.push(Toast { id, tone, text, undo });
+        self.toasts.push(Toast { id, tone, text, undo, job: None });
         if tone != Tone::Busy {
             // A failure stays longest; a long message is given time to be read.
             let text_len = self.toasts.last().map_or(0, |t| t.text.chars().count());
@@ -83,6 +100,14 @@ impl Shell {
             .detach();
         }
         cx.notify();
+    }
+
+    fn undo(&mut self, undo: Undo, window: &mut Window, cx: &mut Context<Self>) {
+        match undo {
+            Undo::PutBack(from, to) => self.put_back(&from, &to, cx),
+            Undo::Import => self.undo_import(window, cx),
+            Undo::TrashNew(note, text) => self.trash_new(&note, &text, cx),
+        }
     }
 
     /// Esc: the failures still shown go away.
@@ -132,12 +157,23 @@ impl Shell {
                         .into_any_element(),
                     _ => icon.into_any_element(),
                 };
-                status_card(t)
+                let card = status_card(t)
                     .max_w(t.px(440.))
-                    .cursor_pointer()
                     .child(icon)
-                    .child(div().min_w_0().child(toast.text.clone()))
-                    .children(toast.undo.clone().map(|(from, to)| {
+                    .child(div().debug_selector(move || format!("toast-{id}")).min_w_0().child(toast.text.clone()));
+                // A job goes on whether its message is seen or not: it is stopped, not dismissed.
+                if let Some(job) = toast.job {
+                    let stop = ui::widgets::text_button(("toast-stop", id), tr("Stop", "Arrêter"), t)
+                        .debug_selector(|| "toast-stop".into())
+                        .tab_index(0)
+                        .key_context(ui::keys::context::BUTTON)
+                        .focus(|s| s.border_color(t.accent))
+                        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                        .on_click(cx.listener(move |this, _, window, cx| this.stop_job(job, window, cx)));
+                    return card.child(stop);
+                }
+                card.cursor_pointer()
+                    .children(toast.undo.clone().map(|undo| {
                         div()
                             .id(("toast-undo", id))
                             .debug_selector(|| "toast-undo".into())
@@ -149,9 +185,9 @@ impl Shell {
                             .child(tr("Undo", "Annuler"))
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(move |this, _, _, cx| {
+                                cx.listener(move |this, _, window, cx| {
                                     this.toasts.retain(|t| t.id != id);
-                                    this.put_back(&from, &to, cx);
+                                    this.undo(undo.clone(), window, cx);
                                     cx.stop_propagation();
                                 }),
                             )

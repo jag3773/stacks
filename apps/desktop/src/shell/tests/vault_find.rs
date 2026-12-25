@@ -201,7 +201,7 @@ fn the_vault_search_holds_its_place(cx: &mut TestAppContext) {
                 cx.notify();
             });
             for width in [420., 860., 1600.] {
-                cx.simulate_resize(size(px(width), px(900.)));
+                cx.simulate_resize(size(px(width), px(1000.)));
                 cx.update(|window, _| window.refresh());
                 cx.run_until_parked();
                 let what = format!("zoom {zoom:.12}, panel {list_w}, {width} px");

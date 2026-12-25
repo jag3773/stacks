@@ -101,6 +101,7 @@ impl Render for Shell {
                 .child(docks)
                 .when(self.nav.panel() != Panel::Full, |d| d.child(note).children(comments).children(docked))
                 .children(self.palette.clone())
+                .children(self.render_dialog())
                 .child(toasts)
         };
 
@@ -291,6 +292,7 @@ impl Shell {
         }
         self.sync_window(window);
         self.each_shown_pane(|this, active| this.settle_pane(active, window, cx));
+        self.count_library(cx);
         self.release_drag_aims(cx);
         if self.vault.is_some() {
             self.sync_docks(window, cx);
@@ -303,6 +305,7 @@ impl Shell {
                 self.panes_saved = state;
             }
         }
+        self.hold_dialog(window, cx);
     }
 
     /// `act` for the tab each group shows, as that pane (`in_pane`).

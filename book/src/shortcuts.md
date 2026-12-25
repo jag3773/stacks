@@ -7,6 +7,16 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 
 `Ctrl+P › word` means: open the palette and type that word. A line without keys has no default shortcut. Any line that names an action can be given keys in the help panel: see [Changing a shortcut](settings.md#changing-a-shortcut).
 
+## Library
+
+| Keys | Action |
+|---|---|
+| `Ctrl+Shift+A` | Add a source to the library, from its DOI, ISBN, address or title |
+|  | New reference, entered by hand |
+| `Ctrl+Shift+Y` | The library: the list of your sources |
+| `Ctrl+Alt+I` | The inbox: what waits to be filed in the library |
+|  | Create the library's list, a .base file |
+
 ## Notes
 
 | Keys | Action |

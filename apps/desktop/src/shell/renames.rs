@@ -128,13 +128,14 @@ impl Shell {
         cx.notify();
     }
 
-    /// Where the file called `path` here is right now: a rename may be under way (`VaultIndex::hold`).
+    /// Where the file called `path` here is right now: a rename may be under way (`VaultIndex::hold`), the app's or
+    /// one of a job of the library.
     pub(super) fn whereabouts(&self, path: &Path) -> PathBuf {
         let gone = |(from, to): &&(PathBuf, PathBuf)| path.starts_with(from) && !from.exists() && to.exists();
         match self.moving.iter().find(gone) {
             Some((from, to)) if path != from => to.join(path.strip_prefix(from).unwrap_or(path)),
             Some((_, to)) => to.clone(),
-            None => path.to_path_buf(),
+            None => self.moved_by_library(path).unwrap_or_else(|| path.to_path_buf()),
         }
     }
 

@@ -20,6 +20,13 @@ pub(super) struct Lists {
     asked: Vec<(Entity<ListView>, ListEvent)>,
 }
 
+/// The button that adds a source, on the library's own list.
+const ADD_SOURCE: &str = "library-add";
+
+fn library_actions() -> Vec<BatchAction> {
+    vec![BatchAction { id: ADD_SOURCE, label: tr("+ Add source", "+ Ajouter une source").into() }]
+}
+
 impl Shell {
     /// A list takes the note's place, like a table; the note stays loaded underneath.
     pub(super) fn open_base(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
@@ -61,10 +68,14 @@ impl Shell {
         let root = self.vault.clone().unwrap_or_default();
         self.lists.kept.retain(|list| list.read(cx).path().starts_with(&root));
         let Some(index) = self.indexing.index.clone() else { return };
-        let state = self.indexing.state;
+        let (state, library) = (self.indexing.state, self.library_list());
         for group in &self.groups {
             if let Some(list) = self.panes.get(group.shown).and_then(Pane::list_view) {
-                list.update(cx, |list, cx| list.follow(&index, state, cx));
+                list.update(cx, |list, cx| {
+                    let head = if library.as_deref() == Some(list.path()) { library_actions() } else { Vec::new() };
+                    list.set_head_actions(head, cx);
+                    list.follow(&index, state, cx);
+                });
             }
         }
     }
@@ -88,6 +99,7 @@ impl Shell {
                 );
                 return self.say(Tone::Info, said, cx);
             }
+            ListEvent::Act(ADD_SOURCE, _) => ListEvent::Act(ADD_SOURCE, Vec::new()),
             ListEvent::Act(id, notes) => return self.act_on_notes(id, notes, cx),
         };
         // Opening needs the window, which `settle_lists` has.
@@ -113,6 +125,7 @@ impl Shell {
                 self.open_aside(&path, window, cx);
             }
             ListEvent::Follow(link, _) => self.follow(&link, window, cx),
+            ListEvent::Act(ADD_SOURCE, _) => self.add_source(window, cx),
             _ => {}
         }
     }

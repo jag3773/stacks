@@ -1,0 +1,38 @@
+# The library
+
+Stacks keeps your sources as notes: one note for each book, article or web page, in a folder of the vault (`References` at first). Its properties say who wrote it, when and where. Nothing is kept anywhere else, and the Stacks plugin for Obsidian reads the same notes.
+
+The side panel has two rows for it:
+
+- **Library** (`Ctrl + Shift + Y`) opens the list of your sources, with how many there are. A source is counted once it has a citekey, the short name used to cite it.
+- **Inbox** (`Ctrl + Alt + I`) shows the files that wait in the inbox folder. Choose one with the arrows, and `Enter` opens it.
+
+On a Mac, `Cmd` takes the place of `Ctrl`.
+
+## The list
+
+The list is a [`.base` file](bases.md) in your vault, so you can sort it, filter it and change its cells. The first time, Stacks offers to create it, and leaves your notes as they are. If the file is gone, it offers again. **Create the library's list** in the palette makes a new one, and the settings follow it when you rename it in Stacks.
+
+The column **File** stays empty for now: Stacks cannot compute it yet, and says so above the table. Obsidian can.
+
+## Add a source
+
+`Ctrl + Shift + A`, or **Add source** above the list. If the clipboard holds an identifier or an address, it is already in the field.
+
+1. Type an ISBN, a DOI, an arXiv ID, a PubMed ID, a web address, or the title of a book. For a title, you can add its first author. A title of one word is not looked up: enter that one by hand.
+2. `Enter` looks it up. The dialog shows the note as it will be written, and where. Nothing is written yet.
+3. `Enter` again files it, and opens the note. **Undo** in the message puts it in the trash, unless you have changed it since.
+
+- **You already have it.** The dialog says so without asking anyone, and `Enter` opens the note you have.
+- **Nothing was found, or you are offline.** The dialog says which, and keeps what you typed. Try again, or choose **Enter by hand**.
+- `Esc` gives up, even during a lookup.
+
+Looking something up sends what you typed, and nothing else from your vault, to the services that know it: Crossref, doi.org, Open Library, Google Books, arXiv, PubMed, or the page itself. If you gave Crossref an address in the settings, it goes with it.
+
+## Enter one by hand
+
+**New reference by hand** in the palette, or **Enter by hand** in the dialog. Only the title is needed. Write the authors one to a line: `Enter` makes a line, `Ctrl + Enter` files the source. The identifier you typed before is kept.
+
+## Its settings
+
+They are in the **Library** section of the [settings](settings.md#the-library), and are kept with the vault, in `.stacks/library.json`.

@@ -5,7 +5,7 @@ use super::*;
 use crate::views::nav::{Mode, Panel};
 
 /// The places, as the column lists them.
-const PLACES: [&str; 3] = ["nav-tree", "nav-calendar", "nav-graph"];
+const PLACES: [&str; 5] = ["nav-library", "nav-inbox", "nav-tree", "nav-calendar", "nav-graph"];
 /// What has no row stays in the strip at the bottom.
 const STRIP: [&str; 7] = ["nav-new", "nav-recent", "nav-tags", "nav-links", "nav-find", "nav-trash", "nav-settings"];
 

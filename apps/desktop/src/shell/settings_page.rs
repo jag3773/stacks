@@ -3,6 +3,8 @@
 //! stay: the page is the map, the palette the shortcut.
 
 use super::*;
+use library_settings::LibraryRow;
+
 use crate::ui::widgets::{self, card, choice, switch, text_button};
 
 /// How the settings tab is written in the saved pane layout (as `@graph` for a tool).
@@ -20,6 +22,7 @@ pub(super) enum Section {
     Appearance,
     Editor,
     Files,
+    Library,
     Sync,
     Agents,
     Shortcuts,
@@ -27,10 +30,11 @@ pub(super) enum Section {
 }
 
 impl Section {
-    pub(super) const ALL: [Section; 7] = [
+    pub(super) const ALL: [Section; 8] = [
         Section::Appearance,
         Section::Editor,
         Section::Files,
+        Section::Library,
         Section::Sync,
         Section::Agents,
         Section::Shortcuts,
@@ -42,6 +46,7 @@ impl Section {
             Section::Appearance => tr("Appearance", "Apparence"),
             Section::Editor => tr("Editor", "Éditeur"),
             Section::Files => tr("Files & links", "Fichiers et liens"),
+            Section::Library => tr("Library", "Bibliothèque"),
             Section::Sync => tr("Sync & backup", "Synchro et sauvegarde"),
             Section::Agents => tr("Agents", "Agents"),
             Section::Shortcuts => tr("Shortcuts", "Raccourcis"),
@@ -55,6 +60,7 @@ impl Section {
             Section::Appearance => "appearance",
             Section::Editor => "editor",
             Section::Files => "files",
+            Section::Library => "library",
             Section::Sync => "sync",
             Section::Agents => "agents",
             Section::Shortcuts => "shortcuts",
@@ -91,11 +97,31 @@ pub(super) enum Row {
     Version,
     Updates,
     Links,
+    /// A setting of the vault's library, kept in the vault.
+    Library(LibraryRow),
 }
 
 impl Row {
     /// Every row, section by section, in the order they are shown: Up and Down walk this list.
-    pub(super) const ALL: [Row; 25] = [
+    pub(super) const ALL: [Row; Row::OWN.len() + LibraryRow::COUNT] = {
+        let mut all = [Row::Theme; Row::OWN.len() + LibraryRow::COUNT];
+        let mut at = 0;
+        while at < all.len() {
+            all[at] = match at {
+                _ if at < Row::BEFORE => Row::OWN[at],
+                _ if at < Row::BEFORE + LibraryRow::COUNT => Row::Library(LibraryRow::at(at - Row::BEFORE)),
+                _ => Row::OWN[at - LibraryRow::COUNT],
+            };
+            at += 1;
+        }
+        all
+    };
+
+    /// The rows of `OWN` that come before the library's.
+    const BEFORE: usize = 15;
+
+    /// The app's own rows.
+    const OWN: [Row; 25] = [
         Row::Theme,
         Row::Font,
         Row::Mono,
@@ -128,6 +154,7 @@ impl Row {
             Row::Theme | Row::Font | Row::Mono | Row::Size | Row::Motion => Section::Appearance,
             Row::Page | Row::Wide | Row::Bar | Row::Rename | Row::Vim => Section::Editor,
             Row::Vault | Row::NewNotes | Row::Daily | Row::Trash | Row::Config => Section::Files,
+            Row::Library(_) => Section::Library,
             Row::Git | Row::Backup => Section::Sync,
             Row::Server | Row::Access | Row::Client | Row::Claude => Section::Agents,
             Row::Keys => Section::Shortcuts,
@@ -152,6 +179,7 @@ impl Row {
             Row::Daily => tr("Daily notes", "Notes du jour"),
             Row::Trash => tr("Trash", "Corbeille"),
             Row::Config => tr("Configuration folder", "Dossier de configuration"),
+            Row::Library(row) => row.name(),
             Row::Git => tr("Git", "Git"),
             Row::Backup => tr("Backup", "Sauvegarde"),
             Row::Server => tr("Agents' server", "Serveur des agents"),
@@ -214,6 +242,7 @@ impl Row {
                 "Where these settings, the shortcuts and the layout are kept, one file each.",
                 "Où sont gardés ces réglages, les raccourcis et la disposition, un fichier chacun.",
             ),
+            Row::Library(row) => return row.line(),
             Row::Git => tr(
                 "Commit, receive, merge and send in one step; a conflict keeps both versions.",
                 "Commiter, recevoir, fusionner et envoyer en une fois ; un conflit garde les deux versions.",
@@ -266,6 +295,7 @@ impl Row {
             Row::Daily => "daily",
             Row::Trash => "trash",
             Row::Config => "config",
+            Row::Library(row) => row.key(),
             Row::Git => "git",
             Row::Backup => "backup",
             Row::Server => "server",
@@ -286,6 +316,7 @@ impl Row {
             Row::Page => Page::ALL.iter().map(|p| p.label()).collect(),
             Row::Wide => Wide::ALL.iter().map(|w| w.label()).collect(),
             Row::Server | Row::Client | Row::Claude => vec!["mcp", "json"],
+            Row::Library(row) => vec![row.group()],
             _ => Vec::new(),
         };
         let text = [self.name(), self.line().unwrap_or_default(), self.section().label()]
@@ -312,6 +343,8 @@ pub(super) struct SettingsPage {
     pub(super) read_only: bool,
     /// The row whose text was just copied: its button says so for a moment.
     copied: Option<Row>,
+    /// The setting of the library being typed.
+    pub(super) edit: Option<library_settings_edit::SettingEdit>,
     /// The address the vault syncs with, read when the page opens (git runs once, not on every frame).
     pub(super) remote: Option<String>,
     /// Time of the last sync that succeeded in this session.
@@ -331,6 +364,7 @@ impl SettingsPage {
             reveal: false,
             read_only: false,
             copied: None,
+            edit: None,
             remote: None,
             synced: None,
             scroll: gpui::ScrollHandle::new(),
@@ -431,6 +465,11 @@ impl Shell {
             self.vault.as_ref().filter(|root| root.join(".git").exists()).and_then(|root| git::remote(root));
     }
 
+    /// Picks a row and brings it in sight.
+    pub(super) fn pick_setting(&mut self, row: Option<Row>) {
+        (self.settings.sel, self.settings.reveal) = (row, true);
+    }
+
     fn settings_query(&self, cx: &App) -> String {
         self.settings.find.as_ref().map(|find| find.read(cx).text().trim().to_string()).unwrap_or_default()
     }
@@ -468,6 +507,15 @@ impl Shell {
     /// Tab and Shift+Tab: from the search field, into the settings found; on the page, the next section
     /// (or the one before).
     pub(super) fn settings_tab(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
+        // From a text being typed: it is saved, and the next row is picked.
+        if self.settings.edit.is_some() {
+            self.leave_setting(window, cx);
+            // It may have asked something.
+            if self.dialog.is_none() {
+                window.focus(&self.settings.focus, cx);
+            }
+            return self.settings_step(by > 0, cx);
+        }
         if self.settings.find.as_ref().is_some_and(|find| find.focus_handle(cx).is_focused(window)) {
             window.focus(&self.settings.focus, cx);
             if self.settings.sel.is_none() {
@@ -518,6 +566,7 @@ impl Shell {
             keys[(at + by).clamp(0, keys.len() as isize - 1) as usize].to_string()
         };
         match row {
+            Row::Library(row) => return self.library_shift(row, by, window, cx),
             Row::Theme => {
                 let theme = step(&theme_keys(), &self.prefs.theme);
                 self.set_prefs(|p| p.theme = theme, window, cx);
@@ -561,6 +610,7 @@ impl Shell {
             keys[at].to_string()
         };
         match row {
+            Row::Library(row) => self.library_press(row, window, cx),
             Row::Theme => {
                 let theme = next(&theme_keys(), &self.prefs.theme);
                 self.set_prefs(|p| p.theme = theme, window, cx);
@@ -737,7 +787,7 @@ impl Shell {
             .children(sections);
         // The settings shown, under the title of their section; while searching, grouped by section.
         let mut list: Vec<gpui::AnyElement> = Vec::new();
-        let mut last = None;
+        let (mut last, mut group) = (None, None);
         let mut reveal = None;
         for row in rows.iter().copied() {
             if last != Some(row.section()) {
@@ -748,10 +798,23 @@ impl Shell {
                         .into_any_element(),
                 );
             }
+            if let Row::Library(row) = row
+                && group != Some(row.group())
+            {
+                if group.is_none() {
+                    list.extend(self.library_settings_state().map(|why| {
+                        let why = div().debug_selector(|| "settings-library-state".into()).child(why);
+                        why.px_3().py_2().text_color(t.soft).into_any_element()
+                    }));
+                }
+                group = Some(row.group());
+                let title = div().px_3().pt_4().text_size(t.font_small()).text_color(t.soft).child(row.group());
+                list.push(title.into_any_element());
+            }
             if self.settings.sel == Some(row) {
                 reveal = Some(list.len());
             }
-            list.push(self.render_setting(row, cx).into_any_element());
+            list.push(self.render_setting(row, window, cx).into_any_element());
         }
         if rows.is_empty() {
             list.push(
@@ -836,7 +899,7 @@ impl Shell {
     }
 
     /// One setting: its name and line on the left, its control on the right (under them when there is no room).
-    fn render_setting(&self, row: Row, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn render_setting(&self, row: Row, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let key = row.key();
         let on = self.settings.sel == Some(row);
@@ -856,7 +919,10 @@ impl Shell {
                     .text_color(t.soft)
                     .child(line)
             }));
-        let (control, below) = self.render_control(row, cx);
+        let (control, below) = match row {
+            Row::Library(row) => self.render_library_control(row, window, cx),
+            _ => self.render_control(row, cx),
+        };
         let control = control.map(|c| div().debug_selector(move || format!("settings-control-{key}")).flex().child(c));
         div()
             .id(gpui::SharedString::from(format!("settings-row-{key}")))
@@ -1122,7 +1188,7 @@ impl Shell {
                         .into_any_element(),
                 )
             }
-            Row::NewNotes | Row::Daily | Row::Server => None,
+            Row::NewNotes | Row::Daily | Row::Server | Row::Library(_) => None,
             Row::Config => None,
         };
         let block = |text: String| {

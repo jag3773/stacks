@@ -10,6 +10,7 @@ use crate::ui::{
     keys,
     widgets::{field_frame, tip, title_text},
 };
+use crate::views::library::dialog::button;
 
 impl ListView {
     pub(super) fn render_head(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -36,6 +37,16 @@ impl ListView {
             .w(t.px(200.))
             .max_w_full()
             .h(t.px(30.));
+        let last = self.head_actions.len().saturating_sub(1);
+        let actions = self.head_actions.iter().enumerate().map(|(at, action)| {
+            let id = action.id;
+            button(id, action.label.clone(), at == last, false, t).on_click(cx.listener(move |this, _, window, cx| {
+                window.focus(&this.focus, cx);
+                cx.emit(ListEvent::Act(id, Vec::new()));
+            }))
+        });
+        let actions: Vec<_> = actions.collect();
+        let title = title_text(div().debug_selector(|| "base-title".into()), t, 24.).child(title);
         div()
             .flex_none()
             .px(t.px(SIDE))
@@ -44,7 +55,9 @@ impl ListView {
             .flex()
             .flex_col()
             .gap(t.px(14.))
-            .child(title_text(div().debug_selector(|| "base-title".into()).truncate(), t, 24.).child(title))
+            .child(
+                div().flex().items_center().gap(t.px(8.)).child(title.flex_1().min_w_0().truncate()).children(actions),
+            )
             .child(
                 div()
                     .flex()

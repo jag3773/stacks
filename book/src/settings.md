@@ -6,7 +6,7 @@ Every choice Stacks offers is in one place: the **Settings** tab. Open it with `
 
 It opens as a tab of the active pane, like a note. Put it next to a note to try a theme on real text.
 
-- **Sections** on the left: Appearance, Editor, Files & links, Sync & backup, Agents, Shortcuts, Updates & about. In a narrow pane they go above, as a row.
+- **Sections** on the left: Appearance, Editor, Files & links, Library, Sync & backup, Agents, Shortcuts, Updates & about. In a narrow pane they go above, as a row.
 - **Each setting** shows its name, one line on what it changes when that is not obvious, and its current value: pills for a few choices, a switch for on and off, cards for the themes, a button for an action.
 - **Applied at once**, and saved in the [`settings` file](#the-settings-file). There is no OK or Cancel.
 - **Search**: type anywhere on the page, or click the field at the top. It finds a setting in every section, by its name, its line or one of its values (`dracula`, `wide`). `Enter` goes to the first one found.
@@ -32,10 +32,23 @@ It opens as a tab of the active pane, like a note. Put it next to a note to try 
 - **Appearance**: the theme, the font of the app and of the code, the text size, the animations.
 - **Editor**: the page width, wide tables, the formatting bar, renaming a file with its title, the [Vim keys](vim.md).
 - **Files & links**: the vault (its folder, **Open another…**, **Clone…**), where new notes and daily notes go, the trash (**Restore…**), the [configuration folder](vault.md#configuration-files).
+- **Library**: where your sources go and how they are written. See [below](#the-library).
 - **Sync & backup**: git (the server the vault syncs with, the time of the last sync, **Sync now**, or **Connect…** for a vault not linked yet), and a backup of the whole vault. See [Syncing a vault](sync.md).
 - **Agents**: what [`stacks mcp`](agents.md) gives an agent, **Read and write** or **Read only**, and the configuration to copy: the JSON for Claude Desktop, Cursor, VS Code and the others, and the command for Claude Code. Both name this copy of Stacks by its full path. **Copy** puts it on the clipboard.
 - **Shortcuts**: how many you changed, and the list itself (the help panel, `F1`), where you [change them](#changing-a-shortcut).
 - **Updates & about**: the version, **Check now**, the daily check on or off (see [Updates](updates.md)), the guide, the code and Ko-fi.
+
+## The library
+
+The **Library** section holds the settings of [the library](library.md): its folders, how notes and citekeys are named, the reading statuses, the name of each property. They belong to the vault, not to this computer: they are in `.stacks/library.json`, and a sync carries them.
+
+- A text is changed in place: `Enter` or a click elsewhere saves it, `Esc` gives up. When a setting takes several lines, `Ctrl + Enter` saves it.
+- A value that cannot be used is not saved, and the line under it says why.
+- When another program changes the file, the page follows. If the file cannot be read, the page says so, the settings in use stay, and Stacks does not write over the file.
+
+**File, complete and export by itself** decides if Stacks may work on the library without being asked. When the Stacks plugin for Obsidian is installed in the vault it is off, because both would act on the same files. Turning it on then asks you first. Turn off the plugin's own automatic work before you do.
+
+Automatic work, exporting, citing and the tablet folder are not in this version yet. Their settings are here because the plugin uses the same ones.
 
 ## Theme
 

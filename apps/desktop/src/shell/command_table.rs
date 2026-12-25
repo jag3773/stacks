@@ -2,6 +2,8 @@
 //! shortcuts (`keymap::defaults`) and the help's text and editable shortcuts all derive. The
 //! action is a type, so an entry that names no action does not compile.
 
+mod library;
+
 use super::*;
 use commands::Group::{self, *};
 use gpui::{Action, Div};
@@ -14,7 +16,12 @@ pub(super) type Handler = fn(&mut Shell, &mut Window, &mut Context<Shell>);
 type Bind = fn(Div, &Context<Shell>, Handler) -> Div;
 
 fn bind<A: Action>(element: Div, cx: &Context<Shell>, handler: Handler) -> Div {
-    element.on_action(cx.listener(move |this, _: &A, window, cx| handler(this, window, cx)))
+    element.on_action(cx.listener(move |this, _: &A, window, cx| {
+        // A dialog is answered or closed first: what is under it does not move.
+        if this.dialog.is_none() || A::name_for_type() == Quit::name_for_type() {
+            handler(this, window, cx);
+        }
+    }))
 }
 
 /// A default key, with the context where it applies (`None`: everywhere).
@@ -399,6 +406,9 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in("secondary-y", ctx::BOARD)
             .key_in("secondary-shift-z", ctx::PROPERTIES)
             .key_in("secondary-y", ctx::PROPERTIES),
+    ];
+    all.extend(library::rows());
+    all.extend([
         s::<NewNote>()
             .does(|this, window, cx| this.new_note_here(window, cx))
             .label(tr("New note", "Nouvelle note")).icon("file-plus.svg").group(Create)
@@ -1157,7 +1167,7 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .help(tr("Selected lines: task list (again: plain text)", "Lignes choisies : liste de tâches (encore : texte)")).edit(),
         s::<editor::ListText>()
             .help(tr("Selected lines: plain text", "Lignes choisies : texte simple")).edit(),
-    ];
+    ]);
     // The gestures of a block and of a table carry their help line in the view that knows them.
     let mut help = |action: Box<dyn Action>, text: &'static str| {
         let spec =

@@ -107,7 +107,7 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
     assert!(root.join(".trash/Recettes.md").is_file() && !root.join("Recettes (conflict 2026-10-10).md").exists());
     assert_eq!(fs::read_to_string(root.join("Recettes.md")).unwrap(), "# Recettes\n\nTarte aux pommes\n");
     assert!(shell.read_with(cx, |s, _| {
-        s.toasts.iter().all(|t| t.undo.as_ref().is_none_or(|(_, to)| *to != root.join("Recettes.md")))
+        s.toasts.iter().all(|t| !matches!(&t.undo, Some(Undo::PutBack(_, to)) if *to == root.join("Recettes.md")))
     }));
     // Note's copy: keep the original, the copy goes to the trash. The unused picture too.
     click(cx, "health-fix-Conflict-0-2");

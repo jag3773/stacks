@@ -375,7 +375,8 @@ impl Shell {
             return true;
         }
         // A rename under way ends first: the text goes in the file, whatever it is called now.
-        let index = self.indexing.index.clone().filter(|_| !self.moving.is_empty());
+        let index = self.indexing.index.clone();
+        let index = index.filter(|_| !self.moving.is_empty() || self.library_may_rename());
         let _held = index.as_ref().map(|index| index.hold());
         let current = self.pane().path.as_deref().map(|path| self.whereabouts(path));
         let mut tries = 0;

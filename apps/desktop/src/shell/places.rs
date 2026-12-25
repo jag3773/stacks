@@ -7,6 +7,7 @@ use gpui::{Action, ClickEvent, Context, Div, MouseDownEvent, Pixels, Stateful, W
 use logic::lang::{number, tr};
 
 use super::*;
+use crate::actions::{ShowInbox, ShowLibrary};
 use crate::ui::widgets::tip;
 use crate::views::nav::*;
 
@@ -24,8 +25,16 @@ struct PlaceRow {
     count: Option<usize>,
     /// What the window shows.
     on: bool,
-    /// The dock tool that Shift+click stacks with the others.
-    mode: Mode,
+    go: Go,
+}
+
+/// Where a place leads.
+#[derive(Clone, Copy)]
+enum Go {
+    /// A dock tool, that Shift+click stacks with the others.
+    Tool(Mode),
+    Library,
+    Inbox,
 }
 
 impl Shell {
@@ -68,10 +77,29 @@ impl Shell {
         let keys = |action: &dyn Action| crate::ui::keys::of(cx, action);
         // A tool of the panel is lit as long as the graph does not hold the page.
         let graph = self.pane().tool() == Some(Mode::Graph);
-        let lit = |mode| !graph && self.tool_shown(mode);
+        // So with the library's list, whose row is above the notes'.
+        let library = self.library_in_sight();
+        let lit = |mode| !graph && !(library && mode == Mode::Tree) && self.tool_shown(mode);
         let read = !self.scanning && self.unreadable.iter().all(|(dir, _)| Some(dir) != self.vault.as_ref());
         vec![
-            // The Library and the Inbox come here, above the notes, with their counts.
+            PlaceRow {
+                id: "nav-library",
+                icon: "i-book.svg",
+                label: tr("Library", "Bibliothèque"),
+                keys: keys(&ShowLibrary),
+                count: self.library.counts.sources,
+                on: library,
+                go: Go::Library,
+            },
+            PlaceRow {
+                id: "nav-inbox",
+                icon: "i-inbox.svg",
+                label: tr("Inbox", "Boîte de réception"),
+                keys: keys(&ShowInbox),
+                count: self.library.counts.inbox,
+                on: false,
+                go: Go::Inbox,
+            },
             PlaceRow {
                 id: "nav-tree",
                 icon: "file.svg",
@@ -79,7 +107,7 @@ impl Shell {
                 keys: keys(&ShowTree),
                 count: read.then_some(self.notes.len()),
                 on: lit(Mode::Tree),
-                mode: Mode::Tree,
+                go: Go::Tool(Mode::Tree),
             },
             PlaceRow {
                 id: "nav-calendar",
@@ -88,7 +116,7 @@ impl Shell {
                 keys: keys(&ShowCalendar),
                 count: None,
                 on: lit(Mode::Calendar),
-                mode: Mode::Calendar,
+                go: Go::Tool(Mode::Calendar),
             },
             PlaceRow {
                 id: "nav-graph",
@@ -97,14 +125,14 @@ impl Shell {
                 keys: String::new(),
                 count: None,
                 on: graph,
-                mode: Mode::Graph,
+                go: Go::Tool(Mode::Graph),
             },
         ]
     }
 
     fn render_place(&self, place: PlaceRow, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
-        let PlaceRow { id, icon, label, keys, count, on, mode } = place;
+        let PlaceRow { id, icon, label, keys, count, on, go } = place;
         div()
             .id(id)
             .debug_selector(move || id.to_string())
@@ -139,9 +167,11 @@ impl Shell {
             }))
             .when(!keys.is_empty(), |d| d.tooltip(tip(label, keys, t)))
             // Shift+click: with the others of its dock, one above the other.
-            .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| match e.modifiers().shift {
-                true => this.stack_tool(mode, window, cx),
-                false => this.go_to_place(mode, window, cx),
+            .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| match go {
+                Go::Tool(mode) if e.modifiers().shift => this.stack_tool(mode, window, cx),
+                Go::Tool(mode) => this.go_to_place(mode, window, cx),
+                Go::Library => this.show_library(window, cx),
+                Go::Inbox => this.show_inbox(window, cx),
             }))
     }
 

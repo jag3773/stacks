@@ -278,3 +278,6 @@ alt-pagedown|base::NextView|Base
 alt-pageup|base::PreviousView|Base
 escape|base::Release|Base
 secondary-shift-i|app::PreviewLink|Editor
+secondary-shift-a|app::AddSource|-
+secondary-shift-y|app::ShowLibrary|-
+secondary-alt-i|app::ShowInbox|-

@@ -66,10 +66,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     );
     cx.simulate_keystrokes("enter");
     assert!(matches!(editing(cx), Some((_, Some(KeyIssue::Refused(_))))));
-    cx.simulate_keystrokes("secondary-shift-y");
+    cx.simulate_keystrokes("secondary-shift-u");
     assert_eq!(editing(cx), None);
-    assert_eq!(keys_of(cx, "nav::ShowGraph"), (format!("{MOD}+Maj+Y"), true));
-    assert_eq!(config::load(config::File::Keys), "nav::ShowGraph=secondary-shift-y\n");
+    assert_eq!(keys_of(cx, "nav::ShowGraph"), (format!("{MOD}+Maj+U"), true));
+    assert_eq!(config::load(config::File::Keys), "nav::ShowGraph=secondary-shift-u\n");
     cx.simulate_keystrokes("escape escape");
     assert!(!shell.read_with(cx, |s, _| s.help.open));
     // Without restarting: the old keys do nothing anymore, the new ones act.
@@ -77,7 +77,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tree);
     cx.simulate_keystrokes("secondary-g");
     assert_eq!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tree);
-    cx.simulate_keystrokes("secondary-shift-y");
+    cx.simulate_keystrokes("secondary-shift-u");
     assert_eq!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Graph);
     // Keys already taken: the line says by what, and nothing is taken without « remplacer ».
     cx.simulate_keystrokes("f1");
@@ -85,7 +85,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("down enter secondary-p");
     assert_eq!(editing(cx), Some(("nav::ShowGraph", Some(KeyIssue::Taken(vec!["app::OpenPalette"])))));
     assert!(shell.read_with(cx, |s, _| s.palette.is_none()));
-    assert_eq!(keys_of(cx, "nav::ShowGraph").0, format!("{MOD}+Maj+Y"));
+    assert_eq!(keys_of(cx, "nav::ShowGraph").0, format!("{MOD}+Maj+U"));
     // Enter replaces: the other action loses its shortcut, and the list shows it.
     cx.simulate_keystrokes("enter");
     assert_eq!(editing(cx), None);

@@ -55,6 +55,12 @@ impl Field {
         self
     }
 
+    /// Tab reaches it, as it does a button: a field of a form.
+    pub fn in_form(mut self) -> Self {
+        self.focus = self.focus.tab_index(0).tab_stop(true);
+        self
+    }
+
     /// What is typed.
     pub fn text(&self) -> &str {
         &self.line.text

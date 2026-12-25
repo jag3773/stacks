@@ -19,6 +19,15 @@ mod joining;
 mod keymap;
 mod layouts;
 mod library;
+mod library_add;
+mod library_dialog;
+mod library_jobs;
+mod library_notes;
+mod library_places;
+mod library_settings;
+mod library_settings_edit;
+mod library_settings_table;
+mod library_settings_view;
 mod linked;
 mod listing;
 mod lookups;
@@ -180,6 +189,9 @@ struct Shell {
     health_stale: bool,
     health_seen: Option<usize>,
     palette: Option<Entity<Palette>>,
+    dialog: Option<library_dialog::OpenDialog>,
+    /// What is under a dialog and round it: the keys are in it while there is one.
+    dialog_area: FocusHandle,
     vault: Option<PathBuf>,
     /// The first read of the vault is still running: the watcher waits for it, rather than read
     /// every note a second time next to it.
@@ -362,6 +374,8 @@ impl Shell {
             health_stale: true,
             health_seen: None,
             palette: None,
+            dialog: None,
+            dialog_area: cx.focus_handle(),
             vault: None,
             scanning: false,
             indexing: Default::default(),

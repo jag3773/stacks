@@ -24,6 +24,7 @@
 
 # More than notes
 
+- [The library](library.md)
 - [Kanban boards and list pages](boards.md)
 - [Lists of notes](bases.md)
 - [Diagrams](diagrams.md)

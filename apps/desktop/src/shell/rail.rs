@@ -102,6 +102,25 @@ impl Shell {
             }))
     }
 
+    fn library_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let (t, on) = (self.theme, self.library_in_sight());
+        button("nav-library", "i-book.svg", on, t)
+            .rounded(t.large())
+            .when(on, |d| d.bg(t.bg).shadow(t.lifted()))
+            .debug_selector(|| "nav-library".into())
+            .tooltip(tip(tr("Library", "Bibliothèque"), crate::ui::keys::of(cx, &crate::actions::ShowLibrary), t))
+            .on_click(cx.listener(|this, _, window, cx| this.show_library(window, cx)))
+    }
+
+    fn inbox_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let t = self.theme;
+        button("nav-inbox", "i-inbox.svg", false, t)
+            .rounded(t.large())
+            .debug_selector(|| "nav-inbox".into())
+            .tooltip(tip(tr("Inbox", "Boîte de réception"), crate::ui::keys::of(cx, &crate::actions::ShowInbox), t))
+            .on_click(cx.listener(|this, _, window, cx| this.show_inbox(window, cx)))
+    }
+
     fn new_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         button("nav-new", "plus.svg", false, t)
@@ -189,7 +208,13 @@ impl Shell {
             .child(self.commands_button(false, cx))
             // Three groups, one button's height apart: navigation, the panel's views, actions.
             .child(group().child(self.travel_button(false, cx)).child(self.travel_button(true, cx)))
-            .child(group().gap_1().children(Mode::ALL.map(|mode| self.tool_button(mode, cx))))
+            .child(
+                group()
+                    .gap_1()
+                    .child(self.library_button(cx))
+                    .child(self.inbox_button(cx))
+                    .children(Mode::ALL.map(|mode| self.tool_button(mode, cx))),
+            )
             .child(
                 group()
                     .gap_1()

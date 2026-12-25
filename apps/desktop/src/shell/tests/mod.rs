@@ -29,6 +29,7 @@ mod launching;
 mod layers;
 mod layout;
 mod layouts;
+mod library;
 mod linked;
 mod meanwhile;
 mod missing;

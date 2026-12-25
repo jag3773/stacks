@@ -237,7 +237,7 @@ impl Shell {
                 if !original.exists() {
                     // The trash's « Undo » would put the original back where the copy now stands: the
                     // name is taken, so it could only fail. Its message goes, and says where the original is.
-                    self.toasts.retain(|t| t.undo.as_ref().is_none_or(|(_, to)| *to != original));
+                    self.toasts.retain(|t| !matches!(&t.undo, Some(Undo::PutBack(_, to)) if *to == original));
                     self.flush(cx);
                     match vault::rename(&copy, &original) {
                         Ok(()) => {

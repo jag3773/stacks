@@ -45,6 +45,11 @@ each, all `impl Shell`:
 | `library.rs` | the vault: choosing it, its lists in memory, icons, backup |
 | `indexing.rs`, `opening.rs` | the vault's index (`host::VaultIndex`: one connection that writes, one that reads, shared with the library), what is to be looked at again (`Look`) and what the lists do with the answer; opening it, the launch, the watch on other programs |
 | `shelf.rs` | the research library of the open vault (`host::Shelf`, `Shell::library.shelf`): opened once the vault is read, told when another program changes `.stacks/library.json` |
+| `library_dialog.rs` | the one dialog shown (`Shell.dialog`): `show_dialog`, `close_dialog`, `dialog_of`, `question`, `show_report`; its look is in `views/library/dialog.rs` (`frame`, `Step`) |
+| `library_jobs.rs` | long work on the library, one job at a time with a message (`start_job`, `Ticker`, `Finished`), and one answer for a dialog (`ask_library`) |
+| `library_notes.rs` | open notes the library is about to change or has renamed: `ready_for_library` before, `follow_library_moves` after |
+| `library_places.rs`, `library_add.rs` | the Library and Inbox rows with their counts; adding a source, by lookup or by hand |
+| `library_settings*.rs` | the Library section of the settings page: `library_settings_table.rs` has one row for each setting |
 | `renames.rs` | files that change name and headings that change words, with the links that follow (`Change`, `Shell::carry`), and when a title being typed counts as one (`settle_titles`) |
 | `lookups.rs` | what the panels ask the index off the UI thread: backlinks, the palette's text search, the front matter of list pages |
 | `replacing.rs` | replacing in the whole vault, and undoing it |
@@ -123,7 +128,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | the list views (`.base`): which notes, the columns, the order | `crates/query` (`view.rs` runs a view, `columns.rs` what an id stands for); expressions in `logic/base/` |
 | the list views: the table, its keys, its selection | `views/base/` (`load.rs` reads off the UI thread, `select.rs`, `typing.rs`, `cells.rs`, `render.rs`); opening them and writing the cells: `shell/bases.rs` |
 | the CSV/TSV grid | `views/sheet/` (`disk.rs` loading and saving, `edit.rs`, `clipboard.rs`, `mouse.rs`, `render.rs`) |
-| a shortcut | `shell/command_table.rs` (one `CommandSpec`: action, label, icon, group, help, editable, keys, handler), `shell/keymap.rs` (`help_sections` layout), `ui/keys.rs` (how keys are read and shown; `keys::context`: the key-context names) |
+| a shortcut | `shell/command_table.rs`, or `shell/command_table/library.rs` for the library (one `CommandSpec`: action, label, icon, group, help, editable, keys, handler), `shell/keymap.rs` (`help_sections` layout), `ui/keys.rs` (how keys are read and shown; `keys::context`: the key-context names) |
 | the test of a feature | `shell/tests/` (`end_to_end/` is one session, one file per chapter) |
 | the user guide | `book/src/` (an mdBook); `shortcuts.md` is written from `help_sections` by the test `shortcuts_page_is_current` |
 | the MCP server (`stacks mcp`) | `crates/mcp/src/` (`lib.rs` the protocol, `notes.rs`, `draw.rs`, `guide.rs`, `tools/library.rs` for the library, through `crates/host`); `main` routes `mcp` before the window. A session over pipes is `tests/mcp.rs` |

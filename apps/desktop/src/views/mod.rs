@@ -8,6 +8,7 @@ pub mod editor;
 pub mod field;
 pub mod graph;
 pub mod kanban;
+pub mod library;
 pub mod nav;
 pub mod palette;
 pub mod properties;

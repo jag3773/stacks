@@ -99,7 +99,7 @@ pub enum Change {
 }
 
 /// A button of the bar that shows while notes are selected.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct BatchAction {
     pub id: &'static str,
     pub label: SharedString,
@@ -132,6 +132,7 @@ pub struct ListView {
     written: HashMap<(VaultPath, String), (PropertyValue, u64)>,
     typing: Option<Typing>,
     actions: Vec<BatchAction>,
+    head_actions: Vec<BatchAction>,
     list: UniformListScrollHandle,
     across: ScrollHandle,
     /// The events of the filter, listened to once there is a window to give the keys back in.
@@ -168,6 +169,7 @@ impl ListView {
             written: HashMap::new(),
             typing: None,
             actions: Vec::new(),
+            head_actions: Vec::new(),
             list: UniformListScrollHandle::new(),
             across: ScrollHandle::new(),
             heard: None,
@@ -184,6 +186,15 @@ impl ListView {
     /// The buttons offered for the selected notes.
     pub fn set_actions(&mut self, actions: Vec<BatchAction>) {
         self.actions = actions;
+    }
+
+    /// The buttons beside the title, for no note in particular: the last is the main one. They say
+    /// `ListEvent::Act` with no note.
+    pub fn set_head_actions(&mut self, actions: Vec<BatchAction>, cx: &mut Context<Self>) {
+        if self.head_actions != actions {
+            self.head_actions = actions;
+            cx.notify();
+        }
     }
 
     /// The file was renamed, or moved.
