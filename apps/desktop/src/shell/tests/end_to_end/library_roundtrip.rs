@@ -1,6 +1,6 @@
 //! A PDF goes to the tablet by a status, comes back with its highlights, and asks when both copies changed.
 
-use super::super::library::{Cx, ask, by_itself, click, made, paper, server, settings, until, write};
+use super::super::library::{Cx, ask, by_itself, click, made, paper, press_button, server, settings, until, write};
 use super::*;
 use crate::views::library::conflict::Conflict;
 
@@ -80,7 +80,8 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     // The vault's copy is kept, the tablet's is beside it.
     shell.update_in(cx, |s, window, cx| s.check_tablet(window, cx));
     until("the question again", cx, asked);
-    click("conflict-keep", cx);
+    // By the keys: the second button.
+    press_button(2, cx);
     until("kept", cx, idle);
     assert!(fs::read(root.join(PDF)).unwrap() == ours && copies() == 2);
 

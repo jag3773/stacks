@@ -120,3 +120,14 @@ pub(super) fn paper(marked: bool) -> Vec<u8> {
     };
     made::build_pdf(&[page], &made::Options::default())
 }
+
+/// The `nth` button of a dialog, reached and pressed by the keys. The press ends when the key comes up, which a
+/// simulated keystroke leaves out.
+pub(super) fn press_button(nth: usize, cx: &mut Cx) {
+    for _ in 0..nth {
+        cx.simulate_keystrokes("tab");
+    }
+    cx.simulate_keystrokes("enter");
+    cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse("enter").unwrap() });
+    settle(cx);
+}

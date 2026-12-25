@@ -191,7 +191,7 @@ impl<'a> RoundTrip<'a> {
         }
         if explicit {
             let told = match count {
-                0 => tr("no changed PDFs in the tablet folder.", "aucun PDF modifié sur la tablette.").to_string(),
+                0 => tr("No changed PDFs in the tablet folder.", "Aucun PDF modifié sur la tablette.").to_string(),
                 n => {
                     format!("{} {n}", tr("PDFs brought back from the tablet folder:", "PDF rapportés de la tablette :"))
                 }

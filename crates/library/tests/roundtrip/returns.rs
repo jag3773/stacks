@@ -161,5 +161,5 @@ fn the_watch_looks_at_one_file() {
 fn a_check_the_user_asked_for_says_what_it_found() {
     let s = setup();
     in_english(|| run(s.round_trip().check_all(true))).unwrap();
-    assert!(s.ui.told("no changed PDFs in the tablet folder"));
+    assert!(s.ui.told("No changed PDFs in the tablet folder"));
 }

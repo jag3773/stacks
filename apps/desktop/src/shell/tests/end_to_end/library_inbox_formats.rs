@@ -1,7 +1,7 @@
 //! Files dropped in the inbox, one of each kind: they are filed by themselves with their source, and what no service
 //! knows is entered by hand.
 
-use super::super::library::{Cx, WORK, ask, by_itself, click, made, paper, server, settings, until};
+use super::super::library::{Cx, WORK, ask, by_itself, made, paper, press_button, server, settings, until};
 use super::*;
 use crate::views::library::{inbox::InboxList, new_reference::NewReference};
 
@@ -76,7 +76,8 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     let list = shell.read_with(cx, |s, _| s.dialog_of::<InboxList>()).unwrap();
     assert!(list.read_with(cx, |list, _| list.items().len() == 1));
     // By hand: the title begins with the name of the file, and the file goes with the source.
-    click("inbox-by-hand", cx);
+    // The third button, after « Fermer » and « Ouvrir ».
+    press_button(3, cx);
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<NewReference>().is_some()));
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("Ports numérisés");

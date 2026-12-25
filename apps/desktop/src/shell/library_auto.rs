@@ -2,6 +2,8 @@
 //! index took something in, when a wait is over or when a setting changed, and one quiet job at a time.
 //! `library_watch.rs` finds what there is to do.
 
+use std::collections::BTreeSet;
+
 use ::library::automatic::Due;
 use host::Shelf;
 use platform::signal::Signal;
@@ -204,7 +206,10 @@ impl Shell {
     }
 
     /// One by one, or how many there are and a button that shows them.
-    pub(super) fn say_these(&mut self, said: Vec<(Tone, String, Option<Offer>)>, cx: &mut Context<Self>) {
+    pub(super) fn say_these(&mut self, mut said: Vec<(Tone, String, Option<Offer>)>, cx: &mut Context<Self>) {
+        // A file looked at twice says the same thing twice.
+        let mut told: BTreeSet<String> = self.toasts.iter().map(|toast| toast.text.clone()).collect();
+        said.retain(|(_, line, _)| told.insert(line.clone()));
         if said.len() > LINES {
             let what = tr("messages about your sources", "messages sur vos sources");
             let count = format!("{} {what}", logic::lang::number(said.len()));
