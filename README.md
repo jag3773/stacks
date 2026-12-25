@@ -4,7 +4,7 @@ Your sources. Your ideas. One home.
 
 Stacks is a fast desktop app for a vault of Markdown notes and a research library, in plain files you own. It is written in Rust on [GPUI](https://www.gpui.rs/) and opens an existing Obsidian vault without conversion.
 
-> **Status: first build under way.** The app runs from source and edits a vault. The research library is being ported and has no screens yet. There is no release to download.
+> **Status: first build under way.** The app edits a vault, and keeps its library: adding, filing, citing, importing. It has not been used by hand on a Mac or on a real vault yet, so try it [on a copy](docs/acceptance.md). There is no release to download; until then, [build it](#build-it) or take the Mac disk image that the [release workflow](https://github.com/jag3773/stacks/actions/workflows/release.yml) keeps for two weeks.
 
 ## What the first build covers
 
@@ -34,6 +34,7 @@ You need [rustup](https://rustup.rs/), which installs the right Rust by itself, 
 | [docs/plans/2026-12-24-first-build.md](docs/plans/2026-12-24-first-build.md) | The first build, task by task |
 | [docs/spike-report.md](docs/spike-report.md) | What was tried before building, and what was decided |
 | [docs/parity.md](docs/parity.md) | What the forked app lacks beside Obsidian, and the ways it could lose a note |
+| [docs/acceptance.md](docs/acceptance.md) | The checks to make on a real vault before the first release |
 | [docs/exceptions.md](docs/exceptions.md) | Recorded exceptions to the rules |
 | [docs/proposals/](docs/proposals/) | Proposed changes to shared parts of the code |
 
