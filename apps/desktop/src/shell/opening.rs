@@ -168,13 +168,10 @@ impl Shell {
                     // What changed between the first reading and the watch.
                     check = Instant::now();
                 }
-                let whole = watched.as_ref().is_some_and(|(_, w)| w.as_ref().is_some_and(|w| w.missed() == 0));
-                pause = if whole { ROUND } else { ROUND.max(took * 200) };
+                let missed = watched.as_ref().and_then(|(_, watch)| watch.as_ref().map(Watch::missed));
+                pause = if missed == Some(0) { ROUND } else { ROUND.max(took * 200) };
                 let mut look = std::mem::take(&mut *lock(&seen));
-                if !whole || Instant::now() >= check {
-                    look.all = true;
-                    check = Instant::now() + CHECK.max(took * 200);
-                }
+                look.all |= whole_look(missed, took, Instant::now(), &mut check);
                 let settings = settings.swap(false, Ordering::Relaxed) || look.all;
                 if look.is_empty() && !settings {
                     continue;
@@ -195,6 +192,18 @@ impl Shell {
     }
 }
 
+/// Whether the whole vault is looked at now; `check` is then when it is again. `missed` counts the folders the
+/// system does not watch, `None` when it watches nothing: an event says nothing of those, so it does not bring the
+/// next whole look forward, or a program that keeps writing one file would have the vault read without a stop.
+fn whole_look(missed: Option<usize>, took: Duration, now: Instant, check: &mut Instant) -> bool {
+    // Nothing is watched: only the pause between two looks wakes this up.
+    if missed.is_some() && now < *check {
+        return false;
+    }
+    *check = now + if missed == Some(0) { CHECK } else { ROUND }.max(took * 200);
+    true
+}
+
 fn watch_vault(vault: &Vault, tell: impl Fn(Seen) + Send + 'static) -> Option<Watch> {
     let settings = VaultPath::new(SETTINGS_PATH).ok();
     watch::watch(vault, settings.as_slice(), tell)
@@ -207,5 +216,25 @@ pub(super) fn kind_of(e: &StoreError) -> io::ErrorKind {
         StoreError::NotFound(_) => io::ErrorKind::NotFound,
         StoreError::Io(_, e) => e.kind(),
         _ => io::ErrorKind::Other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A program writes a file five times a second for a minute, in a vault that takes 100 ms to look at.
+    #[test]
+    fn events_do_not_bring_whole_looks_forward() {
+        let start = Instant::now();
+        let looks = |missed| {
+            let mut check = start;
+            let times = (0..300).map(|n| start + Duration::from_millis(200) * n);
+            times.filter(|now| whole_look(missed, Duration::from_millis(100), *now, &mut check)).count()
+        };
+        // Every folder watched, then some refused: at 0, 30 s, then at 0, 20 and 40 s.
+        assert_eq!((looks(Some(0)), looks(Some(20))), (2, 3));
+        // Nothing watched: each time the pause ends.
+        assert_eq!(looks(None), 300);
     }
 }
