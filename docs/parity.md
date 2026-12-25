@@ -20,7 +20,7 @@ What the probe can and cannot show:
 
 1. **Fix before anyone opens a real vault.** Changing only the case of a title (`# plan` to `# Plan`) deletes the note in the imitation of a Mac disk (D1). Renaming onto a name spelled with a different accent encoding overwrites another note (D2).
 2. **Editing a note's top heading renames its file**, even if the two never matched, with no setting to stop it (D3). In a home folder this renames `README.md`.
-3. **Obsidian gaps users meet first:** path links such as `[[Folder/Note]]`, links to a heading in the same note, relative Markdown links, `.obsidian` settings, image sizes, footnotes, `%%` comments, folding and a reading view.
+3. **Obsidian gaps users meet first, still open:** footnotes, `%%` comments, folding and a reading view. Path links, links to a heading, relative Markdown links, `.obsidian` settings and image sizes are done.
 4. **A home folder works for a scan, but is not safe or pleasant.** Test tree: 51,000 notes, 343 MB of memory, 2.5 to 3.0 s to scan, about 0.5 s to rebuild the file tree. In a small test folder, connecting git committed and pushed a stand-in `.ssh/id_ed25519` file [ran]. **Now refused**, and the backup too (`platform::config::holds_home`).
 5. **The plan's `VaultPath` needs one change now.** It is NFC-normalized text, so on Linux it cannot open a file whose name on disk is NFD. See H2.
 
@@ -34,7 +34,7 @@ What the probe can and cannot show:
 | File tree | has | Whole tree is rebuilt after each index change | `logic/tree.rs:23`, `shell/sidebar.rs:808, 1344` |
 | Quick switcher | has | Builds an entry for every note and file each time it opens | `shell/palette_open.rs:92-119` |
 | Vault search and replace | has | Replace works from memory, not from disk (D5). Undo is lost on quit | `shell/search.rs:247-345` |
-| Wikilinks | partial | Path links, `.md` in a link, `[[#Heading]]` in the same note, `alias:`. Duplicate names resolve to whichever note comes first in a list sorted by date, so a link can change target | `logic/wiki.rs:11`, `logic/note.rs:13`, `platform/vault.rs:219` [ran] |
+| Wikilinks | partial | Path links, `.md` in a link, `[[#Heading]]` in the same note and `alias:` work. Of two notes with one name, a plain name opens the one nearest the top of the vault, not the one of the same folder | `logic/wiki.rs`, `store/index/names.rs` |
 | Backlinks | has | Unlinked mentions. If two notes share a name, only the first gets backlinks | `logic/wiki.rs:42`, `shell/sidebar.rs:138` |
 | Outgoing links | has | In the pane beside the note, under the notes that link to it. Agents can ask for them too | `shell/linked.rs`, `mcp/tools` |
 | Embeds | partial | Only when alone on a line. PDF, audio and video | `logic/embed.rs:50` [ran] |
@@ -61,7 +61,7 @@ What the probe can and cannot show:
 
 | Feature | State | Detail | Evidence |
 |---|---|---|---|
-| `[[Folder/Note]]` | has | With `[[Note.md]]`. In the index: the very path, then from the folder of the note, then the end of a path, the same folder first, then the shortest path, then path order. The app's own list of notes does not know the folder of a plain name yet: it takes the note nearest the top | `store/index/names.rs`, `logic/wiki.rs` |
+| `[[Folder/Note]]` | has | With `[[Note.md]]`. A missing one is created in its folder, once the index has been asked for the name (`shell/missing.rs`). In the index: the very path, then from the folder of the note, then the end of a path, the same folder first, then the shortest path, then path order. The app's own list of notes does not know the folder of a plain name yet: it takes the note nearest the top | `store/index/names.rs`, `logic/wiki.rs` |
 | Relink after a rename | has | Wikilinks and Markdown links, with or without a folder, `.md`, `%20` or `<…>`, written as they were. The app still renames through `vault::relink`, which follows a new name but not a new folder; `Index::rename_and_relink` follows both | `store/relink.rs`, `logic/markdown/relink.rs` |
 | `[[#Heading]]` | has | And `[[#^block]]` | `logic/markdown/refs.rs` |
 | `[text](note.md)` | has | Relative or from the top of the vault, with `#Heading`. `[text][label]` is not read | `logic/markdown/destination.rs` |
@@ -102,12 +102,12 @@ What the probe can and cannot show:
 
 | # | Severity | What happens | Evidence | Fix |
 |---|---|---|---|---|
-| D1 | **Loses a note** | On a disk that ignores case, changing `# plan` to `# Plan` writes `Plan.md` over `plan.md`, then deletes `plan.md`, which is the same file. The folder ended up empty. The same happens when a title differs from its file name only in accent encoding | `save`, `vault.rs:681-705` [ran under the imitation; unverified on a Mac] | When both names mean the same file, write in place, then rename. Never write then delete |
-| D2 | **Overwrites another note** | `name_taken` compares lowercase text only. With `Café.md` stored as NFD, renaming `other.md` to the NFC spelling was allowed and replaced the first note | `vault.rs:238-250` [ran under the imitation] | Compare NFC plus case fold, and rename with "do not replace" |
+| D1 | **Loses a note** | On a disk that ignores case, changing `# plan` to `# Plan` writes `Plan.md` over `plan.md`, then deletes `plan.md`, which is the same file. The folder ended up empty. The same happens when a title differs from its file name only in accent encoding | `save`, `vault.rs:681-705` [ran under the imitation; unverified on a Mac] | When both names mean the same file, write in place, then rename. Never write then delete **Fixed:** the text is written in place, then the file is renamed (`store/vault.rs` `save`, `store/tests/names.rs`). Not run on a Mac |
+| D2 | **Overwrites another note** | `name_taken` compares lowercase text only. With `Café.md` stored as NFD, renaming `other.md` to the NFC spelling was allowed and replaced the first note | `vault.rs:238-250` [ran under the imitation] | Compare NFC plus case fold, and rename with "do not replace" **Fixed:** names are compared whatever their case and accents, and a rename never replaces (`called` and `rename_new`, `store/tests/names.rs`) |
 | D3 | **Renames files unasked** | Adding or changing the top heading switches on file-follows-title. The file is renamed and links across the vault rewritten. `README.md` becomes `My project, renamed.md` | `shell/notes.rs:390-392`, `vault.rs:265` [ran the naming, read the rest] | Off by default. Offer the rename instead. Obsidian does not tie the two together. **Fixed:** the setting `rename`, off by default, and only a file that had its title for a name (`shell/renames.rs`) |
 | D4 | **Can overwrite unreadable text** | If an open, edited note becomes unreadable or non-UTF-8 on disk, the outside check answers "fine", and the save overwrites it | `take_outside`, `shell/notes.rs:341` [read] | On any read error, do not write. Keep a copy. **Fixed:** any error but "not found" stops the save and is said (`take_outside`) |
 | D5 | **Loses outside edits** | Vault replace computes new text from memory, waits for the user to confirm, then writes without rereading the disk | `shell/search.rs:268-325` [read] | Compare the disk with the text the change was based on just before each write. **Fixed:** each note is read again and written only if unchanged since the count (`shell/replacing.rs`) |
-| D6 | **Changes file attributes** | Every save makes a new file. Mode 0600 became 0644, so a private note became readable by others. A symlinked note became a plain file and its target kept the old text. A hard link was split. On macOS, Finder tags and creation date are probably lost [unverified] | `write`, `vault.rs:628` [ran] | Write through symlinks; copy mode, owner and extended attributes to the new file |
+| D6 | **Changes file attributes** | Every save makes a new file. Mode 0600 became 0644, so a private note became readable by others. A symlinked note became a plain file and its target kept the old text. A hard link was split. On macOS, Finder tags and creation date are probably lost [unverified] | `write`, `vault.rs:628` [ran] | Write through symlinks; copy mode, owner and extended attributes to the new file **Fixed:** a write follows the link and keeps the mode and the extended attributes (`platform/atomic.rs`). A hard link is not covered by a test |
 | D7 | Rewrites other notes | Renaming a heading updates links in other notes on each autosave, so half-typed headings are written to other files. It has no guard for two notes with the same name | `vault.rs:298` [read] | Do it once, when the cursor leaves the heading, and skip ambiguous names. **Fixed:** once the cursor has left the heading, through the backlinks that reach this very note (`renames.rs`, `store/headings.rs`) |
 | D8 | Half-finished rename | A kill during a relink leaves some notes updated and others not. It runs on the interface thread | `vault.rs:325` [read] | Journal the list of files and finish at next launch. **Fixed:** journalled and off the interface thread; a tab closing right after a title change is the one case that waits |
 | D9 | Damages front matter | `set_front` with a byte-order mark added a second block before the first. On a block-text value it left the old lines behind. `Title: sub` was written without quotes, which is invalid YAML. A comment on the edited line was dropped. A CRLF note got one LF line | `front.rs:81-95` [ran] | Task 9. Use these as its failing tests, and refuse a block that cannot be edited safely |
@@ -283,11 +283,11 @@ The home folder is a secondary goal, so only what is costly to change later belo
 
 ## 5. Suggested order for the parity gaps
 
-1. D1 to D6, with task 7. Add tests for case-only titles, NFD names, mode 0600 and a symlinked note, and run them on the macOS CI machine.
-2. Path links, `[[#Heading]]`, relative Markdown links, the escaped bar in tables, and a stable choice between duplicate names. The index stores links, so settle this before task 8.
-3. Read (never write) `.obsidian` for the daily-note, template and attachment folders and the link style.
-4. The task 12 list: outgoing links, hover preview, random note, split and merge, named layouts.
-5. Not in design section 6, so the owner decides: footnotes, `%%` comments, image sizes, inline embeds, callout folding, heading folding, reading view, tag tree, `.canvas`.
+1. **Done, but for the Mac.** D1 to D6, with task 7. Add tests for case-only titles, NFD names, mode 0600 and a symlinked note, and run them on the macOS CI machine.
+2. **Done.** Path links, `[[#Heading]]`, relative Markdown links, the escaped bar in tables, and a stable choice between duplicate names. The index stores links, so settle this before task 8.
+3. **Done.** Read (never write) `.obsidian` for the daily-note, template and attachment folders and the link style.
+4. **Done.** The task 12 list: outgoing links, hover preview, random note, split and merge, named layouts.
+5. Not in design section 6, so the owner decides: footnotes, `%%` comments, inline embeds, callout folding, heading folding, reading view, tag tree, `.canvas`. Image sizes are done.
 
 ## 6. Not checked
 
