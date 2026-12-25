@@ -4,6 +4,7 @@
 
 use super::*;
 
+#[cfg(not(target_os = "macos"))]
 const PAGE: &str = "../../book/src/shortcuts.md";
 
 const HEAD: &str = "# Keyboard shortcuts

@@ -438,10 +438,8 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     }
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
-    let page = |cx: &mut gpui::VisualTestContext| {
-        ["empty-key-0", "empty-key-1", "empty-key-2"].map(|key| cx.debug_bounds(key).unwrap().origin)
-    };
-    let readable = page(cx);
+    let at = |cx: &mut gpui::VisualTestContext, key| cx.debug_bounds(key).map(|bounds| bounds.origin);
+    let readable = ["empty-key-0", "empty-key-1"].map(|key| at(cx, key).unwrap());
     shell.update(cx, |s, cx| s.rescan(&root, cx));
     cx.simulate_keystrokes("secondary-e");
     let reason = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.unreadable.clone());
@@ -450,11 +448,11 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     // The empty page offers no note to write there: neither a new one nor the day's.
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
-    // (Bounds of a previous frame stay known: the keys that remain are measured.) The day's line is gone, the
-    // keys come up; « shortcuts » takes the place of « new note ».
-    let closed = page(cx);
+    // The day's line is gone, the keys come up; « shortcuts » takes the place of « new note ».
+    assert_eq!(at(cx, "empty-key-1"), None);
+    let closed = ["empty-key-0", "empty-key-2"].map(|key| at(cx, key).unwrap());
     assert!(closed[0].y < readable[0].y, "{closed:?} after {readable:?}");
-    assert_eq!(closed[2].x - closed[0].x, readable[1].x - readable[0].x);
+    assert_eq!(closed[1].x - closed[0].x, readable[1].x - readable[0].x);
     // The message stays inside the panel, a narrow window as a wide one.
     for width in [420., 860., 1600.] {
         cx.simulate_resize(size(px(width), px(720.)));

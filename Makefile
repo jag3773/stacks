@@ -12,7 +12,7 @@ check:
 	cargo check --locked --target wasm32-unknown-unknown --no-default-features -p logic -p library
 
 test:
-	cargo nextest run --workspace --locked
+	cargo nextest run --workspace --locked --no-fail-fast
 
 # The ignored benchmarks, in release mode, one at a time: two at once would slow each other.
 bench:
