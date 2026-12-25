@@ -68,7 +68,7 @@ Each kind of work has one template. Copy it, fill the blanks, stop.
 | A command | One `CommandSpec` row in `apps/desktop/src/shell/command_table.rs`; the palette, help panel and shortcuts derive from it |
 | A view | A folder under `apps/desktop/src/views/<name>/` that talks to the shell through its own event type |
 | A pure function | A module in `crates/logic`, unit-tested in the same file |
-| A metadata source | A file in `crates/library/src/metadata/` implementing `Source`, with recorded fixtures in `crates/library/tests/fixtures/` |
+| A metadata source | A file in `crates/library/src/metadata/` with a `lookup_<name>` function, called from `Asked` in `lookup.rs`, with recorded fixtures in `crates/library/tests/fixtures/` |
 | An importer | A file in `crates/library/src/importers/` implementing `Importer` |
 | An index table | A migration file in `crates/store/migrations/` and a typed reader in `crates/store/src/index/` |
 | An MCP tool | A file in `crates/mcp/src/tools/` |
