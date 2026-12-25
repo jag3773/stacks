@@ -156,6 +156,16 @@ fn a_folder_lists_what_it_holds_hidden_or_not() {
 }
 
 #[test]
+fn a_note_written_since_it_was_read_does_not_stay_in_the_trash() {
+    let s = small("trash-read", &[("a.md", "written since"), ("b.md", "as read")]);
+    let done = s.vault.trash_as_read(&path("a.md"), b"as read");
+    assert!(matches!(done, Err(StoreError::ChangedOnDisk(p)) if p == path("a.md")));
+    assert_eq!(s.vault.read(&path("a.md")).unwrap(), b"written since");
+    assert_eq!(s.vault.trash_as_read(&path("b.md"), b"as read").unwrap(), path(".trash/b.md"));
+    assert!(!s.vault.exists(&path(".trash/a.md")) && !s.vault.exists(&path("b.md")));
+}
+
+#[test]
 fn the_trash_keeps_everything() {
     let s = small("trash", &[("a.md", "one"), ("dir/a.md", "two"), ("dir/b.md", "b")]);
     assert_eq!(s.vault.trash(&path("a.md")).unwrap(), path(".trash/a.md"));

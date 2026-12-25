@@ -165,6 +165,11 @@ impl VaultAccess for IndexedVault {
         self.change(&p, || self.index.vault().trash(&p))
     }
 
+    fn trash_as_read(&self, p: &VaultPath, was: &[u8]) -> Result<(), LibraryError> {
+        let p = self.spelled(p);
+        self.change(&p, || self.index.vault().trash_as_read(&p, was))
+    }
+
     /// Read from the disk: a file a sync just brought is in it, even if the index is behind. The rules are
     /// those of the index.
     fn list(&self, folder: &VaultPath) -> Result<Vec<VaultPath>, LibraryError> {

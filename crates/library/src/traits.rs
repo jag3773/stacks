@@ -66,6 +66,11 @@ pub trait VaultAccess: Send + Sync {
     fn rename_and_relink(&self, from: &VaultPath, to: &VaultPath) -> Result<(), LibraryError>;
     /// Moves a file to the vault's trash. Nothing is destroyed.
     fn trash(&self, p: &VaultPath) -> Result<(), LibraryError>;
+    /// `trash`, only while the file holds `was`: otherwise `Changed`, and it stays. Where other programs write in
+    /// the vault, nothing they write may fall between the comparison and the move.
+    fn trash_as_read(&self, p: &VaultPath, was: &[u8]) -> Result<(), LibraryError> {
+        if self.read_bytes(p)? == was { self.trash(p) } else { Err(LibraryError::Changed(p.clone())) }
+    }
     /// Every file under `folder`, however deep, in path order. Hidden files and folders are left out,
     /// and a folder that does not exist is empty.
     fn list(&self, folder: &VaultPath) -> Result<Vec<VaultPath>, LibraryError>;

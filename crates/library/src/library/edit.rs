@@ -64,7 +64,7 @@ impl Library {
             return Err(LibraryError::Changed(note.clone()));
         }
         self.assert_active()?;
-        self.vault().trash(note)?;
+        self.vault().trash_as_read(note, text.as_bytes())?;
         if let Some(kept) = &self.kept {
             kept.trashed(note, text);
         }

@@ -49,7 +49,7 @@ impl Index {
         let mut texts = Vec::new();
         let moved = self.edit(into, |text| Some(joined(text, &body))).and_then(|text| {
             texts.extend(text);
-            self.trash_as_read(from, &own)
+            self.vault().trash_as_read(from, own.as_bytes())
         });
         let trashed = match moved {
             Ok(trashed) => trashed,
@@ -69,18 +69,6 @@ impl Index {
         fs::remove_file(&journal).ok();
         self.follow(&plan, &done)?;
         Ok(Merged { from: from.clone(), into: into.clone(), trashed, texts, failed: done.failed })
-    }
-
-    /// Moves a note to the trash, unless another program wrote it since it was read as `own`: it comes back then.
-    fn trash_as_read(&self, note: &VaultPath, own: &str) -> Result<VaultPath, StoreError> {
-        let trashed = self.vault().trash(note)?;
-        let (gone, back) = (self.vault().absolute(&trashed), self.vault().absolute(note));
-        if fs::read(&gone).is_ok_and(|now| now == own.as_bytes()) {
-            return Ok(trashed);
-        }
-        // That program may have made it again already: the newer one stays, this one is in the trash.
-        crate::vault::rename(&gone, &back).ok();
-        Err(StoreError::ChangedOnDisk(note.clone()))
     }
 
     /// Puts back what a merge changed: the note from the trash, and the texts. A note written since is left as it is,

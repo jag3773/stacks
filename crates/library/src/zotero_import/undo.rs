@@ -86,8 +86,13 @@ fn carry_out(turn: &Exclusive, backup: &ImportBackup) -> Result<Undone, LibraryE
         match vault.read(&path) {
             Ok(now) if backup.created_is_ours(note, &now, &moved) => {
                 turn.assert_active()?;
-                vault.trash(&path)?;
-                undone.trashed += 1;
+                match vault.trash_as_read(&path, now.as_bytes()) {
+                    Err(LibraryError::Changed(_)) => undone.skipped.push(note.clone()),
+                    done => {
+                        done?;
+                        undone.trashed += 1;
+                    }
+                }
             }
             Err(e @ LibraryError::Io(_)) => return Err(e),
             _ => undone.skipped.push(note.clone()),

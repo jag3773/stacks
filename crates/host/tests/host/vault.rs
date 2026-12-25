@@ -28,6 +28,18 @@ fn an_edit_from_outside_between_the_read_and_the_write_is_refused() {
     assert!(d.files().is_empty(), "nothing staged is left, and the note does not come back");
 }
 
+/// The note one program takes back is the one another has just given its file.
+#[test]
+fn a_note_written_meanwhile_is_not_sent_to_the_trash() {
+    let d = disk(&[("a.md", "theirs\n")]);
+    let (vault, note) = (d.vault(), path("a.md"));
+    assert_eq!(vault.trash_as_read(&note, b"mine\n"), Err(LibraryError::Changed(note.clone())));
+    assert_eq!(d.text("a.md"), "theirs\n");
+    vault.trash_as_read(&note, b"theirs\n").unwrap();
+    assert!(!vault.exists(&note));
+    d.index_is_current();
+}
+
 #[test]
 fn the_index_follows_every_write() {
     let d = disk(&[("Refs/a.md", "---\nyear: 1\n---\n"), ("Refs/b.md", "[[a]]\n"), ("Refs/plain.md", "[[b]]\n")]);

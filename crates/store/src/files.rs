@@ -190,6 +190,19 @@ impl Vault {
         self.relative(&gone).ok_or_else(|| StoreError::Outside(p.clone()))
     }
 
+    /// `trash`, unless another program wrote the file since it was read as `was`: it comes back then, and the error is
+    /// `ChangedOnDisk`. It is looked at once it is out of reach, so that no write falls between the look and the move.
+    pub fn trash_as_read(&self, p: &VaultPath, was: &[u8]) -> Result<VaultPath> {
+        let trashed = self.trash(p)?;
+        let gone = self.absolute(&trashed);
+        if fs::read(&gone).is_ok_and(|now| now == was) {
+            return Ok(trashed);
+        }
+        // That program may have made it again already: the newer one stays, this one is in the trash.
+        crate::vault::rename(&gone, &self.absolute(p)).ok();
+        Err(StoreError::ChangedOnDisk(p.clone()))
+    }
+
     /// Where `p` is on the disk, if it may be written. Refused: the vault's folder itself, anything under
     /// `.obsidian`, and what a link takes out of the vault, unless the scan follows such links
     /// (`ScanPolicy::follow_outside_root`): what is shown as a note of the vault can be edited as one.
