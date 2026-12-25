@@ -119,13 +119,30 @@ impl Shell {
 
     /// An action of the bar of a list, on the notes selected in it.
     fn act_on_notes(&mut self, id: &str, notes: &[VaultPath], cx: &mut Context<Self>) {
-        if id == COPY_LINKS && !notes.is_empty() {
-            let links: Vec<String> = notes.iter().map(|note| format!("[[{}]]", note.stem())).collect();
-            cx.write_to_clipboard(ClipboardItem::new_string(links.join("\n")));
-            let said =
-                logic::lang::plural(notes.len(), ("link copied", "lien copié"), ("links copied", "liens copiés"));
-            self.say(Tone::Done, format!("{} {said}", logic::lang::number(notes.len())), cx);
-        }
+        let Some(index) = self.indexing.index.clone().filter(|_| id == COPY_LINKS && !notes.is_empty()) else { return };
+        let (notes, links) = (notes.to_vec(), self.habits.links.clone());
+        // Aside: a whole vault may be selected.
+        let work = async move {
+            index.read(|index| {
+                let link = |note: &VaultPath| {
+                    // Two notes of one name: the name alone would lead to one of them, whichever was meant.
+                    let alone = index.called(note.name()).len() < 2;
+                    links.write(note.as_str(), "", alone, None, false, false)
+                };
+                notes.iter().map(link).collect::<Vec<_>>()
+            })
+        };
+        cx.spawn(async move |this, cx| {
+            let links = cx.background_executor().spawn(work).await;
+            this.update(cx, |this, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(links.join("\n")));
+                let said =
+                    logic::lang::plural(links.len(), ("link copied", "lien copié"), ("links copied", "liens copiés"));
+                this.say(Tone::Done, format!("{} {said}", logic::lang::number(links.len())), cx);
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// What is being typed in a cell of the pane's list is written, before the list is left or closed.

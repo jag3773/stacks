@@ -29,7 +29,7 @@ A note that is open in a tab changes there, and you can undo it there. A note th
 
 ## Select several notes
 
-`Space` selects a note, `Shift` with the arrows or a click selects a range, `Ctrl + A` takes every row shown. The boxes at the left do the same. A bar then offers what can be done with the selected notes: **Copy links** (`Ctrl + C`). Notes that the filter hides stay selected, and the bar counts them.
+`Space` selects a note, `Shift` with the arrows or a click selects a range, `Ctrl + A` takes every row shown. The boxes at the left do the same. A bar then offers what can be done with the selected notes: **Copy links** (`Ctrl + C`). A note that shares its name with another gets a link with its path. Notes that the filter hides stay selected, and the bar counts them.
 
 ## What Stacks understands
 

@@ -150,3 +150,17 @@ fn nothing_of_the_view_lies_over_the_rest_in_a_narrow_window(cx: &mut TestAppCon
         }
     }
 }
+
+#[gpui::test]
+fn the_link_copied_for_one_of_two_notes_of_a_name_leads_to_it(cx: &mut TestAppContext) {
+    let mut w = open(cx, "base-links", "# Fiche\n");
+    fs::create_dir(w.root.join("Loin")).unwrap();
+    fs::write(w.root.join("Loin/Autre.md"), "# Autre\n").unwrap();
+    list(&mut w, "B.base", "views: [{order: [file.name, file.folder]}]\n");
+    w.keys("secondary-a");
+    w.keys("secondary-c");
+    let copied = w.cx.read_from_clipboard().and_then(|item| item.text()).unwrap();
+    let mut links: Vec<&str> = copied.lines().collect();
+    links.sort();
+    assert_eq!(links, ["[[Andy Clark]]", "[[Autre]]", "[[Fiche]]", "[[Loin/Autre|Autre]]"]);
+}
