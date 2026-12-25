@@ -26,6 +26,17 @@ pub trait TextRead {
     fn line_break(&self, at: usize) -> usize {
         (at..self.len()).find(|&i| self.byte(i) == b'\n').unwrap_or(self.len())
     }
+
+    /// The reader knows how the lines are displayed: `gj` and `gk` ask it. Otherwise they go line by line.
+    fn lays_out(&self) -> bool {
+        false
+    }
+
+    /// One line down or up from `at` as they are displayed, a long line making several; None at the end. The
+    /// other number is the place aimed at in the line, for the reader alone: it is given back on the next move.
+    fn displayed(&self, _at: usize, _down: bool, _aim: Option<usize>) -> Option<(usize, usize)> {
+        None
+    }
 }
 
 /// A text held in one piece, and its cursor.

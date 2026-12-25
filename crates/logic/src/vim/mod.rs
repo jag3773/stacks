@@ -11,10 +11,14 @@
 //! - Logic reads no clipboard. When [`VimState::wants_clipboard`] says yes for a key, the editor calls
 //!   [`VimState::set_clipboard`] before `feed`.
 //! - In visual mode `Select` gives the range to paint and [`VimState::head`] the end that moves.
+//! - `gj` and `gk` ask the reader where the displayed lines are ([`TextRead::displayed`]).
+//! - What the user does without Vim is told: a selection made with the pointer ([`VimState::select`]), a cursor
+//!   moved or a text changed during an insertion ([`VimState::cursor_moved`], [`VimState::follow`]).
 //! - A key that may start a longer mapping is held. While [`VimState::waiting`] is true the editor may call
 //!   [`timeout`] after a second, as Vim does.
 
 mod command;
+mod follow;
 mod insert;
 mod key;
 mod mapping;

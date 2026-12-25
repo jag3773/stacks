@@ -124,7 +124,7 @@ fn what_the_file_may_hold() {
 #[test]
 fn other_lines_warn_and_are_skipped() {
     let src = "exmap back obcommand app:go-back\nset tabstop=4\nnmap x\nnmap <Foo> x\nset clipboard=unnamedplus\n\
-               iunmap jj\nnmap j gj\nnmap k gk\nnmap Q x";
+               iunmap jj\nnmap j gx\nnmap k gy\nnmap Q x";
     let rc = parse_vimrc(src);
     assert_eq!(rc.mappings.len(), 1);
     assert!(!rc.clipboard_unnamed);
@@ -136,6 +136,6 @@ fn other_lines_warn_and_are_skipped() {
 #[test]
 fn a_mapping_to_unknown_keys_leaves_the_key_as_it_was() {
     let mut e = Editor::new("|a\nb");
-    e.state.configure(&parse_vimrc("nmap j gj"));
+    e.state.configure(&parse_vimrc("nmap j gx"));
     assert_eq!(e.press("j").marked(), "a\n|b");
 }

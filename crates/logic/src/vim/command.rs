@@ -46,7 +46,16 @@ impl VimState {
             }
             // Typing in the text is for insert mode; moving by the arrows is the editor's.
             KeyCode::Enter | KeyCode::Tab | KeyCode::Backspace | KeyCode::Delete => return Err(Stop::Unknown),
-            _ if self.is_visual() || self.pending.operator.is_some() => return Err(Stop::Unknown),
+            // The editor would drop the selection or the operator: there the arrows are motions.
+            _ if self.is_visual() || self.pending.operator.is_some() => match key.code {
+                KeyCode::Left => 'h',
+                KeyCode::Right => 'l',
+                KeyCode::Up => 'k',
+                KeyCode::Down => 'j',
+                KeyCode::Home => return self.motion(Motion::LineStart, text),
+                KeyCode::End => '$',
+                _ => return Err(Stop::Unknown),
+            },
             _ => {
                 self.pending = Pending::default();
                 return Ok(vec![EditOp::Pass(*key)]);
@@ -62,6 +71,7 @@ impl VimState {
     fn after_prefix(&mut self, prefix: Prefix, c: char, text: &dyn TextRead) -> Outcome {
         match prefix {
             Prefix::Go if c == 'g' => self.motion(Motion::FirstLine, text),
+            Prefix::Go if matches!(c, 'j' | 'k') => self.displayed_line(c == 'j', text),
             Prefix::Go => Err(Stop::Unknown),
             Prefix::Find { forward, till } => {
                 let find = Find { target: c, forward, till };

@@ -3,6 +3,7 @@
 #![allow(clippy::disallowed_methods)] // the comparison with the real Vim writes its script in a folder of its own
 
 mod against_vim;
+mod displayed;
 mod editor;
 mod mappings;
 mod modes;

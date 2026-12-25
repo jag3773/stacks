@@ -21,6 +21,8 @@ pub struct VimState {
     pub(super) head: usize,
     /// The column `j` and `k` aim at, good while the cursor is where they left it.
     pub(super) goal: Option<(usize, usize)>,
+    /// The same for `gj` and `gk`; what they aim at is the reader's to say.
+    pub(super) aim: Option<(usize, usize)>,
     pub(super) find: Option<Find>,
     pub(super) search: Option<Search>,
     pub(super) register: Register,

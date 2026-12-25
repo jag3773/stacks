@@ -142,7 +142,7 @@ impl VimState {
 
 impl Repeat {
     /// Plain typing at the cursor.
-    fn typing() -> Repeat {
+    pub(super) fn typing() -> Repeat {
         Repeat { change: Change::Insert(Place::Before), count: None, clipboard: false, inserted: String::new() }
     }
 }

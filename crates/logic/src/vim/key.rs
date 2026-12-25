@@ -50,7 +50,10 @@ impl Key {
         if let Some(code) = named(name) {
             return Some(Key { code, ctrl, shift, alt, cmd });
         }
-        // Option and Shift chose the character: on many keyboards `{` and `[` need them.
+        // On a Mac, Option and Shift chose the character: on many keyboards `{` and `[` need them. Elsewhere Alt
+        // changes nothing to what the key types, and makes a shortcut of it.
+        let plain = |c: &str| alt && c.to_lowercase() == name.to_lowercase();
+        let typed = typed.filter(|&c| !plain(c) && !(alt && name == "space" && c == " "));
         if let (Some(c), false, false) = (typed.and_then(single).filter(|c| !c.is_control()), ctrl, cmd) {
             return Some(Key::char(c));
         }
@@ -100,6 +103,8 @@ mod tests {
         assert_eq!(Key::typed("a", None, false, true, false, false), Some(Key::char('A')));
         // Option and 5 write `{` on a French Mac keyboard.
         assert_eq!(Key::typed("5", Some("{"), false, false, true, false), Some(Key::char('{')));
+        // Alt and B, on Linux, is a shortcut, not the letter.
+        assert_eq!(Key::typed("b", Some("b"), false, false, true, false), Some(Key { alt: true, ..Key::char('b') }));
         assert_eq!(Key::typed("r", None, true, false, false, false), Some(Key::ctrl('r')));
         let save = Key::typed("s", None, false, false, false, true).unwrap();
         assert!(save.cmd && save.code == KeyCode::Char('s'));

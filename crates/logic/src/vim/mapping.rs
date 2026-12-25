@@ -32,7 +32,7 @@ pub struct Mapping {
 /// A key on its way in.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Held {
-    key: Key,
+    pub(super) key: Key,
     /// It may start or follow a mapping.
     maps: bool,
     /// The user typed it; false when a mapping wrote it.
@@ -69,6 +69,12 @@ impl TextRead for Moved<'_> {
     }
     fn line_break(&self, at: usize) -> usize {
         self.0.line_break(at)
+    }
+    fn lays_out(&self) -> bool {
+        self.0.lays_out()
+    }
+    fn displayed(&self, at: usize, down: bool, aim: Option<usize>) -> Option<(usize, usize)> {
+        self.0.displayed(at, down, aim)
     }
 }
 

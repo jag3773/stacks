@@ -43,7 +43,7 @@ pub fn parse_vimrc(src: &str) -> Vimrc {
             Err(why) => warnings.push((i, warning(i, line, why))),
         }
     }
-    // A mapping to keys this build does not know would only kill the keys it is on: `nmap j gj` must leave `j`.
+    // A mapping to keys this build does not know would only kill the keys it is on: `nmap j gx` must leave `j`.
     let mut trial = VimState::new();
     trial.configure(&rc);
     let all = std::mem::take(&mut rc.mappings);
