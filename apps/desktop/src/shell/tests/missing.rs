@@ -1,4 +1,4 @@
-//! Following a link to a note that does not exist.
+//! Following a link to a note that does not exist, and bringing one back from the trash.
 
 use super::*;
 
@@ -57,4 +57,23 @@ fn a_note_the_lists_do_not_know_yet_is_opened_and_not_made_twice(cx: &mut TestAp
     shell.update(cx, |s, _| s.notes.clear());
     assert_eq!(follow(&shell, cx, "Refs/bush"), Some(root.join("Refs/Bush.md")));
     assert!(!root.join("clark.md").exists());
+}
+
+#[gpui::test]
+fn a_note_comes_back_from_the_trash_to_its_folder(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "trash-folder");
+    fs::create_dir_all(root.join("d/e")).unwrap();
+    fs::write(root.join("d/e/Lost.md"), "# Lost\n").unwrap();
+    shell.update(cx, |s, cx| {
+        s.rescan(cx);
+        s.trash(&root, &root.join("d/e/Lost.md"), cx);
+    });
+    settle(cx);
+    fs::remove_dir_all(root.join("d")).unwrap();
+    shell.update_in(cx, |s, window, cx| s.open_trash(window, cx));
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    assert_eq!(fs::read_to_string(root.join("d/e/Lost.md")).unwrap(), "# Lost\n");
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "d/e/Lost.md")));
+    assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|note| note.path == root.join("d/e/Lost.md"))));
 }

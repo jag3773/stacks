@@ -40,6 +40,8 @@ pub fn shown(path: &Path) -> String {
 pub use logic::files::*;
 pub use platform::atomic::*;
 
+pub use crate::trash::{origins, restore, trash, trashed};
+
 pub fn stem(path: &Path) -> String {
     path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
@@ -411,14 +413,6 @@ pub fn relink(root: Option<&Path>, notes: &mut [Note], old: &str, new: &str) -> 
     done
 }
 
-/// Moves the note or folder to the vault's trash: the hidden folder
-/// `.trash`, which the index ignores. Nothing is destroyed.
-pub fn trash(root: &Path, path: &Path) -> io::Result<PathBuf> {
-    let bin = root.join(".trash");
-    fs::create_dir_all(&bin)?;
-    move_to_free(path, &bin)
-}
-
 /// Vault file that keeps the icons: one `icon<tab>path` line per item,
 /// the path relative to the vault and written with `/`. It travels with the vault.
 const ICONS: &str = ".stacks-icons";
@@ -466,27 +460,12 @@ pub fn relocate_icons(root: &Path, from: &Path, to: &Path) -> io::Result<()> {
     if move_icons(&mut icons, from, to) { save_icons(root, &icons) } else { Ok(()) }
 }
 
-/// Contents of the vault's trash, most recently modified first.
-pub fn trashed(root: &Path) -> Vec<PathBuf> {
-    let entries = fs::read_dir(root.join(".trash")).into_iter().flatten().flatten();
-    let mut found: Vec<(SystemTime, PathBuf)> =
-        entries.map(|e| (e.metadata().and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH), e.path())).collect();
-    found.sort_by(|a, b| b.cmp(a));
-    found.into_iter().map(|(_, path)| path).collect()
-}
-
-/// Takes `path` out of the trash and puts it back at the vault root (the trash does not keep
-/// where it came from), under its name, numbered if taken: nothing is overwritten.
-pub fn restore(root: &Path, path: &Path) -> io::Result<PathBuf> {
-    move_to_free(path, root)
-}
-
-/// Moves `path` into `dir` under a free name. A name taken since it was chosen is refused by the rename:
-/// the next one is tried, so two movers never share a name and nothing is overwritten.
-fn move_to_free(path: &Path, dir: &Path) -> io::Result<PathBuf> {
+/// Moves `path` into `dir` under the name `name`, numbered if it is taken. A name taken since it was chosen is refused
+/// by the rename: the next one is tried, so two movers never share a name and nothing is overwritten.
+pub(crate) fn move_as(path: &Path, dir: &Path, name: &std::ffi::OsStr) -> io::Result<PathBuf> {
     let folder = path.symlink_metadata()?.is_dir();
     loop {
-        let free = free_name(dir, path.file_name().unwrap_or_default(), folder);
+        let free = free_name(dir, name, folder);
         match rename_new(path, &free) {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists && free.symlink_metadata().is_ok() => continue,
             other => return other.map(|()| free),
@@ -992,29 +971,6 @@ mod tests {
         let before = fs::read_dir(&root).unwrap().count();
         assert!(restore(&root, &root.join("absent")).is_err());
         assert_eq!(fs::read_dir(&root).unwrap().count(), before);
-    }
-
-    #[test]
-    fn restores_from_the_trash() {
-        let root = TempDir::new("restore");
-        fs::create_dir_all(root.join("Dossier")).unwrap();
-        assert!(trashed(&root).is_empty());
-        for (name, text) in [("A.md", "premier"), ("Dossier/b.md", "dedans")] {
-            fs::write(root.join(name), text).unwrap();
-        }
-        trash(&root, &root.join("A.md")).unwrap();
-        trash(&root, &root.join("Dossier")).unwrap();
-        // The name was taken in the meantime: the restored note gets another, nothing is overwritten.
-        fs::write(root.join("A.md"), "second").unwrap();
-        let mut names: Vec<String> = trashed(&root).iter().map(|p| stem(p)).collect();
-        names.sort();
-        assert_eq!(names, ["A", "Dossier"]);
-        assert_eq!(restore(&root, &root.join(".trash/A.md")).unwrap(), root.join("A 2.md"));
-        assert_eq!(restore(&root, &root.join(".trash/Dossier")).unwrap(), root.join("Dossier"));
-        assert_eq!(fs::read_to_string(root.join("A.md")).unwrap(), "second");
-        assert_eq!(fs::read_to_string(root.join("A 2.md")).unwrap(), "premier");
-        assert_eq!(fs::read_to_string(root.join("Dossier/b.md")).unwrap(), "dedans");
-        assert!(trashed(&root).is_empty());
     }
 
     #[test]

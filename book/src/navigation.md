@@ -102,5 +102,5 @@ The links stay those of the last note while a diagram, picture or table is displ
 The trash is the hidden folder `.trash` at the top of the vault. Deleting moves a note or a folder there; nothing is ever destroyed.
 
 - **Undo**: moving something to the trash shows a message with **Undo**. It puts the item back exactly where it was. Its folder is made again if it is gone, and nothing is overwritten.
-- **Restore later**: click the bin at the bottom of the rail, or type `trash` in the palette. It lists the trash, and `Enter` returns the chosen item to the top of the vault. The trash does not remember where an item came from. A name already taken gets another one.
+- **Restore later**: click the bin at the bottom of the rail, or type `trash` in the palette. It lists the trash, and `Enter` returns the chosen item to the folder it was in, which is written beside its name. The folder is made again if it is gone. An item that another app put in the trash comes back at the top of the vault. A name already taken gets another one.
 - **Empty the trash** with your file manager.

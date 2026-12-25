@@ -45,9 +45,9 @@ What the probe can and cannot show:
 | Properties: read | partial | Hand-written parser: nested YAML, multi-line `[a,` lists, comments after a list, quoted commas | `logic/markdown/front.rs:44` [ran] |
 | Properties: edit | partial | Edited only as a cell of a list page, with no types. Untouched keys are kept, but the edited value can become invalid YAML (D9) | `front.rs:81`, `shell/listing.rs:111` [ran] |
 | Templates (Bref's placeholders) | has | In `Templates` or `Modèles`, and in the folder that Obsidian's settings name | `store/vault.rs`, `shell/templates.rs` |
-| Vim mode | missing | All of it | no code found by grep |
-| `.base` list view | missing | Bref's folder and tag list pages are the base to build on | `shell/listing.rs`, `front.rs:66` |
-| Trash and recovery | partial | Restore from the palette puts a note at the vault root; its old folder is not recorded. No older versions of a note | `platform/vault.rs:355, 407`, `shell/files.rs:125` |
+| Vim mode | has | Reads `.obsidian.vimrc`. What it covers is in `book/src/vim.md` | `views/editor/vim/`, `shell/vim.rs` |
+| `.base` list view | has | Table layout only; its cells can be edited. What it covers is in `book/src/bases.md` | `crates/query`, `views/base/`, `shell/bases.rs` |
+| Trash and recovery | partial | A restored item goes back to its folder. No older versions of a note | `store/trash.rs`, `shell/library.rs` |
 | Word count | has | Nothing found | `views/editor/mod.rs:669`, `logic/search.rs:170` |
 | Random note | has | | `shell/joining.rs` |
 | Split and merge notes | has | After a split, a link to a heading of the part that left still names the first note | `shell/joining.rs`, `store/relink/merge.rs` |

@@ -439,10 +439,23 @@ impl Shell {
         if found.is_empty() {
             return self.say(Tone::Info, tr("The trash is empty", "La corbeille est vide"), cx);
         }
-        let names = found.iter().map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
+        let origins = vault::origins(&root);
+        let entry = |path: &PathBuf| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            Entry {
+                said: origins
+                    .get(&name)
+                    .and_then(|was| was.rsplit_once('/'))
+                    .map_or_else(String::new, |(folder, _)| folder.into()),
+                name,
+                ..Entry::default()
+            }
+        };
+        let entries = found.iter().map(entry).collect();
         let theme = self.theme;
         let palette = cx.new(|cx| {
-            Palette::choose(tr("Restore from the trash", "Restaurer depuis la corbeille"), names, "", theme, cx)
+            let label = tr("Restore from the trash", "Restaurer depuis la corbeille");
+            Palette::choose_entries(label, entries, 0, None, theme, cx)
         });
         cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
             if matches!(event, PaletteEvent::Preview(_)) {
@@ -457,8 +470,10 @@ impl Shell {
                 .map(|path| vault::restore(&root, path).inspect(|to| crate::views::sheet::move_tables(path, to)))
             {
                 Some(Ok(to)) => {
-                    let name = to.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                    this.say(Tone::Done, format!("{} {name}", tr("Restored:", "Restauré :")), cx);
+                    let back = vault::rel(&root, &to);
+                    this.say(Tone::Done, format!("{} {back}", tr("Restored:", "Restauré :")), cx);
+                    this.touched(&to);
+                    this.files_changed(cx);
                 }
                 Some(Err(e)) => this.say(
                     Tone::Failed,

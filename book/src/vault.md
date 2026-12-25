@@ -148,4 +148,4 @@ Stacks keeps its own state in a configuration folder, outside the vault:
 | `update` | the time of the last [update check](updates.md) |
 | `crash` | the last crash, with the version of Stacks, to attach to a bug report |
 
-In the vault itself, Stacks only writes `.stacks-icons` (the [icons](navigation.md#icons) you gave), the `.trash` folder, and, for a vault it [connects to git](sync.md#a-vault-not-in-git-yet), a `.gitignore` that leaves the trash out.
+In the vault itself, Stacks only writes `.stacks-icons` (the [icons](navigation.md#icons) you gave), the `.trash` folder (where `.origins` keeps the place each item had), and, for a vault it [connects to git](sync.md#a-vault-not-in-git-yet), a `.gitignore` that leaves the trash out.

@@ -270,7 +270,7 @@ fn tools() -> Vec<Tool> {
         Tool {
             name: "restore_note",
             title: "Restore a file from the trash",
-            description: "Brings a file back from .trash to the vault root. path is the path trash_note returned. A taken name is numbered, never overwritten.",
+            description: "Brings a file back from .trash to the folder it was in, or to the vault root if that is not known. path is the path trash_note returned. A taken name is numbered, never overwritten.",
             properties: json!({"path": {"type": "string"}}),
             required: &["path"],
             output: "path",
