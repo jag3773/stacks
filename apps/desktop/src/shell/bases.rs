@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::views::base::{BatchAction, COPY_LINKS, CellEdit, Change, ListEvent, ListView};
-use logic::front;
+use logic::front::{self, PropertyValue};
 use store::{Expect, StoreError, VaultPath};
 
 /// The views kept as they were left, for a way back: their order, their filter, what is selected.
@@ -202,16 +202,29 @@ fn rewritten(text: &str, edit: &CellEdit) -> Result<Option<String>, String> {
     if let Some(problem) = front::front_matter_problem(text) {
         return Err(problem);
     }
-    let old = front::cells(text).into_iter().find(|cell| cell.name == edit.property);
-    if old.as_ref().is_some_and(|cell| !cell.one_line) {
+    let cells = front::cells(text);
+    let old = cells.iter().find(|cell| cell.name == edit.property);
+    // In other letters, the list does not read it: its cell is empty, and what the note holds would be doubled.
+    let alike = || cells.iter().find(|cell| cell.name.to_lowercase() == edit.property.to_lowercase());
+    if let Some(alike) = alike().filter(|_| old.is_none()) {
+        let what = tr("this note writes the property", "cette note écrit la propriété");
+        return Err(format!("{what} « {} »", alike.name));
+    }
+    if old.is_some_and(|cell| !cell.one_line) {
         return Err(tr("this value has several lines", "cette valeur a plusieurs lignes").to_string());
     }
     let value = match &edit.change {
         Change::Set(value) => value.clone(),
-        Change::Typed(typed) => front::retyped(&edit.property, old.as_ref().map(|cell| &cell.value), typed),
+        Change::Typed(typed) => front::retyped(&edit.property, old.map(|cell| &cell.value), typed),
     };
-    if old.is_some_and(|cell| cell.value == value) {
+    let now = old.map_or(&PropertyValue::Null, |cell| &cell.value);
+    if old.is_some() && *now == value {
         return Ok(None);
+    }
+    // Another program changed it after the list read it: the person who typed never saw what they would replace.
+    if (now.text(), now.items()) != (edit.was.text(), edit.was.items()) {
+        let what = tr("its value changed elsewhere in the meantime", "sa valeur a changé ailleurs entre-temps");
+        return Err(what.to_string());
     }
     let new = front::set_property(text, &edit.property, &value);
     if new == text {

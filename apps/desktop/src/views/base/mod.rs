@@ -86,6 +86,8 @@ pub enum ListEvent {
 pub struct CellEdit {
     pub note: VaultPath,
     pub property: String,
+    /// What the cell showed: the note may say something else by now.
+    pub was: PropertyValue,
     pub change: Change,
 }
 

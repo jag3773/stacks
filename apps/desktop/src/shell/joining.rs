@@ -53,7 +53,10 @@ impl Shell {
         }
         let text = &editor.text()[part.clone()];
         let titled = text.starts_with('#') && vault::title_of(text) == name;
-        let text = if titled { format!("{text}\n") } else { format!("{}{text}\n", vault::new_note_text(name)) };
+        // Its lines end as those of the note it leaves.
+        let end = if editor.text().contains("\r\n") { "\r\n" } else { "\n" };
+        let title = if titled { String::new() } else { vault::new_note_text(name).replace('\n', end) };
+        let text = format!("{title}{text}{end}");
         let to = path.with_file_name(format!("{name}.md"));
         let made = match index.vault().relative(&to) {
             Some(new) => index.vault().create(&new, text.as_bytes()),

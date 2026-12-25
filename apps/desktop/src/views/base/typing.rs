@@ -24,7 +24,7 @@ impl ListView {
             PropertyValue::Bool(on) => {
                 let value = PropertyValue::Bool(!on);
                 self.wrote(&note, &property, value.clone());
-                cx.emit(ListEvent::Edit(CellEdit { note, property, change: Change::Set(value) }));
+                cx.emit(ListEvent::Edit(CellEdit { note, property, was: old, change: Change::Set(value) }));
                 return cx.notify();
             }
             value if value.text().contains('\n') => return cx.emit(ListEvent::Unwritable),
@@ -77,7 +77,7 @@ impl ListView {
             return None;
         }
         self.wrote(&note, &property, retyped(&property, Some(&old), &text));
-        Some(CellEdit { note, property, change: Change::Typed(text) })
+        Some(CellEdit { note, property, was: old, change: Change::Typed(text) })
     }
 
     /// The cell shows its new value without waiting for the index.
