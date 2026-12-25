@@ -181,7 +181,7 @@ impl EntityInputHandler for Field {
 }
 
 impl Render for Field {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
         let (focus, entity) = (self.focus.clone(), cx.entity());
         let input = canvas(
@@ -189,7 +189,9 @@ impl Render for Field {
             move |bounds, _, window, cx| window.handle_input(&focus, ElementInputHandler::new(bounds, entity), cx),
         )
         .size_0();
-        let (shown, layout) = self.line.shown(t);
+        // The cursor shows where keys go: a field without them has none.
+        let held = self.focus.is_focused(window);
+        let (shown, layout) = self.line.shown(if held { t } else { Theme { accent: gpui::transparent_black(), ..t } });
         self.layout = Some(layout.clone());
         let placed = layout.clone();
         let field = div()
