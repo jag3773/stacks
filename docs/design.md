@@ -173,6 +173,8 @@ One Cargo workspace. A crate cannot import what its `Cargo.toml` does not grant,
 apps/desktop      GPUI window: shell, views, ui, command table   (from Bref shell/, views/, ui/)
 crates/mcp        agent server over stdio                         (from Bref mcp/)
 ──────────────────────────────────────────────────────────────────
+crates/host       the library's doors to the real computer: vault, index, network, PDFium, tablet folder
+──────────────────────────────────────────────────────────────────
 crates/library    the Stacks library: lookup, citekeys, inbox, importers, citations, health
 crates/query      list views and .base reading
 ──────────────────────────────────────────────────────────────────
@@ -187,6 +189,8 @@ crates/logic      pure functions: Markdown, wikilinks, front matter, dates, merg
 A crate uses only crates in a tier below it. `logic` touches no disk, network or window.
 
 **Kept open for mobile.** `logic` and `library` compile for `wasm32-unknown-unknown` with default features off; CI checks this from phase 1. `library` reaches the outside world through three traits: `Vault` (notes and files), `Http` (lookups) and `Host` (folders outside the vault, external commands). It reaches `pdf` behind a Cargo feature. Later phases add `crates/search`, `crates/sync`, `apps/mobile` and a sync server.
+
+**One host for two programs.** `crates/host` implements those traits on a real computer, and its `Shelf` opens a vault folder and gives the library ready to use. The app and the agent server both use it, so neither has its own way of writing a note or of asking a server. It has no GPUI. The index of an open vault, `host::VaultIndex`, is made to be shared: the app's lists and the library ask the same one, and each write of the library is in it when the call returns.
 
 **The fork.** Bref's history is imported at `v0.4.9` so blame and cherry-picks work. Upstream is not merged after that; a later Bref fix arrives as a hand-picked commit. `NOTICE.md` credits Bref and carries its licence.
 

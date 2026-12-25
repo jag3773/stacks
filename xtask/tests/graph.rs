@@ -59,13 +59,17 @@ fn dependencies_only_point_down() {
     let rules: &[(&str, &[&str])] = &[
         (
             "logic",
-            &["gpui", "rusqlite", "ureq", "notify", "store", "platform", "pdf", "query", "library", "mcp", "stacks"],
+            &[
+                "gpui", "rusqlite", "ureq", "notify", "store", "platform", "pdf", "query", "library", "host", "mcp",
+                "stacks",
+            ],
         ),
-        ("store", &["gpui", "pdf", "query", "library", "mcp", "stacks"]),
-        ("platform", &["gpui", "rusqlite", "store", "pdf", "query", "library", "mcp", "stacks"]),
-        ("pdf", &["gpui", "rusqlite", "store", "platform", "query", "library", "mcp", "stacks"]),
-        ("query", &["gpui", "pdf", "library", "mcp", "stacks"]),
-        ("library", &["gpui", "rusqlite", "store", "platform", "query", "mcp", "stacks"]),
+        ("store", &["gpui", "pdf", "query", "library", "host", "mcp", "stacks"]),
+        ("platform", &["gpui", "rusqlite", "store", "pdf", "query", "library", "host", "mcp", "stacks"]),
+        ("pdf", &["gpui", "rusqlite", "store", "platform", "query", "library", "host", "mcp", "stacks"]),
+        ("query", &["gpui", "pdf", "library", "host", "mcp", "stacks"]),
+        ("library", &["gpui", "rusqlite", "store", "platform", "query", "host", "mcp", "stacks"]),
+        ("host", &["gpui", "mcp", "stacks"]),
         ("mcp", &["gpui", "stacks"]),
     ];
     for (name, banned) in rules {
@@ -75,7 +79,7 @@ fn dependencies_only_point_down() {
             assert!(!deps.contains(*b), "`{name}` reaches `{b}`");
         }
     }
-    for name in ["logic", "store", "platform", "pdf", "library", "mcp", "stacks"] {
+    for name in ["logic", "store", "platform", "pdf", "library", "host", "mcp", "stacks"] {
         assert!(reach.contains_key(name), "`{name}` is not in the workspace");
     }
 }

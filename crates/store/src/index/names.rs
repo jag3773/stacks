@@ -76,6 +76,12 @@ impl Names {
         !target.starts_with('/') && found.is_some_and(|at| self.files[at].path == *file)
     }
 
+    /// Every file with this name, whatever its case or accent encoding, the shortest path first.
+    pub fn called(&self, name: &str) -> Vec<VaultPath> {
+        let files = self.by_name.get(&name_key(name)).into_iter().flatten();
+        files.map(|&at| self.files[at].path.clone()).collect()
+    }
+
     /// The files called so, a note before another file, in the order of the paths.
     fn named(&self, path: &VaultPath) -> impl Iterator<Item = usize> + Clone {
         let key = name_key(path.name());

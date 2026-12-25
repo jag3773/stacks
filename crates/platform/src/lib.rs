@@ -17,9 +17,11 @@ pub mod locale;
 pub mod pdf;
 #[cfg(any(test, feature = "testing"))]
 pub mod scratch;
+pub mod shell;
 pub mod shortcut;
 pub mod signal;
 pub mod svg;
+pub mod temp;
 pub mod terminal;
 pub mod update;
 

@@ -7,6 +7,7 @@
 //! This module owns `index.sqlite` and its tables (AGENTS.md, rule 3); `scan` is their only writer.
 
 mod dump;
+mod library;
 mod listing;
 mod names;
 mod parse;

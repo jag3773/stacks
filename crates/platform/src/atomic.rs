@@ -54,6 +54,22 @@ pub fn write_with<E: From<io::Error>>(path: &Path, fill: impl FnOnce(&mut fs::Fi
     place(path, fill, |staged, real| Ok(fs::rename(staged, real)?))
 }
 
+/// `write` over a file that is still the one the caller knows: `still` looks at it last, just before it is
+/// replaced. False when it says no, and nothing is written.
+pub fn write_if(path: &Path, content: &[u8], still: impl FnOnce(&Path) -> bool) -> io::Result<bool> {
+    let refused = |real: &Path| io::Error::new(io::ErrorKind::ResourceBusy, real.display().to_string());
+    let mut same = true;
+    let done = place(
+        path,
+        |file| file.write_all(content),
+        |staged, real| {
+            same = still(real);
+            if same { fs::rename(staged, real) } else { Err(refused(real)) }
+        },
+    );
+    if same { done.map(|()| true) } else { Ok(false) }
+}
+
 /// The steps of every write. `fill` writes the content into a file staged beside the real one; once it is
 /// safe on disk, `swap` moves it from there (first path) to its place (second path), or refuses. After an
 /// error the real file is as it was, and nothing staged is left.
@@ -194,6 +210,18 @@ mod tests {
         fs::remove_file(&note).unwrap();
         assert!(write(&link, "lost").is_err(), "a dangling link is not replaced");
         assert!(link.symlink_metadata().unwrap().is_symlink());
+    }
+
+    #[test]
+    fn a_write_that_expects_another_file_leaves_no_trace() {
+        let root = crate::scratch::TempDir::new("write-if");
+        let file = root.join("a.pdf");
+        fs::write(&file, "theirs").unwrap();
+        assert!(!write_if(&file, b"ours", |_| false).unwrap());
+        assert_eq!((fs::read(&file).unwrap(), fs::read_dir(&root).unwrap().count()), (b"theirs".to_vec(), 1));
+        assert!(write_if(&file, b"ours", |real| fs::read(real).unwrap() == b"theirs").unwrap());
+        assert_eq!(fs::read(&file).unwrap(), b"ours");
+        assert!(write_if(&root.join("no/a.pdf"), b"ours", |_| true).is_err());
     }
 
     #[test]

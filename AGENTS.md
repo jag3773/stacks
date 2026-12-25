@@ -31,6 +31,8 @@ These are settled. Work inside them; open a proposal (section 9) to change one.
 apps/desktop      GPUI window: shell, views, ui, command table
 crates/mcp        agent server over stdio
 ──────────────────────────────────────────────────────────────
+crates/host       the library's doors to the real computer, for both
+──────────────────────────────────────────────────────────────
 crates/library    the research library
 crates/query      list views and .base reading
 ──────────────────────────────────────────────────────────────

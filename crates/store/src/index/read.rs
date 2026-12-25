@@ -189,7 +189,7 @@ impl Index {
     }
 
     /// The names of every file, read once and kept until one changes, here or in another process.
-    fn names(&self) -> rusqlite::Result<Option<Arc<Names>>> {
+    pub(super) fn names(&self) -> rusqlite::Result<Option<Arc<Names>>> {
         let state: i64 = self.db.prepare_cached("PRAGMA data_version")?.query_row([], |row| row.get(0))?;
         if let Some((read_at, names)) = &*self.names.borrow()
             && *read_at == state

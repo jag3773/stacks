@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/desktop", "crates/library", "crates/logic", "crates/mcp", "crates/pdf", "crates/platform", "crates/store", "xtask"]
+members = ["apps/desktop", "crates/host", "crates/library", "crates/logic", "crates/mcp", "crates/pdf", "crates/platform", "crates/store", "xtask"]
 default-members = ["apps/desktop"]
 
 [workspace.package]

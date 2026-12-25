@@ -190,3 +190,25 @@ fn search_finds_words_whatever_their_case_and_accents() {
     assert_eq!(index.search("brulee", 1)[0].snippet, "Open at eight, says [[Keeper]]. Crème brûlée on Sundays. #café");
     assert_eq!(index.search("the", 3).len(), 3);
 }
+
+#[test]
+fn properties_are_given_only_for_the_state_the_index_read() {
+    let s = small("state", &[("a.md", "---\nyear: 1902\ntags: [x]\n---\n"), ("Templates/t.md", "---\na: 1\n---\n")]);
+    let index = s.index();
+    let (a, template) = (path("a.md"), path("Templates/t.md"));
+    let state = s.vault.stamp(&a).unwrap();
+    assert_eq!(index.properties_at(&a, &state), Some(index.properties(&a)));
+    assert_eq!(index.properties(&a).len(), 2);
+    assert_eq!(index.properties_at(&template, &s.vault.stamp(&template).unwrap()), None, "the index keeps none");
+    assert_eq!(index.properties_at(&path("no.md"), &state), None);
+    write(&s.root, "a.md", "---\nyear: 1903 # changed\n---\n");
+    assert_eq!(index.properties_at(&a, &s.vault.stamp(&a).unwrap()), None, "the file changed since");
+}
+
+#[test]
+fn files_are_found_by_their_name_whatever_its_case_and_accents() {
+    let s = small("called", &[("b/Caf\u{e9}.pdf", ""), ("CAFE\u{301}.pdf", ""), ("caf\u{e9}.md", "")]);
+    let index = s.index();
+    assert_eq!(paths(&index.called("cafe\u{301}.PDF")), ["CAF\u{c9}.pdf", "b/Caf\u{e9}.pdf"]);
+    assert!(index.called("other.pdf").is_empty() && index.called("").is_empty());
+}
