@@ -84,7 +84,12 @@ Drop each in the inbox folder, then run **Process inbox now**.
 
 ## 10. Speed
 
-The targets are for an Apple silicon Mac and a vault of 21,000 notes ([design, section 5](design.md#5-speed)). None has been measured on a Mac yet. What was measured on Linux is on [the performance page](../book/src/performance.md), and is not a substitute. Two targets were missed there. A search of the whole vault took 0.5 to 1.2 s, because it reads the files; the palette asks the index instead, which answers in 9 to 24 ms. A key in a note of 5,000 lines took 2.3 to 2.6 ms on average, on a shared machine with four cores: the 99th percentile was not measured.
+The targets are for an Apple silicon Mac and a vault of 21,000 notes ([design, section 5](design.md#5-speed)). None has been measured on a Mac yet. What was measured on Linux is on [the performance page](../book/src/performance.md), and is not a substitute. On that machine, shared and with four cores:
+
+- **Met:** what changed since the last launch is known 0.5 to 0.7 s after it.
+- **Missed:** a search of the whole vault took 0.4 to 1.2 s, because it reads the files. A key in a note of 5,000 lines took 2.3 to 2.7 ms on average; the 99th percentile was not measured.
+- **Close:** the palette opened in 19 to 21 ms over 20,000 notes, then took 4 to 5 ms a letter. The index alone answers a search in 9 to 25 ms.
+- **Not measured:** the time until the first frame is on a screen, and a scroll frame of the library's list.
 
 `make bench` prints the times on made-up vaults. It takes several minutes. For your own notes, this opens a temporary copy of the vault and times it:
 
