@@ -1,6 +1,7 @@
 //! The index of one vault, as several parts of a program share it: the app's lists, the library, searches.
 
 use std::{
+    fs,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
@@ -31,6 +32,12 @@ struct Reader {
 
 fn lock<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
     of.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// While it is kept, no other program of this computer works on the vault's library by itself. The system gives the
+/// place back if the program dies. Nothing inside when the place could not be locked: one works without it.
+pub struct Automating {
+    _place: Option<fs::File>,
 }
 
 impl VaultIndex {
@@ -88,6 +95,20 @@ impl VaultIndex {
         let file = lock(&self.reader).index.file().to_path_buf();
         let _alone = renaming_alone(&file);
         self.write(act)
+    }
+
+    /// The place of the one program that may work on the library without being asked, or `None` while another has it:
+    /// two copies of the app would look up, send and say everything twice.
+    pub fn automating(&self) -> Option<Automating> {
+        let file = lock(&self.reader).index.file().with_file_name("automation.lock");
+        let Ok(place) = fs::File::options().create(true).append(true).open(file) else {
+            return Some(Automating { _place: None });
+        };
+        match place.try_lock() {
+            Err(fs::TryLockError::WouldBlock) => None,
+            Err(fs::TryLockError::Error(_)) => Some(Automating { _place: None }),
+            Ok(()) => Some(Automating { _place: Some(place) }),
+        }
     }
 
     /// A question for the index. When it is found damaged, it is made again first, from the whole vault.

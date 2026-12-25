@@ -17,6 +17,7 @@ mod journeys;
 mod killed;
 mod large;
 mod names;
+mod reading;
 mod server;
 mod tablet;
 mod to_kill;

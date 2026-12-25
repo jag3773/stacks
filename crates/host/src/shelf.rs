@@ -1,6 +1,7 @@
 //! The library of a vault, ready to use.
 
 use std::{
+    collections::BTreeMap,
     path::Path,
     sync::{Arc, PoisonError},
 };
@@ -36,11 +37,13 @@ pub struct Shelf {
     pub full_text: FullText,
     index: Arc<VaultIndex>,
     http: Arc<dyn Http>,
-    computer: Computer,
+    pub(crate) computer: Computer,
     annotations: Annotations,
     /// One round trip at a time.
     trips: Mutex<()>,
     moves: Moves,
+    /// What the user's command made of the vault's PDFs, by its hash (`is_ours`).
+    pub(crate) made: std::sync::Mutex<BTreeMap<VaultPath, String>>,
 }
 
 /// The Stacks plugin for Obsidian is installed in the vault: the app's automations then start off, for both
@@ -75,6 +78,7 @@ impl Shelf {
             computer: Computer::new(index.vault().root()),
             annotations: Annotations(library.clone()),
             trips: Mutex::default(),
+            made: std::sync::Mutex::default(),
             moves,
             library,
             index,

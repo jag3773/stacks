@@ -10,6 +10,7 @@ mod http;
 mod index;
 mod links;
 mod pdf;
+mod reading;
 mod shelf;
 mod tablet;
 mod vault;
@@ -17,9 +18,10 @@ mod vault;
 pub use crate::{
     clock::LocalClock,
     http::Web,
-    index::VaultIndex,
+    index::{Automating, VaultIndex},
     links::IndexLinks,
     pdf::Pdfium,
+    reading::Extracted,
     shelf::{Shelf, plugin_installed},
     tablet::Computer,
     vault::IndexedVault,
