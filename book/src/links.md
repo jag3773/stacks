@@ -20,7 +20,7 @@ When a note is renamed, the links to it follow. See [Renaming](vault.md#names-an
 The pane at the right of the note shows two lists. **Linked from** has the notes that link to the open one, each with the line that holds the link. **Links to** has what the open note links to, each with its folder.
 
 - `Ctrl + L` goes to the pane. The arrows move through both lists, and `Enter` opens the selected note.
-- A link to a note that does not exist yet is grayed and marked *Not created yet*. `Enter` or a click creates it.
+- A link to a note that does not exist yet is grayed and marked *Not created yet*. `Enter` or a click creates it. A PDF, a picture or a table that is not in the vault is marked *File not found*, and nothing is created in its place.
 - `Ctrl + click` opens the note in the pane beside.
 - The pane shows while there is room for it. It can also go to the left, or into a tab. See [Docks](tabs-and-panes.md#docks).
 - Links written with an alias, and links inside tables, count.

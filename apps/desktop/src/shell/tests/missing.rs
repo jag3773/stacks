@@ -77,3 +77,25 @@ fn a_note_comes_back_from_the_trash_to_its_folder(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "d/e/Lost.md")));
     assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|note| note.path == root.join("d/e/Lost.md"))));
 }
+
+#[gpui::test]
+fn a_file_that_is_not_there_does_not_become_a_note(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "missing-file");
+    let alpha = root.join("Alpha.md");
+    fs::write(&alpha, "---\nattachments: [\"[[gone.pdf]]\"]\n---\n# Alpha\n![[lost.png]] [[Absente]]\n").unwrap();
+    // A note may have such a name: it still opens.
+    fs::write(root.join("notes.txt.md"), "# Notes\n").unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    settle(cx);
+    let before = fs::read_dir(&*root).unwrap().count();
+    for link in ["gone.pdf", "lost.png", "New/Table.CSV", "gone.pdf#page=3"] {
+        shell.update_in(cx, |s, window, cx| s.open(&alpha, window, cx));
+        assert_eq!(follow(&shell, cx, link), Some(alpha.clone()), "{link}");
+    }
+    assert_eq!(fs::read_dir(&*root).unwrap().count(), before, "a note or a folder was made");
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "gone.pdf n'est pas dans le coffre")));
+    // The Links panel does not call it a note to write.
+    let said = |link| shell.read_with(cx, |_, _| super::super::missing::not_there(link));
+    assert_eq!((said("d/gone.pdf"), said("Absente")), ("Fichier introuvable", "Pas encore créée"));
+    assert_eq!(follow(&shell, cx, "notes.txt"), Some(root.join("notes.txt.md")));
+}

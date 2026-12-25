@@ -139,19 +139,19 @@ impl Shell {
             Entry::From(ix) | Entry::To(ix) => ix,
         };
         let Some(row) = self.nav.rows_of(Mode::Links).get(ix) else { return div().into_any_element() };
-        let missing = self.missing_link(ix).is_some();
+        let missing = self.missing_link(ix);
         let selected =
             self.nav.sel().as_ref() == Some(&row.path) && (self.nav.sel_row() == ix || self.nav.mode() != Mode::Links);
         let detail = match ix < from {
             true => self.backlinks.rows.get(ix).map(|(_, line)| line.clone()).unwrap_or_default(),
-            false if missing => tr("Not created yet", "Pas encore créée").to_string(),
+            false if let Some(link) = &missing => missing::not_there(link).to_string(),
             false => {
                 let root = self.vault.as_deref().unwrap_or(Path::new(""));
                 row.path.parent().map(|dir| vault::rel(root, dir)).unwrap_or_default()
             }
         };
         let selector = format!("{}-{}", if ix < from { "nav-row" } else { "link-to" }, row.name);
-        let (path, there) = (row.path.clone(), !missing);
+        let (path, there) = (row.path.clone(), missing.is_none());
         div()
             .id(("link", ix))
             .debug_selector(move || selector.clone())
@@ -169,7 +169,7 @@ impl Shell {
                 div()
                     .truncate()
                     .text_size(t.font_body())
-                    .text_color(if missing { t.soft } else { t.text })
+                    .text_color(if !there { t.soft } else { t.text })
                     .child(row.name.clone()),
             )
             .when(!detail.is_empty(), |d| {

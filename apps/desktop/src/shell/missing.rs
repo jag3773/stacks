@@ -9,6 +9,8 @@ enum Found {
     Note(PathBuf),
     /// Nothing: the folder it goes in, which exists now.
     Folder(PathBuf),
+    /// Nothing, and the link names a picture, a PDF, a table: there is no note to write.
+    NoFile,
     Refused(PathBuf, std::io::Error),
 }
 
@@ -30,15 +32,26 @@ fn prepare(index: Option<&VaultIndex>, link: &str, from: Option<&Path>, root: &P
     if let Some(path) = vault::name_taken(&folder, &format!("{name}.md")) {
         return Found::Note(path);
     }
+    if logic::files::is_file_shown(Path::new(link)) {
+        return Found::NoFile;
+    }
     match fs::create_dir_all(&folder) {
         Ok(()) => Found::Folder(folder),
         Err(e) => Found::Refused(folder, e),
     }
 }
 
+/// What to say of a link nothing answers: a note may be written, a file is only not there.
+pub(super) fn not_there(link: &str) -> &'static str {
+    match logic::files::is_file_shown(Path::new(link)) {
+        true => tr("File not found", "Fichier introuvable"),
+        false => tr("Not created yet", "Pas encore créée"),
+    }
+}
+
 impl Shell {
     /// Opens the note `link` names, created if there is none: in the folder of the link, otherwise where the vault puts
-    /// new notes, otherwise at its top. A day goes where the daily notes are.
+    /// new notes, otherwise at its top. A day goes where the daily notes are. A file that is not there is only said.
     pub(super) fn create_missing(&mut self, link: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(day) = self.habits.daily.day_named(link, today()) {
             return self.open_daily(day, window, cx);
@@ -53,6 +66,7 @@ impl Shell {
         };
         let dir = dir.unwrap_or_else(|| self.new_note_dir().map(|dir| vault::rel(&root, &dir)).unwrap_or_default());
         let (index, link, title) = (self.indexing.index.clone(), link.to_string(), name.clone());
+        let file = link.rsplit('/').next().unwrap_or_default().to_string();
         cx.spawn_in(window, async move |this, cx| {
             let vault = root.clone();
             let work = async move { prepare(index.as_deref(), &link, from.as_deref(), &root, &dir, &name) };
@@ -65,6 +79,10 @@ impl Shell {
                     this.fresh_tab(window, cx);
                     this.new_note_at(vault::new_note_text(&title), Some(dir), cx);
                     window.focus(&this.pane().editor.focus_handle(cx), cx);
+                }
+                Found::NoFile => {
+                    let said = format!("{file} {}", tr("is not in the vault", "n'est pas dans le coffre"));
+                    this.say(Tone::Info, said, cx);
                 }
                 Found::Refused(dir, e) => this.fail(tr("Note not created", "Note non créée"), &dir, e, cx),
             })

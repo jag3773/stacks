@@ -147,7 +147,7 @@ impl Shell {
             false => (Corner::BottomLeft, link.origin - point(px(0.), gap)),
         };
         let said = match (&card.path, &card.text) {
-            (None, _) => Some(tr("Not created yet", "Pas encore créée")),
+            (None, _) => Some(missing::not_there(&card.title)),
             (_, None) => Some(tr("Nothing to preview", "Aucun aperçu")),
             _ => None,
         };
