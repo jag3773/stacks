@@ -9,7 +9,7 @@ use std::{
     fs,
     io::{BufRead, BufReader},
     process::{Command, Stdio},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use common::{Draw, path};
@@ -39,7 +39,12 @@ fn kill_during_write_leaves_old_or_new() {
     fs::write(&note, text(b'a')).unwrap();
     let mut draw = Draw(0x5eed);
     let (mut seen, mut left) = ([0, 0], 0);
+    let vault = Vault::open(&root).unwrap();
     for round in 0..200 {
+        // The kill falls in one of the first writes, however slow the disk is at this moment.
+        let start = Instant::now();
+        vault.write(&path("note.md"), &text(b'a')).unwrap();
+        let some_writes = 4 * start.elapsed().as_micros() as usize;
         let mut child = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "kill_during_write_leaves_old_or_new", "--nocapture"])
             .env(CHILD, root.as_os_str())
@@ -49,7 +54,7 @@ fn kill_during_write_leaves_old_or_new() {
             .unwrap();
         let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
         assert!(lines.any(|line| line.unwrap() == "writing"), "round {round}: the child writes");
-        std::thread::sleep(Duration::from_micros(draw.below(12_000) as u64));
+        std::thread::sleep(Duration::from_micros(draw.below(some_writes) as u64));
         child.kill().unwrap();
         child.wait().unwrap();
         let now = fs::read(&note).unwrap();

@@ -41,14 +41,14 @@ impl Index {
     ) -> Result<bool, StoreError> {
         let mut tries = 0;
         loop {
-            let (text, stamp) = self.vault().read_text_stamped(note)?;
+            let text = self.vault().read_text(note)?;
             let new = targets
                 .iter()
                 .fold(text.clone(), |text, target| logic::embed::rename_heading(&text, target, was, now).0);
             if new == text {
                 return Ok(false);
             }
-            match self.vault().write_expecting(note, new.as_bytes(), Expect::Unchanged(stamp)) {
+            match self.vault().write_expecting(note, new.as_bytes(), Expect::Content(text.as_bytes())) {
                 Err(StoreError::ChangedOnDisk(_)) if tries < 3 => tries += 1,
                 other => return other.map(|_| true),
             }

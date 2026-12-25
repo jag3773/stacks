@@ -190,7 +190,7 @@ impl Index {
     fn rewrite(&self, rewrite: &Rewrite) -> Result<bool, StoreError> {
         let mut tries = 0;
         loop {
-            let (text, stamp) = self.vault().read_text_stamped(&rewrite.note)?;
+            let text = self.vault().read_text(&rewrite.note)?;
             // A new name that is also an old one would be changed twice: only on the text of the plan.
             let chained =
                 [&rewrite.targets, &rewrite.paths].iter().any(|map| map.values().any(|new| map.contains_key(new)));
@@ -201,7 +201,7 @@ impl Index {
             if new == text {
                 return Ok(false);
             }
-            match self.vault().write_expecting(&rewrite.note, new.as_bytes(), Expect::Unchanged(stamp)) {
+            match self.vault().write_expecting(&rewrite.note, new.as_bytes(), Expect::Content(text.as_bytes())) {
                 Err(StoreError::ChangedOnDisk(_)) if tries < 3 => tries += 1,
                 other => return other.map(|_| true),
             }

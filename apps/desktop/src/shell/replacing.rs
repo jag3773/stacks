@@ -46,7 +46,7 @@ fn replace(vault: &Vault, planned: Vec<Planned>, swap: &Swap) -> Outcome {
                 return Err(StoreError::ChangedOnDisk(note.clone()));
             }
             let Some((new, count)) = swap_except(&old, swap, &skip) else { return Ok(None) };
-            vault.write_expecting(&note, new.as_bytes(), Expect::Unchanged(stamp))?;
+            vault.write_expecting(&note, new.as_bytes(), Expect::Content(old.as_bytes()))?;
             Ok(Some((old, new, count)))
         });
         match written {
@@ -66,13 +66,10 @@ fn replace(vault: &Vault, planned: Vec<Planned>, swap: &Swap) -> Outcome {
 fn restore(vault: &Vault, swapped: Vec<(PathBuf, String, String)>) -> Outcome {
     let mut done = Outcome::default();
     for (path, old, new) in swapped {
-        let back = vault.relative(&path).ok_or(StoreError::Outside(VaultPath::root())).and_then(|note| {
-            let (now, stamp) = vault.read_text_stamped(&note)?;
-            if now != new {
-                return Err(StoreError::ChangedOnDisk(note));
-            }
-            vault.write_expecting(&note, old.as_bytes(), Expect::Unchanged(stamp))
-        });
+        let back = vault
+            .relative(&path)
+            .ok_or(StoreError::Outside(VaultPath::root()))
+            .and_then(|note| vault.write_expecting(&note, old.as_bytes(), Expect::Content(new.as_bytes())));
         match back {
             Ok(_) => done.written.push((path, new, old)),
             Err(_) => done.changed += 1,

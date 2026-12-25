@@ -91,11 +91,9 @@ impl VaultAccess for IndexedVault {
     fn replace(&self, p: &VaultPath, was: &[u8], bytes: &[u8]) -> Result<(), LibraryError> {
         let (p, vault) = (self.spelled(p), self.0.vault());
         self.change(&p, || {
-            let (now, stamp) = vault.read_stamped(&p)?;
-            if now != was {
-                return Err(StoreError::ChangedOnDisk(p.clone()));
-            }
-            vault.write_expecting(&p, bytes, Expect::Unchanged(stamp))
+            // A note that is gone is said to be, not to have changed.
+            vault.stamp(&p)?;
+            vault.write_expecting(&p, bytes, Expect::Content(was))
         })
     }
 

@@ -15,25 +15,36 @@ use store::{Expect, Profile, ScanPolicy, StoreError, Vault, Verdict};
 fn a_file_changed_by_somebody_else_is_not_overwritten() {
     let s = small("expect", &[("a.md", "one")]);
     let note = path("a.md");
-    let (text, read) = s.vault.read_text_stamped(&note).unwrap();
-    assert_eq!(text, "one");
-    let written = s.vault.write_expecting(&note, b"two", Expect::Unchanged(read)).unwrap();
+    s.vault.write_expecting(&note, b"two", Expect::Content(b"one")).unwrap();
     // Same size, written by another program.
     write(&s.root, "b.md", "oth");
     fs::rename(s.root.join("b.md"), s.root.join("a.md")).unwrap();
-    let refused = s.vault.write_expecting(&note, b"new", Expect::Unchanged(written));
+    let refused = s.vault.write_expecting(&note, b"new", Expect::Content(b"two"));
     assert!(matches!(refused, Err(StoreError::ChangedOnDisk(p)) if p == note));
     assert_eq!(s.vault.read_text(&note).unwrap(), "oth");
     // Removed meanwhile: that is a change too, and the note does not come back by itself.
     fs::remove_file(s.root.join("a.md")).unwrap();
-    assert!(matches!(
-        s.vault.write_expecting(&note, b"x", Expect::Unchanged(written)),
-        Err(StoreError::ChangedOnDisk(_))
-    ));
+    assert!(matches!(s.vault.write_expecting(&note, b"x", Expect::Content(b"two")), Err(StoreError::ChangedOnDisk(_))));
     assert!(!s.vault.exists(&note));
     s.vault.write_expecting(&note, b"back", Expect::Absent).unwrap();
     assert!(matches!(s.vault.write_expecting(&note, b"x", Expect::Absent), Err(StoreError::NameTaken(_))));
     assert_eq!(fs::read_dir(&*s.root).unwrap().count(), 1, "nothing staged is left");
+}
+
+/// Two saves in a row may leave a file with the size, date and number of the one that was read: the clock of a
+/// disk goes by steps of some milliseconds, and a number that is free is used again.
+#[test]
+fn a_change_that_only_the_content_shows_is_not_overwritten() {
+    let s = small("same-state", &[("a.md", "one")]);
+    let (note, file) = (path("a.md"), s.root.join("a.md"));
+    let read = s.vault.stamp(&note).unwrap();
+    let date = fs::metadata(&file).unwrap().modified().unwrap();
+    fs::write(&file, "oth").unwrap();
+    fs::File::options().write(true).open(&file).unwrap().set_modified(date).unwrap();
+    assert_eq!(s.vault.stamp(&note).unwrap(), read);
+    let refused = s.vault.write_expecting(&note, b"new", Expect::Content(b"one"));
+    assert!(matches!(refused, Err(StoreError::ChangedOnDisk(_))), "{refused:?}");
+    assert_eq!(s.vault.read_text(&note).unwrap(), "oth");
 }
 
 #[test]

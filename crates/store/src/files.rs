@@ -24,9 +24,10 @@ type Result<T> = std::result::Result<T, StoreError>;
 
 /// What a write expects to find.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Expect {
-    /// The file as it was read. Otherwise `ChangedOnDisk`: read again and merge.
-    Unchanged(Stamp),
+pub enum Expect<'a> {
+    /// The file with the content that was read. Otherwise `ChangedOnDisk`: read again and merge. Its date and size
+    /// would not do: two saves in the same step of the disk's clock can leave them as they were.
+    Content(&'a [u8]),
     /// No file. Otherwise `NameTaken`.
     Absent,
 }
@@ -130,7 +131,7 @@ impl Vault {
     /// takes its place.
     // ponytail: on Windows and on disks that cannot exchange two files, a program that writes between that
     // check and the rename is overwritten; it lasts some microseconds.
-    pub fn write_expecting(&self, p: &VaultPath, bytes: &[u8], expect: Expect) -> Result<Stamp> {
+    pub fn write_expecting(&self, p: &VaultPath, bytes: &[u8], expect: Expect<'_>) -> Result<Stamp> {
         let path = self.writable(p)?;
         match expect {
             Expect::Absent => {
@@ -140,8 +141,9 @@ impl Vault {
                     rename_new(staged, real).map_err(|e| StoreError::from_io(p, e))
                 })
             }
-            Expect::Unchanged(stamp) => {
-                let same = |real: &Path| fs::metadata(real).is_ok_and(|m| Stamp::of(&m) == stamp);
+            Expect::Content(was) => {
+                let size = |real: &Path| fs::metadata(real).is_ok_and(|m| m.len() == was.len() as u64);
+                let same = |real: &Path| size(real) && read_file(real).is_ok_and(|(now, _)| now == was);
                 if !same(&path) {
                     return Err(StoreError::ChangedOnDisk(p.clone()));
                 }

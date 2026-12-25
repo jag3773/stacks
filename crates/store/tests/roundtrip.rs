@@ -19,15 +19,15 @@ fn roundtrip_changes_no_byte() {
         vault.files(&VaultPath::root()).unwrap().into_iter().filter(VaultPath::is_note).collect();
     assert!(notes.len() >= 40, "{}", notes.len());
     for note in &notes {
-        let (text, stamp) = vault.read_text_stamped(note).unwrap_or_else(|e| panic!("{note}: {e}"));
+        let text = vault.read_text(note).unwrap_or_else(|e| panic!("{note}: {e}"));
         // Both ways to save: whatever is there, then only what was read.
         vault.write(note, text.as_bytes()).unwrap();
+        let other = format!("{text}more");
         assert!(matches!(
-            vault.write_expecting(note, text.as_bytes(), Expect::Unchanged(stamp)),
+            vault.write_expecting(note, text.as_bytes(), Expect::Content(other.as_bytes())),
             Err(StoreError::ChangedOnDisk(_))
         ));
-        let (text, stamp) = vault.read_text_stamped(note).unwrap();
-        let after = vault.write_expecting(note, text.as_bytes(), Expect::Unchanged(stamp)).unwrap();
+        let after = vault.write_expecting(note, text.as_bytes(), Expect::Content(text.as_bytes())).unwrap();
         assert_eq!(vault.stamp(note).unwrap(), after, "the stamp returned is that of the file written");
     }
     // Same names, spelled the same, same bytes, and no file more.
