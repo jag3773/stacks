@@ -111,3 +111,40 @@ fn what_another_program_writes_during_a_merge_outlives_its_undo() {
     }
     assert!(lost.is_empty(), "lost in the rounds {lost:?}");
 }
+
+/// The note that goes is written by another program meanwhile: what it wrote is in the merge, or the note stays.
+#[test]
+fn what_another_program_writes_in_a_note_being_merged_does_not_go_to_the_trash_unread() {
+    let s = vault("merge-source");
+    let mut index = s.index();
+    let (mut lost, mut stayed) = (Vec::new(), 0);
+    for round in 0..120 {
+        for (name, text) in [("Host.md", HOST), ("d/Old.md", SOURCE), ("a.md", LINKS)] {
+            write(&s.root, name, text);
+        }
+        index.refresh().unwrap();
+        let merged = std::thread::scope(|threads| {
+            threads.spawn(|| {
+                std::thread::sleep(std::time::Duration::from_micros(round * 40));
+                fs::write(s.root.join("other.tmp"), format!("{SOURCE}\ntheirs")).unwrap();
+                if s.root.join("d/Old.md").exists() {
+                    fs::rename(s.root.join("other.tmp"), s.root.join("d/Old.md")).unwrap();
+                }
+            });
+            index.merge_note(&path("d/Old.md"), &path("Host.md"))
+        });
+        match merged {
+            Ok(merged) => {
+                if text(&s, merged.trashed.as_str()).contains("theirs") && !text(&s, "Host.md").contains("theirs") {
+                    lost.push(round);
+                }
+            }
+            Err(_) => {
+                stayed += 1;
+                assert!(text(&s, "d/Old.md").contains("theirs"), "round {round}");
+                assert_eq!((text(&s, "Host.md"), text(&s, "a.md")), (HOST.into(), LINKS.into()), "round {round}");
+            }
+        }
+    }
+    assert!(lost.is_empty(), "only in the trash, in the rounds {lost:?}; the note stayed {stayed} times");
+}
