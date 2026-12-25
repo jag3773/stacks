@@ -76,7 +76,7 @@ What the probe can and cannot show:
 | HTML in a note | missing | Only `<u>` and `<mark>` | [read] |
 | Block refs `^id` | partial | Existing ids work in links and embeds. A block with no id does not get one | `logic/embed.rs`, `views/editor/completion.rs:108` |
 | Aliases | has | `aliases:` and `alias:`, in any case and any form of YAML | `logic/markdown/front.rs` |
-| Image size `![[p.png\|300]]` | partial | Read (`300`, `300x200`, `![alt\|300](p.png)`), not used on screen | `logic/markdown/picture.rs` |
+| Image size `![[p.png\|300]]` | has | On screen and in print; never wider than the text. Not set with the pointer | `Size::drawn` in `logic/markdown/picture.rs`, `views/editor/layout.rs` |
 | Two images on one line | partial | All are read and indexed; only the first is drawn | `images` in `logic/markdown/picture.rs` |
 | Nested tags `#a/b` | partial | Parsed, but shown flat | `logic/markdown/tag.rs` |
 | YAML tag forms | has | `tags` or `tag`, in any case, as a list, a text with commas or spaces, over several lines, with comments. `B` and `b` are one tag | `front_tags` in `logic/markdown/front.rs` |

@@ -15,6 +15,21 @@ pub struct Size {
     pub height: Option<u32>,
 }
 
+impl Size {
+    /// The size drawn of a picture of `natural` size where `widest` fits: the one asked for, or its own; a width alone
+    /// keeps the proportions, and so does what is brought back to `widest`.
+    pub fn drawn(asked: Option<Size>, natural: (f32, f32), widest: f32) -> (f32, f32) {
+        let natural = (natural.0.max(1.), natural.1.max(1.));
+        let (w, h) = match asked {
+            Some(Size { width, height: Some(height) }) => (width as f32, height as f32),
+            Some(Size { width, height: None }) => (width as f32, natural.1 * width as f32 / natural.0),
+            None => natural,
+        };
+        let scale = (widest / w).min(1.);
+        (w * scale, h * scale)
+    }
+}
+
 /// `alt|300`: the size after the bar of the text of a picture.
 pub(super) fn alt_size(alt: &str) -> Option<Size> {
     size(alt.rsplit_once('|')?.1)
@@ -69,6 +84,20 @@ fn image_of(line: &str, found: Found) -> Option<Image> {
 mod tests {
     use super::super::read;
     use super::*;
+
+    #[test]
+    fn a_picture_is_drawn_at_the_size_asked_for() {
+        let drawn = |asked: Option<(u32, Option<u32>)>| {
+            Size::drawn(asked.map(|(width, height)| Size { width, height }), (400., 200.), 500.)
+        };
+        assert_eq!(drawn(None), (400., 200.));
+        assert_eq!(drawn(Some((100, None))), (100., 50.));
+        // Larger than it is, as far as the page goes; stretched if both are given.
+        assert_eq!(drawn(Some((450, None))), (450., 225.));
+        assert_eq!(drawn(Some((1000, None))), (500., 250.));
+        assert_eq!(drawn(Some((100, Some(100)))), (100., 100.));
+        assert_eq!(Size::drawn(None, (0., 0.), 500.), (1., 1.));
+    }
 
     #[test]
     fn pictures_have_a_size() {

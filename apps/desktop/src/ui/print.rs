@@ -546,12 +546,18 @@ impl Rows {
         }
     }
 
-    /// The picture or the embed written `path` on a line.
-    fn embed(&mut self, path: &str, find: &dyn Fn(&str) -> Found, ink: &Ink, depth: usize) {
+    /// The picture or the embed written on a line.
+    fn embed(&mut self, image: &md::Image, find: &dyn Fn(&str) -> Found, ink: &Ink, depth: usize) {
+        let path = image.path.as_str();
+        // What is asked for is in CSS pixels.
+        let sized = |(w, h): (f32, f32)| {
+            let (w, h) = md::Size::drawn(image.size, (w / PX, h / PX), f32::MAX);
+            (w * PX, h * PX)
+        };
         match find(path) {
             Found::Picture(bytes) => match mime(&bytes) {
                 Some(mime) => match raster_size(&bytes) {
-                    Some(size) => self.picture(&bytes, mime, size, 0.),
+                    Some(size) => self.picture(&bytes, mime, sized(size), 0.),
                     None => self.missing(path.to_string(), ink),
                 },
                 None => {
@@ -563,7 +569,10 @@ impl Rows {
                     || svg::readable(&text, false),
                     |d| d.to_svg(u32::from_be_bytes([0, ink.rgb[0], ink.rgb[1], ink.rgb[2]])),
                 );
-                self.figure(&drawn, path, 0., ink);
+                match svg::parse(&drawn, ink.fonts).map(|t| (t.size().width() * PX, t.size().height() * PX)) {
+                    Some(size) => self.picture(drawn.as_bytes(), "image/svg+xml", sized(size), 0.),
+                    None => self.missing(path.to_string(), ink),
+                }
             }
             // ponytail: the embedded rows are moved 12 points right after being laid out at full width,
             // so a long line can reach into the right margin; lay them out narrower if it shows.
@@ -647,12 +656,12 @@ impl Rows {
                 self.push(Row { before: 4., h: 12., svg, links: Vec::new(), keep: false, frame: None });
                 continue;
             }
-            if let Some((range, path)) = md::image(line) {
-                let rest = format!("{}{}", &line[..range.start], &line[range.end..]);
+            if let Some(image) = md::image(line) {
+                let rest = format!("{}{}", &line[..image.range.start], &line[image.range.end..]);
                 if !rest.trim().is_empty() {
                     self.lines(&inline(&rest, 0, body), 0., body, &ink.text, ink, 0., "", None, false);
                 }
-                self.embed(&path, find, ink, depth);
+                self.embed(&image, find, ink, depth);
                 continue;
             }
             if let Some((range, source, true)) = md::math(line)
@@ -1145,6 +1154,8 @@ mod tests {
         assert_eq!(raster_size(&png), Some((2. * PX, PX)));
         let printed = print("![](p.png)", crate::ui::assets::APP_FONTS, &|_| Found::Picture(png.clone()));
         assert!(printed.missing.is_empty() && printed.pages[0].svg.contains("data:image/png;base64"));
+        let printed = print("![x|100](p.png)", crate::ui::assets::APP_FONTS, &|_| Found::Picture(png.clone()));
+        assert!(printed.pages[0].svg.contains(r#"width="75.00" height="37.50" preserve"#), "{}", printed.pages[0].svg);
     }
 
     #[test]

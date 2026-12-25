@@ -36,6 +36,7 @@ mod panel_rows;
 mod panes;
 #[cfg(unix)]
 mod paste_failure;
+mod picture_size;
 mod places;
 mod properties;
 mod properties_yaml;

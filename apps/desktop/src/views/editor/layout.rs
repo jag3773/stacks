@@ -432,8 +432,8 @@ pub(super) struct Shaped {
     pub(super) subs: Vec<(usize, usize, usize)>,
     /// Formula on the line: its source, and whether it is display (block) math.
     pub(super) formula: Option<(String, bool)>,
-    /// Path of the picture the line points to.
-    pub(super) picture: Option<String>,
+    /// The picture the line points to.
+    pub(super) picture: Option<md::Image>,
 }
 
 /// Figure ready to draw (`None`: invalid source) and its size.
@@ -1297,9 +1297,8 @@ impl Editor {
                                 flags.fill(md::DIM);
                             }
                         }
-                        let picture = (!code).then(|| md::image(line)).flatten().map(|(range, path)| {
-                            flags[range].iter_mut().for_each(|f| *f |= md::DIM);
-                            path
+                        let picture = (!code).then(|| md::image(line)).flatten().inspect(|image| {
+                            flags[image.range.clone()].iter_mut().for_each(|f| *f |= md::DIM);
                         });
                         // Outside the cursor's line, `->`, `!=`… display as signs;
                         // the text itself does not change.
@@ -1388,8 +1387,13 @@ impl Editor {
                 // ponytail: one picture per line, looked up in the note's folder, at the
                 // vault root, then by its name in the whole vault; inline
                 // pictures (http) are not loaded.
-                let file = made.picture.as_ref().and_then(|path| find_picture(&self.dirs, &self.vault.images, path));
+                let file = made.picture.as_ref().and_then(|p| find_picture(&self.dirs, &self.vault.images, &p.path));
                 let has_file = file.is_some();
+                let asked = made.picture.as_ref().filter(|_| has_file).and_then(|p| p.size);
+                let drawn_at = |w: f32, h: f32| {
+                    let (w, h) = md::Size::drawn(asked, (w, h), width.into());
+                    size(px(w), px(h))
+                };
                 let svg = file.as_ref().is_some_and(|f| f.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")));
                 // The picture wins over a formula on the same line: it is what is drawn.
                 enlarge = file
@@ -1429,16 +1433,14 @@ impl Editor {
                     };
                     let natural = |d: gpui::DevicePixels| d.0 as f32;
                     let (w, h) = (natural(image.size(0).width), natural(image.size(0).height));
-                    let scale = (f32::from(width) / w.max(1.)).min(1.);
-                    Some((image, size(px(w * scale), px(h * scale))))
+                    Some((image, drawn_at(w, h)))
                 });
                 let image = image.or_else(|| {
                     let (image, s) = drawing?;
                     let rendered = image.use_render_image(window, cx);
                     loading |= rendered.is_none();
                     let image = rendered?;
-                    let scale = (width / s.width).min(1.);
-                    Some((image, size(s.width * scale, s.height * scale)))
+                    Some((image, drawn_at(s.width.into(), s.height.into())))
                 });
                 let enlarge = enlarge.filter(|_| image.is_some());
                 // `![[Note#Heading]]` alone on a line, that is no picture and no other file: the section it points at,

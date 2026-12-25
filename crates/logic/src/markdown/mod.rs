@@ -720,10 +720,9 @@ pub fn symbols(line: &str, from: usize, flags: &[u16]) -> Vec<(usize, usize, &'s
     out
 }
 
-/// First image of the line, `![alt](path)` or `![[path]]`: its range
-/// and its path.
-pub fn image(line: &str) -> Option<(Range<usize>, String)> {
-    images(line).into_iter().next().map(|image| (image.range, image.path))
+/// First image of the line, `![alt](path)` or `![[path]]`.
+pub fn image(line: &str) -> Option<Image> {
+    images(line).into_iter().next()
 }
 
 /// First formula of the line, `$$…$$` or `$…$`: its range, its source, and
@@ -1229,6 +1228,7 @@ mod tests {
         let mut f = vec![0u16; line.len()];
         inline(line, 0, &mut f);
         assert_eq!(symbols(line, 0, &f), vec![(2, 2, "→"), (7, 2, "≠"), (21, 3, "↔")]);
+        let image = |line: &str| super::image(line).map(|image| (image.range, image.path));
         assert_eq!(image("voir ![un chat](img/le%20chat.png \"titre\") ici"), Some((5..42, "img/le chat.png".into())));
         assert_eq!(image("![[photo.jpg|300]]"), Some((0..18, "photo.jpg".into())));
         assert_eq!((image("![]()"), image("[lien](a.png)")), (None, None));
