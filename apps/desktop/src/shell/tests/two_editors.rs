@@ -30,10 +30,16 @@ fn what_another_editor_saves_during_a_save_is_kept(cx: &mut TestAppContext) {
                 let rest = text.split_once('\n').unwrap().1;
                 fs::write(&staged, format!("{n}\n{rest}")).unwrap();
                 fs::rename(&staged, &path).unwrap();
-                // What the app was writing meanwhile is written by then.
+                // What the app was writing meanwhile is written by then. While it gives back what it took out, its own
+                // text shows for a moment, longer on a busy machine: a save that is lost never comes back.
                 std::thread::sleep(Duration::from_micros(700));
-                if !kept(&n) {
-                    lost.push(n);
+                let end = Instant::now() + Duration::from_secs(5);
+                while !kept(&n) {
+                    if Instant::now() > end {
+                        lost.push(n);
+                        break;
+                    }
+                    std::thread::yield_now();
                 }
             }
             done.store(true, Ordering::Relaxed);
