@@ -49,6 +49,11 @@ impl Shell {
         self.dialog.as_ref()?.view.clone().downcast().ok()
     }
 
+    /// `view` is still the dialog shown: an answer to it may close it, and no other.
+    pub(super) fn shows_dialog(&self, view: gpui::EntityId) -> bool {
+        self.dialog.as_ref().is_some_and(|dialog| dialog.view.entity_id() == view)
+    }
+
     /// The keys stay in the dialog, whatever happens to the page under it.
     pub(super) fn hold_dialog(&self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(dialog) = &self.dialog else { return };

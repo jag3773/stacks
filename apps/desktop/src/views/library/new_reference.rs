@@ -112,10 +112,9 @@ impl NewReference {
         cx.emit(NewReferenceEvent::Create(input));
     }
 
+    /// Also while the source is filed, which may wait for an import: a message then says what came of it.
     fn cancel(&mut self, cx: &mut Context<Self>) {
-        if !self.writing() {
-            cx.emit(NewReferenceEvent::Cancel);
-        }
+        cx.emit(NewReferenceEvent::Cancel);
     }
 }
 
@@ -148,8 +147,9 @@ impl Render for NewReference {
             .child(labelled("reference-date", date, "1998", &self.date, t, window, cx))
             .child(labelled("reference-identifier", identifier, "", &self.identifier, t, window, cx));
         let busy = self.writing();
+        let leave = if busy { tr("Close", "Fermer") } else { tr("Cancel", "Annuler") };
         let buttons = vec![
-            button("dialog-cancel", tr("Cancel", "Annuler"), false, busy, t)
+            button("dialog-cancel", leave, false, false, t)
                 .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
                 .into_any_element(),
             button("dialog-confirm", tr("File in library", "Ranger dans la bibliothèque"), true, busy, t)

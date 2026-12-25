@@ -113,6 +113,7 @@ impl Shell {
             MergeEvent::Merge(plans) => this.merge_now(view, plans.clone(), listed, window, cx),
             MergeEvent::Cancel if listed => this.review_duplicates(window, cx),
             MergeEvent::Cancel => this.close_dialog(window, cx),
+            MergeEvent::GiveUp => this.give_up_job(window, cx),
         })
         .detach();
         self.show_dialog(&view, window, cx);

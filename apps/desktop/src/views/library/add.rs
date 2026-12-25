@@ -143,10 +143,9 @@ impl Add {
         }
     }
 
+    /// Also while the source is filed, which may wait for an import: a message then says what came of it.
     fn cancel(&mut self, cx: &mut Context<Self>) {
-        if !self.writing() {
-            cx.emit(AddEvent::Cancel);
-        }
+        cx.emit(AddEvent::Cancel);
     }
 
     /// The four steps, as far as they are done.
@@ -260,9 +259,10 @@ impl Render for Add {
             Answer::Here(_) => tr("Open", "Ouvrir"),
             Answer::Found(_) => tr("File in library", "Ranger dans la bibliothèque"),
         };
+        let leave = if busy { tr("Close", "Fermer") } else { tr("Cancel", "Annuler") };
         let off = busy || asking || self.text(cx).is_empty();
         let buttons = vec![
-            button("dialog-cancel", tr("Cancel", "Annuler"), false, busy, t)
+            button("dialog-cancel", leave, false, false, t)
                 .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
                 .into_any_element(),
             button("dialog-by-hand", tr("Enter by hand", "Saisir à la main"), false, busy, t)

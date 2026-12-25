@@ -25,6 +25,8 @@ pub enum MergeEvent {
     Plan(VaultPath, Ticket),
     Merge(Vec<MergePlan>),
     Cancel,
+    /// Left once the merge is asked for: it is given up if it waits for its turn, else it ends first.
+    GiveUp,
 }
 
 pub struct Merge {
@@ -117,9 +119,7 @@ impl Merge {
     }
 
     fn cancel(&mut self, cx: &mut Context<Self>) {
-        if !self.writing() {
-            cx.emit(MergeEvent::Cancel);
-        }
+        cx.emit(if self.writing() { MergeEvent::GiveUp } else { MergeEvent::Cancel });
     }
 
     fn body(&self, cx: &mut Context<Self>) -> Div {
@@ -177,7 +177,7 @@ impl Render for Merge {
         let t = self.theme;
         let busy = self.writing();
         let buttons = vec![
-            button("dialog-cancel", tr("Cancel", "Annuler"), false, busy, t)
+            button("dialog-cancel", tr("Cancel", "Annuler"), false, false, t)
                 .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
                 .into_any_element(),
             button("dialog-confirm", tr("Merge", "Fusionner"), true, busy || self.plans().is_empty(), t)

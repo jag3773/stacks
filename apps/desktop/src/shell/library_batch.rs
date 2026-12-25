@@ -216,7 +216,10 @@ impl Shell {
             return self.say_with(Tone::Info, still, Some(Undo::Library(kept)), cx);
         }
         let label = tr("Undoing", "Annulation");
-        self.start_job(
+        // Not begun, it takes nothing: the way back is still whole.
+        let (undo, still) = (Undo::Library(kept.clone()), tr("Not undone yet", "Pas encore annulé"));
+        let again = undo.clone();
+        let began = self.start_job(
             label,
             window,
             cx,
@@ -224,6 +227,9 @@ impl Shell {
             move |this, done, window, cx| {
                 let done = match done {
                     Ok(done) => done,
+                    Err(LibraryError::Cancelled) => {
+                        return Some(Finished { undo: Some(again), ..Finished::said(Tone::Info, still) });
+                    }
                     Err(why) => return Some(Finished::said(Tone::Failed, why.to_string())),
                 };
                 let as_before = tr("as before", "comme avant");
@@ -238,5 +244,8 @@ impl Shell {
                 Some(Finished::said(Tone::Info, line))
             },
         );
+        if !began {
+            self.say_with(Tone::Info, still, Some(undo), cx);
+        }
     }
 }

@@ -195,13 +195,14 @@ impl Shell {
             view.step = Step::Running(tr("Downloading the PDF", "Téléchargement du PDF").into());
             cx.notify();
         });
+        let own = view.entity_id();
         self.ask_library(
             &shelf,
             window,
             cx,
             move |shelf| Box::pin(async move { shelf.full_text.save(&offer, &from).await }),
             move |this, saved, window, cx| {
-                let open = this.dialog_of::<FindPdf>();
+                let open = this.dialog_of::<FindPdf>().filter(|_| this.shows_dialog(own));
                 match saved {
                     Ok(pdf) => {
                         if open.is_some() {

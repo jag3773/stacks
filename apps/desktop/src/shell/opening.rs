@@ -31,7 +31,9 @@ impl Shell {
         self.load_habits(&root, cx);
         self.indexing = Indexing::default();
         self.library = Default::default();
-        self.toasts.retain(|toast| toast.job.is_none());
+        // What a message or a dialog would do is about the files of the vault that was left.
+        self.toasts.retain(|toast| toast.job.is_none() && toast.undo.is_none() && toast.offer.is_none());
+        self.dialog = None;
         self.scanning = true;
         cx.spawn(async move |this, cx| {
             let folder = root.clone();

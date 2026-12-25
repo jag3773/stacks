@@ -149,6 +149,20 @@ impl Shell {
         }
     }
 
+    /// The button of the last message that has one, for the keys.
+    pub(super) fn answer_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(at) = self.toasts.iter().rposition(|toast| toast.undo.is_some() || toast.offer.is_some()) else {
+            return self.say(Tone::Info, tr("No message offers anything", "Aucun message ne propose rien"), cx);
+        };
+        let toast = self.toasts.remove(at);
+        match (toast.undo, toast.offer) {
+            (Some(undo), _) => self.undo(undo, window, cx),
+            (None, Some(offer)) => self.take_offer(offer, window, cx),
+            (None, None) => {}
+        }
+        cx.notify();
+    }
+
     /// Esc: the failures still shown go away.
     pub(super) fn dismiss_failures(&mut self) {
         self.toasts.retain(|t| t.tone != Tone::Failed);

@@ -4,6 +4,17 @@ use super::*;
 
 pub(super) fn rows() -> Vec<CommandSpec> {
     vec![
+        s::<AnswerMessage>()
+            .does(|this, window, cx| this.answer_message(window, cx))
+            .label(tr("Do what the last message offers", "Faire ce que propose le dernier message"))
+            .icon("c-undo.svg")
+            .group(Library)
+            .also("undo review annuler examiner toast")
+            .help(tr(
+                "Press the button of the last message: undo, review or show",
+                "Appuyer sur le bouton du dernier message : annuler, examiner ou afficher",
+            ))
+            .edit(),
         s::<RefreshReference>()
             .does(|this, window, cx| this.refresh_here(window, cx))
             .label(tr(

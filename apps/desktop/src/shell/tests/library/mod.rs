@@ -9,11 +9,15 @@ mod auto;
 mod citations;
 pub mod cite;
 mod dialogs;
+mod hostile;
 mod import;
 mod jobs;
+mod leaving;
 mod lists;
 mod pdfs;
 mod settings;
+mod unasked;
+mod undo;
 mod upkeep;
 // The host's own: a server on this computer that stands for the whole web.
 #[allow(dead_code, reason = "each test program uses a part of it")]

@@ -114,7 +114,7 @@ impl Shell {
             AddEvent::File => {
                 let Answer::Found(found) = &view.read(cx).answer else { return };
                 let data = found.data.clone();
-                let step = this.file_source(data, None, window, cx);
+                let step = this.file_source(view.entity_id(), data, None, window, cx);
                 view.update(cx, |view, _| view.step = step);
             }
             AddEvent::ByHand => {
@@ -184,7 +184,7 @@ impl Shell {
         cx.subscribe_in(&view, window, move |this, view, event, window, cx| match event {
             NewReferenceEvent::Create(input) => {
                 let step = match manual_reference(input) {
-                    Ok(data) => this.file_source(data, file.clone(), window, cx),
+                    Ok(data) => this.file_source(view.entity_id(), data, file.clone(), window, cx),
                     Err(why) => Step::Failed(why.to_string()),
                 };
                 view.update(cx, |view, cx| {
@@ -201,6 +201,7 @@ impl Shell {
     /// Makes the note of a source and opens it. The step the dialog is then in: it closes once the note is there.
     fn file_source(
         &mut self,
+        dialog: gpui::EntityId,
         data: ReferenceData,
         attached: Option<VaultPath>,
         window: &mut Window,
@@ -239,16 +240,25 @@ impl Shell {
             cx,
             move |shelf| Box::pin(file(shelf)),
             move |this, filed: Result<Filed, _>, window, cx| match filed {
-                Ok(filed) => this.source_filed(filed, &from, window, cx),
-                Err(why) => this.not_filed(&why, cx),
+                Ok(filed) => this.source_filed(dialog, filed, &from, window, cx),
+                Err(why) => this.not_filed(dialog, &why, cx),
             },
         )
         .detach();
         Step::Running(tr("Filing it", "Rangement").into())
     }
 
-    fn source_filed(&mut self, filed: Filed, from: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.dialog_of::<Add>().is_some() || self.dialog_of::<NewReference>().is_some() {
+    fn source_filed(
+        &mut self,
+        dialog: gpui::EntityId,
+        filed: Filed,
+        from: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Whoever closed the dialog does something else by now: the note does not take the page.
+        let awaited = self.shows_dialog(dialog);
+        if awaited {
             self.close_dialog(window, cx);
         }
         let Some(shelf) = self.library.shelf.clone() else { return };
@@ -257,29 +267,35 @@ impl Shell {
             Origin::New(text) => text,
             Origin::There => {
                 self.say(Tone::Info, tr("Already in your library", "Déjà dans votre bibliothèque"), cx);
-                return self.open_source(&filed.note, window, cx);
+                return if awaited {
+                    self.open_source(&filed.note, window, cx)
+                };
             }
             Origin::File => {
                 self.follow_library_moves(cx);
                 self.say(Tone::Done, format!("{} {}", tr("Filed with", "Rangé avec"), filed.citekey), cx);
-                return self.open_source(&filed.note, window, cx);
+                return if awaited {
+                    self.open_source(&filed.note, window, cx)
+                };
             }
         };
         self.made_by_library(&path, &text, cx);
-        self.open_source(&filed.note, window, cx);
+        if awaited {
+            self.open_source(&filed.note, window, cx);
+        }
         let origin = if from.is_empty() { String::new() } else { format!(" ({from})") };
         let said = format!("{} {}{origin}", tr("Added", "Ajoutée :"), filed.citekey);
         self.say_with(Tone::Done, said, Some(Undo::TrashNew(path, text)), cx);
     }
 
-    fn not_filed(&mut self, why: &LibraryError, cx: &mut Context<Self>) {
+    fn not_filed(&mut self, dialog: gpui::EntityId, why: &LibraryError, cx: &mut Context<Self>) {
         let step = Step::Failed(why.to_string());
-        if let Some(add) = self.dialog_of::<Add>() {
+        if !self.shows_dialog(dialog) {
+            self.say(Tone::Failed, why.to_string(), cx);
+        } else if let Some(add) = self.dialog_of::<Add>() {
             add.update(cx, |add, _| add.step = step);
         } else if let Some(reference) = self.dialog_of::<NewReference>() {
             reference.update(cx, |reference, _| reference.step = step);
-        } else {
-            self.say(Tone::Failed, why.to_string(), cx);
         }
     }
 

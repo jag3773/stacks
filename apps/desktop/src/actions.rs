@@ -69,6 +69,7 @@ actions!(
         ImportZotero,
         ImportFile,
         UndoImport,
+        AnswerMessage,
         ShowLibrary,
         ShowInbox,
         LibrarySettings,

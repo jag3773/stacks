@@ -118,7 +118,7 @@ You can set a status, add a collection or remove one, make the citekeys again, o
 - **Repair attachment links** finds the files that sources lost, and links the files named after a source to it. You see each repair before it is done.
 - **Check library health** opens a page with all of this in one place: sources without a citekey, or not named after it, the same citekey twice, attachments not found, properties missing, a status unchanged for a long time. Each line opens the note or puts it right. The page follows the vault while it is open. **Save as a note** writes it in `Stacks health check.md`, beside the folder of your sources.
 
-**Undo**, in the message that follows, takes any of these back, links and names included. A note written in since stays as it is, and is named. The way back is there for a minute, unless you close the message. A note a merge brought back also stays in the trash.
+**Undo**, in the message that follows, takes any of these back, links and names included. A note written in since stays as it is, and is named. The way back is there for a minute, unless you close the message. From the keyboard, **Do what the last message offers** in the palette presses its button. A note a merge brought back also stays in the trash.
 
 ## The PDF of a source
 

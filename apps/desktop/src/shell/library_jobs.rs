@@ -230,6 +230,14 @@ impl Shell {
         }
     }
 
+    /// Stops the last job the user asked for if it waits for its turn. One that began ends as it began.
+    pub(super) fn give_up_job(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let last = self.toasts.iter().filter_map(|toast| toast.job).next_back();
+        if let Some(id) = last.filter(|id| self.library.jobs.waiting.iter().any(|job| job.0 == *id)) {
+            self.stop_job(id, window, cx);
+        }
+    }
+
     fn job_done<T>(
         &mut self,
         id: usize,

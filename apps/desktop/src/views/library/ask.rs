@@ -52,7 +52,7 @@ impl Render for Ask {
         let busy = matches!(self.step, Step::Running(_));
         let body = div().flex().flex_col().gap(t.px(8.)).children(self.lines.iter().cloned());
         let buttons = vec![
-            button("dialog-cancel", tr("Cancel", "Annuler"), false, busy, t)
+            button("dialog-cancel", tr("Cancel", "Annuler"), false, false, t)
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Cancel)))
                 .into_any_element(),
             button("dialog-confirm", self.answer.clone(), true, busy, t)

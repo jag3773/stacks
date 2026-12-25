@@ -1,6 +1,9 @@
 //! One thing the app does with the library by itself, and what it came to.
 
-use ::library::automatic::{Due, Mode};
+use ::library::{
+    automatic::{Due, Mode},
+    settings::Settings,
+};
 use host::Shelf;
 use store::VaultPath;
 
@@ -45,9 +48,25 @@ pub(super) struct Ran {
     pub(super) stayed: Option<(VaultPath, Option<String>)>,
 }
 
+/// The settings still ask for it: it may have waited behind a long job of the user.
+fn is_wanted(work: &Work, settings: &Settings) -> bool {
+    settings.app.automations
+        && match work {
+            // The library looks at their own settings, again right before it writes.
+            Work::File(_) | Work::Complete(_) => true,
+            Work::Extract(_) => settings.extract_on_pdf_save,
+            Work::Send(_) => !settings.send_status.trim().is_empty(),
+            Work::CheckAll | Work::Check(_) => !settings.tablet_folder.trim().is_empty(),
+            Work::Export => settings.auto_export,
+        }
+}
+
 /// Does it, off the UI thread, and gives what there is to tell.
 pub(super) async fn carry_out(shelf: Arc<Shelf>, work: Work) -> Ran {
     let mut ran = Ran::default();
+    if !is_wanted(&work, &shelf.library.settings()) {
+        return ran;
+    }
     let failed = |name: &str, why: String| (Tone::Failed, format!("{name} : {why}"), None);
     match work {
         Work::File(Due { path, tries }) => {
