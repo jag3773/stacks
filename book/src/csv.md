@@ -10,6 +10,8 @@ A `.csv` or `.tsv` file of the vault shows in the tree and opens in a grid, in p
 
 **To change them**, click one in the bar above the grid, or search `table` in the palette. The file is read again that way, and the choice is kept for that file. **Detect automatically** forgets it.
 
+An encoding in which some characters of the file cannot be read shows the table without letting you change it, since saving would destroy them. If another program writes the file again in another encoding, Stacks reads it in that one, even if you had chosen the first.
+
 ## Move
 
 | Key | Action |

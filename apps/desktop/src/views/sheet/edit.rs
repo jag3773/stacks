@@ -54,6 +54,9 @@ impl Sheet {
     }
 
     pub(super) fn begin_edit(&mut self, text: Option<&str>, cx: &mut Context<Self>) {
+        if self.refuses(cx) {
+            return;
+        }
         let (r, c) = self.cursor;
         let text = text.map_or_else(|| self.table.cell(r, c).into_owned(), str::to_string);
         self.edit = Some(Line::new(text));
@@ -142,6 +145,9 @@ impl Sheet {
 
     /// Applies gestures together: a single "undo" reverts them.
     pub(super) fn commit(&mut self, changes: Vec<Change>, cx: &mut Context<Self>) {
+        if self.refuses(cx) {
+            return;
+        }
         let back = self.invert(changes);
         self.history.record(back);
         self.settle(cx);

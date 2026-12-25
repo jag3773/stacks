@@ -14,6 +14,19 @@ pub struct Loaded {
     pub(super) format: Format,
     pub(super) stamp: Option<(SystemTime, u64)>,
     pub(super) seen: Seen,
+    /// Something of the file does not show in its encoding, and saving would destroy it.
+    pub(super) lossy: bool,
+}
+
+/// How a file is to be read.
+#[derive(Clone, Copy)]
+pub enum Reading {
+    /// Encoding, delimiter and header are guessed, except those the user has already chosen for this file.
+    Open,
+    /// Another program wrote it: as it was read before, unless it is in another encoding now.
+    Again(Format),
+    /// As the user has just asked.
+    Chosen(Format),
 }
 
 pub(super) fn stamp_of(path: &Path) -> Option<(SystemTime, u64)> {
@@ -21,9 +34,8 @@ pub(super) fn stamp_of(path: &Path) -> Option<(SystemTime, u64)> {
     Some((meta.modified().ok()?, meta.len()))
 }
 
-/// Reads the file. Without `forced`, encoding, delimiter and header are guessed, except
-/// those the user has already chosen for this file.
-pub fn load(path: &Path, forced: Option<Format>) -> Result<Loaded, String> {
+/// Reads the file. An encoding it is not in any more gives way to the one it is in, unless the user has just chosen it.
+pub fn load(path: &Path, reading: Reading) -> Result<Loaded, String> {
     let fail = |e: std::io::Error| {
         logic::lang::colon(format!("{} {}", tr("Cannot open", "Impossible d'ouvrir"), path.display()), e)
     };
@@ -37,12 +49,29 @@ pub fn load(path: &Path, forced: Option<Format>) -> Result<Loaded, String> {
     let stamp = stamp_of(path);
     let bytes = fs::read(path).map_err(fail)?;
     let seen = Seen::new(&bytes);
-    let format = forced.or_else(|| kept(path).format).unwrap_or_else(|| table::detect(&bytes));
+    let kept = kept(path).format;
+    let mut format = match reading {
+        Reading::Open => kept.unwrap_or_else(|| table::detect(&bytes)),
+        Reading::Again(format) | Reading::Chosen(format) => format,
+    };
+    match reading {
+        Reading::Again(_) if kept.is_none() => {
+            let guessed = table::detect(&bytes);
+            if guessed.encoding != format.encoding {
+                format = guessed;
+            }
+        }
+        Reading::Open | Reading::Again(_) if table::loses(&bytes, format.encoding) => {
+            format.encoding = table::detect(&bytes).encoding;
+        }
+        _ => {}
+    }
+    let lossy = table::loses(&bytes, format.encoding);
     // Checked after decoding: Latin-1 and UTF-16 text is longer than the file.
     let too_big = || logic::lang::colon(path.display(), tr("file too large", "fichier trop gros"));
     let text = table::decode_within(bytes, format.encoding, table::MAX_BYTES).ok_or_else(too_big)?;
     let table = Table::parse(text, format.delimiter);
-    Ok(Loaded { table, format, stamp, seen })
+    Ok(Loaded { table, format, stamp, seen, lossy })
 }
 
 /// What is kept for a file in the config file `tables`: the read settings the user chose (none: guessed), and
@@ -207,6 +236,7 @@ impl Sheet {
         self.format = loaded.format;
         self.table = loaded.table;
         self.stamp = loaded.stamp;
+        self.lossy = loaded.lossy;
         self.disk.saw(loaded.seen);
         self.history.clear();
         self.edit = None;
@@ -220,7 +250,7 @@ impl Sheet {
         if self.dirty || self.stamp == stamp_of(&self.path) {
             return;
         }
-        match load(&self.path, Some(self.format)) {
+        match load(&self.path, Reading::Again(self.format)) {
             Ok(loaded) => self.replace(loaded),
             Err(e) => cx.emit(SheetEvent::Error(e)),
         }
@@ -235,11 +265,26 @@ impl Sheet {
             return;
         }
         remember_format(&self.path, format);
-        match load(&self.path, format) {
-            Ok(loaded) => self.replace(loaded),
+        match load(&self.path, format.map_or(Reading::Open, Reading::Chosen)) {
+            Ok(loaded) => {
+                self.replace(loaded);
+                self.refuses(cx);
+            }
             Err(e) => cx.emit(SheetEvent::Error(e)),
         }
         cx.notify();
+    }
+
+    /// The table may only be read: some of the file does not show in this encoding. It is said.
+    pub(super) fn refuses(&self, cx: &mut Context<Self>) -> bool {
+        if self.lossy {
+            let why = tr(
+                "some characters of this file cannot be read in it. The table can be read, not changed: choose another encoding",
+                "certains caractères de ce fichier y sont illisibles. Le tableau se lit mais ne se modifie pas : choisissez un autre encodage",
+            );
+            cx.emit(SheetEvent::Error(logic::lang::colon(self.format.encoding.label(), why)));
+        }
+        self.lossy
     }
 
     pub fn format(&self) -> Format {

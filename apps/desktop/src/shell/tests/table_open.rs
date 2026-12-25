@@ -190,3 +190,56 @@ fn an_input_method_composes_in_a_cell_and_in_the_palette(cx: &mut TestAppContext
     cx.update(|window, cx| palette.update(cx, |p, cx| p.replace_text_in_range(None, "日本", window, cx)));
     assert_eq!(typed(cx), "日本");
 }
+
+/// Types `text` in the cell the table opens on, and saves.
+fn write_first_cell(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, text: &str) {
+    let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap().clone());
+    sheet.update_in(cx, |s, window, cx| window.focus(&s.focus_handle(cx), cx));
+    cx.simulate_input(text);
+    cx.simulate_keystrokes("enter");
+    sheet.update(cx, |s, cx| assert!(s.flush(cx)));
+}
+
+/// Another program writes an open UTF-8 table again in Windows-1252: a cell edited then loses no accent elsewhere,
+/// even when the way to read the table had been chosen.
+#[gpui::test]
+fn a_table_written_again_in_another_encoding_keeps_its_accents(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = window(cx, "encoding", &[("data.csv", "nom,ville\nRené,X\n".as_bytes())]);
+    open(&shell, cx, &root, "data.csv");
+    for chosen in [false, true] {
+        fs::write(root.join("data.csv"), "nom,ville\nRené,X\n").unwrap();
+        shell.update(cx, |s, cx| s.reread_panes(cx));
+        let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap().clone());
+        if chosen {
+            sheet.update(cx, |s, cx| s.reformat(Some(s.format()), cx));
+        }
+        fs::write(root.join("data.csv"), b"nom,ville\nRen\xe9,Orl\xe9ans\nZo\xeb,X\n").unwrap();
+        // The app's own way: the vault was looked at again.
+        shell.update(cx, |s, cx| s.reread_panes(cx));
+        frames(cx);
+        sheet.update(cx, |s, cx| s.set_view((0, 0), (0., 0.), cx));
+        write_first_cell(&shell, cx, "Y");
+        assert_eq!(fs::read(root.join("data.csv")).unwrap(), b"Y,ville\nRen\xe9,Orl\xe9ans\nZo\xeb,X\n", "{chosen}");
+    }
+}
+
+/// An encoding that cannot say what the file holds shows the table, and lets nothing be written.
+#[gpui::test]
+fn an_encoding_that_loses_characters_only_reads(cx: &mut TestAppContext) {
+    let bytes = b"nom,ville\nZo\xeb,X\n";
+    let (root, shell, cx, _config) = window(cx, "lossy", &[("data.csv", bytes)]);
+    open(&shell, cx, &root, "data.csv");
+    let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap().clone());
+    let utf8 = |s: &crate::views::sheet::Sheet| table::Format { encoding: table::Encoding::Utf8, ..s.format() };
+    sheet.update(cx, |s, cx| s.reformat(Some(utf8(s)), cx));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "ne se modifie pas")));
+    write_first_cell(&shell, cx, "Y");
+    cx.simulate_keystrokes("up delete");
+    sheet.update(cx, |s, cx| assert!(s.flush(cx)));
+    assert_eq!(fs::read(root.join("data.csv")).unwrap(), bytes);
+    // In the encoding of the file, it is written again.
+    sheet.update(cx, |s, cx| s.reformat(None, cx));
+    sheet.update(cx, |s, cx| s.set_view((0, 0), (0., 0.), cx));
+    write_first_cell(&shell, cx, "Y");
+    assert_eq!(fs::read(root.join("data.csv")).unwrap(), b"Y,ville\nZo\xeb,X\n");
+}

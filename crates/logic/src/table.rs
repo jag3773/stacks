@@ -131,7 +131,21 @@ pub fn decode_within(bytes: Vec<u8>, enc: Encoding, max: usize) -> Option<String
     Some(decode(bytes, enc)).filter(|text| text.len() <= max)
 }
 
-/// Decodes losslessly: valid UTF-8 reuses the buffer (zero copy).
+/// Whether reading the file in this encoding loses something of it: written back, it would not be the same file.
+pub fn loses(bytes: &[u8], enc: Encoding) -> bool {
+    match enc {
+        Encoding::Utf8 | Encoding::Utf8Bom => std::str::from_utf8(bytes).is_err(),
+        Encoding::Latin1 | Encoding::Windows1252 => false,
+        Encoding::Utf16Le | Encoding::Utf16Be => {
+            let (pairs, rest) = bytes.as_chunks::<2>();
+            let le = enc == Encoding::Utf16Le;
+            let units = pairs.iter().map(|&p| if le { u16::from_le_bytes(p) } else { u16::from_be_bytes(p) });
+            !rest.is_empty() || char::decode_utf16(units).any(|c| c.is_err())
+        }
+    }
+}
+
+/// Decodes losslessly, unless `loses` says otherwise: valid UTF-8 reuses the buffer (zero copy).
 pub fn decode(mut bytes: Vec<u8>, enc: Encoding) -> String {
     match enc {
         Encoding::Utf8 | Encoding::Utf8Bom => {
@@ -895,6 +909,23 @@ mod tests {
 
     fn text_of(t: &Table) -> String {
         String::from_utf8(written(t, Encoding::Utf8)).unwrap()
+    }
+
+    #[test]
+    fn says_which_encoding_loses_something() {
+        let accented = "Zoé,€\n";
+        for enc in Encoding::ALL.into_iter().filter(|enc| *enc != Encoding::Latin1) {
+            assert!(!loses(&encode(accented, enc).unwrap(), enc), "{}", enc.label());
+        }
+        for (bytes, enc) in [
+            (&b"Zo\xe9,X"[..], Encoding::Utf8),
+            (b"\xff\xfea\0,", Encoding::Utf16Le),
+            (b"\xff\xfe\x00\xd8a\0", Encoding::Utf16Le),
+            (b"\xfe\xff\xd8\x00\0a", Encoding::Utf16Be),
+        ] {
+            assert!(loses(bytes, enc), "{bytes:x?}");
+        }
+        assert!(!loses(b"\x81\xe9", Encoding::Windows1252) && !loses(b"\x81\xe9", Encoding::Latin1));
     }
 
     #[test]

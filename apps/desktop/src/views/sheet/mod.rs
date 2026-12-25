@@ -195,6 +195,8 @@ pub struct Sheet {
     dirty: bool,
     generation: usize,
     disk: Arc<Disk>,
+    /// The file cannot be written back as it was read: see `refuses`.
+    lossy: bool,
     /// The selection was just copied: the icon shows it for a moment.
     copied: bool,
 }
@@ -230,6 +232,7 @@ impl Sheet {
             dirty: false,
             generation: 0,
             disk: Arc::new(Disk::new(loaded.seen)),
+            lossy: loaded.lossy,
             copied: false,
             path,
         };

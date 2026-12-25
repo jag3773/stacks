@@ -10,7 +10,7 @@ impl Shell {
             return false;
         }
         self.mark_place(cx);
-        match sheet::load(path, None) {
+        match sheet::load(path, sheet::Reading::Open) {
             Ok(loaded) => {
                 let theme = self.theme;
                 let sheet = cx.new(|cx| Sheet::new(path.to_path_buf(), loaded, theme, cx));
