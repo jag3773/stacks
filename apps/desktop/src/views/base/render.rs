@@ -172,6 +172,7 @@ impl ListView {
         let bar = floating(t)
             .debug_selector(|| "base-bar".into())
             .occlude()
+            .max_w_full()
             .p(t.px(8.))
             .pl(t.px(16.))
             .max_w_full()

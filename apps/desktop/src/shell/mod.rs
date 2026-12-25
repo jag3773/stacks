@@ -37,6 +37,7 @@ mod library_merge;
 mod library_notes;
 mod library_pdf;
 mod library_places;
+mod library_repair;
 mod library_settings;
 mod library_settings_edit;
 mod library_settings_table;

@@ -463,7 +463,7 @@ impl Shell {
                 groups[2].push((label::<CopyBibliography>(), Do::CopyBibliography));
             }
             if tree {
-                groups[4].extend(self.library_entries(&all));
+                groups[3].extend(self.library_entries(&all));
             }
             if !many {
                 groups[2].push((logic::commands::reveal_label(), Do::Reveal));
@@ -473,14 +473,14 @@ impl Shell {
             }
             if menu.target().is_some() {
                 if !is_dir || many {
-                    groups[3].push((tr("Duplicate", "Dupliquer"), Do::Duplicate));
+                    groups[4].push((tr("Duplicate", "Dupliquer"), Do::Duplicate));
                 }
                 if !many {
-                    groups[3].push((tr("Rename", "Renommer"), Do::Rename));
-                    groups[3].push((tr("Move to…", "Déplacer vers…"), Do::MoveTo));
-                    groups[3].push((tr("Icon…", "Icône…"), Do::Icon));
+                    groups[4].push((tr("Rename", "Renommer"), Do::Rename));
+                    groups[4].push((tr("Move to…", "Déplacer vers…"), Do::MoveTo));
+                    groups[4].push((tr("Icon…", "Icône…"), Do::Icon));
                 }
-                groups[3].push((tr("Move to the trash", "Mettre à la corbeille"), Do::Trash));
+                groups[4].push((tr("Move to the trash", "Mettre à la corbeille"), Do::Trash));
             }
         }
         groups.retain(|g| !g.is_empty());

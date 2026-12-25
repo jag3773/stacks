@@ -192,7 +192,7 @@ impl Batch {
             .child(self.picks("batch-scope", "Notes", scopes, |this, at| this.at = at, cx))
             .child(self.picks("batch-deed", "Action", deeds, |this, at| this.deed = DEEDS[at], cx))
             .children(with)
-            .children(action.map(|action| batch_preview::cautions(&action, sends, t)))
+            .children(action.and_then(|action| batch_preview::cautions(&action, sends, t)))
             .children(self.plan.as_ref().map(|plan| batch_preview::lists(plan, t)))
     }
 }

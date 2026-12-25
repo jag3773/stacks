@@ -66,6 +66,6 @@ fn a_value_edited_since_the_choice_stops_the_merge() {
     assert_eq!(go(&s, std::slice::from_ref(&plan)).stopped, Some(LibraryError::Changed(path(KEEP))));
     assert_eq!(s.text(KEEP), edited);
     assert!(s.vault.disk.trashed().is_empty());
-    s.vault.disk.put(KEEP, &before.replace("Quiet Harbour", "Quiet Harbours"));
+    s.vault.disk.put(KEEP, before.replace("Quiet Harbour", "Quiet Harbours"));
     assert_eq!(go(&s, &[plan]).stopped, None);
 }

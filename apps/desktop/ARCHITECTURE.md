@@ -51,6 +51,9 @@ each, all `impl Shell`:
 | `library_places.rs`, `library_add.rs` | the Library and Inbox rows with their counts; adding a source, by lookup or by hand |
 | `library_auto.rs`, `library_watch.rs`, `library_work.rs` | what the library does by itself while `app.automations` is on: the loop and its messages; what changed and what to do about it, off the UI thread; doing one thing |
 | `library_inbox.rs`, `library_pdf.rs`, `library_tablet.rs` | the inbox page; finding a PDF, its highlights, completing a source; the tablet folder and the question about two copies |
+| `library_batch.rs`, `library_merge.rs`, `library_upkeep.rs`, `library_repair.rs` | many sources changed at once, and the undo they all share (`take_back`, `Undo::Library`); duplicates and their merge; a lookup again and a new citekey; attachments repaired |
+| `library_health.rs`, `library_health_rows.rs` | the page of the library's health, a `HealthPage` whose `library` is set: checked while it is open; its lines and their buttons |
+| `library_menu.rs` | what the library adds to the menu of files |
 | `library_command.rs` | the yes a vault's `preExtractionCommand` needs before it runs on this computer |
 | `library_settings*.rs` | the Library section of the settings page: `library_settings_table.rs` has one row for each setting |
 | `renames.rs` | files that change name and headings that change words, with the links that follow (`Change`, `Shell::carry`), and when a title being typed counts as one (`settle_titles`) |

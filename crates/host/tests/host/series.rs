@@ -30,7 +30,7 @@ fn a_completion_is_taken_back_and_not_done_again() {
     put(&disk.root, again.as_str(), DRAFT);
     shelf.completer.leave(std::slice::from_ref(&again));
     assert!(!shelf.completer.awaits(&again));
-    put(&disk.root, again.as_str(), &DRAFT.replace("Mine", "Yours"));
+    put(&disk.root, again.as_str(), DRAFT.replace("Mine", "Yours"));
     assert!(shelf.completer.awaits(&again));
     assert_eq!(block_on(shelf.completer.complete(&again, Mode::Automatic)).map(|_| ()), Ok(()));
 }

@@ -46,7 +46,7 @@ pub fn reasons(group: &DuplicateGroup) -> impl Iterator<Item = String> {
     group.pairs.iter().map(move |pair| {
         let why = pair.reasons.iter().map(shown_reason).collect::<Vec<_>>().join(", ");
         match many {
-            true => format!("{} {} {} : {why}", pair.a.stem(), tr("and", "et"), pair.b.stem()),
+            true => format!("{} {} {} · {why}", pair.a.stem(), tr("and", "et"), pair.b.stem()),
             false => why,
         }
     })

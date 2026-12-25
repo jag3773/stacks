@@ -126,7 +126,7 @@ pub(super) fn sections(r: &HealthReport) -> Vec<Section> {
     let unknown = r.unknown_type.iter().map(|(note, kind)| row(format!("{} · {kind}", note.stem()), vec![open(note)]));
     add("unknown-type", tr("Unknown type", "Type inconnu"), unknown.collect());
     let fields = r.missing_fields.iter().map(|m| {
-        let text = format!("{} · {} : {}", m.path.stem(), m.kind, m.fields.join(", "));
+        let text = format!("{} · {} · {}", m.path.stem(), m.kind, m.fields.join(", "));
         row(text, vec![open(&m.path), refresh(&m.path)])
     });
     add("fields", tr("Properties missing for the type", "Propriétés manquantes pour le type"), fields.collect());

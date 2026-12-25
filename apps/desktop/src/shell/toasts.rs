@@ -53,6 +53,8 @@ pub(super) enum Offer {
 pub(super) const TOAST: Duration = Duration::from_secs(4);
 /// A failure is read, not glanced at: it stays longer, and a click or Esc takes it away.
 pub(super) const FAILED: Duration = Duration::from_secs(12);
+/// How long the way back from a change of many notes is offered: there is no other.
+const WAY_BACK: Duration = Duration::from_secs(60);
 
 impl Shell {
     /// Shows a status message, which goes on click or after `TOAST`. It replaces the
@@ -108,7 +110,10 @@ impl Shell {
         if tone != Tone::Busy {
             // A failure stays longest; a long message is given time to be read.
             let text_len = self.toasts.last().map_or(0, |t| t.text.chars().count());
-            let lasts = if tone == Tone::Failed {
+            let far = self.toasts.last().is_some_and(|t| matches!(t.undo, Some(Undo::Library(_))));
+            let lasts = if far {
+                WAY_BACK
+            } else if tone == Tone::Failed {
                 FAILED
             } else {
                 TOAST + Duration::from_millis(40 * text_len.saturating_sub(40) as u64)

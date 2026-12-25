@@ -105,6 +105,9 @@ pub struct BatchAction {
     pub label: SharedString,
 }
 
+/// Whether a note is one of those.
+type IsOne = Box<dyn Fn(&VaultPath) -> bool>;
+
 pub struct ListView {
     focus: FocusHandle,
     theme: Theme,
@@ -133,7 +136,7 @@ pub struct ListView {
     typing: Option<Typing>,
     actions: Vec<BatchAction>,
     /// Those of some notes only: the bar has them when one of these is selected.
-    own_actions: Option<(Box<dyn Fn(&VaultPath) -> bool>, Vec<BatchAction>)>,
+    own_actions: Option<(IsOne, Vec<BatchAction>)>,
     head_actions: Vec<BatchAction>,
     list: UniformListScrollHandle,
     across: ScrollHandle,

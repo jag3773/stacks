@@ -14,7 +14,7 @@ use crate::ui::theme::Theme;
 const SHOWN: usize = 100;
 
 /// What to know of the action before it is done. `sends`: the status also sends the PDFs to the tablet.
-pub fn cautions(action: &BatchAction, sends: bool, t: Theme) -> Div {
+pub fn cautions(action: &BatchAction, sends: bool, t: Theme) -> Option<Div> {
     let mut lines = Vec::new();
     match action {
         BatchAction::RegenerateCitekey => lines.push(tr(
@@ -33,8 +33,11 @@ pub fn cautions(action: &BatchAction, sends: bool, t: Theme) -> Div {
             "Ce statut envoie aussi le PDF de chaque note dans le dossier de la tablette.",
         ));
     }
+    if lines.is_empty() {
+        return None;
+    }
     let lines = lines.into_iter().map(|line| aside(line, t));
-    div().debug_selector(|| "batch-cautions".into()).flex().flex_col().gap(t.px(4.)).children(lines)
+    Some(div().debug_selector(|| "batch-cautions".into()).flex().flex_col().gap(t.px(4.)).children(lines))
 }
 
 pub fn lists(plan: &BatchPlan<VaultPath>, t: Theme) -> Div {
@@ -49,7 +52,7 @@ pub fn lists(plan: &BatchPlan<VaultPath>, t: Theme) -> Div {
             .children(more(count, SHOWN, t))
     };
     let changes = plan.todo().take(SHOWN).map(|note| note.stem().to_string()).collect();
-    let left = plan.skipped().take(SHOWN).map(|(note, why)| format!("{} : {why}", note.stem())).collect();
+    let left = plan.skipped().take(SHOWN).map(|(note, why)| format!("{} · {why}", note.stem())).collect();
     let named = |what: &str, count| format!("{what} ({})", number(count));
     div()
         .debug_selector(|| "batch-preview".into())

@@ -223,3 +223,22 @@ fn the_health_of_the_library_is_a_page(cx: &mut TestAppContext) {
         report.starts_with("---\nstacks: health-check\n") && report.contains("Port calme") | report.contains("deux")
     );
 }
+
+/// What the menu of files offers, on a reference, on two, on their folder and elsewhere.
+#[gpui::test]
+fn the_menu_of_files_knows_the_references(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "library-menu");
+    reference(&root, "un", "");
+    write(&root, "Climat.md", "# Climat\n");
+    fs::create_dir_all(root.join("Vide")).unwrap();
+    watch(cx);
+    let offered = |file: &str, cx: &mut Cx| {
+        shell.read_with(cx, |s, _| s.library_entries(&[root.join(file)]).iter().map(|e| e.0).collect::<Vec<_>>())
+    };
+    let batch = "Modifier des références par lot";
+    until("the folder", cx, |cx| offered("References", cx) == [batch]);
+    let one =
+        ["Actualiser les métadonnées", "Trouver le PDF", "Copier la citation", "Envoyer le PDF sur la tablette", batch];
+    assert_eq!(offered("References/un.md", cx), one);
+    assert_eq!([offered("Climat.md", cx), offered("Vide", cx)], [Vec::<&str>::new(), vec![]]);
+}

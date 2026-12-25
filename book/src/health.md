@@ -9,6 +9,8 @@ A vault you have kept for years gathers small problems you never see: links to n
 - A small dot on the palette command means new broken links appeared since you last looked at the page.
 - The page looks at the vault only while it is open, off to the side, so typing never waits. It looks again whenever a note changes.
 
+The library has [a page of its own](library.md#keep-it-in-order), **Check library health**, for what concerns your sources: citekeys, duplicates, attachments, missing properties.
+
 ## What it finds
 
 Each kind is a group with its count. Click a group's header to fold it.

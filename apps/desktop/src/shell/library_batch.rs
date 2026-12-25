@@ -166,7 +166,8 @@ impl Shell {
     ) {
         // One that renames also writes in the notes that link to them.
         let renames = matches!(action, BatchAction::RegenerateCitekey | BatchAction::Complete);
-        if notes.is_empty() || !self.ready_for_library(Some(&notes).filter(|_| !renames).map(Vec::as_slice), cx) {
+        let written = (!renames).then_some(notes.as_slice());
+        if notes.is_empty() || !self.ready_for_library(written, cx) {
             return;
         }
         let label = action.label();
