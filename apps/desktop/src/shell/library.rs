@@ -147,7 +147,7 @@ impl Shell {
         self.vault = Some(root.clone());
         self.lost = None;
         self.remember_vault(&root);
-        self.icons = vault::load_icons(&root);
+        self.icons = vault::load_icons(&root).unwrap_or_default();
         self.replace_notes(Vec::new(), true);
         self.dirs.clear();
         self.images.clear();
@@ -400,22 +400,35 @@ impl Shell {
 
     /// Gives icon `icon` to the note, file or folder `path`; `None` removes it.
     pub(super) fn set_icon(&mut self, path: PathBuf, icon: Option<&str>, cx: &mut Context<Self>) {
-        match icon {
-            Some(icon) => self.icons.insert(path, icon.to_string()),
-            None => self.icons.remove(&path),
-        };
-        self.save_icons(cx);
+        self.change_icons(
+            |icons| {
+                match icon {
+                    Some(icon) => icons.insert(path.clone(), icon.to_string()),
+                    None => icons.remove(&path),
+                };
+                true
+            },
+            cx,
+        );
     }
 
-    pub(super) fn save_icons(&mut self, cx: &mut Context<Self>) {
-        if let Some(root) = &self.vault
-            && let Err(e) = vault::save_icons(root, &self.icons)
-        {
-            self.say(
-                Tone::Failed,
-                logic::lang::colon(tr("Icons not saved", "Icônes non enregistrées"), logic::lang::io_reason(&e)),
-                cx,
-            );
+    /// Changes the icons as the vault has them now, and shows them. If the file cannot be written, it is said, and
+    /// the change shows until the vault is looked at again.
+    pub(super) fn change_icons(
+        &mut self,
+        act: impl Fn(&mut std::collections::HashMap<PathBuf, String>) -> bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(root) = &self.vault else { return };
+        self.indexing.icons += 1;
+        match vault::change_icons(root, &act) {
+            Ok(icons) => self.icons = icons,
+            Err(e) => {
+                if act(&mut self.icons) {
+                    let what = tr("Icons not saved", "Icônes non enregistrées");
+                    self.say(Tone::Failed, logic::lang::colon(what, logic::lang::io_reason(&e)), cx);
+                }
+            }
         }
         cx.notify();
     }

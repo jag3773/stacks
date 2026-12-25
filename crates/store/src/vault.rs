@@ -366,23 +366,47 @@ pub fn remove_if_empty(path: &Path) -> bool {
     fs::read_to_string(path).is_ok_and(|text| text.trim().is_empty()) && fs::remove_file(path).is_ok()
 }
 
-/// Icons chosen for notes, files and folders of the vault, by path.
-pub fn load_icons(root: &Path) -> HashMap<PathBuf, String> {
-    let text = fs::read_to_string(root.join(ICONS)).unwrap_or_default();
-    text.lines()
+/// The text of the icon file (`None`: there is none), and the icons it says, by path.
+fn read_icons(root: &Path) -> io::Result<(Option<String>, HashMap<PathBuf, String>)> {
+    let text = match fs::read_to_string(root.join(ICONS)) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Default::default()),
+        read => read?,
+    };
+    let icons = text
+        .lines()
         .filter_map(|line| line.split_once('\t'))
         .map(|(icon, path)| (root.join(path), icon.to_string()))
-        .collect()
+        .collect();
+    Ok((Some(text), icons))
 }
 
-pub fn save_icons(root: &Path, icons: &HashMap<PathBuf, String>) -> io::Result<()> {
+/// Icons chosen for notes, files and folders of the vault, by path.
+pub fn load_icons(root: &Path) -> io::Result<HashMap<PathBuf, String>> {
+    read_icons(root).map(|(_, icons)| icons)
+}
+
+/// Changes the icons as they are on the disk now, and returns them all: a sync, another window or an agent may have
+/// changed others since they were last read. `act` says whether it changed something; it may be called again.
+pub fn change_icons(
+    root: &Path,
+    act: impl Fn(&mut HashMap<PathBuf, String>) -> bool,
+) -> io::Result<HashMap<PathBuf, String>> {
     let line = |(path, icon): (&PathBuf, &String)| {
         let inside = path.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/");
         Some(format!("{icon}\t{inside}\n"))
     };
-    let mut lines: Vec<String> = icons.iter().filter_map(line).collect();
-    lines.sort();
-    write(&root.join(ICONS), lines.concat())
+    for _ in 0..10 {
+        let (was, mut icons) = read_icons(root)?;
+        if !act(&mut icons) {
+            return Ok(icons);
+        }
+        let mut lines: Vec<String> = icons.iter().filter_map(line).collect();
+        lines.sort();
+        if write_if(&root.join(ICONS), was.as_deref(), &lines.concat())? {
+            return Ok(icons);
+        }
+    }
+    Err(io::Error::other(tr("it changed on the disk meanwhile", "le fichier a changé entre-temps sur le disque")))
 }
 
 /// `from` became `to` (a file, or a folder and what it holds): its icons follow. False if none did.
@@ -392,15 +416,18 @@ pub fn move_icons(icons: &mut HashMap<PathBuf, String>, from: &Path, to: &Path) 
     }
     *icons = icons
         .drain()
-        .map(|(path, icon)| (if let Ok(rest) = path.strip_prefix(from) { to.join(rest) } else { path }, icon))
+        .map(|(path, icon)| match path.strip_prefix(from) {
+            Ok(rest) if rest.as_os_str().is_empty() => (to.to_path_buf(), icon),
+            Ok(rest) => (to.join(rest), icon),
+            Err(_) => (path, icon),
+        })
         .collect();
     true
 }
 
 /// The same on the vault's icon file, for what renames without the app's state.
 pub fn relocate_icons(root: &Path, from: &Path, to: &Path) -> io::Result<()> {
-    let mut icons = load_icons(root);
-    if move_icons(&mut icons, from, to) { save_icons(root, &icons) } else { Ok(()) }
+    change_icons(root, |icons| move_icons(icons, from, to)).map(drop)
 }
 
 /// Moves `path` into `dir` under the name `name`, numbered if it is taken. A name taken since it was chosen is refused
@@ -863,14 +890,22 @@ mod tests {
     fn keeps_icons_with_the_vault() {
         let root = TempDir::new("icons");
         fs::create_dir_all(root.join("Projets")).unwrap();
-        assert!(load_icons(&root).is_empty());
-        let icons = HashMap::from([
-            (root.join("Projets"), "rocket".to_string()),
-            (root.join("Projets/Idées.md"), "idea".to_string()),
-        ]);
-        save_icons(&root, &icons).unwrap();
+        assert!(load_icons(&root).unwrap().is_empty());
+        let give = |path: &str, icon: &str| {
+            change_icons(&root, |icons| icons.insert(root.join(path), icon.to_string()).is_none()).unwrap()
+        };
+        give("Projets", "rocket");
+        // Another program adds its own in between: both stay.
+        let icons = give("Projets/Idées.md", "idea");
+        assert_eq!(icons.len(), 2);
         assert_eq!(fs::read_to_string(root.join(ICONS)).unwrap(), "idea\tProjets/Idées.md\nrocket\tProjets\n");
-        assert_eq!(load_icons(&root), icons);
+        assert_eq!(load_icons(&root).unwrap(), icons);
+        relocate_icons(&root, &root.join("Projets"), &root.join("Plans")).unwrap();
+        assert_eq!(fs::read_to_string(root.join(ICONS)).unwrap(), "idea\tPlans/Idées.md\nrocket\tPlans\n");
+        // What cannot be read is not written over.
+        fs::write(root.join(ICONS), b"star\tCaf\xe9.md\n").unwrap();
+        assert!(change_icons(&root, |icons| icons.insert(root.join("A.md"), "star".into()).is_none()).is_err());
+        assert_eq!(fs::read(root.join(ICONS)).unwrap(), b"star\tCaf\xe9.md\n");
     }
 
     #[test]

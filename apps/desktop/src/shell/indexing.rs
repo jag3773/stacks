@@ -125,6 +125,8 @@ pub(super) struct Indexing {
     pub(super) state: u64,
     /// Counts the changes the rows of the panel depend on.
     pub(super) shown: Shown,
+    /// Counts the changes the app made to the icons: a file read before one of them is not shown.
+    pub(super) icons: u64,
     /// Notes read so far by the first reading of the vault.
     pub(super) read: usize,
     /// How long the last whole look took: a vault slow to look at is looked at less often.
@@ -182,18 +184,23 @@ impl Shell {
                         this.indexing.look.join(Look { all: true, list: true, ..Look::default() });
                     }
                     let indexing = &mut this.indexing;
-                    let next = || (std::mem::take(&mut indexing.look), indexing.made, indexing.listed.clone());
+                    let next = || {
+                        let look = std::mem::take(&mut indexing.look);
+                        (look, indexing.made, indexing.icons, indexing.listed.clone())
+                    };
                     indexing.looking.then(next)
                 });
-                let Ok(Some((look, made, listed))) = next else { return };
+                let Ok(Some((look, made, given, listed))) = next else { return };
                 let work = index.clone();
-                let (found, look, took) = cx
+                let (found, look, took, icons) = cx
                     .background_executor()
                     .spawn(async move {
                         let start = Instant::now();
                         let found = take_in(&work, &look, listed);
                         let took = look.all.then(|| start.elapsed());
-                        (found, look, took)
+                        // A sync or an agent may have changed them.
+                        let icons = look.all.then(|| vault::load_icons(work.vault().root()).ok()).flatten();
+                        (found, look, took, icons)
                     })
                     .await;
                 let current = this.update(cx, |this, cx| {
@@ -201,6 +208,10 @@ impl Shell {
                         return false;
                     }
                     this.indexing.took = took.unwrap_or(this.indexing.took);
+                    if let Some(icons) = icons.filter(|icons| given == this.indexing.icons && *icons != this.icons) {
+                        this.icons = icons;
+                        cx.notify();
+                    }
                     match found {
                         Ok((found, listed)) => this.found(found, listed, made, cx),
                         Err(e) => this.index_failed(&e, cx),

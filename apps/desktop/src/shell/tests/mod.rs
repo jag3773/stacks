@@ -21,6 +21,7 @@ mod find_bar;
 mod floating;
 mod glance;
 mod habits;
+mod icons_outside;
 mod joining;
 mod kept_versions;
 mod keyboard;

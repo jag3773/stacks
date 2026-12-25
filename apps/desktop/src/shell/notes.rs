@@ -445,11 +445,8 @@ impl Shell {
                 self.put_note(old.as_ref(), fresh);
                 if old.as_ref() != Some(&path) {
                     // Renamed by its title, the note keeps its icon.
-                    if let Some(icon) = old.as_ref().and_then(|old| self.icons.remove(old)) {
-                        self.icons.insert(path.clone(), icon);
-                        self.save_icons(cx);
-                    }
                     if let Some(old) = &old {
+                        self.change_icons(|icons| vault::move_icons(icons, old, &path), cx);
                         self.history.rename(old, &path);
                     }
                     self.recent.retain(|p| Some(p) != old.as_ref());

@@ -67,9 +67,7 @@ impl Shell {
         self.recent = self.recent.iter().map(shift).collect();
         self.closed = self.closed.iter().map(shift).collect();
         // Icons follow their note or folder, and what it contains.
-        if vault::move_icons(&mut self.icons, from, to) {
-            self.save_icons(cx);
-        }
+        self.change_icons(|icons| vault::move_icons(icons, from, to), cx);
         self.move_lists(shift, cx);
         self.move_layouts(from, to, cx);
         self.nav.set_open(self.nav.open().iter().map(shift).collect());
