@@ -133,7 +133,7 @@ pub enum Slot {
     NewColumn,
 }
 
-/// Width of a column when the window has room; they shrink down to `NARROW` to
+/// Width of a column at scale 1 when the window has room; they shrink down to `NARROW` to
 /// fit side by side, then the board scrolls.
 pub const COLUMN: f32 = 250.;
 pub const NARROW: f32 = 140.;
@@ -143,21 +143,24 @@ pub const NARROW: f32 = 140.;
 /// the placed card adds its own shadow.
 pub fn card_box(t: Theme) -> Div {
     div()
-        .px(px(12.))
-        .py(px(10.))
+        .px(t.px(12.))
+        .py(t.px(10.))
         .rounded(t.large())
         .bg(t.bg)
         .border_1()
         .border_color(gpui::transparent_black())
         .flex()
         .items_start()
-        .gap(px(9.))
+        .gap(t.px(9.))
 }
 
 /// The round check box: a 1.5 px ring in `soft`, filled with `accent` and a check once done.
 pub fn check_box(done: bool, t: Theme) -> Div {
-    let mut ring =
-        div().size(px(14.)).flex_none().mt(px(3.)).rounded_full().border_color(if done { t.accent } else { t.soft });
+    let mut ring = div().size(t.px(14.)).flex_none().mt(t.px(3.)).rounded_full().border_color(if done {
+        t.accent
+    } else {
+        t.soft
+    });
     let widths = &mut ring.style().border_widths;
     (widths.top, widths.right, widths.bottom, widths.left) =
         (Some(px(1.5).into()), Some(px(1.5).into()), Some(px(1.5).into()), Some(px(1.5).into()));
@@ -166,7 +169,7 @@ pub fn check_box(done: bool, t: Theme) -> Div {
             .flex()
             .items_center()
             .justify_center()
-            .child(svg().path("check.svg").size(px(10.)).text_color(t.bg))
+            .child(svg().path("check.svg").size(t.px(10.)).text_color(t.bg))
     })
 }
 

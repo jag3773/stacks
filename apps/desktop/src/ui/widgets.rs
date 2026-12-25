@@ -255,7 +255,16 @@ pub fn page_head(t: Theme, id: &'static str, size: f32, title: String, summary: 
         .child(
             title_text(div().debug_selector(move || format!("{id}-title")).min_w_0().truncate(), t, size).child(title),
         )
-        .child(div().debug_selector(move || format!("{id}-summary")).flex_none().text_color(t.soft).child(summary))
+        // Whole while the title has room to give; in a very narrow page it is cut too.
+        .child(
+            div()
+                .debug_selector(move || format!("{id}-summary"))
+                .flex_none()
+                .max_w_full()
+                .truncate()
+                .text_color(t.soft)
+                .child(summary),
+        )
 }
 
 /// A tinted band inside a sheet: groups what lies in it (a kanban column, a table header) without a line.

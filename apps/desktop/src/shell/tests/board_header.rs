@@ -55,3 +55,28 @@ fn the_board_header_stays_above_the_columns(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// The cards and the columns follow the size of the text.
+#[gpui::test]
+fn a_board_grows_with_the_text(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "board-zoom");
+    let board = root.join("Projet.md");
+    fs::write(&board, "---\nkanban: true\n---\n# Projet\n\n## Tout\n\n- [ ] Carte\n\n## Rien\n").unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    cx.simulate_resize(size(px(1600.), px(860.)));
+    shell.update_in(cx, |s, window, cx| s.open_from_nav(&board, window, cx));
+    let sizes = |cx: &mut gpui::VisualTestContext| {
+        settle(cx);
+        let mut of = |name| cx.debug_bounds(name).unwrap().size;
+        (of("card-0-0").height, of("column-title-0").height, of("column-0").width)
+    };
+    let small = sizes(cx);
+    cx.simulate_keystrokes("secondary-= ".repeat(8).trim_end());
+    let large = sizes(cx);
+    let grown = shell.read_with(cx, |s, _| s.theme.ui) * 0.9;
+    assert!(grown > 1.2);
+    for (what, small, large) in [("card", small.0, large.0), ("title", small.1, large.1), ("column", small.2, large.2)]
+    {
+        assert!(large > small * grown, "{what}: {small:?} at 16, {large:?} at 24");
+    }
+}
