@@ -3,7 +3,7 @@
 use super::command::{Outcome, Stop};
 use super::operators::{Change, Done, Place, perform};
 use super::put::copies;
-use super::read::{Edited, TextRead, before, rest, settle};
+use super::read::{Edited, TextRead, before, line_end, rest, settle};
 use super::state::{Insertion, Repeat, VimState};
 use super::{EditOp, Key, KeyCode, Mode};
 
@@ -97,7 +97,7 @@ impl VimState {
             last.inserted = typed.clone();
             if let (Change::Insert(place), Some(count @ 2..)) = (&last.change, last.count) {
                 let more = match place {
-                    Place::Below | Place::Above => copies(&format!("\n{typed}"), count - 1),
+                    Place::Below | Place::Above => copies(&format!("{}{typed}", line_end(text, at)), count - 1),
                     _ => copies(&typed, count - 1),
                 };
                 if !more.is_empty() {
@@ -122,7 +122,7 @@ impl VimState {
             let count = last.count.unwrap_or(1);
             let typed = match last.change {
                 Change::Insert(Place::Below | Place::Above) => {
-                    last.inserted.clone() + &copies(&format!("\n{}", last.inserted), count - 1)
+                    last.inserted.clone() + &copies(&format!("{}{}", line_end(text, at), last.inserted), count - 1)
                 }
                 Change::Insert(_) => copies(&last.inserted, count),
                 _ => last.inserted.clone(),

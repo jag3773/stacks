@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use super::operators::Done;
-use super::read::{Edited, TextRead, after, before, line, rest};
+use super::read::{Edited, TextRead, after, before, ending, line, line_end, rest};
 
 /// The most text a count may write: `99999p` is a slip of the finger.
 const MOST_TEXT: usize = 4 << 20;
@@ -26,7 +26,8 @@ pub(super) fn put(register: &Register, before: bool, text: &dyn TextRead, at: us
         return None;
     }
     let here = line(text, at);
-    let block = copies(&register.text, count);
+    let end = line_end(text, at);
+    let block = copies(&ending(&register.text, end), count);
     Some(match here.next {
         _ if !register.lines => {
             let at = if before { at } else { after(text, at) };
@@ -35,7 +36,7 @@ pub(super) fn put(register: &Register, before: bool, text: &dyn TextRead, at: us
         _ if before => lines(text, here.start..here.start, block, 0),
         Some(next) => lines(text, next..next, block, 0),
         // Below the last line, the line break goes first.
-        None => lines(text, here.end..here.end, format!("\n{}", bare(&block)), 1),
+        None => lines(text, here.end..here.end, format!("{end}{}", bare(&block)), end.len()),
     })
 }
 
@@ -47,21 +48,23 @@ pub(super) fn replace(
     by_line: bool,
     count: usize,
 ) -> Done {
-    let block = copies(&register.text, count);
+    let end = line_end(text, range.start);
+    let register_text = ending(&register.text, end);
+    let block = copies(&register_text, count);
     match (by_line, register.lines) {
         (true, true) => lines(text, range, bare(&block).to_string(), 0),
         (true, false) => {
-            lines(text, range, copies(&format!("{}\n", register.text), count).trim_end_matches('\n').into(), 0)
+            lines(text, range, copies(&format!("{register_text}{end}"), count).trim_end_matches(['\r', '\n']).into(), 0)
         }
         (false, false) => characters(text, range, block),
         // Whole lines in the middle of one: it is cut in two around them.
-        (false, true) => lines(text, range, format!("\n{block}"), 1),
+        (false, true) => lines(text, range, format!("{end}{block}"), end.len()),
     }
 }
 
 /// Whole lines without their last line break.
 fn bare(block: &str) -> &str {
-    block.strip_suffix('\n').unwrap_or(block)
+    block.strip_suffix("\r\n").or(block.strip_suffix('\n')).unwrap_or(block)
 }
 
 /// The cursor goes to the last character written, or to the first when there are several lines.

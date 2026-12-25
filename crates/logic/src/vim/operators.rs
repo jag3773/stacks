@@ -7,7 +7,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::motions::{self, From, Motion, Span};
 use super::objects::{self, Object};
 use super::put::{self, Register};
-use super::read::{Edited, TextRead, after, forward, line, line_before, lines_down, rest};
+use super::read::{Edited, TextRead, after, forward, line, line_before, line_end, lines_down, rest};
 use super::rewrite;
 use super::words::class;
 
@@ -117,6 +117,7 @@ pub(super) fn perform(change: &Change, from: From, register: &Register) -> Optio
             Some(operate(*op, region, cursor, text, times))
         }
         Change::Insert(place) => {
+            let end = line_end(text, at);
             let (edit, cursor) = match place {
                 Place::Before => (None, at),
                 Place::After => (None, after(text, at)),
@@ -125,8 +126,8 @@ pub(super) fn perform(change: &Change, from: From, register: &Register) -> Optio
                     (None, here.start + blanks)
                 }
                 Place::LineEnd => (None, here.end),
-                Place::Below => (Some((here.end..here.end, "\n".to_string())), here.end + 1),
-                Place::Above => (Some((here.start..here.start, "\n".to_string())), here.start),
+                Place::Below => (Some((here.end..here.end, end.to_string())), here.end + end.len()),
+                Place::Above => (Some((here.start..here.start, end.to_string())), here.start),
             };
             Some(Done { edit, cursor, insert: true, ..Done::default() })
         }
@@ -144,7 +145,7 @@ pub(super) fn perform(change: &Change, from: From, register: &Register) -> Optio
                 return None;
             }
             // A line break replaces all the characters by one.
-            let with = if *c == '\n' { "\n".to_string() } else { c.to_string().repeat(n) };
+            let with = if *c == '\n' { line_end(text, at).to_string() } else { c.to_string().repeat(n) };
             let cursor = at + with.len() - if *c == '\n' { 0 } else { c.len_utf8() };
             edited(at..end, with, &|t| rest(t, cursor))
         }

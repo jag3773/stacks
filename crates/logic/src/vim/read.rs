@@ -148,6 +148,20 @@ pub(super) fn lines_up(text: &dyn TextRead, l: Line, n: usize) -> Line {
     std::iter::successors(Some(l), |&l| line_before(text, l)).take(n.saturating_add(1)).last().unwrap_or(l)
 }
 
+/// How the lines around `at` end: a new line there ends the same way.
+pub(super) fn line_end(text: &dyn TextRead, at: usize) -> &'static str {
+    let here = line(text, at);
+    // The last line has no line break: the one before it tells.
+    let ended = if here.next.is_some() { Some(here) } else { line_before(text, here) };
+    if ended.is_some_and(|l| l.next == Some(l.end + 2)) { "\r\n" } else { "\n" }
+}
+
+/// `written`, with these line ends.
+pub(super) fn ending(written: &str, end: &str) -> String {
+    let plain = written.replace("\r\n", "\n");
+    if end == "\n" { plain } else { plain.replace('\n', end) }
+}
+
 impl Line {
     pub fn body(&self, text: &dyn TextRead) -> String {
         text.slice(self.start..self.end)

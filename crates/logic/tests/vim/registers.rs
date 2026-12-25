@@ -145,3 +145,24 @@ fn a_register_outside_the_table_is_refused() {
     e.press("\"a");
     assert_eq!(e.state.pending(), "");
 }
+
+/// A new line ends as the lines around it do, wherever its text comes from.
+#[test]
+fn a_new_line_takes_the_line_ends_of_the_note() {
+    check(&[
+        ("|ab\r\ncd", "yyp", "ab\r\n|ab\r\ncd", N),
+        ("|ab\r\ncd", "yyP", "|ab\r\nab\r\ncd", N),
+        ("ab\r\n|cd", "yyp", "ab\r\ncd\r\n|cd", N),
+        ("ab\r\n|cd", "yy2p", "ab\r\ncd\r\n|cd\r\ncd", N),
+        ("|ab\r\ncd\r\nef", "yjGp", "ab\r\ncd\r\nef\r\n|ab\r\ncd", N),
+        ("|ab\r\ncd\r\n", "yyjVp", "ab\r\n|ab\r\n", N),
+        ("|ab\r\ncd\r\n", "yyjvp", "ab\r\n\r\n|ab\r\nd\r\n", N),
+        ("a|b\r\ncd", "ox<Esc>", "ab\r\n|x\r\ncd", N),
+        ("ab\r\n|cd", "ox<Esc>", "ab\r\ncd\r\n|x", N),
+        ("a|b\r\ncd", "Ox<Esc>", "|x\r\nab\r\ncd", N),
+        ("a|b\r\ncd", "2ox<Esc>", "ab\r\nx\r\n|x\r\ncd", N),
+        ("a|b\r\ncd", "ox<Esc>2.", "ab\r\nx\r\nx\r\n|x\r\ncd", N),
+        ("a|xb\r\ncd", "r<CR>", "a\r\n|b\r\ncd", N),
+        ("|ab\ncd", "yyp", "ab\n|ab\ncd", N),
+    ]);
+}
