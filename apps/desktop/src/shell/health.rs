@@ -289,10 +289,13 @@ impl Shell {
         let name = |path: &Path| vault::stem(path);
         match finding {
             Finding::BrokenLink { note, row, target, closest } => {
-                let mut fixes = vec![
-                    (open(), Fix::Open(note.clone(), *row)),
-                    (format!("{} « {target} »", tr("Create", "Créer")), Fix::Create(target.clone())),
-                ];
+                let mut fixes = vec![(open(), Fix::Open(note.clone(), *row))];
+                let what = format!("{} · [[{target}]] · {} {}", name(note), tr("line", "ligne"), row + 1);
+                // A missing picture is not a note to write, and without its brackets it shows nothing.
+                if logic::files::is_image(Path::new(target)) {
+                    return (what, fixes);
+                }
+                fixes.push((format!("{} « {target} »", tr("Create", "Créer")), Fix::Create(target.clone())));
                 fixes.extend(closest.iter().take(3).map(|near| {
                     (
                         format!("{} « {near} »", tr("Relink to", "Relier à")),
@@ -303,7 +306,7 @@ impl Shell {
                     tr("Remove the brackets", "Retirer les crochets").to_string(),
                     Fix::Unbracket(note.clone(), *row, target.clone()),
                 ));
-                (format!("{} · [[{target}]] · {} {}", name(note), tr("line", "ligne"), row + 1), fixes)
+                (what, fixes)
             }
             Finding::TemplateLink { note, row, target, template } => (
                 format!("{} · [[{target}]] · {} {}", name(note), tr("line", "ligne"), row + 1),

@@ -36,7 +36,7 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
     fs::write(root.join("Note.md"), "# Note\n\n[[Lundi]] et [le rapport](docs/rapport.pdf)\n").unwrap();
     fs::write(root.join("Note (conflict 2026-10-09 pc).md"), "# Note\n\nautre version\n").unwrap();
     fs::write(root.join("Recettes (conflict 2026-10-10).md"), "# Recettes\n\nTarte aux pommes\n").unwrap();
-    // A missing picture shown in Markdown: the index counts it, the page has no row for it.
+    // A missing picture shown in Markdown is a broken link too; no button changes it.
     fs::write(root.join("Album.md"), "# Album\n\n![](absente.png) [[Note]]\n").unwrap();
     fs::create_dir(root.join("img")).unwrap();
     fs::create_dir(root.join("docs")).unwrap();
@@ -66,14 +66,18 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
     assert_eq!(
         counts(&shell, cx),
         // Recettes and Mardi are orphans; the conflict copies are listed once, as copies.
-        [(Kind::BrokenLink, 4), (Kind::Conflict, 2), (Kind::Unused, 1), (Kind::Orphan, 2)]
+        [(Kind::BrokenLink, 5), (Kind::Conflict, 2), (Kind::Unused, 1), (Kind::Orphan, 2)]
     );
     // The page was looked at: the dot is out.
     assert!(!shell.update(cx, |s, _| s.health_dot()));
 
+    // The missing picture comes first: its note opens, and nothing else is offered.
+    assert!(cx.debug_bounds("health-fix-BrokenLink-0-0").is_some());
+    assert!(cx.debug_bounds("health-fix-BrokenLink-0-1").is_none());
+
     // Lundi's `[[Recetes]]`: relinked to « Recettes », the only close name. Lundi is open in the other tab:
     // the change goes through its editor, as one undo step, and is saved.
-    click(cx, "health-fix-BrokenLink-0-2");
+    click(cx, "health-fix-BrokenLink-1-2");
     assert_eq!(fs::read_to_string(root.join("Lundi.md")).unwrap(), "# Lundi\n\n[[Recettes]] puis [[Absente|à voir]]\n");
     let lundi = shell.read_with(cx, |s, cx| {
         s.panes
@@ -82,12 +86,12 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
             .map(|p| p.editor.read(cx).text().to_string())
     });
     assert_eq!(lundi.as_deref(), Some("# Lundi\n\n[[Recettes]] puis [[Absente|à voir]]\n"));
-    assert_eq!(broken(&shell, cx), 3);
+    assert_eq!(broken(&shell, cx), 4);
 
     // `[[Absente|à voir]]` has no close name: its brackets go, what it showed stays.
-    click(cx, "health-fix-BrokenLink-0-2");
+    click(cx, "health-fix-BrokenLink-1-2");
     assert_eq!(fs::read_to_string(root.join("Lundi.md")).unwrap(), "# Lundi\n\n[[Recettes]] puis à voir\n");
-    assert_eq!(broken(&shell, cx), 2);
+    assert_eq!(broken(&shell, cx), 3);
 
     // "Fix all" relinks Mardi's two spellings of `Recetes` at once, anchor kept; Mardi was not open: written on disk.
     click(cx, "health-fix-all");
@@ -95,7 +99,7 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
         fs::read_to_string(root.join("Mardi.md")).unwrap(),
         "# Mardi\n\n[[Recettes]] encore\n[[Recettes#Tarte]]\n"
     );
-    assert_eq!(broken(&shell, cx), 0);
+    assert_eq!(broken(&shell, cx), 1, "the picture");
 
     // Recettes' copy: kept, it takes the original's name and the original goes to the trash. The trash's
     // « Undo » would put the original back where the copy now is: that message does not offer it.
@@ -110,10 +114,13 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
     assert!(root.join(".trash/Note (conflict 2026-10-09 pc).md").is_file() && root.join("Note.md").is_file());
     click(cx, "health-fix-Unused-0-1");
     assert!(root.join(".trash/oubliée.png").is_file() && !root.join("img/oubliée.png").exists());
-    // Recettes, then Mardi, are linked now; the copy is gone: nothing is left to fix.
+    // Recettes, then Mardi, are linked now; the copy is gone.
+    // The missing picture is put where its link looks for it: the row goes at the next scan.
+    fs::write(root.join("absente.png"), b"png").unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
     assert_eq!(counts(&shell, cx), []);
     shell.read_with(cx, |s, _| assert!(s.health_found().is_some_and(|f| f.is_empty()), "{:?}", s.health_found()));
-    // The missing picture still counts for the dot, but the page has been seen with it: no dot.
+    // Nothing new since the page was seen: no dot.
     assert!(!shell.update(cx, |s, _| s.health_dot()));
     // Each fix of the open note is one undo step there: undo brings the brackets back, and only them.
     shell.update_in(cx, |s, window, cx| {
