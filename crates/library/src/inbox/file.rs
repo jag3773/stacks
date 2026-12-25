@@ -8,7 +8,7 @@ use crate::{
     automatic::Mode,
     citekey::family_from_full_name,
     formats::{FileInfo, InboxFormat, file_complete, identifiers_of, read_file},
-    identifiers::IdentifierKind,
+    identifiers::{Identifier, IdentifierKind},
     js::re,
     library::{Filed, Naming, Sought},
     metadata::{
@@ -45,11 +45,15 @@ impl Inbox {
 
         let net = NetworkTracker::new(&*self.http);
         let options = library.lookup_options();
-        let mut found = None;
+        let (mut found, mut unanswered) = (None, None);
         for id in info.iter().flat_map(identifiers_of).take(MAX_IDENTIFIERS) {
-            found = lookup(&id, &net, library.clock(), &options).await.data;
+            let asked = NetworkTracker::new(&net);
+            found = lookup(&id, &asked, library.clock(), &options).await.data;
             if found.is_some() || net.unreachable() {
                 break;
+            }
+            if asked.incomplete() {
+                unanswered.get_or_insert(id);
             }
         }
         // It names a source no one could be asked about: filed now, it would have less than it should.
@@ -59,7 +63,13 @@ impl Inbox {
         let is_ebook = matches!(format, InboxFormat::Epub | InboxFormat::Mobi);
         let data = match found {
             Some(found) => fill_from_file(found, info.as_ref()),
-            None => from_file(info.as_ref(), file.stem(), format.label(), is_ebook),
+            None => {
+                let data = from_file(info.as_ref(), file.stem(), format.label(), is_ebook);
+                match &unanswered {
+                    Some(id) => with_identifier(data, id),
+                    None => data,
+                }
+            }
         };
 
         let library = library.exclusive().await?;
@@ -144,6 +154,22 @@ pub fn from_file(info: Option<&FileInfo>, fallback_title: &str, source: &str, is
         source: source.to_string(),
         ..ReferenceData::default()
     }
+}
+
+/// The source with the identifier a service had no time to confirm: completing the note later asks again.
+fn with_identifier(mut data: ReferenceData, id: &Identifier) -> ReferenceData {
+    let place = match id.kind {
+        IdentifierKind::Doi => &mut data.doi,
+        IdentifierKind::Isbn => &mut data.isbn,
+        // They have no property of their own: the address of their page stands for them.
+        IdentifierKind::Arxiv | IdentifierKind::Pmid | IdentifierKind::Url => &mut data.url,
+    };
+    place.get_or_insert_with(|| match id.kind {
+        IdentifierKind::Arxiv => format!("https://arxiv.org/abs/{}", id.value),
+        IdentifierKind::Pmid => format!("https://pubmed.ncbi.nlm.nih.gov/{}/", id.value),
+        _ => id.value.clone(),
+    });
+    data
 }
 
 /// A looked-up source, with what it lacks taken from the file.

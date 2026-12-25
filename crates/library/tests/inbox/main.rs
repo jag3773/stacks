@@ -14,6 +14,7 @@ mod clips;
 mod duplicates;
 mod files;
 mod find_pdf;
+mod killed;
 mod kindle;
 mod notes;
 mod outcomes;

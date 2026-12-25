@@ -65,13 +65,8 @@ pub fn unlink(v: &str) -> &str {
     trim(v.split('|').next().unwrap_or_default())
 }
 
-/// The first value of a property that is more than spaces.
-pub(crate) fn first_filled(v: &PropertyValue) -> Option<String> {
-    texts(v).into_iter().next()
-}
-
 /// The values of a property, one or a list, without the blank ones.
-fn texts(v: &PropertyValue) -> Vec<String> {
+pub(crate) fn filled(v: &PropertyValue) -> Vec<String> {
     let mut all = match v {
         PropertyValue::List(items) => items.clone(),
         one => vec![as_text(one)],
@@ -91,8 +86,8 @@ impl Library {
     /// the note's PDF, so it still is.
     pub fn attachment_values(&self, properties: &Properties) -> Vec<String> {
         let settings = self.settings();
-        let mut list = texts(properties.get(settings.prop(PropertyKey::Attachments)));
-        if let Some(legacy) = first_filled(properties.get(&settings.legacy_pdf_property)) {
+        let mut list = filled(properties.get(settings.prop(PropertyKey::Attachments)));
+        if let Some(legacy) = filled(properties.get(&settings.legacy_pdf_property)).into_iter().next() {
             list.retain(|v| unlink(v) != unlink(&legacy));
             list.insert(0, legacy);
         }

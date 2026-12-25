@@ -4,12 +4,10 @@ use logic::{lang::tr, path::VaultPath};
 
 use crate::{
     health::AttachmentRepair,
-    library::{Exclusive, Properties, unlink},
+    library::{Exclusive, Properties, filled, unlink},
     properties::PropertyKey::Attachments,
     traits::LibraryError,
 };
-
-use super::filled;
 
 /// Does one repair: what the older PDF property holds goes to the front of the attachments and that
 /// property is removed; then the file is linked in place of the broken value, or first when it replaces

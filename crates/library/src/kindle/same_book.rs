@@ -1,24 +1,13 @@
 //! Whether a reference is the book of a Kindle note.
 
-use unicode_normalization::UnicodeNormalization;
-
 use super::{KindleBook, kindle_authors};
-use crate::{
-    citekey::family_from_full_name,
-    js::{re, trim},
-};
-
-/// A title to compare: no accents, small letters, one space for anything that is not a letter or a digit.
-fn normalized(title: &str) -> String {
-    let plain: String = title.nfkd().filter(|c| !('\u{300}'..='\u{36f}').contains(c)).collect();
-    trim(&re!(r"[^\p{L}\p{N}]+").replace_all(&plain.to_lowercase(), " ")).to_string()
-}
+use crate::{citekey::family_from_full_name, duplicates::normalize_title, js::re};
 
 /// A title before its subtitle, without the series or the edition Amazon puts in brackets at its end:
 /// "Mistborn (The Mistborn Saga Book 1)", "Mere Christianity (C.S. Lewis Signature Classics)".
 fn main_title(title: &str) -> String {
     let title = re!(r"(?:\s*\([^()]*\))+\s*$").replace(title, "");
-    normalized(re!(r"\s*:\s+").split(&title).next().unwrap_or_default())
+    normalize_title(re!(r"\s*:\s+").split(&title).next().unwrap_or_default())
 }
 
 const NUMBER_WORDS: [&str; 13] =
@@ -70,6 +59,6 @@ pub fn same_book(book: &KindleBook, title: &str, families: &[String]) -> bool {
     {
         return false;
     }
-    let family = normalized(&family_from_full_name(first));
-    families.iter().any(|f| normalized(f) == family)
+    let family = normalize_title(&family_from_full_name(first));
+    families.iter().any(|f| normalize_title(f) == family)
 }

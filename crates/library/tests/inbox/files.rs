@@ -197,3 +197,28 @@ fn a_whole_ebook_that_cannot_be_read_is_filed_under_its_name() {
     let note = s.filed("Inbox/Some Book.epub");
     assert_eq!((s.prop(&note, "title"), s.prop(&note, "type")), ("Some Book".into(), "book".into()));
 }
+
+/// Filed without its DOI, the note could never be completed: nothing in the vault would hold it any more.
+#[test]
+fn a_file_whose_lookup_is_put_off_keeps_its_doi_and_is_completed_later() {
+    for status in [429, 503] {
+        let s = holding("Inbox/report.odt", ODT);
+        s.answer(move |_| Reply::status(status));
+        let note = s.filed("Inbox/report.odt");
+        assert_eq!(s.prop(&note, "doi"), "10.1234/e2e.water", "{status}");
+        assert_eq!((s.prop(&note, "year"), s.list(&note, "attachments").len()), ("".into(), 1));
+        s.answer(crossref("10.1234/e2e.water", "Water Points"));
+        let done = run(s.completer.complete(&path(&note), Mode::Asked)).unwrap();
+        assert!(matches!(done, library::completion::Completed::Done { .. }), "{done:?}");
+        assert_eq!((s.references(), s.prop(&note, "year")), (vec![note.clone()], "1843".into()));
+    }
+}
+
+#[test]
+fn a_pdf_whose_lookup_is_put_off_goes_to_the_reference_that_has_its_doi() {
+    let known = "---\ncitekey: k\ndoi: 10.1000/xyz\n---\nmine\n";
+    let s = with_pdfs(&[("References/k.md", known), ("Inbox/a.pdf", &pdf_file("a"))], "doi:10.1000/xyz");
+    s.answer(|_| Reply::status(500));
+    assert_eq!(s.filed("Inbox/a.pdf"), "References/k.md");
+    assert_eq!(s.list("References/k.md", "attachments"), ["[[k.pdf]]"]);
+}

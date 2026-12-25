@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use futures::lock::Mutex;
+use futures::{
+    future::{BoxFuture, FutureExt},
+    lock::Mutex,
+};
 use logic::{lang::tr, path::VaultPath};
 
 use crate::{
@@ -130,6 +133,13 @@ impl Completer {
             return Ok(Completed::NotWaiting);
         }
         self.look_up_and_file(note, asked, mode).await
+    }
+
+    /// The command as one item of a batch, automatic completion being on or not: `BatchActions::with_kindle`
+    /// takes `&|note: &VaultPath| completer.complete_in_batch(note)`.
+    pub fn complete_in_batch(&self, note: &VaultPath) -> BoxFuture<'static, Result<bool, LibraryError>> {
+        let (completer, note) = (self.clone(), note.clone());
+        async move { completer.complete(&note, Mode::Asked).await?.into_changed() }.boxed()
     }
 
     async fn look_up_and_file(&self, note: &VaultPath, asked: Asked, mode: Mode) -> Result<Completed, LibraryError> {

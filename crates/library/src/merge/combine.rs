@@ -1,13 +1,12 @@
 //! The text of the kept note once it has all that only the other has.
 
-use logic::{front, lang::tr, path::VaultPath};
+use logic::{front, path::VaultPath};
 
 use super::links::{assert_linkable, leads_to, relink_note, repoint, same};
 use crate::{
     duplicates::{ChangeKind, MergeOptions, PropertyChange, merge_body, merge_properties, split_note},
-    library::{Library, Properties, unlink},
+    library::{Library, Properties, cannot_carry, filled, unlink},
     links::{FoundLink, find_links},
-    maintenance::filled,
     properties::PropertyKey::{Attachments, Citekey, Collections},
     traits::LibraryError,
 };
@@ -68,13 +67,7 @@ pub(super) fn combine(
     }
     let mut text = new.write(&old, &mine)?;
     for (name, lines) in nested {
-        text = front::add_lines(&text, name, lines).ok_or_else(|| {
-            let why = tr(
-                "The property {} of {drop} cannot be carried over: copy it by hand first",
-                "La propriété {} de {drop} ne peut pas être reprise : copiez-la d'abord à la main",
-            );
-            LibraryError::Invalid(why.replace("{drop}", drop.stem()).replace("{}", name))
-        })?;
+        text = front::add_lines(&text, name, lines).ok_or_else(|| cannot_carry(name, drop))?;
     }
 
     let (properties, body) = split_note(&text);

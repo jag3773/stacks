@@ -20,7 +20,7 @@ use crate::{
         check_health, health_report_markdown,
     },
     js::trim,
-    library::{Library, Properties, folder_of},
+    library::{Library, Properties, filled, folder_of},
     links::find_links,
     properties::PropertyKey::Citekey,
     template::safe_filename,
@@ -32,11 +32,6 @@ use crate::{
 pub const REPORT_NAME: &str = "Stacks health check";
 /// The property that says a note is the check's own report, which it may write again.
 const REPORT_MARKER: (&str, &str) = ("stacks", "health-check");
-
-/// The values of a property, one or a list, without the blank ones.
-pub(crate) fn filled(v: &PropertyValue) -> Vec<String> {
-    v.items().into_iter().filter(|s| !trim(s).is_empty()).collect()
-}
 
 /// The groups of reference notes that are of the same source.
 pub fn duplicate_groups(library: &Library) -> Result<Vec<DuplicateGroup>, LibraryError> {

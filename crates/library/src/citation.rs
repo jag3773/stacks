@@ -96,10 +96,10 @@ csl_item! {
     #[serde(rename = "abstract")] summary: String,
 }
 
-/// The CSL type of a note's type. "article" covers papers and news alike: a volume, an issue, an ISSN or
-/// a DOI makes it a journal's.
-fn csl_type(ours: &str, in_journal: bool) -> &'static str {
-    match ours {
+/// The CSL type of a note's type, `None` for one Stacks does not know. "article" covers papers and news
+/// alike: a volume, an issue, an ISSN or a DOI makes it a journal's.
+pub(crate) fn csl_type(ours: &str, in_journal: bool) -> Option<&'static str> {
+    Some(match ours {
         "book" => "book",
         "chapter" => "chapter",
         "article" if in_journal => "article-journal",
@@ -114,8 +114,9 @@ fn csl_type(ours: &str, in_journal: bool) -> &'static str {
         "software" => "software",
         "presentation" => "speech",
         "image" => "graphic",
-        _ => "document",
-    }
+        "document" => "document",
+        _ => return None,
+    })
 }
 
 /// A property as one text: the first of a list, and a link without its brackets and alias.
@@ -156,7 +157,7 @@ pub fn note_to_csl(properties: &[(String, PropertyValue)], names: &PropertyNames
     let in_journal = [Volume, Issue, Issn, Doi].into_iter().any(|key| get(key).is_some());
     Some(CslItem {
         id: get(Citekey)?,
-        kind: csl_type(&get(Type).unwrap_or_default(), in_journal).to_string(),
+        kind: csl_type(&get(Type).unwrap_or_default(), in_journal).unwrap_or("document").to_string(),
         title: get(Title),
         author: people(Authors),
         editor: people(Editors),

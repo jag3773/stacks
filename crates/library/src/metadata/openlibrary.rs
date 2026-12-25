@@ -1,7 +1,6 @@
 //! Books from Open Library: by ISBN, and by title and author when nothing gives the ISBN.
 
 use serde_json::Value;
-use unicode_normalization::UnicodeNormalization;
 use url::form_urlencoded;
 
 use super::{
@@ -12,6 +11,7 @@ use super::{
 };
 use crate::{
     citekey::family_from_full_name,
+    duplicates::normalize_title,
     identifiers::canonical_isbn,
     js::{re, trim},
     traits::Http,
@@ -55,12 +55,6 @@ pub async fn lookup_open_library(http: &dyn Http, isbn: &str) -> Result<Option<R
     Ok(json.and_then(|json| parse_open_library(&json, isbn)))
 }
 
-/// A title to compare: no accents, lower case, one space for punctuation.
-fn comparable(title: &str) -> String {
-    let plain: String = title.nfkd().filter(|c| !('\u{300}'..='\u{36f}').contains(c)).collect();
-    re!(r"[^\p{L}\p{N}]+").replace_all(&plain.to_lowercase(), " ").trim().to_string()
-}
-
 /// A title as a catalogue may have it, and whether its end is missing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchableTitle {
@@ -80,7 +74,7 @@ pub fn searchable_title(title: &str, family: &str) -> SearchableTitle {
     }
     if let Some(m) = re!(r"(?i)\s+by\s+([^:]+)$").captures(&t)
         && !family.is_empty()
-        && comparable(&m[1]).split(' ').any(|word| word == comparable(family))
+        && normalize_title(&m[1]).split(' ').any(|word| word == normalize_title(family))
     {
         t = trim(&t[..t.len() - m[0].len()]).to_string();
     }
@@ -96,20 +90,20 @@ fn main_title(t: &str) -> &str {
 /// same up to its subtitle, or starts with a title that is cut short. `None` when there is any doubt.
 pub fn pick_search_match(docs: &[Value], title: &str, family: &str) -> Option<String> {
     let SearchableTitle { text: wanted, cut } = searchable_title(title, family);
-    let whole = comparable(&wanted);
-    let main = comparable(main_title(&wanted));
-    let family = comparable(family);
+    let whole = normalize_title(&wanted);
+    let main = normalize_title(main_title(&wanted));
+    let family = normalize_title(family);
     docs.iter().find_map(|d| {
-        let by_author = |name: &Value| text(name).is_some_and(|n| comparable(&family_from_full_name(n)) == family);
+        let by_author = |name: &Value| text(name).is_some_and(|n| normalize_title(&family_from_full_name(n)) == family);
         if !items(d, "author_name").iter().any(by_author) {
             return None;
         }
-        let full = comparable(&whole_title(d)?);
+        let full = normalize_title(&whole_title(d)?);
         // A title cut inside its subtitle still has the whole main title.
         let same = if cut && main == whole {
             full.starts_with(&whole)
         } else {
-            comparable(field(d, "title")?) == main || full == whole
+            normalize_title(field(d, "title")?) == main || full == whole
         };
         same.then(|| items(d, "isbn").iter().find_map(|isbn| canonical_isbn(text(isbn)?)))?
     })

@@ -2,7 +2,10 @@
 
 use std::collections::HashSet;
 
-use crate::js::{collapse_space, re, trim};
+use crate::{
+    duplicates::paragraphs,
+    js::{collapse_space, re},
+};
 
 /// The Kindle plugin's block ID, at the end of the line that holds the highlight.
 fn block_id(paragraph: &str) -> Option<&str> {
@@ -56,39 +59,4 @@ pub fn add_kindle_highlights(reference: &str, kindle: &str) -> Option<String> {
         _ => "\n\n",
     };
     Some(format!("{reference}{gap}{}\n", added.join("\n\n")))
-}
-
-/// The blocks between empty lines. A fenced block of code is never cut: its empty lines and its `#` stay
-/// inside it, and one left open runs to the end.
-fn paragraphs(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut lines: Vec<&str> = Vec::new();
-    let mut fence: Option<&str> = None;
-    let mut flush = |lines: &mut Vec<&str>| {
-        let first = lines.iter().position(|l| !trim(l).is_empty()).unwrap_or(lines.len());
-        let block = lines.drain(..).skip(first).collect::<Vec<_>>().join("\n");
-        let block = block.trim_end_matches(crate::js::is_space);
-        if !block.is_empty() {
-            out.push(block.to_string());
-        }
-    };
-    for line in text.split('\n') {
-        let mark = re!(r"^ {0,3}(`{3,}|~{3,})").captures(line).and_then(|m| m.get(1));
-        match (fence, mark) {
-            (Some(open), Some(mark)) => {
-                let closes = mark.as_str().starts_with(open) && trim(&line[mark.end()..]).is_empty();
-                fence = (!closes).then_some(open);
-            }
-            (Some(_), None) => {}
-            (None, Some(mark)) => fence = Some(mark.as_str()),
-            (None, None) if trim(line).is_empty() => {
-                flush(&mut lines);
-                continue;
-            }
-            _ => {}
-        }
-        lines.push(line);
-    }
-    flush(&mut lines);
-    out
 }

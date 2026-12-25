@@ -38,9 +38,10 @@ pub use content::KeyInputs;
 pub use create::Added;
 pub use file::Filed;
 pub use identity::Sought;
+pub(crate) use links::filled;
 pub use links::{LinkResolver, VaultLinks, unlink};
 pub use properties::Properties;
-pub(crate) use properties::is_empty;
+pub(crate) use properties::{cannot_carry, is_empty};
 pub use rename::Named;
 
 use crate::{

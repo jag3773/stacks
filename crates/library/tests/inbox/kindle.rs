@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
-use library::{completion::Completed, traits::VaultAccess};
+use library::{batch::BatchAction, batch_actions::BatchActions, completion::Completed, traits::VaultAccess};
 
 use super::*;
 
@@ -223,27 +223,44 @@ fn a_note_asked_in_other_letters_is_not_a_duplicate_of_itself() {
     assert_eq!((s.paths(), s.vault.disk.trashed()), (vec![note], vec![]));
 }
 
-/// What a batch does with a Kindle note, automatic completion being off: found by the Kindle title, merged,
-/// or left with the reason.
+/// Automatic completion being off, as `BatchActions` runs over the references: the plan, then each note.
+fn batch(s: &Setup, net: &dyn Http) -> (usize, Vec<Result<bool, LibraryError>>) {
+    let complete = |note: &VaultPath| s.completer.complete_in_batch(note);
+    let batch = BatchActions::new(&s.library, net).with_kindle(&complete);
+    let plan = batch.plan(vec![path(NOTE)], &BatchAction::Complete);
+    let done: Vec<_> = plan.todo().map(|note| run(batch.apply(note, &BatchAction::Complete))).collect();
+    (plan.items.len() - done.len(), done)
+}
+
+fn off(files: &[(&str, &str)]) -> Setup {
+    setup_with(files, Arc::new(FakePdf(None)), |s| s.complete_on_property_edit = false)
+}
+
 #[test]
-fn a_kindle_note_completed_in_a_batch_changes_or_says_why_not() {
-    let off =
-        |files: &[(&str, &str)]| setup_with(files, Arc::new(FakePdf(None)), |s| s.complete_on_property_edit = false);
+fn completing_metadata_in_a_batch_finds_a_kindle_note_by_its_title() {
     let s = off(&[(NOTE, &kindle(""))]);
     s.answer(catalogue("9781942788331"));
-    assert_eq!(complete(&s, NOTE, Mode::Asked).into_changed(), Ok(true));
-    assert_eq!(s.prop("References/Kindle/forsgrenAccelerate2018.md", "isbn"), "9781942788331");
+    assert_eq!(batch(&s, &*s.net), (0, vec![Ok(true)]));
+    let note = "References/Kindle/forsgrenAccelerate2018.md";
+    assert_eq!((s.paths(), s.prop(note, "isbn")), (vec![note.to_string()], "9781942788331".into()));
+}
 
+#[test]
+fn completing_metadata_in_a_batch_puts_the_highlights_in_the_reference_there_is() {
     let known =
         "---\ncitekey: forsgrenAccelerate2018\ntitle: Accelerate\nauthors: [\"[[Nicole Forsgren]]\"]\n---\nMine.\n";
     let s = off(&[(REF, known), (NOTE, &kindle(""))]);
-    assert_eq!(complete(&s, NOTE, Mode::Asked).into_changed(), Ok(true));
-    assert_eq!(s.vault.disk.trashed(), [NOTE]);
-    assert!(s.text("References/Kindle/forsgrenAccelerate2018.md").contains("Mine.\n\n## Kindle highlights"));
+    assert_eq!(batch(&s, &*s.net), (0, vec![Ok(true)]));
+    let moved = "References/Kindle/forsgrenAccelerate2018.md";
+    assert_eq!((s.paths(), s.vault.disk.trashed()), (vec![moved.to_string()], vec![NOTE.to_string()]));
+    assert!(s.text(moved).contains("Mine.\n\n## Kindle highlights"));
+}
 
+#[test]
+fn completing_metadata_in_a_batch_leaves_a_kindle_note_offline() {
     let s = off(&[(NOTE, &kindle(""))]);
     s.offline();
-    let why = logic::lang::in_english(|| complete(&s, NOTE, Mode::Asked).into_changed()).unwrap_err();
-    assert!(why.to_string().contains("offline"), "{why}");
-    assert_eq!(s.text(NOTE), kindle(""));
+    let (skipped, done) = logic::lang::in_english(|| batch(&s, &*s.net));
+    assert!(matches!(&done[..], [Err(why)] if why.to_string().contains("offline")), "{done:?}");
+    assert_eq!((skipped, s.text(NOTE)), (0, kindle("")));
 }

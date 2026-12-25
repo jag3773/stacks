@@ -1,39 +1,17 @@
 //! Taking a note of the Kindle Highlights plugin into the reference for the same book.
 
-use logic::{front, path::VaultPath};
+use logic::{front, lang::tr, path::VaultPath};
 
-use super::{Exclusive, Properties, after, edit::with_properties};
+use super::{Exclusive, Properties, after, cannot_carry, edit::with_properties};
 use crate::{duplicates::split_note, traits::LibraryError};
 
-/// The property older versions of that plugin nest theirs under.
-const NESTED: &str = "kindle-sync";
-
-/// The lines of a property that holds others, as they are written. A property value cannot hold them, and
-/// the Kindle plugin would no longer find its note by a text made of them.
-fn nested_lines<'a>(text: &'a str, name: &str) -> Option<&'a str> {
-    let yaml = &text[front::block(text)?];
-    let mut at = 0;
-    let mut start = None;
-    for line in yaml.split_inclusive('\n') {
-        let own = line.starts_with([' ', '\t']) || line.trim().is_empty();
-        match start {
-            Some(start) if !own => return Some(&yaml[start..at]),
-            None if line.trim_end().strip_suffix(':') == Some(name) => start = Some(at),
-            _ => {}
-        }
-        at += line.len();
+/// `text` with a property of the Kindle note as it is written there, for one that holds others: no property
+/// value can hold it, and the Kindle plugin would not find its note by a text made of it.
+fn with_lines(text: &str, name: &str, lines: &str, kindle: &VaultPath) -> Result<String, LibraryError> {
+    if front::nested_lines(text, name).is_some_and(|has| has.lines().eq(lines.lines())) {
+        return Ok(text.to_string());
     }
-    start.map(|start| &yaml[start..])
-}
-
-/// `text` with these lines at the end of its properties; as it is when they would not read back the same.
-fn with_lines(text: &str, lines: &str, name: &str) -> String {
-    let Some(at) = front::block(text) else { return text.to_string() };
-    let end = if text[at.clone()].contains("\r\n") { "\r\n" } else { "\n" };
-    let lines: String = lines.lines().map(|line| format!("{line}{end}")).collect();
-    let out = format!("{}{lines}{}", &text[..at.end], &text[at.end..]);
-    let whole = front::front_matter_problem(&out).is_none() && front::get_property(&out, name).is_some();
-    if whole { out } else { text.to_string() }
+    front::add_lines(&front::remove_property(text, name), name, lines).ok_or_else(|| cannot_carry(name, kindle))
 }
 
 impl Exclusive<'_> {
@@ -51,37 +29,51 @@ impl Exclusive<'_> {
     ) -> Result<VaultPath, LibraryError> {
         let text = self.vault().read(kindle)?;
         let (theirs, highlights) = (Properties::of(&text)?, split_note(&text).1);
-        let nested = nested_lines(&text, NESTED);
+        let own = |name: &str| name.starts_with("kindle-");
+        let (nested, plain): (Vec<_>, Vec<_>) = theirs
+            .iter()
+            .filter(|(name, _)| own(name))
+            .map(|(name, value)| (name, value, front::nested_lines(&text, name)))
+            .partition(|(_, _, lines)| lines.is_some());
         self.edit_text(reference, |now| {
+            // What cannot be edited says why.
+            Properties::of(now)?;
             let mut out = now.to_string();
-            if let Some(lines) = nested.filter(|_| !front::properties(now).iter().any(|(name, _)| name == NESTED)) {
-                Properties::of(now)?;
-                // Without any property there is no block to put the lines in.
-                if front::block(now).is_none() {
-                    out = format!("---\n---\n{now}");
-                }
-                out = with_lines(&out, lines, NESTED);
+            for (name, lines) in nested.iter().filter_map(|(name, _, lines)| Some((name, (*lines)?))) {
+                out = with_lines(&out, name, lines, kindle)?;
             }
-            let kept = |name: &str| name.starts_with("kindle-") && !(name == NESTED && nested.is_some());
             let mut take = with_properties(|p| {
-                theirs.iter().filter(|(name, _)| kept(name)).for_each(|(name, value)| p.set(name, value.clone()));
+                plain.iter().for_each(|(name, value, _)| p.set(name, (*value).clone()));
                 Ok(())
             });
             let out = take(&out)?;
             let (properties, body) = split_note(&out);
             Ok(add_highlights(body, highlights).map_or_else(|| out.clone(), |body| format!("{properties}{body}")))
         })?;
-        // Highlights synced since they were read would go to the trash unseen.
-        let done = logic::lang::tr("The highlights are in the reference:", "Les surlignages sont dans la référence :");
-        let copied = |e| after(&format!("{done} {reference}."), e);
-        self.trash_unchanged(kindle, &text).map_err(|e| match e {
-            LibraryError::Changed(_) | LibraryError::Cancelled => e,
-            e => copied(e),
-        })?;
+        // The Kindle note goes last, and only as it was read: until then, all this can be done again.
+        let copied = |to: &VaultPath, e| {
+            let done = tr("The highlights are in the reference:", "Les surlignages sont dans la référence :");
+            after(&format!("{done} {to}."), e)
+        };
+        let trash = |to: &VaultPath| {
+            self.trash_unchanged(kindle, &text).map_err(|e| match e {
+                LibraryError::Changed(_) | LibraryError::Cancelled => e,
+                e => copied(to, e),
+            })
+        };
         let folder = kindle.parent();
         if !self.is_reference(kindle) || reference.parent() == folder {
-            return Ok(reference.clone());
+            return trash(reference).map(|()| reference.clone());
         }
-        self.move_to(reference, &folder, reference.stem()).map_err(copied)
+        // Its place is the one the reference takes: it has to leave first.
+        let in_the_way = folder.join(reference.name())?.fold_key() == kindle.fold_key();
+        if in_the_way {
+            trash(reference)?;
+        }
+        let moved = self.move_to(reference, &folder, reference.stem()).map_err(|e| copied(reference, e))?;
+        if !in_the_way {
+            trash(&moved)?;
+        }
+        Ok(moved)
     }
 }

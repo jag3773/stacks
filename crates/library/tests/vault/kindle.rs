@@ -49,3 +49,27 @@ fn the_same_book_is_sought_among_completed_references() {
     assert_eq!(s.library.find_same_book(same, None).unwrap(), Some(path("References/b.md")));
     assert_eq!(s.library.find_same_book(same, Some(&path("References/b.md"))).unwrap(), None);
 }
+
+/// Without the property that holds the book's id, the Kindle plugin would never find the book again, and
+/// the note that has it would be in the trash.
+#[test]
+fn a_kindle_note_whose_own_property_cannot_be_carried_over_is_not_trashed() {
+    // All its properties are indented: a line that is not would end them.
+    let reference = "---\n  citekey: t\n  title: T\n---\nmine\n";
+    let s = with(&[("References/Kindle/b.md", KINDLE), ("References/t.md", reference)]);
+    let done = adopt(&s, "References/Kindle/b.md");
+    assert!(matches!(&done, Err(LibraryError::Invalid(why)) if why.contains("kindle-sync")), "{done:?}");
+    assert_eq!((s.text("References/t.md").as_str(), s.vault.disk.trashed()), (reference, vec![]));
+}
+
+#[test]
+fn every_kindle_property_that_holds_others_is_carried_and_replaces_an_older_one() {
+    let kindle = "---\r\nkindle-sync: {bookId: '42', title: T}\r\nkindle-more:\r\n  - a: 1 # why\r\n---\r\nhighlight\n";
+    let reference = "---\nkindle-sync:\n  bookId: '7'\ncitekey: t\n---\nmine\n";
+    let s = with(&[("References/b.md", kindle), ("References/t.md", reference)]);
+    adopt(&s, "References/b.md").unwrap();
+    assert_eq!(
+        s.text("References/t.md"),
+        "---\ncitekey: t\nkindle-sync: {bookId: '42', title: T}\nkindle-more:\n  - a: 1 # why\n---\nmine\nhighlight\n"
+    );
+}
