@@ -52,6 +52,9 @@ impl VaultAccess for Failing {
     fn write_bytes(&self, p: &VaultPath, bytes: &[u8]) -> Result<(), LibraryError> {
         self.step().and_then(|()| self.disk.write_bytes(p, bytes))
     }
+    fn replace(&self, p: &VaultPath, was: &[u8], bytes: &[u8]) -> Result<(), LibraryError> {
+        self.step().and_then(|()| self.disk.replace(p, was, bytes))
+    }
     fn create(&self, p: &VaultPath, bytes: &[u8]) -> Result<(), LibraryError> {
         self.step().and_then(|()| self.disk.create(p, bytes))
     }

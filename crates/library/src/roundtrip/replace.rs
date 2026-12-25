@@ -72,7 +72,7 @@ impl RoundTrip<'_> {
                 self.ui.notice(&format!("{name} {why} {}", copy.name()));
             }
             turn.assert_active()?;
-            turn.vault().write_bytes(&target.pdf, bytes)?;
+            turn.vault().replace(&target.pdf, ours, bytes)?;
         }
         // The PDF of the vault is ours, and its return is not finished: a check after a kill takes it up again,
         // and does not take it for an edit of the user. Without this note it would ask, or see nothing.

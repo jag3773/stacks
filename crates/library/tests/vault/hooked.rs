@@ -78,6 +78,10 @@ impl VaultAccess for Hooked {
         self.step(Op::Write, p)?;
         self.disk.write_bytes(p, bytes)
     }
+    fn replace(&self, p: &VaultPath, was: &[u8], bytes: &[u8]) -> Result<(), LibraryError> {
+        self.step(Op::Write, p)?;
+        self.disk.replace(p, was, bytes)
+    }
     fn create(&self, p: &VaultPath, bytes: &[u8]) -> Result<(), LibraryError> {
         self.step(Op::Create, p)?;
         self.disk.create(p, bytes)

@@ -73,9 +73,10 @@ impl Exclusive<'_> {
         })?;
         // Highlights synced since they were read would go to the trash unseen.
         let done = logic::lang::tr("The highlights are in the reference:", "Les surlignages sont dans la référence :");
+        let copied = |e| after(&format!("{done} {reference}."), e);
         self.trash_unchanged(kindle, &text).map_err(|e| match e {
             LibraryError::Changed(_) | LibraryError::Cancelled => e,
-            e => after(&format!("{done} {reference}."), e),
+            e => copied(e),
         })?;
         let folder = kindle.parent();
         if !self.is_reference(kindle) || reference.parent() == folder {

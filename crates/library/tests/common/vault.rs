@@ -218,6 +218,16 @@ impl VaultAccess for MemoryVault {
         Ok(())
     }
 
+    fn replace(&self, p: &VaultPath, was: &[u8], bytes: &[u8]) -> Result<(), LibraryError> {
+        let mut state = self.state();
+        state.begin(Op::Write, p)?;
+        if state.file(p)?.bytes != was {
+            return Err(LibraryError::Changed(p.clone()));
+        }
+        state.put(p, bytes);
+        Ok(())
+    }
+
     fn create(&self, p: &VaultPath, bytes: &[u8]) -> Result<(), LibraryError> {
         let mut state = self.state();
         state.begin(Op::Create, p)?;

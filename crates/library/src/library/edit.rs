@@ -44,12 +44,11 @@ impl Library {
     /// Writes a text over the one that was read; false, and nothing written, when the note has another by now.
     pub(super) fn replace(&self, note: &VaultPath, before: &str, after: &str) -> Result<bool, LibraryError> {
         let _turn = self.writing();
-        if self.vault().read(note)? != before {
-            return Ok(false);
-        }
         self.assert_active()?;
-        self.vault().write(note, after)?;
-        Ok(true)
+        match self.vault().replace(note, before.as_bytes(), after.as_bytes()) {
+            Err(LibraryError::Changed(_)) => Ok(false),
+            done => done.map(|()| true),
+        }
     }
 
     /// Sends a note to the trash with the text it had when it was read; `Changed` when it has another by now.

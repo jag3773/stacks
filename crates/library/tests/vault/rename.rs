@@ -84,13 +84,13 @@ fn a_failed_rename_gives_back_the_old_citekey() {
 #[test]
 fn a_failure_that_cannot_be_undone_says_what_was_done() {
     let s = smith("n.md");
-    let disk = s.vault.clone();
     s.vault.disk.fail(Op::Rename, "", LibraryError::Io("busy".into()));
-    // The first write passes; from the read that follows it, none does.
-    s.vault.after_read(move |vault, p| {
-        if vault.text(p.as_str()).is_some_and(|t| t.contains("smith2020")) {
-            disk.disk.fail(Op::Write, "", LibraryError::Io("read-only".into()));
+    // The first write passes; from the rename that follows it, none does.
+    s.vault.before(|disk, op, _| {
+        if op == Op::Rename {
+            disk.fail(Op::Write, "", LibraryError::Io("read-only".into()));
         }
+        Ok(())
     });
     let Err(LibraryError::Io(why)) = regenerate(&s, "References/old.md") else { panic!() };
     assert!(why.contains("References/old.md") && why.contains("busy"), "{why}");

@@ -98,6 +98,10 @@ impl VaultAccess for Crashing {
         self.ask("write", p)?;
         self.disk.write_bytes(p, bytes)
     }
+    fn replace(&self, p: &VaultPath, was: &[u8], bytes: &[u8]) -> Result<(), LibraryError> {
+        self.ask("write", p)?;
+        self.disk.replace(p, was, bytes)
+    }
     fn create(&self, p: &VaultPath, bytes: &[u8]) -> Result<(), LibraryError> {
         self.ask("create", p)?;
         self.disk.create(p, bytes)

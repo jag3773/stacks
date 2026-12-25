@@ -53,6 +53,9 @@ pub trait VaultAccess: Send + Sync {
     /// Replaces the text of a file, or creates it.
     fn write(&self, p: &VaultPath, text: &str) -> Result<(), LibraryError>;
     fn write_bytes(&self, p: &VaultPath, bytes: &[u8]) -> Result<(), LibraryError>;
+    /// Writes over a file only while it still holds `was`: otherwise `Changed`, or `NotFound` when it is gone,
+    /// and nothing is written. The comparison comes last, as close to the write as the system allows.
+    fn replace(&self, p: &VaultPath, was: &[u8], bytes: &[u8]) -> Result<(), LibraryError>;
     /// Creates a file, and its folders; `NameTaken` if one has this name.
     fn create(&self, p: &VaultPath, bytes: &[u8]) -> Result<(), LibraryError>;
     /// Moves a file, creating the folders it goes to. `NameTaken` if another file has the new name.

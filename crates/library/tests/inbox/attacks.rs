@@ -136,8 +136,7 @@ fn a_stop_at_any_moment_leaves_the_vault_as_it_was_or_the_work_done() {
     );
 }
 
-/// Another program adds a line to a note at each operation in turn. Not right before a write: `edit_text` has
-/// compared the note by then, and cannot see it.
+/// Another program adds a line to a note at each operation in turn, right before a write included.
 #[test]
 fn a_line_added_by_another_program_at_any_moment_is_never_lost() {
     const TYPED: &str = "\nTyped. ^ref-9\n";
@@ -148,7 +147,7 @@ fn a_line_added_by_another_program_at_any_moment_is_never_lost() {
                 let (count, added) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
                 let (seen, did, mark) = (count.clone(), added.clone(), mark.to_string());
                 s.vault.before(move |disk, op, _| {
-                    if seen.fetch_add(1, SeqCst) + 1 == n && op != Op::Write {
+                    if seen.fetch_add(1, SeqCst) + 1 == n {
                         let notes = disk.paths().into_iter().map(|p| (p.clone(), disk.text(&p).unwrap()));
                         let (note, text) = notes.into_iter().find(|(_, text)| text.contains(&mark)).unwrap();
                         disk.put(&note, text + TYPED);
