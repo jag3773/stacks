@@ -88,6 +88,8 @@ impl ListView {
             .min_h_0()
             .min_w_0()
             .overflow_x_scroll()
+            // A wheel turned down reads further: gpui would take it for a sideways one here.
+            .restrict_scroll_to_axis()
             .track_scroll(&self.across)
             .child(table);
         Self::listen(body, cx).into_any_element()

@@ -176,3 +176,29 @@ fn a_selected_note_that_goes_leaves_the_count_of_the_bar(cx: &mut TestAppContext
     w.settle();
     assert_eq!(list.read_with(w.cx, |list, _| list.selected_count()), 2);
 }
+
+/// The wheel turned down reads further; it does not push the columns out of view.
+#[gpui::test]
+fn a_vertical_wheel_leaves_the_columns_where_they_are(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "base-wheel");
+    for i in 0..60 {
+        fs::write(root.join(format!("N{i}.md")), "---\na: 1\n---\n").unwrap();
+    }
+    let columns = "a, b, c, d, e, f, g, h, i, j, k, l";
+    let base = root.join("B.base");
+    fs::write(&base, format!("views:\n  - type: table\n    name: Tout\n    order: [file.name, {columns}]\n")).unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    cx.simulate_resize(size(px(900.), px(600.)));
+    shell.update_in(cx, |s, window, cx| s.open_from_nav(&base, window, cx));
+    settle(cx);
+    let left = |cx: &mut gpui::VisualTestContext| cx.debug_bounds("base-head-0").unwrap().left();
+    let (before, position) = (left(cx), cx.debug_bounds("base-table").unwrap().center());
+    let mut turn = |x, y| {
+        let delta = gpui::ScrollDelta::Lines(point(x, y));
+        cx.simulate_event(gpui::ScrollEvent { position, delta, ..Default::default() });
+        settle(cx);
+        left(cx)
+    };
+    assert_eq!(turn(0., -3.), before, "the titles moved sideways");
+    assert!(turn(-3., 0.) < before, "a sideways wheel still moves them");
+}
