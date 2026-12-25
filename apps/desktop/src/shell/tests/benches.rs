@@ -982,3 +982,40 @@ fn listing_frame(cx: &mut TestAppContext) {
     }
     within("rows only (listed)", begin.elapsed() / 20, GESTURE);
 }
+
+/// A list view of 3,000 references: opening it, then a frame at each step of a scroll. The plan asks for a frame
+/// under 8 ms.
+#[gpui::test]
+#[ignore]
+fn base_scroll(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "base-bench");
+    fs::create_dir(root.join("Refs")).unwrap();
+    for n in 0..3000 {
+        let front = format!(
+            "title: Étude numéro {n}\nauthors: [\"[[Author {}]]\", Other]\nyear: {}\nstatus: queued\nread: false\ncitekey: key{n}\nadded: 2026-01-11",
+            n % 90,
+            1900 + n % 126
+        );
+        fs::write(root.join(format!("Refs/{n}.md")), format!("---\n{front}\n---\n# {n}\n")).unwrap();
+    }
+    let file = root.join("Refs.base");
+    fs::write(&file, "filters: file.inFolder(\"Refs\")\nviews: [{order: [file.name, title, authors, year, status, read, citekey, added]}]\n").unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    cx.run_until_parked();
+    let start = Instant::now();
+    shell.update_in(cx, |s, window, cx| s.open_from_nav(&file, window, cx));
+    settle(cx);
+    within("opening", start.elapsed(), OPENING);
+    let mut frames: Vec<Duration> = (0..200)
+        .map(|_| {
+            let start = Instant::now();
+            cx.simulate_keystrokes("pagedown");
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+            start.elapsed()
+        })
+        .collect();
+    frames.sort();
+    let middle = frames[frames.len() / 2];
+    println!("base: a page further and its frame, median {middle:?}, worst {:?}", frames.last().unwrap());
+    assert!(middle < Duration::from_millis(8), "{middle:?}");
+}
