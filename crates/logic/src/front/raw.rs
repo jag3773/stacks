@@ -1,7 +1,7 @@
 //! Moving a property from one note to another as it is written, for a value `PropertyValue` cannot hold.
 
 use super::{
-    edit::{find, first_that_holds, line_ending},
+    edit::{after_mark, find, first_that_holds, line_ending},
     get_property, properties,
     read::{block, is_nested},
 };
@@ -26,7 +26,10 @@ pub fn add_lines(note: &str, key: &str, lines: &str) -> Option<String> {
     let lines: String = lines.lines().map(|line| format!("{line}{end}")).collect();
     let new = match block(note) {
         Some(at) => format!("{}{lines}{}", &note[..at.end], &note[at.end..]),
-        None => format!("---{end}{lines}---{end}{note}"),
+        None => {
+            let body = after_mark(note);
+            format!("{}---{end}{lines}---{end}{body}", &note[..note.len() - body.len()])
+        }
     };
     Some(first_that_holds(note, [new], &wanted)).filter(|new| new != note)
 }
@@ -45,6 +48,7 @@ mod tests {
         assert!(["a", "b", "none"].iter().all(|key| nested_lines(from, key).is_none()));
         assert_eq!(add_lines("---\nt: 1\n---\nbody", "sync", lines), Some(format!("---\nt: 1\n{lines}---\nbody")));
         assert_eq!(add_lines("body\n", "sync", lines), Some(format!("---\n{lines}---\nbody\n")));
+        assert_eq!(add_lines("\u{feff}x", "c", "c: {d: 1}\n"), Some("\u{feff}---\nc: {d: 1}\n---\nx".to_string()));
         let crlf = add_lines("---\r\nt: 1\r\n---\r\n", "c", "c: {d: 1}\n").unwrap();
         assert_eq!(crlf, "---\r\nt: 1\r\nc: {d: 1}\r\n---\r\n");
         assert_eq!(add_lines("---\nsync: 2\n---\n", "sync", lines), None);

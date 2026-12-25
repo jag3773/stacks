@@ -155,6 +155,20 @@ fn a_note_without_a_pdf_and_a_pdf_that_cannot_be_read_say_so() {
 }
 
 #[test]
+fn a_note_of_windows_keeps_its_bytes_and_its_mark() {
+    let mine = format!("\u{feff}{}", TEXT.replace('\n', "\r\n"));
+    let s = with(&[(NOTE, &mine), (PDF, "%PDF")]);
+    go(&s, two()).unwrap();
+    let text = s.text(NOTE);
+    let (before, rest) = text.split_once(START_MARKER).unwrap();
+    let after = rest.split_once(END_MARKER).unwrap().1;
+    let gained = "highlights: 2\r\nlast_highlighted: 2026-01-31\r\n";
+    assert_eq!(format!("{}{}", before.replace(gained, "").trim_end_matches("\n\n"), after), mine);
+    assert!(!go(&s, two()).unwrap().changed);
+    assert_eq!(s.text(NOTE), text);
+}
+
+#[test]
 fn a_copy_just_brought_back_is_read_in_place_of_the_file() {
     let s = reference();
     let reader = Reader::new(two());

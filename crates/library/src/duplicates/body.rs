@@ -7,13 +7,14 @@ use logic::front;
 use crate::{
     annotations::{END_MARKER, START_MARKER, apply_annotation_block, current_annotation_block},
     js::{collapse_space, is_space, re, trim},
+    links::code::{closes_fence, fence_opened},
 };
 
 /// What puts a blank line after a text.
 fn gap_after(text: &str) -> &'static str {
     match text {
         "" => "",
-        t if t.ends_with("\n\n") => "",
+        t if t.ends_with("\n\n") || t.ends_with("\n\r\n") => "",
         t if t.ends_with('\n') => "\n",
         _ => "\n\n",
     }
@@ -38,14 +39,12 @@ pub fn paragraphs(text: &str) -> Vec<String> {
         out.extend(Some(paragraph.trim_end_matches(is_space).to_string()).filter(|p| !p.is_empty()));
     };
     for line in text.split('\n') {
-        let fence = re!(r"^ {0,3}(`{3,}|~{3,})(.*)").captures(line).and_then(|c| c.get(1));
         if !open.is_empty() {
-            let closes = |f: &regex::Match| f.as_str().starts_with(open) && trim(&line[f.end()..]).is_empty();
-            if fence.is_some_and(|f| closes(&f)) {
+            if closes_fence(open, line) {
                 open = "";
             }
-        } else if let Some(fence) = fence {
-            open = fence.as_str();
+        } else if let Some(mark) = fence_opened(line) {
+            open = mark;
         } else if trim(line).is_empty() {
             flush(&mut lines);
             continue;
@@ -60,8 +59,10 @@ fn is_heading(p: &str) -> bool {
     !p.contains('\n') && re!(r"^#{1,6}\s").is_match(p)
 }
 
-/// The paragraphs of a body, those of the annotations too. The markers never join the text beside them.
+/// The paragraphs of a body, those of the annotations too. The markers never join the text beside them, and
+/// a byte-order mark is not text.
 fn all_paragraphs(body: &str) -> Vec<String> {
+    let body = body.trim_start_matches('\u{feff}');
     paragraphs(&body.replace(START_MARKER, "\n\n").replace(END_MARKER, "\n\n"))
 }
 
@@ -100,7 +101,13 @@ pub fn merge_body(keep: &str, drop: &str, drop_name: &str, annotations_heading: 
         }
     }
     if !added.is_empty() {
-        body = format!("{body}{}## Merged from {drop_name}\n\n{}\n", gap_after(&body), added.join("\n\n"));
+        let mut new = format!("{}## Merged from {drop_name}\n\n{}\n", gap_after(&body), added.join("\n\n"));
+        new = new.replace("\r\n", "\n");
+        // With the line ends of the note it goes in.
+        if keep.split_inclusive('\n').next().is_some_and(|line| line.ends_with("\r\n")) {
+            new = new.replace('\n', "\r\n");
+        }
+        body += &new;
     }
     BodyMerge { body, annotations_copied, paragraphs_added }
 }

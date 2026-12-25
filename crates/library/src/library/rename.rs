@@ -124,11 +124,7 @@ impl Exclusive<'_> {
         };
         let Some(edited) = edited.filter(|_| self.vault().exists(note)) else { return Err(failed) };
         // Another program may have saved the note since: its text then stays.
-        let undone = match self.vault().read(note) {
-            Ok(now) if now == edited.after => self.vault().write(note, &edited.before).is_ok(),
-            _ => false,
-        };
-        if undone {
+        if self.replace(note, &edited.after, &edited.before) == Ok(true) {
             return Err(failed);
         }
         let done = tr(

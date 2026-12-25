@@ -2,10 +2,18 @@
 
 use crate::js::{is_space, re, trim};
 
+/// Longer than any path of a disk. Without an end to the search, a line of thousands of `[a](` never closed
+/// would be read whole for each.
+const LONGEST: usize = 4096;
+
+/// Parentheses inside one another in a path, at most: CommonMark's own limit.
+const DEEPEST: usize = 32;
+
 /// The destination read from just after `(`, without its escapes, and where the link ends. CommonMark's
 /// rules first; then a looser reading, for a path with plain spaces such as `[x](my note.md)`. A merge
 /// must find those too, or the link would be left to a note that goes to the trash.
 pub fn read(text: &str, from: usize) -> Option<(String, usize)> {
+    let text = &text[..text.floor_char_boundary(from + LONGEST)];
     strict(text, from).or_else(|| loose(text, from))
 }
 
@@ -64,6 +72,7 @@ fn strict(text: &str, from: usize) -> Option<(String, usize)> {
         while let Some(c) = cursor.peek().filter(|c| !is_space(*c) && !(*c == ')' && depth == 0)) {
             let escaped = cursor.unescaped()?.0;
             match c {
+                '(' if depth == DEEPEST => return None,
                 '(' => depth += 1,
                 ')' => depth -= 1,
                 _ => {}
@@ -104,6 +113,7 @@ fn loose(text: &str, from: usize) -> Option<(String, usize)> {
     for (i, c) in text[from..].char_indices() {
         match c {
             '\n' => return None,
+            '(' if depth == DEEPEST => return None,
             '(' => depth += 1,
             ')' if depth == 0 => {
                 let inside = &text[from..from + i];

@@ -132,15 +132,24 @@ pub fn retarget(link: &FoundLink, path: &str) -> String {
 }
 
 /// Points each link to the path `to` gives for it, and leaves the others. Gives the new text, and how many
-/// links changed. Of two links one inside the other, the outer one is changed.
+/// links changed. An image inside the text of a link is a link too: both are changed.
 pub fn relink(text: &str, to: impl Fn(&FoundLink) -> Option<String>) -> (String, usize) {
+    relink_with(text, &to)
+}
+
+fn relink_with(text: &str, to: &dyn Fn(&FoundLink) -> Option<String>) -> (String, usize) {
     let mut out = String::with_capacity(text.len());
     let (mut copied, mut count) = (0, 0);
-    for link in find_links(text) {
+    for mut link in find_links(text) {
         if link.start < copied {
             continue;
         }
         let Some(path) = to(&link) else { continue };
+        if link.kind == LinkKind::Markdown && !link.embed {
+            let (display, inside) = relink_with(&link.display, to);
+            link.display = display;
+            count += inside;
+        }
         out.push_str(&text[copied..link.start]);
         out.push_str(&retarget(&link, &path));
         copied = link.end;

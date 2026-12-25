@@ -38,11 +38,12 @@ pub struct BatchActions<'a> {
     kindle: Option<&'a CompleteKindle<'a>>,
 }
 
-/// The files the links of some notes lead to, as pairs, from their text and their properties.
+/// The files the links of some notes lead to, as pairs, from their text and their properties. A note that is
+/// not UTF-8 is read as well as it can be: it must not hide the links of all the others.
 fn links_of(library: &Library, notes: &[VaultPath]) -> Result<Vec<(VaultPath, VaultPath)>, LibraryError> {
     let mut out = Vec::new();
     for note in notes {
-        let found = find_links(&library.vault().read(note)?);
+        let found = find_links(&String::from_utf8_lossy(&library.vault().read_bytes(note)?));
         let targets = found.iter().filter(|l| !l.target.is_empty());
         out.extend(targets.filter_map(|l| Some((note.clone(), library.links().resolve(&l.target, note)?))));
     }

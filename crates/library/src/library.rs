@@ -62,6 +62,9 @@ struct Inner {
     settings: RwLock<Arc<Settings>>,
     queue: lock::Mutex<()>,
     cancelled: AtomicBool,
+    /// Held from the last look at a note to the write over it, so that two operations never both see the
+    /// same text and the second undo the first. Never across a wait.
+    writing: Mutex<()>,
     /// Keys and identities just written, that the index may not show yet.
     reservations: Mutex<Vec<Reservation>>,
 }
@@ -94,6 +97,7 @@ impl Library {
             settings: RwLock::new(Arc::new(settings)),
             queue: lock::Mutex::new(()),
             cancelled: AtomicBool::new(false),
+            writing: Mutex::default(),
             reservations: Mutex::default(),
         };
         Library { inner: Arc::new(inner) }
@@ -136,6 +140,10 @@ impl Library {
 
     pub fn links(&self) -> &dyn LinkResolver {
         &*self.inner.links
+    }
+
+    fn writing(&self) -> MutexGuard<'_, ()> {
+        self.inner.writing.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn reservations(&self) -> MutexGuard<'_, Vec<Reservation>> {

@@ -64,13 +64,32 @@ pub(super) fn repoint(
     keep: &VaultPath,
 ) -> Result<(String, usize), LibraryError> {
     let path = library.link_path(keep, source, false);
-    relink_note(text, |l| leads_to(library, l, source).filter(|to| same(to, drop)).map(|_| path.clone()))
+    let to = |l: &FoundLink| leads_to(library, l, source).filter(|to| same(to, drop)).map(|_| path.clone());
+    let (new, count) = relink_note(text, source, to)?;
+    if count > 0 {
+        assert_linkable(&path)?;
+    }
+    Ok((new, count))
 }
 
-/// `links::relink` for a whole note. A name such as `O'Brien` can break the properties it is written in, for
-/// one between single quotes: they are then written again as values.
+/// Asked before anything is written: with a `#` in its name a note cannot be linked to, and each link to the
+/// one that goes would lead nowhere.
+pub(super) fn assert_linkable(path: &str) -> Result<(), LibraryError> {
+    if matches!(&find_links(&format!("[[{path}]]"))[..], [link] if link.target == path) {
+        return Ok(());
+    }
+    let why = tr(
+        "No link can lead to a note named {}: rename it first.",
+        "Aucun lien ne peut mener à une note nommée {} : renommez-la d'abord.",
+    );
+    Err(LibraryError::Invalid(why.replace("{}", path)))
+}
+
+/// `links::relink` for the whole text of `source`. A name such as `O'Brien` can break the properties it is
+/// written in, for one between single quotes: they are then written again as values.
 pub(super) fn relink_note(
     text: &str,
+    source: &VaultPath,
     to: impl Fn(&FoundLink) -> Option<String>,
 ) -> Result<(String, usize), LibraryError> {
     let (new, count) = relink(text, &to);
@@ -78,6 +97,7 @@ pub(super) fn relink_note(
     if count == 0 || old.as_slice().is_empty() {
         return Ok((new, count));
     }
+    // The lines of a property that holds others can only be changed where they are.
     let one = |s: &String| relink(s, &to).0;
     let value = |v: &PropertyValue| match v {
         PropertyValue::Text(s) => PropertyValue::Text(one(s)),
@@ -88,6 +108,14 @@ pub(super) fn relink_note(
     let wanted = Properties::from(wanted);
     if Properties::from(front::properties(&new)) == wanted {
         return Ok((new, count));
+    }
+    let nested = |(name, v): (&str, &PropertyValue)| wanted.get(name) != v && front::nested_lines(text, name).is_some();
+    if old.iter().any(nested) {
+        let why = tr(
+            "A link in the properties of {} cannot be changed safely: change it by hand first.",
+            "Un lien dans les propriétés de {} ne peut pas être modifié sans risque : modifiez-le d'abord à la main.",
+        );
+        return Err(LibraryError::Invalid(why.replace("{}", source.as_str())));
     }
     let (properties, body) = split_note(text);
     Ok((wanted.write(&old, properties)? + &relink(body, &to).0, count))

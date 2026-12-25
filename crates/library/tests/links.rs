@@ -118,3 +118,17 @@ fn an_image_that_is_itself_a_link_gives_both_links() {
     assert_eq!(retarget(&links[0], "z"), "[![the cover](img/c%20d.png)](z.md#x)");
     assert_eq!(retarget(&links[1], "z.png"), "![the cover](z.png)");
 }
+
+#[test]
+fn an_image_and_the_link_around_it_are_changed_at_once() {
+    let (text, count) = rewrite_links("[![x](a.md)](a.md)", |_| true, "b");
+    assert_eq!((text.as_str(), count), ("[![x](b.md)](b.md)", 2));
+}
+
+#[test]
+fn code_that_only_looks_open_hides_no_link() {
+    assert_eq!(targets(&find_links("````\n```\n````\n[[a]]\n  ```x``` [[b]]\n")), ["a", "b"]);
+    assert_eq!(targets(&find_links("one ` tick\r\n\r\n`code` [[a]] `[[b]]`")), ["a"]);
+    // A block in a list is code too.
+    assert_eq!(targets(&find_links("- x\n  ```\n  [[a]]\n     ```\n[[b]]")), ["b"]);
+}

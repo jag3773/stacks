@@ -68,7 +68,7 @@ pub fn plan_merge(library: &Library, keep: &VaultPath, drop: &VaultPath) -> Resu
         changes: combined.changes,
         annotations_copied: combined.annotations_copied,
         paragraphs_added: combined.paragraphs_added,
-        links: links_to(library, drop)?,
+        links: sources(library, keep, drop)?,
         drop_citekey: trim(&as_text(Properties::of(&drop_text)?.get(&library.prop(Citekey)))).to_string(),
         drop_text,
     })
@@ -115,7 +115,7 @@ fn merge_one(
         );
         return Err(LibraryError::Invalid(why.replace("{}", drop.stem())));
     }
-    let mut sources = links_to(library, drop)?;
+    let mut sources = sources(library, keep, drop)?;
     sources.retain(|(file, _)| !same(file, keep));
 
     let mut count = 0;
@@ -132,19 +132,24 @@ fn merge_one(
     // From here on the kept note has everything: an error says so.
     let mut finish = || {
         relink_all(library, plans, at, &mut sources, seen, out)?;
-        // Saved since it was copied: it would take the change to the trash.
-        if vault.read(drop)? != drop_text {
-            return Err(LibraryError::Changed(drop.clone()));
-        }
-        library.assert_active()?;
-        vault.trash(drop)
+        // Saved since it was copied, it would take the change to the trash: it then stays.
+        library.trash_unchanged(drop, &drop_text)
     };
     finish().map_err(|e| messages::unfinished(keep, drop, sources.len(), e))
 }
 
+/// The notes with links to the one to drop, once it is known that each of these can be changed: found out half
+/// way, one that cannot would leave the merge undone for good.
+fn sources(library: &Library, keep: &VaultPath, drop: &VaultPath) -> Result<Vec<(VaultPath, usize)>, LibraryError> {
+    let sources = links_to(library, drop)?;
+    for (file, _) in &sources {
+        repoint(library, &library.vault().read(file)?, file, drop, keep)?;
+    }
+    Ok(sources)
+}
+
 /// Points every link to the note to drop at the kept one, starting with those in `sources`, which keeps the
-/// notes not done yet. Then it looks again until there is none: another program may have written one, and of
-/// two links one inside the other only the outer one is changed at a time.
+/// notes not done yet. Then it looks again until there is none: another program may have written one.
 fn relink_all(
     library: &Exclusive,
     plans: &[MergePlan],

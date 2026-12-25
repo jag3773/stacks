@@ -11,7 +11,7 @@ use crate::{
 
 use super::filled;
 
-/// Does one repair: the value of the older PDF property goes to the front of the attachments and that
+/// Does one repair: what the older PDF property holds goes to the front of the attachments and that
 /// property is removed; then the file is linked in place of the broken value, or first when it replaces
 /// none. False when it was skipped: the note or the file is gone, or the note changed since the check, so
 /// that the repair no longer fits it.
@@ -46,10 +46,13 @@ fn repair(library: &Exclusive, r: &AttachmentRepair, p: &mut Properties) -> bool
             return false;
         }
     }
-    // The file of the older property was the PDF of the note: first, it still is.
-    if let Some(legacy) = &r.legacy {
-        list.retain(|v| unlink(v) != unlink(legacy));
-        list.insert(0, legacy.clone());
+    // The file of the older property was the PDF of the note: first, it still is. Any other value it holds
+    // follows, for the property goes.
+    if r.legacy.is_some() {
+        let mut legacy = filled(p.get(legacy_key));
+        list.retain(|v| !legacy.iter().any(|l| unlink(l) == unlink(v)));
+        legacy.append(&mut list);
+        list = legacy;
     }
     let link = r.file.as_ref().map(|file| library.link_to(file, &r.note));
     if let Some(previous) = &r.previous {

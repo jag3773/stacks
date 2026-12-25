@@ -2,11 +2,11 @@
 
 use logic::{front, lang::tr, path::VaultPath};
 
-use super::links::{leads_to, relink_note, repoint, same};
+use super::links::{assert_linkable, leads_to, relink_note, repoint, same};
 use crate::{
     duplicates::{ChangeKind, MergeOptions, PropertyChange, merge_body, merge_properties, split_note},
     library::{Library, Properties, unlink},
-    links::find_links,
+    links::{FoundLink, find_links},
     maintenance::filled,
     properties::PropertyKey::{Attachments, Citekey, Collections},
     traits::LibraryError,
@@ -34,10 +34,15 @@ pub(super) fn combine(
     let (mine, _) = repoint(library, keep_text, keep, drop, keep)?;
     // A link of the other note may lead elsewhere from the folder of the kept one: it is then written so
     // that it does not.
-    let (theirs, _) = relink_note(drop_text, |l| {
+    let own = library.link_path(keep, keep, false);
+    let to_drop = |l: &FoundLink| leads_to(library, l, drop).is_some_and(|to| same(&to, drop));
+    if find_links(drop_text).iter().any(to_drop) {
+        assert_linkable(&own)?;
+    }
+    let (theirs, _) = relink_note(drop_text, drop, |l| {
         let to = leads_to(library, l, drop)?;
         if same(&to, drop) {
-            return Some(library.link_path(keep, keep, false));
+            return Some(own.clone());
         }
         let moved = leads_to(library, l, keep).as_ref() != Some(&to);
         moved.then(|| library.link_path(&to, keep, false))
@@ -95,7 +100,9 @@ fn move_legacy_pdf(library: &Library, mine: &Properties, theirs: &mut Properties
     if filled(theirs.get(legacy)).is_empty() {
         return;
     }
-    let mut list = library.attachment_values(theirs);
+    let mut list = filled(theirs.get(legacy));
+    let others = filled(theirs.get(settings.prop(Attachments))).into_iter();
+    list.extend(others.filter(|v| !list.iter().any(|l| unlink(l) == unlink(v))).collect::<Vec<_>>());
     let has = library.attachment_values(mine);
     list.retain(|v| !has.iter().any(|h| unlink(h) == unlink(v)));
     theirs.remove(legacy);

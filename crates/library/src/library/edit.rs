@@ -34,13 +34,32 @@ impl Library {
             if after == before {
                 return Ok(None);
             }
-            if self.vault().read(note)? == before {
-                self.assert_active()?;
-                self.vault().write(note, &after)?;
+            if self.replace(note, &before, &after)? {
                 return Ok(Some(Edited { before, after }));
             }
         }
         Err(LibraryError::Changed(note.clone()))
+    }
+
+    /// Writes a text over the one that was read; false, and nothing written, when the note has another by now.
+    pub(super) fn replace(&self, note: &VaultPath, before: &str, after: &str) -> Result<bool, LibraryError> {
+        let _turn = self.writing();
+        if self.vault().read(note)? != before {
+            return Ok(false);
+        }
+        self.assert_active()?;
+        self.vault().write(note, after)?;
+        Ok(true)
+    }
+
+    /// Sends a note to the trash with the text it had when it was read; `Changed` when it has another by now.
+    pub(crate) fn trash_unchanged(&self, note: &VaultPath, text: &str) -> Result<(), LibraryError> {
+        let _turn = self.writing();
+        if self.vault().read(note)? != text {
+            return Err(LibraryError::Changed(note.clone()));
+        }
+        self.assert_active()?;
+        self.vault().trash(note)
     }
 
     /// Changes the properties of a note, as `edit_text` does its text. Only the lines of the properties that

@@ -1,5 +1,21 @@
 //! Hides code from the search for links.
 
+use crate::js::{re, trim};
+
+/// The marks of a line that opens a block of code. A line such as "```x``` is code" opens none.
+pub fn fence_opened(line: &str) -> Option<&str> {
+    // A byte-order mark may come before the first line of a note.
+    let c = re!(r"^\x{feff}? {0,3}(`{3,}|~{3,})(.*)").captures(line)?;
+    let (mark, info) = (c.get(1)?.as_str(), &c[2]);
+    (mark.starts_with('~') || !info.contains('`')).then_some(mark)
+}
+
+/// The line closes the block those marks opened: as many of them at least, and nothing else.
+pub fn closes_fence(mark: &str, line: &str) -> bool {
+    let line = line.strip_prefix("   ").or(line.strip_prefix("  ")).or(line.strip_prefix(' ')).unwrap_or(line);
+    line.starts_with(mark) && trim(line.trim_start_matches(&mark[..1])).is_empty()
+}
+
 /// The text with its code blocks and inline code blanked: spaces take their place, byte for byte, and
 /// line ends stay.
 pub fn mask(text: &str) -> String {
@@ -15,21 +31,15 @@ fn mask_fences(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut open: Option<&str> = None;
     for line in text.split_inclusive('\n') {
-        let fence = ["```", "~~~"].into_iter().find(|f| line.starts_with(f));
-        match open {
-            Some(mark) => {
-                if fence == Some(mark) {
-                    open = None;
-                }
-                blank(&mut out, line);
-            }
-            // The last line opens nothing: no code follows it.
-            None if fence.is_some() && line.ends_with('\n') => {
-                open = fence;
-                blank(&mut out, line);
-            }
-            None => out.push_str(line),
+        if let Some(mark) = open {
+            // Whatever its indent: a block taken for open hides every link to the end of the note.
+            open = Some(mark).filter(|mark| !closes_fence(mark, line.trim_start()));
+            blank(&mut out, line);
+            continue;
         }
+        // The last line opens nothing: no code follows it.
+        open = fence_opened(line).filter(|_| line.ends_with('\n'));
+        if open.is_some() { blank(&mut out, line) } else { out.push_str(line) }
     }
     out
 }
@@ -47,6 +57,11 @@ fn mask_inline(text: &str) -> String {
         // Without its closing, a run of three may still hold one of two: try again from the next tick.
         let shorter = (1..=ticks).rev().find_map(|n| {
             let close = (first > 0).then(|| after[first..].find(&mark[..n]))??;
+            // The mark is then a mark alone, and the next one may open code of its own.
+            let inside = &after[..first + close];
+            if inside.contains("\n\n") || inside.contains("\n\r\n") {
+                return None;
+            }
             Some((ticks - n, ticks + first + close + n))
         });
         let Some((start, end)) = shorter else {
@@ -55,12 +70,7 @@ fn mask_inline(text: &str) -> String {
             continue;
         };
         out.push_str(&rest[..start]);
-        let code = &rest[start..end];
-        if code.contains("\n\n") {
-            out.push_str(code)
-        } else {
-            blank(&mut out, code)
-        }
+        blank(&mut out, &rest[start..end]);
         rest = &rest[end..];
     }
     out.push_str(rest);

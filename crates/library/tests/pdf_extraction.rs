@@ -3,45 +3,18 @@
 
 #[path = "../../pdf/tests/common/mod.rs"]
 mod common;
+mod pdfium_reader;
 
 use common::*;
 use library::{
     annotations::*,
-    pdf::{AnnotatedPage, AnnotatedPdf, Opening, RawAnnotation, TextItem},
+    pdf::{Opening, PdfReader},
     pdf_front::{PdfInfo, read_front},
 };
-
-/// As the app does: the same shapes, from one crate to the other.
-fn item(i: pdf::TextItem) -> TextItem {
-    let pdf::TextItem { text, transform, width, height, ends_line, font } = i;
-    TextItem { text, transform, width, height, ends_line, font }
-}
-
-fn page(p: pdf::AnnotatedPage) -> AnnotatedPage {
-    let annotation = |a: pdf::RawAnnotation| RawAnnotation {
-        index: a.index,
-        subtype: a.subtype.to_string(),
-        rect: a.rect,
-        quads: a.quads,
-        color: a.color,
-        contents: a.contents,
-        in_reply_to: a.in_reply_to,
-    };
-    AnnotatedPage {
-        number: p.number,
-        label: p.label,
-        annotations: p.annotations.into_iter().map(annotation).collect(),
-        items: p.items.into_iter().map(item).collect(),
-        widths: p.widths,
-    }
-}
+use pdfium_reader::{Pdfium, item};
 
 fn read(bytes: &[u8]) -> ExtractResult {
-    let read = pdf::annotations(bytes).unwrap();
-    collect_annotations(&AnnotatedPdf {
-        page_count: read.page_count,
-        pages: read.pages.into_iter().map(page).collect(),
-    })
+    collect_annotations(&Pdfium.annotations(bytes).unwrap())
 }
 
 fn extract(pages: &[PageOf]) -> ExtractResult {

@@ -119,7 +119,7 @@ pub(super) fn find(note: &str, key: &str) -> Option<(std::ops::Range<usize>, Ent
 }
 
 /// The text without the byte-order mark some editors put first.
-fn after_mark(text: &str) -> &str {
+pub(super) fn after_mark(text: &str) -> &str {
     text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 

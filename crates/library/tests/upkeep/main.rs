@@ -8,6 +8,7 @@ mod common;
 #[allow(dead_code)]
 mod hooked;
 
+mod attack;
 mod bases;
 mod batch;
 mod check;

@@ -72,11 +72,7 @@ impl Exclusive<'_> {
             Ok(add_highlights(body, highlights).map_or_else(|| out.clone(), |body| format!("{properties}{body}")))
         })?;
         // Highlights synced since they were read would go to the trash unseen.
-        if self.vault().read(kindle)? != text {
-            return Err(LibraryError::Changed(kindle.clone()));
-        }
-        self.assert_active()?;
-        self.vault().trash(kindle)?;
+        self.trash_unchanged(kindle, &text)?;
         let folder = kindle.parent();
         if !self.is_reference(kindle) || reference.parent() == folder {
             return Ok(reference.clone());
