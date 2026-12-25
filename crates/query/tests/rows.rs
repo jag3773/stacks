@@ -177,6 +177,7 @@ fn unknown_expression_is_listed_not_guessed() {
     let rows = library.rows("filters: {and: ['file.inFolder(\"Refs\")', 'year.isOdd()']}\nviews: [{type: cards}]");
     assert_eq!(rows.total, 4, "it filters nothing");
     assert_eq!(rows.unsupported, [Unsupported::Filter("year.isOdd()".into()), Unsupported::Kind("cards".into())]);
+    assert_eq!(library.rows("views: [{type: stacks-batch}]").unsupported, [], "the plugin's own is a table");
 }
 
 #[test]

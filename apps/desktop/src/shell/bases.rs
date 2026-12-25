@@ -27,16 +27,21 @@ const ADD_SOURCE: &str = "library-add";
 /// The one that brings in the references of a file.
 const IMPORT: &str = "library-import";
 
-/// The highlights of the PDFs of the selected sources, on the library's own list.
+/// The highlights of the PDFs of the selected sources.
 const EXTRACT: &str = "library-extract";
 
-/// The citation, then the bibliography, of the selected sources, on the library's own list.
+/// The citation, then the bibliography, of the selected sources.
 const CITATION: &str = "library-citation";
 const BIBLIOGRAPHY: &str = "library-bibliography";
+/// The batch actions, and one source made of several, for the references of a list.
+const BATCH: &str = "library-batch";
+const MERGE: &str = "library-merge";
 
 fn selection_actions(library: bool) -> Vec<BatchAction> {
     let mut actions = vec![BatchAction { id: COPY_LINKS, label: tr("Copy links", "Copier les liens").into() }];
     if library {
+        actions.insert(0, BatchAction { id: BATCH, label: tr("Edit…", "Modifier…").into() });
+        actions.push(BatchAction { id: MERGE, label: tr("Merge", "Fusionner").into() });
         actions.push(BatchAction { id: CITATION, label: tr("Copy citation", "Copier la citation").into() });
         let bibliography = tr("Copy bibliography", "Copier la bibliographie");
         actions.push(BatchAction { id: BIBLIOGRAPHY, label: bibliography.into() });
@@ -90,12 +95,16 @@ impl Shell {
         let root = self.vault.clone().unwrap_or_default();
         self.lists.kept.retain(|list| list.read(cx).path().starts_with(&root));
         let Some(index) = self.indexing.index.clone() else { return };
-        let (state, library) = (self.indexing.state, self.library_list());
+        let (state, library, shelf) = (self.indexing.state, self.library_list(), self.library.shelf.clone());
         for group in &self.groups {
             if let Some(list) = self.panes.get(group.shown).and_then(Pane::list_view) {
                 list.update(cx, |list, cx| {
                     let is_library = library.as_deref() == Some(list.path());
-                    list.set_actions(selection_actions(is_library));
+                    list.set_actions(selection_actions(false));
+                    // Any list may show references, such as the batch views of the plugin.
+                    if let Some(shelf) = shelf.clone() {
+                        list.set_own_actions(move |note| shelf.library.is_reference(note), selection_actions(true));
+                    }
                     let head = if is_library { library_actions() } else { Vec::new() };
                     list.set_head_actions(head, cx);
                     list.follow(&index, state, cx);
@@ -124,7 +133,9 @@ impl Shell {
                 return self.say(Tone::Info, said, cx);
             }
             ListEvent::Act(id @ (ADD_SOURCE | IMPORT), _) => ListEvent::Act(id, Vec::new()),
-            ListEvent::Act(id @ (EXTRACT | CITATION | BIBLIOGRAPHY), notes) => ListEvent::Act(id, notes.clone()),
+            ListEvent::Act(id @ (EXTRACT | CITATION | BIBLIOGRAPHY | BATCH | MERGE), notes) => {
+                ListEvent::Act(id, notes.clone())
+            }
             ListEvent::Act(id, notes) => return self.act_on_notes(id, notes, cx),
         };
         // Opening needs the window, which `settle_lists` has.
@@ -152,6 +163,8 @@ impl Shell {
             ListEvent::Follow(link, _) => self.follow(&link, window, cx),
             ListEvent::Act(ADD_SOURCE, _) => self.add_source(window, cx),
             ListEvent::Act(IMPORT, _) => self.import_sources(false, window, cx),
+            ListEvent::Act(BATCH, notes) => self.batch_edit(library_batch::Aim::Notes(notes), None, window, cx),
+            ListEvent::Act(MERGE, notes) => self.merge_selected(notes, window, cx),
             ListEvent::Act(EXTRACT, notes) => self.extract_notes(notes, window, cx),
             ListEvent::Act(CITATION, notes) => self.copy_formatted(notes, Kind::Citation, Form::Text, window, cx),
             ListEvent::Act(BIBLIOGRAPHY, notes) => {

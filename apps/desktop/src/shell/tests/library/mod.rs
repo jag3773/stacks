@@ -14,6 +14,7 @@ mod jobs;
 mod lists;
 mod pdfs;
 mod settings;
+mod upkeep;
 // The host's own: a server on this computer that stands for the whole web.
 #[allow(dead_code, reason = "each test program uses a part of it")]
 #[path = "../../../../../../crates/host/tests/host/server.rs"]
@@ -79,6 +80,28 @@ pub(super) fn write(root: &Path, file: &str, text: &str) {
     let path = root.join(file);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
+}
+
+/// Runs a command by its words in the palette.
+pub(super) fn command(words: &str, cx: &mut Cx) {
+    cx.simulate_keystrokes("secondary-p");
+    cx.simulate_input(&format!(">{words}"));
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+}
+
+/// Waits for a message. A failure shows those there are.
+pub(super) fn message(shell: &Entity<Shell>, tone: Tone, part: &str, cx: &mut Cx) {
+    let start = Instant::now();
+    loop {
+        settle(cx);
+        if shell.read_with(cx, |s, _| s.told(tone, part)) {
+            return;
+        }
+        let said: Vec<_> = shell.read_with(cx, |s, _| s.toasts.iter().map(|toast| toast.text.clone()).collect());
+        assert!(start.elapsed() < Duration::from_secs(20), "never said: {part}, but: {said:?}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 /// The settings in use.

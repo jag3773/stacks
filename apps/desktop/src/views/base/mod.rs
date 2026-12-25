@@ -132,6 +132,8 @@ pub struct ListView {
     written: HashMap<(VaultPath, String), (PropertyValue, u64)>,
     typing: Option<Typing>,
     actions: Vec<BatchAction>,
+    /// Those of some notes only: the bar has them when one of these is selected.
+    own_actions: Option<(Box<dyn Fn(&VaultPath) -> bool>, Vec<BatchAction>)>,
     head_actions: Vec<BatchAction>,
     list: UniformListScrollHandle,
     across: ScrollHandle,
@@ -169,6 +171,7 @@ impl ListView {
             written: HashMap::new(),
             typing: None,
             actions: Vec::new(),
+            own_actions: None,
             head_actions: Vec::new(),
             list: UniformListScrollHandle::new(),
             across: ScrollHandle::new(),
@@ -186,6 +189,11 @@ impl ListView {
     /// The buttons offered for the selected notes.
     pub fn set_actions(&mut self, actions: Vec<BatchAction>) {
         self.actions = actions;
+    }
+
+    /// The buttons that take the place of these when the selected notes are ones `is` knows.
+    pub fn set_own_actions(&mut self, is: impl Fn(&VaultPath) -> bool + 'static, actions: Vec<BatchAction>) {
+        self.own_actions = Some((Box::new(is), actions));
     }
 
     /// The buttons beside the title, for no note in particular: the last is the main one. They say

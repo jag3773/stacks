@@ -94,6 +94,10 @@ impl Shelf {
         &*self.http
     }
 
+    pub(crate) fn shared_http(&self) -> Arc<dyn Http> {
+        self.http.clone()
+    }
+
     /// The files the library gave another name and `take_moves` did not give yet, oldest first. A program with
     /// one of them open asks before it writes, once it holds the index (`VaultIndex::hold`): the new name is
     /// then in the list.

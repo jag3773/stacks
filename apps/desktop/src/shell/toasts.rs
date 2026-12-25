@@ -30,6 +30,8 @@ pub(super) enum Undo {
     PutBack(PathBuf, PathBuf),
     /// The last import of the library.
     Import,
+    /// What a job of the library did to notes that were there.
+    Library(::library::library::Kept),
     /// The note `.0`, just made with the text `.1`, goes to the trash, unless it has another text by now.
     TrashNew(PathBuf, String),
 }
@@ -128,6 +130,7 @@ impl Shell {
         match undo {
             Undo::PutBack(from, to) => self.put_back(&from, &to, cx),
             Undo::Import => self.undo_import(window, cx),
+            Undo::Library(kept) => self.take_back(kept, window, cx),
             Undo::TrashNew(note, text) => self.trash_new(&note, &text, cx),
         }
     }

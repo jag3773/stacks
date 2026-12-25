@@ -28,6 +28,13 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | `Ctrl+Alt+I` | The inbox: what waits to be filed in the library |
 |  | Create the library's list, a .base file |
 |  | Complete the open reference from its DOI, ISBN or address |
+|  | Look the open reference up again, and choose what to change in it |
+|  | Make the citekey of the open reference again; the links to it follow |
+|  | Change the status, the collection or the citekey of many references at once |
+|  | The sources that several notes describe, to merge |
+|  | Merge the notes that describe the same source as the open one |
+|  | What is wrong in the library, with what puts it right |
+|  | Find again the files that references lost |
 |  | File everything that waits in the inbox |
 |  | Find an open copy of the PDF of the open reference |
 |  | Write the highlights of its PDF in the open reference |

@@ -72,6 +72,12 @@ impl Finished {
     pub(super) fn said(tone: Tone, text: impl Into<String>) -> Finished {
         Finished { tone, text: text.into(), undo: None, open: None }
     }
+
+    /// With the way back, when the library kept one.
+    pub(super) fn undoable(tone: Tone, text: String, kept: ::library::library::Kept) -> Finished {
+        let undo = kept.is_whole().then_some(Undo::Library(kept));
+        Finished { undo, ..Finished::said(tone, text) }
+    }
 }
 
 /// Starts a job, or ends it before it began when it was stopped (`true`).

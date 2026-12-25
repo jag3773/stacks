@@ -77,7 +77,7 @@ async fn look_up(shelf: Arc<Shelf>, sought: Sought) -> Result<Looked, LibraryErr
 }
 
 /// `Crossref did not answer: no answer in time`.
-fn silent(failed: &[SourceFailure]) -> String {
+pub(super) fn silent(failed: &[SourceFailure]) -> String {
     let said = failed.iter().map(|f| format!("{} {} {}", f.source, tr("did not answer:", "n'a pas répondu :"), f.why));
     said.collect::<Vec<_>>().join(" · ")
 }

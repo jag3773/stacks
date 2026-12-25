@@ -149,11 +149,16 @@ impl Shell {
 
     /// Looks for an open copy of the PDF of the source shown, for the user to choose.
     pub(super) fn find_pdf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(note) = self.source_or_say(cx) else { return };
+        if let Some(note) = self.source_or_say(cx) {
+            self.find_pdf_of(note, window, cx);
+        }
+    }
+
+    pub(super) fn find_pdf_of(&mut self, note: VaultPath, window: &mut Window, cx: &mut Context<Self>) {
         if !self.ready_for_library(Some(std::slice::from_ref(&note)), cx) {
             return;
         }
-        let Some(shelf) = self.library.shelf.clone() else { return };
+        let Some(shelf) = self.shelf_or_say(cx) else { return };
         let theme = self.theme;
         let view = cx.new(|cx| FindPdf::new(note.stem(), theme, cx));
         cx.subscribe_in(&view, window, |this, view, event, window, cx| match event {

@@ -151,7 +151,10 @@ impl ListView {
         let t = self.theme;
         let count = self.selected.len();
         let said = plural(count, ("selected", "sélectionnée"), ("selected", "sélectionnées"));
-        let actions = self.actions.iter().map(|action| {
+        // One tells of all: nobody selects references and other notes to act on both.
+        let own = self.own_actions.as_ref().zip(self.selected.iter().next());
+        let own = own.filter(|((is, _), note)| is(note)).map(|((_, actions), _)| actions);
+        let actions = own.unwrap_or(&self.actions).iter().map(|action| {
             let id = action.id;
             text_button(id, action.label.clone(), t)
                 .debug_selector(move || format!("base-act-{id}"))

@@ -27,11 +27,24 @@ pub(super) struct HealthPage {
     pub(super) folded: HashSet<Kind>,
     pub(super) focus: FocusHandle,
     pub(super) scroll: gpui::ScrollHandle,
+    /// The page is of the library, not of the vault: `library_health.rs` fills it and draws it.
+    pub(super) library: Option<library_health::LibraryHealth>,
 }
 
-/// The page's title, in its tab and over it.
-pub(super) fn title() -> &'static str {
+/// The page's title, over it.
+fn title() -> &'static str {
     tr("Vault health", "Santé du coffre")
+}
+
+impl HealthPage {
+    /// Its title in its tab.
+    pub(super) fn title(&self) -> &'static str {
+        if self.library.is_some() { library_health::title() } else { title() }
+    }
+
+    fn is_of_vault(&self) -> bool {
+        self.library.is_none()
+    }
 }
 
 /// The title of a group of findings.
@@ -85,7 +98,7 @@ impl Shell {
         }
         // What is being typed counts: it is saved before the scan reads the index.
         self.flush(cx);
-        match self.panes.iter().position(|pane| pane.health().is_some()) {
+        match self.panes.iter().position(|pane| pane.health().is_some_and(HealthPage::is_of_vault)) {
             Some(tab) => self.focus_pane(tab, window, cx),
             None => {
                 self.fresh_tab(window, cx);
@@ -94,6 +107,7 @@ impl Shell {
                     folded: HashSet::new(),
                     focus: cx.focus_handle(),
                     scroll: Default::default(),
+                    library: None,
                 };
                 window.focus(&page.focus, cx);
                 self.pane_mut().peek = false;
@@ -108,7 +122,10 @@ impl Shell {
     /// Scans the vault for the health page, off the UI thread, if the page is open and the index
     /// changed. One scan at a time: a change during a scan starts another when it ends.
     pub(super) fn refresh_health(&mut self, cx: &mut Context<Self>) {
-        if !self.health_stale || self.health_running || !self.panes.iter().any(|pane| pane.health().is_some()) {
+        if !self.health_stale
+            || self.health_running
+            || !self.panes.iter().any(|pane| pane.health().is_some_and(HealthPage::is_of_vault))
+        {
             return;
         }
         let Some(root) = self.vault.clone() else { return };
@@ -127,7 +144,7 @@ impl Shell {
                 // `health_dot`'s own, taken on the same snapshot, so the two always compare like with like.
                 this.health_seen = Some(broken);
                 for pane in &mut this.panes {
-                    if let Some(page) = pane.health_mut() {
+                    if let Some(page) = pane.health_mut().filter(|page| page.is_of_vault()) {
                         page.found = Some(found.clone());
                     }
                 }
@@ -382,6 +399,9 @@ impl Shell {
         let Some(page) = self.pane().health() else {
             return div().into_any_element();
         };
+        if page.library.is_some() {
+            return self.render_library_health(page, cx);
+        }
         let found = page.found.as_deref().unwrap_or_default();
         let summary = match &page.found {
             None => tr("Looking…", "Recherche…").to_string(),

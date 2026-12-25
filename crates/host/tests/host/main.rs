@@ -18,6 +18,7 @@ mod killed;
 mod large;
 mod names;
 mod reading;
+mod series;
 mod server;
 mod tablet;
 mod to_kill;

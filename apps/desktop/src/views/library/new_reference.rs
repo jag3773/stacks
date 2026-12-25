@@ -10,9 +10,10 @@ use logic::lang::tr;
 use super::{
     dialog::{Step, button, frame, label, labelled},
     lines::{Lines, LinesEvent},
+    parts::pick,
 };
 use crate::{
-    ui::{keys::context, theme::Theme, widgets::choice},
+    ui::theme::Theme,
     views::{
         field::{Field, FieldEvent},
         palette::{Confirm, ConfirmAside, Dismiss},
@@ -122,16 +123,12 @@ impl Render for NewReference {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
         let kinds = MANUAL_TYPES.iter().map(|&(kind, en, fr)| {
-            choice(kind, tr(en, fr), self.kind == kind, t)
-                .debug_selector(move || format!("reference-kind-{kind}"))
-                .tab_index(0)
-                .key_context(context::BUTTON)
-                .focus(|s| s.border_color(t.accent))
-                .on_mouse_down(gpui::MouseButton::Left, |_, window, _| window.prevent_default())
-                .on_click(cx.listener(move |this, _, _, cx| {
+            pick(format!("reference-kind-{kind}"), tr(en, fr), self.kind == kind, t).on_click(cx.listener(
+                move |this, _, _, cx| {
                     this.kind = kind;
                     this.changed(cx);
-                }))
+                },
+            ))
         });
         let kinds = div()
             .flex()

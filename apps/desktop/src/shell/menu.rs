@@ -207,6 +207,12 @@ impl Shell {
                 let of = self.with_bibliography(&all);
                 self.copy_formatted(of, Kind::Bibliography, library_citations::Form::Text, window, cx);
             }
+            (
+                what @ (Do::EditReferences | Do::RefreshSource | Do::FindPdf | Do::CopyCitation | Do::SendToTablet),
+                _,
+            ) => {
+                self.library_menu(what, &all, window, cx);
+            }
             (Do::Reveal, _) => cx.reveal_path(&all[0]),
             // ponytail: only files are duplicated; copying a whole folder
             // needs a recursive walk, to write if the need arises.
@@ -455,6 +461,9 @@ impl Shell {
             let all = menu.target().map(|target| self.targets(target)).unwrap_or_default();
             if tree && !self.with_bibliography(&all).is_empty() {
                 groups[2].push((label::<CopyBibliography>(), Do::CopyBibliography));
+            }
+            if tree {
+                groups[4].extend(self.library_entries(&all));
             }
             if !many {
                 groups[2].push((logic::commands::reveal_label(), Do::Reveal));

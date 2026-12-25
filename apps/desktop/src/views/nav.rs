@@ -191,6 +191,12 @@ pub enum Do {
     CopyRelative,
     /// The bibliography of a folder, of a list, of what a note cites, or of the sources selected.
     CopyBibliography,
+    /// The batch actions on the references of the menu, then what is done to one.
+    EditReferences,
+    RefreshSource,
+    FindPdf,
+    CopyCitation,
+    SendToTablet,
     Reveal,
     /// Opens the icon grid for the targeted row.
     Icon,
@@ -272,6 +278,11 @@ impl Do {
             Do::NewFolder => of(cx, &NewFolder),
             Do::FromTemplate => of(cx, &crate::actions::NewFromTemplate),
             Do::CopyBibliography => of(cx, &crate::actions::CopyBibliography),
+            Do::EditReferences => of(cx, &crate::actions::BatchEdit),
+            Do::RefreshSource => of(cx, &crate::actions::RefreshReference),
+            Do::FindPdf => of(cx, &crate::actions::FindPdf),
+            Do::CopyCitation => of(cx, &crate::actions::CopyCitation),
+            Do::SendToTablet => of(cx, &crate::actions::SendToTablet),
             Do::Rename => of(cx, &Rename),
             Do::Duplicate => of(cx, &Duplicate),
             Do::Trash => of(cx, &Trash),

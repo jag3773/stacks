@@ -65,7 +65,12 @@ fn day(iso: &str) -> &str {
 impl Shell {
     /// The PDF of the source shown goes to the tablet folder.
     pub(super) fn send_to_tablet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(note) = self.source_or_say(cx) else { return };
+        if let Some(note) = self.source_or_say(cx) {
+            self.send_note(note, window, cx);
+        }
+    }
+
+    pub(super) fn send_note(&mut self, note: VaultPath, window: &mut Window, cx: &mut Context<Self>) {
         self.start_job(
             tr("Sending to the tablet", "Envoi sur la tablette"),
             window,

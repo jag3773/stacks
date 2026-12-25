@@ -4,10 +4,10 @@ use ::library::settings::{CollectionRule, ImportChoices};
 use gpui::{Context, Div, SharedString, Stateful, div, prelude::*};
 use logic::lang::tr;
 
-use super::{dialog::label, import::Import};
-use crate::ui::{
-    keys::context,
-    widgets::{choice, switch},
+use super::{
+    dialog::label,
+    import::Import,
+    parts::{knob, pick},
 };
 
 /// Something that a switch turns on and off.
@@ -25,17 +25,10 @@ impl Import {
         act: impl Fn(&mut Import, &mut Context<Import>) + 'static,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let t = self.theme;
-        choice(SharedString::from(id.clone()), name, on, t)
-            .debug_selector(move || id)
-            .tab_index(0)
-            .key_context(context::BUTTON)
-            .focus(move |s| s.border_color(t.accent))
-            .on_mouse_down(gpui::MouseButton::Left, |_, window, _| window.prevent_default())
-            .on_click(cx.listener(move |this, _, _, cx| {
-                act(this, cx);
-                this.changed(cx);
-            }))
+        pick(id, name, on, self.theme).on_click(cx.listener(move |this, _, _, cx| {
+            act(this, cx);
+            this.changed(cx);
+        }))
     }
 
     fn switched(
@@ -48,19 +41,11 @@ impl Import {
     ) -> Div {
         let t = self.theme;
         let on = *flag(&mut self.choices.clone());
-        let knob = switch(id, on, t)
-            .debug_selector(move || id.into())
-            .tab_index(0)
-            .key_context(context::BUTTON)
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .focus(move |s| s.border_color(t.text))
-            .on_mouse_down(gpui::MouseButton::Left, |_, window, _| window.prevent_default())
-            .on_click(cx.listener(move |this, _, _, cx| {
-                let flag = flag(&mut this.choices);
-                *flag = !*flag;
-                this.changed(cx);
-            }));
+        let knob = knob(id, on, t).on_click(cx.listener(move |this, _, _, cx| {
+            let flag = flag(&mut this.choices);
+            *flag = !*flag;
+            this.changed(cx);
+        }));
         let words =
             div().flex_1().min_w_0().child(name).child(div().text_size(t.font_small()).text_color(t.soft).child(about));
         div().flex().items_center().gap(t.px(12.)).child(words).child(knob)
@@ -91,12 +76,7 @@ impl Import {
                 "Read the file to choose what each one becomes",
                 "Lire le fichier pour choisir ce que chacune devient",
             );
-            let read = choice("import-read", say, false, t)
-                .debug_selector(|| "import-read".into())
-                .tab_index(0)
-                .key_context(context::BUTTON)
-                .focus(move |s| s.border_color(t.accent))
-                .on_click(cx.listener(|this, _, _, cx| this.read(true, cx)));
+            let read = pick("import-read", say, false, t).on_click(cx.listener(|this, _, _, cx| this.read(true, cx)));
             return group.child(div().flex().child(read));
         }
         let mut rules = vec![CollectionRule::Collection, CollectionRule::Drop];
@@ -108,15 +88,12 @@ impl Import {
             .map(|(at, name)| {
                 let now = self.choices.collections.get(name).cloned().unwrap_or(CollectionRule::Collection);
                 let opened = self.opened == Some(at);
-                let toggle = choice(("import-collection", at), said(&now), false, t)
-                    .debug_selector(move || format!("import-collection-{at}"))
-                    .tab_index(0)
-                    .key_context(context::BUTTON)
-                    .focus(move |s| s.border_color(t.accent))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                let toggle = pick(format!("import-collection-{at}"), said(&now), false, t).on_click(cx.listener(
+                    move |this, _, _, cx| {
                         this.opened = if this.opened == Some(at) { None } else { Some(at) };
                         cx.notify();
-                    }));
+                    },
+                ));
                 let line = div()
                     .flex()
                     .items_center()

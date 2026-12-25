@@ -70,7 +70,8 @@ impl View {
             files: Vec::new(),
             unsupported: unsupported(&filters).into_iter().map(Unsupported::Filter).collect(),
         };
-        if !matches!(view.kind.as_str(), "" | "table") {
+        // The batch view of the Stacks plugin is a table: any list has its actions here.
+        if !matches!(view.kind.as_str(), "" | "table" | "stacks-batch") {
             this.unsupported.push(Unsupported::Kind(view.kind.clone()));
         }
         this.need(&this.filter.clone());

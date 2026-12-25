@@ -11,6 +11,7 @@ mod index;
 mod links;
 mod pdf;
 mod reading;
+mod series;
 mod shelf;
 mod tablet;
 mod vault;
@@ -22,6 +23,7 @@ pub use crate::{
     links::IndexLinks,
     pdf::Pdfium,
     reading::Extracted,
+    series::Series,
     shelf::{Shelf, plugin_installed},
     tablet::Computer,
     vault::IndexedVault,

@@ -1,7 +1,10 @@
 //! Completing a note that is in the library but not yet a reference: one whose DOI, ISBN or URL was just
 //! typed, or one the Kindle Highlights plugin wrote.
 
-use std::sync::Arc;
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, PoisonError},
+};
 
 use futures::{
     future::{BoxFuture, FutureExt},
@@ -71,11 +74,13 @@ pub struct Completer {
     http: Arc<dyn Http>,
     /// A first Kindle sync, or a folder moved into the library, asks for many notes at once.
     turn: Arc<Mutex<()>>,
+    /// The text of the notes whose completion was undone.
+    left: Arc<std::sync::Mutex<BTreeMap<VaultPath, String>>>,
 }
 
 impl Completer {
     pub fn new(library: Library, http: Arc<dyn Http>) -> Completer {
-        Completer { library, http, turn: Arc::default() }
+        Completer { library, http, turn: Arc::default(), left: Arc::default() }
     }
 
     /// Read from the note itself: the index may not show the last edit.
@@ -100,7 +105,21 @@ impl Completer {
     /// The program may complete the note by itself: the option is on, and the note is in the library, has
     /// something to be looked up by, and no citekey yet.
     pub fn awaits(&self, note: &VaultPath) -> bool {
-        self.library.is_reference(note) && self.asked(note).is_ok_and(|asked| self.may_complete(note, &asked))
+        self.library.is_reference(note)
+            && self.asked(note).is_ok_and(|asked| self.may_complete(note, &asked))
+            && !self.is_left(note)
+    }
+
+    /// Their completion was undone: the program does not do it again by itself while they say what they say now.
+    pub fn leave(&self, notes: &[VaultPath]) {
+        let read = |note: &VaultPath| Some((note.clone(), self.library.vault().read(note).ok()?));
+        let mut left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
+        left.extend(notes.iter().filter_map(read));
+    }
+
+    fn is_left(&self, note: &VaultPath) -> bool {
+        let left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
+        left.get(note).is_some_and(|text| self.library.vault().read(note).is_ok_and(|now| now == *text))
     }
 
     /// Tells the queue what the watcher saw of any file of the vault.
