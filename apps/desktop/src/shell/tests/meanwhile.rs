@@ -106,7 +106,9 @@ fn a_split_never_replaces_a_note_the_app_does_not_know_yet(cx: &mut TestAppConte
     w.typed("Suite");
     w.keys("enter");
     assert_eq!(fs::read_to_string(w.root.join("suite.md")).unwrap(), "à eux");
-    assert!(!w.root.join("Suite.md").exists());
+    // By the names in the folder: on a Mac, `Suite.md` is this same file.
+    let names = fs::read_dir(&w.root).unwrap().flatten().map(|entry| entry.file_name().into_string().unwrap());
+    assert_eq!(names.filter(|name| name.to_lowercase() == "suite.md").collect::<Vec<_>>(), ["suite.md"]);
     assert_eq!(w.saved(), "# Fiche\n\nun\n");
 }
 
