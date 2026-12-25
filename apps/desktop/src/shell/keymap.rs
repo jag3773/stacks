@@ -185,6 +185,26 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
             ],
         ),
         (
+            tr("Lists (.base)", "Listes (.base)"),
+            vec![
+                k!(NewBase),
+                t(tr("Arrows, Page Up, Home…", "Flèches, Page préc., Début…"), tr("Move from row to row and from cell to cell", "Aller d'une ligne et d'une cellule à l'autre")),
+                t(tr("Enter", "Entrée"), tr("Open the note", "Ouvrir la note")),
+                k!(base::OpenRowAside),
+                k!(base::EditCell),
+                t(tr("Space", "Espace"), tr("Select the note, or let go of it; Shift+arrows select a range", "Sélectionner la note, ou la relâcher ; Maj+flèches sélectionnent une suite")),
+                k!(base::SelectAll),
+                k!(base::CopyLinks),
+                t(tr("Type", "Taper"), tr("Filter the rows (column:text for one column); Down or Enter goes back to them, Esc clears", "Filtrer les lignes (colonne:texte pour une seule) ; Bas ou Entrée y revient, Échap efface")),
+                k!(base::FilterRows),
+                k!(base::SortUp),
+                k!(base::SortDown),
+                t(tr("Click a title", "Clic sur un titre"), tr("Sort up, then down, then as the base says; the file is not changed", "Trier croissant, puis décroissant, puis comme le dit la base ; le fichier ne change pas")),
+                k!(base::NextView),
+                k!(base::PreviousView),
+            ],
+        ),
+        (
             tr("CSV tables", "Tableaux CSV"),
             vec![
                 t(".csv .tsv", tr("Opens in a grid; encoding and delimiter are detected, written straight into the file", "S'ouvre dans une grille ; encodage et délimiteur sont devinés, écrit directement dans le fichier")),

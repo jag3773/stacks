@@ -2,6 +2,7 @@
 //! keeps the vault, the settings and the history. One `impl Shell` per subject, in the files of
 //! this folder.
 
+mod bases;
 mod board;
 mod capture;
 mod command_table;
@@ -62,7 +63,7 @@ use crate::ui::{
     theme::{Page, THEMES, Theme, Wide},
     widgets::{drag_window, icon_button, keycaps},
 };
-use crate::views::{canvas, editor, field, graph, kanban, nav, palette, properties, sheet, viewer};
+use crate::views::{base, canvas, editor, field, graph, kanban, nav, palette, properties, sheet, viewer};
 use logic::lang::{date_name, time_name, tr};
 use logic::{
     self, commands, diagram, embed, history, import,
@@ -181,6 +182,8 @@ struct Shell {
     indexing: indexing::Indexing,
     /// The research library, over the same index.
     library: shelf::OpenLibrary,
+    /// The list views (`.base`) of the window.
+    lists: bases::Lists,
     /// Files changing name in the background, from and to.
     moving: Vec<(PathBuf, PathBuf)>,
     /// The vault's notes, the most recently written first, without their text (`Note::body` is `None`).
@@ -368,6 +371,7 @@ impl Shell {
             toasts: Vec::new(),
             toasted: 0,
             template: None,
+            lists: Default::default(),
             update: None,
             updating: false,
             title: String::new(),

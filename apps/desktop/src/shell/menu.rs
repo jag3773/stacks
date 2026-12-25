@@ -122,6 +122,11 @@ impl Shell {
                 self.nav.set_sel(Some(dir));
                 self.new_diagram(window, cx);
             }
+            (Do::NewBase, _) => {
+                self.nav.open_dir(dir.clone());
+                self.nav.set_sel(Some(dir));
+                self.new_base(window, cx);
+            }
             (Do::NewFolder, _) => {
                 // The folder is created in the selection's: the field says so.
                 let label = match dir.file_name().filter(|_| dir != root) {
@@ -154,7 +159,10 @@ impl Shell {
                         return;
                     }
                     this.flush(cx);
-                    let kept = vault::is_image(&path) || vault::is_attachment(&path) || vault::is_table(&path);
+                    let kept = vault::is_image(&path)
+                        || vault::is_attachment(&path)
+                        || vault::is_table(&path)
+                        || vault::is_base(&path);
                     let to = if is_dir {
                         path.with_file_name(&name)
                     } else if kept {
@@ -181,8 +189,10 @@ impl Shell {
                     (true, _) => format!("![[{}]]", graph::image_name(path)),
                     // A table has no link: its file name.
                     (_, true) => graph::image_name(path),
-                    // An attachment is targeted by its file name, extension included.
-                    _ if vault::is_attachment(path) => format!("[[{}]]", graph::image_name(path)),
+                    // An attachment or a base is targeted by its file name, extension included.
+                    _ if vault::is_attachment(path) || vault::is_base(path) => {
+                        format!("[[{}]]", graph::image_name(path))
+                    }
                     _ => format!("[[{}]]", vault::stem(path)),
                 };
                 copy(files.map(link).collect(), cx);
@@ -427,6 +437,7 @@ impl Shell {
                     groups[1].push((label::<NewFromTemplate>(), Do::FromTemplate));
                 }
                 groups[1].push((tr("New diagram here", "Nouveau schéma ici"), Do::NewDiagram));
+                groups[1].push((tr("New base here", "Nouvelle base ici"), Do::NewBase));
                 groups[1].push((label::<nav::NewFolder>(), Do::NewFolder));
             }
             if !is_dir || many {

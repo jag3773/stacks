@@ -30,7 +30,7 @@ pub(super) fn to_chars(px: f32, text_px: f32, pad: f32) -> f32 {
 /// Width of a text in em, `mono` or in Inter, counting at most `cap` characters. Monospace: 0.6 em a
 /// character. Inter: lowercase is narrower, capitals and digits a little wider; CJK and emoji (from
 /// U+2E80) a full em.
-pub(super) fn ems(text: &str, mono: bool, cap: usize) -> f32 {
+pub fn ems(text: &str, mono: bool, cap: usize) -> f32 {
     text.chars()
         .take(cap)
         .map(|ch| match ch {

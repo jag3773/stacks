@@ -18,6 +18,7 @@ const PAGES: &[(&str, &str)] = &[
     ("tabs-and-panes", include_str!("../../../book/src/tabs-and-panes.md")),
     ("search", include_str!("../../../book/src/search.md")),
     ("boards", include_str!("../../../book/src/boards.md")),
+    ("bases", include_str!("../../../book/src/bases.md")),
     ("diagrams", include_str!("../../../book/src/diagrams.md")),
     ("uml", include_str!("../../../book/src/uml.md")),
     ("csv", include_str!("../../../book/src/csv.md")),

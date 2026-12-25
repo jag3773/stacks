@@ -47,6 +47,7 @@ actions!(
         NewNote,
         NewFromTemplate,
         NewDiagram,
+        NewBase,
         OpenVault,
         NameVault,
         ColorVault,

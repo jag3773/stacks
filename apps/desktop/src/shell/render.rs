@@ -270,6 +270,7 @@ impl Shell {
         self.look(cx);
         self.load_fronts(cx);
         self.load_property_names(cx);
+        self.settle_lists(window, cx);
         self.track(cx);
         let title = match (self.pane().displayed_path(), &self.vault) {
             (Some(p), _) => vault::stem(p),
@@ -854,6 +855,10 @@ impl Shell {
             Some((_, FileKind::Sheet(sheet))) => {
                 sheet.update(cx, |sheet, _| sheet.sync(t));
                 note.child(sheet)
+            }
+            Some((_, FileKind::List(list))) => {
+                list.update(cx, |list, cx| list.sync(t, cx));
+                note.child(list)
             }
             Some((_, FileKind::Drawing(canvas))) => {
                 canvas.update(cx, |canvas, _| canvas.sync(t));

@@ -17,6 +17,7 @@ impl Shell {
             Some(FileKind::Svg(_)) => vec![Share::SvgCopy, Share::SvgSave],
             Some(FileKind::Sheet(_)) => vec![Share::TableCopy, Share::TableExport],
             Some(FileKind::Image) => vec![Share::ImageSave],
+            Some(FileKind::List(_)) => Vec::new(),
         }
     }
 

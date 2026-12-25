@@ -873,7 +873,7 @@ pub fn parse_grid(text: &str) -> Vec<Vec<String>> {
 /// A value made to align: no space, only letters, digits and `- _ . , : / # + %`, and a digit
 /// somewhere (`-12`, `1,5`, `2026-01-31`, `08:30`, `A-1001`, `12%`; not `Paris`, `a@b.c`).
 // ponytail: `1 000` and `+33 6 12…` have a space, so their column stays text.
-fn is_code(value: &str) -> bool {
+pub fn is_code(value: &str) -> bool {
     value.chars().any(|c| c.is_ascii_digit())
         && value.chars().all(|c| c.is_ascii_alphanumeric() || "-_.,:/#+%".contains(c))
 }

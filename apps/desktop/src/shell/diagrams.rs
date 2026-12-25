@@ -241,6 +241,11 @@ impl Shell {
                 cx,
             );
         }
+        self.show_new_file(path, window, cx);
+    }
+
+    /// A file the app just made is listed, and opens.
+    pub(super) fn show_new_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         self.images.push(path.clone());
         self.index_changed(cx);
         self.nav.reveal(&path);
@@ -248,6 +253,8 @@ impl Shell {
         self.nav.give_note_room();
         if let Some(canvas) = self.pane().drawing() {
             window.focus(&canvas.focus_handle(cx), cx);
+        } else if let Some(list) = self.pane().list_view() {
+            window.focus(&list.focus_handle(cx), cx);
         } else if let Some(viewer) = self.pane().viewer() {
             window.focus(&viewer.focus_handle(cx), cx);
         }

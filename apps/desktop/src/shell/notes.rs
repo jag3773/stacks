@@ -66,6 +66,9 @@ impl Shell {
         if vault::is_table(path) {
             return self.open_table(path, cx);
         }
+        if vault::is_base(path) {
+            return self.open_base(path, cx);
+        }
         // A picture takes the note's place; the note stays loaded underneath.
         if vault::is_image(path) {
             let svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));

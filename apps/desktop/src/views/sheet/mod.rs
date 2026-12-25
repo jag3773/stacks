@@ -14,6 +14,7 @@ mod widths;
 pub use disk::*;
 use edit::*;
 use mouse::*;
+pub use widths::ems;
 
 use std::{
     fs,

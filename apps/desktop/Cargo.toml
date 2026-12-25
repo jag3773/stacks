@@ -16,6 +16,7 @@ path = "src/main.rs"
 base64.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
+query.workspace = true
 host.workspace = true
 library.workspace = true
 logic.workspace = true

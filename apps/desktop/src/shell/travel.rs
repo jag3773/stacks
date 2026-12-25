@@ -112,6 +112,8 @@ impl Shell {
                 if let Some(sheet) = self.shown_sheet() {
                     sheet.update(cx, |sheet, cx| sheet.set_view(entry.place.at, entry.place.scroll, cx));
                     window.focus(&sheet.focus_handle(cx), cx);
+                } else if let Some(list) = self.pane().list_view() {
+                    window.focus(&list.focus_handle(cx), cx);
                 }
             }
         }

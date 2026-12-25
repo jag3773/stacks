@@ -80,6 +80,12 @@ impl Editor {
         self.revision != before
     }
 
+    /// The note with a property rewritten elsewhere (a list view): `new` differs from the text by it alone.
+    pub fn set_front(&mut self, new: &str, cx: &mut Context<Self>) {
+        self.write_front(new, true, cx);
+        cx.notify();
+    }
+
     /// The note with other properties: what differs is one step to undo, and nothing else moves. `wanted`: something
     /// should differ, and a value the YAML cannot take is said.
     fn write_front(&mut self, new: &str, wanted: bool, cx: &mut Context<Self>) {

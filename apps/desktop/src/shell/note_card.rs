@@ -7,7 +7,7 @@ use std::rc::Rc;
 /// The names of the properties of the vault, for the state of the index they were read in.
 #[derive(Default)]
 pub(super) struct PropertyNames {
-    names: Rc<Vec<String>>,
+    pub(super) names: Rc<Vec<String>>,
     asked: Option<u64>,
     task: Option<Task<()>>,
 }
@@ -42,8 +42,10 @@ impl Shell {
         }));
     }
 
-    /// What is being typed in the card of the pane's note joins it, before the note is left or closed.
+    /// What is being typed in the card of the pane's note joins it, before the note is left or closed; so does what
+    /// is typed in a cell of the list shown over it.
     pub(super) fn keep_card(&mut self, cx: &mut Context<Self>) {
+        self.keep_cell(cx);
         if self.pane().editor.update(cx, |editor, cx| editor.keep_card(cx)) {
             self.pane_mut().dirty = true;
         }

@@ -19,6 +19,8 @@ pub mod context {
     pub const PALETTE: &str = "Palette";
     pub const CANVAS: &str = "Canvas";
     pub const SHEET: &str = "Sheet";
+    /// The table of a list view (`.base`).
+    pub const BASE: &str = "Base";
     pub const BOARD: &str = "Board";
     pub const BUTTON: &str = "Button";
     pub const MENU: &str = "Menu";

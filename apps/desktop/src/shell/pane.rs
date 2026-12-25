@@ -148,6 +148,8 @@ pub(super) enum FileKind {
     Svg(Entity<viewer::Viewer>),
     /// A CSV or TSV table, in its grid.
     Sheet(Entity<Sheet>),
+    /// A list of notes, from a `.base` file.
+    List(Entity<base::ListView>),
 }
 
 impl Pane {
@@ -312,6 +314,13 @@ impl Pane {
         }
     }
 
+    pub(super) fn list_view(&self) -> Option<&Entity<base::ListView>> {
+        match self.file() {
+            Some(FileView { kind: FileKind::List(list), .. }) => Some(list),
+            _ => None,
+        }
+    }
+
     pub(super) fn sheet(&self) -> Option<&Entity<Sheet>> {
         match self.file() {
             Some(FileView { kind: FileKind::Sheet(sheet), .. }) => Some(sheet),
@@ -373,6 +382,7 @@ impl Shell {
         }
         match (self.pane().listing(), self.pane().file().map(|file| &file.kind)) {
             (_, Some(FileKind::Sheet(sheet))) => window.focus(&sheet.focus_handle(cx), cx),
+            (_, Some(FileKind::List(list))) => window.focus(&list.focus_handle(cx), cx),
             (Some(listing), _) => window.focus(&listing.filter().focus_handle(cx), cx),
             (None, _) if let Some(health) = self.pane().health() => window.focus(&health.focus, cx),
             (None, Some(FileKind::Drawing(canvas))) => window.focus(&canvas.focus_handle(cx), cx),
@@ -393,6 +403,7 @@ impl Shell {
         let pane = &self.panes[tab];
         let file = match pane.file().map(|file| &file.kind) {
             Some(FileKind::Sheet(sheet)) => sheet.focus_handle(cx).is_focused(window),
+            Some(FileKind::List(list)) => list.read(cx).has_keys(window, cx),
             Some(FileKind::Drawing(canvas)) => canvas.focus_handle(cx).is_focused(window),
             Some(FileKind::Svg(viewer)) => viewer.focus_handle(cx).is_focused(window),
             _ => false,
@@ -1081,6 +1092,9 @@ impl Shell {
             if !self.flush_sheet(cx) {
                 return false;
             }
+        }
+        if leaving {
+            self.keep_cell(cx);
         }
         if leaving && !self.flush_canvas(cx) {
             return false;

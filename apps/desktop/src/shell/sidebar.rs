@@ -349,6 +349,7 @@ impl Shell {
         // of the note, and the panel keeps control.
         match self.shown_sheet() {
             Some(sheet) => window.focus(&sheet.focus_handle(cx), cx),
+            None if let Some(list) = self.pane().list_view() => window.focus(&list.focus_handle(cx), cx),
             None if self.pane().file().is_none() => window.focus(&self.pane().editor.focus_handle(cx), cx),
             None => {}
         }

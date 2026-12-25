@@ -158,6 +158,26 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | Picture, formula, diagram | Point at one in a note: a button at its corner shows it full size, to zoom and move around (Esc goes back) |
 | `Ctrl+P › import` | Bring in an Excalidraw or draw.io file |
 
+## Lists (.base)
+
+| Keys | Action |
+|---|---|
+|  | New base: the notes of the folder as a list, in a .base file |
+| Arrows, Page Up, Home… | Move from row to row and from cell to cell |
+| `Enter` | Open the note |
+| `Shift+Enter` | Lists: open the note to the side |
+| `F2` | Lists: rewrite the cell, or check its box |
+| `Space` | Select the note, or let go of it; Shift+arrows select a range |
+| `Ctrl+A` | Lists: select every note shown, or none |
+| `Ctrl+C` | Lists: copy links to the selected notes |
+| `Type` | Filter the rows (column:text for one column); Down or Enter goes back to them, Esc clears |
+| `Ctrl+F` | Lists: go to the filter |
+| `Alt+Up` | Lists: sort by the column, up |
+| `Alt+Down` | Lists: sort by the column, down |
+| Click a title | Sort up, then down, then as the base says; the file is not changed |
+| `Alt+Page Down` | Lists: next view of the base |
+| `Alt+Page Up` | Lists: previous view of the base |
+
 ## CSV tables
 
 | Keys | Action |

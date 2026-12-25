@@ -488,14 +488,14 @@ impl Shell {
     }
 }
 
-/// What the scan needs to know of a file that is not a note. A table, or an SVG that is a Stacks diagram
-/// (`read`: its text is read to tell), is a document of its own, never unused.
+/// What the scan needs to know of a file that is not a note. A table, a base, or an SVG that is a Stacks
+/// diagram (`read`: its text is read to tell), is a document of its own, never unused.
 fn kind_of(path: &Path, read: bool) -> FileKind {
     let diagram = || {
         path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"))
             && fs::read_to_string(path).is_ok_and(|text| Diagram::from_svg(&text).is_some() || Diagram::newer(&text))
     };
-    if vault::is_table(path) || (read && diagram()) {
+    if vault::is_table(path) || vault::is_base(path) || (read && diagram()) {
         FileKind::Document
     } else if vault::is_image(path) {
         FileKind::Picture

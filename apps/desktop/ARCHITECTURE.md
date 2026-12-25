@@ -54,7 +54,7 @@ each, all `impl Shell`:
 | `palette_open.rs` | every way the palette opens: notes, commands, outline, questions |
 | `help.rs`, `keymap.rs` | the help panel; `keymap.rs`: the help's layout (sections, text rows) and the installation of the shortcuts; `command_table.rs`: the command table, one `CommandSpec` per action (typed: label, icon, group, help line, editable flag, default keys, and what the window does on the action), from which the palette's commands, `defaults`, the help's lines, the context menu's labels and the window's action handlers derive |
 | `travel.rs` | back and forward |
-| `search.rs`, `templates.rs`, `tables.rs`, `diagrams.rs`, `board.rs`, `drops.rs`, `capture.rs`, `print.rs` | one feature each |
+| `bases.rs`, `search.rs`, `templates.rs`, `tables.rs`, `diagrams.rs`, `board.rs`, `drops.rs`, `capture.rs`, `print.rs` | one feature each |
 | `health.rs` | the vault health page (`Cover::Health`), shown in place of the note like a list page, opened by `VaultHealth` in the command table; scans off the UI thread with `logic/health.rs`, only while shown |
 | `sharing.rs` | the document-aware Share / Export menu, clipboard formats and save-copy dialog; pure text conversion in `logic/sharing.rs`, atomic no-replace copies in `platform/export.rs` |
 | `settings.rs`, `toasts.rs`, `updates.rs` | settings (the palette's choice lists, restyling), status messages, new versions |
@@ -113,6 +113,8 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | the command palette | `views/palette.rs`, `shell/palette_open.rs` |
 | what the vault health page finds (broken links, orphans, conflict copies…) and its fixes | `logic/health.rs` (pure, unit-tested); the page: `shell/health.rs` |
 | the vaults Stacks knows, and what each had on screen | `logic/vaults.rs` (formats), `platform/config.rs` (`File::Vaults`, `File::Session`: the `vaults` and `session-{id}` files), `shell/vaults.rs` |
+| the list views (`.base`): which notes, the columns, the order | `crates/query` (`view.rs` runs a view, `columns.rs` what an id stands for); expressions in `logic/base/` |
+| the list views: the table, its keys, its selection | `views/base/` (`load.rs` reads off the UI thread, `select.rs`, `typing.rs`, `cells.rs`, `render.rs`); opening them and writing the cells: `shell/bases.rs` |
 | the CSV/TSV grid | `views/sheet/` (`disk.rs` loading and saving, `edit.rs`, `clipboard.rs`, `mouse.rs`, `render.rs`) |
 | a shortcut | `shell/command_table.rs` (one `CommandSpec`: action, label, icon, group, help, editable, keys, handler), `shell/keymap.rs` (`help_sections` layout), `ui/keys.rs` (how keys are read and shown; `keys::context`: the key-context names) |
 | the test of a feature | `shell/tests/` (`end_to_end/` is one session, one file per chapter) |

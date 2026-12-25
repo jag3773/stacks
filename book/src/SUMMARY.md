@@ -25,6 +25,7 @@
 # More than notes
 
 - [Kanban boards and list pages](boards.md)
+- [Lists of notes](bases.md)
 - [Diagrams](diagrams.md)
 - [UML diagrams](uml.md)
 - [CSV and TSV files](csv.md)

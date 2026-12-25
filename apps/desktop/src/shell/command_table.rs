@@ -413,6 +413,10 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("New diagram", "Nouveau schéma")).icon("d-rect.svg").group(Create)
             .help(tr("New diagram: an SVG file in the vault", "Nouveau schéma : un fichier SVG du coffre")).edit()
             .key_in("secondary-shift-d", ctx::SHELL),
+        s::<NewBase>()
+            .does(|this, window, cx| this.new_base(window, cx))
+            .label(tr("New base", "Nouvelle base")).icon("table.svg").group(Create)
+            .help(tr("New base: the notes of the folder as a list, in a .base file", "Nouvelle base : les notes du dossier en liste, dans un fichier .base")).edit(),
         s::<ImportDiagram>()
             .does(|this, window, cx| this.import_diagram(window, cx))
             .label(tr("Import a diagram (Excalidraw, draw.io)…", "Importer un schéma (Excalidraw, draw.io)…")).icon("diagram.svg").group(Create),
@@ -784,6 +788,58 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         s::<properties::Remove>()
             .help(tr("Properties: remove the property", "Propriétés : supprimer la propriété")).edit()
             .key_in("delete", ctx::PROPERTIES),
+        // A list view (.base): rows, cells, selection. Letters filter and Space selects, outside this table.
+        s::<base::RowUp>()
+            .key_in("up", ctx::BASE),
+        s::<base::RowDown>()
+            .key_in("down", ctx::BASE),
+        s::<base::CellLeft>()
+            .key_in("left", ctx::BASE),
+        s::<base::CellRight>()
+            .key_in("right", ctx::BASE),
+        s::<base::ExtendUp>()
+            .key_in("shift-up", ctx::BASE),
+        s::<base::ExtendDown>()
+            .key_in("shift-down", ctx::BASE),
+        s::<base::PageUp>()
+            .key_in("pageup", ctx::BASE),
+        s::<base::PageDown>()
+            .key_in("pagedown", ctx::BASE),
+        s::<base::FirstRow>()
+            .key_in("home", ctx::BASE),
+        s::<base::LastRow>()
+            .key_in("end", ctx::BASE),
+        s::<base::OpenRow>()
+            .key_in("enter", ctx::BASE),
+        s::<base::OpenRowAside>()
+            .help(tr("Lists: open the note to the side", "Listes : ouvrir la note à côté")).edit()
+            .key_in("shift-enter", ctx::BASE),
+        s::<base::EditCell>()
+            .help(tr("Lists: rewrite the cell, or check its box", "Listes : réécrire la cellule, ou cocher sa case")).edit()
+            .key_in("f2", ctx::BASE),
+        s::<base::SelectAll>()
+            .help(tr("Lists: select every note shown, or none", "Listes : sélectionner toutes les notes affichées, ou aucune")).edit()
+            .key_in("secondary-a", ctx::BASE),
+        s::<base::CopyLinks>()
+            .help(tr("Lists: copy links to the selected notes", "Listes : copier les liens des notes sélectionnées")).edit()
+            .key_in("secondary-c", ctx::BASE),
+        s::<base::FilterRows>()
+            .help(tr("Lists: go to the filter", "Listes : aller au filtre")).edit()
+            .key_in("secondary-f", ctx::BASE),
+        s::<base::SortUp>()
+            .help(tr("Lists: sort by the column, up", "Listes : trier par la colonne, croissant")).edit()
+            .key_in("alt-up", ctx::BASE),
+        s::<base::SortDown>()
+            .help(tr("Lists: sort by the column, down", "Listes : trier par la colonne, décroissant")).edit()
+            .key_in("alt-down", ctx::BASE),
+        s::<base::NextView>()
+            .help(tr("Lists: next view of the base", "Listes : vue suivante de la base")).edit()
+            .key_in("alt-pagedown", ctx::BASE),
+        s::<base::PreviousView>()
+            .help(tr("Lists: previous view of the base", "Listes : vue précédente de la base")).edit()
+            .key_in("alt-pageup", ctx::BASE),
+        s::<base::Release>()
+            .key_in("escape", ctx::BASE),
         // Table (CSV, TSV): arrows, selection with Shift, input, clipboard, undo.
         s::<sheet::Left>()
             .key_in("left", ctx::SHEET),

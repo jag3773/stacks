@@ -177,6 +177,7 @@ pub enum Do {
     OpenAside,
     NewNote,
     NewDiagram,
+    NewBase,
     NewFolder,
     /// A note born from a template, in the targeted folder.
     FromTemplate,
@@ -265,6 +266,7 @@ impl Do {
             Do::Open => of(cx, &Open),
             Do::NewNote => of(cx, &crate::actions::NewNote),
             Do::NewDiagram => of(cx, &crate::actions::NewDiagram),
+            Do::NewBase => of(cx, &crate::actions::NewBase),
             Do::NewFolder => of(cx, &NewFolder),
             Do::FromTemplate => of(cx, &crate::actions::NewFromTemplate),
             Do::Rename => of(cx, &Rename),
@@ -1026,6 +1028,7 @@ mod tests {
             ("NOTE.MD", "note.svg"),
             ("table.CSV", "table.svg"),
             ("t.tsv", "table.svg"),
+            ("Livres.base", "table.svg"),
             ("schéma.svg", "diagram.svg"),
             ("photo.PNG", "image.svg"),
             ("p.jpg", "image.svg"),

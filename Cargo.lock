@@ -5996,6 +5996,7 @@ dependencies = [
  "logic",
  "mcp",
  "platform",
+ "query",
  "regex",
  "resvg 0.45.1",
  "serde_json",

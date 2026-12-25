@@ -24,7 +24,8 @@ use crate::{
     views::field::{Field, FieldEvent},
 };
 
-use value::pieces;
+pub use typing::line_of;
+pub use value::pieces;
 
 gpui::actions!(
     properties,

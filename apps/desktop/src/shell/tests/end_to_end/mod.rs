@@ -1,6 +1,7 @@
 //! The whole app driven by simulated keystrokes, chapter by chapter. The chapters run in order,
 //! as one session: each starts from the vault, panel and settings the previous one left.
 
+mod bases;
 mod blocks;
 mod boards;
 mod csv;
@@ -138,6 +139,7 @@ fn end_to_end(cx: &mut TestAppContext) {
     chapter(&mut failed, "embeds", || embeds::run(&j, cx));
     chapter(&mut failed, "find_mouse", || find_mouse::run(&j, cx));
     chapter(&mut failed, "csv", || csv::run(&j, cx));
+    chapter(&mut failed, "bases", || bases::run(&j, cx));
     chapter(&mut failed, "history_panes", || history_panes::run(&j, cx));
     chapter(&mut failed, "git_sync", || git_sync::run(&j, cx));
     chapter(&mut failed, "vim", || vim::run(&j, cx));

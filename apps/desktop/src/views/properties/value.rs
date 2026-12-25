@@ -1,6 +1,7 @@
 //! A value drawn as its kind shows best, and cut at its links.
 
 use super::*;
+use crate::ui::widgets::check_box;
 use gpui::{Div, Stateful, div, svg};
 use logic::{
     front::is_date,
@@ -8,7 +9,7 @@ use logic::{
 };
 
 /// A value cut into what is plain text and what is a link, each with the words to show.
-pub(super) fn pieces(text: &str) -> Vec<(String, Option<Link>)> {
+pub fn pieces(text: &str) -> Vec<(String, Option<Link>)> {
     let (mut out, mut done) = (Vec::new(), 0);
     for (at, link) in markdown::links(text) {
         let shown = match &link {
@@ -46,7 +47,7 @@ impl PropertyCard {
     ) -> Stateful<Div> {
         let t = self.theme;
         match value {
-            PropertyValue::Bool(on) => cell.cursor_pointer().child(self.render_box(*on)).child(
+            PropertyValue::Bool(on) => cell.cursor_pointer().child(check_box(*on, t)).child(
                 div().ml(t.px(8.)).text_color(t.soft).child(if *on { tr("Yes", "Oui") } else { tr("No", "Non") }),
             ),
             value if !one_line => cell
@@ -76,20 +77,6 @@ impl PropertyCard {
                     .child(self.render_text(("property-text", i), name, &text, cx))
             }
         }
-    }
-
-    fn render_box(&self, on: bool) -> Div {
-        let t = self.theme;
-        div()
-            .size(t.px(15.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(t.small())
-            .border_1()
-            .border_color(if on { t.accent } else { t.line })
-            .when(on, |d| d.bg(t.accent).child(svg().path("check.svg").size(t.px(13.)).flex_none().text_color(t.bg)))
     }
 
     /// Text on one line, its links underlined and ready to click.

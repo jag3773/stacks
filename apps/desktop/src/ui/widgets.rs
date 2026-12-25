@@ -180,6 +180,20 @@ pub fn switch(id: impl Into<gpui::ElementId>, on: bool, t: Theme) -> Stateful<Di
         .child(div().size(t.px(14.)).rounded_full().bg(t.bg))
 }
 
+/// A box, checked or not. The caller adds the click.
+pub fn check_box(on: bool, t: Theme) -> Div {
+    div()
+        .size(t.px(15.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(t.small())
+        .border_1()
+        .border_color(if on { t.accent } else { t.line })
+        .when(on, |d| d.bg(t.accent).child(svg().path("check.svg").size(t.px(13.)).flex_none().text_color(t.bg)))
+}
+
 /// A card among several choices (a theme): large radius, a hairline ring of `border`, or of the accent and
 /// the open tint when it is the one chosen. The caller adds its contents and the click.
 pub fn card(id: impl Into<gpui::ElementId>, on: bool, t: Theme) -> Stateful<Div> {

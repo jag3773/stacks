@@ -6,7 +6,7 @@ use super::*;
 const OFFERED: usize = 8;
 
 /// The value as the line that is typed over.
-fn line_of(value: &PropertyValue) -> String {
+pub fn line_of(value: &PropertyValue) -> String {
     match value {
         PropertyValue::List(items) => join_items(items),
         other => other.text(),

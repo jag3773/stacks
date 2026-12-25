@@ -1,0 +1,237 @@
+//! List views (`.base` files): opening them, telling them of the index, writing the cells they rewrite, making one.
+//! The view itself is `views/base`.
+
+use super::*;
+use crate::views::base::{BatchAction, COPY_LINKS, CellEdit, Change, ListEvent, ListView};
+use logic::front;
+use store::{Expect, StoreError, VaultPath};
+
+/// The views kept as they were left, for a way back: their order, their filter, what is selected.
+const KEPT: usize = 4;
+/// Times a note another program is writing is read again.
+const TRIES: usize = 4;
+/// Columns of a new base, after the name.
+const COLUMNS: usize = 4;
+
+/// The list views of the window, the last opened at the end, and what they asked that needs the window.
+#[derive(Default)]
+pub(super) struct Lists {
+    kept: Vec<Entity<ListView>>,
+    asked: Vec<(Entity<ListView>, ListEvent)>,
+}
+
+impl Shell {
+    /// A list takes the note's place, like a table; the note stays loaded underneath.
+    pub(super) fn open_base(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
+        self.mark_place(cx);
+        let known = self.lists.kept.iter().position(|list| list.read(cx).path() == path);
+        let list = match known {
+            Some(at) => self.lists.kept.remove(at),
+            None => {
+                let theme = self.theme;
+                let list = cx.new(|cx| {
+                    let mut list = ListView::new(path.to_path_buf(), theme, cx);
+                    let label = tr("Copy links", "Copier les liens").into();
+                    list.set_actions(vec![BatchAction { id: COPY_LINKS, label }]);
+                    list
+                });
+                cx.subscribe(&list, Self::on_list_event).detach();
+                list
+            }
+        };
+        self.lists.kept.push(list.clone());
+        let shown: Vec<_> = self.panes.iter().filter_map(|pane| pane.list_view().cloned()).collect();
+        while self.lists.kept.len() > KEPT
+            && let Some(old) = self.lists.kept.iter().position(|kept| *kept != list && !shown.contains(kept))
+        {
+            self.lists.kept.remove(old);
+        }
+        self.set_file(Some(FileView { path: path.to_path_buf(), kind: FileKind::List(list) }), cx);
+        self.calm();
+        cx.notify();
+        false
+    }
+
+    /// The lists in sight read their rows again if the index changed, and what they asked is done.
+    pub(super) fn settle_lists(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for (list, event) in std::mem::take(&mut self.lists.asked) {
+            self.list_asks(&list, event, window, cx);
+        }
+        // Those of a vault that was left would keep its index open.
+        let root = self.vault.clone().unwrap_or_default();
+        self.lists.kept.retain(|list| list.read(cx).path().starts_with(&root));
+        let Some(index) = self.indexing.index.clone() else { return };
+        let state = self.indexing.state;
+        for group in &self.groups {
+            if let Some(list) = self.panes.get(group.shown).and_then(Pane::list_view) {
+                list.update(cx, |list, cx| list.follow(&index, state, cx));
+            }
+        }
+    }
+
+    /// A file or a folder has another name: the lists shown or kept follow theirs.
+    pub(super) fn move_lists(&mut self, shift: impl Fn(&PathBuf) -> PathBuf, cx: &mut Context<Self>) {
+        for list in &self.lists.kept {
+            list.update(cx, |list, _| list.moved(shift(&list.path().to_path_buf())));
+        }
+    }
+
+    fn on_list_event(&mut self, list: Entity<ListView>, event: &ListEvent, cx: &mut Context<Self>) {
+        let event = match event {
+            ListEvent::Edit(edit) => return self.write_cell(&list, edit, cx),
+            ListEvent::Open(note, aside) => ListEvent::Open(note.clone(), *aside),
+            ListEvent::Follow(link, aside) => ListEvent::Follow(link.clone(), *aside),
+            ListEvent::Unwritable => {
+                let said = tr(
+                    "This value has several lines: open the note to change it",
+                    "Cette valeur a plusieurs lignes : ouvrez la note pour la changer",
+                );
+                return self.say(Tone::Info, said, cx);
+            }
+            ListEvent::Act(id, notes) => return self.act_on_notes(id, notes, cx),
+        };
+        // Opening needs the window, which `settle_lists` has.
+        self.lists.asked.push((list, event));
+        cx.notify();
+    }
+
+    fn list_asks(&mut self, list: &Entity<ListView>, event: ListEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(pane) = self.panes.iter().position(|pane| pane.list_view() == Some(list)) else { return };
+        self.active = pane;
+        match event {
+            ListEvent::Open(note, aside) => {
+                let Some(path) = self.indexing.index.as_ref().map(|index| index.vault().absolute(&note)) else {
+                    return;
+                };
+                if aside {
+                    return self.open_aside(&path, window, cx);
+                }
+                self.open_note(&path, cx);
+                window.focus(&self.pane().editor.focus_handle(cx), cx);
+            }
+            ListEvent::Follow(Link::Wiki(name) | Link::File(name), true) if let Some(path) = self.wiki_path(&name) => {
+                self.open_aside(&path, window, cx);
+            }
+            ListEvent::Follow(link, _) => self.follow(&link, window, cx),
+            _ => {}
+        }
+    }
+
+    /// An action of the bar of a list, on the notes selected in it.
+    fn act_on_notes(&mut self, id: &str, notes: &[VaultPath], cx: &mut Context<Self>) {
+        if id == COPY_LINKS && !notes.is_empty() {
+            let links: Vec<String> = notes.iter().map(|note| format!("[[{}]]", note.stem())).collect();
+            cx.write_to_clipboard(ClipboardItem::new_string(links.join("\n")));
+            let said =
+                logic::lang::plural(notes.len(), ("link copied", "lien copié"), ("links copied", "liens copiés"));
+            self.say(Tone::Done, format!("{} {said}", logic::lang::number(notes.len())), cx);
+        }
+    }
+
+    /// What is being typed in a cell of the pane's list is written, before the list is left or closed.
+    pub(super) fn keep_cell(&mut self, cx: &mut Context<Self>) {
+        if let Some(list) = self.pane().list_view().cloned()
+            && let Some(edit) = list.update(cx, |list, cx| list.typed(cx))
+        {
+            self.write_cell(&list, &edit, cx);
+        }
+    }
+
+    /// Rewrites one property of a note, and nothing else in it.
+    // ponytail: on the UI thread, as each save of a note is: one small file.
+    fn write_cell(&mut self, list: &Entity<ListView>, edit: &CellEdit, cx: &mut Context<Self>) {
+        let Some(index) = self.indexing.index.clone() else { return };
+        let path = index.vault().absolute(&edit.note);
+        let open = self.panes.iter().position(|pane| pane.path.as_ref() == Some(&path));
+        let written = match open {
+            Some(pane) => self.in_pane(pane, |this| this.write_open(edit, cx)),
+            None => write_closed(index.vault(), edit).map(|text| {
+                if let Some(text) = text {
+                    self.note_rewritten(&path, &text);
+                    self.graph_changed(cx);
+                }
+            }),
+        };
+        if let Err(why) = written {
+            list.update(cx, |list, cx| list.refused(&edit.note, cx));
+            let what = tr("Not rewritten", "Non réécrite");
+            self.say(Tone::Failed, format!("{what} « {} » : {why}", edit.note.stem()), cx);
+        }
+        self.look(cx);
+        cx.notify();
+    }
+
+    /// The note is open in the pane: its text there is the one to change, and it can be undone there.
+    fn write_open(&mut self, edit: &CellEdit, cx: &mut Context<Self>) -> Result<(), String> {
+        let editor = self.pane().editor.clone();
+        // What its own card is typing comes first.
+        self.keep_card(cx);
+        let Some(text) = rewritten(editor.read(cx).text(), edit)? else { return Ok(()) };
+        editor.update(cx, |editor, cx| editor.set_front(&text, cx));
+        self.pane_mut().dirty = true;
+        // A failed save says so itself, and the text stays to be saved.
+        self.flush_one(cx);
+        Ok(())
+    }
+
+    /// A new base for a folder: its notes, with the properties the vault uses most.
+    pub(super) fn new_base(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(dir), Some(index)) = (self.diagram_dir(), self.indexing.index.clone()) else { return };
+        let vault = index.vault();
+        let Some(folder) = vault.relative(&dir) else { return };
+        // Those that say how a note is shown or found, not what it is.
+        let apart = ["aliases", "alias", "cssclasses", "cssclass", "tags", "tag"];
+        let used = self.properties.names.iter().filter(|name| !apart.contains(&name.as_str()));
+        let used: Vec<String> = used.take(COLUMNS).cloned().collect();
+        let text = logic::base::new_base(&folder, tr("Table", "Tableau"), &used);
+        let name = if folder.is_root() { tr("Notes", "Notes") } else { folder.name() };
+        // The name is free when it is chosen; one taken since is not replaced.
+        let path = vault::free_path(&dir, name, "base");
+        let made = vault.relative(&path).ok_or_else(String::new);
+        let made = made.and_then(|path| vault.create(&path, text.as_bytes()).map_err(|e| e.why()));
+        if let Err(why) = made {
+            let what = tr("The base could not be created", "La base n'a pas pu être créée");
+            return self.say(Tone::Failed, format!("{what} : {why}"), cx);
+        }
+        self.show_new_file(path, window, cx);
+    }
+}
+
+/// The note with this cell rewritten; `None` when nothing changes. The error says why it cannot be.
+fn rewritten(text: &str, edit: &CellEdit) -> Result<Option<String>, String> {
+    if let Some(problem) = front::front_matter_problem(text) {
+        return Err(problem);
+    }
+    let old = front::cells(text).into_iter().find(|cell| cell.name == edit.property);
+    if old.as_ref().is_some_and(|cell| !cell.one_line) {
+        return Err(tr("this value has several lines", "cette valeur a plusieurs lignes").to_string());
+    }
+    let value = match &edit.change {
+        Change::Set(value) => value.clone(),
+        Change::Typed(typed) => front::retyped(&edit.property, old.as_ref().map(|cell| &cell.value), typed),
+    };
+    if old.is_some_and(|cell| cell.value == value) {
+        return Ok(None);
+    }
+    let new = front::set_property(text, &edit.property, &value);
+    if new == text {
+        return Err(tr("this property could not be written", "cette propriété n'a pas pu être écrite").to_string());
+    }
+    Ok(Some(new))
+}
+
+/// Rewrites the cell in a note no tab shows, over the text it was read with: another program that writes it at the
+/// same moment loses nothing. The new text, if there is one.
+fn write_closed(vault: &store::Vault, edit: &CellEdit) -> Result<Option<String>, String> {
+    let mut tries = 0;
+    loop {
+        tries += 1;
+        let (text, stamp) = vault.read_text_stamped(&edit.note).map_err(|e| e.why())?;
+        let Some(new) = rewritten(&text, edit)? else { return Ok(None) };
+        match vault.write_expecting(&edit.note, new.as_bytes(), Expect::Unchanged(stamp)) {
+            Ok(_) => return Ok(Some(new)),
+            Err(StoreError::ChangedOnDisk(_)) if tries < TRIES => {}
+            Err(e) => return Err(e.why()),
+        }
+    }
+}
