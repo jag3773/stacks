@@ -200,6 +200,20 @@ impl Settings {
 ///
 /// The app's automations start off where the plugin is installed: both would act on the same files.
 pub fn load(vault: &dyn VaultAccess) -> Result<Settings, LibraryError> {
+    let settings = peek(vault)?;
+    let (own, plugin) = (VaultPath::new(SETTINGS_PATH)?, VaultPath::new(PLUGIN_SETTINGS_PATH)?);
+    if vault.exists(&own) || !vault.exists(&plugin) {
+        return Ok(settings);
+    }
+    match vault.create(&own, settings.to_json()?.as_bytes()) {
+        // Another device's copy arrived in between: it wins.
+        Err(LibraryError::NameTaken(_)) => peek(vault),
+        done => done.map(|()| settings),
+    }
+}
+
+/// What `load` gives, with nothing written: for a program that may only read the vault.
+pub fn peek(vault: &dyn VaultAccess) -> Result<Settings, LibraryError> {
     let (own, plugin) = (VaultPath::new(SETTINGS_PATH)?, VaultPath::new(PLUGIN_SETTINGS_PATH)?);
     let folder = VaultPath::new(PLUGIN_FOLDER)?;
     let installed = [&folder, &plugin, &folder.join("manifest.json")?].into_iter().any(|p| vault.exists(p));
@@ -213,12 +227,7 @@ pub fn load(vault: &dyn VaultAccess) -> Result<Settings, LibraryError> {
     if !vault.exists(&plugin) {
         return Ok(Settings { app: App { automations: !installed, ..App::default() }, ..Settings::default() });
     }
-    let settings = read_file(&plugin)?;
-    match vault.create(&own, settings.to_json()?.as_bytes()) {
-        // Another device's copy arrived in between: it wins.
-        Err(LibraryError::NameTaken(_)) => read_file(&own),
-        done => done.map(|()| settings),
-    }
+    read_file(&plugin)
 }
 
 /// The path a setting names, tidied; `None` when it is empty, or is not a path of the vault.

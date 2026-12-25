@@ -3547,6 +3547,9 @@ name = "mcp"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "futures",
+ "host",
+ "library",
  "logic",
  "platform",
  "roxmltree 0.20.0",

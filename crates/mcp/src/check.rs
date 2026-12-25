@@ -60,8 +60,12 @@ fn a_missing_vault_is_a_sentence() {
     let mut server = Server::open(Some(scratch().join("missing")), false);
     let message = err(tools::call(&mut server, "vault_info", &json!({})));
     assert_eq!(message, "not found");
-    let mut blind =
-        Server { vault: None, blind: "no vault: open one in Stacks, or pass `--vault`".into(), read_only: false };
+    let mut blind = Server {
+        vault: None,
+        blind: "no vault: open one in Stacks, or pass `--vault`".into(),
+        read_only: false,
+        shelf: None,
+    };
     assert!(err(tools::call(&mut blind, "read_note", &json!({"note": "A"}))).contains("no vault"));
     assert!(
         ok(tools::call(&mut blind, "check_mermaid", &json!({"source": "classDiagram\nClass A"})))["readable"]
@@ -646,7 +650,7 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
     assert!(library["shapes"].as_array().unwrap().iter().any(|s| s["form"] == "lifeline"));
     assert!(library["templates"].as_array().unwrap().iter().any(|s| s["key"] == "sequence"));
     let empty = ok(draw::create_diagram(&mut vault, &json!({"name": "Empty", "from": {"template": "class"}})));
-    let mut server = Server { vault: Some(vault), blind: String::new(), read_only: false };
+    let mut server = Server { vault: Some(vault), blind: String::new(), read_only: false, shelf: None };
     let light = ok(draw::render(&mut server, &json!({"path": empty["path"], "theme": "light", "width": 400})));
     let dark = ok(draw::render(&mut server, &json!({"path": empty["path"], "theme": "dark", "width": 400})));
     assert!(light["width"].as_u64().unwrap() > 0 && light["width"].as_u64().unwrap() <= 8192);

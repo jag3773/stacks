@@ -112,7 +112,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | a shortcut | `shell/command_table.rs` (one `CommandSpec`: action, label, icon, group, help, editable, keys, handler), `shell/keymap.rs` (`help_sections` layout), `ui/keys.rs` (how keys are read and shown; `keys::context`: the key-context names) |
 | the test of a feature | `shell/tests/` (`end_to_end/` is one session, one file per chapter) |
 | the user guide | `book/src/` (an mdBook); `shortcuts.md` is written from `help_sections` by the test `shortcuts_page_is_current` |
-| the MCP server (`stacks mcp`) | `crates/mcp/src/` (`lib.rs` the protocol, `notes.rs`, `draw.rs`, `guide.rs`); `main` routes `mcp` before the window. A session over pipes is `tests/mcp.rs` |
+| the MCP server (`stacks mcp`) | `crates/mcp/src/` (`lib.rs` the protocol, `notes.rs`, `draw.rs`, `guide.rs`, `tools/library.rs` for the library, through `crates/host`); `main` routes `mcp` before the window. A session over pipes is `tests/mcp.rs` |
 
 ## How the main parts work
 

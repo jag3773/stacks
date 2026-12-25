@@ -8,7 +8,7 @@ use common::*;
 use library::{
     properties::PropertyKey::*,
     settings::{
-        BibFormat, CiteFormat, CollectionRule, PLUGIN_SETTINGS_PATH, SETTINGS_PATH, Settings, load, setting_path,
+        BibFormat, CiteFormat, CollectionRule, PLUGIN_SETTINGS_PATH, SETTINGS_PATH, Settings, load, peek, setting_path,
     },
     traits::LibraryError,
 };
@@ -143,7 +143,10 @@ fn the_old_pdf_field_becomes_the_legacy_property() {
 fn a_first_run_copies_the_plugins_settings_and_never_writes_there() {
     let plugin = r#"{"referencesFolder":"Sources","future":1}"#;
     let vault = MemoryVault::with(&[(PLUGIN_SETTINGS_PATH, plugin)]);
+    let seen = peek(&vault).unwrap();
+    assert!(vault.log().is_empty(), "a look writes nothing");
     let s = load(&vault).unwrap();
+    assert_eq!(s, seen);
     assert_eq!((s.references_folder.as_str(), s.app.automations), ("Sources", false));
     assert_eq!(vault.text(SETTINGS_PATH), Some(s.to_json().unwrap()));
     assert_eq!(vault.log(), [(Op::Create, SETTINGS_PATH.to_string())]);

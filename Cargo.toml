@@ -12,6 +12,7 @@ repository = "https://github.com/jag3773/stacks"
 publish = false
 
 [workspace.dependencies]
+host = { path = "crates/host" }
 library = { path = "crates/library" }
 logic = { path = "crates/logic" }
 mcp = { path = "crates/mcp" }

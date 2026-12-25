@@ -10,6 +10,9 @@ publish.workspace = true
 
 [dependencies]
 base64.workspace = true
+futures.workspace = true
+host.workspace = true
+library.workspace = true
 logic.workspace = true
 platform.workspace = true
 roxmltree.workspace = true
@@ -19,4 +22,5 @@ sha2.workspace = true
 store.workspace = true
 
 [dev-dependencies]
+platform = { workspace = true, features = ["testing"] }
 store = { workspace = true, features = ["testing"] }

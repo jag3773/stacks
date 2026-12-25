@@ -20,6 +20,12 @@ struct Client {
 
 impl Client {
     fn start(root: &Path, read_only: bool) -> Self {
+        // No proxy listens there: a session that is given no web reaches none.
+        Self::start_on(root, read_only, "127.0.0.1:9")
+    }
+
+    /// `web` is the address of a proxy: every request of the server goes there.
+    fn start_on(root: &Path, read_only: bool, web: &str) -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_stacks"));
         // A French system: what the server tells the model stays in English.
         command.arg("mcp").arg("--vault").arg(root).env("LC_ALL", "fr_FR.UTF-8").env("LANG", "fr_FR.UTF-8");
@@ -29,7 +35,12 @@ impl Client {
             .env("XDG_CONFIG_HOME", &config)
             .env("APPDATA", &config)
             .env("HOME", &config)
-            .env("STACKS_TEST_ENV_FOLDERS", "1");
+            .env("XDG_CACHE_HOME", &config)
+            .env("LOCALAPPDATA", &config)
+            .env("STACKS_TEST_ENV_FOLDERS", "1")
+            .env("ALL_PROXY", format!("http://{web}"))
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy");
         if read_only {
             command.arg("--read-only");
         }
@@ -51,6 +62,10 @@ impl Client {
         let value: Value = serde_json::from_str(&line).unwrap();
         assert_eq!(value["id"], json!(id));
         value
+    }
+
+    fn tool(&mut self, name: &str, args: Value) -> Value {
+        self.ask("tools/call", json!({"name": name, "arguments": args}))["result"].clone()
     }
 
     fn notify(&mut self, method: &str) {
@@ -177,4 +192,75 @@ fn read_only_offers_no_writing_tool() {
     assert!(refused["result"]["content"][0]["text"].as_str().unwrap().contains("read-only"));
     assert_eq!(client.finish(), 0);
     let _ = fs::remove_dir_all(&root);
+}
+
+/// A proxy that stands for the whole web: `example.org` has one page, and nothing else can be reached.
+fn web() -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let page = r#"<html><head><title>Ebb and flow</title><meta name="author" content="Ada Quist">
+        <meta property="og:type" content="article"><meta name="date" content="2020-05-01"></head><body>Tides</body></html>"#;
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            std::thread::spawn(move || {
+                let mut lines = BufReader::new(stream.try_clone().unwrap()).lines().map_while(Result::ok);
+                let mut head = || lines.by_ref().take_while(|line| !line.is_empty()).collect::<Vec<_>>();
+                if !head().first().is_some_and(|line| line.starts_with("CONNECT example.org:80 ")) {
+                    return drop(write!(stream, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"));
+                }
+                write!(stream, "HTTP/1.1 200 OK\r\n\r\n").unwrap();
+                head();
+                let kind = "Content-Type: text/html\r\nConnection: close";
+                write!(stream, "HTTP/1.1 200 OK\r\n{kind}\r\nContent-Length: {}\r\n\r\n{page}", page.len()).ok();
+            });
+        }
+    });
+    address
+}
+
+/// Two servers on one vault, as an agent beside the app: they share one index on the disk.
+#[test]
+fn the_library_over_pipes() {
+    let (root, web) = (scratch("library"), web());
+    let (mut one, mut two) = (Client::start_on(&root, false, &web), Client::start_on(&root, false, &web));
+    // Both have the library open before anything is in it.
+    for client in [&mut one, &mut two] {
+        assert_eq!(client.tool("library_find", json!({"query": "ebb"}))["structuredContent"]["total"], 0);
+    }
+    let made = one.tool("library_add", json!({"identifier": "http://example.org/ebb"}));
+    assert_eq!(made["isError"], false, "{made}");
+    let made = &made["structuredContent"];
+    assert_eq!((&made["title"], &made["already_there"]), (&json!("Ebb and flow"), &json!(false)), "{made}");
+    let (path, key) = (made["path"].as_str().unwrap(), made["citekey"].as_str().unwrap());
+    let text = fs::read_to_string(root.join(path)).unwrap();
+    assert!(text.contains("http://example.org/ebb") && text.contains(key), "{text}");
+
+    let again = &two.tool("library_add", json!({"identifier": "http://example.org/ebb/"}))["structuredContent"];
+    assert_eq!((&again["already_there"], &again["path"]), (&json!(true), &json!(path)), "{again}");
+    let found = &two.tool("library_find", json!({"query": "quist ebb"}))["structuredContent"];
+    assert_eq!((&found["total"], &found["hits"][0]["citekey"]), (&json!(1), &json!(key)), "{found}");
+    let cited = &two.tool("library_cite", json!({"citekeys": [key]}))["structuredContent"];
+    assert_eq!(cited["text"], "(Quist 2020)", "{cited}");
+    let list = &two.tool("library_cite", json!({"citekeys": [key], "form": "bibliography"}))["structuredContent"];
+    assert!(list["markdown"].as_str().unwrap().contains("Ebb and Flow"), "{list}");
+
+    // No service can be reached: a sentence that names them, in English, and no note.
+    let lost = one.tool("library_add", json!({"identifier": "10.5555/lost"}));
+    assert_eq!(lost["isError"], true);
+    let why = lost["content"][0]["text"].as_str().unwrap();
+    assert!(why.contains("Crossref (it can't be reached") && why.contains("doi.org ("), "{why}");
+    assert_eq!(fs::read_dir(root.join(path).parent().unwrap()).unwrap().count(), 1);
+    assert_eq!((one.finish(), two.finish()), (0, 0));
+
+    let mut reader = Client::start_on(&root, true, &web);
+    let tools = reader.ask("tools/list", json!({}));
+    let tools = tools["result"]["tools"].as_array().unwrap();
+    let offered: Vec<&str> =
+        tools.iter().filter_map(|tool| tool["name"].as_str()).filter(|name| name.starts_with("library_")).collect();
+    assert_eq!(offered, ["library_find", "library_cite"]);
+    assert_eq!(reader.tool("library_find", json!({"query": key}))["structuredContent"]["total"], 1);
+    assert_eq!(reader.finish(), 0);
+    let _ = fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(config(&root));
 }

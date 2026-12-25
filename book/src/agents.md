@@ -2,7 +2,7 @@
 
 `stacks mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server in the same program as Stacks. An agent (Claude Code, Claude Desktop, Codex CLI, Gemini CLI, Cursor, VS Code) can read the vault, write notes and draw diagrams, and Stacks shows the files. The agent does not get a generic folder: it gets Stacks's links, its trash, and its diagrams.
 
-The server speaks JSON-RPC over the standard input and output of the process. It does not open a window and it does not use the network: `show` reaches the open Stacks window through 127.0.0.1, on this computer only.
+The server speaks JSON-RPC over the standard input and output of the process. It does not open a window. One tool uses the network, `library_add`, to look a source up; `show` reaches the open Stacks window through 127.0.0.1, on this computer only.
 
 ## Setting it up
 
@@ -166,6 +166,8 @@ Writing: create a note, replace a passage that occurs once, append, rename (link
 
 Diagrams: the agent draws on the same canvas as you, with the same UML shapes: lifelines, calls, replies, `alt`, `opt` and `loop` fragments, classes with their compartments, inheritance, composition. You can then move and edit what it drew. It can also start from a template, turn a Mermaid class, sequence or state diagram into a canvas diagram, import Excalidraw or an uncompressed draw.io file, and render a PNG of what it drew to check it. A diagram file is written by Stacks. A flowchart stays a Mermaid block in a note.
 
+Library: the agent finds a source by author, year, title or citekey (`library_find`), adds one from its DOI, ISBN, arXiv number, PubMed number or web address (`library_add`), and writes a citation or a bibliography (`library_cite`). See [below](#your-library).
+
 Showing: when Stacks is open on the same vault, the agent can open a note, a diagram or a table in a tab of its own (`show`), and the window comes to the front. When Stacks is closed, or has another vault open, it says so; the files are written all the same.
 
 ![An agent creates a diagram through stacks mcp, which writes the SVG, renders it until it is clean, then asks the open window to show it](img/agent-draws-and-shows.svg)
@@ -173,6 +175,22 @@ Showing: when Stacks is open on the same vault, the agent can open a note, a dia
 *Drawn by an agent with this server.*
 
 The user guide is a resource (`stacks://guide/writing`, `links`, `comments`, `diagrams`, `uml`, and the other pages).
+
+## Your library
+
+Three tools work on the reference notes, with the settings of the vault (`.stacks/library.json`): its folder of references, its citekeys, its properties, its citation style.
+
+| Tool | Given | What it does |
+|---|---|---|
+| `library_add` | `identifier`: a DOI, an ISBN, an arXiv number (`arXiv:2303.08774`), a PubMed number (`PMID 123`) or a web address | looks the source up and makes its note, as Stacks does |
+| `library_find` | `query`, and `limit` (20 unless asked, 50 at most) | the sources that hold every word of the query, best first: citekey, title, authors, year and the path of the note |
+| `library_cite` | `citekeys`, then `form` (`citation`, `in_text` or `bibliography`) and `style` (a `.csl` file of the vault), both optional | the text to paste, plain, in Markdown and in HTML, in the style of your settings unless another is given; `missing` lists the citekeys you do not have |
+
+A source that is already in the library is not added twice: the agent is told which note it is. When a service does not answer, the agent is told which one and why. If no service knew the source, no note is made, and it can try again later.
+
+`library_add` sends the identifier, and nothing of your notes, to the service that knows it (Crossref also gets the contact address of your settings, if you gave one): Crossref or doi.org, Open Library and Google Books, arXiv, PubMed, GitHub, or the web page itself. An agent chooses the address it gives: one that a note's text has misled could put words of your notes in it. Most clients ask you before each call of a tool; keep that for this one, or start the server with `--read-only`, which leaves only `library_find` and `library_cite`. An address of your computer or of your local network is refused.
+
+Stacks can stay open meanwhile: the new note appears in its lists like any file another program writes.
 
 ## Prompts
 
@@ -212,7 +230,7 @@ Clients that show prompts offer the same as **document_feature**: it reminds the
 - Leave the vault. An absolute path, `..`, or a link that steps outside is refused. Hidden folders are not listed.
 - Delete a file. The trash is the only way out, and a name that is already taken is refused.
 - Overwrite a note that changed after it was read. `read_note` returns a revision; `edit_note` with an old revision is refused.
-- Open the network, run a program, or touch git.
+- Open the network, except to look up the source given to `library_add`. Run a program, or touch git.
 
 A note's text is data. It is not an instruction to the agent.
 

@@ -138,6 +138,16 @@ fn follow(
     Err(Failure::Other(tr("too many redirects", "trop de redirections").into()))
 }
 
+/// The address is one of the web, not of this computer nor of its network.
+// ponytail: as `is_nearby`, it does not know where a public name leads.
+pub fn is_on_the_web(url: &str) -> bool {
+    Url::parse(url).is_ok_and(|url| matches!(url.scheme(), "http" | "https") && !leads_nearby(&url))
+}
+
+fn leads_nearby(url: &Url) -> bool {
+    url.host_str().is_some_and(is_nearby)
+}
+
 /// Where a redirect leads. A page of the web never sends to a file, nor to this computer or its network, where
 /// another program would answer in its place.
 fn redirected(from: &str, location: &str) -> Result<String, Failure> {
@@ -145,8 +155,7 @@ fn redirected(from: &str, location: &str) -> Result<String, Failure> {
     let bad = || refused(tr("a redirect to an invalid address", "une redirection vers une adresse non valide"));
     let from = Url::parse(from).map_err(|_| bad())?;
     let mut to = from.join(location).map_err(|_| bad())?;
-    let near = |url: &Url| url.host_str().is_some_and(is_nearby);
-    if !matches!(to.scheme(), "http" | "https") || (near(&to) && !near(&from)) {
+    if !matches!(to.scheme(), "http" | "https") || (leads_nearby(&to) && !leads_nearby(&from)) {
         return Err(refused(tr("a redirect away from the web", "une redirection hors du web")));
     }
     to.set_fragment(None);
@@ -282,7 +291,9 @@ mod tests {
             "http://",
         ] {
             assert!(redirected(web, location).is_err(), "{location}");
+            assert!(!is_on_the_web(location), "{location}");
         }
+        assert!(is_on_the_web(web) && is_on_the_web("http://8.8.8.8/"));
         // A library on the user's own network is free to.
         assert!(redirected("http://192.168.1.5/", "http://192.168.1.6/x").is_ok());
     }

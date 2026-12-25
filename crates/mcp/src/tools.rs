@@ -1,6 +1,8 @@
 //! The tools an agent can call. Each one has a title, a description, both schemas,
 //! and annotations. A failure is a sentence, not a protocol error.
 
+pub mod library;
+
 use serde_json::{Value, json};
 
 use super::{Outcome, Server, draw, notes};
@@ -15,6 +17,8 @@ struct Tool {
     read_only: bool,
     destructive: bool,
     idempotent: bool,
+    /// It asks services on the web.
+    open_world: bool,
 }
 
 pub fn list(read_only: bool) -> Vec<Value> {
@@ -36,6 +40,9 @@ pub fn call(server: &mut Server, name: &str, args: &Value) -> Outcome {
     }
     if name == "render" {
         return draw::render(server, args);
+    }
+    if matches!(name, "library_add" | "library_find" | "library_cite") {
+        return library::call(server, name, args);
     }
     let vault = match server.need() {
         Ok(vault) => vault,
@@ -76,13 +83,13 @@ fn schema(tool: Tool) -> Value {
             "readOnlyHint": tool.read_only,
             "destructiveHint": tool.destructive,
             "idempotentHint": tool.idempotent,
-            "openWorldHint": false,
+            "openWorldHint": tool.open_world,
         },
     })
 }
 
 fn tools() -> Vec<Tool> {
-    vec![
+    let mut tools = vec![
         Tool {
             name: "vault_info",
             title: "Vault summary",
@@ -93,6 +100,7 @@ fn tools() -> Vec<Tool> {
             read_only: true,
             destructive: false,
             idempotent: true,
+            open_world: false,
         },
         Tool {
             name: "list_notes",
@@ -111,6 +119,7 @@ fn tools() -> Vec<Tool> {
             read_only: true,
             destructive: false,
             idempotent: true,
+            open_world: false,
         },
         Tool {
             name: "search_notes",
@@ -127,6 +136,7 @@ fn tools() -> Vec<Tool> {
             read_only: true,
             destructive: false,
             idempotent: true,
+            open_world: false,
         },
         Tool {
             name: "read_note",
@@ -141,6 +151,7 @@ fn tools() -> Vec<Tool> {
             read_only: true,
             destructive: false,
             idempotent: true,
+            open_world: false,
         },
         Tool {
             name: "note_links",
@@ -152,6 +163,7 @@ fn tools() -> Vec<Tool> {
             read_only: true,
             destructive: false,
             idempotent: true,
+            open_world: false,
         },
         Tool {
             name: "list_tags",
@@ -163,6 +175,7 @@ fn tools() -> Vec<Tool> {
             read_only: true,
             destructive: false,
             idempotent: true,
+            open_world: false,
         },
         Tool {
             name: "show",
@@ -174,6 +187,7 @@ fn tools() -> Vec<Tool> {
             read_only: true,
             destructive: false,
             idempotent: true,
+            open_world: false,
         },
         Tool {
             name: "create_note",
@@ -190,6 +204,7 @@ fn tools() -> Vec<Tool> {
             read_only: false,
             destructive: false,
             idempotent: false,
+            open_world: false,
         },
         Tool {
             name: "edit_note",
@@ -205,6 +220,7 @@ fn tools() -> Vec<Tool> {
             read_only: false,
             destructive: false,
             idempotent: false,
+            open_world: false,
         },
         Tool {
             name: "append_to_note",
@@ -221,6 +237,7 @@ fn tools() -> Vec<Tool> {
             read_only: false,
             destructive: false,
             idempotent: false,
+            open_world: false,
         },
         Tool {
             name: "rename_note",
@@ -236,6 +253,7 @@ fn tools() -> Vec<Tool> {
             read_only: false,
             destructive: false,
             idempotent: false,
+            open_world: false,
         },
         Tool {
             name: "trash_note",
@@ -247,6 +265,7 @@ fn tools() -> Vec<Tool> {
             read_only: false,
             destructive: true,
             idempotent: false,
+            open_world: false,
         },
         Tool {
             name: "restore_note",
@@ -258,6 +277,7 @@ fn tools() -> Vec<Tool> {
             read_only: false,
             destructive: false,
             idempotent: false,
+            open_world: false,
         },
         Tool {
             name: "daily_note",
@@ -272,6 +292,7 @@ fn tools() -> Vec<Tool> {
             read_only: false,
             destructive: false,
             idempotent: false,
+            open_world: false,
         },
         Tool {
             name: "add_comment",
@@ -287,6 +308,7 @@ fn tools() -> Vec<Tool> {
             read_only: false,
             destructive: false,
             idempotent: false,
+            open_world: false,
         },
         Tool {
             name: "render",
@@ -305,6 +327,7 @@ fn tools() -> Vec<Tool> {
             read_only: true,
             destructive: false,
             idempotent: true,
+            open_world: false,
         },
         Tool {
             name: "check_mermaid",
@@ -316,6 +339,7 @@ fn tools() -> Vec<Tool> {
             read_only: true,
             destructive: false,
             idempotent: true,
+            open_world: false,
         },
         Tool {
             name: "create_diagram",
@@ -331,6 +355,7 @@ fn tools() -> Vec<Tool> {
             read_only: false,
             destructive: false,
             idempotent: false,
+            open_world: false,
         },
         Tool {
             name: "read_diagram",
@@ -342,6 +367,7 @@ fn tools() -> Vec<Tool> {
             read_only: true,
             destructive: false,
             idempotent: true,
+            open_world: false,
         },
         Tool {
             name: "edit_diagram",
@@ -356,6 +382,7 @@ fn tools() -> Vec<Tool> {
             read_only: false,
             destructive: false,
             idempotent: false,
+            open_world: false,
         },
         Tool {
             name: "diagram_library",
@@ -367,6 +394,7 @@ fn tools() -> Vec<Tool> {
             read_only: true,
             destructive: false,
             idempotent: true,
+            open_world: false,
         },
         Tool {
             name: "import_diagram",
@@ -383,6 +411,9 @@ fn tools() -> Vec<Tool> {
             read_only: false,
             destructive: false,
             idempotent: false,
+            open_world: false,
         },
-    ]
+    ];
+    tools.extend(library::tools());
+    tools
 }
