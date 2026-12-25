@@ -190,9 +190,11 @@ impl Editor {
     /// Before drawing: what stands for the front matter, and the card up to date.
     pub(super) fn settle_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.front.place.as_ref().map(|place| &place.path);
-        if self.front.loaded.take().is_some_and(|was| path != Some(&was))
-            && let Some((card, _)) = &self.front.card
-        {
+        let other = self.front.loaded.take().is_some_and(|was| path != Some(&was));
+        if other {
+            self.vim_loaded(true);
+        }
+        if other && let Some((card, _)) = &self.front.card {
             let held = card.read(cx).has_keys(window, cx);
             card.update(cx, |card, cx| card.forget(cx));
             if held {

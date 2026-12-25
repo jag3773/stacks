@@ -10,6 +10,7 @@
 # Writing
 
 - [Writing notes](writing.md)
+- [Vim keys](vim.md)
 - [Tables and formulas](tables.md)
 - [Links, embeds and files](links.md)
 - [Comments](comments.md)

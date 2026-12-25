@@ -157,7 +157,7 @@ impl Editor {
     pub(super) fn paint(&self, focused: bool, window: &mut Window, cx: &mut App) {
         let (t, o, w) = (self.theme, self.origin, self.width);
         let cursor = self.cursor();
-        let sel = &self.sel;
+        let (sel, vim_block) = (&self.sel, self.vim_block());
         let label = |text: &str, color, window: &mut Window| {
             let run = TextRun {
                 len: text.len(),
@@ -347,6 +347,15 @@ impl Editor {
                         mark_edged(hit, t.selection, (i == find.at).then_some(t.accent), window);
                     }
                 }
+                for lit in self.vim_lit(row.start..end) {
+                    mark(&lit, t.selection, window);
+                }
+                // Vim's cursor covers a character, which shows through it.
+                if let Some(at) = vim_block.filter(|at| focused && (row.start..=end).contains(at)) {
+                    let (p, wide) = self.glyph(row, at - row.start);
+                    let area = block(p.x, text_top + p.y + row.lh * 0.1, wide, row.lh * 0.8);
+                    window.paint_quad(fill(area, t.accent.opacity(0.45)).corner_radii(px(2.)));
+                }
                 if let Some(grid) = &row.grid {
                     grid.paint_front(table_top, row.height - row.gap, row.lh, &t, window, cx);
                 } else if let Some(line) = &row.shaped.line {
@@ -359,7 +368,7 @@ impl Editor {
                     let at = lead.map_or(px(0.), |l| l.width);
                     line.paint(point(o.x - row.dx + at, text_top), row.lh, TextAlign::Left, None, window, cx).ok();
                 }
-                if focused && sel.is_empty() && has_cursor {
+                if focused && sel.is_empty() && has_cursor && vim_block.is_none() {
                     let p = row.pos(cursor - row.start);
                     let caret = block(p.x, text_top + p.y + row.lh * 0.14, px(2.), row.lh * 0.72);
                     window.paint_quad(fill(caret, t.accent));

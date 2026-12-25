@@ -148,27 +148,27 @@ impl Editor {
         Some(r)
     }
 
+    /// The visual line under or over the line `v` of row `r`, as a row and a line of it; `i`: the byte one is at.
+    /// In a cell, visual line after visual line, then the next row.
+    pub(super) fn beside(&self, r: usize, v: i32, i: usize, down: bool) -> Option<(usize, i32)> {
+        if down {
+            if v + 1 < self.rows[r].lines_at(i) { Some((r, v + 1)) } else { Some((self.neighbour(r, true)?, 0)) }
+        } else if v > 0 {
+            Some((r, v - 1))
+        } else {
+            let prev = self.neighbour(r, false)?;
+            Some((prev, self.rows[prev].visual_rows() - 1))
+        }
+    }
+
     pub(super) fn vertical(&self, from: usize, down: bool, gx: Pixels) -> usize {
         let Some(r) = self.row_at(from) else {
             return from;
         };
         let row = &self.rows[r];
         let v = (f32::from(row.pos(from - row.start).y) / f32::from(row.lh)).round() as i32;
-        // In a cell, move down visual line after visual line, then go to the next line.
-        let (r, v) = if down {
-            if v + 1 < row.lines_at(from - row.start) {
-                (r, v + 1)
-            } else if let Some(next) = self.neighbour(r, true) {
-                (next, 0)
-            } else {
-                return self.content.len();
-            }
-        } else if v > 0 {
-            (r, v - 1)
-        } else if let Some(prev) = self.neighbour(r, false) {
-            (prev, self.rows[prev].visual_rows() - 1)
-        } else {
-            return 0;
+        let Some((r, v)) = self.beside(r, v, from - row.start, down) else {
+            return if down { self.content.len() } else { 0 };
         };
         let row = &self.rows[r];
         self.clamp(row.start + row.index_at(point(gx, row.lh * (v as f32 + 0.5))))

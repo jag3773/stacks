@@ -150,6 +150,10 @@ impl Editor {
     /// Escape: the bar closes, keeping its search for next time; the note has the keys, on the current match.
     pub(super) fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.found = self.find.take();
+        if self.vim_commands() {
+            // The match was selected to be seen: Vim's cursor stands on it, without a visual mode.
+            self.sel.end = self.sel.start;
+        }
         window.focus(&self.focus, cx);
         cx.notify();
     }

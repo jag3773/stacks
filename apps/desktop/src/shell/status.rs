@@ -84,6 +84,7 @@ impl Shell {
         }
         let saved = self.saved().filter(|_| !image);
         let counts = (note && !board).then(|| self.pane().editor.update(cx, |editor, _| editor.counts()));
+        let vim = (note && !board).then(|| self.pane().editor.read(cx).vim_status()).flatten();
         let boards = note && kanban::is_board(self.pane().editor.read(cx).text());
         let talk = self.pane().said.len();
         let share = !self.share_choices(self.active).is_empty();
@@ -102,6 +103,10 @@ impl Shell {
             .border_color(t.border)
             .text_size(t.font_small())
             .text_color(t.soft)
+            .children(vim.as_ref().map(|vim| {
+                let mode = div().debug_selector(|| "vim-mode".into()).flex_none().pr(t.px(12.));
+                mode.text_color(t.accent).child(vim.mode)
+            }))
             .child(
                 div()
                     .debug_selector(|| "saved".into())
@@ -109,8 +114,15 @@ impl Shell {
                     .min_w_0()
                     .truncate()
                     .when(saved == Some(Saved::No), |d| d.text_color(t.hue(crate::ui::theme::RED, t.bg)))
-                    .children(saved.map(Saved::label)),
+                    .map(|d| match vim.as_ref().and_then(|vim| vim.prompt.as_ref().or(vim.said.as_ref())) {
+                        Some(line) => d.text_color(t.text).child(line.clone()),
+                        None => d.children(saved.map(Saved::label)),
+                    }),
             )
+            .children(vim.filter(|vim| !vim.keys.is_empty()).map(|vim| {
+                let keys = div().debug_selector(|| "vim-keys".into()).flex_none().px_2();
+                keys.font_family(t.mono).text_color(t.text).child(vim.keys)
+            }))
             .children(
                 counts.map(|counts| div().debug_selector(|| "counts".into()).min_w_0().px_2().truncate().child(counts)),
             )

@@ -68,11 +68,12 @@ impl Editor {
         }
     }
 
-    /// The note is about to be left or its window closed: what is typed in the card is kept. True when it changed
-    /// the note.
+    /// The note is about to be left or its window closed: what is typed in the card, or held by a Vim mapping, is
+    /// kept. True when it changed the note.
     pub fn keep_card(&mut self, cx: &mut Context<Self>) -> bool {
-        let change = self.property_card().cloned().and_then(|card| card.update(cx, |card, cx| card.typed_change(cx)));
         let before = self.revision;
+        self.flush_vim(cx);
+        let change = self.property_card().cloned().and_then(|card| card.update(cx, |card, cx| card.typed_change(cx)));
         if let Some(change) = &change {
             self.apply_card(change, cx);
         }

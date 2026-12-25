@@ -50,7 +50,8 @@ impl Editor {
     // exceed a MB.
     pub(super) fn push_undo(&mut self, boundary: bool) {
         let stale = self.last_edit.is_none_or(|t| t.elapsed() > Duration::from_millis(600));
-        if (boundary || stale) && !self.held {
+        let keep = self.vim_keeps().unwrap_or(boundary || stale);
+        if keep && !self.held {
             self.undo.push(self.content.clone(), self.sel.clone());
         }
         self.redo = Snapshots::default();
@@ -210,6 +211,7 @@ impl Editor {
         self.more.clear();
         self.last_edit = None;
         self.edited_at = usize::MAX;
+        self.vim_undid();
         self.changed(cx);
     }
 

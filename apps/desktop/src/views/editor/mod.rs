@@ -23,6 +23,7 @@ mod paint;
 mod render;
 mod style;
 mod table;
+mod vim;
 
 use grid::TableRow;
 
@@ -65,6 +66,7 @@ use unicode_segmentation::UnicodeSegmentation;
 pub use front::Place;
 #[cfg(test)]
 pub use front::Shown;
+pub use vim::VimKeys;
 
 use crate::{ui::theme::Theme, ui::theme::Wide, views::graph, views::viewer::Source};
 use logic::block;
@@ -266,6 +268,11 @@ pub enum EditorEvent {
     OpenAt(logic::embed::Target, bool),
     /// Something the user asked for did not happen (a pasted picture that could not be saved): the shell tells them.
     Failed(String),
+    /// `:w`, `:q` or `:wq` in Vim mode: save the note, close its tab.
+    Ex {
+        save: bool,
+        close: bool,
+    },
 }
 
 /// What the footer counter depends on: the text version and the selection.
@@ -438,6 +445,8 @@ pub struct Editor {
     find: Option<Finder>,
     /// The find bar once closed: Ctrl+F opens it again on the same search.
     found: Option<Finder>,
+    /// Vim mode, when the setting is on.
+    vim: Option<Box<vim::Vim>>,
 }
 
 impl EventEmitter<EditorEvent> for Editor {}
@@ -550,6 +559,7 @@ impl Editor {
             reveal_top: false,
             find: None,
             found: None,
+            vim: None,
         }
     }
 
@@ -576,6 +586,7 @@ impl Editor {
         self.table_x.clear();
         self.selecting = false;
         self.front.load();
+        self.vim_loaded(false);
         self.reveal = true;
         cx.notify();
     }

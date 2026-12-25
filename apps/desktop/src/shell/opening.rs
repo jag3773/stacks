@@ -25,6 +25,7 @@ const CHECK: Duration = Duration::from_secs(30);
 impl Shell {
     /// Opens the index of the vault. The lists show what it knew at once, then what changed since.
     pub(super) fn open_index(&mut self, root: PathBuf, cx: &mut Context<Self>) {
+        self.load_vimrc(&root, cx);
         self.indexing = Indexing::default();
         self.scanning = true;
         cx.spawn(async move |this, cx| {

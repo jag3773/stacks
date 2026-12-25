@@ -1656,7 +1656,7 @@ impl Editor {
         let to_top = std::mem::take(&mut self.reveal_top);
         self.top = TOP + self.front.above();
         if reveal {
-            let c = self.cursor();
+            let c = self.in_view();
             if let Some(r) = self.row_at(c) {
                 let row = &self.rows[r];
                 let top = self.top + row.y + row.pad + row.pos(c - row.start).y;

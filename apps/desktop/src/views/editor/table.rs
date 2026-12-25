@@ -537,6 +537,7 @@ impl Editor {
         let (start, end) = (md::cells(new)[col].start, md::bars(new)[col + 1]);
         let cursor = at + (start + c.saturating_sub(old)).min(end);
         let was = self.content[range.clone()].to_string();
+        self.vim_follow(realigned(&range, &was, &text));
         self.rewrite_block(range.clone(), &text, realigned(&range, &was, &text), cursor..cursor, cx);
     }
 

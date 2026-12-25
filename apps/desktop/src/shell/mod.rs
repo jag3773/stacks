@@ -42,6 +42,7 @@ mod toasts;
 mod travel;
 mod updates;
 mod vaults;
+mod vim;
 
 use capture::*;
 use drops::*;
@@ -203,6 +204,7 @@ struct Shell {
     /// What was read off the UI thread for the panels (`lookups.rs`).
     backlinks: lookups::Backlinks,
     properties: note_card::PropertyNames,
+    vim: vim::Vim,
     fronts: lookups::Fronts,
     /// The search of the words typed in the palette; dropped, its answer is lost.
     palette_search: Option<Task<()>>,
@@ -351,6 +353,7 @@ impl Shell {
             vault_find: None,
             backlinks: Default::default(),
             properties: Default::default(),
+            vim: Default::default(),
             fronts: Default::default(),
             palette_search: None,
             icons: Default::default(),

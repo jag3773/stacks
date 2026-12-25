@@ -56,6 +56,7 @@ each, all `impl Shell`:
 | `sharing.rs` | the document-aware Share / Export menu, clipboard formats and save-copy dialog; pure text conversion in `logic/sharing.rs`, atomic no-replace copies in `platform/export.rs` |
 | `settings.rs`, `toasts.rs`, `updates.rs` | settings (the palette's choice lists, restyling), status messages, new versions |
 | `settings_page.rs` | the settings tab (`Shown::Settings`, one at most, saved as `@settings`): its sections and rows (`Section`, `Row`), keys, search, and the agents' configuration to copy |
+| `vim.rs` | Vim mode from the window's side: the setting, the vault's `.obsidian.vimrc` (read off the UI thread, never written), `:w` and `:q` |
 | `render.rs` | drawing the window (a pure function of the state), and `sync_after_change`: what follows from a change (active pane, history, title, comments, window frame, docks) is settled there, from the shell's own `notify`, the panes' focus events and the window's bounds, never while drawing |
 
 A `Pane` is what **one tab** holds (a note, or a file in its place); `Shell::panes` lists every
@@ -103,6 +104,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | colours, themes, page width | `ui/theme.rs` |
 | icons and fonts | `ui/assets.rs` |
 | the text editor | `views/editor/`: `edit.rs` (changes, undo), `cursor.rs`, `style.rs`, `table.rs`, `blocks.rs`, `find.rs`, `completion.rs`, `links.rs` (links and comments, in a table too), `notes.rs` (which rows, columns and cells of a table carry a comment, for the marks drawn on it), `embed.rs` (sections of other notes shown in place), `format_bar.rs`, `mouse.rs`, `clipboard.rs`, `input.rs` (IME) |
+| Vim mode | `logic/vim/` (pure: keys in, `EditOp`s out; its contract is at the top of `mod.rs`); the editor's side in `views/editor/vim/`: `keys.rs` (keys caught before the shortcuts), `apply.rs` (the operations carried out), `page.rs` (the note as Vim reads it, the block cursor). One `VimKeys` a window, owned by the editor that has the keys |
 | what a keystroke costs | `views/editor/layout.rs` (`plan` redoes only the damaged lines) then `paint.rs`; the test `layout_reuse_matches_full_layout` checks every reuse against a full layout |
 | the tree, recent notes, calendar | `views/nav.rs` (state), `shell/sidebar.rs` (drawing) |
 | the command palette | `views/palette.rs`, `shell/palette_open.rs` |

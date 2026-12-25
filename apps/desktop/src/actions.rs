@@ -10,6 +10,7 @@ actions!(
         ShareDocument,
         AddProperty,
         ToggleProperties,
+        ToggleVim,
         SyncVault,
         SplitPane,
         SplitDown,

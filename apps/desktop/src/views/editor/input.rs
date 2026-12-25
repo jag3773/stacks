@@ -31,44 +31,16 @@ impl EntityInputHandler for Editor {
         &mut self,
         range_utf16: Option<Range<usize>>,
         text: &str,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // Multiple cursors: each receives the text, in place of its selection.
-        if !self.more.is_empty() && range_utf16.is_none() && self.marked.is_none() {
-            return self.each(cx, |this, cx| this.edit(this.sel.clone(), text, cx));
+        if !self.vim_text(text, window, cx) {
+            self.type_text(range_utf16, text, cx);
         }
-        if range_utf16.is_none() && self.marked.is_none() {
-            self.clear_cells(cx);
-        }
-        let range = range_utf16.map(|r| self.range_from_utf16(&r)).or(self.marked.clone()).unwrap_or(self.sel.clone());
-        if self.type_grid(text, cx) {
-            return;
-        }
-        let escaped;
-        let text = if text.contains('|') && self.in_cell_comment(range.start) {
-            escaped = text.replace('|', "\\|");
-            &escaped
-        } else {
-            text
-        };
-        self.edit(range, text, cx);
-        self.realign(cx);
-        if text != " " {
-            return;
-        }
-        // `[] ` at line start becomes a checkbox.
-        let c = self.cursor();
-        let lr = self.line_range(c);
-        let typed = self.content[lr.start..c].trim_start();
-        let task = match typed {
-            "[] " | "[ ] " => "- [ ] ",
-            "[x] " => "- [x] ",
-            _ => return,
-        };
-        if !self.in_code(lr.start) {
-            self.edit(c - typed.len()..c, task, cx);
-        }
+    }
+
+    fn accepts_text_input(&self, _: &mut Window, _: &mut Context<Self>) -> bool {
+        self.vim_reads_text()
     }
 
     fn replace_and_mark_text_in_range(
@@ -79,6 +51,10 @@ impl EntityInputHandler for Editor {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Letters being composed are not commands yet: what they give comes when they are done.
+        if !self.vim_reads_text() || self.vim_commands() {
+            return;
+        }
         let range = range_utf16.map(|r| self.range_from_utf16(&r)).or(self.marked.clone()).unwrap_or(self.sel.clone());
         let start = range.start;
         self.edit(range, text, cx);
@@ -122,6 +98,45 @@ impl EntityInputHandler for Editor {
 }
 
 impl Editor {
+    /// Types `text` in place of the range, or of the selection of each cursor.
+    pub(super) fn type_text(&mut self, range_utf16: Option<Range<usize>>, text: &str, cx: &mut Context<Self>) {
+        // Multiple cursors: each receives the text, in place of its selection.
+        if !self.more.is_empty() && range_utf16.is_none() && self.marked.is_none() {
+            return self.each(cx, |this, cx| this.edit(this.sel.clone(), text, cx));
+        }
+        if range_utf16.is_none() && self.marked.is_none() {
+            self.clear_cells(cx);
+        }
+        let range = range_utf16.map(|r| self.range_from_utf16(&r)).or(self.marked.clone()).unwrap_or(self.sel.clone());
+        if self.type_grid(text, cx) {
+            return;
+        }
+        let escaped;
+        let text = if text.contains('|') && self.in_cell_comment(range.start) {
+            escaped = text.replace('|', "\\|");
+            &escaped
+        } else {
+            text
+        };
+        self.edit(range, text, cx);
+        self.realign(cx);
+        if text != " " {
+            return;
+        }
+        // `[] ` at line start becomes a checkbox.
+        let c = self.cursor();
+        let lr = self.line_range(c);
+        let typed = self.content[lr.start..c].trim_start();
+        let task = match typed {
+            "[] " | "[ ] " => "- [ ] ",
+            "[x] " => "- [x] ",
+            _ => return,
+        };
+        if !self.in_code(lr.start) {
+            self.edit(c - typed.len()..c, task, cx);
+        }
+    }
+
     pub(super) fn offset_from_utf16(&self, offset: usize) -> usize {
         let mut utf16 = 0;
         for (i, ch) in self.content.char_indices() {

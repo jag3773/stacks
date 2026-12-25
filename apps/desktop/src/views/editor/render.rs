@@ -144,35 +144,8 @@ impl Render for Editor {
         .on_action(cx.listener(|this, _: &FindWord, _, cx| this.find_flip(logic::search::FindOption::Word, cx)))
         .on_action(cx.listener(|this, _: &FindRegex, _, cx| this.find_flip(logic::search::FindOption::Regex, cx)))
         .on_action(cx.listener(|this, _: &Cancel, _, cx| {
-            // The color badges close first.
-            if std::mem::take(&mut this.bar.swatches) || std::mem::take(&mut this.bar.open) {
-                return cx.notify();
-            }
-            // Bar open but typing in the note: Escape closes it first, keeping its search.
-            if let Some(find) = this.find.take() {
-                this.found = Some(find);
-                return cx.notify();
-            }
-            // Several cursors: Escape goes back to one.
-            if !this.more.is_empty() {
-                this.more.clear();
-                return cx.notify();
-            }
-            // A dragged handle is let go without moving anything; what it had grabbed is released.
-            if this.moving.take().is_some() {
-                return cx.notify();
-            }
-            if this.pick.as_ref().is_some_and(|p| p.version == this.version && p.sel == this.sel) {
-                this.pick = None;
-                return cx.notify();
-            }
-            if this.grid.take().is_some() {
-                cx.notify();
-            } else if let Some((start, _)) = this.completion() {
-                this.ac_dismissed = Some(start);
-                cx.notify();
-            } else {
-                // Nothing to close here: up to the window (its menu).
+            // Nothing to close here: up to the window (its menu).
+            if !this.cancel(cx) {
                 cx.propagate();
             }
         }))
@@ -189,5 +162,49 @@ impl Render for Editor {
         let note = frame::Framed { editor: cx.entity(), text: el.into_any_element(), card };
         // The card and the find bar beside the text, not inside it: what is typed there never reaches its keys.
         div().size_full().relative().child(note).child(band).children(toggle).children(bar).children(find_bar)
+    }
+}
+
+impl Editor {
+    /// Escape: closes the first thing open over the note, or lets go of what was grabbed. False when nothing was.
+    pub(super) fn cancel(&mut self, cx: &mut Context<Self>) -> bool {
+        let done = self.cancel_one();
+        if done {
+            cx.notify();
+        }
+        done
+    }
+
+    fn cancel_one(&mut self) -> bool {
+        // The color badges close first.
+        if std::mem::take(&mut self.bar.swatches) || std::mem::take(&mut self.bar.open) {
+            return true;
+        }
+        // Bar open but typing in the note: Escape closes it first, keeping its search.
+        if let Some(find) = self.find.take() {
+            self.found = Some(find);
+            return true;
+        }
+        // Several cursors: Escape goes back to one.
+        if !self.more.is_empty() {
+            self.more.clear();
+            return true;
+        }
+        // A dragged handle is let go without moving anything; what it had grabbed is released.
+        if self.moving.take().is_some() {
+            return true;
+        }
+        if self.pick.as_ref().is_some_and(|p| p.version == self.version && p.sel == self.sel) {
+            self.pick = None;
+            return true;
+        }
+        if self.grid.take().is_some() {
+            return true;
+        }
+        let open = self.completion().map(|(start, _)| start);
+        if open.is_some() {
+            self.ac_dismissed = open;
+        }
+        open.is_some()
     }
 }

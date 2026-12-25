@@ -46,6 +46,7 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | In the properties | Up and Down from the text, arrows and Tab between the cells, Enter to rewrite one or check a box, Escape back to the text |
 | `Ctrl+Enter` | Properties: open the link of the cell |
 | `Delete` | Properties: remove the property |
+|  | Vim keys in the notes: on or off |
 | `Ctrl+Alt+E` | Share / Export: copy the whole note as Markdown or plain text, save a copy; SVG/PNG for diagrams, table formats |
 | `Ctrl+Shift+C` | Copy the code block, else the note |
 |  | Save the note as PDF (A4, unsaved edits included); pictures, figures and embeds that cannot be printed are listed |

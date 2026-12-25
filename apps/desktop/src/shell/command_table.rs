@@ -340,6 +340,10 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .does(|this, window, cx| this.toggle_properties(window, cx))
             .label(tr("Properties: show the YAML, or the card", "Propriétés : afficher le YAML, ou la fiche")).icon("code.svg").group(Note)
             .help(tr("Properties: show the YAML, or the card", "Propriétés : afficher le YAML, ou la fiche")).edit(),
+        s::<ToggleVim>()
+            .does(|this, window, cx| this.toggle_vim(window, cx))
+            .label(tr("Vim keys: on or off", "Touches Vim : activer ou désactiver")).icon("c-code.svg").group(App)
+            .help(tr("Vim keys in the notes: on or off", "Touches Vim dans les notes : activer ou désactiver")).edit(),
         s::<ShareDocument>()
             .does(|this, window, cx| this.show_share(window, cx))
             .label(tr("Share / Export the current document", "Partager / Exporter le document courant")).icon("export.svg").group(Note)

@@ -9,6 +9,7 @@ const PAGES: &[(&str, &str)] = &[
     ("install", include_str!("../../../book/src/install.md")),
     ("first-steps", include_str!("../../../book/src/first-steps.md")),
     ("writing", include_str!("../../../book/src/writing.md")),
+    ("vim", include_str!("../../../book/src/vim.md")),
     ("tables", include_str!("../../../book/src/tables.md")),
     ("links", include_str!("../../../book/src/links.md")),
     ("comments", include_str!("../../../book/src/comments.md")),

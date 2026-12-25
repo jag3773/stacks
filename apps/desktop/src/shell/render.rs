@@ -381,6 +381,7 @@ impl Shell {
         let talk = !self.pane().said.is_empty();
         self.pane().editor.update(cx, |e, _| e.set_chrome(Chrome { bar_here: active }));
         self.place_note(cx);
+        self.give_vim(cx);
         if active {
             // The comments column takes what the panel and the note leave it, 270 px at
             // most; short of 140 px, it does not show (its button stays, a wider window brings it back).

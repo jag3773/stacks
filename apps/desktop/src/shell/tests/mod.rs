@@ -44,6 +44,9 @@ mod tabs;
 mod vault_find;
 mod vault_health;
 mod vault_switch;
+mod vim;
+mod vim_page;
+mod vim_rc;
 mod window;
 
 use super::*;

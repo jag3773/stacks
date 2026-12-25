@@ -71,6 +71,7 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
                 t(tr("In the properties", "Dans les propriétés"), tr("Up and Down from the text, arrows and Tab between the cells, Enter to rewrite one or check a box, Escape back to the text", "Haut et Bas depuis le texte, flèches et Tab entre les cellules, Entrée pour en réécrire une ou cocher une case, Échap pour revenir au texte")),
                 k!(properties::OpenLink),
                 k!(properties::Remove),
+                k!(ToggleVim),
                 k!(ShareDocument),
                 k!(CopyAll),
                 k!(ExportPdf),

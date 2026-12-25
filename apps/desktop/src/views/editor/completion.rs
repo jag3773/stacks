@@ -61,7 +61,7 @@ impl Editor {
 
     /// Start of the query (after `[[` or `/`) and what matches it.
     pub(super) fn completion(&self) -> Option<(usize, Vec<Choice<'_>>)> {
-        if !self.sel.is_empty() || !self.more.is_empty() {
+        if !self.sel.is_empty() || !self.more.is_empty() || self.vim_commands() {
             return None;
         }
         let c = self.cursor();

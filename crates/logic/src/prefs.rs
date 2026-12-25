@@ -20,6 +20,8 @@ pub struct Prefs {
     pub motion: String,
     /// The file of a note takes the name of its title when the title changes: `on`, anything else does not.
     pub rename: String,
+    /// Vim keys in the notes: `on`, anything else leaves them off.
+    pub vim: String,
 }
 
 impl Prefs {
@@ -37,6 +39,7 @@ impl Prefs {
             bar: String::new(),
             motion: String::new(),
             rename: String::new(),
+            vim: String::new(),
         };
         for (key, value) in text.lines().filter_map(|line| line.split_once('=')) {
             match key {
@@ -50,6 +53,7 @@ impl Prefs {
                 "bar" => prefs.bar = value.into(),
                 "motion" => prefs.motion = value.into(),
                 "rename" => prefs.rename = value.into(),
+                "vim" => prefs.vim = value.into(),
                 _ => {}
             }
         }
@@ -69,6 +73,7 @@ impl Prefs {
             ("bar", &self.bar),
             ("motion", &self.motion),
             ("rename", &self.rename),
+            ("vim", &self.vim),
         ];
         for (key, value) in chosen {
             if !value.is_empty() {
@@ -106,6 +111,10 @@ mod tests {
         let rename = Prefs::parse("rename=on\n");
         assert_eq!((rename.rename.as_str(), prefs.rename.as_str()), ("on", ""));
         assert_eq!(Prefs::parse(&rename.to_text()), rename);
+        // Vim keys are off until asked for.
+        let vim = Prefs::parse("vim=on\n");
+        assert_eq!((vim.vim.as_str(), prefs.vim.as_str()), ("on", ""));
+        assert_eq!(Prefs::parse(&vim.to_text()), vim);
         assert!(!prefs.to_text().contains("page=") && !prefs.to_text().contains("wide="));
     }
 }

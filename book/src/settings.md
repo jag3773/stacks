@@ -30,7 +30,7 @@ It opens as a tab of the active pane, like a note. Put it next to a note to try 
 ### What each section holds
 
 - **Appearance**: the theme, the font of the app and of the code, the text size, the animations.
-- **Editor**: the page width, wide tables, the formatting bar.
+- **Editor**: the page width, wide tables, the formatting bar, renaming a file with its title, the [Vim keys](vim.md).
 - **Files & links**: the vault (its folder, **Open another…**, **Clone…**), where new notes and daily notes go, the trash (**Restore…**), the [configuration folder](vault.md#configuration-files).
 - **Sync & backup**: git (the server the vault syncs with, the time of the last sync, **Sync now**, or **Connect…** for a vault not linked yet), and a backup of the whole vault. See [Syncing a vault](sync.md).
 - **Agents**: what [`stacks mcp`](agents.md) gives an agent, **Read and write** or **Read only**, and the configuration to copy: the JSON for Claude Desktop, Cursor, VS Code and the others, and the command for Claude Code. Both name this copy of Stacks by its full path. **Copy** puts it on the clipboard.
@@ -101,6 +101,7 @@ These choices are kept in a file named `settings`, in the [configuration folder]
 | `wide` | `column`, `center` | Editor › **Wide tables** | `wide tables` |
 | `bar` | `on`, `off` | Editor › **Formatting bar** | `formatting bar` |
 | `rename` | `on`, `off` | Editor › **Rename the file when its title changes** | |
+| `vim` | `on`, `off` | Editor › **Vim keys** | `vim keys`, see [Vim keys](vim.md) |
 | `motion` | `on`, `off` | Appearance › **Animations** | `animations` |
 | `updates` | `off` to stop the daily check | Updates & about › **Check for updates** | `updates`, see [Updates](updates.md) |
 
