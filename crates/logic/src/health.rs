@@ -8,6 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use super::front;
 use super::markdown::{self, Link, LinkStyle, Reference, WikiLink};
 use super::note::{Note, NoteKey, md_stem};
 use crate::lang::fold;
@@ -464,18 +465,43 @@ pub fn bad_front_matter(text: &str) -> Option<usize> {
         .map(|i| i + 1)
 }
 
-/// Nothing written besides the front matter and a title line.
+/// The properties that name a note or date it, and say nothing more: a note that has no others may be empty.
+const PLAIN: [&str; 13] = [
+    "title",
+    "titre",
+    "alias",
+    "aliases",
+    "tag",
+    "tags",
+    "date",
+    "created",
+    "modified",
+    "updated",
+    "cssclass",
+    "cssclasses",
+    "publish",
+];
+
+/// The front matter holds something the trash would take away: an author, a source, a status. Properties that cannot
+/// be read may.
+fn properties_say_something(text: &str) -> bool {
+    let plain = |key: &str| PLAIN.contains(&key.to_lowercase().as_str());
+    front::read_problem(text).is_some()
+        || front::properties(text).iter().any(|(key, value)| !plain(key) && !value.is_empty())
+}
+
+/// Nothing written besides a title line, and a front matter that only names, tags or dates the note.
 // ponytail: only truly empty bodies; "nearly empty" (a line or two) would need a threshold
 // users agree on.
 pub fn is_empty(text: &str) -> bool {
     let body = &text[markdown::front_matter(text)..];
     let mut lines = body.lines().map(str::trim).filter(|line| !line.is_empty());
     let Some(first) = lines.next() else {
-        return true;
+        return !properties_say_something(text);
     };
     let hashes = first.bytes().take_while(|b| *b == b'#').count();
     let heading = (1..=6).contains(&hashes) && (first.len() == hashes || first[hashes..].starts_with(' '));
-    heading && lines.next().is_none()
+    heading && lines.next().is_none() && !properties_say_something(text)
 }
 
 /// The files a note points to with a plain Markdown link, `[text](folder/file.pdf)`, by their lowercase
@@ -721,6 +747,18 @@ mod tests {
         assert!(!is_empty("# Titre\nune ligne\n"));
         assert!(!is_empty("une ligne sans titre"));
         assert!(!is_empty("#tag"));
+    }
+
+    /// A reference is often nothing but its properties: it is not offered to the trash.
+    #[test]
+    fn a_note_whose_properties_say_something_is_not_empty() {
+        let text = "---\ncitekey: clark1998\ntitle: The Extended Mind\nauthors: [Andy Clark]\nyear: 1998\n---\n";
+        let found = scan_of(&[note("/v/References/clark1998.md", text)], &[], &[]);
+        assert!(of(&found, Kind::Empty).is_empty(), "{found:?}");
+        assert!(!is_empty("---\nauteur: Clark\n---\n# Titre\n"));
+        assert!(!is_empty("---\nsource: \"[[Clark\n---\n"), "properties that cannot be read may say something");
+        assert!(is_empty("---\nTitle: x\nTags: [a]\nalias: y\ncreated: 2026-01-02\nsource:\nauthors: []\n---\n"));
+        assert!(is_empty("---\n---\n"));
     }
 
     #[test]
