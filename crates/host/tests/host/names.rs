@@ -171,6 +171,10 @@ fn a_folder_that_cannot_be_written_loses_nothing() {
         let root = fs::write(base.join("probe/y"), "").is_ok();
         let exe = base.join("test");
         fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
+        // Away from the target folder, the copy finds PDFium beside itself.
+        if let Some(library) = made::downloaded() {
+            fs::copy(&library, base.join(library.file_name().unwrap())).unwrap();
+        }
         let mut command = std::process::Command::new(if root { "setpriv".as_ref() } else { exe.as_os_str() });
         if root {
             command.args(["--reuid", "65534", "--regid", "65534", "--clear-groups"]).arg(&exe);

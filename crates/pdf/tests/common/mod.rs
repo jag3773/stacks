@@ -13,15 +13,19 @@ pub fn pdfium() -> bool {
         eprintln!("not tested: STACKS_NO_PDFIUM=1");
         return false;
     }
-    let exe = std::env::current_exe().unwrap();
-    let downloaded = exe.ancestors().map(|dir| dir.join("pdfium").join(pdf::library_name())).find(|p| p.is_file());
-    if let Some(path) = downloaded {
+    if let Some(path) = downloaded() {
         pdf::use_library(path);
     }
     if let Err(why @ pdf::PdfError::NoLibrary(_)) = pdf::info(b"") {
         panic!("{why}\nRun `cargo xtask pdfium` first, or set STACKS_NO_PDFIUM=1 to skip these tests.");
     }
     true
+}
+
+/// The PDFium of the target folder this test runs from.
+pub fn downloaded() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().unwrap();
+    exe.ancestors().map(|dir| dir.join("pdfium").join(pdf::library_name())).find(|path| path.is_file())
 }
 
 pub const FIXTURES: [&str; 4] =
