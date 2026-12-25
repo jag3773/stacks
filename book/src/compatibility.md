@@ -22,5 +22,5 @@ Inter, JetBrains Mono and Space Grotesk (titles) are built into the app. Ideogra
 
 - Every view can be reached from the keys.
 - Every color pair stays readable in the 13 themes.
-- A screen reader cannot read the window yet: the toolkit Stacks is drawn with exposes no accessibility tree.
+- A screen reader cannot use the window yet: Stacks does not name its controls to it.
 - Composing text with an input method (Chinese, Japanese, Korean, dead keys) works in notes. In a table cell or a diagram shape, the text is inserted as it is typed.
