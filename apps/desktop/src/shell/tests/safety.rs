@@ -43,10 +43,6 @@ fn read(root: &Path, name: &str) -> String {
     fs::read_to_string(root.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
-fn told(shell: &Entity<Shell>, tone: Tone, part: &str, cx: &mut Cx) -> bool {
-    shell.read_with(cx, |s, _| s.told(tone, part))
-}
-
 /// Every file under `dir` with its bytes and its date.
 fn state(dir: &Path) -> Vec<(PathBuf, Vec<u8>, SystemTime)> {
     let mut all = Vec::new();
@@ -145,7 +141,7 @@ fn an_outside_change_that_cannot_be_read_is_not_overwritten(cx: &mut TestAppCont
     fs::write(&path, latin).unwrap();
     save(cx);
     assert_eq!(fs::read(&path).unwrap(), latin);
-    assert!(told(&shell, Tone::Failed, "n'est plus lisible", cx));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "n'est plus lisible")));
     // The text is still there, waiting; the window does not close on it.
     let waiting = |s: &Shell, cx: &App| (s.pane().dirty, s.pane().editor.read(cx).text().to_string());
     assert_eq!(shell.read_with(cx, |s, cx| waiting(s, cx)), (true, "# Plan\n\nune ici\n".into()));
@@ -167,7 +163,7 @@ fn a_note_that_is_not_text_is_said_and_left_alone(cx: &mut TestAppContext) {
     let kind = std::io::ErrorKind::InvalidData;
     assert_eq!(shell.read_with(cx, |s, _| s.unreadable.clone()), [(root.join("Latin.md"), kind)]);
     open(&shell, &root.join("Latin.md"), cx);
-    assert!(told(&shell, Tone::Failed, "pas du texte", cx));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "pas du texte")));
     cx.simulate_input("tapé");
     save(cx);
     watch(cx);
@@ -256,7 +252,7 @@ fn a_note_changed_since_the_count_is_not_replaced(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     assert_eq!(read(&root, "Un.md"), "un zèbre, écrit ailleurs entre-temps\n");
     assert_eq!(read(&root, "Deux.md"), "deux okapis\n");
-    assert!(told(&shell, Tone::Done, "modifiées depuis, laissées telles quelles : 1", cx));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "modifiées depuis, laissées telles quelles : 1")));
     // The undoing leaves alone what was written since, too.
     fs::write(root.join("Deux.md"), "deux okapis de plus\n").unwrap();
     shell.update(cx, |s, cx| s.undo_swap(cx));
@@ -264,7 +260,6 @@ fn a_note_changed_since_the_count_is_not_replaced(cx: &mut TestAppContext) {
     assert_eq!(read(&root, "Deux.md"), "deux okapis de plus\n");
 }
 
-/// D12 is tested with git itself (`platform::git`); here, what the window says.
 #[gpui::test]
 fn the_home_folder_is_neither_synced_nor_packed(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "home");
@@ -274,14 +269,14 @@ fn the_home_folder_is_neither_synced_nor_packed(cx: &mut TestAppContext) {
     cx.run_until_parked();
     shell.update_in(cx, |s, window, cx| s.git_sync(window, cx));
     cx.run_until_parked();
-    assert!(told(&shell, Tone::Failed, "dossier personnel", cx));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "dossier personnel")));
     assert!(!home.join(".git").exists() && shell.read_with(cx, |s, _| s.palette.is_none()));
     shell.update(cx, |s, cx| {
         s.toasts.clear();
         s.backup_to(root.to_path_buf(), cx);
     });
     cx.run_until_parked();
-    assert!(told(&shell, Tone::Failed, "dossier personnel", cx));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "dossier personnel")));
 }
 
 /// A cell whose key cannot be written without damaging the front matter says so.
@@ -299,5 +294,5 @@ fn a_refused_cell_says_why(cx: &mut TestAppContext) {
     cx.simulate_input("fermé");
     cx.simulate_keystrokes("enter");
     assert_eq!(read(&root, "Liste/Plan.md"), broken);
-    assert!(told(&shell, Tone::Failed, "Non réécrite « Plan »", cx));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "Non réécrite « Plan »")));
 }
