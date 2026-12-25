@@ -33,6 +33,22 @@ Looking something up sends what you typed, and nothing else from your vault, to 
 
 **New reference by hand** in the palette, or **Enter by hand** in the dialog. Only the title is needed. Write the authors one to a line: `Enter` makes a line, `Ctrl + Enter` files the source. The identifier you typed before is kept.
 
+## Cite a source
+
+Type `[@` in a note, then any words of the source: its author, its year, its title or its citekey. A list opens under the cursor. The arrows choose, `Enter` or `Tab` writes the citation, `Esc` closes the list. It works in Vim's insert mode too. `Ctrl + Z` puts back what you had typed.
+
+To cite a second source in the same brackets, type `;` and `@` before the closing bracket: `[@smith2020; @`.
+
+**Insert citation** (`Ctrl + Alt + K`) opens the same search in a dialog. `Enter` cites the source chosen. `Ctrl + Enter` keeps it and looks for another one, to cite several at once. With the cursor inside a citation, they join it.
+
+Three settings say how it is written:
+
+- **How a citation is inserted**: `[@citekey]`, which Pandoc and Quarto read; a link to the note of the source; or both. In a citation with several sources, a source joins the brackets even when the setting says a link.
+- **Ask for a page**: before a citation is written, you can give a page (`12`, `12-14`) or another place (`chap. 3`). Leave it empty for none.
+- **References folder**: only the notes in it that have a citekey are offered.
+
+The list is offered in notes, not in the cards of a canvas or a board.
+
 ## The inbox
 
 Drop a page saved by a web clipper, a PDF, an EPUB, a Kindle book, a Word or an OpenDocument file in the folder `Inbox` of the vault. Stacks reads the identifier in it, looks the source up, writes its note, and puts the file with your attachments. A message says what was filed. What came while the app was closed is filed when you open it.

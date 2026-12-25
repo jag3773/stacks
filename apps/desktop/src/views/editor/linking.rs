@@ -10,7 +10,7 @@ impl Editor {
     }
 
     /// A link ready for the line of `at`: the bar of `[[path|name]]` would end the cell of a table.
-    fn in_cell(&self, link: String, at: usize) -> String {
+    pub(super) fn in_cell(&self, link: String, at: usize) -> String {
         let table = md::is_table_line(&self.content[self.line_range(at)]);
         if table { link.replace('|', "\\|") } else { link }
     }

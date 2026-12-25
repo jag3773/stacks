@@ -135,7 +135,7 @@ Blank lines between blocks travel with them. The first line, the title of the no
 - `Ctrl + V` over a selection: a pasted address makes it a link.
 - `Ctrl + click` opens a `[[link]]`, a `#tag`, a URL or a `[text](address)` link.
 
-Links between notes are covered in [Links, embeds and files](links.md).
+Links between notes are covered in [Links, embeds and files](links.md). Type `[@` to [cite a source](library.md#cite-a-source) of your library.
 
 ## Several cursors
 

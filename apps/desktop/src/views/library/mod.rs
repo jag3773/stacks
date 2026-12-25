@@ -3,6 +3,7 @@
 
 pub mod add;
 pub mod ask;
+pub mod cite_suggest;
 pub mod conflict;
 pub mod dialog;
 pub mod find_pdf;

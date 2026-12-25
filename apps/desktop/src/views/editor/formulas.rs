@@ -154,6 +154,7 @@ impl Editor {
                 Choice::Command((name, ..)) => format!("/{name}"),
                 Choice::Date(..) => "date".into(),
                 Choice::Anchor(text) => format!("#{text}"),
+                Choice::Source(source) => source.key.clone(),
             })
             .collect()
     }

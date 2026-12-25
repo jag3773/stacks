@@ -3,6 +3,7 @@
 
 mod aim;
 mod blocks;
+mod citing;
 mod clipboard;
 mod completion;
 mod cursor;
@@ -32,6 +33,7 @@ use grid::TableRow;
 
 pub use aim::*;
 pub use blocks::*;
+pub use citing::{Citable, Cited};
 use completion::*;
 use cursor::*;
 use edit::*;
@@ -281,6 +283,8 @@ pub enum EditorEvent {
     OpenAt(logic::embed::Target, bool),
     /// Something the user asked for did not happen (a pasted picture that could not be saved): the shell tells them.
     Failed(String),
+    /// A source chosen to be cited, once the page is asked for.
+    Locate(Citable),
     /// `:w`, `:q` or `:wq` in Vim mode: save the note, close its tab.
     Ex {
         save: bool,
@@ -355,6 +359,8 @@ pub struct Editor {
     cells: grid::Cache,
     ac_index: usize,
     ac_dismissed: Option<usize>,
+    /// The sources found for what is typed after `[@`.
+    cited: Option<Cited>,
     /// Table picker open under the cursor: chosen columns and rows.
     grid: Option<(usize, usize)>,
     /// Size typed while it is open (`12x5`): it goes beyond the grid.
@@ -517,6 +523,7 @@ impl Editor {
             cells: grid::Cache::default(),
             ac_index: 0,
             ac_dismissed: None,
+            cited: None,
             grid: None,
             grid_typed: String::new(),
             grid_hitbox: None,

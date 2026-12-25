@@ -58,6 +58,7 @@ actions!(
         AddSource,
         NewReference,
         CreateLibraryList,
+        InsertCitation,
         ShowLibrary,
         ShowInbox,
         LibrarySettings,

@@ -492,6 +492,7 @@ impl Shell {
                     this.pane_mut().dirty = true;
                     this.pane_mut().stuck = false;
                 });
+                self.in_pane(pane, |this| this.offer_sources(window, cx));
                 self.save_gen += 1;
                 let generation = self.save_gen;
                 cx.spawn(async move |this, cx| {
@@ -525,6 +526,7 @@ impl Shell {
             }
             // The diagram, formula or picture takes the note's place; Escape returns to it.
             EditorEvent::View(source) => self.show_figure(source.clone(), window, cx),
+            EditorEvent::Locate(source) => self.locate_source(source, window, cx),
             EditorEvent::Ex { save, close } => self.run_ex(*save, *close, window, cx),
             EditorEvent::Failed(message) => self.say(Tone::Failed, message.clone(), cx),
         }

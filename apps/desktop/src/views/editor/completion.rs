@@ -1,4 +1,4 @@
-//! Completion: wikilinks, images, `/` commands and `@` dates offered under the cursor.
+//! Completion: wikilinks, images, sources to cite, `/` commands and `@` dates offered under the cursor.
 
 use super::*;
 
@@ -43,6 +43,8 @@ pub(super) enum Choice<'a> {
     Column(&'static str, &'a str),
     /// After `#` in a link: a heading of the note, or `^id` of one of its blocks.
     Anchor(String),
+    /// After `[@`: a source to cite.
+    Source(&'a Citable),
 }
 
 impl Editor {
@@ -70,9 +72,11 @@ impl Editor {
         // In a formula, only what a formula takes: a `/` there is a division.
         let found = match self.formula_cell(c) {
             Some(_) => self.formulas(c),
-            None => {
-                self.names(before, c).or_else(|| self.commands(before, c, line)).or_else(|| self.days(before, c, line))
-            }
+            None => self
+                .names(before, c)
+                .or_else(|| self.sources(c))
+                .or_else(|| self.commands(before, c, line))
+                .or_else(|| self.days(before, c, line)),
         };
         let (start, items) = found?;
         (!items.is_empty() && self.ac_dismissed != Some(start)).then_some((start, items))
@@ -196,6 +200,7 @@ impl Editor {
                     self.splice(end..end + 2, "", cx);
                 }
             }
+            Choice::Source(source) => self.choose_source(source.clone(), cx),
             Choice::Word(&(name, _, _, after)) => {
                 self.push_undo(true);
                 self.edit(start..c, &format!("{name}{after}"), cx);

@@ -49,6 +49,7 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
             vec![
                 k!(AddSource),
                 k!(NewReference),
+                k!(InsertCitation),
                 k!(ShowLibrary),
                 k!(ShowInbox),
                 k!(CreateLibraryList),

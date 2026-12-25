@@ -27,6 +27,7 @@ pub(super) struct OpenLibrary {
     pub(super) plugin: bool,
     pub(super) jobs: library_jobs::Jobs,
     pub(super) auto: library_auto::Automation,
+    pub(super) cites: library_cite::Cites,
     pub(super) counts: library_places::Counts,
     /// What was tried in the inbox and stayed there, and why.
     pub(super) stayed: BTreeMap<VaultPath, String>,

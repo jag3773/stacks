@@ -707,7 +707,10 @@ impl Editor {
             let first = chosen.saturating_sub(SHOWN - 1);
             let shown = &items[first..items.len().min(first + SHOWN)];
             let item_h = px(28.);
-            let panel = size(px(280.), item_h * shown.len() as f32 + px(8.));
+            // A title needs more room than a name.
+            let sources = matches!(shown.first(), Some(Choice::Source(_)));
+            let width = if sources { px(440.).min(self.viewport.size.width - px(16.)) } else { px(280.) };
+            let panel = size(width, item_h * shown.len() as f32 + px(8.));
             let Some(at) = self.popup_at(panel) else {
                 return;
             };
@@ -715,7 +718,7 @@ impl Editor {
             for (i, choice) in shown.iter().enumerate() {
                 let y = at.y + px(4.) + item_h * i as f32;
                 if first + i == chosen {
-                    let hl = Bounds::new(point(at.x + px(4.), y), size(px(272.), item_h));
+                    let hl = Bounds::new(point(at.x + px(4.), y), size(width - px(8.), item_h));
                     window.paint_quad(fill(hl, t.selection).corner_radii(px(5.)));
                 }
                 // The label on the left, its detail on the right, against the edge: a label too
@@ -738,6 +741,7 @@ impl Editor {
                     Choice::Word((name, en, fr, after)) => write(tr(en, fr), &format!("{name}{after}")),
                     Choice::Column(letter, header) => write(header, letter),
                     Choice::Anchor(text) => write(text, ""),
+                    Choice::Source(source) => write(source.label(), &source.detail()),
                 }
             }
         }

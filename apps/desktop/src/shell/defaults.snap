@@ -281,3 +281,4 @@ secondary-shift-i|app::PreviewLink|Editor
 secondary-shift-a|app::AddSource|-
 secondary-shift-y|app::ShowLibrary|-
 secondary-alt-i|app::ShowInbox|-
+secondary-alt-k|app::InsertCitation|Editor

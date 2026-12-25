@@ -23,6 +23,18 @@ pub(super) fn rows() -> Vec<CommandSpec> {
             .group(Library)
             .help(tr("New reference, entered by hand", "Nouvelle référence, saisie à la main"))
             .edit(),
+        s::<InsertCitation>()
+            .does(|this, window, cx| this.insert_citation(window, cx))
+            .label(tr("Insert citation", "Insérer une citation"))
+            .icon("c-quote.svg")
+            .group(Library)
+            .also("cite source")
+            .help(tr(
+                "Cite one source or several where the cursor is; or type [@ in the note",
+                "Citer une source ou plusieurs à l'endroit du curseur ; ou tapez [@ dans la note",
+            ))
+            .edit()
+            .key_in("secondary-alt-k", ctx::EDITOR),
         s::<ShowLibrary>()
             .does(|this, window, cx| this.show_library(window, cx))
             .label(tr("Show the library", "Afficher la bibliothèque"))
