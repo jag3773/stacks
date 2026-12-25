@@ -141,7 +141,7 @@ fn panes_split_move_resize_and_come_back(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(shell.read_with(cx, |s, _| s.alone()), Some(2));
     let alone = lone(&shell, cx, 2);
-    assert!(alone.size.width >= px(270.) && alone.size.height > px(650.), "{alone:?}");
+    assert!(alone.size.width >= px(270.) && alone.size.height > px(600.), "{alone:?}");
     cx.simulate_resize(size(px(1400.), px(900.)));
     cx.run_until_parked();
     assert_eq!(shell.read_with(cx, |s, _| s.alone()), None);

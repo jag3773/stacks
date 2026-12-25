@@ -1,7 +1,5 @@
 //! Drawing the grid: the toolbar, the rows, the cell being edited, the scroll bars.
 
-/// Room the page header leaves at its right when the app draws the window buttons (the pill is 106 px wide, plus its margin).
-const WINDOW_BUTTONS: f32 = 128.;
 use super::*;
 
 impl Render for Sheet {
@@ -421,13 +419,7 @@ impl Sheet {
         let sans = || gpui::font(t.sans);
         let pills: f32 =
             [&delimiter, &encoding, &header].iter().map(|text| self.text_width(window, text, 12., sans()) + 20.).sum();
-        let fixed = self.text_width(window, &summary, 13., sans())
-            + pills
-            + 2. * 28.
-            + 8. * 4.
-            + 16. * 4.
-            + 24.
-            + if self.client { WINDOW_BUTTONS } else { 24. };
+        let fixed = self.text_width(window, &summary, 13., sans()) + pills + 2. * 28. + 8. * 4. + 16. * 4. + 24. + 24.;
         let serif = gpui::Font { weight: FontWeight::BOLD, ..gpui::font(crate::ui::assets::TITLE) };
         let room = (f32::from(self.body.size.width) + 48. - f32::from(t.px(fixed))).max(80.);
         let title = crate::views::nav::ellipsize(&title, room, |s| self.text_width(window, s, 22., serif.clone()));
@@ -436,23 +428,18 @@ impl Sheet {
             .pl(px(24.))
             .pt(px(20.))
             .pb(px(14.))
-            // Under the window badge, when the app draws its title bar.
-            .pr(px(if self.client { WINDOW_BUTTONS } else { 24. }))
+            .pr(px(24.))
             .flex()
-            // In a narrow window, settings wrap instead of sliding under the badge.
+            // In a narrow window, settings wrap.
             .flex_wrap()
             .items_center()
             .gap_x(px(16.))
             .gap_y(px(8.))
             .text_size(px(12.))
-            .child(
-                widgets::page_head(t, "sheet-table", 22., title, summary)
-                    .flex_none()
-                    .when(self.client, |d| d.map(widgets::drag_window)),
-            )
+            .child(widgets::page_head(t, "sheet-table", 22., title, summary).flex_none())
             // Next to the table name: what is selected, and what can be done with it.
             .children(self.span_tools(cx))
-            .child(div().flex_1().min_w(px(8.)).h(px(26.)).when(self.client, |d| d.map(widgets::drag_window)))
+            .child(div().flex_1().min_w(px(8.)).h(px(26.)))
             .child(
                 div()
                     .flex()

@@ -366,6 +366,7 @@ impl Shell {
         if let Some(path) = &current
             && !self.take_outside(path, cx)
         {
+            self.pane_mut().stuck = self.pane().dirty;
             return false;
         }
         let content = self.pane().editor.read(cx).text().to_string();
@@ -427,6 +428,7 @@ impl Shell {
                 )
             }
         }
+        self.pane_mut().stuck = self.pane().dirty;
         cx.notify();
         !self.pane().dirty
     }
@@ -453,6 +455,7 @@ impl Shell {
                     this.pane_mut().board.typed(board);
                     this.keep_preview();
                     this.pane_mut().dirty = true;
+                    this.pane_mut().stuck = false;
                 });
                 self.save_gen += 1;
                 let generation = self.save_gen;

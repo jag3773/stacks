@@ -11,7 +11,7 @@ pub(super) use logic::layout::read_panes;
 /// Width below which two panes do not fit next to the panel: it folds. No pane is made narrower.
 pub(super) const MIN_PANE: Pixels = px(300.);
 
-/// No pane is made lower: room for its tab bar and five lines of text.
+/// No pane is made lower: room for its tabs, its status line and three lines of text.
 pub(super) const MIN_PANE_H: Pixels = px(200.);
 
 /// The tool a saved tab names (`@graph`), if it is one that opens as a tab.
@@ -61,6 +61,8 @@ pub(super) struct Pane {
     /// The note was created in this pane: left empty, its file does not stay in the vault.
     pub(super) fresh: bool,
     pub(super) dirty: bool,
+    /// The last write of the note failed, and nothing was typed since: the status line says so.
+    pub(super) stuck: bool,
     /// A canvas write failed: keep its live diagram until a retry succeeds.
     pub(super) canvas_dirty: bool,
     /// The note's file as last read or written here: what another program changed since is
@@ -340,6 +342,7 @@ impl Shell {
             new_dir: None,
             fresh: false,
             dirty: false,
+            stuck: false,
             canvas_dirty: false,
             base: String::new(),
             board: kanban::Board::new(cx),

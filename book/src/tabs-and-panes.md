@@ -6,7 +6,7 @@ A pane holds as many files as you like, as in a code editor.
 
 - **Opening**: a click on a file in the tree, a note chosen in the palette, a link followed, a new note: each opens in a tab of its own, right of the one shown. If the file is already open, its tab comes to the front instead. A note is open only once.
 - **Previewing**: browsing the tree with the arrows previews notes in a single tab, in italics. The next note browsed replaces it. Opening it for good keeps it.
-- **The tab bar** appears at the top of the pane as soon as it holds two tabs, each a rounded pill. A click shows a tab. Its cross, or the middle button, closes it.
+- **The row of tabs** is the top of the page. An orange line runs under the tab shown (a grey one in the panes the keys are not in). A click shows a tab. Its cross, or the middle button, closes it. A dot in place of the cross says it is not saved yet.
 
 | Key | Action |
 |---|---|

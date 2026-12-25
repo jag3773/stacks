@@ -528,13 +528,16 @@ pub fn text_runs(
             })),
             wavy: false,
         });
+        let titled = style.heading && t.sans == crate::ui::assets::APP_FONTS.0;
         // `upright`: the characters the app's fonts lack, in the sans, not italic.
         let run = |len: usize, upright: bool| {
             let (code, slanted) = (code && !upright, slanted && !upright);
             TextRun {
                 len,
                 font: Font {
-                    weight: if style.heading {
+                    weight: if titled {
+                        FontWeight::BOLD
+                    } else if style.heading {
                         FontWeight::SEMIBOLD
                     } else if f & md::BOLD != 0 {
                         FontWeight::BOLD
@@ -542,8 +545,13 @@ pub fn text_runs(
                         FontWeight::NORMAL
                     },
                     style: if slanted { FontStyle::Italic } else { FontStyle::Normal },
-                    // Titles follow the chosen font, in semibold (code spans stay mono).
-                    ..font(if code { t.mono } else { t.sans })
+                    // Titles are in the title font, or in the font chosen in the settings (code spans stay
+                    // mono; the title font has no italic).
+                    ..font(match (code, titled && !slanted && !upright) {
+                        (true, _) => t.mono,
+                        (_, true) => crate::ui::assets::TITLE,
+                        _ => t.sans,
+                    })
                 },
                 color,
                 background_color: (f & md::CODE != 0).then_some(t.code_bg),
@@ -1634,16 +1642,7 @@ impl Editor {
     pub(super) fn place(&mut self, bounds: Bounds<Pixels>, window: &mut Window, _: &mut App) {
         let reveal = std::mem::take(&mut self.reveal);
         let to_top = std::mem::take(&mut self.reveal_top);
-        // A narrow note (the pane, not the page measure, sets its width) that reaches under the window buttons starts lower.
-        // Only the geometry counts, so the text never jumps while it is typed. ponytail: a long first line of a wide note
-        // can still pass under them; that is worth no gap at the top of every note.
-        let narrow = self.width + SIDE * 2. >= bounds.size.width;
-        let text_right = bounds.left() + (bounds.size.width + self.width) / 2.;
-        self.top = if narrow && self.chrome.pill.is_some_and(|left| text_right > left) {
-            PILL_CLEAR
-        } else {
-            TOP.max(self.chrome.strip)
-        };
+        self.top = TOP;
         if reveal {
             let c = self.cursor();
             if let Some(r) = self.row_at(c) {

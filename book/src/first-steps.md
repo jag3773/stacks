@@ -18,7 +18,7 @@ Start typing. The first line is the title of the note, and the name of its file.
 
 `Ctrl + N` creates a new note. `Ctrl + J` opens today's note, or creates it.
 
-The bottom right of the note counts its words and characters, or those of the selection. Characters are counted as written, Markdown markers included, line ends excluded.
+The status line, under the note, says whether everything is saved (`Saving…` while you type, `Not saved` after a write that failed). At its right it counts the words and characters of the note, or those of the selection. Characters are counted as written, Markdown markers included, line ends excluded.
 
 ## The blank page
 

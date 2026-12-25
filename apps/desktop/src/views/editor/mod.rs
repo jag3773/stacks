@@ -176,8 +176,6 @@ actions!(
 /// the text scrolls behind it, and the cursor and the popups stay above it.
 pub(super) const FOOTER: Pixels = px(56.);
 const TOP: Pixels = px(20.);
-/// Top margin when the window buttons would cover the first line: under their bottom edge and shadow.
-const PILL_CLEAR: Pixels = px(48.);
 pub const MAX_WIDTH: Pixels = px(720.);
 /// Margin kept on each side of the page, narrow or full.
 const SIDE: Pixels = px(24.);
@@ -270,20 +268,13 @@ type CountKey = (u64, Option<Range<usize>>);
 /// (never written field by field, and only when it changes).
 #[derive(Clone, Copy, PartialEq)]
 pub struct Chrome {
-    /// Number of buttons the window puts in the corner, right of the counter.
-    pub corner: usize,
     /// The note is the active pane's: a single formatting bar for the whole window.
     pub bar_here: bool,
-    /// Left edge (in the window) of the window buttons floating over the top right corner, where the app draws them:
-    /// a first line reaching under it starts lower (`place`).
-    pub pill: Option<Pixels>,
-    /// Top room kept free for the shell's window handle: the text never starts above it.
-    pub strip: Pixels,
 }
 
 impl Default for Chrome {
     fn default() -> Self {
-        Chrome { corner: 1, bar_here: true, pill: None, strip: px(0.) }
+        Chrome { bar_here: true }
     }
 }
 
@@ -401,7 +392,7 @@ pub struct Editor {
     chrome: Chrome,
     /// The formatting bar: what it offers, where it sits, folded or open.
     bar: BarState,
-    /// Top margin of the text in the last `place`: `TOP`, or `PILL_CLEAR`.
+    /// Top margin of the text in the last `place`.
     top: Pixels,
     /// Changes when everything must be redone (other note, theme, images): nothing is reused.
     epoch: u64,

@@ -194,7 +194,6 @@ pub struct Sheet {
     disk: Arc<Disk>,
     /// The selection was just copied: the icon shows it for a moment.
     copied: bool,
-    client: bool,
 }
 
 impl EventEmitter<SheetEvent> for Sheet {}
@@ -229,18 +228,16 @@ impl Sheet {
             generation: 0,
             disk: Arc::default(),
             copied: false,
-            client: false,
             path,
         };
         this.fresh_table();
         this
     }
 
-    /// Current theme, and whether the window draws its title bar (the badge then hides
-    /// the corner of the table bar, which serves as a drag handle).
-    pub fn sync(&mut self, theme: Theme, client: bool) {
+    /// Current theme.
+    pub fn sync(&mut self, theme: Theme) {
         let resized = theme.size != self.theme.size;
-        (self.theme, self.client) = (theme, client);
+        self.theme = theme;
         if resized {
             self.measure();
         }

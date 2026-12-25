@@ -23,7 +23,7 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-e");
     cx.run_until_parked();
     // One tab: no bar, the pane looks as it always did (its top, measured, says so).
-    let top = cx.debug_bounds("pane-0").unwrap().top();
+    let top = cx.debug_bounds("sheet-0").unwrap().top();
 
     // As in an editor: a click in the tree opens the note in a tab of its own, right of the shown
     // one, and shows it; so does the palette.
@@ -58,8 +58,8 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
         "{bar:?} over {pane:?}"
     );
     assert!(
-        (bar.top() - top).abs() < px(0.5) && (pane.top() - top - px(34. + 6.)).abs() < px(1.),
-        "the bar takes 34 px at the top, then 6 of ground: {bar:?} {pane:?}"
+        (bar.top() - top).abs() < px(0.5) && (pane.top() - top - px(43.)).abs() < px(1.),
+        "the tabs take 43 px at the top of the sheet: {bar:?} {pane:?}"
     );
     assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Alpha", "Beta", "Gamma"]);
 
@@ -116,10 +116,10 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
         click_count: 1,
     });
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Beta"]), 1));
-    // Down to one tab: the bar goes, and Ctrl+W on the last tab of the last pane does nothing.
+    // Down to one tab: its row stays where it was, and Ctrl+W on the last tab of the last pane does nothing.
     cx.simulate_keystrokes("secondary-w");
     cx.run_until_parked();
-    assert!((cx.debug_bounds("pane-0").unwrap().top() - top).abs() < px(0.5));
+    assert_eq!(cx.debug_bounds("tabs-0"), Some(bar));
     cx.simulate_keystrokes("secondary-w");
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha"]), 0));
 
@@ -233,11 +233,11 @@ fn the_tree_previews_in_a_single_tab(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.opened.last().cloned()), Some(root.join("rapport.pdf")));
 }
 
-/// The bar is a row of pills on the ground: twelve tabs with long titles (one without a space), at 420, 860 and
-/// 1,600 px and at zoom 11, 16 and 32, each pill 30 px high (scaled), no wider than 200, in the middle of the bar and
-/// of the window buttons, and the row stops before the buttons.
+/// The tabs are the top row of the sheet: twelve tabs with long titles (one without a space), at 420, 860 and
+/// 1,600 px and at zoom 11, 16 and 32, each as high as the row (scaled), no wider than 200, level with
+/// the window buttons, the one shown on a line at its foot, and the row stops before the buttons.
 #[gpui::test]
-fn tabs_are_pills_that_stay_clear_of_the_window_buttons(cx: &mut TestAppContext) {
+fn tabs_stay_in_their_row_and_clear_of_the_window_buttons(cx: &mut TestAppContext) {
     let root = TempDir::new("tab-pills");
     let _config = isolated_config(&root);
     cx.update(bind_keys);
@@ -263,6 +263,7 @@ fn tabs_are_pills_that_stay_clear_of_the_window_buttons(cx: &mut TestAppContext)
             s.open_note(note, cx);
         }
     });
+    fold_panel(&shell, cx);
     let settle = |cx: &mut gpui::VisualTestContext| {
         for _ in 0..4 {
             cx.update(|window, _| window.refresh());
@@ -306,7 +307,7 @@ fn tabs_are_pills_that_stay_clear_of_the_window_buttons(cx: &mut TestAppContext)
                     continue;
                 };
                 drawn += 1;
-                assert!((f32::from(pill.size.height) - 30. * scale).abs() < 1., "{what}: tab {tab} is {pill:?} high");
+                assert!((f32::from(pill.size.height) - 42. * scale).abs() < 1.5, "{what}: tab {tab} is {pill:?} high");
                 assert!(f32::from(pill.size.width) <= 200. * scale + 1., "{what}: tab {tab} is {pill:?} wide");
                 assert!(
                     pill.top() >= bar.top() && pill.bottom() <= bar.bottom(),
@@ -316,6 +317,11 @@ fn tabs_are_pills_that_stay_clear_of_the_window_buttons(cx: &mut TestAppContext)
             assert!(drawn >= 1, "{what}: no tab in view");
             let pill = cx.debug_bounds(leak(format!("tab-{shown}"))).expect("the tab shown is drawn");
             assert!(pill.size.width >= px(60.), "{what}: the tab shown is squeezed to {pill:?}");
+            let line = cx.debug_bounds("tab-line-0").expect("the tab shown stands on a line");
+            assert!(
+                line.left() == pill.left() && line.right() == pill.right() && line.bottom() == pill.bottom(),
+                "{what}: {line:?} under {pill:?}"
+            );
             // The buttons and the pills share their middle (at zoom 16: the buttons do not scale).
             if zoom == 16. {
                 assert!(
@@ -347,8 +353,10 @@ fn failed_save_keeps_the_tab_and_its_edits(cx: &mut TestAppContext) {
     cx.simulate_input(" UNSAVED CHANGES");
     let editor = shell.read_with(cx, |s, _| s.pane().editor.clone());
     assert!(shell.read_with(cx, |s, _| s.pane().dirty));
+    assert_eq!(shell.read_with(cx, |s, _| s.saved()), Some(status::Saved::Soon), "typed, not written yet");
     cx.simulate_keystrokes("secondary-w");
     assert_eq!(fs::read_to_string(&alpha).unwrap(), original);
+    assert_eq!(shell.read_with(cx, |s, _| s.saved()), Some(status::Saved::No), "the status line says it failed");
     shell.read_with(cx, |s, cx| {
         assert!(s.panes.iter().any(|p| p.editor == editor), "the editor holding unsaved text was discarded");
         assert_eq!(s.pane().editor, editor);
@@ -359,6 +367,7 @@ fn failed_save_keeps_the_tab_and_its_edits(cx: &mut TestAppContext) {
     });
     cx.simulate_keystrokes("secondary-z");
     assert_ne!(editor.read_with(cx, |e, _| e.text().to_string()), format!("{original} UNSAVED CHANGES"));
+    assert_eq!(shell.read_with(cx, |s, _| s.saved()), Some(status::Saved::Soon), "a new edit will be tried again");
     cx.simulate_keystrokes("secondary-shift-z");
     store::vault::refuse_writes(&root.join("Alpha.md"), false);
     cx.simulate_keystrokes("secondary-w");

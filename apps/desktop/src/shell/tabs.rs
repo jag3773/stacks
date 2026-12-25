@@ -1,11 +1,10 @@
-//! The tab bar of a pane: one row over what it shows, as soon as it holds two tabs.
+//! The tabs of a pane: the top row of its sheet, always there, so that the window has its handle and
+//! one always sees what is open.
 
 use super::*;
 
-/// Height of the tab bar, at scale 1: a row of the side panel.
-pub(super) const TAB_BAR: f32 = 34.;
-/// A tab, a pill in the bar.
-const TAB_PILL: f32 = 30.;
+/// Height of the row of tabs, at scale 1, its bottom line included.
+pub(super) const TAB_BAR: f32 = 43.;
 
 /// A tab being dragged: a small card with its name follows the pointer.
 #[derive(Clone)]
@@ -121,14 +120,11 @@ impl Shell {
         self.close_tabs(&all, None, window, cx);
     }
 
-    /// The tab bar of `group`, if it has more than one tab. The tab shown is a pill on the sheet's
-    /// colour (lifted in the active pane); one that is not saved yet has a dot in place of its cross.
-    pub(super) fn render_tabs(&mut self, group: usize, client: bool, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+    /// The tabs of `group`. The one shown is underlined, in the signal colour in the active pane; one
+    /// that is not saved yet has a dot in place of its cross.
+    pub(super) fn render_tabs(&mut self, group: usize, client: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let tabs = self.groups[group].tabs.clone();
-        if tabs.len() < 2 {
-            return None;
-        }
         let shown = self.groups[group].shown;
         // Brought into view once when it changes, so the wheel stays free afterwards. gpui scrolls with
         // the places of the last frame: a bar not drawn yet (at startup) asks for one more frame.
@@ -186,19 +182,28 @@ impl Shell {
                 .relative()
                 .flex_none()
                 .max_w(t.px(200.))
-                .h(t.px(TAB_PILL))
-                .pl(t.px(14.))
+                .h_full()
+                .pl(t.px(12.))
                 .pr(t.px(8.))
                 .flex()
                 .items_center()
                 .gap(t.px(6.))
-                .rounded(t.tab())
                 .cursor_pointer()
                 .text_color(if on || over { t.text } else { t.soft })
-                // The tab shown is a sheet-coloured pill, lifted in the active pane; the others are bare
-                // text that the pointer tints.
-                .when(on, |d| d.bg(t.bg).when(active, |d| d.shadow(t.lifted())))
-                .when(!on, |d| d.hover(|s| s.bg(t.hover)))
+                // The tab shown stands on a line, in the signal colour where the keys are; the others are
+                // bare text.
+                .when(on, |d| {
+                    d.font_weight(gpui::FontWeight::SEMIBOLD).child(
+                        div()
+                            .debug_selector(move || format!("tab-line-{group}"))
+                            .absolute()
+                            .left_0()
+                            .right_0()
+                            .bottom_0()
+                            .h(t.px(2.))
+                            .bg(if active { t.signal } else { t.dim }),
+                    )
+                })
                 .when(pane.preview, |d| d.italic())
                 .child(div().min_w_0().truncate().child(label.clone()))
                 .child(slot)
@@ -240,52 +245,53 @@ impl Shell {
         // The window buttons sit over the top right corner: the right pane's bar stops before them,
         // so that no tab scrolls under them.
         let corner = client && group == self.corner_group();
-        Some(
-            div()
-                .id(("tabs", group))
-                .debug_selector(move || format!("tabs-{group}"))
-                .flex_none()
-                .w_full()
-                .h(t.px(TAB_BAR))
-                .flex()
-                .text_size(t.font_body())
-                .when(corner, |d| d.pr(t.px(render::PILL_ROOM)))
-                // Past the last tab, it lands at the end; out of the bar, nowhere in it.
-                .on_drag_move(cx.listener(move |this, e: &gpui::DragMoveEvent<TabDragged>, _, cx| {
-                    let mine = this.tab_aim.is_some_and(|(over, _)| over == group);
-                    match e.bounds.contains(&e.event.position) {
-                        true if !mine => this.aim_tab(Some((group, count)), cx),
-                        false if mine => this.aim_tab(None, cx),
-                        _ => {}
-                    }
-                }))
-                .on_drop(cx.listener(move |this, dragged: &TabDragged, window, cx| {
-                    if let Some((_, at)) = this.tab_aim.take().filter(|(over, _)| *over == group) {
-                        this.place_tab(dragged.tab, pane::Place::Bar(group, at), window, cx);
-                    }
-                }))
-                .child(
-                    div()
-                        .id(("tabs-row", group))
-                        .debug_selector(move || format!("tabs-row-{group}"))
-                        .flex_1()
-                        .min_w_0()
-                        .h_full()
-                        .flex()
-                        .items_center()
-                        .gap(t.px(4.))
-                        .overflow_x_scroll()
-                        .track_scroll(&self.groups[group].scroll)
-                        .children(cells)
-                        // Past the last tab: a handle to move the window, where the app draws its title bar.
-                        .child(
-                            div()
-                                .debug_selector(move || format!("tabs-free-{group}"))
-                                .flex_1()
-                                .h_full()
-                                .when(client, |d| d.map(crate::ui::widgets::drag_window)),
-                        ),
-                ),
-        )
+        div()
+            .id(("tabs", group))
+            .debug_selector(move || format!("tabs-{group}"))
+            .flex_none()
+            .w_full()
+            .h(t.px(TAB_BAR))
+            .pl(t.px(12.))
+            .flex()
+            .border_b_1()
+            .border_color(t.border)
+            .text_size(t.font_body())
+            .when(corner, |d| d.pr(t.px(render::PILL_ROOM)))
+            // Past the last tab, it lands at the end; out of the bar, nowhere in it.
+            .on_drag_move(cx.listener(move |this, e: &gpui::DragMoveEvent<TabDragged>, _, cx| {
+                let mine = this.tab_aim.is_some_and(|(over, _)| over == group);
+                match e.bounds.contains(&e.event.position) {
+                    true if !mine => this.aim_tab(Some((group, count)), cx),
+                    false if mine => this.aim_tab(None, cx),
+                    _ => {}
+                }
+            }))
+            .on_drop(cx.listener(move |this, dragged: &TabDragged, window, cx| {
+                if let Some((_, at)) = this.tab_aim.take().filter(|(over, _)| *over == group) {
+                    this.place_tab(dragged.tab, pane::Place::Bar(group, at), window, cx);
+                }
+            }))
+            .child(
+                div()
+                    .id(("tabs-row", group))
+                    .debug_selector(move || format!("tabs-row-{group}"))
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .gap(t.px(4.))
+                    .overflow_x_scroll()
+                    .track_scroll(&self.groups[group].scroll)
+                    .children(cells)
+                    // Past the last tab: a handle to move the window, where the app draws its title bar.
+                    .child(
+                        div()
+                            .debug_selector(move || format!("tabs-free-{group}"))
+                            .flex_1()
+                            .h_full()
+                            .when(client, |d| d.map(crate::ui::widgets::drag_window)),
+                    ),
+            )
     }
 }

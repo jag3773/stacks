@@ -90,7 +90,7 @@ In the list:
 - `Shift + Delete` takes it off the list. Its folder is never touched; open it again to put it back.
 - A vault whose folder is gone (a drive not plugged in, a folder renamed) stays listed, faded. Press `Enter` on it and show Stacks the folder: the vault keeps its name, colour, tabs and recent notes.
 
-In the palette, **Name this vault…** gives it a short name for the list, and **Colour of this vault…** gives it one of five colours. The colour shows as a thin band at the top of the rail, so you always know which vault you are writing in. Click the band to switch.
+In the palette, **Name this vault…** gives it a short name for the list, and **Colour of this vault…** gives it one of five colours. The colour shows as a thin band at the top of the panel or of the rail, so you always know which vault you are writing in. Click the band to switch.
 
 If the vault of last time cannot be found when Stacks starts, the welcome page offers the other vaults it knows.
 

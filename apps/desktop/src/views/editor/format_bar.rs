@@ -46,12 +46,6 @@ pub(super) struct Tools {
 }
 
 impl Editor {
-    /// The centered formatting toggle and the right corner button need separate rows.
-    /// Their edges meet at width / 2 + 15 = width - 16 - 30; rem margins scale with the UI.
-    pub fn crowded_footer(&self) -> bool {
-        self.theme.bar && self.viewport.size.width > px(0.) && self.viewport.size.width < self.theme.px(122.)
-    }
-
     /// The color badges are open.
     #[cfg(test)]
     pub fn swatches_open(&self) -> bool {
@@ -96,11 +90,9 @@ impl Editor {
         self.bar.at == Some(Bar::Compact)
     }
 
-    /// Where to put the bar: centred on the page (the text column is centred in the pane), further left when
-    /// the counter and the corner buttons would touch it, collapsed into a button, at the same centre, when
-    /// it no longer has room; `None` if it is off or
+    /// Where to put the bar: centred on the page (the text column is centred in the pane), collapsed into a
+    /// button, at the same centre, when it no longer has room; `None` if it is off or
     /// this is not the active pane, or as long as the note's width is not known.
-    // ponytail: the counter's room is estimated (7.4 px per character at 12 px, spaces and middle dots count more than letters) rather than measured.
     pub(super) fn bar_place(&mut self) -> Option<Bar> {
         let width = f32::from(self.viewport.size.width);
         if !self.theme.bar || !self.chrome.bar_here || width == 0. {
@@ -108,9 +100,7 @@ impl Editor {
         }
         // At the interface's scale, like the counter and the buttons around.
         let (u, bar) = (self.theme.ui, BAR_WIDTH * self.theme.ui);
-        let counts = (self.counts().chars().count() as f32 * 7.4 + 16.) * u;
-        let x =
-            (width / 2. - bar / 2.).min(width - (12. + 34. * self.chrome.corner as f32) * u - counts - 8. * u - bar);
+        let x = width / 2. - bar / 2.;
         Some(if x >= 8. * u { Bar::Inline(x) } else { Bar::Compact })
     }
 

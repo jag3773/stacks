@@ -539,7 +539,7 @@ fn formatting_journey(cx: &mut TestAppContext) {
     assert_eq!(text(cx), "un chat\nun chien");
     cx.simulate_keystrokes("escape");
 
-    // The bottom bar: in the middle of the page, left of the counter, eleven buttons of the same size.
+    // The bottom bar: in the middle of the page, above the counter, eleven buttons of the same size.
     pick(cx, "un mot ici", 3, 3);
     let (bar, counts, pane) = (
         cx.debug_bounds("format-bar").unwrap(),
@@ -547,16 +547,12 @@ fn formatting_journey(cx: &mut TestAppContext) {
         cx.debug_bounds("pane-0").unwrap(),
     );
     assert!(
-        bar.right() <= counts.left() && bar.left() >= pane.left() && bar.bottom() <= pane.bottom(),
+        bar.bottom() <= counts.top() && bar.left() >= pane.left() && bar.bottom() <= pane.bottom(),
         "{bar:?} {counts:?} {pane:?}"
     );
-    // In the middle of the page, or a bit to the left when the counter (long, with a selection) pushes it; on the counter's strip.
-    assert!(
-        bar.center().x <= pane.center().x + px(1.) && bar.center().x >= pane.center().x - px(60.),
-        "{bar:?} {pane:?}"
-    );
-    assert_eq!(bar.bottom(), counts.bottom(), "{bar:?} {counts:?}");
-    assert_eq!((bar.size.height, bar.size.width), (counts.size.height, px(335.)));
+    // In the middle of the page, whatever the counter says; the status line is its own row.
+    assert!((bar.center().x - pane.center().x).abs() <= px(1.), "{bar:?} {pane:?}");
+    assert_eq!((bar.size.height, bar.size.width), (px(30.), px(335.)));
     const NAMES: [&str; 11] = [
         "format-0",
         "format-1",
@@ -595,13 +591,13 @@ fn formatting_journey(cx: &mut TestAppContext) {
         let all = buttons(cx);
         assert!(all.iter().all(|b| b.top() == all[0].top()), "zoom {zoom}: the bar wraps {all:?}");
     }
-    // At zoom 23 the bar does not fit beside the counter in 900 px, it does in 1 400: resized with no key
+    // At zoom 23 the bar does not fit in 540 px, it does in 1 400: resized with no key
     // pressed, it unfolds then folds by itself.
     cx.simulate_keystrokes(
         "secondary-0 secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-=",
     );
     let folded = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_folded());
-    for (width, fold) in [(900., true), (1400., false), (900., true)] {
+    for (width, fold) in [(540., true), (1400., false), (540., true)] {
         cx.simulate_resize(size(px(width), px(600.)));
         cx.run_until_parked();
         assert_eq!(folded(cx), fold, "{width} px at zoom 23");
@@ -721,9 +717,9 @@ fn formatting_journey(cx: &mut TestAppContext) {
     // A single undo gesture for each.
     cx.simulate_keystrokes("secondary-z");
     assert_eq!((rows(cx), columns(cx)), (r, c + 1));
-    // The bar, at any width, never disappears: in the middle of the page while there is room, then further
-    // left, then folded into a button, at the same centre, which opens it above itself (its buttons wrap).
+    // The bar, at any width, never disappears: in the middle of the page while there is room, then folded into a button, at the same centre, which opens it above itself (its buttons wrap).
     let mut seen = Vec::new();
+    fold_panel(&shell, cx);
     for width in [1400., 900., 700., 600., 560., 480., 420., 320., 240.] {
         cx.simulate_resize(size(px(width), px(600.)));
         cx.run_until_parked();
@@ -740,36 +736,19 @@ fn formatting_journey(cx: &mut TestAppContext) {
         if shown {
             let bar = cx.debug_bounds("format-bar").unwrap();
             assert!(
-                bar.right() <= counts.left() && bar.left() >= pane.left() + px(8.) - px(0.5),
+                bar.bottom() <= counts.top() && bar.left() >= pane.left() + px(8.) - px(0.5),
                 "{width}: {bar:?} {counts:?} {pane:?}"
             );
-            assert_eq!(bar.bottom(), counts.bottom(), "{width}: the bar is on the counter's strip {bar:?} {counts:?}");
-            // Centred on the page while there is room; else pushed left by the counter, never over it.
-            let gap = pane.center().x - bar.center().x;
             assert!(
-                gap >= px(-1.) && (gap <= px(1.) || counts.left() - bar.right() < px(60.)),
-                "{width}: the bar is neither centred nor against the counter {bar:?} {counts:?} {pane:?}"
+                (pane.center().x - bar.center().x).abs() <= px(1.),
+                "{width}: in the middle of the page {bar:?} {pane:?}"
             );
-            if width >= 1400. {
-                assert!(gap.abs() <= px(1.), "{width}: in the middle of the page {bar:?} {pane:?}");
-            }
         } else {
-            // Folded: the button is in the note, in the middle, and the counter does not go under it.
+            // Folded: the button is in the note, in the middle, above the status line.
             let toggle = cx.debug_bounds("format-toggle").unwrap();
             assert!(
-                toggle.left() >= pane.left()
-                    && toggle.right() <= counts.left().max(toggle.right())
-                    && toggle.bottom() <= pane.bottom(),
-                "{width}: {toggle:?} {counts:?} {pane:?}"
-            );
-            assert!(
-                counts.left() >= toggle.right() || counts.size.width == px(0.),
-                "{width}: the counter goes under the button {toggle:?} {counts:?}"
-            );
-            assert_eq!(
-                (toggle.bottom(), toggle.size.height),
-                (counts.bottom(), counts.size.height),
-                "{width}: the button is on the strip {toggle:?} {counts:?}"
+                toggle.left() >= pane.left() && toggle.right() <= pane.right() && toggle.bottom() <= pane.bottom(),
+                "{width}: {toggle:?} {pane:?}"
             );
             assert!(
                 (toggle.center().x - pane.center().x).abs() <= px(1.),

@@ -10,12 +10,9 @@ pub(super) fn badge_label(count: usize) -> String {
 
 /// Transparent margin around the window when the app draws its decorations.
 pub(super) const SHADOW: Pixels = px(10.);
-/// Width of the window buttons' group at scale 1: three 24 px buttons, their gaps and padding (a little over, for a border-less group).
-/// `PILL_ROOM` adds its margin to the window's edge and some air: what every top row leaves free under it.
-const PILL_W: f32 = 106.;
+/// Room of the window buttons at scale 1 (three 24 px buttons, their gaps and padding, their margin to the window's
+/// edge and some air): what every top row leaves free under them.
 pub(super) const PILL_ROOM: f32 = 124.;
-/// Height of the top row of the window (the window buttons' row): the strip of a pane without a tab bar that moves the window.
-const STRIP: f32 = 40.;
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -37,23 +34,11 @@ impl Render for Shell {
                     continue;
                 }
                 let pane = self.groups[group].shown;
-                let (area, said) =
-                    self.in_pane(pane, |this| this.render_pane(pane, group, pane == active, client, window, cx));
-                let bar = self.render_tabs(group, client, cx);
-                // Its tab bar sits on the ground, above the sheet of the note.
-                let gap = bar.is_some();
-                areas.push(Some(
-                    div()
-                        .size_full()
-                        .min_w_0()
-                        .min_h_0()
-                        .flex()
-                        .flex_col()
-                        .when(gap, |d| d.gap(t.px(6.)))
-                        .children(bar)
-                        .child(area)
-                        .into_any_element(),
-                ));
+                let (area, said) = self.in_pane(pane, |this| this.render_pane(pane, group, pane == active, window, cx));
+                let status = self.in_pane(pane, |this| this.render_status(group, cx));
+                let tabs = self.render_tabs(group, client, cx);
+                let lit = pane == active && alone.is_none() && self.groups.len() > 1;
+                areas.push(Some(self.pane_sheet(group, lit, tabs, area, status)));
                 if pane == active {
                     comments = said;
                 }
@@ -294,8 +279,8 @@ impl Shell {
             window.set_window_title(&title);
             self.title = title;
         }
-        let (client, _) = self.sync_window(window);
-        self.each_shown_pane(|this, pane, group, active| this.settle_pane(pane, group, active, client, window, cx));
+        self.sync_window(window);
+        self.each_shown_pane(|this, active| this.settle_pane(active, window, cx));
         self.release_drag_aims(cx);
         if self.vault.is_some() {
             self.sync_docks(window, cx);
@@ -311,7 +296,7 @@ impl Shell {
     }
 
     /// `act` for the tab each group shows, as that pane (`in_pane`).
-    fn each_shown_pane(&mut self, mut act: impl FnMut(&mut Self, usize, usize, bool)) {
+    fn each_shown_pane(&mut self, mut act: impl FnMut(&mut Self, bool)) {
         if self.vault.is_none() {
             return;
         }
@@ -322,24 +307,14 @@ impl Shell {
                 continue;
             }
             let pane = self.groups[group].shown;
-            self.in_pane(pane, |this| act(this, pane, group, pane == active));
+            self.in_pane(pane, |this| act(this, pane == active));
         }
     }
 
-    /// What the tab shown by `group` keeps for its drawing: the note back when it has the input, its
+    /// What the tab a pane shows keeps for its drawing: the note back when it has the input, its
     /// comments and the one under the caret, the focus rules of the board and of the list page, what
     /// the window around asks of the note (`Chrome`), the room the comments column takes.
-    fn settle_pane(
-        &mut self,
-        _pane: usize,
-        group: usize,
-        active: bool,
-        client: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let t = self.theme;
-        let barred = self.groups[group].tabs.len() > 1;
+    fn settle_pane(&mut self, active: bool, window: &mut Window, cx: &mut Context<Self>) {
         // The file or the cover picked in the panel goes away as soon as the note takes the input again.
         if self.pane().editor.focus_handle(cx).is_focused(window) {
             if !self.set_file(None, cx) {
@@ -402,19 +377,8 @@ impl Shell {
                 window.focus(&self.pane().editor.focus_handle(cx), cx);
             }
         }
-        let boards = kanban::is_board(self.pane().editor.read(cx).text()) && self.pane().shows_note();
         let talk = !self.pane().said.is_empty();
-        let strip = client && !barred;
-        // A tab bar puts the note below the window buttons: its text no longer steps down for them.
-        let pill = (client && !barred && group == self.corner_group())
-            .then(|| window.viewport_size().width - self.nav.left() - px(8.) - t.px(PILL_W));
-        let chrome = Chrome {
-            corner: 1 + talk as usize + boards as usize,
-            bar_here: active,
-            pill,
-            strip: if strip { t.px(STRIP) } else { px(0.) },
-        };
-        self.pane().editor.update(cx, |e, _| e.set_chrome(chrome));
+        self.pane().editor.update(cx, |e, _| e.set_chrome(Chrome { bar_here: active }));
         if active {
             // The comments column takes what the panel and the note leave it, 270 px at
             // most; short of 140 px, it does not show (its button stays, a wider window brings it back).
@@ -458,8 +422,8 @@ impl Shell {
 
     /// The window's frame and size, handed to what depends on them (the inset, the panel's
     /// width, the native bar, the scale of the spacings). Run when the window's bounds change
-    /// and after each change of ours. Returns `frame_of`.
-    fn sync_window(&mut self, window: &mut Window) -> (bool, bool) {
+    /// and after each change of ours.
+    fn sync_window(&mut self, window: &mut Window) {
         // The spacings of the interface are in rems: they follow its scale.
         window.set_rem_size(self.theme.px(16.));
         let (client, framed) = self.frame_of(window);
@@ -468,7 +432,6 @@ impl Shell {
         let total = window.viewport_size().width - inset * 2. - if self.vault.is_some() { nav::GAP } else { px(0.) };
         self.nav.set_frame(inset, total);
         self.nav.set_native_bar(!client);
-        (client, framed)
     }
 }
 
@@ -492,17 +455,15 @@ pub(super) fn resize_edge(pos: Point<Pixels>, size: Size<Pixels>) -> Option<Resi
 
 impl Shell {
     // The window's buttons, a bare group at the top right: no background, border or shadow of
-    // their own, so they sit on the surface of whatever row is under them. The tab bar and the
-    // panel header stop `PILL_ROOM` short of them (the table's page header keeps its own
-    // `WINDOW_BUTTONS`), and a narrow note starts under them (`Chrome::pill`). The group is also a move handle, like the panel header, the
-    // empty part of the rail and the board bar; Alt + drag moves from anywhere.
+    // their own, so they sit on the surface of whatever row is under them. The tabs and the
+    // panel header stop `PILL_ROOM` short of them. The group is also a move handle, like the panel header, the
+    // empty part of the rail and of the tabs; Alt + drag moves from anywhere.
     pub(super) fn render_window_controls(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let controls = window.window_controls();
         div()
             .absolute()
-            // On the top strip: as high as the tab bar (34), which starts one gap down, so that the buttons
-            // and the tab pills share their middle.
+            // As high as the tabs, which start one gap down, so that the buttons and the tabs share their middle.
             .top(nav::GAP)
             .right_2()
             .h(t.px(tabs::TAB_BAR))
@@ -717,7 +678,7 @@ impl Shell {
                 .max_w(t.px(380.))
                 .flex()
                 .flex_col()
-                .child(div().mb_1().text_size(t.px(11.)).text_color(t.soft).child(tr("READ AGAIN", "À RELIRE")))
+                .child(div().mb_1().text_size(t.px(11.)).text_color(t.soft).child(tr("Read again", "À relire")))
                 .children(rows)
         });
         // In the text column, under its first line.
@@ -741,81 +702,17 @@ impl Shell {
         pane: usize,
         group: usize,
         active: bool,
-        client: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (gpui::AnyElement, Option<gpui::AnyElement>) {
         let t = self.theme;
-        let many = self.alone().is_none() && self.groups.len() > 1;
-        let barred = self.groups[group].tabs.len() > 1;
-        // Copy of the whole note: a plain floating icon, outside the title bar.
         // Comments of the note, on its right: the commented text, then what is said about it. A
         // click leads to the comment, ready to be edited; the check mark resolves it.
         // Their text, kept by `settle_pane`.
         let said = self.pane().said.clone();
-        // Their button, left of the copy one, opens and closes the panel; the
-        // note's word counter leaves room for it.
-        let talk = (!said.is_empty()).then(|| {
-            ui::widgets::button("comments-toggle", "i-chat.svg", !self.comments_shut, t)
-                .debug_selector(|| "comments-toggle".into())
-                .tooltip(ui::widgets::tip(tr("Comments of the note", "Commentaires de la note"), String::new(), t))
-                .absolute()
-                .bottom_4()
-                .right(t.px(if kanban::is_board(self.pane().editor.read(cx).text()) { 84. } else { 50. }))
-                .size(t.px(30.))
-                .rounded(t.large())
-                .occlude()
-                // A badge and their number, whether the panel is open or closed.
-                .child(
-                    div()
-                        .debug_selector(|| "comments-badge".into())
-                        .absolute()
-                        .top(t.px(-3.))
-                        .right(t.px(-3.))
-                        .min_w(t.px(15.))
-                        .h(t.px(15.))
-                        .px(t.px(4.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded_full()
-                        .bg(t.accent)
-                        .text_color(t.bg)
-                        .text_size(t.px(10.))
-                        .font_weight(gpui::FontWeight::BOLD)
-                        .child(badge_label(said.len())),
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.comments_shut = !this.comments_shut;
-                    cx.notify();
-                }))
-        });
-        // A note that is a kanban board: its button switches from the board to the text.
+        // Their button, in the status line, opens and closes the panel.
         let board = self.board_shown(cx);
-        let boards = kanban::is_board(self.pane().editor.read(cx).text()) && self.pane().shows_note();
-        let flip = boards.then(|| {
-            ui::widgets::button("board-toggle", "board.svg", board, t)
-                .tooltip(ui::widgets::tip(
-                    if board { tr("Show the text", "Voir le texte") } else { tr("Show the board", "Voir le tableau") },
-                    String::new(),
-                    t,
-                ))
-                .absolute()
-                .bottom_4()
-                // Always in the same place, board or text: left of the copy button.
-                .right(t.px(50.))
-                .h(t.px(30.))
-                .rounded(t.large())
-                // On the board the button says what it does; over the text there is no room for it.
-                .when(board, |d| {
-                    d.w_auto().px_2().gap_1().text_size(t.font_small()).text_color(t.accent).child(tr("Text", "Texte"))
-                })
-                .when(!board, |d| d.w(t.px(30.)))
-                .occlude()
-                .on_click(cx.listener(|this, _, window, cx| this.toggle_board(window, cx)))
-        });
         let here = self.pane().here;
-        let strip = client && !barred;
         // The comments column takes what the panel and the note leave it, 270 px at
         // most; short of 140 px, it does not show (its button stays, a wider window brings it back).
         let column = (active && !said.is_empty() && !self.comments_shut)
@@ -931,23 +828,6 @@ impl Shell {
                 )
                 .children(cards)
         });
-        let copy = ui::widgets::button("copy-all", if self.copied { "check.svg" } else { "export.svg" }, false, t)
-            .debug_selector(|| "copy-all".into())
-            .tooltip(ui::widgets::tip(tr("Share / Export", "Partager / Exporter"), keys::of(cx, &ShareDocument), t))
-            .absolute()
-            // In an exceptionally narrow note, keep the centered formatting toggle reachable.
-            .map(|d| {
-                if self.pane().file().is_none() && self.pane().editor.read(cx).crowded_footer() {
-                    d.top(t.px(52.))
-                } else {
-                    d.bottom_4()
-                }
-            })
-            .right_4()
-            .size(t.px(30.))
-            .rounded(t.large())
-            .occlude()
-            .on_click(cx.listener(|this, _, window, cx| this.show_share(window, cx)));
         let note = div().flex_1().min_w_0().h_full().relative();
         let listing = match self.pane().health() {
             Some(_) => Some(self.render_health(cx)),
@@ -956,11 +836,6 @@ impl Shell {
         let file = self.pane().file().map(|file| (file.path.clone(), file.kind.clone()));
         let tool = self.pane().tool();
         let settings = self.pane().settings();
-        // The views whose top room is empty: the strip can lie over it.
-        let free_top = tool.is_none()
-            && !settings
-            && self.pane().figure().is_none()
-            && (listing.is_some() || board || matches!(file, None | Some((_, FileKind::Image))));
         let note = match file {
             _ if settings => note.child(self.render_settings(window, cx)),
             _ if let Some(tool) = tool => note.flex().flex_col().child(match tool {
@@ -972,9 +847,9 @@ impl Shell {
                 figure.update(cx, |figure, _| figure.sync(t));
                 note.child(figure)
             }
-            _ if board => note.child(self.render_board(cx)).children(flip),
+            _ if board => note.child(self.render_board(cx)),
             Some((_, FileKind::Sheet(sheet))) => {
-                sheet.update(cx, |sheet, _| sheet.sync(t, client));
+                sheet.update(cx, |sheet, _| sheet.sync(t));
                 note.child(sheet)
             }
             Some((_, FileKind::Drawing(canvas))) => {
@@ -1008,14 +883,9 @@ impl Shell {
             }
             None => {
                 let empty = self.pane().editor.read(cx).text().is_empty().then(|| self.render_empty(cx));
-                note.child(self.pane().editor.clone()).children(empty).children(talk).children(flip)
+                note.child(self.pane().editor.clone()).children(empty)
             }
         };
-        let note = note.when(
-            !self.share_choices(pane).is_empty()
-                && matches!(self.pane().file().map(|f| &f.kind), None | Some(FileKind::Image)),
-            |d| d.child(copy),
-        );
         // While a tab or a file from the tree is dragged, the area that would receive it is tinted:
         // the whole pane, or the half a new pane would take.
         let tint = self.pane_aim.filter(|(over, _)| *over == group).map(|(_, zone)| {
@@ -1034,7 +904,7 @@ impl Shell {
                 .border_1()
                 .border_color(t.accent.opacity(0.5))
         });
-        let area = ui::widgets::sheet(t)
+        let area = div()
             .id(("pane", pane))
             .debug_selector(move || format!("pane-{group}"))
             .track_focus(&self.pane().zone)
@@ -1087,30 +957,6 @@ impl Shell {
                 }
             }))
             .child(note)
-            .when(strip && free_top, |d| {
-                d.child(
-                    div()
-                        .debug_selector(move || format!("drag-strip-{group}"))
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .right_0()
-                        .h(t.px(STRIP))
-                        .map(drag_window),
-                )
-            })
-            // The active pane of several: a 1 px ring around its sheet, the accent at 30 %. Alone, a pane needs none.
-            .when(many && active, |d| {
-                d.child(
-                    div()
-                        .debug_selector(|| "pane-active".into())
-                        .absolute()
-                        .inset_0()
-                        .rounded(t.sheet())
-                        .border_1()
-                        .border_color(t.accent.opacity(0.3)),
-                )
-            })
             .children(tint);
         (area.into_any_element(), comments.map(IntoElement::into_any_element))
     }

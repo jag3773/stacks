@@ -32,6 +32,7 @@ mod settings;
 mod settings_page;
 mod sharing;
 mod sidebar;
+mod status;
 mod sync;
 mod tables;
 mod tabs;

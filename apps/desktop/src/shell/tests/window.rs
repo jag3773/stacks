@@ -463,7 +463,7 @@ fn update_banner_stays_clear_of_the_formatting_bar(cx: &mut TestAppContext) {
 }
 
 /// Where the app draws the window buttons (Linux), they float over the top right corner: the panel header, on the whole window,
-/// keeps its four buttons clear of them, and a narrow note starts under them, whatever the panel, the width or the language.
+/// keeps its four buttons clear of them, and a note starts under them, whatever the panel, the width or the language.
 #[gpui::test]
 fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) {
     let root = TempDir::new("pill");
@@ -503,8 +503,8 @@ fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) 
             last = bounds.right();
         }
     }
-    // The panel beside the note: a note narrowed by the panel (120, 260, 600 px) starts under the window buttons; in a window wide
-    // enough for the page, the note starts under the handle strip.
+    // The panel beside the note: a note narrowed by the panel (120, 260, 600 px) or not starts under the window buttons,
+    // which sit on the row of tabs.
     shell.update(cx, |s, cx| {
         s.nav.set_panel(nav::Panel::Split);
         cx.notify();
@@ -518,29 +518,22 @@ fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) 
         });
         settle(cx);
         let (pane, pill, top) = (cx.debug_bounds("pane-0").unwrap(), pill_bottom(cx), top(cx));
-        // Narrow: the pane, not the page measure, sets the width of the text.
-        let narrow = pane.size.width < editor::MAX_WIDTH + px(48.);
-        if narrow {
-            assert!(
-                pane.top() + top >= pill,
-                "{window}/{panel}: the text starts at {top:?}, the window buttons end at {pill:?}"
-            );
-        } else {
-            assert_eq!(top, px(40.), "{window}/{panel}: a note wide enough starts under the window's handle strip");
-        }
+        assert!(
+            pane.top() >= pill && top == px(20.),
+            "{window}/{panel}: the text starts at {top:?}, the window buttons end at {pill:?}"
+        );
     }
-    // No panel, the page is as wide as the window lets it: the default window starts under the handle strip, a narrow one gives room.
+    // No panel, the page is as wide as the window lets it.
     shell.update(cx, |s, cx| {
         s.nav.set_panel(nav::Panel::Rail);
         cx.notify();
     });
-    for (window, narrow) in [(860., false), (1600., false), (420., true), (320., true)] {
+    for window in [860., 1600., 420., 320.] {
         cx.simulate_resize(size(px(window), px(600.)));
         settle(cx);
         let (pane, pill, top) = (cx.debug_bounds("pane-0").unwrap(), pill_bottom(cx), top(cx));
-        // Wide enough: the text starts right under the handle strip, which is as high as the window buttons.
         assert!(
-            pane.top() + top >= pill && (narrow || top == px(40.)),
+            pane.top() >= pill && top == px(20.),
             "{window}: the text starts at {top:?}, the window buttons end at {pill:?}"
         );
     }
@@ -595,8 +588,7 @@ fn window_buttons_have_the_top_row_to_themselves(cx: &mut TestAppContext) {
 }
 
 /// Where the app draws its title bar, there is always a place to grab the window: in every layout, the top row of each pane
-/// (tab bar past the last tab, or, without tab bar, a strip over the empty top of the note), the panel's header past its
-/// title and the empty part of the rail. The text never starts under the strip.
+/// (past the last tab), the panel's header past its title and the empty part of the rail.
 #[gpui::test]
 fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
     let root = TempDir::new("grab");
@@ -619,19 +611,16 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
     };
-    // The handles of the top row: bounds of the bare strip or of the bar's free part, with the widest one named.
-    let handles = |cx: &mut gpui::VisualTestContext, group: usize| {
-        let names = [["drag-strip-0", "tabs-free-0"], ["drag-strip-1", "tabs-free-1"]][group];
-        names.map(|name| cx.debug_bounds(name)).into_iter().flatten().collect::<Vec<_>>()
-    };
-    let wide = px(200.);
+    // The handle of the top row: the free part of the tabs' row.
+    let wide = px(60.);
     let (mut seen, mut report) = (0, Vec::new());
     let mut check = |what: &str, groups: usize, cx: &mut gpui::VisualTestContext| {
         settle(cx);
         for group in 0..groups {
-            let pane = cx.debug_bounds(["pane-0", "pane-1"][group]).unwrap();
+            let pane = cx.debug_bounds(["sheet-0", "sheet-1"][group]).unwrap();
             // Bounds of an element that is no longer drawn stay in the table: only what lies inside the pane counts.
-            let found: Vec<_> = handles(cx, group)
+            let found: Vec<_> = cx
+                .debug_bounds(["tabs-free-0", "tabs-free-1"][group])
                 .into_iter()
                 .filter(|b| b.left() >= pane.left() - px(1.) && b.right() <= pane.right() + px(1.))
                 .collect();
@@ -639,7 +628,7 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
             assert!(best >= wide, "{what}: pane {group} has no handle of {wide:?} at its top ({found:?})");
             for handle in &found {
                 assert!(
-                    handle.top() <= pane.top() + px(1.) && handle.bottom() <= pane.top() + px(41.),
+                    handle.top() <= pane.top() + px(1.) && handle.bottom() <= pane.top() + px(43.),
                     "{what}: {handle:?} not at the top of {pane:?}"
                 );
             }
@@ -653,14 +642,9 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
             cx.notify();
         });
     };
-    // One pane, one tab: no tab bar, the strip; the text starts under it.
+    // One pane, one tab: its row all the same.
     panel(cx, nav::Panel::Rail);
     check("one tab, rail", 1, cx);
-    assert_eq!(
-        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).top_margin()),
-        px(40.),
-        "the text starts under the strip"
-    );
     let rail = cx.debug_bounds("rail-free").expect("the rail has an empty part");
     assert!(rail.size.height > px(20.), "{rail:?}");
     // Panel open beside the note (the header's free part past the title), with the comment column open.
@@ -714,7 +698,7 @@ fn sheets_lie_on_the_ground_with_ten_pixels_between(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
         let sheets: Vec<_> = (0..panes)
-            .map(|i| cx.debug_bounds(["pane-0", "pane-1"][i]).unwrap_or_else(|| panic!("{what}: pane {i}")))
+            .map(|i| cx.debug_bounds(["sheet-0", "sheet-1"][i]).unwrap_or_else(|| panic!("{what}: pane {i}")))
             .collect();
         for (i, sheet) in sheets.iter().enumerate() {
             assert_eq!((sheet.top(), sheet.bottom()), (gap, px(720.) - gap), "{what}: pane {i} {sheet:?}");
@@ -947,7 +931,7 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let ring = cx.debug_bounds("pane-active").expect("the active pane is marked");
     let active = shell.read_with(cx, |s, _| s.active);
-    let pane = cx.debug_bounds(leak(format!("pane-{active}"))).unwrap();
+    let pane = cx.debug_bounds(leak(format!("sheet-{active}"))).unwrap();
     assert_eq!(ring, pane, "the ring runs along the sheet's edge");
 }
 

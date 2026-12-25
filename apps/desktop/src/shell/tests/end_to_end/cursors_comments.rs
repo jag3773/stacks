@@ -73,14 +73,14 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(text(cx), "- un mot ici\n{==fin==}{>>ok<<}");
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), "- un {==mot==}{>>à revoir<<} ici\n{==fin==}{>>ok<<}");
-    // The corner button, left of the copy one, closes the panel (and reopens it).
+    // The button of the status line closes the panel (and reopens it).
     cx.run_until_parked();
     let corner = cx.update(|window, _| window.viewport_size());
-    // Two comments: the badge is at the button's corner, inside the window.
+    // Two comments: their number is in the button, inside the window.
     let badge = cx.debug_bounds("comments-badge").unwrap();
-    assert!(badge.right() <= corner.width && badge.size.width >= px(15.), "{badge:?}");
+    assert!(badge.right() <= corner.width && badge.size.width >= px(5.), "{badge:?}");
     let closed = shell.read_with(cx, |s, _| s.comments_shut);
-    cx.simulate_click(point(corner.width - px(270. + 65.), corner.height - px(31.)), gpui::Modifiers::none());
+    cx.simulate_click(badge.center(), gpui::Modifiers::none());
     assert!(!closed && shell.read_with(cx, |s, _| s.comments_shut));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("commentaires");
@@ -109,14 +109,15 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let window = cx.update(|window, _| window.viewport_size());
         assert!(badge.right() <= window.width - px(47.), "{n}: the badge touches the copy button {badge:?}");
         assert!(
-            badge.left() >= toggle.left() - px(12.)
-                && badge.top() >= toggle.top() - px(4.)
-                && badge.size.height == px(15.),
+            badge.left() >= toggle.left()
+                && badge.right() <= toggle.right()
+                && badge.top() >= toggle.top()
+                && badge.bottom() <= toggle.bottom(),
             "{n}: {badge:?} {toggle:?}"
         );
         seen.push(badge);
     }
-    // One digit: round; "9+": wider, at the same right edge, likewise for 10, 12 and 120.
+    // One digit: always as wide; "9+": wider, at the same right edge, likewise for 10, 12 and 120.
     assert!(seen[0].size.width == seen[1].size.width && seen[2].size.width > seen[1].size.width, "{seen:?}");
     assert!(
         seen.iter().all(|b| b.right() == seen[0].right())
