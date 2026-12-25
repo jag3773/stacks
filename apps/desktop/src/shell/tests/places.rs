@@ -149,3 +149,22 @@ fn the_sheet_holds_its_tabs_and_its_status_line(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(shell.read_with(cx, |s, _| s.saved()), Some(status::Saved::Yes));
 }
+
+/// Opened from a note without links, the graph keeps every dot at full strength; from a linked one, the rest fades.
+#[gpui::test]
+fn the_graph_fades_only_around_a_note_that_has_links(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "places-graph");
+    for (name, text) in [("Seule", "# Seule\n"), ("Une", "[[Deux]]\n"), ("Deux", "# Deux\n")] {
+        fs::write(root.join(format!("{name}.md")), text).unwrap();
+    }
+    cx.simulate_resize(size(px(1360.), px(860.)));
+    shell.update(cx, |s, cx| s.rescan(cx));
+    settle(cx);
+    for (name, fades) in [("Seule", false), ("Une", true)] {
+        shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join(format!("{name}.md")), window, cx));
+        settle(cx);
+        click(cx, "nav-graph");
+        let from = shell.read_with(cx, |s, cx| s.graph.read(cx).lit_from());
+        assert_eq!(from.is_some(), fades, "{name}");
+    }
+}

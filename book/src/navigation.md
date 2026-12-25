@@ -88,7 +88,7 @@ One dot per note, bigger with its links.
 
 - The displayed file is in the accent colour when it has a node (a note, diagram, SVG or picture). CSV/TSV tables have no node. Its neighbours and their lines are darker.
 - Notes without links sit on a ring around the rest. A rounded square is an attachment, such as a picture.
-- Names show for the open note, its neighbours and the most linked notes. Pointing at any dot shows its name, and lights up the notes it is linked to.
+- Names show for the open note, its neighbours and the most linked notes. Pointing at any dot shows its name, and lights up the notes it is linked to. A dot without links leaves the others as they are.
 - Drag the background to move around. Scroll to zoom. The target button glides back to the whole graph.
 - Drag a note to move it: the notes linked to it follow, the closest ones the most.
 - With the graph on the whole window, a click only selects. `Enter` or a double click brings the note back.

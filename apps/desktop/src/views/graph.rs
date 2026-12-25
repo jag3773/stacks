@@ -340,6 +340,12 @@ impl Graph {
         cx.notify();
     }
 
+    /// The dot whose neighbours are lit while the rest fades: the one pointed at, else the one selected. One without
+    /// neighbours fades nothing, or the whole graph would look disabled.
+    pub fn lit_from(&self) -> Option<usize> {
+        self.hover.or(self.selected).filter(|&dot| self.near.get(dot).is_some_and(|near| !near.is_empty()))
+    }
+
     fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         self.bounds = bounds;
         if self.fit
@@ -349,7 +355,7 @@ impl Graph {
         }
         self.animate(window);
         let t = self.theme;
-        let focus = self.hover.or(self.selected);
+        let (pointed, focus) = (self.hover.or(self.selected), self.lit_from());
         let lit = |i: usize| focus.is_none_or(|f| f == i || self.near[f].contains(&i));
         let fade = |color: Hsla, on: bool| if on { color } else { t.bg.blend(color.opacity(0.4)) };
 
@@ -407,8 +413,11 @@ impl Graph {
             let corner = if image { r * 0.3 } else { r };
             window.paint_quad(quad(disc(c, r), px(corner), fade(color, on), px(0.), t.bg, BorderStyle::default()));
 
-            let named =
-                self.zoom >= LABEL_ZOOM || focus.is_some_and(|_| on) || near_open(i) || self.near[i].len() >= HUB;
+            let named = self.zoom >= LABEL_ZOOM
+                || focus.is_some_and(|_| on)
+                || pointed == Some(i)
+                || near_open(i)
+                || self.near[i].len() >= HUB;
             if !named {
                 continue;
             }
@@ -420,7 +429,7 @@ impl Graph {
             let run = TextRun {
                 len: name.len(),
                 font: font(t.sans),
-                color: if focus == Some(i) || self.current == Some(i) { t.text } else { fade(t.soft, on) },
+                color: if pointed == Some(i) || self.current == Some(i) { t.text } else { fade(t.soft, on) },
                 background_color: None,
                 underline: None,
                 strikethrough: None,
