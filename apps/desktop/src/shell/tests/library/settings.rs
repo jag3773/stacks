@@ -139,3 +139,20 @@ fn the_keyboard_changes_the_library(cx: &mut TestAppContext) {
     let found = shell.read_with(cx, |s, cx| s.settings_rows(cx));
     assert_eq!(found, [Row::Library(LibraryRow::named("crossref-mailto").unwrap())]);
 }
+
+/// The message of an empty tablet folder names the group its setting is in.
+#[test]
+fn the_message_names_the_group_of_the_tablet_folder() {
+    let table = include_str!("../../library_settings_table.rs");
+    let group = table.split("spec!(\"tablet-folder\" ").nth(1).unwrap().split(' ').next().unwrap();
+    let names = table.split(&format!("const {group}: Said = (")).nth(1).unwrap().split(')').next().unwrap();
+    let (en, fr) = names.split_once(", ").unwrap();
+    let said = include_str!("../../library_tablet.rs").split("No tablet folder is set.").nth(1).unwrap();
+    let mut lines = said.lines();
+    for (line, group) in [
+        (lines.next(), format!("under {}", en.trim_matches('"'))),
+        (lines.next(), format!("sous {}", fr.trim_matches('"'))),
+    ] {
+        assert!(line.unwrap().contains(&group), "{group}: {line:?}");
+    }
+}

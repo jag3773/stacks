@@ -163,8 +163,8 @@ impl Shell {
         }
         let line = if settings.tablet_folder.trim().is_empty() {
             let none = tr(
-                "No tablet folder is set. Choose one in the library's settings, under Highlights.",
-                "Aucun dossier de tablette n'est choisi. Il se choisit dans les réglages de la bibliothèque.",
+                "No tablet folder is set. Choose one in the library's settings, under Tablet.",
+                "Aucun dossier de tablette n'est choisi. Il se choisit dans les réglages de la bibliothèque, sous Tablette.",
             );
             none.to_string()
         } else {
