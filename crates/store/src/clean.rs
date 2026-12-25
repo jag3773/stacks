@@ -15,6 +15,7 @@ use crate::{
     fs::running,
     policy::{EntryInfo, ScanPolicy, Verdict},
     swap::Held,
+    walk::device,
 };
 
 /// Hidden folders of the vault the app writes in.
@@ -31,7 +32,13 @@ pub fn clean_up(root: &Path) -> usize {
 
 /// `clean_up` with another age.
 pub fn clean_up_older(root: &Path, age: Duration) -> usize {
+    clean_up_on(root, age, |meta, _| device(meta))
+}
+
+/// `clean_up_older`, told which disk a folder is on: a test has only one.
+fn clean_up_on(root: &Path, age: Duration, disk: impl Fn(&fs::Metadata, &VaultPath) -> u64) -> usize {
     let policy = ScanPolicy::for_root(root);
+    let home = fs::metadata(root).ok().map(|meta| disk(&meta, &VaultPath::root()));
     let mut removed = 0;
     let mut folders = vec![(root.to_path_buf(), VaultPath::root())];
     while let Some((dir, folder)) = folders.pop() {
@@ -41,8 +48,17 @@ pub fn clean_up_older(root: &Path, age: Duration) -> usize {
             // Links are not followed: what they lead to is cleaned where it is.
             if kind.is_dir() {
                 let Ok(path) = folder.join(name) else { continue };
-                let info = EntryInfo { path: &path, folder: true, size: 0, outside_root: false, other_device: false };
-                if OURS.contains(&name) || policy.judge(&info) == Verdict::Index {
+                let enters = |other_device| match OURS.contains(&name) {
+                    true => policy.cross_devices || !other_device,
+                    false => {
+                        let info = EntryInfo { path: &path, folder: true, size: 0, outside_root: false, other_device };
+                        policy.judge(&info) == Verdict::Index
+                    }
+                };
+                // The disk is asked only about a folder that may be gone into.
+                let elsewhere =
+                    || entry.metadata().is_ok_and(|meta| home.is_some_and(|home| home != disk(&meta, &path)));
+                if enters(false) && enters(elsewhere()) {
                     folders.push((entry.path(), path));
                 }
             } else if settle(&entry, age) {
@@ -78,5 +94,35 @@ fn settle(entry: &fs::DirEntry, age: Duration) -> bool {
     match held {
         Some(held) => held.settle(&entry.path()).unwrap_or(false),
         None => entry.metadata().is_ok_and(|m| m.is_file()) && fs::remove_file(entry.path()).is_ok(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A home folder with another disk mounted in it: the scan does not go there, and neither does the cleaning.
+    #[test]
+    fn cleaning_a_home_folder_stays_on_its_disk() {
+        let top = platform::scratch::TempDir::new("clean-disks");
+        let _config = platform::config::isolate(&top.join("me"));
+        let staged = |folder: &str| {
+            let dir = top.join(folder);
+            fs::create_dir_all(&dir).unwrap();
+            let file = dir.join(".stacks-3999999-1.tmp");
+            fs::write(&file, "x").unwrap();
+            file
+        };
+        let (here, nas, trash) = (staged("me/notes"), staged("nas/deep"), staged(".trash"));
+        let disk = |_: &fs::Metadata, at: &VaultPath| u64::from(at.as_str() == "nas" || at.as_str() == ".trash");
+        assert_eq!(clean_up_on(&top, Duration::ZERO, disk), 1);
+        assert_eq!((here.exists(), nas.exists(), trash.exists()), (false, true, true));
+        // All on one disk.
+        assert_eq!(clean_up_older(&top, Duration::ZERO), 2);
+        // A vault of notes goes wherever it leads.
+        let vault = top.join("me/notes");
+        let nas = staged("me/notes/nas");
+        assert_eq!(clean_up_on(&vault, Duration::ZERO, disk), 1);
+        assert!(!nas.exists());
     }
 }
