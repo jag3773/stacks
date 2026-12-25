@@ -141,3 +141,48 @@ fn none_of_it_writes_under_dot_obsidian(cx: &mut TestAppContext) {
     assert!(note.exists() && fs::read_to_string(note).unwrap().contains("statut: fini"));
     assert_eq!(state(&hidden), before);
 }
+
+/// A folder nothing can be written in, a synchronised one for instance: each write says no and no word is lost.
+#[cfg(unix)]
+#[gpui::test]
+fn a_read_only_folder_refuses_and_loses_nothing(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt;
+    let mut w = open(cx, "locked-dir", "---\nstatut: lu\n---\n# Fiche\n\nfin\n");
+    list(&mut w);
+    let (root, note) = (w.root.to_path_buf(), w.note.clone());
+    let allow = |mode| fs::set_permissions(&root, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o555);
+    if fs::write(root.join("essai"), "").is_ok() {
+        allow(0o755);
+        return eprintln!("permissions are not enforced here (root?): skipped");
+    }
+    let files = [note.clone(), root.join("Autre.md"), root.join("Andy Clark.md")];
+    let state = || files.iter().map(|p| fs::read_to_string(p).unwrap()).collect::<Vec<_>>();
+    let before = state();
+    // Rows: Andy Clark, Autre, Fiche. `Autre` is closed.
+    w.keys("home down right f2 secondary-a");
+    w.typed("vu");
+    w.keys("enter");
+    assert!(said(&mut w).iter().any(|text| text.contains("Non réécrite « Autre »")), "{:?}", said(&mut w));
+    w.shell.update_in(w.cx, |s, window, cx| s.open(&note, window, cx));
+    w.settle();
+    merge(&mut w, "andy");
+    assert!(said(&mut w).iter().any(|text| text.contains("Fusion impossible")), "{:?}", said(&mut w));
+    let at = w.text().find("fin").unwrap();
+    w.shell.update(w.cx, |s, cx| s.pane().editor.clone().update(cx, |e, cx| e.jump(at, false, cx)));
+    w.cx.dispatch_action(crate::actions::SplitNote);
+    w.keys("secondary-a");
+    w.typed("Suite");
+    w.keys("enter");
+    assert!(said(&mut w).iter().any(|text| text.contains("Note non créée")), "{:?}", said(&mut w));
+    assert!(w.text().ends_with("fin\n") && !root.join("Suite.md").exists());
+    in_card(&mut w, "tapé");
+    w.keys("enter");
+    w.cx.executor().advance_clock(notes::SAVE_DELAY * 2);
+    w.settle();
+    assert_eq!(state(), before);
+    assert!(w.text().contains("statut: tapé"), "what is typed stays on screen: {:?}", said(&mut w));
+    allow(0o755);
+    w.shell.update(w.cx, |s, cx| s.flush(cx));
+    assert!(fs::read_to_string(&note).unwrap().contains("statut: tapé"));
+}
