@@ -50,7 +50,10 @@ pub fn replace_if(staged: &Path, real: &Path, expected: impl Fn(&Path) -> bool) 
         return Ok(true);
     }
     // Its file goes back. If it saved once more meanwhile, over ours, that newer one came out: it goes back too.
-    rename_with(staged, real, How::Exchange)?;
+    if rename_with(staged, real, How::Exchange).is_err() {
+        // Ours was deleted meanwhile. The caller deletes `staged`, and this one is not ours: it takes its name back.
+        return rename_new(staged, real).map(|()| false);
+    }
     if state(staged)? != own {
         rename_with(staged, real, How::Exchange)?;
     }
@@ -241,6 +244,19 @@ mod tests {
             looks.get() == 1
         });
         assert!(!done.unwrap() && text(&real) == "their last", "{}", text(&real));
+        // Deleted before it is put back: what they saved is in our hands, and is not ours to destroy.
+        looks.set(0);
+        put(&staged, "ours again");
+        let done = replace_if(&staged, &real, |path| {
+            looks.set(looks.get() + 1);
+            if looks.get() == 1 {
+                put(path, "theirs");
+            } else {
+                fs::remove_file(&real).unwrap();
+            }
+            looks.get() == 1
+        });
+        assert!(matches!(done, Ok(false)) && !staged.exists() && text(&real) == "theirs", "{done:?}");
     }
 
     #[cfg(unix)]
