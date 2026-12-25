@@ -1,6 +1,8 @@
 //! Editing one property: what changes, what stays, and what is refused.
 
-use logic::front::{PropertyValue, front_matter_problem, get_property, properties, remove_property, set_property};
+use logic::front::{
+    PropertyValue, front_matter_problem, get_property, properties, read_problem, remove_property, set_property,
+};
 
 fn list(items: &[&str]) -> PropertyValue {
     PropertyValue::List(items.iter().map(|s| s.to_string()).collect())
@@ -277,4 +279,18 @@ fn the_value_it_has_returns_the_note() {
     }
     // An empty item says nothing: it is not written, nor a reason to change the list.
     assert_eq!(set_property(note, "d", &list(&["", "x"])), note);
+}
+
+/// The line named is the line of the file, and the words are not those of the parser.
+#[test]
+fn what_is_wrong_with_the_properties_is_said_plainly() {
+    for (note, line) in [
+        ("---\ntitle: \"never closed\nx: [1, 2\n---\n# Broken\n", 2),
+        ("\u{feff}---\r\na: 1\r\nb: \"never closed\r\nc: 2\r\n---\r\n", 3),
+    ] {
+        for said in [front_matter_problem(note).unwrap(), read_problem(note).unwrap()] {
+            assert!(said.contains(&format!("ligne {line},")), "{said}");
+            assert!(!said.contains("scalar") && !said.contains("byte"), "{said}");
+        }
+    }
 }

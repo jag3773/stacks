@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use saphyr::{Scalar, ScalarStyle, Yaml, YamlLoader};
-use saphyr_parser::{BufferedInput, Event, Parser, SpannedEventReceiver};
+use saphyr_parser::{BufferedInput, Event, Parser, ScanError, SpannedEventReceiver};
 
 use super::PropertyValue;
 use crate::{lang::tr, markdown::front_matter};
@@ -23,6 +23,18 @@ pub fn block(note: &str) -> Option<Range<usize>> {
 /// dashes would end the program.
 const DEEPEST: usize = 100;
 
+/// What the parser could not read, in plain words, with the line counted from the top of the file.
+// ponytail: the parser stops where it is lost, which may be after the fault: "near" says so.
+pub(super) fn unreadable(e: &ScanError) -> String {
+    // The parser counts from the line after the first `---`.
+    let line = e.marker().line() + 1;
+    let (near, what) = (
+        tr("look near line", "regardez vers la ligne"),
+        tr("a quote or a bracket may not be closed there", "un guillemet ou un crochet n'y est peut-être pas fermé"),
+    );
+    format!("{near} {line}, {what}")
+}
+
 /// The top of the YAML block, or why it cannot be read.
 fn load(yaml: &str) -> Result<Option<Yaml<'_>>, String> {
     let mut loader = YamlLoader::<Yaml>::default();
@@ -31,7 +43,7 @@ fn load(yaml: &str) -> Result<Option<Yaml<'_>>, String> {
     let mut depth = 0;
     let mut parser = Parser::new(BufferedInput::new(yaml.chars()));
     while let Some(event) = parser.next_event() {
-        let (event, span) = event.map_err(|e| e.to_string())?;
+        let (event, span) = event.map_err(|e| unreadable(&e))?;
         match event {
             Event::SequenceStart(..) | Event::MappingStart(..) => depth += 1,
             Event::SequenceEnd | Event::MappingEnd => depth -= 1,

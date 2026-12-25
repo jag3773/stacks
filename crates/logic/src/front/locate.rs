@@ -7,6 +7,7 @@ use std::ops::Range;
 
 use saphyr_parser::{BufferedInput, Event, Parser, ScalarStyle};
 
+use super::read::unreadable;
 use crate::lang::tr;
 
 /// One key of the block. Every range is in bytes of the block.
@@ -98,7 +99,7 @@ pub(super) fn entries(yaml: &str) -> Result<Vec<Entry>, String> {
     let mut started = false;
     let mut parser = Parser::new(BufferedInput::new(yaml.chars()));
     while let Some(event) = parser.next_event() {
-        let (event, span) = event.map_err(|e| e.to_string())?;
+        let (event, span) = event.map_err(|e| unreadable(&e))?;
         let at = byte(span.start.index())..byte(span.end.index()).max(byte(span.start.index()));
         let (shape, end) = match &event {
             Event::DocumentStart(_) if started => {
