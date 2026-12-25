@@ -32,7 +32,7 @@ fn the_table_head_stays_above_the_grid(cx: &mut TestAppContext) {
         shell.client = true;
         shell
     });
-    cx.run_until_parked();
+    fold_panel(&shell, cx);
     let settle = |cx: &mut gpui::VisualTestContext| {
         for _ in 0..4 {
             cx.update(|window, _| window.refresh());

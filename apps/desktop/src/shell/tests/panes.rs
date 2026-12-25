@@ -132,7 +132,8 @@ fn panes_split_move_resize_and_come_back(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.zoomed), None);
 
     // A window too small for every pane shows the active one alone; bigger again, all come back.
-    // (At 420 px each column keeps 190 px: still enough.)
+    // (At 420 px each column keeps 190 px beside the folded panel: still enough.)
+    fold_panel(&shell, cx);
     cx.simulate_resize(size(px(420.), px(720.)));
     cx.run_until_parked();
     assert_eq!(shell.read_with(cx, |s, _| s.alone()), None);
@@ -140,7 +141,7 @@ fn panes_split_move_resize_and_come_back(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(shell.read_with(cx, |s, _| s.alone()), Some(2));
     let alone = lone(&shell, cx, 2);
-    assert!(alone.size.width > px(270.) && alone.size.height > px(650.), "{alone:?}");
+    assert!(alone.size.width >= px(270.) && alone.size.height > px(650.), "{alone:?}");
     cx.simulate_resize(size(px(1400.), px(900.)));
     cx.run_until_parked();
     assert_eq!(shell.read_with(cx, |s, _| s.alone()), None);

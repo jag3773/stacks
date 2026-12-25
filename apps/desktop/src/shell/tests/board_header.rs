@@ -17,7 +17,7 @@ fn the_board_header_stays_above_the_columns(cx: &mut TestAppContext) {
         shell.client = true;
         shell
     });
-    cx.run_until_parked();
+    fold_panel(&shell, cx);
     assert!(shell.read_with(cx, |s, cx| s.board_shown(cx)));
     let settle = |cx: &mut gpui::VisualTestContext| {
         for _ in 0..4 {

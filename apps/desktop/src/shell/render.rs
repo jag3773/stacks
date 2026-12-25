@@ -419,7 +419,7 @@ impl Shell {
             // The comments column takes what the panel and the note leave it, 270 px at
             // most; short of 140 px, it does not show (its button stays, a wider window brings it back).
             let panel = if self.nav.panel() == Panel::Split { self.split_width() + nav::DIVIDER } else { px(0.) };
-            let room = (self.nav.total() - t.px(nav::RAIL) - panel - nav::NOTE_MIN).min(px(270.));
+            let room = (self.nav.total() - self.rail_width() - panel - nav::NOTE_MIN).min(px(270.));
             self.nav.set_aside(if talk && !self.comments_shut && room >= px(140.) { px(270.) } else { px(0.) });
         }
     }
@@ -821,7 +821,7 @@ impl Shell {
         let column = (active && !said.is_empty() && !self.comments_shut)
             .then(|| {
                 let panel = if self.nav.panel() == Panel::Split { self.split_width() + nav::DIVIDER } else { px(0.) };
-                (self.nav.total() - t.px(nav::RAIL) - panel - nav::NOTE_MIN).min(px(270.))
+                (self.nav.total() - self.rail_width() - panel - nav::NOTE_MIN).min(px(270.))
             })
             .filter(|width| *width >= px(140.));
         let cards =

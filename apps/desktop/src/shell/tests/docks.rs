@@ -40,13 +40,13 @@ fn tools_move_between_docks_and_tabs(cx: &mut TestAppContext) {
         left.right() <= pane.left() + px(0.5) && pane.right() <= right.left() + px(0.5) && right.right() <= px(1600.5),
         "{left:?} {pane:?} {right:?}"
     );
-    // No line between the zones: each resize handle is the 8 px of ground between its dock and the note, found
+    // No line between the zones: each resize handle is the 10 px of ground between its dock and the note, found
     // by the pointer though nothing is drawn there at rest.
     let (grip, dock_grip) = (bounds(cx, "nav-divider"), bounds(cx, "dock-divider"));
-    assert_eq!((grip.size.width, grip.left(), grip.right()), (px(8.), left.right(), pane.left()), "{grip:?} {left:?}");
+    assert_eq!((grip.size.width, grip.left(), grip.right()), (px(10.), left.right(), pane.left()), "{grip:?} {left:?}");
     assert_eq!(
         (dock_grip.size.width, dock_grip.left(), dock_grip.right()),
-        (px(8.), pane.right(), right.left()),
+        (px(10.), pane.right(), right.left()),
         "{dock_grip:?} {right:?}"
     );
     // Both lists are drawn at once, each from its own rows: a click in the right one opens what
@@ -148,7 +148,7 @@ fn tools_stacked_folded_and_dragged(cx: &mut TestAppContext) {
     let mut above = px(0.);
     for mode in tools(cx).0 {
         let b = bounds(cx, &format!("tool-{}", mode.name()));
-        assert!(b.top() >= above - px(0.5) && b.size.height >= px(44.) - px(0.5), "{mode:?} {b:?}");
+        assert!(b.top() >= above - px(0.5) && b.size.height >= px(32.) - px(0.5), "{mode:?} {b:?}");
         above = b.bottom();
     }
     assert!(above <= px(720.5), "the stack fits the window: {above:?}");
@@ -157,7 +157,7 @@ fn tools_stacked_folded_and_dragged(cx: &mut TestAppContext) {
     let at = bounds(cx, "tool-fold-tags").center();
     cx.simulate_click(at, none);
     let folded = bounds(cx, "tool-tags").size.height;
-    assert!((folded - px(44.)).abs() < px(2.) && folded < tags, "{folded:?} {tags:?}");
+    assert!((folded - px(32.)).abs() < px(2.) && folded < tags, "{folded:?} {tags:?}");
     // Its cross hides it from the stack.
     let at = bounds(cx, "tool-close-recent").center();
     cx.simulate_click(at, none);

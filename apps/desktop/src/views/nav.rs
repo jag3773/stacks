@@ -52,7 +52,7 @@ pub const LIST_W: Pixels = px(logic::dock::LIST_W);
 /// Width the panel and the comments column always leave to the note.
 pub const NOTE_MIN: Pixels = px(200.);
 /// Ground between two sheets and around the window's edges (none on the rail's side).
-pub const GAP: Pixels = px(8.);
+pub const GAP: Pixels = px(10.);
 /// Handle between the panel and the note: the gap itself, so that dragging it needs no thin line.
 pub const DIVIDER: Pixels = GAP;
 

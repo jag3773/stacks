@@ -113,6 +113,7 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx.run_until_parked();
+    fold_panel(&shell, cx);
     let page = Page { shell };
     let window =
         |cx: &mut gpui::VisualTestContext| Bounds::new(point(px(0.), px(0.)), cx.update(|w, _| w.viewport_size()));
@@ -159,7 +160,7 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
             } else {
                 assert!(btn.left() >= pic.right(), "{what} at {width}: {btn:?} overlaps {pic:?}");
             }
-            page.hover(cx, point(px(width - 10.), btn.center().y));
+            page.hover(cx, point(px(width - 14.), btn.center().y));
             assert!(!page.found(cx)[0].3, "{what}: shown with the pointer away");
             page.hover(
                 cx,
@@ -308,6 +309,7 @@ fn pointer_events_between_an_edit_and_the_layout_do_not_panic(cx: &mut TestAppCo
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx.run_until_parked();
+    fold_panel(&shell, cx);
     let page = Page { shell };
     let long =
         "- [ ] première tâche\n".to_string() + &"```mermaid\ngraph TD\nA-->B\n```\n\n".repeat(12) + "- [ ] tâche\n";

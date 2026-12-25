@@ -97,6 +97,7 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | `Ctrl+Shift+J` | Calendar: arrows, Page Up/Down for the month, Enter opens the day (a dot marks the days with a note) |
 | A picture | Shown in place of the note; a square in the graph |
 | A .csv or .tsv | A grid in place of the note; not in the graph |
+| `Ctrl+Alt+B` | Show or hide the side panel (hidden, its icons stay) |
 | `Ctrl+M` | Panel on the whole window |
 | `Arrows` / `Tab` | Select and preview / linked notes (graph) |
 | `Enter` / `Esc` | Open the note / back to the note |

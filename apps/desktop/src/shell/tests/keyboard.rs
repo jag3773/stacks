@@ -234,11 +234,11 @@ fn the_board_from_the_keys(cx: &mut TestAppContext) {
     let (left, none) = (gpui::MouseButton::Left, gpui::Modifiers::none());
     cx.simulate_mouse_down(card.center(), left, none);
     cx.simulate_mouse_move(card.center() + point(px(8.), px(0.)), left, none);
-    for x in [10., 6., 2.] {
+    for x in [18., 14., 11.] {
         cx.simulate_mouse_move(point(width - px(x), card.center().y), left, none);
     }
     assert!(offset(cx) < start, "{:?} then {:?}", start, offset(cx));
-    cx.simulate_mouse_up(point(width - px(2.), card.center().y), left, none);
+    cx.simulate_mouse_up(point(width - px(11.), card.center().y), left, none);
 }
 
 /// The icon buttons: Tab goes from one to the next, Enter or Space presses it; a click presses it

@@ -41,9 +41,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_mouse_move(at(to), MouseButton::Left, gpui::Modifiers::none());
         cx.simulate_mouse_up(at(to), MouseButton::Left, gpui::Modifiers::none());
     };
-    drag(cx, 302., 450.);
+    drag(cx, 242., 410.);
     assert_eq!(config::load(config::File::Layout), "tree split 410 0\n");
-    drag(cx, 452., 60.);
+    drag(cx, 414., 60.);
     assert_eq!(shell.read_with(cx, |s, _| s.nav.panel()), Panel::Rail);
 
     // Recent notes, full screen (Ctrl+M), then Escape gives back the room and focus to the note.

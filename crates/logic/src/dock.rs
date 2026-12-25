@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 
 /// Default width of a dock, at scale 1.
-pub const LIST_W: f32 = 260.;
+pub const LIST_W: f32 = 238.;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum Mode {
@@ -106,9 +106,9 @@ pub fn parse(text: &str) -> Layout {
         right_shown,
         folded,
         panel: match words.next() {
-            Some("split") => Panel::Split,
+            Some("rail") => Panel::Rail,
             Some("full") => Panel::Full,
-            _ => Panel::Rail,
+            _ => Panel::Split,
         },
         list_w: words.next().and_then(|w| w.parse().ok()).unwrap_or(LIST_W),
         graph_w: words.next().and_then(|w| w.parse().ok()).unwrap_or(0.),
@@ -158,10 +158,16 @@ mod tests {
     fn missing_or_unknown_takes_defaults() {
         for text in ["", "   ", "nonsense", "tree nope x y"] {
             let l = parse(text);
-            assert_eq!((l.mode, l.panel, l.list_w, l.graph_w), (Mode::Tree, Panel::Rail, LIST_W, 0.), "{text:?}");
+            assert_eq!((l.mode, l.panel, l.list_w, l.graph_w), (Mode::Tree, Panel::Split, LIST_W, 0.), "{text:?}");
             assert_eq!(l.left_shown, vec![Mode::Tree]);
         }
         assert_eq!(parse("graph full").graph_w, 0.);
+    }
+
+    #[test]
+    fn a_first_launch_opens_the_panel_and_a_folded_one_stays_folded() {
+        assert_eq!(parse("").panel, Panel::Split);
+        assert_eq!(parse("tree rail 260 0").panel, Panel::Rail);
     }
 
     #[test]

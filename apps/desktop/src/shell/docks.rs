@@ -2,7 +2,7 @@
 //! in the right dock, or as a tab of a pane (the graph, the calendar).
 
 use super::*;
-use crate::views::nav::{DIVIDER, RAIL};
+use crate::views::nav::DIVIDER;
 
 /// Where a dragged tool would land: the right dock or the left one, at that place in its stack.
 pub(super) type ToolAim = (bool, usize);
@@ -110,7 +110,7 @@ impl Shell {
     pub(super) fn right_width(&self) -> Pixels {
         let left =
             if self.left_open() && self.nav.panel() == Panel::Split { self.split_width() + DIVIDER } else { px(0.) };
-        let room = self.nav.total() - self.theme.px(RAIL) - left - self.nav.aside() - DIVIDER - pane::MIN_PANE;
+        let room = self.nav.total() - self.rail_width() - left - self.nav.aside() - DIVIDER - pane::MIN_PANE;
         match room < px(160.) {
             true => px(0.),
             false => self.nav.right_w().clamp(px(160.), room),
@@ -161,6 +161,11 @@ impl Shell {
     pub(super) fn tool_as_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // From the palette, with a list in the dock: the graph.
         let mode = Some(self.nav.mode()).filter(|m| m.tabs()).unwrap_or(Mode::Graph);
+        self.tool_to_tab(mode, window, cx);
+    }
+
+    /// The tool as a tab of the active pane, or its tab brought to the front if it is one already.
+    pub(super) fn tool_to_tab(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
         if self.tool_tab(mode).is_none() {
             self.fresh_tab(window, cx);
             self.pane_mut().set_tool(mode);

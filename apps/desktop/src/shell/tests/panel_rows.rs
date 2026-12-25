@@ -25,7 +25,7 @@ fn the_tree_lines_names_up_after_an_icon(cx: &mut TestAppContext) {
         s.nav.set_list_w(px(260.));
         s.show_nav(Mode::Tree, false, window, cx);
     });
-    cx.simulate_resize(size(px(1000.), px(720.)));
+    cx.simulate_resize(size(px(1000.), px(1100.)));
     for zoom in [
         "secondary-0",
         "secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-=",
@@ -150,7 +150,7 @@ fn the_vault_search_field_has_its_own_line(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "panel-search");
     fs::write(root.join("Note.md"), "# N\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
-    cx.simulate_resize(size(px(1000.), px(720.)));
+    cx.simulate_resize(size(px(1000.), px(1100.)));
     cx.simulate_keystrokes("secondary-shift-f");
     for width in [180., 260., 600.] {
         shell.update(cx, |s, cx| {
@@ -186,7 +186,7 @@ fn a_file_keeps_its_extension_whole_when_its_name_is_cut(cx: &mut TestAppContext
     fs::write(root.join("note.v2.md"), "x").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.show_nav(Mode::Tree, false, window, cx));
-    cx.simulate_resize(size(px(1000.), px(720.)));
+    cx.simulate_resize(size(px(1000.), px(1100.)));
     for zoom in [
         "secondary-0",
         "secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-=",

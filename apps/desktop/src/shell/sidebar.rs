@@ -84,7 +84,7 @@ impl Shell {
     /// Width of the panel open beside the note: the one it was given, as long as the note
     /// (`NOTE_MIN`) and what is reserved to its right keep their room.
     pub(super) fn split_width(&self) -> Pixels {
-        let room = self.nav.total() - self.theme.px(RAIL) - DIVIDER - self.nav.aside();
+        let room = self.nav.total() - self.rail_width() - DIVIDER - self.nav.aside();
         // The month can no longer be read below 170 px: its days touch.
         let mode = self.nav.width_mode();
         let floor = px(if self.dock_tools(false).contains(&Mode::Calendar) { 170. } else { 120. });
@@ -96,8 +96,8 @@ impl Shell {
 
     /// The separator follows the pointer; at the ends, one side collapses.
     pub(super) fn drag_nav(&mut self, x: Pixels, cx: &mut Context<Self>) {
-        let x = x - self.nav.left() - self.theme.px(RAIL);
-        let room = self.nav.total() - self.theme.px(RAIL);
+        let x = x - self.nav.left() - self.rail_width();
+        let room = self.nav.total() - self.rail_width();
         self.nav.drag_to(x, room);
         cx.notify();
     }
@@ -522,7 +522,7 @@ impl Shell {
         let (right, alone) = (self.dock_tools(true).contains(&mode), self.nav.panel() == Panel::Full);
         let width = match (right, alone) {
             (true, _) => self.right_width(),
-            (_, true) => self.nav.total() - self.theme.px(RAIL),
+            (_, true) => self.nav.total() - self.rail_width(),
             _ => self.split_width(),
         };
         // The list's own margin (`px_2`) on both sides.
@@ -852,292 +852,6 @@ impl Shell {
         self.nav.activate(active);
     }
 
-    /// The rail, then the left dock and its separator if it is open.
-    pub(super) fn render_nav(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = self.theme;
-        let panel = self.nav.panel();
-        let unfolded = self.left_open();
-        let travel = |id: &'static str, icon: &'static str, on: bool| {
-            div()
-                .id(id)
-                .debug_selector(move || id.to_string())
-                .w(t.px(28.))
-                .h(t.px(24.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(t.small())
-                .when(on, |d| d.cursor_pointer().hover(|s| s.bg(t.hover)).active(|s| s.bg(t.pressed)))
-                .child(svg().path(icon).size(t.px(14.)).flex_none().text_color(if on { t.soft } else { t.dim }))
-        };
-        let band = self.vault_band(cx);
-        // The view in sight is a small sheet laid on the rail, its icon in the accent.
-        let on_sheet = |b: Stateful<Div>, on: bool| b.rounded(t.large()).when(on, |d| d.bg(t.bg).shadow(t.lifted()));
-        let shown: Vec<Mode> = Mode::ALL.into_iter().filter(|m| self.tool_shown(*m)).collect();
-        let mode_button = |id: &'static str, icon, m: Mode, label: &'static str, keys: String| {
-            on_sheet(button(id, icon, shown.contains(&m), t), shown.contains(&m))
-                .debug_selector(move || id.to_string())
-                .tooltip(tip(label, keys, t))
-                // Shift+click: with the others of its dock, one above the other.
-                .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| match e.modifiers().shift {
-                    true => this.stack_tool(m, window, cx),
-                    false => this.show_nav(m, true, window, cx),
-                }))
-        };
-        let keys = |action: &dyn Action| crate::ui::keys::of(cx, action);
-        let rail = div()
-            .id("rail")
-            .flex_none()
-            .w(t.px(RAIL))
-            .h_full()
-            // A short window: the rail scrolls, its last buttons stay reachable.
-            .overflow_y_scroll()
-            .py_2()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap_1()
-            // The open vault's colour, if it has one: always in sight, so as to know where one writes.
-            .child(band)
-            // The app logo is the commands button, at the top of the rail on every system.
-            .child(
-                div()
-                    .id("nav-commands")
-                    .debug_selector(|| "nav-commands".into())
-                    .size(t.px(28.))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(t.small())
-                    .cursor_pointer()
-                    .tab_index(0)
-                    .focus(|s| s.border_2().border_color(t.accent))
-                    .hover(|s| s.bg(t.hover))
-                    .active(|s| s.bg(t.pressed))
-                    .child(div().debug_selector(|| "rail-logo".into()).child(crate::ui::assets::logo(t)))
-                    .tooltip(tip(tr("Commands", "Commandes"), keys(&crate::actions::ToggleCommands), t))
-                    .on_click(cx.listener(|this, _, window, cx| this.open_commands(window, cx))),
-            )
-            // Three groups, one button's height apart: navigation, the panel's views, actions.
-            .child(
-                div()
-                    .mt(t.px(28.))
-                    .flex()
-                    .flex_col()
-                    .child(
-                        travel("nav-back", "chevron-left.svg", self.history.can_back())
-                            .tooltip(tip(tr("Back", "Précédent"), keys(&crate::actions::GoBack), t))
-                            .on_click(cx.listener(|this, _, window, cx| this.travel(false, window, cx))),
-                    )
-                    .child(
-                        travel("nav-forward", "chevron-right.svg", self.history.can_forward())
-                            .tooltip(tip(tr("Forward", "Suivant"), keys(&crate::actions::GoForward), t))
-                            .on_click(cx.listener(|this, _, window, cx| this.travel(true, window, cx))),
-                    ),
-            )
-            .child(
-                div()
-                    .mt(t.px(28.))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap_1()
-                    .child(mode_button(
-                        "nav-tree",
-                        "tree.svg",
-                        Mode::Tree,
-                        tr("Vault tree", "Arbre du coffre"),
-                        keys(&ShowTree),
-                    ))
-                    .child(mode_button(
-                        "nav-recent",
-                        "clock.svg",
-                        Mode::Recent,
-                        tr("Recent notes", "Notes récentes"),
-                        keys(&ShowRecent),
-                    ))
-                    .child(mode_button(
-                        "nav-graph",
-                        "graph.svg",
-                        Mode::Graph,
-                        tr("Graph of the notes", "Graphe des notes"),
-                        keys(&ShowGraph),
-                    ))
-                    .child(mode_button("nav-tags", "tag.svg", Mode::Tags, "Tags", keys(&ShowTags)))
-                    .child(mode_button(
-                        "nav-links",
-                        "backlink.svg",
-                        Mode::Links,
-                        tr("Backlinks", "Rétroliens"),
-                        keys(&ShowLinks),
-                    ))
-                    .child(mode_button(
-                        "nav-calendar",
-                        "i-calendar.svg",
-                        Mode::Calendar,
-                        tr("Calendar", "Calendrier"),
-                        keys(&ShowCalendar),
-                    ))
-                    .child(
-                        on_sheet(
-                            button("nav-find", "find-text.svg", shown.contains(&Mode::Search), t),
-                            shown.contains(&Mode::Search),
-                        )
-                        .debug_selector(|| "nav-find".into())
-                        .tooltip(tip(
-                            tr("Search the text of the vault", "Chercher dans le texte du coffre"),
-                            keys(&crate::actions::SearchVault),
-                            t,
-                        ))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            match this.tool_shown(Mode::Search) {
-                                true => this.show_nav(Mode::Search, true, window, cx),
-                                false => this.open_vault_find(window, cx),
-                            }
-                        })),
-                    ),
-            )
-            .child(
-                div()
-                    .mt(t.px(28.))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap_1()
-                    .child(
-                        button("nav-search", "search.svg", false, t)
-                            .debug_selector(|| "nav-search".into())
-                            .tooltip(tip(
-                                tr("Find or create a note", "Chercher ou créer une note"),
-                                keys(&crate::actions::OpenPalette),
-                                t,
-                            ))
-                            .on_click(cx.listener(|this, _, window, cx| this.show_palette("", window, cx))),
-                    )
-                    .child(
-                        button("nav-new", "plus.svg", false, t)
-                            .debug_selector(|| "nav-new".into())
-                            .tooltip(tip(tr("New note", "Nouvelle note"), keys(&crate::actions::NewNote), t))
-                            .on_click(cx.listener(|this, _, window, cx| this.new_note_here(window, cx))),
-                    ),
-            )
-            .child(
-                div()
-                    .debug_selector(|| "rail-free".into())
-                    .flex_1()
-                    .w_full()
-                    .when(!self.nav.native_bar(), |d| d.map(crate::ui::widgets::drag_window)),
-            )
-            // Vault trash (what it holds, to take it back).
-            .child(
-                button("nav-trash", "trash.svg", false, t)
-                    .debug_selector(|| "nav-trash".into())
-                    .tooltip(tip(tr("Trash: restore a note", "Corbeille : restaurer une note"), String::new(), t))
-                    .on_click(cx.listener(|this, _, window, cx| this.open_trash(window, cx))),
-            )
-            // A vault kept in git: its sync, turning while it runs, with a mark when the last one failed.
-            .when(self.vault.as_ref().is_some_and(|root| root.join(".git").exists()), |d| {
-                let (busy, broken) = (self.syncing, self.sync_broken);
-                let said = if broken {
-                    tr(
-                        "Sync the vault (the last sync failed)",
-                        "Synchroniser le coffre (la dernière synchronisation a échoué)",
-                    )
-                } else {
-                    tr("Sync the vault with git", "Synchroniser le coffre par git")
-                };
-                let mut sync = button("nav-sync", if busy { "spinner.svg" } else { "sync.svg" }, busy, t)
-                    .debug_selector(|| "nav-sync".into())
-                    .relative()
-                    .tooltip(tip(said, keys(&crate::actions::SyncVault), t))
-                    .on_click(cx.listener(|this, _, window, cx| this.git_sync(window, cx)));
-                if broken && !busy {
-                    sync = sync.child(
-                        div()
-                            .debug_selector(|| "nav-sync-broken".into())
-                            .absolute()
-                            .top(t.px(3.))
-                            .right(t.px(3.))
-                            .size(t.px(7.))
-                            .rounded_full()
-                            .bg(t.hue(crate::ui::theme::RED, t.panel)),
-                    );
-                }
-                d.child(sync)
-            })
-            .child(
-                button("nav-settings", "gear.svg", self.pane().settings(), t)
-                    .debug_selector(|| "nav-settings".into())
-                    .tooltip(tip(tr("Settings", "Réglages"), keys(&crate::actions::OpenSettings), t))
-                    .on_click(cx.listener(|this, _, window, cx| this.open_settings(None, window, cx))),
-            );
-
-        let wrapper = div().h_full().flex().min_w_0();
-        // A header dragged from the right dock: the rail of a folded panel takes it.
-        let rail = rail
-            .on_drag_move(cx.listener(|this, e: &gpui::DragMoveEvent<docks::ToolDragged>, _, cx| {
-                this.tool_drag = true;
-                if !this.left_open() {
-                    let inside = e.bounds.contains(&e.event.position);
-                    match inside {
-                        true => this.aim_tool(Some((false, 0)), cx),
-                        false if this.tool_aim == Some((false, 0)) => this.aim_tool(None, cx),
-                        false => {}
-                    }
-                }
-            }))
-            .when(!unfolded, |d| {
-                d.on_drop(cx.listener(|this, dragged: &docks::ToolDragged, window, cx| {
-                    if this.tool_aim.take() == Some((false, 0)) {
-                        this.place_tool(dragged.mode, false, 0, window, cx);
-                    }
-                }))
-                .when(self.tool_aim == Some((false, 0)), |d| d.bg(t.drop_tint()))
-            });
-        if !unfolded {
-            return wrapper.flex_none().child(rail);
-        }
-        let full = panel == Panel::Full;
-        let content = self.render_stack(false, window, cx);
-        // 5 px handle, invisible until the pointer is over it; double-click: original width.
-        let divider = div()
-            .id("nav-divider")
-            .debug_selector(|| "nav-divider".into())
-            .flex_none()
-            .w(DIVIDER)
-            .h_full()
-            .flex()
-            .justify_center()
-            .cursor(CursorStyle::ResizeLeftRight)
-            .group("nav-divider")
-            .child(
-                div()
-                    .w_full()
-                    .h_full()
-                    .when(self.nav.dragging(), |d| d.bg(t.hover))
-                    .group_hover("nav-divider", |s| s.bg(t.hover)),
-            )
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                    if e.click_count >= 2 {
-                        *this.nav.width() = if this.nav.width_mode() == Mode::Graph { px(0.) } else { LIST_W };
-                        this.nav.set_panel(Panel::Split);
-                        this.settle_nav(window, cx);
-                    } else {
-                        this.nav.set_dragging(true);
-                    }
-                    cx.stop_propagation();
-                }),
-            );
-        wrapper
-            .map(|d| if full { d.flex_1() } else { d.flex_none() })
-            .child(rail)
-            .child(crate::ui::widgets::fade_in(content, "nav-in", &t))
-            .child(divider)
-    }
-
     /// The right dock, if it is open and the window leaves the note its room; while a tool's
     /// header is dragged and it is closed, a strip on the right edge to drop it there.
     pub(super) fn render_right_dock(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
@@ -1222,7 +936,7 @@ impl Shell {
 
     /// A dock: its tools one above the other, each under its header, the folded ones reduced to it;
     /// a header dragged over it shows by a line where it would land.
-    fn render_stack(&self, right: bool, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn render_stack(&self, right: bool, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let tools = self.dock_tools(right);
         let (count, stacked) = (tools.len(), tools.len() > 1);
@@ -1246,15 +960,19 @@ impl Shell {
                 }));
             sections.push(section);
         }
-        // A sheet on the ground, like the note.
-        crate::ui::widgets::sheet(t)
+        // In the open column, straight on the ground; elsewhere a sheet on it, like the note.
+        let column = !right && self.column();
+        if column { div().overflow_hidden() } else { crate::ui::widgets::sheet(t) }
             .debug_selector(move || if right { "dock-right".into() } else { "nav-panel".into() })
             .id(if right { "dock-right" } else { "nav-panel" })
-            .h_full()
             .min_w_0()
             .flex()
             .flex_col()
-            .map(|d| if full { d.flex_1() } else { d.flex_none().w(width) })
+            .map(|d| match (full, column) {
+                (true, _) => d.h_full().flex_1(),
+                (_, true) => d.w(width),
+                _ => d.h_full().flex_none().w(width),
+            })
             .children(sections)
             .on_drag_move(cx.listener(move |this, e: &gpui::DragMoveEvent<docks::ToolDragged>, _, cx| {
                 this.tool_drag = true;
@@ -1287,6 +1005,10 @@ impl Shell {
         let t = self.theme;
         let panel = self.nav.panel();
         let shut = stacked && self.nav.folded().contains(&mode);
+        let held = window
+            .use_keyed_state(("tool-buttons-keys", mode as usize), cx, |_, cx| cx.focus_handle())
+            .read(cx)
+            .clone();
         let keys = |action: &dyn Action| crate::ui::keys::of(cx, action);
         let full = !right && panel == Panel::Full;
         // Under the window buttons: the top tool of the right dock, or of the left one on the whole window.
@@ -1304,9 +1026,12 @@ impl Shell {
             }
             _ => tr("Recent", "Récents").to_string(),
         };
+        // In the open column the header is a caption, its buttons waiting for the pointer.
+        let caption = !right && self.column();
         let header = div()
+            .group("tool-header")
             .flex_none()
-            .h(t.px(44.))
+            .h(t.px(if caption { 32. } else { 44. }))
             .pl_2()
             // Over the whole window, the window buttons float over the right end of the header.
             .pr(if (full || right) && first && !self.nav.native_bar() {
@@ -1361,10 +1086,23 @@ impl Shell {
                                     |dragged, _, _, cx| cx.new(|_| dragged.clone()),
                                 )
                             })
-                            .map(|d| crate::ui::widgets::title_text(d, t, 15.))
+                            .map(|d| match caption {
+                                true => d.pl(t.px(10.)).text_size(t.font_small()).text_color(t.soft),
+                                false => crate::ui::widgets::title_text(d, t, 15.),
+                            })
                             .child(title.clone()),
                     ),
-            )
+            );
+        let tools = div()
+            .id(("tool-buttons", mode as usize))
+            .flex_none()
+            .flex()
+            .when(caption, |d| {
+                // Seen under the pointer, or when Tab reaches one of them.
+                d.when(!held.contains_focused(window, cx), |d| d.opacity(0.))
+                    .group_hover("tool-header", |s| s.opacity(1.))
+                    .track_focus(&held)
+            })
             .when(mode == Mode::Graph, |d| {
                 d.child(
                     button("nav-center", "target.svg", false, t)
@@ -1656,7 +1394,7 @@ impl Shell {
                 window.focus(&this.pane().editor.focus_handle(cx), cx);
                 this.settle_nav(window, cx);
             }))
-            .child(header)
+            .child(header.child(tools))
             .map(|d| match mode {
                 _ if shut => d,
                 Mode::Graph => d.child(div().flex_1().min_h_0().child(self.graph.clone())),

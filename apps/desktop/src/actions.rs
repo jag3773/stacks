@@ -25,6 +25,7 @@ actions!(
         MaximizePane,
         MoveTool,
         ToolAsTab,
+        TogglePanel,
         ClosePane,
         CloseOtherTabs,
         CloseTabsInPane,

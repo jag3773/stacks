@@ -105,6 +105,7 @@ secondary-g|nav::ShowGraph|Shell
 secondary-t|nav::ShowTags|Shell
 secondary-l|nav::ShowLinks|Shell
 secondary-shift-j|nav::ShowCalendar|Shell
+secondary-alt-b|app::TogglePanel|Shell
 secondary-m|nav::ToggleFull|Shell
 tab|graph::Cycle|Nav
 secondary-shift-n|nav::NewFolder|Shell

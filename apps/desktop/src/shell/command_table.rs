@@ -529,6 +529,11 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("Panel on the whole window", "Panneau sur toute la fenêtre")).icon("expand.svg").group(Go)
             .help(tr("Panel on the whole window", "Panneau en pleine fenêtre")).edit()
             .key_in("secondary-m", ctx::SHELL),
+        s::<TogglePanel>()
+            .does(|this, window, cx| this.toggle_panel(window, cx))
+            .label(tr("Show or hide the side panel", "Afficher ou masquer le panneau latéral")).icon("panel.svg").group(Go)
+            .help(tr("Show or hide the side panel (hidden, its icons stay)", "Afficher ou masquer le panneau latéral (masqué, ses icônes restent)")).edit()
+            .key_in("secondary-alt-b", ctx::SHELL),
         s::<SyncVault>()
             .does(|this, window, cx| this.git_sync(window, cx))
             .label(tr("Sync the vault (git)", "Synchroniser le coffre (git)")).icon("backup.svg").group(Vault)

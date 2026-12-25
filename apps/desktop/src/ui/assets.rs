@@ -120,6 +120,8 @@ impl AssetSource for Assets {
             "c-quit.svg" => r#"<path d="M9.5 3H12.5V13H9.5M6.5 5L3.5 8L6.5 11M3.5 8H10"/>"#,
             // Three strokes: the menu of all commands.
             "menu.svg" => r#"<path d="M3 4.5H13M3 8H13M3 11.5H13"/>"#,
+            // The window and its side panel.
+            "panel.svg" => r#"<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M6 3V13"/>"#,
             "info.svg" => r#"<circle cx="8" cy="8" r="5.5"/><path d="M8 7.5V11M8 5V5.2"/>"#,
             "alert.svg" => r#"<path d="M8 2.5L14 13H2ZM8 6.5V9.5M8 11.3V11.5"/>"#,
             "spinner.svg" => r#"<path d="M8 2.5A5.5 5.5 0 1 1 2.5 8"/>"#,

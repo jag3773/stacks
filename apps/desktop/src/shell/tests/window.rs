@@ -239,7 +239,8 @@ fn empty_page(cx: &mut TestAppContext) {
         shell.read_with(cx, |s, _| s.recalled().iter().map(|r| r.name.clone()).collect::<Vec<_>>()),
         [week.clone(), "Ancienne".to_string()]
     );
-    // In the narrowest window, nothing overflows the pane.
+    // In the narrowest window, the panel folded, nothing overflows the pane.
+    fold_panel(&shell, cx);
     cx.simulate_resize(size(px(360.), px(640.)));
     cx.run_until_parked();
     let pane = cx.debug_bounds("pane-0").unwrap();
@@ -690,11 +691,11 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
     assert_eq!(seen, 8, "{report:?}");
 }
 
-/// Atelier: the notes and the panel are sheets on the ground, 8 px of it between two sheets and at the window's edges
+/// Atelier: the notes and the panel are sheets on the ground, 10 px of it between two sheets and at the window's edges
 /// (top, right, bottom), none between the rail and the panel. In every width, with the panel folded and open, with one
 /// pane and two, and at the smallest and largest zoom.
 #[gpui::test]
-fn sheets_lie_on_the_ground_with_eight_pixels_between(cx: &mut TestAppContext) {
+fn sheets_lie_on_the_ground_with_ten_pixels_between(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "ground");
     let (one, two) = (root.join("Une.md"), root.join("Deux.md"));
     fs::write(&one, "# Titre\n\nTexte\n").unwrap();
@@ -704,7 +705,7 @@ fn sheets_lie_on_the_ground_with_eight_pixels_between(cx: &mut TestAppContext) {
         s.open_note(&one, cx);
     });
     let gap = nav::GAP;
-    assert_eq!(gap, px(8.));
+    assert_eq!(gap, px(10.));
     let mut seen = 0;
     let mut check = |what: &str, width: f32, panels: bool, panes: usize, cx: &mut gpui::VisualTestContext| {
         cx.simulate_resize(size(px(width), px(720.)));
@@ -722,10 +723,10 @@ fn sheets_lie_on_the_ground_with_eight_pixels_between(cx: &mut TestAppContext) {
         for pair in sheets.windows(2) {
             assert_eq!(pair[1].left() - pair[0].right(), gap, "{what}: between the panes {pair:?}");
         }
-        let rail = cx.debug_bounds("rail-free").expect("the rail is drawn");
         if panels {
-            let panel = cx.debug_bounds("nav-panel").expect("the panel is drawn");
-            assert_eq!(panel.left(), rail.right(), "{what}: the panel touches the rail's side {panel:?} {rail:?}");
+            // The open panel is a column on the ground, against the window's edge.
+            let panel = cx.debug_bounds("nav-column").expect("the panel is drawn");
+            assert_eq!(panel.left(), px(0.), "{what}: the panel touches the window's side {panel:?}");
             assert_eq!((panel.top(), panel.bottom()), (gap, px(720.) - gap), "{what}: panel {panel:?}");
             assert_eq!(
                 sheets[0].left() - panel.right(),
@@ -733,6 +734,7 @@ fn sheets_lie_on_the_ground_with_eight_pixels_between(cx: &mut TestAppContext) {
                 "{what}: between the panel and the note {panel:?} {sheets:?}"
             );
         } else {
+            let rail = cx.debug_bounds("rail-free").expect("the rail is drawn");
             assert_eq!(sheets[0].left() - rail.right(), px(0.), "{what}: the note touches the rail's side");
         }
         seen += 1;
@@ -958,8 +960,8 @@ fn rail_groups_keep_their_order_and_room(cx: &mut TestAppContext) {
     let _config = isolated_config(&root);
     cx.update(bind_keys);
     cx.update(init_fonts);
-    let (_shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
-    cx.run_until_parked();
+    let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
+    fold_panel(&shell, cx);
     let order = [
         "nav-commands",
         "nav-back",

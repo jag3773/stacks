@@ -7,6 +7,7 @@ use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent};
 #[gpui::test]
 fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "sheet-widths");
+    fold_panel(&shell, cx);
     let long = "x".repeat(80);
     let csv = root.join("codes.csv");
     let original = format!("code,description,n\nA1,{long},3\nB2,é 漢字 🙂,4\n");

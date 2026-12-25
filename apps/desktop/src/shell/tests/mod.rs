@@ -28,6 +28,7 @@ mod panel_rows;
 mod panes;
 #[cfg(unix)]
 mod paste_failure;
+mod places;
 mod render_pure;
 mod safety;
 mod save_close;
@@ -95,6 +96,15 @@ impl Shell {
         self.nav.set_panel(panel);
         cx.notify();
     }
+}
+
+/// The panel folded onto its rail, for a test that measures the note alone: a first launch opens it.
+pub(super) fn fold_panel(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) {
+    shell.update(cx, |s, cx| {
+        s.nav.set_panel(Panel::Rail);
+        cx.notify();
+    });
+    cx.run_until_parked();
 }
 
 /// Every file under `dir`, folders walked.
