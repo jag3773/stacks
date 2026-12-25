@@ -580,6 +580,7 @@ impl Editor {
             self.drag_to(self.index_at(e.position), cx);
         }
         self.aim_hand(e.position, e.modifiers, cx);
+        self.aim_link(Some(e.position).filter(|_| e.pressed_button.is_none()), cx);
         if self.handles.drag.is_some() {
             if e.pressed_button != Some(MouseButton::Left) {
                 self.handles.drag = None;
@@ -648,6 +649,7 @@ impl Editor {
 
     pub(super) fn scroll(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let delta = e.delta.pixel_delta(px(26.));
+        self.aim_link(None, cx);
         // Shift + wheel, or horizontal touchpad gesture: a table too wide scrolls.
         let (dx, dy) = if e.modifiers.shift { (delta.y, delta.x) } else { (delta.x, delta.y) };
         if let Some((range, _)) = self.tables.iter().find(|(_, frame)| frame.contains(&e.position)) {

@@ -8,12 +8,12 @@ use super::*;
 use platform::config;
 
 /// Ceiling for one gesture, one keystroke or one frame (about a thousand times what we see).
-const GESTURE: Duration = Duration::from_secs(5);
+pub(super) const GESTURE: Duration = Duration::from_secs(5);
 /// Ceiling for opening a big note, scanning a big vault or any whole pass over a big file.
 const OPENING: Duration = Duration::from_secs(60);
 
 /// Prints a measure and fails when it is over its ceiling.
-fn within(what: &str, took: Duration, ceiling: Duration) {
+pub(super) fn within(what: &str, took: Duration, ceiling: Duration) {
     println!("{what}: {took:?} (ceiling {ceiling:?})");
     assert!(took <= ceiling, "{what}: {took:?} is over {ceiling:?}");
 }
@@ -344,7 +344,7 @@ fn profile_typing(cx: &mut TestAppContext) {
 
 /// Synthetic vault, always the same: `notes` notes of 30 lines spread over 40
 /// folders, linked to each other and tagged, plus `Grosse.md`, a note of 5,000 lines.
-fn synthetic_vault(root: &Path, notes: usize) {
+pub(super) fn synthetic_vault(root: &Path, notes: usize) {
     for i in 0..notes {
         let dir = root.join(format!("d{}", i % 40));
         fs::create_dir_all(&dir).unwrap();

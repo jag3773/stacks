@@ -10,6 +10,7 @@ mod diagrams;
 mod docks;
 mod drops;
 mod files;
+mod glance;
 mod health;
 mod help;
 mod indexing;
@@ -210,6 +211,7 @@ struct Shell {
     vault_find: Option<search::VaultFind>,
     /// What was read off the UI thread for the panels (`lookups.rs`).
     backlinks: lookups::Backlinks,
+    glance: glance::Glance,
     properties: note_card::PropertyNames,
     vim: vim::Vim,
     fronts: lookups::Fronts,
@@ -278,6 +280,13 @@ impl Shell {
         cx.observe_in(&cx.entity(), window, |this, _, window, cx| this.sync_after_change(window, cx)).detach();
         // Nothing holds input anymore (the tab that had it is gone from the screen): it goes back to the active pane.
         cx.observe_window_bounds(window, |this, window, cx| this.sync_after_change(window, cx)).detach();
+        // A key, whatever it does, takes the preview of a link away.
+        cx.observe_keystrokes(|this, _, _, cx| {
+            if this.glance.card.is_some() {
+                this.close_glance(cx);
+            }
+        })
+        .detach();
         cx.on_focus_lost(window, |this, window, cx| {
             this.sync_after_change(window, cx);
             // The view that held input is released after this callback: a second pass finds its
@@ -359,6 +368,7 @@ impl Shell {
             save_gen: 0,
             swapped: Vec::new(),
             vault_find: None,
+            glance: Default::default(),
             backlinks: Default::default(),
             properties: Default::default(),
             vim: Default::default(),

@@ -19,6 +19,7 @@ mod feedback;
 mod find_bar;
 mod floating;
 mod kept_versions;
+mod glance;
 mod keyboard;
 mod keycaps;
 mod launching;

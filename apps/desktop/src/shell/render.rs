@@ -124,6 +124,7 @@ impl Render for Shell {
             .map(|d| command_table::register(d, cx))
             // Panel separator: it follows the pointer as long as the button is held.
             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, window, cx| {
+                this.move_glance(e.position, cx);
                 // A border between panes, likewise.
                 if let Some((path, border)) = this.pane_drag.clone() {
                     match e.pressed_button == Some(MouseButton::Left) {
@@ -167,6 +168,12 @@ impl Render for Shell {
                     });
                 }
             }))
+            // A click anywhere else takes the preview of a link away.
+            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+                if !this.glance.over {
+                    this.close_glance(cx);
+                }
+            }))
             // The mouse back and forward buttons.
             .on_mouse_down(
                 MouseButton::Navigate(gpui::NavigationDirection::Back),
@@ -183,6 +190,7 @@ impl Render for Shell {
             .when(client, |d| d.child(pill))
             .children(self.render_menu(window, cx))
             .children(self.render_icons(window, cx))
+            .children(self.render_glance(window, cx))
             .children(self.render_drop_chip(window.viewport_size()))
             .when(self.help.open, |d| d.child(self.render_help(window.viewport_size().height < px(420.), cx)));
 

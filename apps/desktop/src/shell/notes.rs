@@ -468,6 +468,10 @@ impl Shell {
         let Some(pane) = self.panes.iter().position(|pane| pane.editor == *editor) else { return };
         // A gesture made in a note (followed link, menu, replacement) applies to its pane;
         // typing, though, may come from elsewhere (a board card, a list cell).
+        if let EditorEvent::Aim(aimed) = event {
+            // Resting on a link of the other pane does not move there.
+            return self.in_pane(pane, |this| this.aim_glance(aimed.clone(), window, cx));
+        }
         if !matches!(event, EditorEvent::Changed) {
             self.active = pane;
         }
@@ -504,6 +508,7 @@ impl Shell {
                 _ => self.follow(link, window, cx),
             },
             EditorEvent::OpenAt(target, aside) => self.open_at(target, *aside, window, cx),
+            EditorEvent::Aim(_) => {}
             EditorEvent::Swap(swap) => self.replace_in_vault(swap.clone(), window, cx),
             EditorEvent::Menu(at, link, commented, keys) => {
                 let menu = nav::Menu::in_text(*at, link.clone(), *commented);

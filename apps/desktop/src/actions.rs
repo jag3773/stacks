@@ -42,6 +42,7 @@ actions!(
         GoForward,
         SearchVault,
         Today,
+        PreviewLink,
         Outline,
         OpenPalette,
         NewNote,

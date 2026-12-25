@@ -148,6 +148,26 @@ pub fn section(text: &str, anchor: &Anchor) -> Option<String> {
     (!shown.trim().is_empty()).then_some(shown)
 }
 
+/// The first lines of what a link points at, for a preview: `lines` of them at most, blank ones not counted, and
+/// `bytes` in all. A block of code cut short is closed.
+pub fn excerpt(text: &str, anchor: &Anchor, lines: usize, bytes: usize) -> Option<String> {
+    let whole = section(text, anchor)?;
+    let mut shown = String::new();
+    let (mut left, mut fence) = (lines, false);
+    for line in whole.trim_start().lines() {
+        if left == 0 || shown.len() >= bytes {
+            shown.push_str(if fence { "```" } else { "…" });
+            break;
+        }
+        let end = line.floor_char_boundary(bytes - shown.len());
+        shown.push_str(&line[..end]);
+        shown.push('\n');
+        fence ^= line.trim_start().starts_with("```");
+        left -= usize::from(!line.trim().is_empty());
+    }
+    Some(shown.trim_end().to_string())
+}
+
 /// The byte where the embed's target starts in `text`: the heading, the block, or the top of the note
 /// after its front matter. To open the note there.
 pub fn position(text: &str, anchor: &Anchor) -> Option<usize> {
@@ -183,6 +203,18 @@ mod tests {
 
     fn target(note: &str, anchor: Anchor) -> Option<Target> {
         Some(Target { note: note.into(), anchor })
+    }
+
+    #[test]
+    fn a_preview_has_the_first_lines_only() {
+        let text = "---\na: 1\n---\n# Titre\n\nun\n\ndeux\ntrois\n\n## Suite\n\n```\nx\ny\n```\n";
+        let of = |anchor: Anchor, lines| excerpt(text, &anchor, lines, 1000).unwrap();
+        assert_eq!(of(Anchor::Whole, 3), "# Titre\n\nun\n\ndeux\n…");
+        assert_eq!(of(Anchor::Heading("Suite".into()), 3), "## Suite\n\n```\nx\n```");
+        assert_eq!(of(Anchor::Heading("Suite".into()), 9), "## Suite\n\n```\nx\ny\n```");
+        assert_eq!(excerpt("ééééé", &Anchor::Whole, 3, 5).unwrap(), "éé");
+        assert_eq!(excerpt("---\na: 1\n---\n", &Anchor::Whole, 3, 5), None);
+        assert_eq!(excerpt(text, &Anchor::Heading("Absent".into()), 3, 5), None);
     }
 
     #[test]

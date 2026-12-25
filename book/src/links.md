@@ -9,6 +9,7 @@
 - `[text](Folder/Note.md)` links to a note too. A path that starts with `../` starts from the folder of the note. A space is written `%20`, or the path goes between `<` and `>`.
 - A link in code, in a formula or in a comment (`%%…%%`, `<!--…-->`) is only text.
 - `@` suggests days and links to the daily note of that day: `@today`, `@tomorrow`, `@yesterday`, a weekday (`@monday`: the next one, never today), or a date (`@2026-10-09`). French names work too (`@demain`, `@lundi`). An address such as `name@domain` suggests nothing.
+- Rest the pointer on a link to see the first lines of its note, or of the heading it names. `Ctrl + Shift + I` does the same for the link at the cursor. The next key, or moving the pointer away, closes the preview. A click on it opens the note.
 - `Ctrl + click` opens a link. `Ctrl + Shift + click` opens it in the pane beside.
 - Each name in the `aliases` of a note's front matter is another name for it: suggested after `[[`, and followed by links, backlinks and the graph.
 

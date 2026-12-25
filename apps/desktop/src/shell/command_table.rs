@@ -435,6 +435,11 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("Open the embedded note (on its line)", "Ouvrir la note incorporée (sur sa ligne)")).icon("link.svg").group(Go)
             .help(tr("On the line of an embed: open its note, at the section", "Sur la ligne d'une incorporation : ouvrir sa note, à la section")).edit()
             .key_in("alt-enter", ctx::EDITOR),
+        s::<PreviewLink>()
+            .does(|this, window, cx| this.preview_link(window, cx))
+            .label(tr("Preview the link at the cursor", "Aperçu du lien sous le curseur")).icon("find-text.svg").group(Go)
+            .help(tr("Preview the link at the cursor: the first lines of its note, until the next key (or rest the pointer on a link)", "Aperçu du lien sous le curseur : les premières lignes de sa note, jusqu'à la touche suivante (ou laissez le pointeur sur un lien)")).edit()
+            .key_in("secondary-shift-i", ctx::EDITOR),
         s::<Today>()
             .does(|this, window, cx| this.open_today(window, cx))
             .label(tr("Today's note", "Note du jour")).icon("c-calendar.svg").group(Go)

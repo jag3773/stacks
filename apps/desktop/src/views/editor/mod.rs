@@ -1,6 +1,7 @@
 //! Live-styled Markdown editor: the text stays raw Markdown, only the
 //! rendering changes (sizes, weights, colors).
 
+mod aim;
 mod blocks;
 mod clipboard;
 mod completion;
@@ -27,6 +28,7 @@ mod vim;
 
 use grid::TableRow;
 
+pub use aim::*;
 pub use blocks::*;
 use completion::*;
 use cursor::*;
@@ -262,6 +264,8 @@ pub enum EditorEvent {
     Menu(Point<Pixels>, Option<Link>, bool, bool),
     /// Click on a block handle: its menu, at that spot.
     BlockMenu(Point<Pixels>),
+    /// The pointer came onto a link, or left it.
+    Aim(Option<Aimed>),
     /// A diagram, formula or picture to view large.
     View(Source),
     /// An embedded section, or a link to a heading, to open: the note and where in it; with Shift, aside.
@@ -362,6 +366,8 @@ pub struct Editor {
     reason: Option<Rc<str>>,
     /// This editor shows an embedded section: nothing in it can be edited, clicked or focused.
     readonly: bool,
+    /// Start of the link under the pointer, as last told to the shell.
+    aimed: Option<usize>,
     /// The notes embedded in this one, and what is kept of them.
     embeds: Embeds,
     /// The handle under the pointer: (table start, handle).
@@ -512,6 +518,7 @@ impl Editor {
             marks: None,
             reason: None,
             readonly: false,
+            aimed: None,
             embeds: Embeds::default(),
             part_hover: None,
             pointer: Point::default(),

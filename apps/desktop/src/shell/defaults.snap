@@ -277,3 +277,4 @@ alt-down|base::SortDown|Base
 alt-pagedown|base::NextView|Base
 alt-pageup|base::PreviousView|Base
 escape|base::Release|Base
+secondary-shift-i|app::PreviewLink|Editor
