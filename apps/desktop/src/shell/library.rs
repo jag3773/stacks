@@ -110,15 +110,15 @@ impl Shell {
             // A failed canvas write still holds edits that must not be replaced by the disk.
             if !this.pane().canvas_dirty
                 && let Some(canvas) = this.pane().drawing().cloned()
-                && let Some(fresh) = this
-                    .pane()
-                    .file_path()
-                    .and_then(|path| fs::read_to_string(path).ok())
-                    .as_deref()
-                    .and_then(Diagram::from_svg)
-                && fresh.to_svg(diagram::COLORS[0]) != canvas.read(cx).diagram().to_svg(diagram::COLORS[0])
+                && let Some(text) = this.pane().file_path().and_then(|path| fs::read_to_string(path).ok())
+                && let Some(fresh) = Diagram::from_svg(&text)
             {
-                canvas.update(cx, |canvas, cx| canvas.replace(fresh, cx));
+                canvas.update(cx, |canvas, cx| {
+                    let same = fresh.to_svg(diagram::COLORS[0]) == canvas.diagram().to_svg(diagram::COLORS[0]);
+                    if same || canvas.replace(fresh, cx) {
+                        canvas.seen = store::keep::Seen::new(text.as_bytes());
+                    }
+                });
             }
             // The shown note was rewritten elsewhere: reread it. One typed in keeps its text: its next save
             // merges what the disk has (`take_outside`).

@@ -2,6 +2,7 @@
 
 use super::*;
 use platform::config;
+use store::keep::Seen;
 
 /// How many times in a row a save starts again because another program wrote the note first. Past that the text
 /// waits, unsaved, and it is said.
@@ -78,7 +79,8 @@ impl Shell {
                     let text = fs::read_to_string(path).ok();
                     match text.as_deref().and_then(Diagram::from_svg) {
                         Some(diagram) => {
-                            let canvas = cx.new(|cx| Canvas::new(diagram, theme, cx));
+                            let seen = Seen::new(text.as_deref().unwrap_or_default().as_bytes());
+                            let canvas = cx.new(|cx| Canvas::new(diagram, seen, theme, cx));
                             cx.subscribe(&canvas, Self::on_canvas_event).detach();
                             FileKind::Drawing(canvas)
                         }

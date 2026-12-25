@@ -30,6 +30,7 @@ impl Shell {
     pub(super) fn on_sheet_event(&mut self, _: Entity<Sheet>, event: &SheetEvent, cx: &mut Context<Self>) {
         match event {
             SheetEvent::Error(message) => self.say(Tone::Failed, message.clone(), cx),
+            SheetEvent::Kept(copy) => self.say_kept(copy, cx),
             // A file appeared next to the table: the tree shows it.
             SheetEvent::Exported => {
                 self.say(

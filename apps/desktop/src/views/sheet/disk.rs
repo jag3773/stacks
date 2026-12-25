@@ -1,7 +1,9 @@
 //! The file behind the grid: loading, the format remembered per file, saving in the background, reloading what changed elsewhere.
 
 use super::*;
-use platform::config;
+use logic::lang::date_name;
+use platform::{clock::today, config};
+use store::keep::{self, Seen};
 
 /// A setting or an edit waits this long before being written to disk.
 pub(super) const SAVE_DELAY: Duration = Duration::from_millis(400);
@@ -11,6 +13,7 @@ pub struct Loaded {
     pub(super) table: Table,
     pub(super) format: Format,
     pub(super) stamp: Option<(SystemTime, u64)>,
+    pub(super) seen: Seen,
 }
 
 pub(super) fn stamp_of(path: &Path) -> Option<(SystemTime, u64)> {
@@ -28,13 +31,16 @@ pub fn load(path: &Path, forced: Option<Format>) -> Result<Loaded, String> {
     }
     // ponytail: synchronous read and parse (100 MB: about 0.3 s); move to a background
     // task with a "loading" state if files of several hundred MB get opened.
+    // Before the reading: a file written meanwhile is read again.
+    let stamp = stamp_of(path);
     let bytes = fs::read(path).map_err(fail)?;
+    let seen = Seen::new(&bytes);
     let format = forced.or_else(|| kept(path).format).unwrap_or_else(|| table::detect(&bytes));
     // Checked after decoding: Latin-1 and UTF-16 text is longer than the file.
     let too_big = || format!("{} : {}", path.display(), tr("file too large", "fichier trop gros"));
     let text = table::decode_within(bytes, format.encoding, table::MAX_BYTES).ok_or_else(too_big)?;
     let table = Table::parse(text, format.delimiter);
-    Ok(Loaded { table, format, stamp: stamp_of(path) })
+    Ok(Loaded { table, format, stamp, seen })
 }
 
 /// What is kept for a file in the config file `tables`: the read settings the user chose (none: guessed), and
@@ -143,32 +149,41 @@ fn moved_lines(text: &str, from: &Path, to: &Path) -> Option<String> {
     Some(others.join("\n"))
 }
 
-/// Last generation written: a late write never replaces a newer one.
-#[derive(Default)]
-pub(super) struct Disk(Mutex<usize>);
+/// Last generation written, as a late write never replaces a newer one, and what the file held then.
+pub(super) struct Disk(Mutex<(usize, Seen)>);
 
 impl Disk {
+    pub(super) fn new(seen: Seen) -> Disk {
+        Disk(Mutex::new((0, seen)))
+    }
+
+    /// The file was read again.
+    fn saw(&self, seen: Seen) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).1 = seen;
+    }
+
+    /// Returns the versions of another program that were kept beside the file.
     pub(super) fn write(
         &self,
         generation: usize,
         path: &Path,
         table: &Table,
         encoding: Encoding,
-    ) -> Result<(), WriteError> {
+    ) -> Result<Vec<PathBuf>, WriteError> {
         let mut last = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if *last >= generation {
-            return Ok(());
+        if last.0 >= generation {
+            return Ok(Vec::new());
         }
+        let beside = || platform::git::free_conflict_path(path, &date_name(today()), "");
+        let mut kept = Vec::new();
         // Atomic: a crash never leaves a truncated table.
-        let result = store::vault::write_with(path, |file| {
+        last.1 = keep::write(path, last.1, beside, &mut kept, |file| {
             let mut out = BufWriter::with_capacity(1 << 16, file);
             table.write_to(&mut out, encoding)?;
-            Ok(std::io::Write::flush(&mut out)?)
-        });
-        if result.is_ok() {
-            *last = generation;
-        }
-        result
+            Ok::<_, WriteError>(std::io::Write::flush(&mut out)?)
+        })?;
+        last.0 = generation;
+        Ok(kept)
     }
 }
 
@@ -190,6 +205,7 @@ impl Sheet {
         self.format = loaded.format;
         self.table = loaded.table;
         self.stamp = loaded.stamp;
+        self.disk.saw(loaded.seen);
         self.history.clear();
         self.edit = None;
         self.dirty = false;
@@ -236,12 +252,15 @@ impl Sheet {
         let (generation, snapshot, path, encoding, disk) =
             (self.generation, self.table.snapshot(), self.path.clone(), self.format.encoding, self.disk.clone());
         cx.spawn(async move |this, cx| {
-            let written = cx
-                .background_executor()
-                .spawn(async move { disk.write(generation, &path, &snapshot, encoding).map(|()| stamp_of(&path)) })
-                .await;
+            let written =
+                cx.background_executor()
+                    .spawn(async move {
+                        disk.write(generation, &path, &snapshot, encoding).map(|kept| (stamp_of(&path), kept))
+                    })
+                    .await;
             this.update(cx, |this, cx| match written {
-                Ok(stamp) => {
+                Ok((stamp, kept)) => {
+                    this.say_kept(kept, cx);
                     this.stamp = stamp.or(this.stamp);
                     this.dirty &= this.generation != generation;
                 }
@@ -250,6 +269,10 @@ impl Sheet {
             .ok();
         })
         .detach();
+    }
+
+    fn say_kept(&self, kept: Vec<PathBuf>, cx: &mut Context<Self>) {
+        kept.into_iter().for_each(|copy| cx.emit(SheetEvent::Kept(copy)));
     }
 
     pub(super) fn not_saved(&self, e: WriteError) -> String {
@@ -269,7 +292,8 @@ impl Sheet {
             return true;
         }
         match self.disk.write(self.generation, &self.path, &self.table, self.format.encoding) {
-            Ok(()) => {
+            Ok(kept) => {
+                self.say_kept(kept, cx);
                 self.dirty = false;
                 self.stamp = stamp_of(&self.path).or(self.stamp);
             }

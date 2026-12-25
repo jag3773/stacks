@@ -148,6 +148,8 @@ pub enum SheetEvent {
     Error(String),
     /// A file was just written next to the table.
     Exported,
+    /// Another program wrote the table meanwhile: its version is in this file.
+    Kept(PathBuf),
 }
 
 /// Delimiter as the choice list and the bar show it: its name, then the sign.
@@ -226,7 +228,7 @@ impl Sheet {
             history: History::default(),
             dirty: false,
             generation: 0,
-            disk: Arc::default(),
+            disk: Arc::new(Disk::new(loaded.seen)),
             copied: false,
             path,
         };

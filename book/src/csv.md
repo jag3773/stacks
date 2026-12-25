@@ -77,7 +77,7 @@ A column can be made as narrow as three characters, never less: a cut cell ends 
 The file is saved about half a second after the last change, in the background, atomically, in its own encoding and with its own line endings.
 
 - A character the encoding cannot hold (a `€` in ISO-8859-1) is reported, and the file is left alone.
-- If another program rewrites the file and nothing waits to be saved, the grid reads it again.
+- If another program rewrites the file and nothing waits to be saved, the grid reads it again. If an edit was waiting, your version stays in the file and the other is written next to it, as `data (conflict 2026-10-31).csv`, and a message says so.
 
 ## Limits
 

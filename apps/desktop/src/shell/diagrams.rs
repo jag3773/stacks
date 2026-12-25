@@ -1,6 +1,7 @@
 //! Diagrams: creating, importing, saving and exporting them.
 
 use super::*;
+use std::io::Write;
 
 impl Shell {
     /// Each change attempts a save; a failed write keeps the live diagram for a retry.
@@ -32,11 +33,17 @@ impl Shell {
         if !self.pane().canvas_dirty {
             return true;
         }
-        let (Some(path), Some(canvas)) = (self.pane().file_path(), self.pane().drawing()) else {
+        let (Some(path), Some(canvas)) = (self.pane().file_path().cloned(), self.pane().drawing().cloned()) else {
             return false;
         };
-        match vault::write(path, canvas.read(cx).diagram().to_svg(diagram::COLORS[0])) {
-            Ok(()) => {
+        let (svg, seen) = canvas.read_with(cx, |c, _| (c.diagram().to_svg(diagram::COLORS[0]), c.seen));
+        let mut kept = Vec::new();
+        let beside = || git::free_conflict_path(&path, &date_name(today()), "");
+        let written = store::keep::write(&path, seen, beside, &mut kept, |file| file.write_all(svg.as_bytes()));
+        kept.iter().for_each(|copy| self.say_kept(copy, cx));
+        match written {
+            Ok(seen) => {
+                canvas.update(cx, |canvas, _| canvas.seen = seen);
                 self.pane_mut().canvas_dirty = false;
                 self.calm();
                 true
@@ -55,6 +62,15 @@ impl Shell {
                 false
             }
         }
+    }
+
+    /// Another program wrote the table or the diagram edited here: its version is in the file `copy`.
+    pub(super) fn say_kept(&mut self, copy: &Path, cx: &mut Context<Self>) {
+        let what = tr(
+            "Changed here and elsewhere: the other version is in",
+            "Modifié ici et ailleurs : l'autre version est dans",
+        );
+        self.say(Tone::Info, format!("{what} {}", copy.file_name().unwrap_or_default().to_string_lossy()), cx);
     }
 
     /// PNG image of the diagram, next to it: dark ink on a white background, so

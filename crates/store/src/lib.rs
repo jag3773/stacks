@@ -9,6 +9,7 @@ mod files;
 pub mod fs;
 mod headings;
 pub mod index;
+pub mod keep;
 mod listing;
 pub mod policy;
 pub mod relink;

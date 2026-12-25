@@ -117,6 +117,8 @@ It also holds **starting points**: a new diagram that already holds a few shapes
 
 A diagram is a plain SVG, saved at each change. It opens in a browser and displays on GitHub. It also carries its own source, which is what Stacks reads to keep editing it.
 
+If another program wrote the file since Stacks read it, your drawing stays in the file and the other version is written next to it, as `Plan (conflict 2026-10-31).svg`, and a message says so.
+
 A diagram saved by a newer Stacks than yours opens in the viewer, read-only, with a notice: your version would lose what it does not know if it saved the file.
 
 ![Opening an SVG: without Stacks's source it opens in the viewer; written by a newer Stacks, read-only; otherwise on the canvas, saved with the lowest version that can say what it holds](img/opening-a-diagram-file.svg)

@@ -17,6 +17,7 @@ mod export_pdf;
 mod feedback;
 mod find_bar;
 mod floating;
+mod kept_versions;
 mod keyboard;
 mod keycaps;
 mod launching;

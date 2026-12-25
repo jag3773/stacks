@@ -37,6 +37,7 @@ use logic::relation::Relation;
 use logic::richtext::{self, Span};
 use logic::undo::History;
 use logic::zoom;
+use store::keep::Seen;
 
 actions!(
     canvas,
@@ -291,6 +292,8 @@ pub struct Canvas {
     focus: FocusHandle,
     theme: Theme,
     diagram: Diagram,
+    /// What its file held when it was last read or written.
+    pub seen: Seen,
     selected: Vec<u32>,
     tool: Tool,
     drag: Drag,
@@ -345,11 +348,12 @@ impl Focusable for Canvas {
 }
 
 impl Canvas {
-    pub fn new(diagram: Diagram, theme: Theme, cx: &mut Context<Self>) -> Self {
+    pub fn new(diagram: Diagram, seen: Seen, theme: Theme, cx: &mut Context<Self>) -> Self {
         Self {
             focus: cx.focus_handle(),
             theme,
             diagram,
+            seen,
             selected: Vec::new(),
             tool: Tool::Select,
             drag: Drag::None,
