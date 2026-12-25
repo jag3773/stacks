@@ -3,7 +3,8 @@
 //! heading being typed counts as one: once the caret has left it, not at each save.
 
 use super::*;
-use indexing::{Look, VaultIndex};
+use host::VaultIndex;
+use indexing::Look;
 use store::{StoreError, relink::Relinked};
 
 /// A file to rename or a heading to follow, or both.
@@ -21,36 +22,36 @@ pub(super) struct Change {
     pub(super) what: &'static str,
 }
 
-impl VaultIndex {
-    /// Does it. `waiting`: what the index has not looked at yet, which it must know first.
-    fn carry_out(&self, change: &Change, waiting: &Look) -> Result<Relinked, StoreError> {
-        let inside = |path: &Path| self.vault.relative(path).ok_or(StoreError::Outside(store::VaultPath::root()));
-        let path = inside(&change.path)?;
-        self.write(|index| {
-            if waiting.all {
-                index.refresh()?;
-            } else {
-                index.apply(&waiting.paths.iter().filter_map(|path| self.vault.relative(path)).collect::<Vec<_>>())?;
+/// Does it. `waiting`: what the index has not looked at yet, which it must know first.
+pub(super) fn carry_out(shared: &VaultIndex, change: &Change, waiting: &Look) -> Result<Relinked, StoreError> {
+    let vault = shared.vault();
+    let inside = |path: &Path| vault.relative(path).ok_or(StoreError::Outside(store::VaultPath::root()));
+    let path = inside(&change.path)?;
+    // Another copy of the app, or the agent server, may be renaming in this vault.
+    shared.renaming(|index| {
+        if waiting.all {
+            index.refresh()?;
+        } else {
+            index.apply(&waiting.paths.iter().filter_map(|path| vault.relative(path)).collect::<Vec<_>>())?;
+        }
+        let _held = shared.hold();
+        let mut done = match &change.heading {
+            Some((was, now)) => index.follow_heading(&path, was, now)?,
+            None => Relinked::default(),
+        };
+        let Some(to) = &change.to else { return Ok(done) };
+        let new = inside(to)?;
+        let more = index.rename_and_relink(&path, &new)?;
+        done.rewritten.extend(more.rewritten);
+        done.failed.extend(more.failed);
+        if change.retitle {
+            if let Err(e) = vault::retitle(to, &vault::stem(&change.path), &vault::stem(to)) {
+                done.failed.push((new.clone(), StoreError::Io(new.clone(), e)));
             }
-            let _held = self.hold();
-            let mut done = match &change.heading {
-                Some((was, now)) => index.follow_heading(&path, was, now)?,
-                None => Relinked::default(),
-            };
-            let Some(to) = &change.to else { return Ok(done) };
-            let new = inside(to)?;
-            let more = index.rename_and_relink(&path, &new)?;
-            done.rewritten.extend(more.rewritten);
-            done.failed.extend(more.failed);
-            if change.retitle {
-                if let Err(e) = vault::retitle(to, &vault::stem(&change.path), &vault::stem(to)) {
-                    done.failed.push((new.clone(), StoreError::Io(new.clone(), e)));
-                }
-                index.apply(&[new])?;
-            }
-            Ok(done)
-        })
-    }
+            index.apply(&[new])?;
+        }
+        Ok(done)
+    })
 }
 
 /// The caret is on a heading or on the line that gives the note its title: it is still being written.
@@ -69,20 +70,21 @@ impl Shell {
         let waiting = Look { paths: self.indexing.look.paths.clone(), all: self.indexing.look.all, ..Look::default() };
         cx.spawn(async move |this, cx| {
             let work = change.clone();
-            let done = cx.background_executor().spawn(async move { index.carry_out(&work, &waiting) }).await;
+            let done = cx.background_executor().spawn(async move { carry_out(&index, &work, &waiting) }).await;
             this.update(cx, |this, cx| this.carried(change, done, cx)).ok();
         })
         .detach();
     }
 
     /// The same before the window closes: nothing comes after to finish it.
-    // ponytail: on the UI thread, once, for the note whose title was being typed; the window is going away.
+    // ponytail: on the UI thread, once, for the note whose title was being typed; the window is going away. If
+    // another copy of the app is renaming, it waits for it, ten seconds at most.
     fn carry_now(&mut self, change: Change, cx: &mut Context<Self>) {
         let Some(index) = self.indexing.index.clone().filter(|_| !self.scanning) else {
             return self.carry_alone(change, cx);
         };
         let waiting = std::mem::take(&mut self.indexing.look);
-        let done = index.carry_out(&change, &waiting);
+        let done = carry_out(&index, &change, &waiting);
         self.carried(change, done, cx);
     }
 
@@ -116,7 +118,7 @@ impl Shell {
             self.say(Tone::Failed, format!("{what} « {} » : {}", path.stem(), e.why()), cx);
         }
         if let Some(index) = &self.indexing.index {
-            let rewritten: Vec<PathBuf> = done.rewritten.iter().map(|path| index.vault.absolute(path)).collect();
+            let rewritten: Vec<PathBuf> = done.rewritten.iter().map(|path| index.vault().absolute(path)).collect();
             rewritten.iter().for_each(|path| self.touched(path));
         }
         self.reread_panes(cx);

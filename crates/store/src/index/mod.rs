@@ -29,7 +29,7 @@ use rusqlite::Connection;
 
 use crate::{error::StoreError, files::Vault, walk::WalkReport};
 
-pub use listing::Listing;
+pub use listing::{Listing, Version};
 pub(crate) use names::{Names, is_relative, moved};
 pub use scan::{Progress, RefreshStats};
 pub use search::SearchHit;

@@ -35,6 +35,7 @@ mod render_pure;
 mod safety;
 mod save_close;
 mod settings_page;
+mod shared_index;
 mod sharing;
 mod sheet_header;
 mod sheet_widths;

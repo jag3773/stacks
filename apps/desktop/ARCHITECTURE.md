@@ -16,6 +16,7 @@ apps/desktop      the window
   shell/          the window: owns the panes and the views, routes events, runs the commands
     tests/        the whole app driven by simulated keystrokes
 crates/mcp        `stacks mcp`: JSON-RPC over stdio for an agent. Its texts stay in English
+crates/host       the library's doors to the real computer, and the index of a vault as a program shares it
 crates/library    the research library: lookups, citekeys, inbox, importers, citations
 crates/store      the vault on disk and its index: the only crate that writes the user's files
 crates/platform   the outside world: processes, network, the OS, the app's own files, fonts, drawings
@@ -41,7 +42,7 @@ each, all `impl Shell`:
 | `notes.rs` | opening, previewing, creating, saving notes; links and wikilinks |
 | `vaults.rs` | several vaults: the switcher (`Ctrl+O`), each vault's session kept and brought back on a switch (`switch_to`), names, colours and the rail's band; the list and session formats are pure, in `logic/vaults.rs` |
 | `library.rs` | the vault: choosing it, its lists in memory, icons, backup |
-| `indexing.rs`, `opening.rs` | the vault's index (`VaultIndex`: one connection that writes, one that reads), what is to be looked at again (`Look`) and what the lists do with the answer; opening it, the launch, the watch on other programs |
+| `indexing.rs`, `opening.rs` | the vault's index (`host::VaultIndex`: one connection that writes, one that reads, shared with the library), what is to be looked at again (`Look`) and what the lists do with the answer; opening it, the launch, the watch on other programs |
 | `renames.rs` | files that change name and headings that change words, with the links that follow (`Change`, `Shell::carry`), and when a title being typed counts as one (`settle_titles`) |
 | `lookups.rs` | what the panels ask the index off the UI thread: backlinks, the palette's text search, the front matter of list pages |
 | `replacing.rs` | replacing in the whole vault, and undoing it |
@@ -139,8 +140,13 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
   (`Note` without its text: name, tags, links, aliases, date). The text of the notes is read when a search,
   a replacement or the health page needs it, off the UI thread.
 - **Connections**: the writer is locked for each refresh or rename, in the background; the reader answers the
-  panels meanwhile. Neither lock is held across an `await`, nor taken on the UI thread but to end a title's rename when
-  a tab closes. A save waits only while a rename moves files (`VaultIndex::hold`).
+  panels meanwhile. The library and the other copies of the app write in the same index: the lists are read
+  again when its state is not the one they were made from (`Listed`), whoever wrote. Neither lock is held across an `await`, nor taken on the UI thread but to end a title's rename when
+  a tab closes. A save waits only while a rename moves files (`VaultIndex::hold`; never ask
+  for `write` with it in hand). A rename also waits for one of another process (`Index::renaming_alone`).
+- **Saves**: a note is written only over the text it was read with (`vault::save`, `vault::rewrite`): the new file
+  and the old one change places, and the old one is looked at (`store::fs::replace_if`, as `Vault::write_expecting`
+  does). If another program saved in between, its text goes back, is merged, and the save starts again.
 - **Palette**: name matches first (substring, ranked by position, then subsequence; ties keep the
   most recently opened note first), then notes whose text holds a word that begins with each
   word typed, from the index, off the UI thread (`Palette::set_found`).

@@ -5982,6 +5982,8 @@ dependencies = [
  "embed-resource",
  "gpui",
  "gpui_platform",
+ "host",
+ "library",
  "logic",
  "mcp",
  "platform",

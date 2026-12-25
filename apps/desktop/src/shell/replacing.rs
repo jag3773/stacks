@@ -129,7 +129,7 @@ impl Shell {
     ) {
         // The open note is saved first: the replacement starts from what is on screen.
         self.flush(cx);
-        let Some(vault) = self.indexing.index.as_ref().map(|index| index.vault.clone()) else { return };
+        let Some(vault) = self.indexing.index.as_ref().map(|index| index.vault().clone()) else { return };
         cx.spawn_in(window, async move |this, cx| {
             let wanted = swap.clone();
             let found = cx.background_executor().spawn(async move { plan(&vault, notes, &wanted) }).await;
@@ -146,7 +146,7 @@ impl Shell {
         let Some(index) = self.indexing.index.clone() else { return };
         self.swapped.clear();
         cx.spawn(async move |this, cx| {
-            let work = async move { replace(&index.vault, planned, &swap) };
+            let work = async move { replace(index.vault(), planned, &swap) };
             let done = cx.background_executor().spawn(work).await;
             this.update(cx, |this, cx| {
                 let mut said = format!(
@@ -180,7 +180,7 @@ impl Shell {
             return self.say(Tone::Info, tr("No replacement to undo", "Aucun remplacement à annuler"), cx);
         };
         cx.spawn(async move |this, cx| {
-            let done = cx.background_executor().spawn(async move { restore(&index.vault, swapped) }).await;
+            let done = cx.background_executor().spawn(async move { restore(index.vault(), swapped) }).await;
             this.update(cx, |this, cx| {
                 this.after_swap(&done.written, cx);
                 let said = format!("{} {}", tr("Notes restored:", "Notes rétablies :"), done.written.len());

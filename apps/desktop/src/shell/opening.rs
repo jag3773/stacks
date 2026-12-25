@@ -10,10 +10,11 @@ use std::{
 };
 
 use super::*;
-use indexing::{Found, Indexing, Look, VaultIndex, lock};
+use host::VaultIndex;
+use indexing::{Found, Indexing, Listed, Look, lock};
 use platform::signal::Signal;
 use store::{
-    StoreError, clean,
+    StoreError,
     watch::{self, Seen, Watch},
 };
 
@@ -59,15 +60,10 @@ impl Shell {
             let Ok(Some(index)) = index else { return };
             let read = Arc::new(AtomicUsize::new(0));
             Shell::show_progress(this.clone(), index.clone(), read.clone(), cx);
-            let (work, folder) = (index.clone(), root.clone());
+            let work = index.clone();
             let listing = cx.background_executor().spawn(async move {
-                // What a stopped write left in the vault, then a rename a stopped app did not finish.
-                clean::clean_up(&folder);
-                work.write(|index| {
-                    index.finish_renames()?;
-                    index.refresh_with(&mut |progress| read.store(progress.reparsed as usize, Ordering::Relaxed))?;
-                    Ok::<_, StoreError>(index.listing())
-                })
+                work.catch_up_with(&mut |progress| read.store(progress.reparsed as usize, Ordering::Relaxed))?;
+                Ok::<_, StoreError>(work.write(|index| (Listed::of(index), index.listing())))
             });
             let made = this.update(cx, |this, _| this.indexing.made).unwrap_or(0);
             let listing = listing.await;
@@ -77,7 +73,9 @@ impl Shell {
                 }
                 this.scanning = false;
                 match listing {
-                    Ok(listing) => this.found(Found::All(listing), made, cx),
+                    Ok((listed, listing)) => {
+                        this.found(Found::All(listing), Some(listed), made, cx);
+                    }
                     Err(e) => this.index_failed(&e, cx),
                 }
                 this.count_notes();
@@ -141,13 +139,13 @@ impl Shell {
                         match what {
                             Seen::Paths(paths) => {
                                 let mut look = lock(&seen);
-                                paths.iter().for_each(|path| look.add(work.vault.absolute(path)));
+                                paths.iter().for_each(|path| look.add(work.vault().absolute(path)));
                             }
                             Seen::Lost => lock(&seen).all = true,
                         }
                         signal.raise();
                     };
-                    let vault = index.vault.clone();
+                    let vault = index.vault().clone();
                     let watch = match cfg!(test) {
                         true => None,
                         false => cx.background_executor().spawn(async move { watch::watch(&vault, tell) }).await,

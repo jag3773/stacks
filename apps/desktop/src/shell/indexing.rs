@@ -1,4 +1,4 @@
-//! The index of the open vault (`store::Index`) as the window uses it: told what the app writes and what the
+//! The index of the open vault (`host::VaultIndex`, which the library shares) as the window uses it: told what the app writes and what the
 //! watcher sees, off the UI thread, and read back into the lists (`library.rs`). `opening.rs` opens it.
 
 use std::{
@@ -8,68 +8,60 @@ use std::{
 };
 
 use super::*;
-use store::{Index, StoreError, Vault, VaultPath, index::Listing};
+use host::VaultIndex;
+use store::{
+    Index, StoreError, VaultPath,
+    index::{Listing, Version},
+};
 
 /// Paths told one by one; past that many, the whole vault is looked at.
 const MANY: usize = 500;
-
-/// Two connections to the index, each used by one thread at a time and never by the UI thread: a search does
-/// not wait for a refresh.
-pub(super) struct VaultIndex {
-    pub(super) vault: Vault,
-    writer: Mutex<Index>,
-    reader: Mutex<Index>,
-    /// Held while files change name: a note saved meanwhile waits for its new one (`renames.rs`).
-    pub(super) gate: Mutex<()>,
-}
 
 pub(super) fn lock<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
     of.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-impl VaultIndex {
-    pub(super) fn open(root: &Path) -> Result<VaultIndex, StoreError> {
-        let vault = Vault::open(root)?;
-        let both = |dir: &Path| Ok((Index::attach(&vault, dir)?, Index::attach(&vault, dir)?));
-        // Without a cache folder the app still works: the index is made again at each launch.
-        let (writer, reader) = both(&config::cache_dir()).or_else(|_: StoreError| {
-            both(&std::env::temp_dir().join(format!("stacks-index-{}", std::process::id())))
-        })?;
-        Ok(VaultIndex { vault, writer: Mutex::new(writer), reader: Mutex::new(reader), gate: Mutex::default() })
-    }
+/// What the lists were made from: the state of the index, and what the last look at the vault could not read.
+#[derive(Clone, PartialEq)]
+pub(super) struct Listed {
+    version: Version,
+    unreadable: Vec<(VaultPath, io::ErrorKind)>,
+}
 
-    /// Off the UI thread only: a refresh may hold it for long.
-    pub(super) fn write<T>(&self, act: impl FnOnce(&mut Index) -> T) -> T {
-        act(&mut lock(&self.writer))
+impl Listed {
+    pub(super) fn of(index: &Index) -> Listed {
+        Listed { version: index.version(), unreadable: index.report().unreadable.clone() }
     }
+}
 
-    /// Off the UI thread only.
-    pub(super) fn read<T>(&self, act: impl FnOnce(&Index) -> T) -> T {
-        act(&lock(&self.reader))
-    }
-
-    pub(super) fn hold(&self) -> MutexGuard<'_, ()> {
-        lock(&self.gate)
-    }
-
-    /// The index takes in what `look` says, and answers with what the lists must follow.
-    fn take_in(&self, look: &Look) -> Result<Found, StoreError> {
-        self.write(|index| {
-            if !look.all {
-                let paths: Vec<VaultPath> = look.paths.iter().filter_map(|path| self.vault.relative(path)).collect();
-                index.apply(&paths)?;
-                if paths.iter().all(|path| path.is_note()) {
-                    let row = |path: &PathBuf| Some((path.clone(), index.listed_note(&self.vault.relative(path)?)));
-                    return Ok(Found::Notes(look.paths.iter().filter_map(row).collect()));
-                }
-                return Ok(Found::All(index.listing()));
+/// The index takes in what `look` says, and answers with what the lists must follow.
+/// `listed` is the state the lists show, and the one they will comes with the answer: the library and the other
+/// copies of the app write in the same index, so what changed during this look is not all.
+fn take_in(shared: &VaultIndex, look: &Look, listed: Option<Listed>) -> Result<(Found, Option<Listed>), StoreError> {
+    let vault = shared.vault();
+    shared.write(|index| {
+        if !look.all {
+            let paths: Vec<VaultPath> = look.paths.iter().filter_map(|path| vault.relative(path)).collect();
+            let before = Listed::of(index);
+            index.apply(&paths)?;
+            if paths.iter().all(|path| path.is_note()) {
+                let row = |path: &PathBuf| Some((path.clone(), index.listed_note(&vault.relative(path)?)));
+                let found = Found::Notes(look.paths.iter().filter_map(row).collect());
+                // These notes are then all that the lists lacked.
+                let now = Listed::of(index);
+                let all = listed.as_ref() == Some(&before) && now.version.is_ours_since(&before.version);
+                return Ok((found, if all { Some(now) } else { listed }));
             }
-            let before = (index.writes(), index.report().unreadable.clone());
+        } else {
             index.refresh()?;
-            let same = before == (index.writes(), index.report().unreadable.clone());
-            Ok(if same && !look.list { Found::Nothing } else { Found::All(index.listing()) })
-        })
-    }
+        }
+        // Before the listing: what another process writes during it is listed twice rather than never.
+        let now = Listed::of(index);
+        if look.all && !look.list && listed.as_ref() == Some(&now) {
+            return Ok((Found::Nothing, listed));
+        }
+        Ok((Found::All(index.listing()), Some(now)))
+    })
 }
 
 /// What the index must look at again.
@@ -116,6 +108,7 @@ pub(super) struct Indexing {
     pub(super) index: Option<Arc<VaultIndex>>,
     pub(super) look: Look,
     looking: bool,
+    pub(super) listed: Option<Listed>,
     /// Counts the changes the app made to its lists: a listing read before one of them is not shown.
     pub(super) made: usize,
     /// Counts what the index took in: an answer read before is out of date.
@@ -136,6 +129,7 @@ impl Shell {
         // The whole vault: the panel says it for as long as it lasts, and lists nothing that cannot be opened. The
         // index keeps what it knows.
         if let Some(root) = self.vault.clone().filter(|_| e.path().is_some_and(VaultPath::is_root)) {
+            self.indexing.listed = None;
             self.unreadable = vec![(root, opening::kind_of(e))];
             self.sync(Vec::new(), Vec::new(), Vec::new(), cx);
             return cx.notify();
@@ -175,15 +169,17 @@ impl Shell {
                     if this.indexing.looking && this.closed() {
                         this.indexing.look.join(Look { all: true, list: true, ..Look::default() });
                     }
-                    this.indexing.looking.then(|| (std::mem::take(&mut this.indexing.look), this.indexing.made))
+                    let indexing = &mut this.indexing;
+                    let next = || (std::mem::take(&mut indexing.look), indexing.made, indexing.listed.clone());
+                    indexing.looking.then(next)
                 });
-                let Ok(Some((look, made))) = next else { return };
+                let Ok(Some((look, made, listed))) = next else { return };
                 let work = index.clone();
                 let (found, took) = cx
                     .background_executor()
                     .spawn(async move {
                         let start = Instant::now();
-                        (work.take_in(&look), look.all.then(|| start.elapsed()))
+                        (take_in(&work, &look, listed), look.all.then(|| start.elapsed()))
                     })
                     .await;
                 let current = this.update(cx, |this, cx| {
@@ -192,7 +188,7 @@ impl Shell {
                     }
                     this.indexing.took = took.unwrap_or(this.indexing.took);
                     match found {
-                        Ok(found) => this.found(found, made, cx),
+                        Ok((found, listed)) => this.found(found, listed, made, cx),
                         Err(e) => this.index_failed(&e, cx),
                     }
                     true
@@ -206,7 +202,7 @@ impl Shell {
     }
 
     /// The lists follow what the index found.
-    pub(super) fn found(&mut self, found: Found, made: usize, cx: &mut Context<Self>) {
+    pub(super) fn found(&mut self, found: Found, listed: Option<Listed>, made: usize, cx: &mut Context<Self>) {
         match found {
             Found::Nothing => return,
             // The app changed its lists since: this one is already old, it is read again.
@@ -215,10 +211,12 @@ impl Shell {
                 self.indexing.look.all = true;
             }
             Found::All(listing) => {
+                self.indexing.listed = listed;
                 self.unreadable = listing.unread;
                 self.sync(listing.notes, listing.folders, listing.files, cx);
             }
             Found::Notes(rows) => {
+                self.indexing.listed = listed;
                 let mut renamed = false;
                 for (path, row) in rows {
                     // Written again since: the next look has it.

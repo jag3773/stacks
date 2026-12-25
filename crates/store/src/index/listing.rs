@@ -29,6 +29,22 @@ pub struct Listing {
     pub unread: Vec<(PathBuf, io::ErrorKind)>,
 }
 
+/// A state of the index, as one connection sees it: the same twice, and nothing changed in between, neither
+/// here nor through another connection, of this process or of another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Version {
+    renewed: usize,
+    others: i64,
+    own: u64,
+}
+
+impl Version {
+    /// What changed since `before`, if anything did, was written by this connection.
+    pub fn is_ours_since(&self, before: &Version) -> bool {
+        (self.renewed, self.others) == (before.renewed, before.others)
+    }
+}
+
 /// Why a note in this state has no text; `None` for one that can be opened.
 fn why(state: State) -> Option<io::ErrorKind> {
     match state {
@@ -87,9 +103,13 @@ impl Index {
         Some((self.light(row, at, &written), why))
     }
 
-    /// How much this connection has written: the same number twice, and nothing changed in between.
-    pub fn writes(&self) -> u64 {
-        self.db.total_changes()
+    /// The state the index is in now.
+    pub fn version(&self) -> Version {
+        let others = self.db.prepare_cached("PRAGMA data_version").and_then(|mut asked| {
+            let mut rows = asked.query([])?;
+            rows.next()?.map_or(Ok(0), |row| row.get(0))
+        });
+        Version { renewed: self.renewed, others: self.answer(others), own: self.db.total_changes() }
     }
 
     fn light(&self, row: NoteRow, at: PathBuf, written: &[(String, bool)]) -> Note {

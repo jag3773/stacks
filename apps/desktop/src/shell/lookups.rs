@@ -43,10 +43,10 @@ impl Shell {
         self.backlinks.task = Some(cx.spawn(async move |this, cx| {
             let note = of.clone();
             let work = async move {
-                let found = index.vault.relative(&note).map(|note| index.read(|index| index.backlinks(&note)));
+                let found = index.vault().relative(&note).map(|note| index.read(|index| index.backlinks(&note)));
                 let mut rows: Vec<(PathBuf, String)> = Vec::new();
                 for link in found.unwrap_or_default() {
-                    let from = index.vault.absolute(&link.from);
+                    let from = index.vault().absolute(&link.from);
                     if rows.last().is_none_or(|(last, _)| *last != from) {
                         rows.push((from, link.text));
                     }
@@ -70,7 +70,7 @@ impl Shell {
             let words = query.clone();
             let work = async move {
                 let found = index.read(|index| index.search(&words, FOUND));
-                found.into_iter().map(|hit| (index.vault.absolute(&hit.path), hit.snippet)).collect()
+                found.into_iter().map(|hit| (index.vault().absolute(&hit.path), hit.snippet)).collect()
             };
             let found = cx.background_executor().spawn(work).await;
             palette.update(cx, |palette, cx| palette.set_found(&query, found, cx));
