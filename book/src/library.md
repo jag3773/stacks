@@ -69,6 +69,25 @@ With **Write it again when a source changes** on, the file is written again a fe
 
 **Copy bibliography entry for current reference** copies the entry of one source, in the same format.
 
+## Import from Zotero or from a file
+
+**Import from Zotero** reads a whole Zotero library. In Zotero, install the Better BibTeX extension, choose **File**, then **Export Library**, with the format Better BibTeX JSON, and save the file in your vault. Nothing changes in Zotero.
+
+**Import bibliography file** reads a CSL-JSON, BibTeX, BibLaTeX or RIS file of your vault. The **Import** button of the library's list opens it.
+
+1. Choose the file. The newest ones of your vault are offered.
+2. Say what to do with what it holds:
+   - for Zotero, what each collection becomes: a collection, a reading status, or nothing. **Read the file** lists them;
+   - which tags become properties, one rule to a line: `Own = owned: true`, or `Reviewed-in-* = status: processed`;
+   - the status of the notes that have highlights, and of the others;
+   - whether the missing notes are created, whether notes are renamed to their current citekeys, and whether the values of the file replace yours.
+3. **Preview** counts what will change. Nothing is written yet. Changing a choice drops the preview.
+4. **Import** does it. A message says how far it is, and **Stop** ends it after the note being written.
+
+What you have already is found by its file name, its citekey, its Zotero link, its DOI or ISBN, or its title: importing the same file again updates your notes and makes no doubles. The text of your notes is never changed. PDFs that are not in the vault are listed, not copied.
+
+A report note opens at the end, with every list. **Undo**, in the message, gives your notes back the text they had and puts the new ones in the trash. **Undo last import** does the same later. A note written in since stays as it is, and is named.
+
 ## The inbox
 
 Drop a page saved by a web clipper, a PDF, an EPUB, a Kindle book, a Word or an OpenDocument file in the folder `Inbox` of the vault. Stacks reads the identifier in it, looks the source up, writes its note, and puts the file with your attachments. A message says what was filed. What came while the app was closed is filed when you open it.

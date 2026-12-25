@@ -41,7 +41,7 @@ impl Ticker {
         self.0.stop.load(Ordering::Relaxed)
     }
 
-    fn stop(&self) {
+    pub(super) fn stop(&self) {
         self.0.stop.store(true, Ordering::Relaxed);
     }
 
@@ -283,5 +283,11 @@ impl Shell {
     /// A job is under way, or the names it gave are not all taken in: a save asks where its note is now.
     pub(super) fn library_may_rename(&self) -> bool {
         self.library.jobs.running.is_some() || self.library.shelf.as_ref().is_some_and(|shelf| shelf.has_moves())
+    }
+
+    /// The job under way, for a test to stop it from another thread: the test's clock runs it in one go.
+    #[cfg(test)]
+    pub(super) fn job_under_way(&self) -> Option<Ticker> {
+        self.library.jobs.running.as_ref().map(|(_, _, ticker)| ticker.clone())
     }
 }

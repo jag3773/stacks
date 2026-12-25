@@ -29,7 +29,6 @@ pub(super) enum Undo {
     /// Puts back at `.1`, where it was, what is now at `.0`, in the trash.
     PutBack(PathBuf, PathBuf),
     /// The last import of the library.
-    #[expect(dead_code, reason = "for the import")]
     Import,
     /// The note `.0`, just made with the text `.1`, goes to the trash, unless it has another text by now.
     TrashNew(PathBuf, String),

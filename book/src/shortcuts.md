@@ -21,6 +21,9 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 |  | Copy the open reference as \[@citekey\] |
 |  | Copy the open reference in the format of the bibliography file |
 |  | Write the bibliography file of the settings, for Pandoc, Quarto or LaTeX |
+|  | Bring a Zotero library in, or complete what is here: a preview says what will change |
+|  | Bring in the references of a file of your vault: a preview says what will change |
+|  | Give the notes the text they had before the last import |
 | `Ctrl+Shift+Y` | The library: the list of your sources |
 | `Ctrl+Alt+I` | The inbox: what waits to be filed in the library |
 |  | Create the library's list, a .base file |

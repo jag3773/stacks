@@ -24,6 +24,8 @@ pub(super) struct Lists {
 
 /// The button that adds a source, on the library's own list.
 const ADD_SOURCE: &str = "library-add";
+/// The one that brings in the references of a file.
+const IMPORT: &str = "library-import";
 
 /// The highlights of the PDFs of the selected sources, on the library's own list.
 const EXTRACT: &str = "library-extract";
@@ -44,7 +46,8 @@ fn selection_actions(library: bool) -> Vec<BatchAction> {
 }
 
 fn library_actions() -> Vec<BatchAction> {
-    vec![BatchAction { id: ADD_SOURCE, label: tr("+ Add source", "+ Ajouter une source").into() }]
+    let import = BatchAction { id: IMPORT, label: tr("Import", "Importer").into() };
+    vec![import, BatchAction { id: ADD_SOURCE, label: tr("+ Add source", "+ Ajouter une source").into() }]
 }
 
 impl Shell {
@@ -120,7 +123,7 @@ impl Shell {
                 );
                 return self.say(Tone::Info, said, cx);
             }
-            ListEvent::Act(ADD_SOURCE, _) => ListEvent::Act(ADD_SOURCE, Vec::new()),
+            ListEvent::Act(id @ (ADD_SOURCE | IMPORT), _) => ListEvent::Act(id, Vec::new()),
             ListEvent::Act(id @ (EXTRACT | CITATION | BIBLIOGRAPHY), notes) => ListEvent::Act(id, notes.clone()),
             ListEvent::Act(id, notes) => return self.act_on_notes(id, notes, cx),
         };
@@ -148,6 +151,7 @@ impl Shell {
             }
             ListEvent::Follow(link, _) => self.follow(&link, window, cx),
             ListEvent::Act(ADD_SOURCE, _) => self.add_source(window, cx),
+            ListEvent::Act(IMPORT, _) => self.import_sources(false, window, cx),
             ListEvent::Act(EXTRACT, notes) => self.extract_notes(notes, window, cx),
             ListEvent::Act(CITATION, notes) => self.copy_formatted(notes, Kind::Citation, Form::Text, window, cx),
             ListEvent::Act(BIBLIOGRAPHY, notes) => {

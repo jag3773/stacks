@@ -9,6 +9,7 @@ mod auto;
 mod citations;
 pub mod cite;
 mod dialogs;
+mod import;
 mod jobs;
 mod lists;
 mod pdfs;

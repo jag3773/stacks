@@ -100,6 +100,40 @@ pub(super) fn rows() -> Vec<CommandSpec> {
                 "Copier la référence ouverte dans le format du fichier de bibliographie",
             ))
             .edit(),
+        s::<ImportZotero>()
+            .does(|this, window, cx| this.import_sources(true, window, cx))
+            .label(tr("Import from Zotero (Better BibTeX JSON)", "Importer depuis Zotero (JSON de Better BibTeX)"))
+            .icon("c-file.svg")
+            .group(Library)
+            .help(tr(
+                "Bring a Zotero library in, or complete what is here: a preview says what will change",
+                "Faire entrer une bibliothèque Zotero, ou compléter ce qui est là : un aperçu dit ce qui changera",
+            ))
+            .edit(),
+        s::<ImportFile>()
+            .does(|this, window, cx| this.import_sources(false, window, cx))
+            .label(tr(
+                "Import bibliography file (CSL-JSON, BibTeX, RIS)",
+                "Importer un fichier de bibliographie (CSL-JSON, BibTeX, RIS)",
+            ))
+            .icon("c-file.svg")
+            .group(Library)
+            .also("biblatex mendeley endnote")
+            .help(tr(
+                "Bring in the references of a file of your vault: a preview says what will change",
+                "Faire entrer les références d'un fichier du coffre : un aperçu dit ce qui changera",
+            ))
+            .edit(),
+        s::<UndoImport>()
+            .does(|this, window, cx| this.ask_undo_import(window, cx))
+            .label(tr("Undo last import", "Annuler le dernier import"))
+            .icon("c-undo.svg")
+            .group(Library)
+            .help(tr(
+                "Give the notes the text they had before the last import",
+                "Rendre aux notes le texte qu'elles avaient avant le dernier import",
+            ))
+            .edit(),
         s::<ExportBibliography>()
             .does(|this, window, cx| this.export_bibliography(window, cx))
             .label(tr("Export bibliography", "Exporter la bibliographie"))

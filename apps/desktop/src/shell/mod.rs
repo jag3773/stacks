@@ -26,6 +26,7 @@ mod library_cite;
 mod library_command;
 mod library_dialog;
 mod library_export;
+mod library_import;
 mod library_inbox;
 mod library_jobs;
 mod library_notes;
