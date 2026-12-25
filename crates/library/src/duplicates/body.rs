@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// What puts a blank line after a text.
-fn gap_after(text: &str) -> &'static str {
+pub(crate) fn gap_after(text: &str) -> &'static str {
     match text {
         "" => "",
         t if t.ends_with("\n\n") || t.ends_with("\n\r\n") => "",

@@ -13,7 +13,7 @@ use crate::{
     kindle::kindle_book,
     library::{Completion, Library},
     links::find_links,
-    metadata::lookup::{LookupOptions, lookup},
+    metadata::lookup::lookup,
     network::NetworkTracker,
     properties::PropertyKey::{Collections, Status, Title},
     text::as_text,
@@ -170,9 +170,7 @@ impl<'a> BatchActions<'a> {
             return Ok(true);
         };
         let net = NetworkTracker::new(self.http);
-        let mailto = Some(trim(&settings.crossref_mailto).to_string()).filter(|m| !m.is_empty());
-        let options = LookupOptions { crossref_mailto: mailto, ..LookupOptions::default() };
-        let Some(data) = lookup(&id, &net, library.clock(), &options).await.data else {
+        let Some(data) = lookup(&id, &net, library.clock(), &library.lookup_options()).await.data else {
             let why = if net.unreachable() {
                 tr("couldn't reach the network", "le réseau est injoignable").to_string()
             } else {

@@ -1,13 +1,23 @@
 //! Finds the links to other notes in a note's text, and points them somewhere else. Used to repoint
 //! links when duplicate sources are merged. Wikilinks and Markdown links are found in the whole text,
 //! properties included; links inside code are skipped.
+//!
+//! The app has a reader of links, `logic::markdown::read`, which finds what Obsidian follows. A merge needs
+//! more: a link it does not see is left to a note that goes to the trash. So this one stays, and
+//! also finds, where the app reads plain text:
+//! - `[x](my note.md)`, an address with plain spaces, which the plugin supports;
+//! - links in a comment (`%%`, `<!-- -->`) or between two `$`, which are links again once uncovered;
+//! - Markdown links in the properties, links after a `\`, and a link whose text starts with `^`.
+//!
+//! And a block of code never closed runs to the end of the note here, while the app hides nothing for it.
+//! `tests/links_agree.rs` holds both readers to the same answer on everything else.
 
 pub(crate) mod code;
 mod destination;
 
 use std::ops::Range;
 
-use crate::js::{decode_uri, encode_uri, re, trim};
+use crate::js::{decode_uri_component, encode_uri, re, trim};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LinkKind {
@@ -48,21 +58,30 @@ pub fn find_links(text: &str) -> Vec<FoundLink> {
 
 fn wikilinks(text: &str, masked: &str) -> Vec<FoundLink> {
     let mut out = Vec::new();
-    for m in re!(r"(!?)\[\[([^\]\n]+?)\]\]").captures_iter(masked) {
-        let (Some(whole), Some(inner)) = (m.get(0), m.get(2)) else { continue };
-        // Masking keeps the place of every byte, and a match starts and ends on ASCII.
-        let inner = &text[inner.range()];
+    let mut at = 0;
+    while let Some(start) = masked[at..].find("[[").map(|n| at + n) {
+        // Brackets hidden in code are those of no link, but no name holds them either.
+        let len = wiki_len(&masked[start + 2..]).filter(|len| wiki_len(&text[start + 2..]) == Some(*len));
+        let Some(len) = len else {
+            at = start + 1;
+            continue;
+        };
+        at = start + len + 4;
+        // Masking keeps the place of every byte, and a link starts and ends on ASCII.
+        let inner = &text[start + 2..at - 2];
         let bar = inner.find('|').unwrap_or(inner.len());
         // In a table the bar of an alias is escaped: `[[note\|alias]]`.
         let cut = if bar < inner.len() && inner[..bar].ends_with('\\') { bar - 1 } else { bar };
         let (path, display) = inner.split_at(cut);
         let (target, subpath) = split_subpath(path);
+        let embed = masked[..start].ends_with('!');
+        let start = start - usize::from(embed);
         out.push(FoundLink {
-            start: whole.start(),
-            end: whole.end(),
-            original: text[whole.range()].to_string(),
+            start,
+            end: at,
+            original: text[start..at].to_string(),
             kind: LinkKind::Wiki,
-            embed: !m[1].is_empty(),
+            embed,
             target: trim(target).to_string(),
             subpath: subpath.to_string(),
             display: display.to_string(),
@@ -71,30 +90,53 @@ fn wikilinks(text: &str, masked: &str) -> Vec<FoundLink> {
     out
 }
 
+/// How long a wikilink is between its brackets. Its name holds none; its alias may, but not another link.
+fn wiki_len(rest: &str) -> Option<usize> {
+    let name = rest.find(['|', '[', ']', '\n'])?;
+    let mut end = name;
+    if rest[name..].starts_with('|') {
+        loop {
+            end += rest[end..].find(['[', ']', '\n'])?;
+            match &rest.as_bytes()[end..] {
+                [b']', b']', ..] => break,
+                [b'[', b'[', ..] | [b'\n', ..] => return None,
+                _ => end += 1,
+            }
+        }
+    }
+    (end > 0 && rest[end..].starts_with("]]")).then_some(end)
+}
+
 fn markdown_links(text: &str, masked: &str, wikilinks: &[FoundLink]) -> Vec<FoundLink> {
-    let mut out = Vec::new();
-    let mut last_end = 0;
-    for m in re!(r"(!?)\[([^\]\n]*)\]\(").captures_iter(masked) {
-        let (Some(open), Some(display)) = (m.get(0), m.get(2)) else { continue };
-        let (mut start, mut display, mut embed) = (open.start(), display.range(), !m[1].is_empty());
-        // In the alias of a wikilink, or in the title of the link before, it is not a link of its own.
-        let before = wikilinks.partition_point(|w| w.start <= start);
-        if start < last_end || before > 0 && start < wikilinks[before - 1].end {
+    let (mut out, mut wikilinks) = (Vec::new(), wikilinks.iter().peekable());
+    // The brackets still open on the line: that of an image inside the text of a link closes first.
+    let mut open: Vec<usize> = Vec::new();
+    let mut at = 0;
+    while let Some(next) = masked[at..].find(['[', ']', '\n', '\\']).map(|n| at + n) {
+        at = next + 1;
+        // In the alias of a wikilink, or in the address of the link before, there is no link of its own.
+        while let Some(w) = wikilinks.next_if(|w| w.start <= next) {
+            at = at.max(w.end);
+        }
+        if at > next + 1 {
             continue;
         }
-        let Some((blanked, end)) = destination::read(masked, open.end()) else { continue };
-        // Read again from the note itself, as the text below: a rewrite must not lose the code in it.
-        let whole = destination::read(text, open.end()).filter(|(_, same)| *same == end);
-        let dest = whole.map_or(blanked, |(dest, _)| dest);
-        last_end = end;
-        // An image that is itself a link, `[![cover](a.png)](note.md)`: the match began at the outer one.
-        let outer = masked[end..].starts_with("](").then(|| destination::read(text, end + 2)).flatten();
-        if let Some((dest, outer_end)) = outer.filter(|_| !embed && masked[display.clone()].starts_with("![")) {
-            out.extend(markdown_link(text, start..outer_end, start + 1..end, false, dest));
-            last_end = outer_end;
-            (start, display, embed) = (start + 1, display.start + 2..display.end, true);
+        match masked.as_bytes()[next] {
+            b'[' => open.push(next),
+            b'\n' => open.clear(),
+            b'\\' => at += usize::from(masked[at..].starts_with([']', '\\'])),
+            _ => {
+                let Some(start) = open.pop() else { continue };
+                let inside = masked[at..].starts_with('(').then(|| destination::read(masked, at + 1));
+                let Some((blanked, end)) = inside.flatten() else { continue };
+                // Read again from the note itself, as the text below: a rewrite must not lose the code in it.
+                let whole = destination::read(text, at + 1).filter(|(_, same)| *same == end);
+                let dest = whole.map_or(blanked, |(dest, _)| dest);
+                let embed = masked[..start].ends_with('!');
+                out.extend(markdown_link(text, start - usize::from(embed)..end, start + 1..next, embed, dest));
+                at = end;
+            }
         }
-        out.extend(markdown_link(text, start..end, display, embed, dest));
     }
     out
 }
@@ -104,16 +146,18 @@ fn markdown_link(text: &str, at: Range<usize>, display: Range<usize>, embed: boo
     if dest.is_empty() || re!(r"(?i)^[a-z][a-z0-9+.-]*:").is_match(&dest) {
         return None;
     }
-    let decoded = decode_uri(&dest).unwrap_or(dest);
-    let (target, subpath) = split_subpath(&decoded);
+    // Cut first: a `%23` is a `#` of the name.
+    let (target, subpath) = split_subpath(&dest);
+    let decoded = |part: &str| decode_uri_component(part).unwrap_or_else(|| part.to_string());
+    let (target, subpath) = (decoded(target), decoded(subpath));
     (!target.is_empty()).then(|| FoundLink {
         start: at.start,
         end: at.end,
         original: text[at].to_string(),
         kind: LinkKind::Markdown,
         embed,
-        target: target.to_string(),
-        subpath: subpath.to_string(),
+        target,
+        subpath,
         display: text[display].to_string(),
     })
 }
@@ -128,7 +172,10 @@ pub fn retarget(link: &FoundLink, path: &str) -> String {
     let is_md = |p: &str| p.to_ascii_lowercase().ends_with(".md");
     let extension = if is_md(&link.target) && !is_md(path) { ".md" } else { "" };
     let dest = encode_uri(&format!("{path}{extension}")).replace('(', "%28").replace(')', "%29");
-    format!("{bang}[{}]({dest}{})", link.display, link.subpath.replace(' ', "%20"))
+    // Its escapes were read: written plain, a `)` would end the link.
+    let escapes = [("%", "%25"), (" ", "%20"), ("(", "%28"), (")", "%29")];
+    let subpath = escapes.iter().fold(link.subpath.clone(), |text, (c, escape)| text.replace(c, escape));
+    format!("{bang}[{}]({dest}{subpath})", link.display)
 }
 
 /// Points each link to the path `to` gives for it, and leaves the others. Gives the new text, and how many

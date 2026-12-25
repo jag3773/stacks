@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, HashMap};
 use logic::{front::PropertyValue, lang::tr, path::VaultPath};
 use unicode_normalization::UnicodeNormalization;
 
+pub(crate) use body::gap_after;
 pub use body::{BodyMerge, merge_body, paragraphs, split_note};
 pub use choice::{MergeChoice, Ticket};
 pub use properties::{ChangeKind, MergeOptions, PropertyChange, merge_properties};

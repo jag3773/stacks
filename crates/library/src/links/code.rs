@@ -44,7 +44,12 @@ fn mask_fences(text: &str) -> String {
     out
 }
 
-/// Inline code: as many backticks to close as to open, and no blank line between.
+/// A blank line, or one that starts a heading, an item of a list or a row of a table.
+fn ends_paragraph(text: &str) -> bool {
+    re!(r"\n[ \t>]*(?:\r?\n|#{1,6}[ \t]|[-*+][ \t]|\d{1,9}[.)][ \t]|\|)").is_match(text)
+}
+
+/// Inline code: as many backticks to close as to open, in one paragraph.
 fn mask_inline(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -59,7 +64,7 @@ fn mask_inline(text: &str) -> String {
             let close = (first > 0).then(|| after[first..].find(&mark[..n]))??;
             // The mark is then a mark alone, and the next one may open code of its own.
             let inside = &after[..first + close];
-            if inside.contains("\n\n") || inside.contains("\n\r\n") {
+            if inside.contains('\n') && ends_paragraph(inside) {
                 return None;
             }
             Some((ticks - n, ticks + first + close + n))

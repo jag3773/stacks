@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::{
-    duplicates::paragraphs,
+    duplicates::{gap_after, paragraphs},
     js::{collapse_space, re},
 };
 
@@ -52,11 +52,5 @@ pub fn add_kindle_highlights(reference: &str, kindle: &str) -> Option<String> {
     if added.is_empty() {
         return None;
     }
-    let gap = match reference {
-        "" => "",
-        _ if reference.ends_with("\n\n") => "",
-        _ if reference.ends_with('\n') => "\n",
-        _ => "\n\n",
-    };
-    Some(format!("{reference}{gap}{}\n", added.join("\n\n")))
+    Some(format!("{reference}{}{}\n", gap_after(reference), added.join("\n\n")))
 }

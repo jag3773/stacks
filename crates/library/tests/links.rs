@@ -132,3 +132,37 @@ fn code_that_only_looks_open_hides_no_link() {
     // A block in a list is code too.
     assert_eq!(targets(&find_links("- x\n  ```\n  [[a]]\n     ```\n[[b]]")), ["b"]);
 }
+
+/// A link a merge does not see is left to the note that goes to the trash.
+#[test]
+fn links_beside_or_around_other_marks_are_found() {
+    for (text, wanted) in [
+        ("[[a [[b]]", "b"),
+        ("[[a|x] y]]", "a"),
+        ("[see ![c](https://e.org/i.png)](n.md)", "n.md"),
+        ("[x [y] z](n.md)", "n.md"),
+        ("one ` tick\n- [[a]] and ` another", "a"),
+        ("one ` tick\n# [[a]] ` b", "a"),
+    ] {
+        assert_eq!(targets(&find_links(text)), [wanted], "{text}");
+    }
+}
+
+#[test]
+fn a_mark_of_addresses_in_a_name_is_read_and_written_as_one() {
+    let links = find_links("[t](c%23d%20%28e%29.md#f%20%28g%29%25)");
+    assert_eq!((links[0].target.as_str(), links[0].subpath.as_str()), ("c#d (e).md", "#f (g)%"));
+    let new = retarget(&links[0], "n");
+    assert_eq!(new, "[t](n.md#f%20%28g%29%25)");
+    assert_eq!(find_links(&new)[0].subpath, links[0].subpath);
+}
+
+/// Thousands of brackets on one line, as a hostile page may give a clipper.
+#[test]
+fn a_line_of_brackets_is_read_in_one_go() {
+    for part in ["[", "[[", "[[a|", "[a](", "](", "[![", "\\]", "[`"] {
+        let start = std::time::Instant::now();
+        find_links(&part.repeat(50_000));
+        assert!(start.elapsed().as_secs() < 20, "{part}");
+    }
+}
