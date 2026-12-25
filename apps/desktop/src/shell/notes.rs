@@ -277,9 +277,13 @@ impl Shell {
             // Nor does it move the reader: an agent writing at the end leaves cursor and scroll
             // where they were.
             let (preview, page) = (self.pane_mut().preview, self.pane_mut().take_page());
+            let old = self.pane().editor.read(cx).text().to_string();
             let (at, scroll) = self.pane().editor.read(cx).view();
             if self.load_note(&path, cx) {
-                self.pane().editor.update(cx, |e, cx| e.set_view(at, scroll, cx));
+                self.pane().editor.update(cx, |e, cx| {
+                    let at = logic::merge::follow(&old, e.text(), at);
+                    e.set_view(at, scroll, cx);
+                });
             }
             self.pane_mut().preview = preview;
             if let Some(page) = page {

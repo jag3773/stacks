@@ -47,6 +47,22 @@ pub fn onto(base: &str, ours: &str, theirs: &str) -> Option<Vec<(Range<usize>, S
     Some(edits)
 }
 
+/// Where the byte `at` of `old` is in `new`, what another program made of it: at the same place in the same line. In
+/// a block that changed, as far from its start as it was.
+pub fn follow(old: &str, new: &str, at: usize) -> usize {
+    let mut moved = at;
+    for (range, with) in onto(old, old, new).unwrap_or_default() {
+        let past = range.end < at || range.end == at && !range.is_empty() && old[..at].ends_with('\n');
+        if past {
+            moved = moved + with.len() - range.len();
+        } else if range.start < at {
+            let start = moved - (at - range.start);
+            return start + (at - range.start).min(with.len());
+        }
+    }
+    moved
+}
+
 fn lines(text: &str) -> Vec<&str> {
     text.split_inclusive('\n').collect()
 }
@@ -109,6 +125,26 @@ mod tests {
             text.replace_range(range, &with);
         }
         Some(text)
+    }
+
+    #[test]
+    fn a_place_follows_its_line() {
+        let old = "---\nstatus: unread\n---\nTexte.\nFin";
+        let follows = |new: &str| {
+            for (at, part) in [(old.find("xte").unwrap(), "xte"), (old.find("Fin").unwrap(), "Fin")] {
+                assert!(new[follow(old, new, at)..].starts_with(part), "{part} in {new}");
+            }
+        };
+        follows("---\nstatus: reading\n---\nTexte.\nFin");
+        follows("---\n---\nTexte.\nFin\n\n## Added\n");
+        follows("---\nstatus: unread\nplus: 1\n---\nune\nTexte.\nFin\n\n## Added\n");
+        // The end stays the end of its line when something is added after it.
+        let new = format!("{old}\n\n## Added\n");
+        assert_eq!(follow(old, &new, old.len()), old.len());
+        assert_eq!(follow("a\n", "a\nb\n", 2), 2);
+        // What is gone leaves the place where it was.
+        assert_eq!(follow("a\nlong line\nc", "a\nb\nc", 9), 4);
+        assert_eq!(follow("abc", "", 3), 0);
     }
 
     #[test]
