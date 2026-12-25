@@ -12,6 +12,7 @@ mod dialogs;
 mod hostile;
 mod import;
 mod jobs;
+mod keyboard;
 mod leaving;
 mod lists;
 mod pdfs;
