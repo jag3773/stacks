@@ -21,7 +21,7 @@ You need [rustup](https://rustup.rs/), which installs the right Rust by itself, 
 
 | Command | Does |
 |---|---|
-| `make run` | builds and opens the app |
+| `make run` | fetches PDFium, which reads PDFs, then builds and opens the app |
 | `make check` | format, lints, licences, the web build of the pure crates (needs `cargo-deny`) |
 | `make test` | the tests (needs `cargo-nextest`) |
 

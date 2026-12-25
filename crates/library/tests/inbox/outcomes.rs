@@ -54,6 +54,49 @@ fn a_stopped_library_ends_the_round() {
     assert!(s.has("Inbox/b.pdf"));
 }
 
+/// A reader that knows no password and mends nothing: it reads the PDFs that say `good`.
+struct Picky;
+
+impl PdfReader for Picky {
+    fn opening(&self, pdf: &[u8], _: usize) -> Result<Opening, PdfReadError> {
+        let has = |word: &str| pdf.windows(word.len()).any(|part| part == word.as_bytes());
+        match (has("good"), has("locked")) {
+            (true, _) => Ok(Opening::default()),
+            (_, true) => Err(PdfReadError::Encrypted),
+            _ => Err(PdfReadError::Unreadable("no reader".into())),
+        }
+    }
+
+    fn annotations(&self, _: &[u8]) -> Result<AnnotatedPdf, PdfReadError> {
+        Ok(AnnotatedPdf::default())
+    }
+}
+
+/// Plan, task 15, step 4.
+#[test]
+fn inbox_skips_bad_file_and_files_the_rest() {
+    let files = [("a", "good a"), ("b", "locked"), ("c", "bad"), ("d", "good d")]
+        .map(|(name, text)| (format!("Inbox/{name}.pdf"), pdf_file(text)));
+    let files: Vec<_> = files.iter().map(|(p, text)| (p.as_str(), text.as_str())).collect();
+    for mode in [Mode::Automatic, Mode::Asked] {
+        let s = setup_with(&files, Arc::new(Picky), |_| {});
+        let mut told = Vec::new();
+        let tell = |file: &VaultPath, done: &Result<Outcome, LibraryError>| {
+            let done = done.as_ref().unwrap();
+            assert!(!done.is_worth_retrying());
+            told.push((done.note().is_some(), done.message(file).unwrap()));
+        };
+        let tally = run(s.inbox.process_all(mode, tell)).unwrap();
+        assert_eq!((tally.done, tally.total), (2, 4));
+        assert_eq!(told.iter().map(|(filed, _)| *filed).collect::<Vec<_>>(), [true, false, false, true]);
+        assert_eq!(told[1].1, "b.pdf est protégé par un mot de passe ; laissé dans la boîte de réception.");
+        let unread = "c.pdf n'a pas pu être lu comme un PDF (no reader) ; laissé dans la boîte de réception.";
+        assert_eq!(told[2].1, unread);
+        assert!(s.has("Inbox/b.pdf") && s.has("Inbox/c.pdf") && !s.has("Inbox/a.pdf") && !s.has("Inbox/d.pdf"));
+        assert_eq!(s.references().len(), 2);
+    }
+}
+
 /// The app runs all of this on its background threads.
 #[test]
 fn the_work_can_go_to_any_thread() {

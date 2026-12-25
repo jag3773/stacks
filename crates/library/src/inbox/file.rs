@@ -18,6 +18,7 @@ use crate::{
         types::ReferenceData,
     },
     network::{NetworkTracker, looks_complete},
+    pdf::PdfReadError,
     pdf_front::{PdfInfo, read_front},
     traits::LibraryError,
 };
@@ -41,7 +42,11 @@ impl Inbox {
         if !whole && (mode == Mode::Automatic || bytes.is_empty() || !self.is_at_rest(file)) {
             return Ok(Outcome::Incomplete);
         }
-        let info = self.read(format, &bytes);
+        let info = match self.read(format, &bytes) {
+            Ok(info) => info,
+            // Filed now, it would be a source with a file's name for a title, and nobody would know.
+            Err(why) => return Ok(Outcome::Unread(why)),
+        };
 
         let net = NetworkTracker::new(&*self.http);
         let options = library.lookup_options();
@@ -96,19 +101,20 @@ impl Inbox {
         written.is_none_or(|ms| self.library.clock().now_ms().abs_diff(ms) >= AT_REST_MS)
     }
 
-    /// What a file says about itself; `None` when it cannot be read as its format: its name then does.
-    fn read(&self, format: InboxFormat, bytes: &[u8]) -> Option<FileInfo> {
+    /// What a file says about itself; `None` when it cannot be read as its format: its name then does. A PDF
+    /// that cannot be read is an error: the reader may be missing, or the file want its password.
+    fn read(&self, format: InboxFormat, bytes: &[u8]) -> Result<Option<FileInfo>, PdfReadError> {
         if format != InboxFormat::Pdf {
-            return read_file(format, bytes).ok();
+            return Ok(read_file(format, bytes).ok());
         }
-        let pdf = PdfInfo::from(self.pdf.opening(bytes, PAGES).ok()?);
+        let pdf = PdfInfo::from(self.pdf.opening(bytes, PAGES)?);
         // The first page has what the document's properties leave out: the byline and, for a page printed
         // from a browser, its address and the day.
         let front = read_front(&pdf.lines, pdf.creator.as_deref(), pdf.created.as_deref());
         let split = |line: String| -> Vec<String> {
             re!(r"\s*(?:;|,| and )\s*").split(&line).filter(|name| !name.is_empty()).map(String::from).collect()
         };
-        Some(FileInfo {
+        Ok(Some(FileInfo {
             text: pdf.text,
             title: pdf.title,
             authors: pdf.author.map_or(front.authors, split),
@@ -116,7 +122,7 @@ impl Inbox {
             url: front.url,
             accessed: front.accessed,
             ..FileInfo::default()
-        })
+        }))
     }
 }
 

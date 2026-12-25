@@ -90,7 +90,9 @@ A report note opens at the end, with every list. **Undo**, in the message, gives
 
 Drop a page saved by a web clipper, a PDF, an EPUB, a Kindle book, a Word or an OpenDocument file in the folder `Inbox` of the vault. Stacks reads the identifier in it, looks the source up, writes its note, and puts the file with your attachments. A message says what was filed. What came while the app was closed is filed when you open it.
 
-What cannot be filed stays where it is. `Ctrl + Alt + I` shows it, with the reason under each name:
+A PDF without a DOI or an ISBN is filed under its title or its file name.
+
+What cannot be filed stays where it is: a clip without an address, a PDF that is damaged or needs a password. `Ctrl + Alt + I` shows it, with the reason under each name:
 
 - `Enter`, or **File it now**, tries again. **File all** does so for everything, and so does **Process inbox now** in the palette.
 - **Enter by hand** opens the form for a file no service knows. The file goes with the source you describe.

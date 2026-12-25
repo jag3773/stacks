@@ -21,8 +21,9 @@ test:
 bench:
 	cargo nextest run --workspace --locked --release --run-ignored ignored-only --test-threads 1 --no-capture
 
+# With PDFium, which reads PDFs: the app does not look for it in the build folder by itself.
 run:
-	cargo run --release --locked -p stacks
+	pdfium="$$(cargo xtask pdfium)" && STACKS_PDFIUM="$$pdfium" cargo run --release --locked -p stacks
 
 # The user guide: the shortcuts page is written from the help panel, then the book is built into
 # book/book/ (needs mdbook: `cargo install mdbook`).

@@ -2,8 +2,9 @@
 //! it belongs to.
 //!
 //! A file is moved only once everything about it is known: while the network is down, while it is still
-//! being written, or when the library has it already, it stays where it is. Lookups are made before the
-//! library is taken for oneself, and what they were made from is read again right before writing.
+//! being written, when it is a PDF that cannot be read, or when the library has it already, it stays where
+//! it is. Lookups are made before the library is taken for oneself, and what they were made from is read again
+//! right before writing.
 
 mod clip;
 mod file;

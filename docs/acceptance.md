@@ -56,7 +56,8 @@ Drop each in the inbox folder, then run **Process inbox now**.
 - [ ] A PDF of an article.
 - [ ] An EPUB.
 - [ ] A page saved by your web clipper.
-- [ ] Something that cannot be identified: it stays, with the reason under its name.
+- [ ] A PDF without a DOI or an ISBN: it is filed under its title or its file name.
+- [ ] A web clip without an address, and a PDF that needs a password: each stays, with the reason under its name.
 
 ## 6. Highlights and the tablet
 

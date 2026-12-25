@@ -5,6 +5,8 @@ use logic::{
     path::VaultPath,
 };
 
+use crate::pdf::PdfReadError;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     /// A web clip became this reference.
@@ -25,6 +27,8 @@ pub enum Outcome {
     Offline,
     /// The file is not whole: something may still be writing it.
     Incomplete,
+    /// A PDF that needs its password, is damaged, or that nothing here can read.
+    Unread(PdfReadError),
     /// It is no longer what was looked up.
     Changed,
     /// It is not there any more, not one the inbox files, or the automatic work is off.
@@ -77,6 +81,12 @@ impl Outcome {
                 ),
                 tr("until it is complete", "jusqu'à ce qu'il soit entier")
             ),
+            Outcome::Unread(PdfReadError::Encrypted) => {
+                format!("{item} {}{stays}.", tr("is password-protected", "est protégé par un mot de passe"))
+            }
+            Outcome::Unread(PdfReadError::Unreadable(why)) => {
+                format!("{item} {} ({why}){stays}.", tr("couldn't be read as a PDF", "n'a pas pu être lu comme un PDF"))
+            }
             Outcome::Changed => {
                 format!("{item} {}{stays}.", tr("changed during its lookup", "a changé pendant sa recherche"))
             }
