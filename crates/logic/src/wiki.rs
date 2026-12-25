@@ -42,7 +42,7 @@ pub fn resolve_from<'a>(
 /// reaches, in the order of `resolve`: a name before an alias, the first by `Note::rank` on a tie.
 pub fn by_key<'a>(notes: impl Iterator<Item = &'a Note> + Clone) -> HashMap<NoteKey, usize> {
     let mut ranked: Vec<(usize, &Note)> = notes.enumerate().collect();
-    ranked.sort_by(|(_, a), (_, b)| a.rank().cmp(&b.rank()));
+    ranked.sort_by_cached_key(|(_, note)| note.rank());
     let mut keys = HashMap::with_capacity(ranked.len());
     for (i, note) in &ranked {
         keys.entry(NoteKey::of(&note.name)).or_insert(*i);
