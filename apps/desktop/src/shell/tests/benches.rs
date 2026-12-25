@@ -421,9 +421,11 @@ fn bench_scale(cx: &mut TestAppContext) {
         let start = Instant::now();
         shell.update(cx, |s, cx| s.flush(cx));
         let saved = start.elapsed();
-        // The palette over the whole vault: open it, then type a letter in it.
+        // The palette over the whole vault: open it, then type a letter in it. A test has one thread: the count of
+        // broken links, which the app makes off the UI thread, is in the second time and not in the first.
         let start = Instant::now();
-        cx.simulate_keystrokes("secondary-p");
+        shell.update_in(cx, |s, window, cx| s.show_palette("", window, cx));
+        let shown = start.elapsed();
         cx.run_until_parked();
         let palette = start.elapsed();
         let start = Instant::now();
@@ -461,7 +463,8 @@ fn bench_scale(cx: &mut TestAppContext) {
             ("open", open, OPENING),
             ("keystroke", typing, GESTURE),
             ("save", saved, OPENING),
-            ("palette", palette, GESTURE),
+            ("palette, to the end of the event", shown, GESTURE),
+            ("palette, with all its work", palette, GESTURE),
             ("palette letter", letter, GESTURE),
             ("palette word", absent, GESTURE),
             ("note written elsewhere", outside, OPENING),
@@ -469,7 +472,7 @@ fn bench_scale(cx: &mut TestAppContext) {
             within(&format!("{notes} notes, {what}"), took, ceiling);
         }
         rows.push(format!(
-            "| {notes} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {memory} |",
+            "| {notes} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {memory} |",
             ms(scan),
             ms(rescan),
             ms(fingerprint),
@@ -477,6 +480,7 @@ fn bench_scale(cx: &mut TestAppContext) {
             ms(open),
             ms(typing),
             ms(saved),
+            ms(shown),
             ms(palette),
             ms(letter),
             ms(absent),
@@ -491,9 +495,9 @@ fn bench_scale(cx: &mut TestAppContext) {
         cx.run_until_parked();
     }
     println!(
-        "\n| notes | scan (ms) | rescan (ms) | fingerprint (ms) | startup (ms) | open 5000 l. (ms) | keystroke 5000 l. (ms) | save 5000 l. (ms) | palette: open (ms) | palette: one letter (ms) | palette: a letter of a word in no note (ms) | note written elsewhere, main thread (ms) | memory (MB) |"
+        "\n| notes | scan (ms) | rescan (ms) | fingerprint (ms) | startup (ms) | open 5000 l. (ms) | keystroke 5000 l. (ms) | save 5000 l. (ms) | palette: open (ms) | palette: with the count of broken links (ms) | palette: one letter (ms) | palette: a letter of a word in no note (ms) | note written elsewhere, main thread (ms) | memory (MB) |"
     );
-    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     rows.iter().for_each(|row| println!("{row}"));
 }
 
