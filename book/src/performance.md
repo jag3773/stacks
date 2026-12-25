@@ -2,6 +2,8 @@
 
 Measured on the author's machine (Intel Core i9-13900H, Linux, release build), on vaults of 30-line notes linked to each other.
 
+The tables under *The app*, *One gesture* and *Large files* are those of Bref 0.4.9, the app Stacks comes from. They have not been measured again on that machine; what was measured on Stacks is under [Opening a big vault](#opening-a-big-vault) and [Stacks itself](#stacks-itself).
+
 ## The app
 
 | Vault | 1,000 notes | 5,000 notes | 20,000 notes |
@@ -12,7 +14,7 @@ Measured on the author's machine (Intel Core i9-13900H, Linux, release build), o
 | A note written by another program shows up | in 0.3 to 0.45 s | in 0.3 to 0.45 s | in 0.4 to 0.55 s |
 | Memory | 62 MB | 86 MB | 180 MB |
 
-At rest, Stacks uses 0.3 % of one processor core.
+At rest, it uses 0.3 % of one processor core.
 
 ## Opening a big vault
 
@@ -27,7 +29,7 @@ A search of the whole vault takes 0.5 to 1.2 s there: it reads the files, so it 
 
 ## One gesture
 
-The time Stacks spends between a key and the frame it hands to the graphics card, measured without a display. Drawing comes on top; a screen at 120 Hz leaves 8 ms for both.
+The time spent between a key and the frame it hands to the graphics card, measured without a display. Drawing comes on top; a screen at 120 Hz leaves 8 ms for both.
 
 | Gesture | Work before the frame is drawn |
 |---|---|
@@ -42,6 +44,17 @@ The time Stacks spends between a key and the frame it hands to the graphics card
 - A table of 1,400 rows with a running total in each row: about 25 ms per keystroke. See [Formulas](tables.md#formulas).
 - A table of 300,000 rows in a note opens in about 40 ms, and typing in it takes under 10 ms. See [Very large tables](tables.md#very-large-tables).
 - A CSV file of a million rows is parsed in under a tenth of a second, and a million rows cost about 12 MB. See [CSV and TSV files](csv.md).
+
+## Stacks itself
+
+The same benchmarks, run on Stacks before its first release, without a display, on a shared virtual machine with four cores. It is slower than the machine above, so the two sets of figures do not compare.
+
+| Vault | 1,000 notes | 5,000 notes | 20,000 notes |
+|---|---|---|---|
+| A letter in a note of 5,000 lines | 2.4 ms | 2.6 ms | 2.3 ms |
+| A letter in the palette | 2.6 ms | 3.0 ms | 3.7 ms |
+| A note written by another program, work in the window's thread | 11 ms | 32 ms | 124 ms |
+| Memory of the benchmark | 74 MB | 163 MB | 341 MB |
 
 ## Where the figures come from
 

@@ -8,7 +8,7 @@ New here? [Install Stacks](install.md), then read [First steps](first-steps.md).
 
 | | |
 |---|---|
-| **Fast** | The window opens in about 75 ms. A keystroke costs about a millisecond, even in a note of 5,000 lines. See [Performance](performance.md). |
+| **Fast** | The window opens without waiting for the vault to be read. A keystroke costs a few milliseconds, even in a note of 5,000 lines. See [Performance](performance.md). |
 | **Plain files** | One `.md` file per note, in a folder called the *vault*. An existing folder of Markdown notes works as is, front matter included. See [Files on disk](vault.md). |
 | **Styled as you type** | Headings grow, bold and italics render, markers stay visible but dimmed. The file stays plain Markdown. See [Writing notes](writing.md). |
 | **Tables** | Cells wrap, `Tab` moves between them, pasting from a spreadsheet works, and a cell that starts with `=` computes. See [Tables and formulas](tables.md). |
