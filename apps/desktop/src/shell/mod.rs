@@ -17,6 +17,7 @@ mod library;
 mod listing;
 mod lookups;
 mod menu;
+mod note_card;
 mod notes;
 mod opening;
 mod palette_open;
@@ -59,7 +60,7 @@ use crate::ui::{
     theme::{Page, THEMES, Theme, Wide},
     widgets::{drag_window, icon_button, keycaps},
 };
-use crate::views::{canvas, editor, field, graph, kanban, nav, palette, sheet, viewer};
+use crate::views::{canvas, editor, field, graph, kanban, nav, palette, properties, sheet, viewer};
 use logic::lang::{date_name, time_name, tr};
 use logic::{
     self, commands, diagram, embed, history, import,
@@ -201,6 +202,7 @@ struct Shell {
     vault_find: Option<search::VaultFind>,
     /// What was read off the UI thread for the panels (`lookups.rs`).
     backlinks: lookups::Backlinks,
+    properties: note_card::PropertyNames,
     fronts: lookups::Fronts,
     /// The search of the words typed in the palette; dropped, its answer is lost.
     palette_search: Option<Task<()>>,
@@ -280,6 +282,7 @@ impl Shell {
         });
         cx.on_app_quit(|this, cx| {
             this.each_pane(|this| {
+                this.keep_card(cx);
                 this.flush_one(cx);
                 this.settle_title(true, cx);
                 this.leave(cx);
@@ -347,6 +350,7 @@ impl Shell {
             swapped: Vec::new(),
             vault_find: None,
             backlinks: Default::default(),
+            properties: Default::default(),
             fronts: Default::default(),
             palette_search: None,
             icons: Default::default(),

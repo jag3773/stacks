@@ -27,6 +27,8 @@ impl Render for Editor {
         );
         // Before drawing: matches follow a note changed while the bar is open.
         self.refresh_find(cx);
+        self.settle_front(window, cx);
+        let card = self.front_card();
         let find_bar = self.find_bar(window, cx);
         macro_rules! motions {
             ($el:expr, $($action:ident => $motion:ident, $select:expr;)*) => {
@@ -183,11 +185,9 @@ impl Render for Editor {
             cx.listener(|this, e: &gpui::ModifiersChangedEvent, _, cx| this.aim_hand(this.pointer, e.modifiers, cx)),
         )
         .on_scroll(cx.listener(Self::scroll))
-        .child(EditorElement(cx.entity()))
-        .child(band)
-        .children(toggle)
-        .children(bar);
-        // The find bar beside the note, not inside it: typing a search never reaches the note's keys.
-        div().size_full().relative().child(el).children(find_bar)
+        .child(EditorElement(cx.entity()));
+        let note = frame::Framed { editor: cx.entity(), text: el.into_any_element(), card };
+        // The card and the find bar beside the text, not inside it: what is typed there never reaches its keys.
+        div().size_full().relative().child(note).child(band).children(toggle).children(bar).children(find_bar)
     }
 }

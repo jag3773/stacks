@@ -211,6 +211,7 @@ impl Editor {
         };
         if select {
             self.select_to(to, cx)
+        } else if self.go_to_card(m, c, to, cx) {
         } else {
             self.move_to(to, cx)
         }

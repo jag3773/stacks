@@ -23,12 +23,12 @@ A vault is an ordinary folder of plain files. Stacks adds nothing to your notes 
 
 A YAML front matter is a block that starts on the first line with `---` and ends with `---` or `...`.
 
-- It is shown dimmed. Stacks rewrites nothing in it on its own, except a link to a note you rename (`"[[Groceries]]"`).
+- It is shown as a card, whose lines you rewrite in place, or as its text: see [Properties](writing.md#properties). Stacks rewrites nothing in it on its own, except a link to a note you rename (`"[[Groceries]]"`).
 - The title of the note is the first line after it.
 - Two keys are read:
   - `tags` (`tags: [a, b]`, `tags: a, b`, or a dashed list) count like `#tags` in the text;
   - each name in `aliases` is another name for the note, suggested after `[[` and followed by links, backlinks and the graph.
-- Other keys and nested YAML are ignored, except by [list pages](boards.md#list-pages) and [kanban boards](boards.md#kanban-boards) (`kanban: true`).
+- Other keys show in the card, and are used by [list pages](boards.md#list-pages) and [kanban boards](boards.md#kanban-boards) (`kanban: true`).
 
 `/meta` inserts a front matter. See [Slash commands](writing.md#slash-commands).
 

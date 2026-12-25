@@ -33,6 +33,25 @@ Some details:
 - **Arrows**: the symbols are shown everywhere except on the line you are editing and inside code.
 - **Not rendered**: footnotes and pictures given as a web address are kept as you typed them.
 
+## Properties
+
+The YAML block at the top of a note (its *front matter*) shows as a card under the title: where the note is, then one line for each property, its name and its value. Lists show as chips, `true` and `false` as a box to check, links open with a click.
+
+| Key | You get |
+|---|---|
+| `Ctrl + ;` | a new property. The names your other notes use are offered as you type. |
+| `Up` and `Down` | into the card from the text, along its lines, and out of it again |
+| `Left`, `Right`, `Tab` | from the name to the value, and to the next property |
+| `Enter`, or a click | rewrite the name or the value. `Enter` or `Tab` keeps it, `Esc` gives up. On a box, checks it (`Space` too). |
+| `Ctrl + Enter` | open the link of the value |
+| `Delete` | remove the property |
+| `Esc` | back to the text |
+
+- A list is typed with commas: `mind, "Clark, Andy"`. Quotes keep a comma inside an item.
+- Only that property changes in the file. The others, their order and your comments stay as you wrote them, and `Ctrl + Z` takes a change back.
+- **To see the YAML**, use the `<>` button of the card, or "Properties: show the YAML, or the card" in the palette. `Ctrl + Home` pressed twice puts the cursor in it. A value over several lines, or with keys inside it, is edited there.
+- YAML that cannot be read is never shown as a card: the note says what is wrong, and shows the text to correct.
+
 ## Inline styles
 
 | Type | Key | You get |

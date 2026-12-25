@@ -10,6 +10,9 @@ mod embed;
 mod find;
 mod format_bar;
 mod formulas;
+mod frame;
+mod front;
+mod front_edit;
 pub mod grid;
 mod input;
 mod layout;
@@ -58,6 +61,10 @@ use gpui::{
     UnderlineStyle, Window, WrappedLine, actions, div, fill, font, point, prelude::*, px, quad, relative, size,
 };
 use unicode_segmentation::UnicodeSegmentation;
+
+pub use front::Place;
+#[cfg(test)]
+pub use front::Shown;
 
 use crate::{ui::theme::Theme, ui::theme::Wide, views::graph, views::viewer::Source};
 use logic::block;
@@ -392,6 +399,8 @@ pub struct Editor {
     chrome: Chrome,
     /// The formatting bar: what it offers, where it sits, folded or open.
     bar: BarState,
+    /// The front matter, as a card or as its text.
+    front: front::Front,
     /// Top margin of the text in the last `place`.
     top: Pixels,
     /// Changes when everything must be redone (other note, theme, images): nothing is reused.
@@ -515,6 +524,7 @@ impl Editor {
             tally: None,
             chrome: Chrome::default(),
             bar: BarState::default(),
+            front: front::Front::default(),
             top: TOP,
             epoch: 0,
             dmg: None,
@@ -565,6 +575,7 @@ impl Editor {
         self.scroll_y = px(0.);
         self.table_x.clear();
         self.selecting = false;
+        self.front.load();
         self.reveal = true;
         cx.notify();
     }

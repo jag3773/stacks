@@ -11,7 +11,7 @@ mod raw;
 mod read;
 mod write;
 
-pub use cells::{is_date, join_items, one_line, retyped, split_items};
+pub use cells::{Property, cells, is_date, join_items, retyped, split_items};
 pub use edit::{front_matter_problem, remove_property, rename_property, set_property};
 pub use raw::{add_lines, nested_lines};
 pub use read::{block, get_property, properties, read_problem, typed};

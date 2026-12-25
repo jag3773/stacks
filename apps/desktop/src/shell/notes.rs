@@ -225,6 +225,7 @@ impl Shell {
     /// False means the current view must stay alive, with its dirty state and undo history.
     pub(super) fn leave(&mut self, cx: &mut Context<Self>) -> bool {
         self.mark_place(cx);
+        self.keep_card(cx);
         if !self.flush_one(cx) {
             return false;
         }

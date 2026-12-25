@@ -331,6 +331,15 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("Outline of the note", "Plan de la note")).icon("c-outline.svg").group(Note)
             .help(tr("Outline: jump to a heading of the note", "Plan : aller à un titre de la note")).edit()
             .key("secondary-shift-o"),
+        s::<AddProperty>()
+            .does(|this, window, cx| this.add_property(window, cx))
+            .label(tr("Add property", "Ajouter une propriété")).icon("plus.svg").group(Note)
+            .help(tr("Add a property to the note; the names your other notes use are offered", "Ajouter une propriété à la note ; les noms qu'emploient vos autres notes sont proposés")).edit()
+            .key("secondary-;"),
+        s::<ToggleProperties>()
+            .does(|this, window, cx| this.toggle_properties(window, cx))
+            .label(tr("Properties: show the YAML, or the card", "Propriétés : afficher le YAML, ou la fiche")).icon("code.svg").group(Note)
+            .help(tr("Properties: show the YAML, or the card", "Propriétés : afficher le YAML, ou la fiche")).edit(),
         s::<ShareDocument>()
             .does(|this, window, cx| this.show_share(window, cx))
             .label(tr("Share / Export the current document", "Partager / Exporter le document courant")).icon("export.svg").group(Note)
@@ -375,14 +384,17 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("Undo", "Annuler")).icon("c-undo.svg").group(Note)
             .help(tr("Undo", "Annuler")).edit()
             .key_in("secondary-z", ctx::EDITOR)
-            .key_in("secondary-z", ctx::BOARD),
+            .key_in("secondary-z", ctx::BOARD)
+            .key_in("secondary-z", ctx::PROPERTIES),
         s::<editor::Redo>()
             .label(tr("Redo", "Rétablir")).icon("c-redo.svg").group(Note)
             .help(tr("Redo", "Rétablir")).edit()
             .key_in("secondary-shift-z", ctx::EDITOR)
             .key_in("secondary-y", ctx::EDITOR)
             .key_in("secondary-shift-z", ctx::BOARD)
-            .key_in("secondary-y", ctx::BOARD),
+            .key_in("secondary-y", ctx::BOARD)
+            .key_in("secondary-shift-z", ctx::PROPERTIES)
+            .key_in("secondary-y", ctx::PROPERTIES),
         s::<NewNote>()
             .does(|this, window, cx| this.new_note_here(window, cx))
             .label(tr("New note", "Nouvelle note")).icon("file-plus.svg").group(Create)
@@ -744,6 +756,30 @@ pub(super) fn specs() -> Vec<CommandSpec> {
                 }
             })
             .key_in("escape", ctx::CANVAS),
+        // The card of the properties, at the top of a note: from cell to cell, rewrite, remove.
+        s::<properties::RowUp>()
+            .key_in("up", ctx::PROPERTIES),
+        s::<properties::RowDown>()
+            .key_in("down", ctx::PROPERTIES),
+        s::<properties::CellLeft>()
+            .key_in("left", ctx::PROPERTIES),
+        s::<properties::CellRight>()
+            .key_in("right", ctx::PROPERTIES),
+        s::<properties::CellNext>()
+            .key_in("tab", ctx::PROPERTIES),
+        s::<properties::CellPrevious>()
+            .key_in("shift-tab", ctx::PROPERTIES),
+        s::<properties::Edit>()
+            .key_in("enter", ctx::PROPERTIES)
+            .key_in("f2", ctx::PROPERTIES),
+        s::<properties::Leave>()
+            .key_in("escape", ctx::PROPERTIES),
+        s::<properties::OpenLink>()
+            .help(tr("Properties: open the link of the cell", "Propriétés : ouvrir le lien de la cellule")).edit()
+            .key_in("secondary-enter", ctx::PROPERTIES),
+        s::<properties::Remove>()
+            .help(tr("Properties: remove the property", "Propriétés : supprimer la propriété")).edit()
+            .key_in("delete", ctx::PROPERTIES),
         // Table (CSV, TSV): arrows, selection with Shift, input, clipboard, undo.
         s::<sheet::Left>()
             .key_in("left", ctx::SHEET),

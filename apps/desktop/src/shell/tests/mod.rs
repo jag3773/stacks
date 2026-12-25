@@ -29,6 +29,8 @@ mod panes;
 #[cfg(unix)]
 mod paste_failure;
 mod places;
+mod properties;
+mod properties_yaml;
 mod render_pure;
 mod safety;
 mod save_close;

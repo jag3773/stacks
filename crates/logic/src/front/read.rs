@@ -73,6 +73,17 @@ pub fn get_property(note: &str, key: &str) -> Option<PropertyValue> {
     properties(note).into_iter().find(|(k, _)| k == key).map(|(_, v)| v)
 }
 
+/// The names of the properties whose value has keys or lists inside it, which `properties` gives as one text.
+pub(super) fn nested(note: &str) -> Vec<String> {
+    let Some(Ok(Some(Yaml::Mapping(map)))) = block(note).map(|at| load(&note[at])) else { return Vec::new() };
+    let plain = |node: &Yaml| is_link(node).is_some() || !matches!(node, Yaml::Sequence(_) | Yaml::Mapping(_));
+    let nested = |node: &Yaml| match node {
+        Yaml::Sequence(items) if is_link(node).is_none() => !items.iter().all(plain),
+        _ => !plain(node),
+    };
+    map.iter().filter(|(_, node)| nested(node)).map(|(key, _)| inline(key)).collect()
+}
+
 /// What someone who types `text` in a cell means: a number or yes/no when it is spelled as we write them, a
 /// text otherwise. `1.10` and `007` stay texts, since a number would change them.
 pub fn typed(text: &str) -> PropertyValue {

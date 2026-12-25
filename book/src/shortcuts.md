@@ -41,6 +41,11 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | `Ctrl+P › clone` | Clone a vault from a git address (also on the welcome screen) |
 | `Ctrl+P › health` | Vault health: broken links, orphans, unused pictures, empty notes, conflict copies, fixed in one click (nothing is deleted) |
 | A cloud folder | iCloud, Dropbox, Google Drive, Syncthing: put the vault there, nothing else; never a git repository inside one |
+| `Ctrl+;` | Add a property to the note; the names your other notes use are offered |
+|  | Properties: show the YAML, or the card |
+| In the properties | Up and Down from the text, arrows and Tab between the cells, Enter to rewrite one or check a box, Escape back to the text |
+| `Ctrl+Enter` | Properties: open the link of the cell |
+| `Delete` | Properties: remove the property |
 | `Ctrl+Alt+E` | Share / Export: copy the whole note as Markdown or plain text, save a copy; SVG/PNG for diagrams, table formats |
 | `Ctrl+Shift+C` | Copy the code block, else the note |
 |  | Save the note as PDF (A4, unsaved edits included); pictures, figures and embeds that cannot be printed are listed |

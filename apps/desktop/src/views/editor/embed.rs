@@ -240,6 +240,7 @@ impl Editor {
             size: self.theme.size.to_bits(),
             cursor: 0,
             marked: None,
+            front: Default::default(),
         };
         if self.laid_out.as_ref() != Some(&key) {
             self.laid_out = None;

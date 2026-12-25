@@ -11,6 +11,7 @@ pub(super) struct LayoutKey {
     pub(super) size: u32,
     pub(super) cursor: usize,
     pub(super) marked: Option<Range<usize>>,
+    pub(super) front: (front::Shown, u32),
 }
 
 /// What changed in the text since the last layout: its first `prefix` bytes
@@ -32,8 +33,9 @@ pub(super) struct Laid {
     pub(super) cursor: usize,
     pub(super) fences: usize,
     pub(super) dollars: usize,
-    /// Length of the front matter.
+    /// Length of the front matter, and what shows in its place.
     pub(super) meta: usize,
+    pub(super) front: front::Shown,
 }
 
 /// A zone of the text to lay out again: the lines of the old layout `old` (indices),
@@ -244,6 +246,8 @@ pub(super) struct Row {
     pub(super) grid: Option<Rc<TableRow>>,
     /// The section of another note this line embeds, framed under it.
     pub(super) embed: Option<Rc<EmbedRow>>,
+    /// Room under the title for the card of the properties (`Editor::seat_card`).
+    pub(super) card: Pixels,
     /// The figure or the picture of the line cannot be read: what is said under it, in place of the picture.
     pub(super) broken: Option<&'static str>,
 }
@@ -289,7 +293,7 @@ impl Row {
 
     /// Room taken under the line by its picture or its embedded section.
     pub(super) fn below(&self) -> Pixels {
-        self.image_height() + self.embed.as_ref().map_or(px(0.), |e| e.height())
+        self.image_height() + self.embed.as_ref().map_or(px(0.), |e| e.height()) + self.card
     }
 
     /// Top of the picture's band: at least as tall as the enlarge button, so that a tiny
@@ -334,9 +338,9 @@ impl Row {
         self.grid.as_ref().map_or_else(|| self.visual_rows(), |grid| grid.lines_at(i))
     }
 
-    /// A table's dash line, which is not seen.
+    /// A table's dash line, or one of the front matter under its card: it is not seen.
     pub(super) fn hidden(&self) -> bool {
-        self.grid.as_ref().is_some_and(|g| g.hidden())
+        self.height == px(0.) || self.grid.as_ref().is_some_and(|g| g.hidden())
     }
 
     /// Width of what is drawn.
@@ -599,6 +603,7 @@ impl Editor {
             || laid.width != f32::from(width).to_bits()
             || laid.room != f32::from(room).to_bits()
             || laid.size != self.theme.size.to_bits()
+            || laid.front != self.front.shown
             || laid.dollars > 0
             || self.marked.is_some()
             || self.loading
@@ -802,6 +807,7 @@ impl Editor {
             size: self.theme.size.to_bits(),
             cursor: self.cursor(),
             marked: self.marked.clone(),
+            front: self.front.key(),
         };
         if self.laid_out.as_ref() != Some(&key) {
             self.laid_out = None;
@@ -864,7 +870,7 @@ impl Editor {
     pub(super) fn relayout(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         let t = self.theme;
         let cursor = self.cursor();
-        let width = (bounds.size.width - SIDE * 2.).min(t.page.measure(t.size)).max(px(40.));
+        let width = frame::text_width(&t, bounds.size.width);
         let room = table_room(t.wide, bounds.size.width, width);
         let text_system = window.text_system().clone();
         // What can be reused from the previous layout, when only a few lines changed.
@@ -964,6 +970,7 @@ impl Editor {
         let mut in_code = false;
         // Front matter: its lines are written faded, monospaced, without being interpreted.
         let meta = md::front_matter(&self.content);
+        let carded = self.front.shown == front::Shown::Card;
         // Color of a `[!TYPE]` callout: its tint tells its type.
         let tint_of = |label: &str| Hsla { h: crate::ui::theme::callout_hue(label), s: 0.7, l: 0.5, a: 1. };
         let mut tint;
@@ -1057,6 +1064,7 @@ impl Editor {
                         dx: px(0.),
                         grid: None,
                         embed: None,
+                        card: px(0.),
                         broken: None,
                     });
                     y += height;
@@ -1170,6 +1178,7 @@ impl Editor {
                                 dx: px(0.),
                                 grid: None,
                                 embed: None,
+                                card: px(0.),
                                 broken: None,
                             });
                             y += height;
@@ -1206,7 +1215,7 @@ impl Editor {
                 };
                 // The sizes above hold for a 16 px body text.
                 let font_size = font_size * (t.size / 16.);
-                let pad = if offset == 0 { px(0.) } else { pad * (t.size / 16.) };
+                let pad = if offset == 0 || carded && offset == meta { px(0.) } else { pad * (t.size / 16.) };
 
                 // An unchanged line, in the same context, reuses its styling from
                 // the previous frame: typing only reprocesses the touched line.
@@ -1489,6 +1498,7 @@ impl Editor {
                     dx: px(0.),
                     grid: grid_row,
                     embed: None,
+                    card: px(0.),
                     broken,
                 };
                 let height = row.height + row.image_height() + embed.as_ref().map_or(px(0.), |e| e.height()) + row.gap;
@@ -1516,6 +1526,7 @@ impl Editor {
         self.big = big;
         self.big_style = style;
         self.total_y = y;
+        self.seat_card();
         if incremental {
             kept.extend(old.drain());
         }
@@ -1550,6 +1561,7 @@ impl Editor {
             fences: fences0,
             dollars: dollars0,
             meta,
+            front: self.front.shown,
         });
         // Lines no longer in use (deleted, changed) go when they outnumber the note.
         if shaped.len() > self.rows.len() * 2 + 256 {
@@ -1642,7 +1654,7 @@ impl Editor {
     pub(super) fn place(&mut self, bounds: Bounds<Pixels>, window: &mut Window, _: &mut App) {
         let reveal = std::mem::take(&mut self.reveal);
         let to_top = std::mem::take(&mut self.reveal_top);
-        self.top = TOP;
+        self.top = TOP + self.front.above();
         if reveal {
             let c = self.cursor();
             if let Some(r) = self.row_at(c) {

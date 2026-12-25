@@ -269,6 +269,7 @@ impl Shell {
         self.settle_titles(window, cx);
         self.look(cx);
         self.load_fronts(cx);
+        self.load_property_names(cx);
         self.track(cx);
         let title = match (self.pane().displayed_path(), &self.vault) {
             (Some(p), _) => vault::stem(p),
@@ -379,6 +380,7 @@ impl Shell {
         }
         let talk = !self.pane().said.is_empty();
         self.pane().editor.update(cx, |e, _| e.set_chrome(Chrome { bar_here: active }));
+        self.place_note(cx);
         if active {
             // The comments column takes what the panel and the note leave it, 270 px at
             // most; short of 140 px, it does not show (its button stays, a wider window brings it back).

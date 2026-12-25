@@ -222,7 +222,7 @@ impl Editor {
             self.type_grid("", cx);
             return;
         }
-        if self.clear_cells(cx) {
+        if self.clear_cells(cx) || self.against_card(matches!(m, Motion::Left | Motion::WordLeft)) {
             return;
         }
         let range = if self.sel.is_empty() {

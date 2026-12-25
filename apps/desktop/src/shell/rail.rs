@@ -1,10 +1,7 @@
 //! The icon rail, the folded form of the side panel, and its buttons, which the open column
 //! (`places.rs`) shares; then the left dock beside it with the border that sizes it.
 
-use gpui::{
-    Action, AnyElement, ClickEvent, Context, CursorStyle, Div, MouseButton, MouseDownEvent, Stateful, Window, div,
-    prelude::*, px, svg,
-};
+use gpui::{Action, AnyElement, ClickEvent, Context, Div, Stateful, Window, div, prelude::*, svg};
 use logic::lang::tr;
 
 use super::*;
@@ -264,41 +261,5 @@ impl Shell {
             .child(crate::ui::widgets::fade_in(content, "nav-in", &t))
             .child(self.nav_divider(cx))
             .into_any_element()
-    }
-
-    /// The handle between the panel and the note, invisible until the pointer is over it;
-    /// double-click: original width.
-    fn nav_divider(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let t = self.theme;
-        div()
-            .id("nav-divider")
-            .debug_selector(|| "nav-divider".into())
-            .flex_none()
-            .w(DIVIDER)
-            .h_full()
-            .flex()
-            .justify_center()
-            .cursor(CursorStyle::ResizeLeftRight)
-            .group("nav-divider")
-            .child(
-                div()
-                    .w_full()
-                    .h_full()
-                    .when(self.nav.dragging(), |d| d.bg(t.hover))
-                    .group_hover("nav-divider", |s| s.bg(t.hover)),
-            )
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, e: &MouseDownEvent, window, cx| {
-                    if e.click_count >= 2 {
-                        *this.nav.width() = if this.nav.width_mode() == Mode::Graph { px(0.) } else { LIST_W };
-                        this.nav.set_panel(Panel::Split);
-                        this.settle_nav(window, cx);
-                    } else {
-                        this.nav.set_dragging(true);
-                    }
-                    cx.stop_propagation();
-                }),
-            )
     }
 }

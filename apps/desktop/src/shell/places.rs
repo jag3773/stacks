@@ -3,7 +3,7 @@
 //! (the tree at first) and a strip for the rest. Folded, on the whole window or with the graph
 //! alone, the panel is the icon rail of `rail.rs`.
 
-use gpui::{Action, ClickEvent, Context, Div, Pixels, Stateful, Window, div, prelude::*, svg};
+use gpui::{Action, ClickEvent, Context, Div, MouseDownEvent, Pixels, Stateful, Window, div, prelude::*, svg};
 use logic::lang::{number, tr};
 
 use super::*;
@@ -240,5 +240,41 @@ impl Shell {
             )
             .child(self.render_stack(false, window, cx).flex_1().min_h(t.px(96.)).mt(t.px(12.)))
             .child(strip)
+    }
+
+    /// The handle between the panel and the note, invisible until the pointer is over it;
+    /// double-click: original width.
+    pub(super) fn nav_divider(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let t = self.theme;
+        div()
+            .id("nav-divider")
+            .debug_selector(|| "nav-divider".into())
+            .flex_none()
+            .w(DIVIDER)
+            .h_full()
+            .flex()
+            .justify_center()
+            .cursor(CursorStyle::ResizeLeftRight)
+            .group("nav-divider")
+            .child(
+                div()
+                    .w_full()
+                    .h_full()
+                    .when(self.nav.dragging(), |d| d.bg(t.hover))
+                    .group_hover("nav-divider", |s| s.bg(t.hover)),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                    if e.click_count >= 2 {
+                        *this.nav.width() = if this.nav.width_mode() == Mode::Graph { px(0.) } else { LIST_W };
+                        this.nav.set_panel(Panel::Split);
+                        this.settle_nav(window, cx);
+                    } else {
+                        this.nav.set_dragging(true);
+                    }
+                    cx.stop_propagation();
+                }),
+            )
     }
 }

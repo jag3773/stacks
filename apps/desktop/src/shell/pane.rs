@@ -398,7 +398,7 @@ impl Shell {
             _ => false,
         };
         file || pane.zone.is_focused(window)
-            || pane.editor.focus_handle(cx).is_focused(window)
+            || pane.editor.read(cx).has_keys(window, cx)
             || pane.figure().is_some_and(|figure| figure.focus_handle(cx).is_focused(window))
             || pane.listing().is_some_and(|listing| listing.filter().focus_handle(cx).is_focused(window))
             || pane.health().is_some_and(|health| health.focus.is_focused(window))
@@ -913,7 +913,11 @@ impl Shell {
     /// A window owns every tab: no view may be discarded until all writes have succeeded.
     pub(super) fn may_close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         for tab in 0..self.panes.len() {
-            if !self.in_pane(tab, |this| this.flush_one(cx)) {
+            let kept = self.in_pane(tab, |this| {
+                this.keep_card(cx);
+                this.flush_one(cx)
+            });
+            if !kept {
                 self.focus_pane(tab, window, cx);
                 return false;
             }

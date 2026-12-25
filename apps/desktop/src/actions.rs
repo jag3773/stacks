@@ -8,6 +8,8 @@ actions!(
     [
         ToggleCommands,
         ShareDocument,
+        AddProperty,
+        ToggleProperties,
         SyncVault,
         SplitPane,
         SplitDown,

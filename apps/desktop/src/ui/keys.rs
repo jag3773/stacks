@@ -22,6 +22,7 @@ pub mod context {
     pub const BOARD: &str = "Board";
     pub const BUTTON: &str = "Button";
     pub const MENU: &str = "Menu";
+    pub const PROPERTIES: &str = "Properties";
     /// An input line (`ui::line`), carried by a host view while one is being edited.
     pub const LINE: &str = "Line";
     /// The views that carry an input line, and the context they have while it is edited.

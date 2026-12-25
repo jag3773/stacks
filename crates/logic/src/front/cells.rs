@@ -1,6 +1,10 @@
 //! A property as a cell shows it and as someone types it: one line of text, a list with commas between its items.
 
-use super::{PropertyValue, typed};
+use super::{
+    PropertyValue,
+    read::{nested, properties},
+    typed,
+};
 
 /// The items on one line, in the way `split_items` reads back: an item that a comma would cut is in quotes.
 pub fn join_items(items: &[String]) -> String {
@@ -77,14 +81,27 @@ pub fn retyped(key: &str, old: Option<&PropertyValue>, text: &str) -> PropertyVa
     }
 }
 
-/// One line can hold the value and give it back: not several lines of text, not keys inside a key.
-pub fn one_line(value: &PropertyValue) -> bool {
-    let nested = |text: &str| text.starts_with('{') || text.starts_with('[') && !text.starts_with("[[");
-    match value {
-        PropertyValue::Text(text) => !text.contains('\n') && !nested(text),
-        PropertyValue::List(items) => !items.iter().any(|item| item.contains('\n') || nested(item)),
-        _ => true,
-    }
+/// A property as a cell takes it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Property {
+    pub name: String,
+    pub value: PropertyValue,
+    /// One line holds the value and gives it back: it is not several lines of text, nor keys inside a key.
+    pub one_line: bool,
+}
+
+/// The properties of the note as cells, in order. A block that is not valid YAML has none.
+pub fn cells(note: &str) -> Vec<Property> {
+    let nested = nested(note);
+    let cell = |(name, value): (String, PropertyValue)| {
+        let lines = match &value {
+            PropertyValue::Text(text) => text.contains('\n'),
+            PropertyValue::List(items) => items.iter().any(|item| item.contains('\n')),
+            _ => false,
+        };
+        Property { one_line: !lines && !nested.contains(&name), name, value }
+    };
+    properties(note).into_iter().map(cell).collect()
 }
 
 /// `2026-12-25`, with or without an hour after it.
@@ -145,10 +162,14 @@ mod tests {
 
     #[test]
     fn a_line_does_not_hold_everything() {
-        let text = |t: &str| PropertyValue::Text(t.into());
-        assert!(one_line(&text("[[A]]")) && one_line(&PropertyValue::Null) && one_line(&PropertyValue::Bool(true)));
-        assert!(!one_line(&text("a\nb")) && !one_line(&text("{a: 1}")));
-        assert!(!one_line(&PropertyValue::List(list(&["a", "[b, c]"]))));
+        let note = "---\na: x\nb:\n  c: 1\nd: [[A]]\ne: |\n  un\n  deux\nf: [x, {y: 1}]\ng: [[1, 2], 3]\nh: \"[1, 2]\"\ni: [x, \"[[B]]\"]\nj: {}\n---\n";
+        let lines: String = cells(note).iter().filter(|cell| cell.one_line).map(|cell| cell.name.as_str()).collect();
+        assert_eq!(lines, "adhi");
+        assert_eq!(cells("---\na: [\n---\n"), []);
+    }
+
+    #[test]
+    fn a_day_is_told_from_other_text() {
         for (day, is) in [
             ("2026-12-25", true),
             ("2026-12-25T10:00", true),

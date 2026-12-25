@@ -9,5 +9,6 @@ pub mod graph;
 pub mod kanban;
 pub mod nav;
 pub mod palette;
+pub mod properties;
 pub mod sheet;
 pub mod viewer;
