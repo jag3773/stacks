@@ -19,7 +19,7 @@ impl Shell {
         let unsaved = self.panes.iter().filter(|pane| pane.dirty).filter_map(|pane| pane.path.clone());
         let Some(path) = unsaved.into_iter().find(|path| concerned(path)) else { return true };
         let what = tr("could not be saved: nothing was changed", "n'a pas pu être enregistrée : rien n'a été changé");
-        self.say(Tone::Failed, format!("« {} » {what}", vault::stem(&path)), cx);
+        self.say(Tone::Failed, format!("{} {what}", logic::lang::quoted(vault::stem(&path))), cx);
         false
     }
 
@@ -76,7 +76,7 @@ impl Shell {
             return self.trash(&root, note, cx);
         }
         let kept = tr("Written in since, left as it is:", "Modifiée depuis, laissée telle quelle :");
-        self.say(Tone::Info, format!("{kept} « {} »", vault::stem(note)), cx);
+        self.say(Tone::Info, format!("{kept} {}", logic::lang::quoted(vault::stem(note))), cx);
     }
 
     /// « Undo » of the last import.
