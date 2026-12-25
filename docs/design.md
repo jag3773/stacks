@@ -106,7 +106,7 @@ The index is a cache; files are the truth. Four rules produce the speed:
 3. **Nothing heavy on the interface thread.** Parsing, search, PDF work and network calls run on background threads.
 4. **Draw only what shows.** Lists and the library view build the rows on screen.
 
-**Budgets** on an Apple-silicon Mac with a 21,000-note vault. These are targets, not measurements; phase 0 records real numbers and CI holds them afterwards.
+**Budgets** on an Apple-silicon Mac with a 21,000-note vault. These are targets, not measurements; phase 0 records real numbers. CI does not hold them: its shared runners are too uneven for budgets of a few milliseconds, and the benchmarks need long release builds. `make bench` is run by hand before review ([AGENTS.md](../AGENTS.md), section 6); it prints the times, to compare with this table.
 
 | Action | Budget |
 |---|---|
