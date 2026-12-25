@@ -30,8 +30,8 @@ fn counts(plan: &ImportPlan, zotero: bool) -> Vec<String> {
         ("note à compléter", "notes à compléter"),
     ));
     lines.extend(r.matched.iter().map(|(by, n)| {
-        line(*n, ("found by its", "found by their"), ("trouvée par", "trouvées par"))
-            .map(|line| format!("{line} : {}", by.label()))
+        line(*n, ("found by", "found by"), ("trouvée par", "trouvées par"))
+            .map(|line| format!("{line}{}{}", tr(" ", " : "), by.label()))
     }));
     lines.extend([
         line(plan.creates.len(), ("note to create", "notes to create"), ("note à créer", "notes à créer")),
@@ -110,7 +110,7 @@ fn counts(plan: &ImportPlan, zotero: bool) -> Vec<String> {
 pub fn page(plan: &ImportPlan, zotero: bool, t: Theme) -> Div {
     let problems = &plan.report.diagnostics;
     let row = |line: String| div().child(line);
-    let shown = problems.iter().take(PROBLEMS).map(|d| row(format!("{} : {}", d.record, d.problem)));
+    let shown = problems.iter().take(PROBLEMS).map(|d| row(format!("{}{}{}", d.record, tr(": ", " : "), d.problem)));
     let more = problems.len().saturating_sub(PROBLEMS);
     let wrong = tr("Problems in the file", "Problèmes dans le fichier");
     div()
