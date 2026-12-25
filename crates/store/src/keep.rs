@@ -106,7 +106,10 @@ fn put_aside(content: &[u8], beside: &impl Fn() -> PathBuf) -> io::Result<PathBu
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::{
+        sync::atomic::{AtomicBool, Ordering},
+        time::{Duration, Instant},
+    };
 
     use platform::{atomic::free_path, scratch::TempDir};
 
@@ -151,39 +154,60 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), "theirs");
     }
 
-    /// Every save of another program is in the file or in a copy, whatever the moment.
+    /// Every save of another program is in the file or in a copy, whatever the moment. It waits to see each one before
+    /// the next: a save it replaced itself, while the first was being given back, is not one we lost.
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn a_program_that_never_stops_saving_loses_nothing() {
-        const SAVES: usize = 400;
+        const SAVES: usize = 200;
         let root = TempDir::new("keep-race");
         let path = root.join("a.csv");
         fs::write(&path, "0").unwrap();
         let done = AtomicBool::new(false);
-        std::thread::scope(|threads| {
-            threads.spawn(|| {
-                for n in 1..=SAVES {
-                    fs::write(root.join("other"), format!("their {n}")).unwrap();
-                    // Exchanged rather than replaced, to know what this program itself writes over.
-                    crate::fs::exchange(&root.join("other"), &path).unwrap();
-                    fs::rename(root.join("other"), root.join(format!("out {n}"))).unwrap();
-                    std::thread::sleep(std::time::Duration::from_micros(300));
-                }
+        // Long enough that the other program often saves between our look at the file and the exchange.
+        let long = |line: &str| format!("{line}\n{}", "x".repeat(1 << 18));
+        let holds = |path: &Path, text: &str| {
+            let mut start = vec![0; text.len() + 1];
+            let read = fs::File::open(path).and_then(|mut file| file.read_exact(&mut start));
+            read.is_ok() && start == format!("{text}\n").as_bytes()
+        };
+        let kept = |text: &str| {
+            let copies = fs::read_dir(&*root).unwrap().flatten().map(|e| e.path());
+            let mut copies = copies.filter(|p| p.extension().is_some_and(|e| e == "csv"));
+            holds(&path, text) || copies.any(|copy| holds(&copy, text))
+        };
+        let lost = std::thread::scope(|threads| {
+            let other = threads.spawn(|| {
+                let lost = (1..=SAVES).find(|n| {
+                    let text = format!("their {n}");
+                    fs::write(root.join("other"), long(&text)).unwrap();
+                    fs::rename(root.join("other"), &path).unwrap();
+                    // Our saves need time to go through, and theirs must fall at every moment of them.
+                    std::thread::sleep(Duration::from_micros(*n as u64 * 733 % 9000));
+                    // While it is given back it is nowhere, for a moment. One that is lost never comes back.
+                    let end = Instant::now() + Duration::from_secs(5);
+                    while !kept(&text) {
+                        if Instant::now() > end {
+                            return true;
+                        }
+                        std::thread::yield_now();
+                    }
+                    false
+                });
                 done.store(true, Ordering::Relaxed);
+                lost
             });
             let mut seen = Seen::new(b"0");
             for n in 0.. {
-                if let Ok((now, _)) = save(&path, seen, &format!("our {n}")) {
+                if let Ok((now, _)) = save(&path, seen, &long(&format!("our {n}"))) {
                     seen = now;
                 }
                 if done.load(Ordering::Relaxed) {
                     break;
                 }
             }
+            other.join().unwrap()
         });
-        let files = fs::read_dir(&*root).unwrap().flatten().map(|e| fs::read_to_string(e.path()).unwrap());
-        let there: std::collections::HashSet<String> = files.collect();
-        let lost: Vec<usize> = (1..=SAVES).filter(|n| !there.contains(&format!("their {n}"))).collect();
-        assert!(lost.is_empty(), "{lost:?}");
+        assert_eq!(lost, None, "this save was lost");
     }
 }
