@@ -334,7 +334,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     shell.update(cx, |s, cx| s.open_note(&was, cx));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("note du jour");
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("enter");
     j.settle(cx);
     assert_eq!(text(cx), format!("# {day}\n\nvu le {day}"));
     assert!(!root.join(format!("{day} 2.md")).exists());

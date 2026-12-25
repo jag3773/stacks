@@ -42,3 +42,27 @@ fn the_palette_lists_the_table_s_commands(cx: &mut TestAppContext) {
     }
     cx.simulate_keystrokes("escape");
 }
+
+#[gpui::test]
+fn enter_on_the_whole_name_of_a_command_runs_it(cx: &mut TestAppContext) {
+    let root = TempDir::new("palette-whole-name");
+    let _config = isolated_config(&root);
+    cx.update(bind_keys);
+    cx.update(init_fonts);
+    let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
+    cx.run_until_parked();
+    // Its whole name, and the word that says it best.
+    for typed in ["réglages de la Bibliothèque", "bibliothèque"] {
+        cx.simulate_keystrokes("secondary-p");
+        cx.simulate_input(typed);
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(shell.read_with(cx, |shell, _| shell.notes.is_empty()), "{typed:?} made a note");
+    }
+    // « Bibliothèque » asked for the list, there is none yet, and Enter accepts to make it.
+    assert!(!root.join("Stacks.base").exists());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(root.join("Stacks.base").exists());
+}

@@ -58,12 +58,12 @@ pub struct Command {
 }
 
 impl Command {
-    /// What was typed (three letters at least) starts one of its own names: the palette offers it before
+    /// What was typed is its label, or starts (three letters at least) one of its own names: the palette offers it before
     /// « Create », so Enter runs it rather than making a note of that name.
     pub fn named(&self, query: &str) -> bool {
         let query = crate::lang::fold(query.trim());
-        query.chars().count() >= 3
-            && self.also.split_whitespace().any(|word| crate::lang::fold(word).starts_with(&query))
+        let starts = |word: &str| crate::lang::fold(word).starts_with(&query);
+        crate::lang::fold(self.label) == query || query.chars().count() >= 3 && self.also.split_whitespace().any(starts)
     }
 }
 

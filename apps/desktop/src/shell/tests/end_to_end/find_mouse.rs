@@ -203,7 +203,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     shell.update(cx, |s, _| s.nav.set_sel(None));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("nouveau dossier");
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("enter");
     cx.simulate_input("Archives");
     cx.simulate_keystrokes("enter");
     assert!(root.join("Archives").is_dir(), "folder created from the palette");
