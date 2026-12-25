@@ -99,7 +99,7 @@ impl Shell {
     pub(super) fn reset_links(&mut self) {
         let (from, to) = (self.linked_from(), self.outgoing().len());
         let list = &mut self.backlinks.list;
-        let top = Some(list.state.logical_scroll_top()).filter(|_| list.of == *self.nav.anchor());
+        let top = (list.of == *self.nav.anchor()).then(|| list.state.logical_scroll_top());
         list.of = self.nav.anchor().clone();
         list.state.reset(count(from, to));
         list.state.scroll_to(top.unwrap_or(ListOffset { item_ix: 0, offset_in_item: px(0.) }));

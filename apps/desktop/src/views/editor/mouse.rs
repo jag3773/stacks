@@ -580,7 +580,7 @@ impl Editor {
             self.drag_to(self.index_at(e.position), cx);
         }
         self.aim_hand(e.position, e.modifiers, cx);
-        self.aim_link(Some(e.position).filter(|_| e.pressed_button.is_none()), cx);
+        self.aim_link(e.pressed_button.is_none().then_some(e.position), cx);
         if self.handles.drag.is_some() {
             if e.pressed_button != Some(MouseButton::Left) {
                 self.handles.drag = None;

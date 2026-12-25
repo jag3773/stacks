@@ -102,8 +102,7 @@ impl Element for Glimpse {
         cx: &mut App,
     ) -> (LayoutId, ()) {
         let height = self.editor.update(cx, |editor, cx| editor.fit(self.width, window, cx)).min(self.height);
-        let mut style = Style::default();
-        style.size = size(self.width.into(), height.into());
+        let style = Style { size: size(self.width.into(), height.into()), ..Style::default() };
         (window.request_layout(style, [], cx), ())
     }
 
