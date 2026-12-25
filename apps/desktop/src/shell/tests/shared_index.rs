@@ -110,6 +110,13 @@ fn the_library_opens_with_the_vault_and_follows_its_settings(cx: &mut TestAppCon
     write(r#"{"referencesFolder": "Sources"}"#);
     watch(cx);
     assert_eq!(folder(cx), "Sources");
+    // The same settings, looked at again and again: nothing is drawn for them.
+    let drawn = std::rc::Rc::new(std::cell::Cell::new(0));
+    let count = drawn.clone();
+    let _watching = cx.update(|_, cx| cx.observe(&shell, move |_, _| count.set(count.get() + 1)));
+    cx.executor().advance_clock(WATCH * 3);
+    cx.run_until_parked();
+    assert_eq!(drawn.get(), 0);
     // Half written by a sync: said once, and those in use stay.
     write("{\"referencesFolder\"");
     watch(cx);

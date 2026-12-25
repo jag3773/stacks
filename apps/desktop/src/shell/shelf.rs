@@ -31,8 +31,8 @@ impl Shell {
             let look = async move {
                 match known {
                     // It waits for what the library is writing.
-                    Some(shelf) => shelf.settings_changed().await.map(|_| shelf),
-                    None => Shelf::over(over).map(Arc::new),
+                    Some(shelf) => shelf.settings_changed().await.map(|changed| (shelf, changed)),
+                    None => Shelf::over(over).map(|shelf| (Arc::new(shelf), true)),
                 }
             };
             let found = cx.background_executor().spawn(look).await;
@@ -46,11 +46,16 @@ impl Shell {
         .detach();
     }
 
-    fn library_found(&mut self, found: Result<Arc<Shelf>, LibraryError>, cx: &mut Context<Self>) {
+    /// `found`: the library, and whether it is another one or has other settings.
+    fn library_found(&mut self, found: Result<(Arc<Shelf>, bool), LibraryError>, cx: &mut Context<Self>) {
         self.library.looking = false;
         let fault = match found {
-            Ok(shelf) => {
+            Ok((shelf, changed)) => {
                 self.library.shelf = Some(shelf);
+                // Not at each look: a redraw for nothing.
+                if changed {
+                    cx.notify();
+                }
                 None
             }
             Err(e) => Some(e.to_string()),
@@ -63,7 +68,6 @@ impl Shell {
             self.say(Tone::Failed, format!("{what} {why}"), cx);
         }
         self.library.fault = fault;
-        cx.notify();
         if std::mem::take(&mut self.library.again) {
             self.follow_library(cx);
         }
