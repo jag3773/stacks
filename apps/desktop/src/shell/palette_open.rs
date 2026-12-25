@@ -16,7 +16,8 @@ impl Shell {
         cx.subscribe_in(&palette, window, move |this, _, event, window, cx| {
             this.palette = None;
             match this.vault {
-                Some(_) => window.focus(&this.pane().editor.focus_handle(cx), cx),
+                // What the pane shows: the keys given to the note would close the list or the table over it.
+                Some(_) => this.focus_pane(this.active, window, cx),
                 None => window.focus(&this.focus, cx),
             }
             if let PaletteEvent::Submit(text) = event

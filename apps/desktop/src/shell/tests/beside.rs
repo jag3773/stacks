@@ -186,3 +186,70 @@ fn a_read_only_folder_refuses_and_loses_nothing(cx: &mut TestAppContext) {
     w.shell.update(w.cx, |s, cx| s.flush(cx));
     assert!(fs::read_to_string(&note).unwrap().contains("statut: tapé"));
 }
+
+#[gpui::test]
+fn escape_leaves_each_new_window_and_gives_the_keys_back_to_the_note(cx: &mut TestAppContext) {
+    for vim in ["", "on"] {
+        let mut w = open(cx, &format!("escape-{vim}"), "# Fiche\n\n[[Autre]]\n\nfin\n");
+        w.shell.update_in(w.cx, |s, window, cx| {
+            s.set_prefs(|p| p.vim = vim.into(), window, cx);
+            window.focus(&s.pane().editor.focus_handle(cx), cx);
+        });
+        w.settle();
+        let before = w.text();
+        let at = before.find("Autre").unwrap();
+        w.shell.update(w.cx, |s, cx| s.pane().editor.clone().update(cx, |e, cx| e.jump(at, false, cx)));
+        let ways: [(&str, Box<dyn gpui::Action>); 6] = [
+            ("split", Box::new(crate::actions::SplitNote)),
+            ("merge", Box::new(crate::actions::MergeNote)),
+            ("save layout", Box::new(crate::actions::SaveLayout)),
+            ("preview", Box::new(crate::actions::PreviewLink)),
+            ("layouts", Box::new(crate::actions::Layouts)),
+            ("trash", Box::new(crate::actions::RestoreTrash)),
+        ];
+        fs::create_dir_all(w.root.join(".trash")).unwrap();
+        fs::write(w.root.join(".trash/Jetée.md"), "x").unwrap();
+        for (name, action) in ways {
+            w.shell.update_in(w.cx, |_, window, cx| window.dispatch_action(action, cx));
+            w.settle();
+            w.keys("escape");
+            let (open, held) = w.shell.update_in(w.cx, |s, window, cx| {
+                (s.palette.is_some(), s.pane().editor.focus_handle(cx).is_focused(window))
+            });
+            assert!(!open && held, "{name}, vim {vim:?}: open {open}, keys in the note {held}");
+            assert_eq!(w.text(), before, "{name}");
+        }
+        assert!(!w.root.join("Fiche.md").with_file_name("Jetée.md").exists());
+        // The note takes letters again.
+        if vim == "on" {
+            w.keys("i");
+        }
+        w.typed("z");
+        assert_eq!(w.text().len(), before.len() + 1, "vim {vim:?}");
+    }
+}
+
+#[gpui::test]
+fn a_prompt_left_over_a_list_leaves_the_list_there(cx: &mut TestAppContext) {
+    let mut w = open(cx, "escape-list", "# Fiche\n");
+    fs::create_dir_all(w.root.join(".trash")).unwrap();
+    fs::write(w.root.join(".trash/Jetée.md"), "x").unwrap();
+    list(&mut w);
+    let ways: [(&str, Box<dyn gpui::Action>); 5] = [
+        ("save layout", Box::new(crate::actions::SaveLayout)),
+        ("trash", Box::new(crate::actions::RestoreTrash)),
+        ("palette", Box::new(crate::actions::OpenPalette)),
+        ("layouts", Box::new(crate::actions::Layouts)),
+        ("help", Box::new(crate::actions::ToggleHelp)),
+    ];
+    let before = w.text();
+    for (name, action) in ways {
+        w.shell.update_in(w.cx, |_, window, cx| window.dispatch_action(action, cx));
+        w.settle();
+        w.keys("escape");
+        w.typed("z");
+        w.keys("escape");
+        assert_eq!(w.text(), before, "{name}: the letter went to the note under the list");
+        assert!(w.cx.debug_bounds("base").is_some(), "{name}: the list is gone");
+    }
+}

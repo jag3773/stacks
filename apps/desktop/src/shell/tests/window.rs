@@ -880,7 +880,11 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
         assert!(!mid.is_empty(), "a section is in view");
         // The key must be inside its section, in this frame.
         for (section, at) in mid {
-            let action = section.1.iter().find_map(|row| row.action).expect("a section with a shortcut");
+            // The last one names what the palette holds: no key of its own to look for.
+            let Some(action) = section.1.iter().find_map(|row| row.action) else {
+                assert!(rows.last().is_some_and(|last| last.0 == section.0), "{} has no shortcut", section.0);
+                continue;
+            };
             let key = cx.debug_bounds(leak(format!("key-{action}")));
             assert!(
                 key.is_some_and(|key| at.contains(&key.center())),

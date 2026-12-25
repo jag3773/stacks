@@ -485,8 +485,7 @@ impl Shell {
                 None => {}
             }
             this.palette = None;
-            window.focus(&this.pane().editor.focus_handle(cx), cx);
-            cx.notify();
+            this.focus_pane(this.active, window, cx);
         })
         .detach();
         window.focus(&palette.focus_handle(cx), cx);

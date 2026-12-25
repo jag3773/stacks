@@ -428,10 +428,15 @@ impl Shell {
         then: impl Fn(&mut Self, String, &mut Window, &mut Context<Self>) + 'static,
     ) {
         let theme = self.theme;
+        let from_pane = self.tab_has_focus(self.active, window, cx);
         let prompt = cx.new(|cx| Palette::prompt(label, text, theme, cx));
         cx.subscribe_in(&prompt, window, move |this, _, event, window, cx| {
             this.palette = None;
-            window.focus(this.nav.focus(), cx);
+            match event {
+                // Given up: the keys go back where they were. In the panel, Delete would throw a file away.
+                PaletteEvent::Dismiss if from_pane => this.focus_pane(this.active, window, cx),
+                _ => window.focus(this.nav.focus(), cx),
+            }
             if let PaletteEvent::Submit(text) = event
                 && let Some(name) = vault::clean_name(text)
             {
