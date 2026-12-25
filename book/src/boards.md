@@ -7,7 +7,7 @@ Type `kanban` in the palette and choose **New kanban board**. A note opens as a 
 **With the mouse**
 
 - **+ Add a card** opens a card to type in. `Enter` adds it and opens the next one; `Esc` stops.
-- A double click rewrites a card or a column title in place. A card emptied this way is removed.
+- A double click rewrites a card or a column title in place. A card emptied this way is removed, with its details.
 - The `+` on the right adds a column.
 - Pick a card up and it follows the pointer, while a dashed slot opens where it would land: between two cards, or at the bottom of a column. Held near the edge of the window, it scrolls the board.
 - Click a card's box to tick it.
@@ -28,6 +28,8 @@ A card being written is a real line of text: arrows, word by word with `Ctrl`, s
 Columns narrow to fit the window.
 
 **In the file**, the note stays plain Markdown, in a common Markdown kanban layout: one `## heading` per column, and one task per card. The key `kanban: true` in its front matter is what makes it open as a board. Typing that key into a note leaves you in the text.
+
+The indented lines right under a card, such as subtasks or a description, are its details. They follow it when it moves, and go with it when it is removed.
 
 The board button in the status line, left of Share / Export, shows that text, and comes back to the board.
 

@@ -21,7 +21,7 @@ pub struct Column<'a> {
     pub title: &'a str,
     /// The line of its heading, line ending included.
     pub line: Range<usize>,
-    /// Where to put one more card: after the last one, or after the heading.
+    /// Where to put one more card: after the last one and its details, or after the heading.
     pub end: usize,
     pub cards: Vec<Card<'a>>,
 }
@@ -63,13 +63,23 @@ pub fn columns(text: &str) -> Vec<Column<'_>> {
             }
             ((Kind::Task(done), marker), Some(column)) if bare.starts_with('-') => {
                 column.cards.push(Card { text: bare[marker..].trim(), done, line: at..end });
-                column.end = end;
+                column.end = block_end(text, end);
             }
             _ => {}
         }
         at = end;
     }
     found
+}
+
+/// Where the block of a card ends, whose own line ends at `end`: the indented lines right under it are
+/// its details, even task lines that look like cards themselves.
+fn block_end(text: &str, end: usize) -> usize {
+    let details = text[end..].split_inclusive('\n').take_while(|line| {
+        let content = line.trim_end_matches(['\n', '\r']);
+        content.starts_with(' ') || content.starts_with('\t')
+    });
+    end + details.map(str::len).sum::<usize>()
 }
 
 /// The note once card `from` (column, rank) is put in column `to.0`, before the card
@@ -79,16 +89,8 @@ pub fn move_card(text: &str, from: (usize, usize), to: (usize, usize)) -> Option
     let card = all.get(from.0)?.cards.get(from.1)?;
     let column = all.get(to.0)?;
     let into = column.cards.get(to.1).map_or(column.end, |next| next.line.start);
-    // Carry the indented block with the card. Indented task lines are details, even when they
-    // look like cards themselves.
-    let mut block_end = card.line.end;
-    for line in text[block_end..].split_inclusive('\n') {
-        let content = line.trim_end_matches(['\n', '\r']);
-        if content.is_empty() || !(content.starts_with(' ') || content.starts_with('\t')) {
-            break;
-        }
-        block_end += line.len();
-    }
+    // Carry the indented block with the card.
+    let block_end = block_end(text, card.line.end);
     // Dropped on itself or just after itself: nothing moves.
     if (card.line.start..=block_end).contains(&into) {
         return None;
@@ -132,12 +134,12 @@ pub fn add_card(text: &str, column: usize, card: &str) -> Option<String> {
     Some(format!("{}{lead}- [ ] {}\n{}", &text[..end], card.trim(), &text[end..]))
 }
 
-/// The note once the card is rewritten; rewritten empty, it is removed.
+/// The note once the card is rewritten; rewritten empty, it is removed with its details.
 pub fn retitle(text: &str, at: (usize, usize), card: &str) -> Option<String> {
     let all = columns(text);
     let old = all.get(at.0)?.cards.get(at.1)?;
     if card.trim().is_empty() {
-        return Some(format!("{}{}", &text[..old.line.start], &text[old.line.end..]));
+        return Some(format!("{}{}", &text[..old.line.start], &text[block_end(text, old.line.end)..]));
     }
     // The card's text is a slice of the note: its place follows from it.
     let start = old.text.as_ptr() as usize - text.as_ptr() as usize;
@@ -366,5 +368,28 @@ mod tests {
                 && carry(BOARD, (0, 0), (0, 1)).is_none()
                 && carry(BOARD, (0, 3), (1, 0)).is_none()
         );
+    }
+
+    const DETAILED: &str = "## A\n- [ ] One\n    of One\n- [ ] Two\n    of Two\n\n## B\n- [ ] Three\n    of Three\n";
+
+    /// The indented lines under a card are its own: another card never comes between them.
+    #[test]
+    fn a_card_put_last_leaves_the_details_of_the_one_above() {
+        let added = add_card(DETAILED, 0, "New").unwrap();
+        assert!(added.contains("- [ ] Two\n    of Two\n- [ ] New\n"), "added:\n{added}");
+        let moved = move_card(DETAILED, (0, 0), (1, usize::MAX)).unwrap();
+        assert!(moved.ends_with("- [ ] Three\n    of Three\n- [ ] One\n    of One\n"), "moved:\n{moved}");
+        let carried = carry(DETAILED, (0, 1), (0, 1)).unwrap().0;
+        assert!(carried.contains("- [ ] Two\n    of Two\n- [ ] One\n    of One\n"), "carried:\n{carried}");
+        // The note ends with the details, without a line ending.
+        let added = add_card(DETAILED.trim_end(), 1, "New").unwrap();
+        assert!(added.ends_with("    of Three\n- [ ] New\n"), "added:\n{added}");
+    }
+
+    /// A card removed goes with its details, as it moves with them.
+    #[test]
+    fn a_card_removed_takes_its_details_along() {
+        let left = retitle(DETAILED, (0, 1), "").unwrap();
+        assert_eq!(left, "## A\n- [ ] One\n    of One\n\n## B\n- [ ] Three\n    of Three\n");
     }
 }
