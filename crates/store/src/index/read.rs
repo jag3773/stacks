@@ -127,6 +127,11 @@ impl Index {
         self.list(sql, [p.as_str()], |row| Ok((row.get(0)?, write::from_json(&row.get::<_, String>(1)?))))
     }
 
+    /// The name of every property the notes have, the most used first.
+    pub fn property_names(&self) -> Vec<String> {
+        self.list("SELECT key FROM properties GROUP BY key ORDER BY count(*) DESC, key", [], |row| row.get(0))
+    }
+
     /// The notes that have the property `key`, its name as written, and its value in each.
     pub fn with_property(&self, key: &str) -> Vec<(VaultPath, PropertyValue)> {
         let sql = "SELECT f.path, p.value FROM properties p JOIN files f ON f.id = p.file

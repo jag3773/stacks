@@ -147,6 +147,10 @@ fn tags_and_properties_are_counted() {
             ("Projects/Lens Repair.md", "active".to_string()),
         ]
     );
+    let names = index.property_names();
+    let at = |name: &str| names.iter().position(|n| n == name).unwrap_or_else(|| panic!("{name} in {names:?}"));
+    assert!(at("tags") < at("status"), "the most used first: {names:?}");
+    assert_eq!(names.iter().filter(|n| *n == "status").count(), 1);
     // Typed as they were read from the file.
     for note in index.notes().iter().filter(|n| !n.template) {
         let text = s.vault.read_text(&note.path).unwrap();

@@ -3,6 +3,7 @@
 //! Reading goes through a YAML parser. Writing never does: `edit` replaces the lines of one key and
 //! leaves every other byte alone, comments and order included.
 
+mod cells;
 mod edit;
 mod list;
 mod locate;
@@ -10,6 +11,7 @@ mod raw;
 mod read;
 mod write;
 
+pub use cells::{is_date, join_items, one_line, retyped, split_items};
 pub use edit::{front_matter_problem, remove_property, rename_property, set_property};
 pub use raw::{add_lines, nested_lines};
 pub use read::{block, get_property, properties, read_problem, typed};
