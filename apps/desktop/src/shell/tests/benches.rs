@@ -586,6 +586,47 @@ fn bench(cx: &mut TestAppContext) {
     });
 }
 
+/// The keys of Vim mode in a note of 5,000 lines, against the same letters typed without it.
+/// `cargo test --release --locked vim_keys -- --ignored --nocapture`.
+#[gpui::test]
+#[ignore]
+fn vim_keys(cx: &mut TestAppContext) {
+    crate::views::editor::MEASURING.store(true, std::sync::atomic::Ordering::Relaxed);
+    let root = TempDir::new("bench-vim");
+    let _config = isolated_config(&root);
+    let body: String = (0..5000).map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {j}]] -> fin.\n")).collect();
+    let note = root.join("Grosse.md");
+    fs::write(&note, format!("---\nyear: 2020\n---\n# Grosse\n\n{body}")).unwrap();
+    cx.update(bind_keys);
+    cx.update(init_fonts);
+    let (shell, cx) = cx.add_window_view({
+        let root = root.clone();
+        |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
+    });
+    cx.run_until_parked();
+    shell.update_in(cx, |s, window, cx| s.open(&note, window, cx));
+    cx.run_until_parked();
+    let time = |what: &str, cx: &mut gpui::VisualTestContext, keys: &str| {
+        let start = Instant::now();
+        for _ in 0..50 {
+            cx.simulate_input(keys);
+            cx.run_until_parked();
+        }
+        within(what, start.elapsed() / 50 / keys.len() as u32, GESTURE);
+    };
+    time("a letter, Vim off", cx, "a");
+    shell.update_in(cx, |s, window, cx| s.toggle_vim(window, cx));
+    cx.run_until_parked();
+    for (what, keys) in [("j", "j"), ("w", "w"), ("gj, each key", "gj"), ("x", "x"), ("G and gg, each key", "Ggg")] {
+        time(what, cx, keys);
+    }
+    cx.simulate_input("/avec");
+    cx.simulate_keystrokes("enter");
+    time("n, the matches lit", cx, "n");
+    cx.simulate_input("i");
+    time("a letter in insert mode", cx, "a");
+}
+
 /// Notes that embed sections of another: opening, and a keystroke next to them (`STACKS_EMBEDS` = how many).
 /// `cargo test --release --locked embed_scale -- --ignored --nocapture`.
 #[gpui::test]

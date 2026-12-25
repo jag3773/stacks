@@ -21,6 +21,7 @@ mod table_formulas;
 mod table_handles;
 mod table_styles;
 mod vault_views;
+mod vim;
 mod writing;
 
 use super::*;
@@ -139,6 +140,7 @@ fn end_to_end(cx: &mut TestAppContext) {
     chapter(&mut failed, "csv", || csv::run(&j, cx));
     chapter(&mut failed, "history_panes", || history_panes::run(&j, cx));
     chapter(&mut failed, "git_sync", || git_sync::run(&j, cx));
+    chapter(&mut failed, "vim", || vim::run(&j, cx));
     if let Some(report) = report(&failed) {
         panic!("{report}");
     }
