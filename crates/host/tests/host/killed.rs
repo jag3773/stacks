@@ -207,7 +207,9 @@ fn a_killed_merge_is_finished_by_another() {
     killed(&files, "merge", |place, n| {
         place.run("merge");
         same(&place.visible(), &done, n);
-        assert_eq!(place.names().iter().filter(|name| name.starts_with(".trash/")).count(), 1, "kill {n}");
+        // One note, and the file that says where it was.
+        let trash: Vec<String> = place.names().into_iter().filter(|name| name.starts_with(".trash/")).collect();
+        assert_eq!(trash.iter().filter(|name| *name != ".trash/.origins").count(), 1, "kill {n}: {trash:?}");
     });
 }
 
