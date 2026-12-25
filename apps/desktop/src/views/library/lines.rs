@@ -3,7 +3,7 @@
 
 use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Window, div, prelude::*};
 
-use super::dialog::label;
+use super::{dialog::label, follow::Follow};
 use crate::{
     ui::{
         line::{Backspace, Paste},
@@ -124,7 +124,7 @@ impl Render for Lines {
             let hint = if alone { self.hint } else { "" };
             div()
                 .debug_selector(move || format!("line-{at}"))
-                .child(field_frame("line", field.clone(), on, empty, hint, t).w_full().h(t.px(34.)))
+                .child(field_frame("line", field.clone(), on, empty, hint, t).w_full().h(t.px(34.)).followed())
         });
         // Taken before the line has them, and left to it when they are its own.
         let handled = |did: bool, cx: &mut Context<Self>| {

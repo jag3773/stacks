@@ -3,6 +3,7 @@
 use gpui::{Div, MouseButton, SharedString, Stateful, div, prelude::*};
 use logic::lang::{number, tr};
 
+use super::follow::Follow;
 use crate::ui::{
     keys::context,
     theme::Theme,
@@ -18,6 +19,7 @@ pub fn pick(id: impl Into<SharedString>, name: impl Into<SharedString>, on: bool
         .key_context(context::BUTTON)
         .focus(move |s| s.border_color(t.accent))
         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+        .followed()
 }
 
 /// A switch reached with Tab. The caller adds the click.
@@ -31,6 +33,7 @@ pub fn knob(id: impl Into<SharedString>, on: bool, t: Theme) -> Stateful<Div> {
         .border_color(gpui::transparent_black())
         .focus(move |s| s.border_color(t.text))
         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+        .followed()
 }
 
 /// A small line that says more of what is over it.

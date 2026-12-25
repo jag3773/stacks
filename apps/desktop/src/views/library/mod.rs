@@ -12,6 +12,7 @@ pub mod conflict;
 pub mod dialog;
 pub mod duplicates;
 pub mod find_pdf;
+mod follow;
 pub mod import;
 mod import_file;
 mod import_preview;

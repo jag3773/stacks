@@ -57,3 +57,28 @@ fn escape_leaves_what_a_command_opened(cx: &mut TestAppContext) {
     }
     assert!(opened.len() > 8, "{opened:?}");
 }
+
+/// In a low window most of the form is under its edge: Tab brings what it reaches in sight, both ways.
+#[gpui::test]
+fn tab_shows_what_it_reaches(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "keyboard-tab");
+    cx.simulate_resize(size(px(700.), px(420.)));
+    shell.update_in(cx, |s, window, cx| s.import_sources(false, window, cx));
+    settle(cx);
+    let seen = |id: &'static str, cx: &mut Cx| {
+        let (of, body) = (cx.debug_bounds(id).unwrap(), cx.debug_bounds("dialog-body").unwrap());
+        of.top() >= body.top() && of.bottom() <= body.bottom()
+    };
+    let last = "import-wins";
+    assert!(!seen(last, cx), "the window is too high for this test");
+    let mut round = 0;
+    for key in ["tab", "shift-tab"] {
+        let id = if key == "tab" { last } else { "import-field" };
+        while !seen(id, cx) {
+            cx.simulate_keystrokes(key);
+            settle(cx);
+            round += 1;
+            assert!(round < 80, "{key} never shows {id}");
+        }
+    }
+}

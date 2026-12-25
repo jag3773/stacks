@@ -13,7 +13,10 @@ use crate::{
         theme::{RED, Theme, contrast},
         widgets::{field_frame, floating, title_text},
     },
-    views::field::Field,
+    views::{
+        field::Field,
+        library::follow::{Body, Follow, Reached},
+    },
 };
 
 /// Where the work of a dialog is.
@@ -48,6 +51,7 @@ fn go(card: &FocusHandle, next: bool, window: &mut Window, cx: &mut App) {
             window.focus_prev(cx)
         }
         if card.contains_focused(window, cx) {
+            window.dispatch_action(Box::new(Reached), cx);
             return;
         }
     }
@@ -84,7 +88,7 @@ pub fn frame(
         .text_size(t.font_body())
         .text_color(t.text)
         .child(title_text(div().flex_none(), t, 18.).child(title.into()))
-        .child(div().id("dialog-body").min_h_0().overflow_y_scroll().child(body))
+        .child(Body(body.into_any_element()))
         .children(said(step, t))
         .child(div().flex_none().flex().flex_wrap().justify_end().gap(t.px(8.)).children(buttons))
 }
@@ -173,6 +177,6 @@ pub fn labelled(
 ) -> Div {
     let read = field.read(cx);
     let (on, empty) = (read.focus_handle(cx).is_focused(window), read.text().is_empty());
-    let frame = field_frame(id, field.clone(), on, empty, hint, t).flex_none().w_full().h(t.px(36.));
+    let frame = field_frame(id, field.clone(), on, empty, hint, t).flex_none().w_full().h(t.px(36.)).followed();
     div().flex().flex_col().gap(t.px(6.)).child(label(name, t)).child(frame)
 }
