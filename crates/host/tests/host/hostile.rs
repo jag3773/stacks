@@ -88,9 +88,11 @@ fn a_write_the_disk_has_no_room_for_changes_nothing() {
         put(&root, "a.md", "small");
         let before = all_files(&root);
         let test = "hostile::a_write_the_disk_has_no_room_for_changes_nothing";
-        let script = "trap '' XFSZ; ulimit -f 2048; exec \"$0\" --exact \"$1\" --nocapture";
+        // `ulimit -f` counts blocks of 512 bytes, and of 1024 in the old bash that is the `sh` of a Mac.
+        let blocks = if cfg!(target_os = "macos") { 1024 } else { 2048 };
+        let script = format!("trap '' XFSZ; ulimit -f {blocks}; exec \"$0\" --exact \"$1\" --nocapture");
         let mut command = std::process::Command::new("sh");
-        command.args(["-c", script]).arg(std::env::current_exe().unwrap()).arg(test);
+        command.args(["-c", &script]).arg(std::env::current_exe().unwrap()).arg(test);
         let done = command.env(FULL, &*root).output().unwrap();
         let said = String::from_utf8_lossy(&done.stdout).into_owned() + &String::from_utf8_lossy(&done.stderr);
         assert!(done.status.success() && said.contains("1 passed"), "{said}");
