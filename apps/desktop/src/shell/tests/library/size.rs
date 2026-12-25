@@ -23,6 +23,53 @@ fn the_list_follows_many_notes_at_once(cx: &mut TestAppContext) {
     });
 }
 
+/// A job that writes the text of notes leaves the panel as it is: its rows are made again for a name only.
+#[gpui::test]
+fn the_panel_is_made_again_for_a_name_only(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "size-panel");
+    for name in ["a", "b", "c"] {
+        write(&root, &format!("{name}.md"), "Lu.\n");
+    }
+    watch(cx);
+    let tree = |cx: &mut Cx| {
+        settle(cx);
+        shell.read_with(cx, |s, _| {
+            (s.nav.rows_from(), s.nav.rows().iter().map(|row| row.name.clone()).collect::<Vec<_>>())
+        })
+    };
+    let before = tree(cx);
+    assert_eq!(before.1, ["a", "b", "c"]);
+    write(&root, "a.md", "---\nstatus: reading\n---\nLu et relu.\n");
+    watch(cx);
+    assert!(shell.read_with(cx, |s, _| s.notes[0].name == "a"), "the note was read again");
+    assert_eq!(tree(cx), before);
+    // Nor does a note typed in, once it is the most recent: the links beside it would lose their place.
+    shell.update_in(cx, |s, window, cx| {
+        s.load_note(&root.join("a.md"), cx);
+        s.show_nav(Mode::Links, false, window, cx);
+        window.focus(&s.pane().editor.focus_handle(cx), cx);
+    });
+    settle(cx);
+    let mut typed = |text: &str| {
+        cx.simulate_input(text);
+        shell.update(cx, |s, cx| s.flush(cx));
+        watch(cx);
+        tree(cx).0
+    };
+    let once = typed("une fois ");
+    assert_eq!(typed("deux fois "), once);
+    shell.update_in(cx, |s, window, cx| s.show_nav(Mode::Tree, false, window, cx));
+    write(&root, "d.md", "Lu.\n");
+    fs::remove_file(root.join("b.md")).unwrap();
+    watch(cx);
+    assert_eq!(tree(cx).1, ["a", "c", "d"]);
+    // The most recent first: this one follows the order.
+    shell.update_in(cx, |s, window, cx| s.show_nav(Mode::Recent, false, window, cx));
+    write(&root, "c.md", "Relu.\n");
+    watch(cx);
+    assert_eq!(tree(cx).1[0], "c");
+}
+
 /// `cargo test --release --locked batch_followed -- --ignored --nocapture`: 500 notes written, of 21,000.
 #[gpui::test]
 #[ignore]

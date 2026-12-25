@@ -103,8 +103,8 @@ impl Shell {
         cx.notify();
     }
 
-    /// Hash of everything the panel's rows depend on: recomputing them
-    /// costs ten times more than checking they are still right.
+    /// Hash of everything the panel's rows depend on. It is asked at each change of the window: the notes and files
+    /// count through `Shown`, they are never gone through here.
     pub(super) fn rows_source(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
         let open = self
@@ -113,8 +113,11 @@ impl Shell {
             .iter()
             .map(|dir| BuildHasherDefault::<DefaultHasher>::default().hash_one(dir))
             .fold(0u64, u64::wrapping_add);
-        (self.nav.mode(), self.nav.panel() == Panel::Rail, &self.vault, &self.dirs, &self.images, open)
-            .hash(&mut hasher);
+        let shown = self.indexing.shown;
+        (self.nav.mode(), self.nav.panel() == Panel::Rail, &self.vault, shown.names, open).hash(&mut hasher);
+        if self.nav.mode() != Mode::Tree {
+            shown.texts.hash(&mut hasher);
+        }
         if self.nav.mode() == Mode::Links {
             // Their height is measured once: larger letters measure them again.
             f32::from(self.theme.px(100.)).to_bits().hash(&mut hasher);
@@ -122,15 +125,6 @@ impl Shell {
         }
         if self.nav.mode() == Mode::Recent {
             self.recent.hash(&mut hasher);
-        }
-        for note in &self.notes {
-            (&note.path, &note.name).hash(&mut hasher);
-            if self.nav.mode() == Mode::Tags {
-                note.tags.hash(&mut hasher);
-            }
-            if self.nav.mode() == Mode::Links {
-                (&note.links, &note.aliases).hash(&mut hasher);
-            }
         }
         hasher.finish()
     }

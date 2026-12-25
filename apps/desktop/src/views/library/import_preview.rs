@@ -155,7 +155,7 @@ mod tests {
         plan.report.key_changes.push(KeyChange { note, citekey: "b".into(), renamed: true, reason: None });
         assert_eq!(
             counts(&plan, false),
-            ["2 références dans le fichier (RIS)", "1 trouvée par : titre", "1 note à renommer selon sa clé actuelle"]
+            ["2 références dans le fichier (RIS)", "1 trouvée par titre", "1 note à renommer selon sa clé actuelle"]
         );
     }
 }

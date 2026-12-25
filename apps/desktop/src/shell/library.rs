@@ -218,6 +218,9 @@ impl Shell {
 
     /// The whole index replaced; `graph_changed` is false when only the text moved.
     pub(super) fn replace_notes(&mut self, notes: Vec<Note>, graph_changed: bool) {
+        let same_order = || self.notes.iter().map(|n| &n.path).eq(notes.iter().map(|n| &n.path));
+        self.indexing.shown.texts += u64::from(graph_changed || !same_order());
+        self.indexing.shown.names += u64::from(graph_changed);
         self.notes = notes;
         self.graph_stale |= graph_changed;
         // Any text may empty a note or break its front matter: the health page looks again.
@@ -231,6 +234,7 @@ impl Shell {
         if let Some(note) = self.notes.iter_mut().find(|note| note.path == path) {
             *note =
                 Note::from_text(note.name.clone(), note.path.clone(), SystemTime::now(), text.into(), template).light();
+            self.indexing.shown.texts += 1;
         }
         (self.graph_stale, self.health_stale) = (true, true);
     }
@@ -246,21 +250,32 @@ impl Shell {
     /// of the library writes hundreds between two looks. True if a name to offer changed.
     pub(super) fn follow_notes(&mut self, rows: Vec<indexing::Row>) -> bool {
         self.health_stale |= !rows.is_empty();
+        let only = (rows.len() == 1).then(|| rows[0].0.clone());
         let mut had: std::collections::HashMap<PathBuf, Option<Note>> =
             rows.iter().map(|(path, _)| (path.clone(), None)).collect();
         self.unreadable.retain(|(of, _)| !had.contains_key(of));
+        // A note saved here is read again with the time of its file: still the first, it moves nothing.
+        let first = |notes: &[Note]| only.as_ref().is_some_and(|one| notes.first().is_some_and(|n| n.path == *one));
+        let was_first = first(&self.notes);
         let taken: Vec<Note> = self.notes.extract_if(.., |note| had.contains_key(&note.path)).collect();
         for note in taken {
             had.insert(note.path.clone(), Some(note));
         }
         let (mut renamed, mut fresh) = (false, Vec::with_capacity(rows.len()));
+        let (mut names, mut texts, mut moved) = (false, false, false);
         for (path, row) in rows {
             let had = had.remove(&path).flatten();
             let Some((note, why)) = row else {
                 renamed |= had.is_some();
+                names |= had.is_some();
                 continue;
             };
             self.unreadable.extend(why.map(|why| (path, why)));
+            names |= had.is_none();
+            texts |= had.as_ref().is_none_or(|had| {
+                moved |= had.mtime != note.mtime;
+                had.tags != note.tags || had.links != note.links || had.aliases != note.aliases
+            });
             renamed |= had.as_ref().is_none_or(|had| had.aliases != note.aliases);
             self.graph_stale |= had.is_some_and(|had| had.links != note.links);
             fresh.push(note);
@@ -271,7 +286,15 @@ impl Shell {
             self.notes.splice(0..0, fresh);
             self.notes.sort_by_key(|note| std::cmp::Reverse(note.mtime));
         }
+        let moved = moved && !(was_first && first(&self.notes));
+        self.indexing.shown.names += u64::from(names);
+        self.indexing.shown.texts += u64::from(names || texts || moved);
         renamed
+    }
+
+    fn names_changed(&mut self) {
+        self.indexing.shown.names += 1;
+        self.indexing.shown.texts += 1;
     }
 
     /// The notes `gone` says leave the index.
@@ -279,6 +302,7 @@ impl Shell {
         let left: Vec<PathBuf> = self.notes.iter().map(|n| n.path.clone()).filter(|path| gone(path)).collect();
         left.iter().for_each(|path| self.touched(path));
         self.notes.retain(|n| !gone(&n.path));
+        self.names_changed();
         (self.graph_stale, self.health_stale) = (true, true);
     }
 
@@ -288,6 +312,7 @@ impl Shell {
             note.path = shift(&note.path);
             note.name = vault::stem(&note.path);
         }
+        self.names_changed();
         (self.graph_stale, self.health_stale) = (true, true);
     }
 
@@ -301,6 +326,11 @@ impl Shell {
         if known.is_none_or(|n| n.path != fresh.path || n.links != fresh.links || n.aliases != fresh.aliases) {
             self.graph_stale = true;
         }
+        let kept = known.is_some_and(|n| n.path == fresh.path);
+        let first = self.notes.first().is_some_and(|n| n.path == fresh.path);
+        let same = known.is_some_and(|n| n.tags == fresh.tags && n.links == fresh.links && n.aliases == fresh.aliases);
+        self.indexing.shown.names += u64::from(!kept);
+        self.indexing.shown.texts += u64::from(!(kept && first && same));
         // Any text may empty a note or break its front matter: the health page looks again.
         self.health_stale = true;
         self.notes.retain(|n| Some(&n.path) != old && n.path != fresh.path);

@@ -101,6 +101,16 @@ pub(super) enum Found {
     All(Listing),
 }
 
+/// What the rows of the panel are made from, as two counts: comparing them costs nothing, however many notes there
+/// are. Both move with the lists, in `library.rs`.
+#[derive(Clone, Copy, Default, Hash)]
+pub(super) struct Shown {
+    /// The notes, folders and files there are, and their names.
+    pub(super) names: u64,
+    /// The tags, links and aliases of the notes, and which is the most recent.
+    pub(super) texts: u64,
+}
+
 /// The index of the open vault and what is asked of it.
 #[derive(Default)]
 pub(super) struct Indexing {
@@ -113,6 +123,8 @@ pub(super) struct Indexing {
     pub(super) made: usize,
     /// Counts what the index took in: an answer read before is out of date.
     pub(super) state: u64,
+    /// Counts the changes the rows of the panel depend on.
+    pub(super) shown: Shown,
     /// Notes read so far by the first reading of the vault.
     pub(super) read: usize,
     /// How long the last whole look took: a vault slow to look at is looked at less often.

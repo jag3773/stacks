@@ -48,7 +48,7 @@ impl Outcome {
     /// What to tell the user of `item`, by the path it had; `None` when there is nothing to say.
     pub fn message(&self, item: &VaultPath) -> Option<String> {
         let item = item.name();
-        let stays = tr("left in the inbox", "laissé dans la boîte de réception");
+        let stays = tr("; left in the inbox", " ; laissé dans la boîte de réception");
         Some(match self {
             Outcome::Filed(note) => format!("{} {}", tr("Filed", "Classé :"), note.stem()),
             Outcome::Created { note, source, .. } => {
@@ -58,19 +58,19 @@ impl Outcome {
                 format!("{} {item} {} {}", tr("Attached", "Joint :"), tr("to existing", "à la référence"), note.stem())
             }
             Outcome::Duplicate(note) => {
-                format!("{item} {} {}; {stays}.", tr("matches existing", "correspond à la référence"), note.stem())
+                format!("{item} {} {}{stays}.", tr("matches existing", "correspond à la référence"), note.stem())
             }
             Outcome::AlreadyFiled(file) => {
-                format!("{item} {} {file}; {stays}.", tr("is already filed as", "est déjà classé :"))
+                format!("{item} {} {file}{stays}.", tr("is already filed as", "est déjà classé :"))
             }
-            Outcome::NoUrl => format!("{} {item}; {stays}.", tr("No URL found in", "Aucune adresse web dans")),
+            Outcome::NoUrl => format!("{} {item}{stays}.", tr("No URL found in", "Aucune adresse web dans")),
             Outcome::Offline => format!(
-                "{} {item}; {stays}, {}.",
+                "{} {item}{stays}, {}.",
                 tr("Couldn't reach the network for", "Réseau injoignable pour"),
                 tr("to retry later", "à réessayer plus tard")
             ),
             Outcome::Incomplete => format!(
-                "{item} {}; {stays} {}.",
+                "{item} {}{stays} {}.",
                 tr(
                     "looks incomplete (still being copied or synced?)",
                     "semble incomplet (copie ou synchronisation en cours ?)"
@@ -78,7 +78,7 @@ impl Outcome {
                 tr("until it is complete", "jusqu'à ce qu'il soit entier")
             ),
             Outcome::Changed => {
-                format!("{item} {}; {stays}.", tr("changed during its lookup", "a changé pendant sa recherche"))
+                format!("{item} {}{stays}.", tr("changed during its lookup", "a changé pendant sa recherche"))
             }
             Outcome::NotWaiting => return None,
         })

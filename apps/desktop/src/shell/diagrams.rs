@@ -249,6 +249,7 @@ impl Shell {
         // The watcher may have seen it first.
         if !self.images.contains(&path) {
             self.images.push(path.clone());
+            self.indexing.shown.names += 1;
         }
         self.index_changed(cx);
         self.nav.reveal(&path);
