@@ -97,7 +97,10 @@ impl RoundTrip<'_> {
         self.library.assert_active()?;
         let target = match rec {
             Some(rec) => self.target_of(rec)?,
-            None => self.adopt(&key, stat)?,
+            None => match self.sent_unrecorded(&key, &path)? {
+                None => self.adopt(&key, stat)?,
+                sent => sent,
+            },
         };
         let Some(target) = target else {
             if rec.is_some() {

@@ -40,6 +40,24 @@ impl RoundTrip<'_> {
         Ok(None)
     }
 
+    /// For a file that no record knows: the one attachment of the same name that it is a whole copy of. A
+    /// program killed between sending a file and writing it down leaves that; without a record, what is
+    /// then read on the tablet would never come back.
+    pub(super) fn sent_unrecorded(&self, name: &str, path: &str) -> Result<Option<Target>, LibraryError> {
+        let mut named = self.filed_pdfs()?;
+        named.retain(|pdf| pdf.name() == name);
+        if named.is_empty() {
+            return Ok(None);
+        }
+        let sent = self.host.read_file(path)?;
+        named.retain(|pdf| self.library.vault().read_bytes(pdf).is_ok_and(|bytes| bytes == sent));
+        match <[VaultPath; 1]>::try_from(named) {
+            Ok([pdf]) => self.with_note(pdf),
+            // Nothing says which of several was sent.
+            Err(_) => Ok(None),
+        }
+    }
+
     /// For a file Stacks did not send: the one attachment of the same name, if the file is newer and the user
     /// wants those too.
     pub(super) fn adopt(&self, name: &str, stat: FileStat) -> Result<Option<Target>, LibraryError> {

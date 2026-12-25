@@ -163,3 +163,41 @@ fn two_checks_at_once_bring_a_file_back_once() {
     assert_eq!((all.unwrap(), one.unwrap()), (1, false));
     assert_eq!(s.text(PDF), HIGHLIGHTED);
 }
+
+/// The record of a first send is written after the file: without it, what is read on the tablet would never
+/// come back.
+#[test]
+fn a_first_send_that_was_not_written_down_is_known_again_by_its_content() {
+    let whole = setup();
+    whole.vault.heal();
+    whole.send().unwrap();
+    let mut unrecorded = 0;
+    for at in 0..whole.vault.count() {
+        let s = setup();
+        s.vault.heal();
+        s.vault.fail_at(at, Failure::Kill);
+        let _ = s.send();
+        s.vault.heal();
+        let settings = library::settings::load(&s.vault.disk).unwrap();
+        if s.host.text(NAME).is_none() {
+            continue;
+        }
+        unrecorded += usize::from(settings.tablet_sent.is_empty());
+        let next = open(s.vault.clone(), settings, s.host);
+        assert_eq!(next.check().unwrap(), 0, "at {at}");
+        assert_eq!((next.record().attachment.as_str(), next.prop("status").as_str()), (PDF, "reading"), "at {at}");
+        next.tablet(HIGHLIGHTED);
+        assert_eq!(next.check().unwrap(), 1, "at {at}");
+        assert_eq!(next.text(PDF), HIGHLIGHTED);
+    }
+    assert!(unrecorded > 0);
+}
+
+#[test]
+fn a_copy_of_two_attachments_is_known_as_neither() {
+    let s = setup();
+    s.vault.disk.put("References/attachments/a/smith2020.pdf", CLEAN);
+    s.host.put(NAME, CLEAN);
+    assert_eq!(s.check().unwrap(), 0);
+    assert!(s.library.settings().tablet_sent.is_empty());
+}
