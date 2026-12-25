@@ -4,7 +4,11 @@
 use std::{
     fmt,
     io::{self, Read},
-    sync::{Arc, LazyLock},
+    sync::{
+        Arc, LazyLock,
+        mpsc::{self, RecvTimeoutError},
+    },
+    thread,
     time::{Duration, Instant},
 };
 
@@ -102,14 +106,33 @@ fn is_loopback(url: &str) -> bool {
 
 /// Asks for a web address, follows at most five redirects, and reads a body of `max_bytes` at most.
 /// `timeout` is for everything together, from the name of the server to the last byte.
+///
+/// `ureq` measures each wait for the network, and forgives a late one: a server that sends a byte now and then would
+/// hold it for hours. So it works on a thread of its own, and is left there when the time is over.
+// ponytail: that thread ends with the next piece of the body, but crumbs of headers keep it until they are too long.
 pub fn get(url: &str, headers: &[(String, String)], timeout: Duration, max_bytes: u64) -> Result<Response, Failure> {
+    let (url, headers) = (url.to_string(), headers.to_vec());
+    let (done, answer) = mpsc::channel();
+    let work = move || done.send(follow(url, &headers, timeout, max_bytes)).ok();
+    thread::Builder::new().spawn(work).map_err(|e| Failure::Other(e.to_string()))?;
+    answer.recv_timeout(timeout).unwrap_or_else(|e| match e {
+        RecvTimeoutError::Timeout => Err(Failure::Timeout),
+        RecvTimeoutError::Disconnected => Err(Failure::Other("the network thread stopped".into())),
+    })
+}
+
+fn follow(
+    mut url: String,
+    headers: &[(String, String)],
+    timeout: Duration,
+    max_bytes: u64,
+) -> Result<Response, Failure> {
     let start = Instant::now();
-    let mut url = url.to_string();
+    let left = || timeout.checked_sub(start.elapsed()).filter(|left| !left.is_zero()).ok_or(Failure::Timeout);
     for _ in 0..=MAX_REDIRECTS {
-        let left = timeout.checked_sub(start.elapsed()).filter(|left| !left.is_zero()).ok_or(Failure::Timeout)?;
-        let response = ask_once(&url, headers, left)?;
+        let response = ask_once(&url, headers, left()?)?;
         let location = response.headers().get("location").filter(|_| response.status().is_redirection());
-        let Some(location) = location else { return read(response, url, max_bytes) };
+        let Some(location) = location else { return read(response, url, max_bytes, &left) };
         url = redirected(&url, &String::from_utf8_lossy(location.as_bytes()))?;
     }
     Err(Failure::Other(tr("too many redirects", "trop de redirections").into()))
@@ -138,14 +161,28 @@ fn ask_once(url: &str, headers: &[(String, String)], timeout: Duration) -> Resul
     headers.iter().fold(request.build(), |request, (name, value)| request.header(name, value)).call()
 }
 
-fn read(response: http::Response<Body>, url: String, max_bytes: u64) -> Result<Response, Failure> {
+fn read(
+    response: http::Response<Body>,
+    url: String,
+    max_bytes: u64,
+    left: &dyn Fn() -> Result<Duration, Failure>,
+) -> Result<Response, Failure> {
     let status = response.status().as_u16();
     let text = |value: &http::HeaderValue| String::from_utf8_lossy(value.as_bytes()).into_owned();
     let headers = response.headers().iter().map(|(name, value)| (name.to_string(), text(value))).collect();
     let mut body = Vec::new();
     // Counted once decompressed: a small file can unfold into gigabytes.
     let mut reader = response.into_body().into_reader().take(max_bytes.saturating_add(1));
-    reader.read_to_end(&mut body).map_err(Error::from)?;
+    let mut piece = vec![0; 1 << 16];
+    loop {
+        match reader.read(&mut piece) {
+            Ok(0) => break,
+            Ok(n) => body.extend_from_slice(&piece[..n]),
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(Error::from(e).into()),
+        }
+        left()?;
+    }
     if body.len() as u64 > max_bytes { Err(Failure::TooLarge) } else { Ok(Response { status, headers, body, url }) }
 }
 
@@ -154,8 +191,6 @@ mod tests {
     use std::{
         io::{BufRead, BufReader, Write},
         net::{TcpListener, ToSocketAddrs},
-        thread,
-        time::Instant,
     };
 
     use super::*;
@@ -265,7 +300,9 @@ mod tests {
                     BufReader::new(stream.try_clone().unwrap()).read_line(&mut line).unwrap();
                     let (first, again, pause) = match line.split(' ').nth(1).unwrap() {
                         "/headers" => ("HTTP/1.1 200 OK\r\n", "X-More: again and again\r\n", 0),
-                        "/slow" => ("HTTP/1.1 200 OK\r\n\r\n", "a", 20),
+                        // So quick that no single read of it is ever late.
+                        "/slow" => ("HTTP/1.1 200 OK\r\n\r\n", "a", 1),
+                        "/crumbs" => ("HTTP/1.1 200 OK\r\nX-Long: ", "a", 1),
                         _ => ("HTTP/1.1 200 OK\r\n\r\n", "again and again", 0),
                     };
                     let mut sent = stream.write_all(first.as_bytes());
@@ -281,6 +318,7 @@ mod tests {
         assert_eq!(ask("body", 20_000), Err(Failure::TooLarge));
         assert!(matches!(ask("headers", 20_000), Err(Failure::Other(_))));
         assert_eq!(ask("slow", 400), Err(Failure::Timeout));
+        assert_eq!(ask("crumbs", 400), Err(Failure::Timeout));
         assert!(start.elapsed() < Duration::from_secs(15));
     }
 
