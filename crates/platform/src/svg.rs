@@ -48,7 +48,11 @@ fn refreshed<K: PartialEq + Copy, V: Clone>(slot: &mut Option<(K, V)>, key: K, b
 }
 
 fn options(fonts_in_use: Fonts) -> usvg::Options<'static> {
-    usvg::Options { fontdb: fonts(fonts_in_use), ..Default::default() }
+    let mut options = usvg::Options { fontdb: fonts(fonts_in_use), ..Default::default() };
+    // A picture inside the file (`data:`) is drawn. One it names by its path is not: an SVG from elsewhere could
+    // name any file of this computer, and what is drawn is exported, or shown to an agent.
+    options.image_href_resolver.resolve_string = Box::new(|_, _| None);
+    options
 }
 
 /// The SVG tree, ready to draw; `None` if it is unreadable.
@@ -650,5 +654,62 @@ mod tests {
         assert_eq!(&bmp[54..60], &[255, 0, 0, 255, 0, 0]);
         assert_eq!(&bmp[60..66], &[0, 0, 255, 0, 0, 255]);
         assert!(super::bmp(&tree, 1., (0, 0, 0, 0), [0; 3]).is_none());
+    }
+}
+
+#[cfg(test)]
+mod outside {
+    use crate::scratch::TempDir;
+
+    fn naming(file: &str) -> String {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><image width="8" height="8" href="{file}"/></svg>"#
+        );
+        // As a note, the viewer and the agent server do: `readable`, then `parse`.
+        super::readable(&svg, false)
+    }
+
+    /// How many pixels are red once drawn as in a note.
+    fn red(svg: &str) -> usize {
+        let tree = super::parse(svg, ("Arial", "Courier")).unwrap();
+        let bmp = super::bmp(&tree, 1., (0, 0, 8, 8), [255; 3]).unwrap();
+        bmp[54..].chunks(3).filter(|p| *p == [0, 0, 255]).count()
+    }
+
+    /// A file named by its path is not drawn: an SVG from elsewhere could name any file of the computer.
+    #[test]
+    fn no_svg_of_the_disk_is_drawn() {
+        let dir = TempDir::new("svg-outside");
+        let other = dir.join("private.svg");
+        std::fs::write(
+            &other,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="red"/></svg>"#,
+        )
+        .unwrap();
+        assert_eq!(red(&naming(other.to_str().unwrap())), 0);
+    }
+
+    #[test]
+    fn no_png_of_the_disk_is_drawn() {
+        let dir = TempDir::new("svg-outside-png");
+        let png = dir.join("private.png");
+        let mut map = resvg::tiny_skia::Pixmap::new(8, 8).unwrap();
+        map.fill(resvg::tiny_skia::Color::from_rgba8(255, 0, 0, 255));
+        std::fs::write(&png, map.encode_png().unwrap()).unwrap();
+        assert_eq!(red(&naming(png.to_str().unwrap())), 0);
+    }
+
+    /// Nor is it read: `/dev/zero` never ends, a pipe never answers.
+    #[cfg(unix)]
+    #[test]
+    fn no_file_of_the_disk_is_read() {
+        let dir = TempDir::new("svg-outside-pipe");
+        let pipe = dir.join("pipe");
+        assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+        let svg = naming(pipe.to_str().unwrap());
+        let (done, end) = std::sync::mpsc::channel();
+        std::thread::spawn(move || done.send(super::parse(&svg, ("Arial", "Courier")).is_some()));
+        let read = end.recv_timeout(std::time::Duration::from_secs(20));
+        assert!(read.is_ok(), "still waiting for the pipe");
     }
 }

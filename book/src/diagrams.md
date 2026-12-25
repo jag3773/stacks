@@ -148,6 +148,7 @@ Shapes, texts, arrows and what they hold on to are kept. Freehand strokes and pi
 An SVG from draw.io, Mermaid.js, Inkscape or a browser opens in a viewer, fitted to its width. Pictures, formulas and Mermaid diagrams enlarged from a note open in the same viewer.
 
 - Drag or use the wheel to move. `+` and `-` (or `Ctrl + wheel`) zoom from 5 % to 800 %. `0` fits. `Esc` goes back to the note.
+- A picture held in the file is shown. One that the SVG names by its path is not: a file from elsewhere could name any file of your computer.
 - It is drawn in tiles at the resolution of the zoom, so a diagram several thousand pixels tall stays sharp.
 - Text written in HTML (draw.io labels, Mermaid.js) is turned into SVG text, with its bold, colors and line breaks. `light-dark()` colors follow the theme.
 
