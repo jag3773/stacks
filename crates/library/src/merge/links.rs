@@ -6,6 +6,7 @@ use logic::{
     path::VaultPath,
 };
 
+use super::mention::Names;
 use crate::{
     duplicates::split_note,
     library::{Library, Properties},
@@ -24,14 +25,18 @@ pub(super) fn leads_to(library: &Library, link: &FoundLink, source: &VaultPath) 
 }
 
 /// The notes with links to `target`, itself apart, and how many each has.
-// ponytail: it reads every note of the vault; ask the index for its links if that is slow on a large one.
+// ponytail: it reads every note of the vault. The index has the links the app follows only: see `crate::links`.
 pub(super) fn links_to(library: &Library, target: &VaultPath) -> Result<Vec<(VaultPath, usize)>, LibraryError> {
     let mut out = Vec::new();
+    let names = library.links().names_of(target).map(|names| Names::new(&names));
     for note in library.vault().list(&VaultPath::root())? {
         if !note.is_note() || same(&note, target) {
             continue;
         }
         let count = |text: &str| {
+            if names.as_ref().is_some_and(|names| !names.may_be_in(text)) {
+                return 0;
+            }
             let to = |l: &&FoundLink| leads_to(library, l, &note).is_some_and(|to| same(&to, target));
             find_links(text).iter().filter(to).count()
         };

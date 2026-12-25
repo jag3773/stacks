@@ -7,6 +7,7 @@
 
 mod combine;
 mod links;
+mod mention;
 mod messages;
 
 use std::collections::BTreeSet;

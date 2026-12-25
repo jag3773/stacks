@@ -19,6 +19,11 @@ pub trait LinkResolver: Send + Sync {
     fn resolve(&self, link: &str, from: &VaultPath) -> Option<VaultPath>;
     /// Another file than `file` has its name, in another folder: a link needs the path.
     fn shares_name(&self, file: &VaultPath) -> bool;
+    /// Every name a link can reach the note by: its own and its aliases, as they are on the disk now. `None` when
+    /// that is not known: only `resolve` then tells.
+    fn names_of(&self, _note: &VaultPath) -> Option<Vec<String>> {
+        None
+    }
 }
 
 /// Links resolved by going through every file of the vault, for a vault without an index. In order: the

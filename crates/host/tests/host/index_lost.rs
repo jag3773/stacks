@@ -122,3 +122,48 @@ fn a_file_renamed_by_another_program_is_still_the_note_s() {
     put(&d.root, "References/a.md", "---\nattachments: [\"[[new.pdf]]\"]\n---\n");
     assert_eq!(shelf.library.pdf_of(&note), Some(path("References/attachments/new.pdf")));
 }
+
+/// Asks the index for nothing but links, one by one.
+struct OneByOne(IndexLinks);
+
+impl LinkResolver for OneByOne {
+    fn resolve(&self, link: &str, from: &VaultPath) -> Option<VaultPath> {
+        self.0.resolve(link, from)
+    }
+    fn shares_name(&self, file: &VaultPath) -> bool {
+        self.0.shares_name(file)
+    }
+}
+
+/// A merge skips the notes that name nothing of the one to drop: it finds the same links as when it reads them all.
+#[test]
+fn a_merge_misses_no_link_whatever_it_is_written_with() {
+    let note = |alias: &str| format!("---\naliases: [{alias}]\ndoi: 10.1000/x\n---\n# T\n");
+    let (kept, drop) = (note("Kept"), note("\"ΟΔΟΣ/Été\""));
+    let d = disk(&[
+        ("References/kept.md", kept.as_str()),
+        ("References/Smith's café.md", drop.as_str()),
+        ("Smith.md", ""),
+        ("d/1.md", "[[smith's CAFE\u{301}]]"),
+        ("d/2.md", "[a](../References/Smith's%20caf%C3%A9.md)"),
+        ("d/3.md", "[a](<References/Smith\\'s café.md>)"),
+        ("d/4.md", "[[οδοσ/été|x]] %% [[οδος/ÉTÉ]] %%"),
+        ("d/5.md", "[[References/Smith's café.md#T]] `[[Smith's café]]`"),
+        ("d/6.md", "[[Smith]] and [[café]]"),
+        ("d/7.md", "---\nsee: \"[[Smith's café]]\"\n---\n"),
+        ("d/8.md", "[a](Smith's café.md)"),
+    ]);
+    let shelf = d.shelf(&server::empty());
+    let whole = library::library::Library::new(
+        Arc::new(d.vault()),
+        Arc::new(OneByOne(IndexLinks::new(d.index.clone()))),
+        Arc::new(host::LocalClock),
+        library::settings::Settings::clone(&shelf.library.settings()),
+    );
+    let links =
+        |library| plan_merge(library, &path("References/kept.md"), &path("References/Smith's café.md")).unwrap().links;
+    let found = links(&shelf.library);
+    assert_eq!(found, links(&whole));
+    let notes: Vec<&str> = found.iter().map(|(note, _)| note.stem()).collect();
+    assert_eq!(notes, ["1", "2", "3", "4", "5", "7", "8"]);
+}

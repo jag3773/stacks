@@ -45,4 +45,13 @@ impl LinkResolver for IndexLinks {
         let same = self.0.read(|index| index.called(file.name()));
         same.iter().any(|other| other.fold_key() != file.fold_key())
     }
+
+    /// The whole vault is looked at first: another program may have changed the aliases a moment ago.
+    fn names_of(&self, note: &VaultPath) -> Option<Vec<String>> {
+        let known = self.0.write(|index| {
+            index.refresh().ok()?;
+            index.note(note).filter(|_| !index.is_damaged())
+        })?;
+        Some([vec![note.stem().to_string()], known.aliases].concat())
+    }
 }
