@@ -10,7 +10,7 @@ use std::{
 use super::*;
 use host::VaultIndex;
 use store::{
-    Index, StoreError, VaultPath,
+    Index, StoreError, Vault, VaultPath,
     index::{Listing, Version},
 };
 
@@ -42,14 +42,29 @@ fn take_in(shared: &VaultIndex, look: &Look, listed: Option<Listed>) -> Result<(
     shared.write(|index| {
         if !look.all {
             let paths: Vec<VaultPath> = look.paths.iter().filter_map(|path| vault.relative(path)).collect();
-            let before = Listed::of(index);
+            let others: Vec<&VaultPath> = paths.iter().filter(|path| !path.is_note()).collect();
+            let files = |index: &Index| -> BTreeSet<VaultPath> {
+                let asked = if others.is_empty() { Vec::new() } else { index.files() };
+                asked.into_iter().map(|file| file.path).collect()
+            };
+            let (before, folders, had) = (Listed::of(index), index.folders(), files(index));
             index.apply(&paths)?;
-            if paths.iter().all(|path| path.is_note()) {
-                let row = |path: &PathBuf| Some((path.clone(), index.listed_note(&vault.relative(path)?)));
+            // Nothing else was taken in with them: a folder that came or went brings what it holds, a link the
+            // whole vault.
+            let alone = folders == index.folders() && !paths.iter().any(|path| is_through_link(vault, path));
+            // The lists had all there was before.
+            let level = listed.as_ref() == Some(&before);
+            // Files that are no notes, there before and still there: the lists say their names, which did not move.
+            let kept = level && alone && others.iter().all(|path| had.contains(path)) && had == files(index);
+            if others.is_empty() || kept {
+                let row = |path: &PathBuf| {
+                    let at = vault.relative(path).filter(VaultPath::is_note)?;
+                    Some((path.clone(), index.listed_note(&at)))
+                };
                 let found = Found::Notes(look.paths.iter().filter_map(row).collect());
                 // These notes are then all that the lists lacked.
                 let now = Listed::of(index);
-                let all = listed.as_ref() == Some(&before) && now.version.is_ours_since(&before.version);
+                let all = alone && level && now.version.is_ours_since(&before.version);
                 return Ok((found, if all { Some(now) } else { listed }));
             }
         } else {
@@ -57,11 +72,18 @@ fn take_in(shared: &VaultIndex, look: &Look, listed: Option<Listed>) -> Result<(
         }
         // Before the listing: what another process writes during it is listed twice rather than never.
         let now = Listed::of(index);
-        if look.all && !look.list && listed.as_ref() == Some(&now) {
+        if !look.list && listed.as_ref() == Some(&now) {
             return Ok((Found::Nothing, listed));
         }
         Ok((Found::All(index.listing()), Some(now)))
     })
+}
+
+/// The file, or a folder it is in, is a link.
+fn is_through_link(vault: &Vault, path: &VaultPath) -> bool {
+    let at = vault.absolute(path);
+    let mut inside = at.ancestors().take_while(|at| *at != vault.root());
+    inside.any(|at| at.symlink_metadata().is_ok_and(|meta| meta.is_symlink()))
 }
 
 /// What the index must look at again.
@@ -249,6 +271,8 @@ impl Shell {
             }
             Found::Notes(rows) => {
                 self.indexing.listed = listed;
+                // The health page tells the size of the files too.
+                self.health_stale = true;
                 // Written again since: the next look has it.
                 let rows = rows.into_iter().filter(|(path, _)| !self.indexing.look.paths.contains(path)).collect();
                 if self.follow_notes(rows) {
@@ -262,5 +286,90 @@ impl Shell {
         self.indexing.state += 1;
         cx.notify();
         self.look(cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Lab {
+        root: PathBuf,
+        index: VaultIndex,
+        listed: Option<Listed>,
+        _home: platform::scratch::TempDir,
+    }
+
+    impl Lab {
+        /// A vault with a note and a file, its lists up to date.
+        fn new(name: &str) -> Lab {
+            let home = platform::scratch::TempDir::new(name);
+            let root = home.join("vault");
+            fs::create_dir_all(&root).unwrap();
+            fs::write(root.join("a.md"), "# a\n").unwrap();
+            fs::write(root.join("log.txt"), "1\n").unwrap();
+            let index = VaultIndex::open_in(&root, &home.join("cache")).unwrap();
+            index.catch_up().unwrap();
+            let listed = Some(index.write(|index| Listed::of(index)));
+            Lab { root, index, listed, _home: home }
+        }
+
+        /// What the lists follow once these names were told of.
+        fn look(&mut self, names: &[&str]) -> Found {
+            let root = self.index.vault().root();
+            let look = Look { paths: names.iter().map(|name| root.join(name)).collect(), ..Look::default() };
+            let (found, listed) = take_in(&self.index, &look, self.listed.clone()).unwrap();
+            self.listed = listed;
+            found
+        }
+    }
+
+    /// A program that writes its journal in the vault, or a file that comes and goes, moves no list.
+    #[test]
+    fn a_change_that_shows_nothing_does_not_list_the_vault_again() {
+        let mut lab = Lab::new("shows-nothing");
+        assert!(matches!(lab.look(&["x.swp"]), Found::Nothing));
+        fs::write(lab.root.join("log.txt"), "1\n2\n").unwrap();
+        assert!(matches!(lab.look(&["log.txt"]), Found::Notes(rows) if rows.is_empty()));
+        fs::write(lab.root.join("log.txt"), "1\n2\n3\n").unwrap();
+        fs::write(lab.root.join("a.md"), "# a\n\nsuite\n").unwrap();
+        assert!(matches!(lab.look(&["a.md", "log.txt"]), Found::Notes(rows) if rows.len() == 1));
+        assert!(matches!(lab.look(&["x.swp"]), Found::Nothing), "the lists have all of it");
+        // One that comes, or that goes, does.
+        fs::write(lab.root.join("b.txt"), "b\n").unwrap();
+        assert!(matches!(lab.look(&["b.txt"]), Found::All(_)));
+        fs::remove_file(lab.root.join("log.txt")).unwrap();
+        assert!(matches!(lab.look(&["log.txt"]), Found::All(all) if all.files.len() == 1));
+    }
+
+    /// The watcher may tell of a note before its folder: the index then has both, and the lists only the note.
+    #[test]
+    fn a_folder_told_after_its_note_reaches_the_lists() {
+        let mut lab = Lab::new("folder-after");
+        fs::create_dir(lab.root.join("dir")).unwrap();
+        fs::write(lab.root.join("dir/b.md"), "b\n").unwrap();
+        fs::write(lab.root.join("dir/c.txt"), "c\n").unwrap();
+        assert!(matches!(lab.look(&["dir/b.md"]), Found::Notes(_)));
+        assert!(matches!(lab.look(&["dir"]), Found::All(all) if all.folders.len() == 1 && all.files.len() == 2));
+        // Gone, and told of by its note alone.
+        fs::remove_dir_all(lab.root.join("dir")).unwrap();
+        assert!(matches!(lab.look(&["dir/b.md"]), Found::Notes(_)));
+        assert!(matches!(lab.look(&["dir/c.txt"]), Found::All(all) if all.folders.is_empty() && all.files.len() == 1));
+    }
+
+    /// What is behind a link to a folder has the whole vault looked at: other changes come with it.
+    #[cfg(unix)]
+    #[test]
+    fn a_look_through_a_link_leaves_the_lists_behind() {
+        let mut lab = Lab::new("through-link");
+        let out = lab.root.with_file_name("out");
+        fs::create_dir(&out).unwrap();
+        fs::write(out.join("d.md"), "d\n").unwrap();
+        std::os::unix::fs::symlink(&out, lab.root.join("link")).unwrap();
+        assert!(matches!(lab.look(&["link"]), Found::All(_)));
+        fs::write(out.join("d.md"), "d2 d2\n").unwrap();
+        fs::write(lab.root.join("new.txt"), "n\n").unwrap();
+        assert!(matches!(lab.look(&["link/d.md"]), Found::Notes(_)));
+        assert!(matches!(lab.look(&["new.txt"]), Found::All(all) if all.files.len() == 2));
     }
 }
