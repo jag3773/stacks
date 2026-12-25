@@ -31,7 +31,7 @@ pub(super) struct Automation {
     seen: Look,
     moved: Vec<(VaultPath, VaultPath)>,
     ended: Vec<(Work, Ended)>,
-    busy: bool,
+    pub(super) busy: bool,
     began: Option<Instant>,
     told: Told,
     /// The last messages that were too many to show.

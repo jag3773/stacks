@@ -70,6 +70,34 @@ fn the_panel_is_made_again_for_a_name_only(cx: &mut TestAppContext) {
     assert_eq!(tree(cx).1[0], "c");
 }
 
+/// What the app itself trashes, renames or makes is in the panel at once, or out of it.
+#[gpui::test]
+fn the_panel_follows_what_the_app_does(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "size-own");
+    for name in ["a.md", "b.md", "c.pdf"] {
+        write(&root, name, "Lu.");
+    }
+    watch(cx);
+    let tree = |cx: &mut Cx| {
+        settle(cx);
+        shell.read_with(cx, |s, _| s.nav.rows().iter().map(|row| row.name.clone()).collect::<Vec<_>>().join(" "))
+    };
+    assert_eq!(tree(cx), "a b c.pdf");
+    shell.update(cx, |s, cx| s.trash(&root, &root.join("a.md"), cx));
+    assert_eq!(tree(cx), "b c.pdf");
+    shell.update(cx, |s, cx| s.trash(&root, &root.join("c.pdf"), cx));
+    assert_eq!(tree(cx), "b");
+    for (from, to) in [("b", "d"), ("d", "e")] {
+        let [from, now] = [from, to].map(|name| root.join(format!("{name}.md")));
+        fs::rename(&from, &now).unwrap();
+        shell.update(cx, |s, cx| s.relocate(&from, &now, true, cx));
+        assert_eq!(tree(cx), to);
+    }
+    write(&root, "Liste.base", "views:\n  - type: table\n    name: Tout\n");
+    shell.update_in(cx, |s, window, cx| s.show_new_file(root.join("Liste.base"), window, cx));
+    assert_eq!(tree(cx), "e Liste.base");
+}
+
 /// `cargo test --release --locked batch_followed -- --ignored --nocapture`: 500 notes written, of 21,000.
 #[gpui::test]
 #[ignore]

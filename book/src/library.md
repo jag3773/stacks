@@ -23,9 +23,9 @@ The list is a [`.base` file](bases.md) in your vault, so you can sort it, filter
 
 - **You already have it.** The dialog says so without asking anyone, and `Enter` opens the note you have.
 - **Nothing was found, or you are offline.** The dialog says which, and keeps what you typed. Try again, or choose **Enter by hand**.
-- `Esc` gives up, even during a lookup.
+- `Esc` gives up, even during a lookup. A source that is already being filed is still filed: a message says when it is done.
 
-Looking something up sends what you typed, and nothing else from your vault, to the services that know it: Crossref, doi.org, Open Library, Google Books, arXiv, PubMed, or the page itself. If you gave Crossref an address in the settings, it goes with it.
+Looking something up sends what you typed, and nothing else from your vault, to the services that know it: Crossref, doi.org, Open Library, Google Books, arXiv, PubMed, or the page itself. If you gave Crossref an address in the settings, it goes with it. An address of this computer or of your own network is never asked for, even when a note has one.
 
 ## Enter one by hand
 

@@ -82,6 +82,8 @@ fn what_waits_its_turn_stops_with_the_setting(cx: &mut TestAppContext) {
     settings(&root, on, cx);
     ask(&shell, &server::empty(), cx);
     pass(1000, cx);
+    // What the first PDF asked for is over: it would read the second.
+    until("quiet", cx, |cx| shell.read_with(cx, |s, _| !s.library.auto.busy));
     let held = hold(&shell, cx);
     fs::write(root.join("References/attachments/a.pdf"), paper(true)).unwrap();
     for _ in 0..5 {

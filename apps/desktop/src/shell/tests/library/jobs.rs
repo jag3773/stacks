@@ -144,6 +144,12 @@ fn a_note_typed_in_while_it_is_renamed_stays_one(cx: &mut TestAppContext) {
     cx.executor().advance_clock(SAVED);
     settle(cx);
     assert!(!note.exists(), "the old file is not made again");
+    // Unless another note took the old name: it is that one's own.
+    let moved = |cx: &mut Cx| shell.read_with(cx, |s, _| s.whereabouts(&note));
+    assert_ne!(moved(cx), note);
+    fs::write(&note, "Autre").unwrap();
+    assert_eq!(moved(cx), note);
+    fs::remove_file(&note).unwrap();
     go.send(()).unwrap();
     settle(cx);
     watch(cx);

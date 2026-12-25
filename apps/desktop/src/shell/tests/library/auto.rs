@@ -1,6 +1,6 @@
 //! What the app does with the library by itself.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use super::*;
 use crate::views::library::inbox::InboxList;
@@ -52,6 +52,7 @@ fn a_dropped_clip_is_filed_by_itself(cx: &mut TestAppContext) {
 struct Cable {
     network: Arc<dyn Http>,
     up: Arc<AtomicBool>,
+    refused: Arc<AtomicUsize>,
 }
 
 impl Http for Cable {
@@ -59,6 +60,7 @@ impl Http for Cable {
         if self.up.load(Ordering::SeqCst) {
             return self.network.send(request);
         }
+        self.refused.fetch_add(1, Ordering::SeqCst);
         Box::pin(async { Err(HttpError::Offline("débranché".into())) })
     }
 }
@@ -72,14 +74,26 @@ fn without_the_network_it_waits_and_says_so(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.set_vault(other.clone(), window, cx));
     settle(cx);
     let (server, up) = (crossref(), Arc::new(AtomicBool::new(false)));
+    let refused = Arc::new(AtomicUsize::new(0));
     ask(&shell, &server, cx);
-    let network = Arc::new(Cable { network: server.network(), up: up.clone() });
+    let network = Arc::new(Cable { network: server.network(), up: up.clone(), refused: refused.clone() });
     shell.update(cx, |s, _| {
         let index = s.indexing.index.clone().unwrap();
         s.library.shelf = Some(Arc::new(Shelf::with_network(index, network).unwrap()));
     });
     by_itself("tried", cx, |cx| shell.read_with(cx, |s, _| !s.library.stayed.is_empty()));
     assert!(other.join("Inbox/clip.md").exists());
+    by_itself("said", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Info, "Réseau injoignable")));
+    // Tried again, in silence: it was said once.
+    let before = refused.load(Ordering::SeqCst);
+    shell.update(cx, |s, _| s.toasts.clear());
+    by_itself("tried again", cx, |_| refused.load(Ordering::SeqCst) > before);
+    // What there is to say is said a little later, and leaves by itself.
+    for _ in 0..20 {
+        cx.executor().advance_clock(Duration::from_millis(500));
+        settle(cx);
+        assert!(!shell.read_with(cx, |s, _| s.told(Tone::Info, "Réseau injoignable")));
+    }
     cx.simulate_keystrokes("secondary-alt-i");
     settle(cx);
     let list = shell.read_with(cx, |s, _| s.dialog_of::<InboxList>()).unwrap();

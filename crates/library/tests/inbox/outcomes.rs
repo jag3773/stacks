@@ -21,6 +21,8 @@ fn the_messages_say_what_became_of_a_file() {
     assert!(told(Outcome::Offline).starts_with("Couldn't reach the network for orchard.epub"));
     assert_eq!(told(Outcome::NoUrl), "No URL found in orchard.epub; left in the inbox.");
     assert_eq!(told(Outcome::NotWaiting), "");
+    let french = "Aucune adresse web dans orchard.epub ; laissé dans la boîte de réception.";
+    assert_eq!(Outcome::NoUrl.message(&item).unwrap(), french);
 }
 
 #[test]
