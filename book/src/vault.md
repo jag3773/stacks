@@ -65,7 +65,7 @@ What other programs change in the vault (a sync tool, a script, another editor) 
 
 ## Backup
 
-Click the arrow into a tray at the bottom of the rail, or type `back up` in the palette, and choose a folder. Stacks writes there one archive of the whole vault, trash included, named after the vault and the date: `Notes 2026-10-09.tar.gz`. It is numbered if that name is taken.
+Click the arrow into a tray at the bottom of the rail, or type `back up` in the palette, and choose a folder. Stacks writes there one archive of the whole vault, trash included, named after the vault and the date: `Notes 2026-10-09.tar.gz`. It is numbered if that name is taken. A vault opened through a symbolic link is saved whole; a link inside the vault is saved as a link, without what it leads to.
 
 A folder inside the vault is refused. So is a backup when the vault is your home folder or holds it: your private keys and passwords would go with it.
 

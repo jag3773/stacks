@@ -23,13 +23,15 @@ pub fn backup(root: &Path, dir: &Path, date: &str) -> io::Result<PathBuf> {
         return Err(io::Error::other(crate::config::home_refusal()));
     }
     // Inside the vault, the archive would contain itself.
-    if dir.starts_with(root) {
+    // The vault may be opened through a link: what it leads to is saved, not the link.
+    let real = fs::canonicalize(root)?;
+    if dir.starts_with(root) || fs::canonicalize(dir).is_ok_and(|dir| dir.starts_with(&real)) {
         return Err(io::Error::other(tr("choose a folder outside the vault", "choisir un dossier hors du coffre")));
     }
     let (to, file) = create_free(dir, &format!("{} {date}", name.to_string_lossy()), "tar.gz")?;
     let written = (|| {
         let mut gz = flate2::write::GzEncoder::new(io::BufWriter::new(file), flate2::Compression::default());
-        tar_entry(&mut gz, root, &name.to_string_lossy())?;
+        tar_entry(&mut gz, &real, &name.to_string_lossy())?;
         // The end of a tar: two empty blocks.
         gz.write_all(&[0; 1024])?;
         gz.finish()?.into_inner().map_err(|e| e.into_error())?.sync_all()
@@ -159,5 +161,31 @@ mod tests {
         // Inside the vault, the archive would contain itself: refused, nothing is written.
         assert!(backup(&root, &root.join(".trash"), "2026-10-09").is_err());
         assert_eq!(fs::read_dir(root.join(".trash")).unwrap().count(), 1);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod linked {
+    use super::*;
+    use crate::scratch::TempDir;
+
+    /// A vault opened through a symbolic link: the archive holds its notes, and is never put among them.
+    #[test]
+    fn a_vault_behind_a_link_is_saved() {
+        let base = TempDir::new("backup-linked");
+        let (real, link, out) = (base.join("real"), base.join("vault"), base.join("out"));
+        fs::create_dir_all(real.join("sub")).unwrap();
+        fs::create_dir_all(&out).unwrap();
+        fs::write(real.join("A.md"), "précieux").unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let made = backup(&link, &out, "2026-12-25").unwrap();
+        assert_eq!(made, out.join("vault 2026-12-25.tar.gz"));
+        let mut text = Vec::new();
+        io::Read::read_to_end(&mut flate2::read::GzDecoder::new(fs::File::open(made).unwrap()), &mut text).unwrap();
+        let text = String::from_utf8_lossy(&text);
+        assert!(text.contains("précieux") && text.contains("vault/A.md"), "the note is not in the archive");
+        for inside in [link.join("sub"), real.join("sub")] {
+            assert!(backup(&link, &inside, "2026-12-25").is_err(), "{}", inside.display());
+        }
     }
 }
