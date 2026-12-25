@@ -43,6 +43,7 @@ each, all `impl Shell`:
 | `vaults.rs` | several vaults: the switcher (`Ctrl+O`), each vault's session kept and brought back on a switch (`switch_to`), names, colours and the rail's band; the list and session formats are pure, in `logic/vaults.rs` |
 | `library.rs` | the vault: choosing it, its lists in memory, icons, backup |
 | `indexing.rs`, `opening.rs` | the vault's index (`host::VaultIndex`: one connection that writes, one that reads, shared with the library), what is to be looked at again (`Look`) and what the lists do with the answer; opening it, the launch, the watch on other programs |
+| `shelf.rs` | the research library of the open vault (`host::Shelf`, `Shell::library.shelf`): opened once the vault is read, told when another program changes `.stacks/library.json` |
 | `renames.rs` | files that change name and headings that change words, with the links that follow (`Change`, `Shell::carry`), and when a title being typed counts as one (`settle_titles`) |
 | `lookups.rs` | what the panels ask the index off the UI thread: backlinks, the palette's text search, the front matter of list pages |
 | `replacing.rs` | replacing in the whole vault, and undoing it |

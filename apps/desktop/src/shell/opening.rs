@@ -5,16 +5,17 @@ use std::{
     io,
     sync::{
         Mutex,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
 
 use super::*;
+use ::library::settings::SETTINGS_PATH;
 use host::VaultIndex;
 use indexing::{Found, Indexing, Listed, Look, lock};
 use platform::signal::Signal;
 use store::{
-    StoreError,
+    StoreError, Vault, VaultPath,
     watch::{self, Seen, Watch},
 };
 
@@ -28,6 +29,7 @@ impl Shell {
     pub(super) fn open_index(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         self.load_vimrc(&root, cx);
         self.indexing = Indexing::default();
+        self.library = Default::default();
         self.scanning = true;
         cx.spawn(async move |this, cx| {
             let folder = root.clone();
@@ -75,6 +77,7 @@ impl Shell {
                 match listing {
                     Ok((listed, listing)) => {
                         this.found(Found::All(listing), Some(listed), made, cx);
+                        this.follow_library(cx);
                     }
                     Err(e) => this.index_failed(&e, cx),
                 }
@@ -119,6 +122,8 @@ impl Shell {
     pub(super) fn watch(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             let (signal, seen) = (Arc::new(Signal::default()), Arc::new(Mutex::new(Look::default())));
+            // The library's settings changed: they are not in the index.
+            let settings = Arc::new(AtomicBool::new(false));
             let mut watched: Option<(Arc<VaultIndex>, Option<Watch>)> = None;
             let (mut pause, mut check) = (ROUND, Instant::now());
             loop {
@@ -134,12 +139,17 @@ impl Shell {
                 if !watched.as_ref().is_some_and(|(known, _)| Arc::ptr_eq(known, &index)) {
                     drop(watched.take());
                     *lock(&seen) = Look::default();
-                    let (work, signal, seen) = (index.clone(), signal.clone(), seen.clone());
+                    let (work, signal, seen, changed) = (index.clone(), signal.clone(), seen.clone(), settings.clone());
                     let tell = move |what| {
                         match what {
                             Seen::Paths(paths) => {
+                                let (settings, others): (Vec<_>, Vec<_>) =
+                                    paths.iter().partition(|path| path.as_str() == SETTINGS_PATH);
+                                if !settings.is_empty() {
+                                    changed.store(true, Ordering::Relaxed);
+                                }
                                 let mut look = lock(&seen);
-                                paths.iter().for_each(|path| look.add(work.vault().absolute(path)));
+                                others.into_iter().for_each(|path| look.add(work.vault().absolute(path)));
                             }
                             Seen::Lost => lock(&seen).all = true,
                         }
@@ -148,7 +158,7 @@ impl Shell {
                     let vault = index.vault().clone();
                     let watch = match cfg!(test) {
                         true => None,
-                        false => cx.background_executor().spawn(async move { watch::watch(&vault, tell) }).await,
+                        false => cx.background_executor().spawn(async move { watch_vault(&vault, tell) }).await,
                     };
                     watched = Some((index, watch));
                     // What changed between the first reading and the watch.
@@ -161,10 +171,14 @@ impl Shell {
                     look.all = true;
                     check = Instant::now() + CHECK.max(took * 200);
                 }
-                if look.is_empty() {
+                let settings = settings.swap(false, Ordering::Relaxed) || look.all;
+                if look.is_empty() && !settings {
                     continue;
                 }
                 let told = this.update(cx, |this, cx| {
+                    if settings {
+                        this.follow_library(cx);
+                    }
                     this.indexing.look.join(look);
                     this.look(cx);
                 });
@@ -175,6 +189,11 @@ impl Shell {
         })
         .detach();
     }
+}
+
+fn watch_vault(vault: &Vault, tell: impl Fn(Seen) + Send + 'static) -> Option<Watch> {
+    let settings = VaultPath::new(SETTINGS_PATH).ok();
+    watch::watch(vault, settings.as_slice(), tell)
 }
 
 /// What the lists say of a vault that could not be opened.

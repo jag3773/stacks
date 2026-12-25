@@ -38,7 +38,7 @@ fn changes_come_as_paths() {
     let s = small("watch", &[("a.md", "a"), ("dir/b.md", "b"), (".obsidian/x.json", "{}")]);
     let mut index = s.index();
     let (tell, seen) = channel();
-    let watching = watch(&s.vault, move |what| tell.send(what).unwrap()).expect("the system watches a folder");
+    let watching = watch(&s.vault, &[], move |what| tell.send(what).unwrap()).expect("the system watches a folder");
     assert_eq!(watching.missed(), 0);
     let has = |name: &'static str| move |index: &Index| index.note(&path(name)).is_some();
     write(&s.root, ".obsidian/x.json", "{ }");
@@ -76,7 +76,7 @@ fn a_folder_that_refuses_does_not_stop_the_watch() {
     mode(0o000);
     let enforced = fs::read_dir(s.root.join("closed")).is_err();
     let (tell, seen) = channel();
-    let watching = watch(&s.vault, move |what| tell.send(what).unwrap()).unwrap();
+    let watching = watch(&s.vault, &[], move |what| tell.send(what).unwrap()).unwrap();
     let missed = watching.missed();
     write(&s.root, "open/d.md", "d");
     let told = seen.recv_timeout(Duration::from_secs(20));
@@ -84,5 +84,30 @@ fn a_folder_that_refuses_does_not_stop_the_watch() {
     assert!(matches!(told, Ok(Seen::Paths(p)) if p.contains(&path("open/d.md"))));
     if enforced {
         assert_eq!(missed, 1);
+    }
+}
+
+/// The settings of the library are in a hidden folder, which the index knows nothing of and which may not be
+/// there yet.
+#[test]
+fn a_file_asked_for_is_told_although_hidden() {
+    let settings = path(".stacks/library.json");
+    for there in [false, true] {
+        let s = small("watch-also", &[("a.md", "a")]);
+        if there {
+            write(&s.root, ".stacks/library.json", "{}");
+        }
+        let (tell, seen) = channel();
+        let also = std::slice::from_ref(&settings);
+        let _watching = watch(&s.vault, also, move |what| tell.send(what).unwrap()).unwrap();
+        for text in ["{ }", "{  }"] {
+            // Written beside, then put in place, as the app does; what else is in the folder is not told.
+            write(&s.root, ".stacks/other.txt", text);
+            write(&s.root, ".stacks/.stacks-1-1.tmp", text);
+            fs::rename(s.root.join(".stacks/.stacks-1-1.tmp"), s.root.join(".stacks/library.json")).unwrap();
+            let told = seen.recv_timeout(Duration::from_secs(20));
+            assert_eq!(told, Ok(Seen::Paths(vec![settings.clone()])), "{there} {text}");
+            while seen.recv_timeout(Duration::from_millis(300)).is_ok() {}
+        }
     }
 }

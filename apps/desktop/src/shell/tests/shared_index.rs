@@ -1,7 +1,7 @@
-//! The index the lists, the library and the other copies of the app share.
+//! The index the lists, the library and the other copies of the app share, and the library over it.
 
 use super::*;
-use ::library::traits::VaultAccess;
+use ::library::{settings::SETTINGS_PATH, traits::VaultAccess};
 use host::{IndexedVault, VaultIndex};
 use store::VaultPath;
 
@@ -92,4 +92,49 @@ fn a_rename_waits_for_that_of_another_copy() {
         work.join().unwrap();
     });
     assert!(root.join("b.md").exists() && !root.join("a.md").exists());
+}
+
+#[gpui::test]
+fn the_library_opens_with_the_vault_and_follows_its_settings(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "library-opens");
+    let shelf = shell.read_with(cx, |s, _| s.library.shelf.clone()).expect("the library is open");
+    assert!(Arc::ptr_eq(shelf.index(), &index(&shell, cx)), "one index for both");
+    assert!(!root.join(".stacks").exists(), "nothing is written for that");
+    let folder = |cx: &mut Cx| {
+        shell.read_with(cx, |s, _| s.library.shelf.as_ref().unwrap().library.settings().references_folder.clone())
+    };
+    let write = |text: &str| {
+        fs::create_dir_all(root.join(".stacks")).unwrap();
+        fs::write(root.join(SETTINGS_PATH), text).unwrap();
+    };
+    write(r#"{"referencesFolder": "Sources"}"#);
+    watch(cx);
+    assert_eq!(folder(cx), "Sources");
+    // Half written by a sync: said once, and those in use stay.
+    write("{\"referencesFolder\"");
+    watch(cx);
+    watch(cx);
+    let said = |s: &Shell| s.toasts.iter().filter(|t| t.text.contains("réglages de la bibliothèque")).count();
+    assert_eq!((folder(cx), shell.read_with(cx, |s, _| said(s))), ("Sources".into(), 1));
+    write(r#"{"referencesFolder": "Lectures"}"#);
+    watch(cx);
+    assert_eq!(folder(cx), "Lectures");
+}
+
+/// Settings that cannot be read when the vault opens: the notes are there, the library waits for them.
+#[gpui::test]
+fn a_library_whose_settings_are_broken_opens_once_mended(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "library-broken");
+    let other = root.join("Autre");
+    fs::create_dir_all(other.join(".stacks")).unwrap();
+    fs::write(other.join("Note.md"), "# Note\n").unwrap();
+    fs::write(other.join(SETTINGS_PATH), "{").unwrap();
+    shell.update_in(cx, |s, window, cx| s.set_vault(other.clone(), window, cx));
+    cx.run_until_parked();
+    assert_eq!(names(&shell, cx), ["Note"]);
+    assert!(shell.read_with(cx, |s, _| s.library.shelf.is_none() && s.told(Tone::Failed, "library.json")));
+    fs::write(other.join(SETTINGS_PATH), "{}").unwrap();
+    watch(cx);
+    let shelf = shell.read_with(cx, |s, _| s.library.shelf.clone()).expect("open once mended");
+    assert_eq!(shelf.index().vault().root(), other);
 }

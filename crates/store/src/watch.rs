@@ -29,7 +29,7 @@ const LONGEST: Duration = Duration::from_millis(500);
 /// What the watcher saw.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Seen {
-    /// These files or folders were created, changed or removed: for `Index::apply`.
+    /// These files or folders were created, changed or removed: for `Index::apply`, but for those of `also`.
     Paths(Vec<VaultPath>),
     /// The system lost events: only `Index::refresh` tells what changed.
     Lost,
@@ -65,7 +65,10 @@ impl Drop for Watch {
 /// intervals.
 ///
 /// A folder outside the vault, reached through a link, is watched on Linux only.
-pub fn watch(vault: &Vault, tell: impl Fn(Seen) + Send + 'static) -> Option<Watch> {
+///
+/// `also`: files the scan leaves out that are told too (the library's settings, in a hidden folder at the top of
+/// the vault). They are not for the index.
+pub fn watch(vault: &Vault, also: &[VaultPath], tell: impl Fn(Seen) + Send + 'static) -> Option<Watch> {
     let (sender, events) = mpsc::channel();
     let on_event = sender.clone();
     let mut watcher = notify::recommended_watcher(move |event| {
@@ -77,8 +80,13 @@ pub fn watch(vault: &Vault, tell: impl Fn(Seen) + Send + 'static) -> Option<Watc
     let by_folder = cfg!(target_os = "linux");
     let mode = if by_folder { RecursiveMode::NonRecursive } else { RecursiveMode::Recursive };
     watcher.watch(vault.root(), mode).ok()?;
-    let mut watching = Watching { vault: vault.clone(), watcher, missed: missed.clone(), by_folder };
+    let mut watching =
+        Watching { vault: vault.clone(), watcher, missed: missed.clone(), by_folder, also: also.to_vec() };
     watching.add_inside(&VaultPath::root(), vault.root());
+    let aside: BTreeSet<VaultPath> = also.iter().map(VaultPath::parent).filter(|folder| !folder.is_root()).collect();
+    for disk in aside.iter().map(|folder| vault.absolute(folder)).filter(|disk| disk.is_dir()) {
+        watching.add(&disk);
+    }
     std::thread::Builder::new().name("vault watch".into()).spawn(move || watching.run(&events, tell)).ok()?;
     Some(Watch { stop: sender, missed })
 }
@@ -88,6 +96,7 @@ struct Watching {
     watcher: RecommendedWatcher,
     missed: Arc<AtomicUsize>,
     by_folder: bool,
+    also: Vec<VaultPath>,
 }
 
 impl Watching {
@@ -125,6 +134,18 @@ impl Watching {
             // A name that is no path of the vault is not in the index either.
             let Some(path) = self.vault.relative(disk) else { continue };
             let folder = disk.is_dir();
+            if self.also.contains(&path) {
+                paths.insert(path);
+                continue;
+            }
+            // Their folder was just made, or came back.
+            if folder && (!event.kind.is_modify() || is_rename(&event)) {
+                let inside: Vec<VaultPath> = self.also.iter().filter(|file| file.parent() == path).cloned().collect();
+                if !inside.is_empty() {
+                    self.add(disk);
+                    paths.extend(inside.into_iter().filter(|file| self.vault.exists(file)));
+                }
+            }
             if !self.matters(&path, folder || !disk.exists()) {
                 continue;
             }

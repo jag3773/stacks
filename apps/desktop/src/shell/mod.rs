@@ -32,6 +32,7 @@ mod search;
 mod settings;
 mod settings_page;
 mod sharing;
+mod shelf;
 mod sidebar;
 mod status;
 mod sync;
@@ -178,6 +179,8 @@ struct Shell {
     scanning: bool,
     /// The vault's index, and what it has still to look at.
     indexing: indexing::Indexing,
+    /// The research library, over the same index.
+    library: shelf::OpenLibrary,
     /// Files changing name in the background, from and to.
     moving: Vec<(PathBuf, PathBuf)>,
     /// The vault's notes, the most recently written first, without their text (`Note::body` is `None`).
@@ -341,6 +344,7 @@ impl Shell {
             vault: None,
             scanning: false,
             indexing: Default::default(),
+            library: Default::default(),
             moving: Vec::new(),
             notes: Vec::new(),
             dirs: Vec::new(),
