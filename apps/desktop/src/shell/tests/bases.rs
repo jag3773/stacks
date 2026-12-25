@@ -164,3 +164,15 @@ fn the_link_copied_for_one_of_two_notes_of_a_name_leads_to_it(cx: &mut TestAppCo
     links.sort();
     assert_eq!(links, ["[[Andy Clark]]", "[[Autre]]", "[[Fiche]]", "[[Loin/Autre|Autre]]"]);
 }
+
+#[gpui::test]
+fn a_selected_note_that_goes_leaves_the_count_of_the_bar(cx: &mut TestAppContext) {
+    let mut w = open(cx, "base-gone", "# Fiche\n");
+    let list = list(&mut w, "B.base", BASE);
+    w.keys("secondary-a");
+    assert_eq!(list.read_with(w.cx, |list, _| list.selected_count()), 3);
+    fs::remove_file(w.root.join("Autre.md")).unwrap();
+    watch(w.cx);
+    w.settle();
+    assert_eq!(list.read_with(w.cx, |list, _| list.selected_count()), 2);
+}

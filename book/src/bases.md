@@ -25,7 +25,7 @@ A click on the name opens the note, and a click on a link in a cell follows it. 
 
 Click a cell, or press `F2`: `Enter` keeps what you typed, `Esc` gives up. Only that property changes in the note. Its comments, the order of its properties and its text stay as they were. A list is typed with commas between its items.
 
-A note that is open in a tab changes there, and you can undo it there. A note that is not open is written at once, and there is no undo. A value of several lines, or front matter that cannot be read, is not rewritten, and Stacks says why. The name of the note and what is about its file (folder, size, date) are not rewritten from here.
+A note that is open in a tab changes there, and you can undo it there. A note that is not open is written at once, and there is no undo. A value of several lines, or front matter that cannot be read, is not rewritten, and Stacks says why. The same goes for a value that another program changed while you typed, and for a property the note writes with other capitals (`Status` for `status`). The name of the note and what is about its file (folder, size, date) are not rewritten from here.
 
 ## Select several notes
 

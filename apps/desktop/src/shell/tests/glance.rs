@@ -82,6 +82,15 @@ fn the_card_goes_with_the_pointer_and_a_link_only_crossed_shows_nothing(cx: &mut
     cx.simulate_mouse_move(title, None, none);
     wait(cx, 400);
     assert_eq!(card(&shell, cx), None);
+
+    // Out of the note in one move, onto the side panel: the note is told nothing, the window sees it.
+    cx.simulate_mouse_move(link, None, none);
+    wait(cx, 400);
+    assert!(card(&shell, cx).is_some());
+    let panel = cx.debug_bounds("nav-search").unwrap().center();
+    cx.simulate_mouse_move(panel, None, none);
+    wait(cx, 400);
+    assert_eq!(card(&shell, cx), None);
 }
 
 #[gpui::test]

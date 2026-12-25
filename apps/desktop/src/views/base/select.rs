@@ -13,6 +13,12 @@ impl ListView {
         notes.into_iter().map(|(_, note)| note.clone()).collect()
     }
 
+    /// How many the bar says.
+    #[cfg(test)]
+    pub fn selected_count(&self) -> usize {
+        self.selected.len()
+    }
+
     /// The selected notes, or the one that has the keys.
     pub(super) fn aimed(&self) -> Vec<VaultPath> {
         match self.selected.is_empty() {

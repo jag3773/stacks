@@ -265,3 +265,35 @@ fn write_closed(vault: &store::Vault, edit: &CellEdit) -> Result<Option<String>,
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two programs rewrite each its own property of one note, at the same moment, many times: every value
+    /// written is found there the next time.
+    #[test]
+    fn a_cell_written_as_another_program_writes_takes_nothing_away() {
+        const TIMES: usize = 150;
+        let root = platform::scratch::TempDir::new("cells-at-once");
+        std::fs::write(root.join("X.md"), "---\na: v0\nb: v0\n---\n").unwrap();
+        let vault = store::Vault::open(&root).unwrap();
+        let text = |n: usize| PropertyValue::Text(format!("v{n}"));
+        let write = |property: &str| {
+            for n in 0..TIMES {
+                let note = VaultPath::new("X.md").unwrap();
+                let change = Change::Set(text(n + 1));
+                let edit = CellEdit { note, property: property.into(), was: text(n), change };
+                // Refused when the file changed each time it was read: asked again, as a person would.
+                let done = (0..200).find_map(|_| write_closed(&vault, &edit).ok());
+                assert!(done.is_some(), "{property} no longer holds v{n}: {:?}", vault.read_text(&edit.note));
+            }
+        };
+        std::thread::scope(|threads| {
+            threads.spawn(|| write("a"));
+            threads.spawn(|| write("b"));
+        });
+        let end = std::fs::read_to_string(root.join("X.md")).unwrap();
+        assert_eq!(end, format!("---\na: v{TIMES}\nb: v{TIMES}\n---\n"));
+    }
+}
