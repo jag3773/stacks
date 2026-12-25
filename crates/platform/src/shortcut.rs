@@ -101,8 +101,6 @@ fn spell_keys(keys: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scratch::TempDir;
-    use std::fs;
 
     #[test]
     fn gnome_shortcut_list_gains_the_capture_once() {
@@ -125,9 +123,12 @@ mod tests {
 
     /// The real `gsettings`, on throwaway settings (key-value file in a temporary
     /// folder): `cargo test -- --ignored gnome_shortcut_is_registered`, on a GNOME machine.
+    #[cfg(target_os = "linux")]
     #[test]
-    #[ignore]
+    #[ignore = "needs GNOME on the machine"]
     fn gnome_shortcut_is_registered() {
+        use crate::scratch::TempDir;
+        use std::fs;
         let dir = TempDir::new("gsettings");
         // The child process `gsettings` reads these two variables: only the environment reaches it, so this
         // ignored test (run by hand, alone) keeps `set_var`.

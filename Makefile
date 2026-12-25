@@ -17,9 +17,11 @@ check:
 test:
 	cargo nextest run --workspace --locked --no-fail-fast
 
-# The ignored benchmarks, in release mode, one at a time: two at once would slow each other.
+# The ignored benchmarks, in release mode, one at a time: two at once would slow each other. One that misses its
+# limit does not stop the others. The other ignored tests need GNOME or Vim: they measure nothing.
 bench:
-	cargo nextest run --workspace --locked --release --run-ignored ignored-only --test-threads 1 --no-capture
+	cargo nextest run --workspace --locked --release --run-ignored ignored-only --test-threads 1 --no-capture \
+	  --no-fail-fast -E 'not (test(gnome_shortcut_is_registered) or test(against_vim::))'
 
 # With PDFium, which reads PDFs: the app does not look for it in the build folder by itself.
 run:
