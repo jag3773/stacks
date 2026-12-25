@@ -628,15 +628,25 @@ impl Shell {
                 .children(self.palette.clone())
     }
 
-    pub(super) fn recalled(&self) -> Vec<recall::Recalled> {
-        let notes: Vec<Note> =
-            self.notes.iter().filter(|n| !self.is_template(n) && !self.excluded(&n.path)).cloned().collect();
+    /// The notes the empty page brings back. Drawn again only when the day, the lists or the settings of the vault
+    /// change: the page asks at each frame, and the draw goes through every note.
+    pub(super) fn recalled(&self) -> std::rc::Rc<[recall::Recalled]> {
+        let (day, shown) = (today(), self.indexing.shown);
+        if let Some(((of, from, habits), kept)) = &*self.indexing.recalled.borrow()
+            && (*of, *from) == (day, shown)
+            && std::rc::Rc::ptr_eq(habits, &self.habits)
+        {
+            return kept.clone();
+        }
+        let notes: Vec<&Note> = self.notes.iter().filter(|n| !self.is_template(n) && !self.excluded(&n.path)).collect();
         let (daily, by_path) = (&self.habits.daily, self.habits.daily.by_path());
         let of_day = |date| {
             let (name, file) = (daily.name(date), self.day_file(date));
-            notes.iter().find(|n| if by_path { n.path == file } else { n.name == name })
+            notes.iter().copied().find(|n| if by_path { n.path == file } else { n.name == name })
         };
-        recall::recall(&notes, of_day, today(), std::time::SystemTime::now())
+        let drawn: std::rc::Rc<[_]> = recall::recall(&notes, of_day, day, std::time::SystemTime::now()).into();
+        *self.indexing.recalled.borrow_mut() = Some(((day, shown, self.habits.clone()), drawn.clone()));
+        drawn
     }
 
     /// The empty page, under the line where you write: the day (which opens its note), the useful
@@ -686,9 +696,9 @@ impl Shell {
                 .child(recall::long_date(today()))
                 .on_click(cx.listener(|this, _, window, cx| this.open_today(window, cx)))
         });
-        let recalled = if self.vault.is_some() { self.recalled() } else { Vec::new() };
+        let recalled = if self.vault.is_some() { self.recalled() } else { [].into() };
         let again = (!recalled.is_empty()).then(|| {
-            let rows = recalled.into_iter().enumerate().map(|(i, note)| {
+            let rows = recalled.iter().cloned().enumerate().map(|(i, note)| {
                 row(("empty-recall", i), true)
                     .mx(t.px(-6.))
                     .px(t.px(6.))

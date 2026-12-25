@@ -111,6 +111,10 @@ pub(super) struct Shown {
     pub(super) texts: u64,
 }
 
+/// The notes to read again, for a day, these lists and these settings of the vault.
+pub(super) type Recall =
+    ((logic::dates::Date, Shown, std::rc::Rc<logic::obsidian::Habits>), std::rc::Rc<[recall::Recalled]>);
+
 /// The index of the open vault and what is asked of it.
 #[derive(Default)]
 pub(super) struct Indexing {
@@ -127,6 +131,8 @@ pub(super) struct Indexing {
     pub(super) shown: Shown,
     /// Counts the changes the app made to the icons: a file read before one of them is not shown.
     pub(super) icons: u64,
+    /// What the empty page last brought back, and what it was drawn from (`Shell::recalled`).
+    pub(super) recalled: std::cell::RefCell<Option<Recall>>,
     /// Notes read so far by the first reading of the vault.
     pub(super) read: usize,
     /// How long the last whole look took: a vault slow to look at is looked at less often.

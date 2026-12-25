@@ -23,7 +23,7 @@ pub struct Recalled {
 /// they exist (`of_day` finds them), then a note untouched for a long time. That one is drawn at
 /// random from the date: the same all day, another the next day.
 pub fn recall<'a>(
-    notes: &'a [Note],
+    notes: &[&'a Note],
     of_day: impl Fn(Date) -> Option<&'a Note>,
     today: Date,
     now: SystemTime,
@@ -86,7 +86,8 @@ mod tests {
     use super::*;
 
     fn recalled(notes: &[Note], today: Date, now: SystemTime) -> Vec<Recalled> {
-        recall(notes, |date| notes.iter().find(|n| n.name == date_name(date)), today, now)
+        let all: Vec<&Note> = notes.iter().collect();
+        recall(&all, |date| notes.iter().find(|n| n.name == date_name(date)), today, now)
     }
 
     const DAY: Duration = Duration::from_secs(86_400);

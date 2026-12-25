@@ -19,6 +19,7 @@ mod export_pdf;
 mod feedback;
 mod find_bar;
 mod floating;
+mod frames;
 mod glance;
 mod habits;
 mod icons_outside;
