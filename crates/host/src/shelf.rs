@@ -97,6 +97,10 @@ impl Shelf {
         self.moves.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
+    pub fn has_moves(&self) -> bool {
+        !self.moves.lock().unwrap_or_else(PoisonError::into_inner).is_empty()
+    }
+
     /// `moves`, given once.
     pub fn take_moves(&self) -> Vec<(VaultPath, VaultPath)> {
         std::mem::take(&mut *self.moves.lock().unwrap_or_else(PoisonError::into_inner))

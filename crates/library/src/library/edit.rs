@@ -52,7 +52,7 @@ impl Library {
     }
 
     /// Sends a note to the trash with the text it had when it was read; `Changed` when it has another by now.
-    pub fn trash_unchanged(&self, note: &VaultPath, text: &str) -> Result<(), LibraryError> {
+    pub(crate) fn trash_unchanged(&self, note: &VaultPath, text: &str) -> Result<(), LibraryError> {
         let _turn = self.writing();
         if self.vault().read(note)? != text {
             return Err(LibraryError::Changed(note.clone()));
