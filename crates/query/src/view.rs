@@ -4,7 +4,8 @@ use std::cmp::Ordering;
 
 use logic::{
     base::{
-        BaseConfig, BaseFilter, BaseSort, BaseView, Expr, Operand, RowFacts, SortKey, base_folder, compile, unsupported,
+        BaseConfig, BaseFilter, BaseSort, BaseView, Expr, MainFile, Operand, RowFacts, SortKey, base_folder, compile,
+        unsupported,
     },
     front::PropertyValue,
     path::VaultPath,
@@ -27,6 +28,8 @@ pub struct View {
     group: Option<Key>,
     sort: Vec<Key>,
     limit: Option<usize>,
+    /// The files to find, each with the places of its properties and the place it is put in.
+    files: Vec<(MainFile, Vec<usize>, usize)>,
     unsupported: Vec<Unsupported>,
 }
 
@@ -64,6 +67,7 @@ impl View {
             group: None,
             sort: Vec::new(),
             limit: view.limit,
+            files: Vec::new(),
             unsupported: unsupported(&filters).into_iter().map(Unsupported::Filter).collect(),
         };
         if !matches!(view.kind.as_str(), "" | "table") {
@@ -99,6 +103,15 @@ impl View {
                 }
             }
             Source::Tags => self.asked.tags = true,
+            Source::File(file) => {
+                // A place of its own, that no property fills: no name holds this character.
+                let put = self.place(&format!("\0{id}"));
+                if !self.files.iter().any(|(.., known)| *known == put) {
+                    let read = file.properties.iter().map(|name| self.place(name)).collect();
+                    self.files.push((file.clone(), read, put));
+                }
+                return Some(put);
+            }
             _ => {}
         }
         source.key().map(|name| self.place(name))
@@ -129,8 +142,12 @@ impl View {
     /// The rows, as the index is now.
     pub fn rows(&self, index: &Index) -> RowSet {
         let mut notes = index.facts(&self.asked);
-        let kept =
-            notes.iter().enumerate().filter(|(_, note)| self.filter.keeps(&Asking { keys: &self.asked.keys, note }));
+        notes.retain(|note| self.filter.keeps(&Asking { keys: &self.asked.keys, note }));
+        if !self.files.is_empty() {
+            let resolve = index.resolver();
+            notes.iter_mut().for_each(|note| self.find_files(&resolve, note));
+        }
+        let kept = notes.iter().enumerate();
         let made = |note: &Facts, (source, at, _): &Key| SortKey::of(Some(&source.sorted(note, *at)));
         let mut found: Vec<Found> = kept
             .map(|(at, note)| Found {
@@ -174,6 +191,24 @@ impl View {
             groups,
             total,
             unsupported: self.unsupported.clone(),
+        }
+    }
+
+    /// Puts in its place a link to each file the view shows.
+    fn find_files(&self, resolve: &impl Fn(&str, &VaultPath) -> Option<VaultPath>, note: &mut Facts) {
+        for (file, read, put) in &self.files {
+            let mut links = Vec::new();
+            for value in read.iter().filter_map(|at| note.values[*at].as_ref()) {
+                match value {
+                    PropertyValue::List(items) => links.extend(items.iter().cloned()),
+                    other => links.push(other.text()),
+                }
+            }
+            links.retain(|link| !link.trim().is_empty());
+            let format = |path: &VaultPath| path.extension().to_string();
+            let found = file.choose(&links, |link| resolve(link, &note.path), format);
+            note.values[*put] =
+                found.map(|path| format!("[[{}|{}]]", path.as_str(), path.extension().to_uppercase()).into());
         }
     }
 

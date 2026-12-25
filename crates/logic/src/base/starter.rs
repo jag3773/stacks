@@ -158,7 +158,7 @@ fn missing_file_filter(sources: &[&str], formats: &[String]) -> String {
 
 /// A formula: an icon that opens the main file. For each format in turn, the first such file of the
 /// properties, in their order; else the first file there is.
-fn main_file_formula(sources: &[&str], formats: &[String]) -> String {
+pub(super) fn main_file_formula(sources: &[&str], formats: &[String]) -> String {
     let in_format = |f: &String| format!("{RESOLVES} && {RESOLVES}.ext.lower() == {}", lit(f));
     let conditions: Vec<String> = formats.iter().map(in_format).chain([RESOLVES.to_string()]).collect();
     let mut formula = "\"\"".to_string();

@@ -5,7 +5,7 @@ use logic::front::is_date;
 use logic::{base::parse_base, lang::tr, table::is_code};
 use query::{RowSet, View};
 
-use crate::views::sheet::ems;
+use crate::views::{properties::pieces, sheet::ems};
 
 /// How many rows, at most, give the columns their width.
 const SAMPLE: usize = 200;
@@ -111,11 +111,17 @@ impl Ask {
     }
 }
 
+/// The text of a cell as it is read: a link shows its name, not where it leads.
+fn shown(text: &str) -> String {
+    pieces(text).into_iter().map(|(shown, _)| shown).collect()
+}
+
 fn columns(rows: &RowSet) -> Vec<(f32, bool)> {
     // From one end to the other: the first rows of a sorted list are all alike.
     let sample: Vec<_> = rows.rows.iter().step_by(rows.rows.len() / SAMPLE + 1).collect();
     let column = |(c, column): (usize, &query::Column)| {
-        let texts: Vec<String> = sample.iter().map(|row| row.cells[c].text()).filter(|text| !text.is_empty()).collect();
+        let texts: Vec<String> =
+            sample.iter().map(|row| shown(&row.cells[c].text())).filter(|text| !text.is_empty()).collect();
         let codes = !column.opens() && !texts.is_empty() && texts.iter().all(|text| is_code(text))
             // Years and dates align in the text font too; identifiers read better in the other.
             && texts.iter().any(|text| text.chars().any(char::is_alphabetic));

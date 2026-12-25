@@ -11,7 +11,7 @@ On a Mac, `Cmd` takes the place of `Ctrl`.
 
 ## The list
 
-The list is a [`.base` file](bases.md) in your vault, so you can sort it, filter it and change its cells. The first time, Stacks offers to create it, and leaves your notes as they are. If the file is gone, it offers again. **Create the library's list** in the palette makes a new one, and the settings follow it when you rename it in Stacks.
+The list is a [`.base` file](bases.md) in your vault, so you can sort it, filter it and change its cells. The first time, Stacks offers to create it, and leaves your notes as they are. If the file is gone, it offers again. **Create the library's list** in the palette makes a new one, and the settings follow it when you rename it in Stacks. The **File** column opens the main file of each source: the first of your preferred formats that it has.
 
 The column **File** stays empty for now: Stacks cannot compute it yet, and says so above the table. Obsidian can.
 

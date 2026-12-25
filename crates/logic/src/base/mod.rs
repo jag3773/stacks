@@ -16,7 +16,7 @@ mod starter;
 
 pub use eval::{RowFacts, SortKey, evaluate, sort_order};
 pub use expr::{Cmp, Expr, Literal, Moment, Operand, compile, parse_expr, unsupported};
-pub use formula::{Formula, parse_formula};
+pub use formula::{Formula, MainFile, parse_formula};
 pub use names::{base_display_names, base_folder, base_property_names, note_property};
 pub use new::new_base;
 pub use parse::{BaseError, Must, parse_base};

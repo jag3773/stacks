@@ -1,7 +1,7 @@
 //! The rows of a base over a vault on disk.
 
 use logic::{
-    base::{BaseSort, parse_base},
+    base::{BaseSort, StarterBase, parse_base, starter_base},
     front::PropertyValue,
 };
 use platform::scratch::TempDir;
@@ -139,6 +139,36 @@ views:
     let rows =
         library.rows("filters: year == 1945\nformulas: {n: 'file.asLink(title)'}\nviews: [{order: [formula.n]}]");
     assert_eq!(rows.rows[0].cells, ["Été".into()]);
+}
+
+#[test]
+fn the_library_s_own_list_links_the_file_of_each_source() {
+    let mut library = library("query-file");
+    let mut made = Vec::new();
+    let mut file = |path: &str, text: &str| {
+        made.push(VaultPath::new(path).unwrap());
+        library.vault.create(&made[made.len() - 1], text.as_bytes()).unwrap();
+    };
+    file("Refs/files/walden.epub", "x");
+    file("Refs/files/walden.pdf", "x");
+    file("Refs/files/mind.pdf", "x");
+    let mut note =
+        |name: &str, rest: &str| file(&format!("Refs/{name}.md"), &format!("---\ncitekey: {name}\n{rest}---\n"));
+    note("both", "attachments: [\"[[walden.epub]]\", \"[[walden.pdf]]\"]\n");
+    note("earlier", "pdf: \"[[Refs/files/mind.pdf]]\"\nattachments: [\"[[walden.pdf]]\"]\n");
+    note("gone", "attachments: [\"[[lost.pdf]]\"]\n");
+    note("none", "attachments: []\n");
+    let formats = ["pdf".to_string(), "epub".to_string()];
+    let base =
+        starter_base(&StarterBase { folder: "Refs", fields: &[], statuses: &[], formats: &formats, legacy_pdf: "pdf" });
+    library.index.apply(&made).unwrap();
+    let rows = library.rows(&base);
+    assert_eq!(rows.unsupported, [], "nothing to say about a list Stacks made itself");
+    let at = rows.columns.iter().position(|column| column.id == "formula.file").unwrap();
+    let cells: Vec<_> = rows.rows.iter().map(|row| (row.path.stem(), row.cells[at].text())).collect();
+    let (pdf, mind) = ("[[Refs/files/walden.pdf|PDF]]".to_string(), "[[Refs/files/mind.pdf|PDF]]".to_string());
+    assert_eq!(cells, [("both", pdf), ("earlier", mind), ("gone", String::new()), ("none", String::new())]);
+    assert_eq!(rows.columns[at].property(), None, "the cell is not typed in");
 }
 
 #[test]

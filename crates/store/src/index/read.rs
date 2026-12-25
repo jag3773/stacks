@@ -145,6 +145,12 @@ impl Index {
         self.answer(self.names()).and_then(|names| names.resolve(link, from))
     }
 
+    /// `resolve`, for many links of one moment: whether the names changed is asked once.
+    pub fn resolver(&self) -> impl Fn(&str, &VaultPath) -> Option<VaultPath> + use<> {
+        let names = self.answer(self.names());
+        move |link, from| names.as_ref().and_then(|names| names.resolve(link, from))
+    }
+
     /// The links of a note, in their order.
     pub fn outgoing(&self, p: &VaultPath) -> Vec<LinkRow> {
         self.links(&format!("{LINK} WHERE f.path = ?1 ORDER BY l.ord"), [p.as_str()])

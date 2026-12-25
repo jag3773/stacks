@@ -1,7 +1,7 @@
 //! The columns of a view: what each id of a base stands for, its title, and its value in a note.
 
 use logic::{
-    base::{BaseConfig, Formula, note_property, parse_formula},
+    base::{BaseConfig, Formula, MainFile, note_property, parse_formula},
     front::PropertyValue,
     lang::{date_name, time_name, tr},
 };
@@ -14,6 +14,8 @@ pub enum Source {
     Property(String),
     /// The name of the note, or the property that stands for it when it is filled. It opens the note.
     Note(Option<String>),
+    /// The main file of a source: a link that opens it, named after its format.
+    File(MainFile),
     Path,
     Folder,
     Extension,
@@ -77,6 +79,7 @@ impl Source {
             return match parse_formula(text) {
                 Formula::Property(name) => Source::Property(name),
                 Formula::NoteLink(shown) => Source::Note(shown),
+                Formula::MainFile(file) => Source::File(file),
                 Formula::Unsupported(text) => Source::Unknown(Some(text)),
             };
         }
@@ -104,7 +107,8 @@ impl Source {
     pub(crate) fn value(&self, note: &Facts, at: Option<usize>) -> PropertyValue {
         let property = || at.and_then(|at| note.values[at].clone()).unwrap_or(PropertyValue::Null);
         match self {
-            Source::Property(_) => property(),
+            // `View::rows` puts the file there, once it is found.
+            Source::Property(_) | Source::File(_) => property(),
             Source::Note(_) => {
                 let shown = property().text();
                 if shown.trim().is_empty() { note.path.stem().into() } else { shown.into() }

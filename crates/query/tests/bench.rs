@@ -3,12 +3,14 @@
 
 use std::time::Instant;
 
-use logic::base::parse_base;
+use logic::base::{StarterBase, parse_base, starter_base};
 use platform::scratch::TempDir;
 use query::View;
 use store::{Index, Vault, VaultPath};
 
 const NOTES: usize = 21_000;
+/// How many of them are the library.
+const SOURCES: usize = 3_000;
 /// The plan's, for every note of a big vault.
 const BUDGET: f64 = 100.;
 
@@ -20,14 +22,16 @@ fn a_view_of_21_000_notes_stays_within_the_budget() {
     for n in 0..NOTES {
         let status = ["queued", "reading", "read", "shelved"][n % 4];
         let text = format!(
-            "---\ntitle: Étude numéro {n}\nauthors: [\"[[Author {}]]\", Other {}]\nyear: {}\ntype: article\nstatus: {status}\ncitekey: key{n}\nadded: 2026-0{}-11\ntags: [t{}, library]\n---\n# {n}\n",
+            "---\ntitle: Étude numéro {n}\nauthors: [\"[[Author {}]]\", Other {}]\nyear: {}\ntype: article\nstatus: {status}\ncitekey: key{n}\nattachments: [\"[[Note {}]]\"]\nadded: 2026-0{}-11\ntags: [t{}, library]\n---\n# {n}\n",
             n % 900,
             n % 77,
             1900 + n % 126,
+            n / 2,
             1 + n % 9,
             n % 50
         );
-        let path = VaultPath::new(&format!("Refs/{}/Note {n}.md", n % 200)).unwrap();
+        let folder = if n < SOURCES { "Refs/Library" } else { "Refs" };
+        let path = VaultPath::new(&format!("{folder}/{}/Note {n}.md", n % 200)).unwrap();
         vault.create(&path, text.as_bytes()).unwrap();
     }
     let index = Index::open(&vault, &cache).unwrap();
@@ -42,13 +46,18 @@ views:
   - {{name: tags, order: [file.name, file.tags, file.mtime], filters: 'file.hasTag(\"library\")'}}"
     ))
     .unwrap();
-    for (n, view) in base.views.iter().enumerate() {
+    // The library's own list, which finds a file for every source.
+    let formats = ["pdf".to_string(), "epub".to_string()];
+    let own = StarterBase { folder: "Refs/Library", fields: &[], statuses: &[], formats: &formats, legacy_pdf: "pdf" };
+    let own = parse_base(&starter_base(&own)).unwrap();
+    let views = base.views.iter().enumerate().map(|(n, view)| (&base, n, view)).chain([(&own, 0, &own.views[0])]);
+    for (base, n, view) in views {
         // The first asks the disk; a reader comes back to the same pages.
         let mut times: Vec<f64> = Vec::new();
         let mut found = Default::default();
         for _ in 0..5 {
             let start = Instant::now();
-            let rows = View::new(&base, n, None).rows(&index);
+            let rows = View::new(base, n, None).rows(&index);
             times.push(start.elapsed().as_secs_f64() * 1000.);
             found = rows;
         }
