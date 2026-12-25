@@ -127,7 +127,19 @@ pub(super) struct Indexing {
 }
 
 impl Shell {
+    /// The vault itself could not be read at the last look.
+    pub(super) fn closed(&self) -> bool {
+        self.vault.as_ref().is_some_and(|root| self.unreadable.iter().any(|(dir, _)| dir == root))
+    }
+
     pub(super) fn index_failed(&mut self, e: &StoreError, cx: &mut Context<Self>) {
+        // The whole vault: the panel says it for as long as it lasts, and lists nothing that cannot be opened. The
+        // index keeps what it knows.
+        if let Some(root) = self.vault.clone().filter(|_| e.path().is_some_and(VaultPath::is_root)) {
+            self.unreadable = vec![(root, opening::kind_of(e))];
+            self.sync(Vec::new(), Vec::new(), Vec::new(), cx);
+            return cx.notify();
+        }
         let what = tr("The notes could not be looked at again", "Les notes n'ont pas pu être relues");
         self.say(Tone::Failed, format!("{what} : {}", e.why()), cx);
     }
@@ -159,6 +171,10 @@ impl Shell {
                         return None;
                     }
                     this.indexing.looking = !this.indexing.look.is_empty();
+                    // Given back, the whole vault is listed again, even if nothing changed in it.
+                    if this.indexing.looking && this.closed() {
+                        this.indexing.look.join(Look { all: true, list: true, ..Look::default() });
+                    }
                     this.indexing.looking.then(|| (std::mem::take(&mut this.indexing.look), this.indexing.made))
                 });
                 let Ok(Some((look, made))) = next else { return };

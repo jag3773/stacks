@@ -44,7 +44,7 @@ impl StoreError {
 
 impl StoreError {
     /// What it is about, if it is about a file or a folder.
-    fn path(&self) -> Option<&VaultPath> {
+    pub fn path(&self) -> Option<&VaultPath> {
         match self {
             StoreError::NameTaken(p)
             | StoreError::NotFound(p)

@@ -179,7 +179,7 @@ impl Shell {
 }
 
 /// What the lists say of a vault that could not be opened.
-fn kind_of(e: &StoreError) -> io::ErrorKind {
+pub(super) fn kind_of(e: &StoreError) -> io::ErrorKind {
     match e {
         StoreError::Denied(_) => io::ErrorKind::PermissionDenied,
         StoreError::NotFound(_) => io::ErrorKind::NotFound,

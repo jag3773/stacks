@@ -471,9 +471,12 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
             "{width}: {other:?} in {said:?}"
         );
     }
-    // Given back: the next scan reads it, the message goes.
+    // Given back: the next look reads it all, though it was asked for one note, and the message goes.
     mode(&root, 0o755);
-    shell.update(cx, |s, cx| s.rescan(cx));
+    shell.update(cx, |s, cx| {
+        s.touched(&root.join("Note.md"));
+        s.look(cx);
+    });
     cx.run_until_parked();
     assert!(reason(cx).is_empty());
     assert!(shell.read_with(cx, |s, _| s.nav.rows().iter().any(|r| r.name == "Note")));
@@ -520,5 +523,6 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     mode(&root.join("Interdit"), 0o755);
     mode(&root.join(long), 0o755);
     shell.update(cx, |s, cx| s.rescan(cx));
+    cx.run_until_parked();
     assert!(reason(cx).is_empty());
 }

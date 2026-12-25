@@ -683,7 +683,7 @@ impl Shell {
             (Box::new(ToggleHelp), tr("shortcuts", "raccourcis")),
         ];
         // A vault that cannot be read takes no note: neither a new one nor the day's.
-        let closed = self.vault.as_ref().is_some_and(|root| self.unreadable.iter().any(|(dir, _)| dir == root));
+        let closed = self.closed();
         let keys =
             actions.into_iter().enumerate().filter(|(i, _)| !(closed && *i == 1)).filter_map(|(i, (action, what))| {
                 let keys = keys::of(cx, action.as_ref());
