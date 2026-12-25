@@ -26,6 +26,7 @@ mod keycaps;
 mod launching;
 mod layers;
 mod layout;
+mod layouts;
 mod linked;
 mod motion;
 mod palette_commands;

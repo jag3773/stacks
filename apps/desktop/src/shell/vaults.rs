@@ -5,7 +5,10 @@
 //! faded, to be found again.
 
 use crate::ui::theme::highlight_tint;
-use logic::vaults::{self, COLORS, Known, Session};
+use logic::{
+    layouts,
+    vaults::{self, COLORS, Known, Session},
+};
 
 use super::*;
 
@@ -127,7 +130,8 @@ impl Shell {
         let entries = self.vault_entries();
         let theme = self.theme;
         let label = tr("Switch to the vault…", "Passer au coffre…");
-        let palette = cx.new(|cx| Palette::choose_entries(label, entries, current, true, theme, cx));
+        let removes = tr("take off the list (the folder stays)", "retirer de la liste (le dossier reste)");
+        let palette = cx.new(|cx| Palette::choose_entries(label, entries, current, Some(removes), theme, cx));
         cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
             let chosen = palette.read(cx).chosen();
             match event {
@@ -200,6 +204,7 @@ impl Shell {
         self.vaults.remove(at);
         self.save_vaults();
         config::forget(config::File::Session(known.id));
+        config::forget(config::File::Layouts(known.id));
         self.histories.remove(&known.path);
         self.say(
             Tone::Done,
@@ -258,6 +263,11 @@ impl Shell {
             if !text.is_empty() {
                 let session = vaults::relocate(vaults::read_session(&text), &old, &root);
                 config::keep(config::File::Session(known.id), &vaults::write_session(&session));
+            }
+            let named = config::load(config::File::Layouts(known.id));
+            if !named.is_empty() {
+                let named = layouts::moved(layouts::read(&named), &old, &root);
+                config::keep(config::File::Layouts(known.id), &layouts::write(&named));
             }
             self.save_vaults();
         }

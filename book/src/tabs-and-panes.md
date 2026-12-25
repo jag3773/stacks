@@ -77,6 +77,16 @@ The part that would receive it is tinted while you drag. `Esc` lets go without m
 
 A file dragged from the tree does the same. Dropped on the right half of a window that has a single pane, it opens a second pane. A folder opens as its [list page](boards.md#list-pages).
 
+## Layouts
+
+A layout is what the window shows: the panel, the docks, the panes and their tabs. Save one for each thing you do, such as reading or writing.
+
+- **Save this layout…**, in the palette, asks for a name. A name you already used takes the new layout.
+- **Layouts…**, in the palette, lists them. `Enter` switches to the one selected. What is open now is saved and closed first.
+- In that list, `Shift + Delete` deletes a layout, and `Alt + Up` and `Alt + Down` move it.
+
+Each vault has its own layouts. A note that is renamed or moved keeps its place in them. A note that is gone is left out. No note is ever changed by a layout.
+
 ## Docks
 
 Each view of the panel can live on either side of the notes. So the tree and the backlinks, or the graph and the calendar, can stay in sight together.

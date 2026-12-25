@@ -43,6 +43,8 @@ actions!(
         SearchVault,
         Today,
         PreviewLink,
+        Layouts,
+        SaveLayout,
         RandomNote,
         SplitNote,
         MergeNote,

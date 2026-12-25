@@ -16,6 +16,7 @@ mod help;
 mod indexing;
 mod joining;
 mod keymap;
+mod layouts;
 mod library;
 mod linked;
 mod listing;

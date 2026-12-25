@@ -89,7 +89,7 @@ impl Shell {
         let label =
             format!("{} « {} »", tr("Merge into another note:", "Fusionner dans une autre note :"), vault::stem(&from));
         let (theme, root) = (self.theme, self.vault.clone().unwrap_or_default());
-        let palette = cx.new(|cx| Palette::choose_entries(&label, entries, 0, false, theme, cx).with_root(root));
+        let palette = cx.new(|cx| Palette::choose_entries(&label, entries, 0, None, theme, cx).with_root(root));
         cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
             if matches!(event, PaletteEvent::Preview(_)) {
                 return;

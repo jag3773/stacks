@@ -194,7 +194,7 @@ pub struct Palette {
     /// The command that wears a dot: something new to look at there (the health page's broken links).
     dot: Option<&'static str>,
     /// A choice list whose choices can be removed and moved (the vault switcher); the last one stays put.
-    editable: bool,
+    editable: Option<&'static str>,
     /// The commands the view can do, the view's own first (the first `here`): the
     /// palette finds them by what they do, and offers the `here` ones without typing anything.
     commands: Vec<logic::commands::Command>,
@@ -266,7 +266,7 @@ impl Palette {
             lists: false,
             undo_swap: false,
             dot: None,
-            editable: false,
+            editable: None,
             commands: Vec::new(),
             here: 0,
             commands_only: false,
@@ -343,12 +343,12 @@ impl Palette {
     }
 
     /// A choice list of full entries (name, what it says, age, faded), `current` preselected. With `editable`,
-    /// Shift+Delete takes a choice off and Alt+Up/Down move it, but for the last one, which is an action.
+    /// which says what it does, Shift+Delete takes a choice off and Alt+Up/Down move it, but for the last one, which is an action.
     pub fn choose_entries(
         label: &str,
         entries: Vec<Entry>,
         current: usize,
-        editable: bool,
+        editable: Option<&'static str>,
         theme: Theme,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -361,7 +361,7 @@ impl Palette {
 
     /// The edit asked on the selected choice of an editable list, if it is not the last (the action).
     fn edit_choice(&mut self, edit: impl Fn(usize) -> PaletteEvent, cx: &mut Context<Self>) {
-        if let Some(at) = self.chosen().filter(|at| self.editable && at + 1 < self.entries.len()) {
+        if let Some(at) = self.chosen().filter(|at| self.editable.is_some() && at + 1 < self.entries.len()) {
             cx.emit(edit(at));
         }
     }
@@ -875,17 +875,14 @@ impl Render for Palette {
         });
 
         // The keys of the main palette, under the list; an input field and an empty list have none to show.
-        let footer = ((self.prompt.is_none() || self.editable) && !self.items.is_empty()).then(|| {
+        let footer = ((self.prompt.is_none() || self.editable.is_some()) && !self.items.is_empty()).then(|| {
             let hint = |keys: String, what: &'static str| {
                 div().flex().items_center().gap(t.px(6.)).child(keycaps(&keys, t, false)).child(what)
             };
-            let hints = if self.editable {
+            let hints = if let Some(removes) = self.editable {
                 vec![
                     hint(crate::ui::keys::of(cx, &Confirm), tr("switch", "changer")),
-                    hint(
-                        crate::ui::keys::of(cx, &RemoveChoice),
-                        tr("take off the list (the folder stays)", "retirer de la liste (le dossier reste)"),
-                    ),
+                    hint(crate::ui::keys::of(cx, &RemoveChoice), removes),
                     hint(crate::ui::keys::of(cx, &ChoiceUp), tr("move up", "monter")),
                     hint(crate::ui::keys::of(cx, &ChoiceDown), tr("move down", "descendre")),
                 ]

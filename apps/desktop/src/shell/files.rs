@@ -69,6 +69,7 @@ impl Shell {
             self.save_icons(cx);
         }
         self.move_lists(shift, cx);
+        self.move_layouts(from, to, cx);
         self.nav.set_open(self.nav.open().iter().map(shift).collect());
         self.each_pane(|this| {
             if let Some(file) = this.pane_mut().file_mut() {

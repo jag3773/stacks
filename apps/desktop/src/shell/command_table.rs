@@ -586,6 +586,15 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("Switch vault: the vaults opened before, or another folder", "Changer de coffre : ceux déjà ouverts, ou un autre dossier")).icon("tree.svg").group(Vault).pinned()
             .help(tr("Switch vault: the vaults opened before, each with its tabs, panes, panel and recent notes; or another folder", "Changer de coffre : ceux déjà ouverts, chacun avec ses onglets, volets, panneau et notes récentes ; ou un autre dossier")).edit()
             .key("secondary-o"),
+        s::<Layouts>()
+            .does(|this, window, cx| this.open_layouts(0, window, cx))
+            .label(tr("Layouts: switch to one you saved…", "Dispositions : passer à une de celles enregistrées…")).icon("panel.svg").group(Look)
+            .also("workspace espace de travail")
+            .help(tr("Layouts: the panel, panes and tabs you saved under a name (palette; Shift+Delete there deletes one)", "Dispositions : le panneau, les volets et les onglets enregistrés sous un nom (palette ; Maj+Suppr en supprime une)")).edit(),
+        s::<SaveLayout>()
+            .does(|this, window, cx| this.save_layout(window, cx))
+            .label(tr("Save this layout…", "Enregistrer cette disposition…")).icon("panel.svg").group(Look)
+            .also("workspace espace de travail"),
         s::<NameVault>()
             .does(|this, window, cx| this.name_vault(window, cx))
             .label(tr("Name this vault…", "Nommer ce coffre…")).icon("tree.svg").group(Vault),

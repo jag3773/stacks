@@ -21,6 +21,7 @@ pub mod import;
 pub mod kanban;
 pub mod lang;
 pub mod layout;
+pub mod layouts;
 pub mod library;
 pub mod markdown;
 pub mod merge;

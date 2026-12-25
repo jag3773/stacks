@@ -36,6 +36,8 @@ pub enum File {
     Vaults,
     /// What vault `id` had on screen when it was left (`logic::vaults::read_session`).
     Session(u32),
+    /// The layouts named in vault `id` (`logic::layouts::read`).
+    Layouts(u32),
 }
 
 impl File {
@@ -52,6 +54,7 @@ impl File {
             File::Agent => "agent",
             File::Vaults => "vaults",
             File::Session(id) => return format!("session-{id}"),
+            File::Layouts(id) => return format!("layouts-{id}"),
         };
         name.to_string()
     }

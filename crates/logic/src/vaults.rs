@@ -131,7 +131,12 @@ pub fn write_session(session: &Session) -> String {
 /// The session of a vault whose folder moved from `old` to `new`: its recent notes and tabs under `old` now
 /// point under `new`. Only paths inside `old` change: `/v/Notes-archive` stays as it is when `/v/Notes` moves.
 pub fn relocate(session: Session, old: &Path, new: &Path) -> Session {
-    let moved = |path: &Path| path.strip_prefix(old).map_or_else(|_| path.to_path_buf(), |rest| new.join(rest));
+    let moved = |path: &Path| match path.strip_prefix(old) {
+        // `join` of nothing would end a file with a slash.
+        Ok(rest) if rest.as_os_str().is_empty() => new.to_path_buf(),
+        Ok(rest) => new.join(rest),
+        Err(_) => path.to_path_buf(),
+    };
     let recent = session.recent.iter().map(|p| moved(p)).collect();
     // The panes: a version line, then one line per pane, its tabs between tabulations, the shown one
     // marked `*`, a tool written `@name`.

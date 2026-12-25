@@ -51,7 +51,7 @@ What the probe can and cannot show:
 | Word count | has | Nothing found | `views/editor/mod.rs:669`, `logic/search.rs:170` |
 | Random note | has | | `shell/joining.rs` |
 | Split and merge notes | has | After a split, a link to a heading of the part that left still names the first note | `shell/joining.rs`, `store/relink/merge.rs` |
-| Saved window layouts | partial | One layout a vault, with no names | `shell/vaults.rs:73-105` |
+| Saved window layouts | has | Named, for each vault. The sizes of the window itself are not kept in one | `shell/layouts.rs`, `logic/layouts.rs` |
 | Agents (MCP) | has | Library tools, as planned | `mcp/` |
 | Daily-note calendar | has, as Bref ships it | Obsidian's folder and date format are ignored | `shell/notes.rs:537-550`, `logic/daily.rs:7` |
 | Kanban | has, as Bref ships it | Nothing found | `book/src/boards.md` |
