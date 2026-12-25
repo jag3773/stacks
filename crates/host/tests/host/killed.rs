@@ -65,8 +65,13 @@ impl Place {
     /// Kills a work after a while. It says how many files the kill left half written, which it makes a day old:
     /// younger ones could be those of another computer, and stay.
     fn kill(&self, job: &str, after: Duration) -> usize {
+        self.kill_when(job, |_| std::thread::sleep(after))
+    }
+
+    /// `kill`, as soon as `wait` returns.
+    fn kill_when(&self, job: &str, wait: impl FnOnce(&mut Child)) -> usize {
         let (mut child, _out) = self.start(job);
-        std::thread::sleep(after);
+        wait(&mut child);
         child.kill().unwrap();
         child.wait().unwrap();
         let yesterday = SystemTime::now() - Duration::from_secs(86_400);
@@ -263,12 +268,27 @@ fn a_killed_send_leaves_nothing_in_the_tablet_folder() {
     for n in 0..kills() {
         let place = Place::new(&files);
         settings(&place);
-        staged += place.kill("send", took.mul_f64(n as f64 / kills() as f64));
+        // A fast disk writes the file between two moments chosen in advance: every other kill waits to see it.
+        staged += if n % 2 == 0 {
+            place.kill("send", took.mul_f64(n as f64 / kills() as f64))
+        } else {
+            place.kill_when("send", |child| {
+                while !all_names(&place.tablet).any(|name| name.ends_with(".tmp"))
+                    && child.try_wait().unwrap().is_none()
+                {
+                    std::thread::yield_now();
+                }
+            })
+        };
         place.run("send");
         assert_eq!(all_files(&place.tablet).into_keys().collect::<Vec<_>>(), ["a b.pdf"], "kill {n}");
         assert!(all_files(&place.tablet)["a b.pdf"] == files[1].1, "kill {n}");
     }
-    assert!(staged > 0, "some kills came in the middle of the write");
+    assert!(staged > 0, "no kill came in the middle of the write");
+}
+
+fn all_names(folder: &Path) -> impl Iterator<Item = String> {
+    fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
 }
 
 #[track_caller]
