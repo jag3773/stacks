@@ -3,6 +3,7 @@
 //! action is a type, so an entry that names no action does not compile.
 
 mod library;
+mod upkeep;
 
 use super::*;
 use commands::Group::{self, *};
@@ -408,6 +409,7 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in("secondary-y", ctx::PROPERTIES),
     ];
     all.extend(library::rows());
+    all.extend(upkeep::rows());
     all.extend([
         s::<NewNote>()
             .does(|this, window, cx| this.new_note_here(window, cx))
