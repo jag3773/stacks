@@ -25,6 +25,8 @@ mod mouse;
 mod notes;
 mod paint;
 mod render;
+mod rows;
+mod shaped;
 mod style;
 mod table;
 mod vim;
@@ -41,10 +43,12 @@ use embed::*;
 use find::*;
 pub use format_bar::*;
 use formulas::*;
-pub use layout::*;
+use layout::*;
 use mouse::*;
 pub use notes::*;
 use paint::*;
+pub use rows::*;
+pub use shaped::*;
 pub use table::*;
 
 use std::{

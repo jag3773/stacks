@@ -8,6 +8,7 @@ mod csv;
 mod cursors_comments;
 mod dates_lists;
 mod diagrams;
+mod diagrams_behaviour;
 mod embeds;
 mod files;
 mod find_mouse;
