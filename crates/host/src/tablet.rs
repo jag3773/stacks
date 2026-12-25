@@ -15,10 +15,7 @@ use library::{
 };
 use logic::{lang::io_reason, path::VaultPath};
 use platform::{atomic, shell, temp};
-use store::{
-    fs::{rename_new, replace_if},
-    walk::locate,
-};
+use store::{fs::rename_new, swap::replace_if, walk::locate};
 
 /// This computer. Commands run in `folder`, the vault's.
 pub struct Computer {

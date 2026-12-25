@@ -112,8 +112,7 @@ impl VaultAccess for IndexedVault {
     /// The whole vault is looked at first: a link the index does not know yet would be left behind.
     fn rename_and_relink(&self, from: &VaultPath, to: &VaultPath) -> Result<(), LibraryError> {
         let (from, to) = (self.spelled(from), self.placed(to));
-        let done = self.0.write(|index| {
-            let _alone = index.renaming_alone();
+        let done = self.0.renaming(|index| {
             index.refresh()?;
             let _held = self.0.hold();
             index.rename_and_relink(&from, &to)

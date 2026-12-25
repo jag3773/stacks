@@ -1,6 +1,6 @@
 //! Links, answered by the index.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use library::library::LinkResolver;
 use logic::{markdown::WikiLink, path::VaultPath};
@@ -30,6 +30,7 @@ impl IndexLinks {
 
 impl LinkResolver for IndexLinks {
     fn resolve(&self, link: &str, from: &VaultPath) -> Option<VaultPath> {
+        let asked = Instant::now();
         let ask = || self.0.read(|index| index.resolve(link, from));
         let is_there = |p: &VaultPath| self.0.vault().absolute(p).symlink_metadata().is_ok();
         // Told of nothing there, a merge would leave the link, and a note get a second PDF: another program may
@@ -37,7 +38,7 @@ impl LinkResolver for IndexLinks {
         ask()
             .filter(is_there)
             .or_else(|| self.through_a_folder_link(link, from))
-            .or_else(|| if self.0.look_again() { ask() } else { None })
+            .or_else(|| if self.0.look_again(asked) { ask() } else { None })
     }
 
     fn shares_name(&self, file: &VaultPath) -> bool {

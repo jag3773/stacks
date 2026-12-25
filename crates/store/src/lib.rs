@@ -13,6 +13,7 @@ mod listing;
 pub mod policy;
 pub mod relink;
 mod stamp;
+pub mod swap;
 pub mod vault;
 pub mod walk;
 pub mod watch;

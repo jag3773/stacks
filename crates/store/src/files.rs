@@ -13,9 +13,10 @@ use platform::atomic::{name_key, place};
 
 use crate::{
     error::StoreError,
-    fs::{alone, rename_new, replace_if, respell, same_file},
+    fs::{alone, rename_new, respell, same_file},
     policy::ScanPolicy,
     stamp::{Stamp, read_file, text_of},
+    swap::replace_if,
     vault::{name_taken, taken_by_other},
     walk::locate,
 };

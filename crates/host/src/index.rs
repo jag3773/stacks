@@ -7,7 +7,7 @@ use std::{
 };
 
 use platform::config;
-use store::{Index, StoreError, Vault, clean};
+use store::{Index, StoreError, Vault, clean, relink::renaming_alone};
 
 /// Two connections to the index, each used by one thread at a time: a question does not wait for a refresh.
 /// A program opens one of these for a vault and shares it (`Arc`): a rename notes what it does in a file named
@@ -60,8 +60,7 @@ impl VaultIndex {
     /// in what changed on the disk since.
     pub fn catch_up(&self) -> Result<(), StoreError> {
         clean::clean_up(self.vault.root());
-        self.write(|index| {
-            let _alone = index.renaming_alone();
+        self.renaming(|index| {
             index.finish_renames()?;
             index.refresh().map(drop)
         })
@@ -77,6 +76,14 @@ impl VaultIndex {
         let done = act(&mut writer);
         self.follow(&writer);
         done
+    }
+
+    /// `write`, while no other process renames in this vault: for a rename, and the `refresh` before it. The other is
+    /// waited for before the index is taken, so what is saved meanwhile does not wait too.
+    pub fn renaming<T>(&self, act: impl FnOnce(&mut Index) -> T) -> T {
+        let file = lock(&self.reader).index.file().to_path_buf();
+        let _alone = renaming_alone(&file);
+        self.write(act)
     }
 
     /// A question for the index. When it is found damaged, it is made again first, from the whole vault.
@@ -110,12 +117,19 @@ impl VaultIndex {
         }
     }
 
-    /// Looks at the whole vault for what the index has not been told of. It says whether it did: not again
-    /// before ten times what the last look took, or a note full of broken links would never end.
-    pub(crate) fn look_again(&self) -> bool {
+    /// Looks at the whole vault for what the index was not told of, for a question it had no answer to at `asked`. It
+    /// says whether to ask again. It does not look before ten times what the last look took, or a note full of broken
+    /// links would never end.
+    pub(crate) fn look_again(&self, asked: Instant) -> bool {
         let mut looked = lock(&self.looked);
-        if looked.is_some_and(|(at, took)| at.elapsed() < took * 10) {
-            return false;
+        if let Some((at, took)) = *looked {
+            // Another thread looked while this one waited for its turn.
+            if at >= asked {
+                return true;
+            }
+            if at.elapsed() < took * 10 {
+                return false;
+            }
         }
         let start = Instant::now();
         let done = self.write(Index::refresh).is_ok();

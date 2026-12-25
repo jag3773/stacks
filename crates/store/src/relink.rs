@@ -8,7 +8,7 @@ mod target;
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     thread,
     time::Duration,
 };
@@ -101,22 +101,6 @@ impl Index {
             fs::remove_file(entry.path()).ok();
         }
         Ok(all)
-    }
-
-    /// Waits until no other process renames in this vault, and keeps them waiting until the file is dropped, or
-    /// the process gone. Two renames at once would each miss what the other moves. To take before the
-    /// `refresh` that comes before a rename. After ten seconds, or without a file to lock, it goes on.
-    pub fn renaming_alone(&self) -> Option<fs::File> {
-        let lock =
-            fs::File::options().create(true).append(true).open(self.file().with_file_name("rename.lock")).ok()?;
-        for _ in 0..1000 {
-            match lock.try_lock() {
-                Err(fs::TryLockError::WouldBlock) => thread::sleep(Duration::from_millis(10)),
-                Ok(()) => return Some(lock),
-                Err(fs::TryLockError::Error(_)) => return None,
-            }
-        }
-        None
     }
 
     fn journal(&self, pid: u32) -> PathBuf {
@@ -217,6 +201,22 @@ fn relinked(text: &str, rewrite: &Rewrite) -> String {
         Some((new.clone(), link.anchor.as_ref().map(|anchor| anchor.to_string())))
     };
     markdown::rewrite(text, change).0
+}
+
+/// Waits until no other process renames in the vault whose index is at `index`, and keeps them waiting until the
+/// file is dropped, or the process gone. Two renames at once would each miss what the other moves. To take before
+/// the `refresh` that comes before a rename, and before the index itself: a wait must hold up nothing else. After
+/// ten seconds, or without a file to lock, it goes on.
+pub fn renaming_alone(index: &Path) -> Option<fs::File> {
+    let lock = fs::File::options().create(true).append(true).open(index.with_file_name("rename.lock")).ok()?;
+    for _ in 0..1000 {
+        match lock.try_lock() {
+            Err(fs::TryLockError::WouldBlock) => thread::sleep(Duration::from_millis(10)),
+            Ok(()) => return Some(lock),
+            Err(fs::TryLockError::Error(_)) => return None,
+        }
+    }
+    None
 }
 
 fn sum(bytes: &[u8]) -> String {

@@ -19,6 +19,7 @@ mod names;
 mod server;
 mod tablet;
 mod to_kill;
+mod together;
 mod two_programs;
 mod vault;
 

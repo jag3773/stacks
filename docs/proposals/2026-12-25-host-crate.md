@@ -15,12 +15,12 @@ Status: applied on the instruction to build it. To review with the pull request.
 5. `host::VaultIndex` is the app's own `VaultIndex` (`apps/desktop/src/shell/indexing.rs`) made public, with the same `read`, `write` and `hold`. The app is to use this one in place of its own, and give it to `Shelf::over`. Until then the two are alike and a vault must be opened by one of them only: a rename notes what it does in a file named after the process.
 
 6. What a killed process, two programs at once and a lost index showed (`crates/host/tests/host/{killed,two_programs,index_lost,names,hostile}.rs`) changed the shared crates:
-   - `store::fs::replace_if`: a write over a file another program may be saving exchanges the two files, looks at the one that comes out, and puts it back if it is not the one expected. A plain rename lost about one save in a hundred of an editor that saved without a pause.
+   - `store::swap::replace_if`: a write over a file another program may be saving exchanges the two files, looks at the one that comes out, and puts it back if it is not the one expected. A plain rename lost about one save in a hundred of an editor that saved without a pause. For that moment the other program's file has a hidden name of ours, which says what may be deleted: after a kill right then, `store::clean` gives any other file back, beside the note, under its name and a number.
    - `store::fs::alone`: a lock on the folder, for the moment a file takes its place, between processes of this app.
-   - `Index::renaming_alone`: one rename at a time in a vault. It adds `rename.lock` beside `index.sqlite`. The app's own rename (`apps/desktop/src/shell/renames.rs`) does not take it yet: it should, before its `refresh`.
+   - `store::relink::renaming_alone`: one rename at a time in a vault. It adds `rename.lock` beside `index.sqlite`. `VaultIndex::renaming` takes it, then the index: always in that order, or two threads would wait for each other. The app's own rename (`apps/desktop/src/shell/renames.rs`) does not take it yet: with the shared `VaultIndex` it is to go through `renaming`.
    - The index opens its write transactions as such, so that two processes wait for each other instead of failing. It says when it is damaged and when its file was replaced, so that a second connection follows.
    - `store::clean::clean_folder`: what a killed write left in the tablet folder.
-   - `platform::http` follows redirects itself, and a page of the web may not send it to this computer or the local network (`logic::net`). It uses the crate `url`, which the library has already.
+   - `platform::http` follows redirects itself, and a page of the web may not send it to this computer or the local network (`logic::net`). The time given to a request is now kept: `ureq` never left a server that sends a byte now and then. It uses the crate `url`, which the library has already.
    - The files the inbox takes (`kepub`, `mobi`, `azw`, `azw3`, `prc`) are attachments in `logic::files`: a home folder as the vault did not see them.
 
 ## Alternatives

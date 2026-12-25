@@ -1,5 +1,6 @@
 //! Removes the files a killed process left beside the notes it was writing: `.stacks-<process>-<n>.tmp`,
-//! the names `platform::atomic::staging` gives, and nothing else.
+//! the names `platform::atomic::staging` gives, and nothing else. One that holds what another program saved
+//! (`swap`) is given back.
 
 use std::{
     fs,
@@ -13,6 +14,7 @@ use platform::atomic::staged_by;
 use crate::{
     fs::running,
     policy::{EntryInfo, ScanPolicy, Verdict},
+    swap::Held,
 };
 
 /// Hidden folders of the vault the app writes in.
@@ -43,7 +45,7 @@ pub fn clean_up_older(root: &Path, age: Duration) -> usize {
                 if OURS.contains(&name) || policy.judge(&info) == Verdict::Index {
                     folders.push((entry.path(), path));
                 }
-            } else if is_left(&entry, age) && fs::remove_file(entry.path()).is_ok() {
+            } else if settle(&entry, age) {
                 removed += 1;
             }
         }
@@ -53,14 +55,28 @@ pub fn clean_up_older(root: &Path, age: Duration) -> usize {
 
 /// `clean_up` for one folder outside the vault, such as that of a tablet: its own files, not its folders.
 pub fn clean_folder(dir: &Path) {
-    for entry in fs::read_dir(dir).into_iter().flatten().flatten().filter(|entry| is_left(entry, AGE)) {
-        fs::remove_file(entry.path()).ok();
+    clean_folder_older(dir, AGE);
+}
+
+pub(crate) fn clean_folder_older(dir: &Path, age: Duration) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        settle(&entry, age);
     }
 }
 
-/// A file one of our processes staged at least `age` ago, and did not live to put in its place.
-fn is_left(entry: &fs::DirEntry, age: Duration) -> bool {
-    let staged = entry.file_name().to_str().and_then(staged_by).is_some_and(|pid| !running(pid));
+/// Removes a file that one of our processes staged at least `age` ago and did not live to put in its place, and says
+/// whether it did. What another program saved gets its name back.
+fn settle(entry: &fs::DirEntry, age: Duration) -> bool {
+    let name = entry.file_name();
+    let Some(name) = name.to_str() else { return false };
+    let held = Held::read(name);
+    let process = held.as_ref().map(|held| held.process).or_else(|| staged_by(name));
     let old = |modified| SystemTime::now().duration_since(modified).is_ok_and(|gone| gone >= age);
-    staged && entry.metadata().is_ok_and(|m| m.is_file() && m.modified().is_ok_and(old))
+    if process.is_none_or(running) || !entry.metadata().is_ok_and(|m| !m.is_dir() && m.modified().is_ok_and(old)) {
+        return false;
+    }
+    match held {
+        Some(held) => held.settle(&entry.path()).unwrap_or(false),
+        None => entry.metadata().is_ok_and(|m| m.is_file()) && fs::remove_file(entry.path()).is_ok(),
+    }
 }
