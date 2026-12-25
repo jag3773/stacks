@@ -255,3 +255,33 @@ fn the_vault_search_of_5000_notes(cx: &mut TestAppContext) {
     assert_eq!(started, Some((0, 0)), "the keystroke waited for the results");
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2)), Some((111, 111)));
 }
+
+/// The word found is whole in its row, however wide the letters ahead of it.
+#[gpui::test]
+fn the_word_found_is_not_cut(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "vault-find-cut");
+    let lines = [
+        "citekey: exampleNotebooksMemorySix2021".to_string(),
+        "MWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMW memory".to_string(),
+        format!("{} memory", "漢字".repeat(30)),
+        "a memory".to_string(),
+    ];
+    fs::write(root.join("Alpha.md"), format!("# A\n{}\n", lines.join("\n"))).unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    cx.simulate_resize(size(px(1360.), px(840.)));
+    settle(cx);
+    cx.simulate_keystrokes("secondary-shift-f");
+    cx.simulate_input("memory");
+    for _ in 0..10 {
+        cx.executor().advance_clock(Duration::from_millis(300));
+        settle(cx);
+    }
+    for (i, line) in lines.iter().enumerate() {
+        let room = cx.debug_bounds(leak(format!("vault-text-{}", i + 1))).expect("a match").size.width;
+        let (text, at, wide) = shell.update_in(cx, |s, window, _| s.vault_shown(i, window)).unwrap();
+        assert_eq!(text[at.clone()].to_lowercase(), "memory");
+        assert!(wide <= room, "{line}: {:?} is {wide:?} wide in {room:?}", &text[..at.end]);
+        // What fits is not cut, and what is cut leaves something ahead.
+        assert!(if i == 3 { text == *line } else { at.start > 4 }, "{text}");
+    }
+}

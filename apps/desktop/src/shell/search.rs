@@ -11,12 +11,15 @@ use std::{
 use super::*;
 use editor::{Find, FindCase, FindRegex, FindReplace, FindSwitch, FindWord, ReplaceAll, ReplaceInVault};
 use field::{Field, FieldEvent};
-use gpui::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle, uniform_list};
+use gpui::{HighlightStyle, ScrollStrategy, StyledText, Task, TextRun, UniformListScrollHandle, uniform_list};
 use logic::search::{Hit, Swap};
 
 /// Matches kept at most: past that, nobody reads the list, and a search of one letter must not fill the memory.
 // ponytail: the count shown stops there too; the replacement counts by itself, without a limit.
 const MOST: usize = 20_000;
+/// The size of the text of a match, and what its row holds besides the text and the line number, at scale 1.
+const HIT_TEXT: f32 = 12.5;
+const AROUND_HIT: f32 = 80.;
 
 /// The notes where the search was found, each with its matches.
 pub(super) struct Group {
@@ -351,6 +354,15 @@ impl Shell {
         Some((find.query.read(cx).text().to_string(), hits, notes, find.rows().len(), find.sel))
     }
 
+    /// The match `i` of the first note as its row shows it, where it is, and the width up to its end, for a test.
+    #[cfg(test)]
+    pub(super) fn vault_shown(&self, i: usize, window: &Window) -> Option<(String, Range<usize>, Pixels)> {
+        let group = self.vault_find.as_ref()?.groups.first()?;
+        let (text, at) = self.vault_excerpt(group, group.hits.get(i)?, window);
+        let wide = self.vault_wide(&text[..at.end], window);
+        Some((text, at, wide))
+    }
+
     /// The two fields of the vault search, for a test.
     #[cfg(test)]
     pub(super) fn vault_fields(&self) -> Option<(Entity<Field>, Entity<Field>)> {
@@ -503,12 +515,43 @@ impl Shell {
             .into_any_element()
     }
 
+    /// The width of `text` in a row of the results.
+    fn vault_wide(&self, text: &str, window: &Window) -> Pixels {
+        let run = TextRun {
+            len: text.len(),
+            font: gpui::font(self.theme.sans),
+            color: self.theme.text,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        window.text_system().shape_line(text.to_string().into(), self.theme.px(HIT_TEXT), &[run], None).width
+    }
+
+    /// The line of a match as its row shows it, and where the match is in it: what is ahead gives way until the match
+    /// is whole, if it can be.
+    fn vault_excerpt(&self, group: &Group, hit: &Hit, window: &Window) -> (String, Range<usize>) {
+        let t = self.theme;
+        // Around the text: the margins, the line number (a digit is about 6.6 px), the button, the gaps between them.
+        let number = (hit.line.to_string().len() as f32 * 6.7).max(22.);
+        let room = self.split_width() - t.px(AROUND_HIT + number);
+        // A match longer than any row is not measured: it starts as far left as it can.
+        let mut before = if hit.at.len() > 400 { 3 } else { 40 };
+        loop {
+            let (text, at) = logic::search::excerpt(&group.lines, hit, before);
+            if before <= 3 || self.vault_wide(&text[..at.end], window) <= room {
+                return (text, at);
+            }
+            before = (before * 7 / 8).max(3);
+        }
+    }
+
     /// The rows in sight: a note's header (folds it; with the replace line, a button replaces in it), or a match:
     /// its line number, its line with the match marked, a button that sets it aside.
     fn render_vault_rows(
         &mut self,
         range: Range<usize>,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<gpui::AnyElement> {
         let t = self.theme;
@@ -516,9 +559,6 @@ impl Shell {
         // ponytail: the rows are listed again for each frame, linear in the matches; kept if a search of a
         // common letter over thousands of notes ever makes scrolling slow.
         let rows = find.rows();
-        // How many characters the line has room for, so that the match shows: what is ahead of it gives way.
-        // ponytail: an average character width (6.5 px at 12.5 px); measured text if a script runs much wider.
-        let room = ((f32::from(self.split_width()) - 90. * t.ui) / (6.5 * t.ui)).max(0.) as usize;
         let mut out = Vec::new();
         for i in range {
             let Some(&row) = rows.get(i) else { break };
@@ -556,9 +596,7 @@ impl Shell {
                 }
                 Row::Hit(g, h) => {
                     let (group, hit) = (&find.groups[g], &find.groups[g].hits[h]);
-                    let shown = group.lines[hit.at.start..hit.at.end.min(hit.span.end)].chars().count();
-                    let (text, at) =
-                        logic::search::excerpt(&group.lines, hit, room.saturating_sub(shown + 3).clamp(3, 40));
+                    let (text, at) = self.vault_excerpt(group, hit, window);
                     let marked = StyledText::new(text).with_highlights([(
                         at,
                         HighlightStyle { background_color: Some(t.selection), ..Default::default() },
@@ -577,7 +615,7 @@ impl Shell {
                         .gap_2()
                         .rounded(t.small())
                         .cursor_pointer()
-                        .text_size(t.px(12.5))
+                        .text_size(t.px(HIT_TEXT))
                         .hover(|s| s.bg(t.hover))
                         .when(chosen, |d| d.bg(t.code_bg))
                         .child(
@@ -591,6 +629,7 @@ impl Shell {
                         )
                         .child(
                             div()
+                                .debug_selector(move || format!("vault-text-{i}"))
                                 .flex_1()
                                 .min_w_0()
                                 .overflow_hidden()
