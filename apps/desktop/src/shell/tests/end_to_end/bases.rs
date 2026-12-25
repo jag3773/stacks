@@ -76,7 +76,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // Enter opens the note; the way back finds the list as it was left.
     keys(cx, "home down enter");
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(dir.join("Origine.md")));
-    keys(cx, "alt-left");
+    keys(cx, if cfg!(target_os = "macos") { "cmd-[" } else { "alt-left" });
     let back = shell.read_with(cx, |s, _| s.pane().list_view().cloned()).expect("the list is back");
     assert_eq!(back, list);
     assert_eq!(names(cx), ["Esprit", "Origine", "Surface", "Walden"], "still sorted by name");
