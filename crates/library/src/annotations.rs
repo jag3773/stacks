@@ -14,6 +14,7 @@ use std::collections::{HashMap, HashSet};
 pub use colors::{COLOR_NAMES, ColorMap, ColorRule, DEFAULT_COLOR_MAP, color_name, parse_color_map, rule_for};
 pub use render::{RenderOptions, render_annotations};
 pub use section::{END_MARKER, START_MARKER, apply_annotation_block, current_annotation_block, heading_level};
+pub(crate) use section::{apply_block, section};
 pub use under::join_lines;
 
 use crate::{

@@ -21,6 +21,7 @@ mod layouts;
 mod library;
 mod library_add;
 mod library_auto;
+mod library_citations;
 mod library_cite;
 mod library_command;
 mod library_dialog;

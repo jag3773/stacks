@@ -1,6 +1,7 @@
 //! The commands of the research library.
 
 use super::*;
+use library_citations::Form;
 
 pub(super) fn rows() -> Vec<CommandSpec> {
     vec![
@@ -35,6 +36,70 @@ pub(super) fn rows() -> Vec<CommandSpec> {
             ))
             .edit()
             .key_in("secondary-alt-k", ctx::EDITOR),
+        s::<InsertBibliography>()
+            .does(|this, window, cx| this.insert_bibliography(window, cx))
+            .label(tr("Insert or refresh the bibliography", "Insérer ou actualiser la bibliographie"))
+            .icon("c-quote.svg")
+            .group(Library)
+            .also("works cited références")
+            .help(tr(
+                "Write at the end of the note the bibliography of what it cites, or write it again",
+                "Écrire à la fin de la note la bibliographie de ce qu'elle cite, ou la récrire",
+            ))
+            .edit(),
+        s::<CopyCitation>()
+            .does(|this, window, cx| this.copy_citation_here(window, cx))
+            .label(tr(
+                "Copy formatted citation for current reference",
+                "Copier la citation mise en forme de la référence ouverte",
+            ))
+            .icon("copy.svg")
+            .group(Library)
+            .also("style csl")
+            .help(tr(
+                "Copy the citation of the open reference, in the style of the settings",
+                "Copier la citation de la référence ouverte, dans le style des réglages",
+            ))
+            .edit(),
+        s::<CopyBibliography>()
+            .does(|this, window, cx| this.copy_bibliography_here(Form::Text, window, cx))
+            .label(tr("Copy formatted bibliography", "Copier la bibliographie mise en forme"))
+            .icon("copy.svg")
+            .group(Library)
+            .also("style csl works cited")
+            .help(tr(
+                "Copy the bibliography of the open note or list: a source, or all that is cited or listed",
+                "Copier la bibliographie de la note ou de la liste ouverte : une source, ou tout ce qui y est cité ou listé",
+            ))
+            .edit(),
+        s::<CopyBibliographyMarkdown>()
+            .does(|this, window, cx| this.copy_bibliography_here(Form::Markdown, window, cx))
+            .label(tr("Copy bibliography as Markdown", "Copier la bibliographie en Markdown"))
+            .icon("copy.svg")
+            .group(Library)
+            .help(tr("The same bibliography, in Markdown", "La même bibliographie, en Markdown"))
+            .edit(),
+        s::<CopyPandoc>()
+            .does(|this, _, cx| this.copy_pandoc(cx))
+            .label(tr("Copy citekey as Pandoc citation", "Copier la clé comme citation Pandoc"))
+            .icon("copy.svg")
+            .group(Library)
+            .help(tr("Copy the open reference as [@citekey]", "Copier la référence ouverte sous la forme [@clé]"))
+            .edit(),
+        s::<CopyEntry>()
+            .does(|this, window, cx| this.copy_entry(window, cx))
+            .label(tr(
+                "Copy bibliography entry for current reference",
+                "Copier l'entrée de bibliographie de la référence ouverte",
+            ))
+            .icon("copy.svg")
+            .group(Library)
+            .also("bibtex biblatex csl json")
+            .help(tr(
+                "Copy the open reference in the format of the bibliography file",
+                "Copier la référence ouverte dans le format du fichier de bibliographie",
+            ))
+            .edit(),
         s::<ShowLibrary>()
             .does(|this, window, cx| this.show_library(window, cx))
             .label(tr("Show the library", "Afficher la bibliothèque"))

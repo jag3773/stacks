@@ -10,6 +10,7 @@ use library::{
     bibliography::BibSource,
     citations::{
         Citations, Insertion, Kind, Scope, base_scope, cited_by, folder_scope, insertion, picker_refs, records,
+        without_bibliography, write_bibliography,
     },
     cite::{CiteChoice, search_refs},
     properties::PropertyNames,
@@ -169,4 +170,21 @@ fn a_citekey_two_notes_share_is_cited_once() {
     let (items, skipped) = records(&library, &PropertyNames::default());
     assert_eq!(items.len(), 3);
     assert_eq!(skipped, ["nokey"]);
+}
+
+#[test]
+fn a_bibliography_is_written_in_a_note_and_written_again_in_its_place() {
+    let note = "---\ntitle: x\n---\nShared value [@porterCreatingSharedValue2011].\n";
+    let once = in_english(|| write_bibliography(note, "Porter. *Creating*."));
+    let block = "<!-- stacks:bibliography:start -->\n\nPorter. *Creating*.\n\n<!-- stacks:bibliography:end -->\n";
+    assert_eq!(once, format!("{note}\n## Bibliography\n\n{block}"));
+    // Written around since: only what is between the markers changes.
+    let edited = once.replace("Shared", "A shared") + "After.\n";
+    let twice = in_english(|| write_bibliography(&edited, "Hooker."));
+    assert_eq!(twice, edited.replace("Porter. *Creating*.", "Hooker."));
+    assert_eq!(in_english(|| write_bibliography(&twice, "Hooker.")), twice);
+    // What it says is not cited.
+    let with_address = write_bibliography(note, "Quist. https://example.org/@quist");
+    assert_eq!(without_bibliography(&with_address).matches('@').count(), 1);
+    assert_eq!(without_bibliography(note), note);
 }

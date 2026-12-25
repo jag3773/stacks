@@ -2,7 +2,9 @@
 
 use logic::path::VaultPath;
 
-use super::{Scope, base_scope, cited_by, folder_scope};
+use logic::lang::{number, tr};
+
+use super::{Scope, base_scope, cited_by, folder_scope, without_bibliography};
 use crate::{bibliography::BibSource, library::Library, traits::LibraryError};
 
 /// Every reference of the library, with its properties.
@@ -27,5 +29,15 @@ pub fn scope_of(library: &Library, path: &VaultPath) -> Result<Scope, LibraryErr
         return Ok(base_scope(&sources, &text));
     }
     let resolve = |link: &str| library.links().resolve(link, path);
-    Ok(cited_by(&sources, &library.settings().property_names, path, &text, &resolve))
+    Ok(cited_by(&sources, &library.settings().property_names, path, &without_bibliography(&text), &resolve))
+}
+
+/// The sources several files stand for: one of them alone as in `scope_of`, or the references among them.
+pub fn scope_of_all(library: &Library, paths: &[VaultPath]) -> Result<Scope, LibraryError> {
+    if let [one] = paths {
+        return scope_of(library, one);
+    }
+    let sources = library_sources(library)?.into_iter().filter(|source| paths.contains(&source.path)).collect();
+    let label = format!("{} {}", number(paths.len()), tr("selected notes", "notes sélectionnées"));
+    Ok(Scope { sources, label, missing: Vec::new() })
 }

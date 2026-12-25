@@ -1,5 +1,5 @@
-//! The part of a note the annotations live in, between two markers. All the rest is the user's, and
-//! keeps every byte.
+//! The part of a note the annotations live in, or its bibliography, between two markers. All the rest is the
+//! user's, and keeps every byte.
 
 use std::ops::Range;
 
@@ -13,19 +13,24 @@ pub const END_MARKER: &str = "<!-- stacks:annotations:end -->";
 
 /// Where the section is, markers included: the first end marker that has a start marker before it, and
 /// the nearest one. A start marker whose end was deleted is not one: what follows it is the user's text.
-fn section(content: &str) -> Option<Range<usize>> {
-    let first = content.find(START_MARKER)?;
-    let end = first + content[first..].find(END_MARKER)?;
-    let start = content[..end].rfind(START_MARKER)?;
-    Some(start..end + END_MARKER.len())
+pub(crate) fn section(content: &str, (start_marker, end_marker): (&str, &str)) -> Option<Range<usize>> {
+    let first = content.find(start_marker)?;
+    let end = first + content[first..].find(end_marker)?;
+    let start = content[..end].rfind(start_marker)?;
+    Some(start..end + end_marker.len())
 }
 
 /// The note with `block` as its section. Without one, it goes under the annotations heading, and without
 /// the heading, both go at the end.
 pub fn apply_annotation_block(content: &str, block: &str, heading: &str) -> String {
+    apply_block(content, (START_MARKER, END_MARKER), block, heading)
+}
+
+/// The same for the section between these markers.
+pub(crate) fn apply_block(content: &str, markers: (&str, &str), block: &str, heading: &str) -> String {
     let line_end = if block.is_empty() { "" } else { "\n" };
-    let wrapped = format!("{START_MARKER}\n{block}{line_end}{END_MARKER}");
-    if let Some(at) = section(content) {
+    let wrapped = format!("{}\n{block}{line_end}{}", markers.0, markers.1);
+    if let Some(at) = section(content, markers) {
         return format!("{}{wrapped}{}", &content[..at.start], &content[at.end..]);
     }
     let heading = trim(heading);
@@ -61,7 +66,7 @@ fn end_of_heading(content: &str, heading: &str) -> Option<usize> {
 
 /// What the section holds now, `None` when the note has none.
 pub fn current_annotation_block(content: &str) -> Option<&str> {
-    let at = section(content)?;
+    let at = section(content, (START_MARKER, END_MARKER))?;
     Some(trim(&content[at.start + START_MARKER.len()..at.end - END_MARKER.len()]))
 }
 

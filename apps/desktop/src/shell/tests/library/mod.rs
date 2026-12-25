@@ -6,6 +6,7 @@ use super::*;
 use host::Shelf;
 
 mod auto;
+mod citations;
 pub mod cite;
 mod dialogs;
 mod jobs;

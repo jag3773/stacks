@@ -28,6 +28,8 @@ pub(super) struct OpenLibrary {
     pub(super) jobs: library_jobs::Jobs,
     pub(super) auto: library_auto::Automation,
     pub(super) cites: library_cite::Cites,
+    /// The citation style, kept ready once it was used. Only off the UI thread: the first use starts its engine.
+    pub(super) citations: Arc<::library::citations::Citations>,
     pub(super) counts: library_places::Counts,
     /// What was tried in the inbox and stayed there, and why.
     pub(super) stayed: BTreeMap<VaultPath, String>,

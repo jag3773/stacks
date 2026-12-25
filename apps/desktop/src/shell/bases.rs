@@ -3,6 +3,8 @@
 
 use super::*;
 use crate::views::base::{BatchAction, COPY_LINKS, CellEdit, Change, ListEvent, ListView};
+use ::library::citations::Kind;
+use library_citations::Form;
 use logic::front::{self, PropertyValue};
 use store::{Expect, StoreError, VaultPath};
 
@@ -26,9 +28,16 @@ const ADD_SOURCE: &str = "library-add";
 /// The highlights of the PDFs of the selected sources, on the library's own list.
 const EXTRACT: &str = "library-extract";
 
+/// The citation, then the bibliography, of the selected sources, on the library's own list.
+const CITATION: &str = "library-citation";
+const BIBLIOGRAPHY: &str = "library-bibliography";
+
 fn selection_actions(library: bool) -> Vec<BatchAction> {
     let mut actions = vec![BatchAction { id: COPY_LINKS, label: tr("Copy links", "Copier les liens").into() }];
     if library {
+        actions.push(BatchAction { id: CITATION, label: tr("Copy citation", "Copier la citation").into() });
+        let bibliography = tr("Copy bibliography", "Copier la bibliographie");
+        actions.push(BatchAction { id: BIBLIOGRAPHY, label: bibliography.into() });
         actions.push(BatchAction { id: EXTRACT, label: tr("Extract highlights", "Extraire les surlignages").into() });
     }
     actions
@@ -112,7 +121,7 @@ impl Shell {
                 return self.say(Tone::Info, said, cx);
             }
             ListEvent::Act(ADD_SOURCE, _) => ListEvent::Act(ADD_SOURCE, Vec::new()),
-            ListEvent::Act(EXTRACT, notes) => ListEvent::Act(EXTRACT, notes.clone()),
+            ListEvent::Act(id @ (EXTRACT | CITATION | BIBLIOGRAPHY), notes) => ListEvent::Act(id, notes.clone()),
             ListEvent::Act(id, notes) => return self.act_on_notes(id, notes, cx),
         };
         // Opening needs the window, which `settle_lists` has.
@@ -140,6 +149,10 @@ impl Shell {
             ListEvent::Follow(link, _) => self.follow(&link, window, cx),
             ListEvent::Act(ADD_SOURCE, _) => self.add_source(window, cx),
             ListEvent::Act(EXTRACT, notes) => self.extract_notes(notes, window, cx),
+            ListEvent::Act(CITATION, notes) => self.copy_formatted(notes, Kind::Citation, Form::Text, window, cx),
+            ListEvent::Act(BIBLIOGRAPHY, notes) => {
+                self.copy_formatted(notes, Kind::Bibliography, Form::Text, window, cx);
+            }
             _ => {}
         }
     }

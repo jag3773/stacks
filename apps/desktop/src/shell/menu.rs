@@ -4,6 +4,7 @@ use super::*;
 use crate::ui::assets::ICON_SET;
 use crate::views::nav::*;
 use crate::{views::editor, views::graph};
+use ::library::citations::Kind;
 use gpui::{
     Action, Animation, AnimationExt, ClipboardItem, Context, Focusable, MouseButton, MouseDownEvent, Window, div,
     ease_out_quint, prelude::*, px,
@@ -201,6 +202,10 @@ impl Shell {
             (Do::CopyRelative, _) => {
                 let relative = |p: &PathBuf| p.strip_prefix(&root).unwrap_or(p).display().to_string();
                 copy(all.iter().map(relative).collect(), cx);
+            }
+            (Do::CopyBibliography, _) => {
+                let of = self.with_bibliography(&all);
+                self.copy_formatted(of, Kind::Bibliography, library_citations::Form::Text, window, cx);
             }
             (Do::Reveal, _) => cx.reveal_path(&all[0]),
             // ponytail: only files are duplicated; copying a whole folder
@@ -446,6 +451,10 @@ impl Shell {
             groups[2].push((tr("Copy path", "Copier le chemin"), Do::CopyPath));
             if menu.target().is_some() {
                 groups[2].push((tr("Copy relative path", "Copier le chemin relatif"), Do::CopyRelative));
+            }
+            let all = menu.target().map(|target| self.targets(target)).unwrap_or_default();
+            if tree && !self.with_bibliography(&all).is_empty() {
+                groups[2].push((label::<CopyBibliography>(), Do::CopyBibliography));
             }
             if !many {
                 groups[2].push((logic::commands::reveal_label(), Do::Reveal));

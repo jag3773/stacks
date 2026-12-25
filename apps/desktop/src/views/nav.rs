@@ -189,6 +189,8 @@ pub enum Do {
     CopyLink,
     CopyPath,
     CopyRelative,
+    /// The bibliography of a folder, of a list, of what a note cites, or of the sources selected.
+    CopyBibliography,
     Reveal,
     /// Opens the icon grid for the targeted row.
     Icon,
@@ -269,6 +271,7 @@ impl Do {
             Do::NewBase => of(cx, &crate::actions::NewBase),
             Do::NewFolder => of(cx, &NewFolder),
             Do::FromTemplate => of(cx, &crate::actions::NewFromTemplate),
+            Do::CopyBibliography => of(cx, &crate::actions::CopyBibliography),
             Do::Rename => of(cx, &Rename),
             Do::Duplicate => of(cx, &Duplicate),
             Do::Trash => of(cx, &Trash),

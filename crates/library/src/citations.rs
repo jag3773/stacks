@@ -4,6 +4,7 @@
 #[cfg(feature = "citeproc")]
 mod format;
 mod insert;
+mod list;
 mod scope;
 mod vault;
 
@@ -14,8 +15,9 @@ use logic::lang::{number, plural, tr};
 #[cfg(feature = "citeproc")]
 pub use format::Citations;
 pub use insert::{Insertion, insertion};
+pub use list::{without_bibliography, write_bibliography};
 pub use scope::{Scope, base_scope, cited_by, folder_scope, picker_refs};
-pub use vault::{library_sources, scope_of};
+pub use vault::{library_sources, scope_of, scope_of_all};
 
 use crate::{
     bibliography::BibSource,
