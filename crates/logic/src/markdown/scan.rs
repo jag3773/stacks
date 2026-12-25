@@ -280,7 +280,9 @@ impl Scanner<'_> {
             return i + 1;
         }
         let len = rest.find(|c: char| c.is_whitespace() || matches!(c, ')' | '<' | '>')).unwrap_or(rest.len());
-        self.push(i..i + len, What::Url)
+        // What ends the sentence, or closes a mark around the address, is not in it.
+        const AFTER: &[char] = &['.', ',', ';', ':', '!', '?', '*', '_', '~', '\'', '"', '’', '”', '»', '…'];
+        self.push(i..i + rest[..len].trim_end_matches(AFTER).len(), What::Url)
     }
 
     /// The word around byte `i` is an address so far. A word is looked at over 2 kB at most.

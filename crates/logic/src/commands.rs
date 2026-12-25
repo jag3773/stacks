@@ -58,12 +58,15 @@ pub struct Command {
 }
 
 impl Command {
-    /// What was typed is its label, or starts (three letters at least) one of its own names: the palette offers it before
-    /// « Create », so Enter runs it rather than making a note of that name.
+    /// What was typed is its label, with or without the brackets that end it, or starts (three letters at least) one
+    /// of its own names: the palette offers it before « Create », so Enter runs it rather than making a note of that
+    /// name.
     pub fn named(&self, query: &str) -> bool {
         let query = crate::lang::fold(query.trim());
+        let label = crate::lang::fold(self.label);
+        let short = label.split_once(" (").map_or(label.as_str(), |(short, _)| short);
         let starts = |word: &str| crate::lang::fold(word).starts_with(&query);
-        crate::lang::fold(self.label) == query || query.chars().count() >= 3 && self.also.split_whitespace().any(starts)
+        label == query || short == query || query.chars().count() >= 3 && self.also.split_whitespace().any(starts)
     }
 }
 
@@ -145,6 +148,16 @@ mod tests {
         let (plain, here) = arrange(list, None);
         assert_eq!(plain.iter().map(|c| c.action).collect::<Vec<_>>(), ["b", "d", "a", "c"]);
         assert_eq!(here, 0);
+    }
+
+    #[test]
+    fn a_command_answers_to_its_name_without_the_brackets_that_end_it() {
+        let import = command("Import bibliography file (CSL-JSON, BibTeX, RIS)", Group::Library);
+        assert!(import.named("Import bibliography file (CSL-JSON, BibTeX, RIS)"));
+        assert!(import.named("import bibliography file "));
+        assert!(!import.named("Import bibliography"), "that may be the name of a note");
+        assert!(!import.named(""));
+        assert!(!command("(odd)", Group::Library).named(""));
     }
 
     #[test]
