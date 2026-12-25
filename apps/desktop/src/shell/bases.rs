@@ -120,7 +120,7 @@ impl Shell {
     /// An action of the bar of a list, on the notes selected in it.
     fn act_on_notes(&mut self, id: &str, notes: &[VaultPath], cx: &mut Context<Self>) {
         let Some(index) = self.indexing.index.clone().filter(|_| id == COPY_LINKS && !notes.is_empty()) else { return };
-        let (notes, links) = (notes.to_vec(), self.habits.links.clone());
+        let (notes, links) = (notes.to_vec(), self.habits.links);
         // Aside: a whole vault may be selected.
         let work = async move {
             index.read(|index| {
