@@ -88,6 +88,22 @@ fn a_note_left_without_its_file_gets_it_at_the_next_start() {
     assert_ne!(here.filed("Inbox/scan.pdf"), note);
 }
 
+/// Another program made that note, finds the file taken, and takes its note back before the file is linked.
+#[test]
+fn a_file_whose_note_goes_away_while_it_is_filed_gets_a_note() {
+    let (there, note, text) = scan_filed_there();
+    let bare: String =
+        text.lines().filter(|l| !l.contains("attachments") && !l.contains("[[")).map(|l| format!("{l}\n")).collect();
+    let here = with(&[("Inbox/scan.pdf", &pdf_file("scan")), (&note, &bare)]);
+    let made = path(&note);
+    here.vault.before(move |disk, op, p| match op {
+        Op::Rename if *p == path("Inbox/scan.pdf") && disk.trashed().is_empty() => disk.trash(&made),
+        _ => Ok(()),
+    });
+    assert_eq!(here.filed("Inbox/scan.pdf"), note);
+    assert_eq!((here.paths(), here.text(&note)), (there.paths(), text));
+}
+
 /// The index can miss the file just filed; its note is not waiting for one.
 #[test]
 fn a_note_whose_file_the_index_does_not_know_yet_is_not_given_another() {

@@ -10,7 +10,7 @@ use crate::{
     formats::{FileInfo, InboxFormat, file_complete, identifiers_of, read_file},
     identifiers::{Identifier, IdentifierKind},
     js::re,
-    library::{Filed, Naming, Sought},
+    library::{Exclusive, Filed, Naming, Sought},
     metadata::{
         dates::{parse_date, year_of},
         found::fill_texts,
@@ -79,24 +79,14 @@ impl Inbox {
         if library.vault().read_bytes(file)? != bytes {
             return Ok(Outcome::Changed);
         }
-        let mut known = library.find_existing_on_disk(&Sought::from(&data), None)?;
-        if known.is_none() {
-            if let Some(same) = library.filed_copy(file, &data)? {
-                return Ok(Outcome::AlreadyFiled(same));
+        match file_into(&library, file, &data, &settings.default_status) {
+            // Another program made that note for this file, and took it back when it found the file gone: the file
+            // is in the inbox again, and nobody has it now.
+            Err(LibraryError::NotFound(gone)) if gone != *file && self.is_waiting(file, mode) => {
+                file_into(&library, file, &data, &settings.default_status)
             }
-            known = library.note_without_file(file, &data, &settings.default_status)?;
+            done => done,
         }
-        let Some(note) = known else {
-            let Filed { note, file } = library.create_with_file(&data, &settings.default_status, file)?;
-            return Ok(Outcome::Created { note, file, source: data.source });
-        };
-        // The index may not have the note's properties yet: what was found names the file then.
-        let naming = Naming::from(&data);
-        if let Some(same) = library.already_filed(&note, file, &naming)? {
-            return Ok(Outcome::AlreadyFiled(same));
-        }
-        let file = library.attach(&note, file, &naming)?;
-        Ok(Outcome::Attached { note, file })
     }
 
     /// Nothing has written the file for a while.
@@ -128,6 +118,33 @@ impl Inbox {
             ..FileInfo::default()
         })
     }
+}
+
+/// Gives the file to the source the library has, or to a new one.
+fn file_into(
+    library: &Exclusive,
+    file: &VaultPath,
+    data: &ReferenceData,
+    status: &str,
+) -> Result<Outcome, LibraryError> {
+    let mut known = library.find_existing_on_disk(&Sought::from(data), None)?;
+    if known.is_none() {
+        if let Some(same) = library.filed_copy(file, data)? {
+            return Ok(Outcome::AlreadyFiled(same));
+        }
+        known = library.note_without_file(file, data, status)?;
+    }
+    let Some(note) = known else {
+        let Filed { note, file } = library.create_with_file(data, status, file)?;
+        return Ok(Outcome::Created { note, file, source: data.source.clone() });
+    };
+    // The index may not have the note's properties yet: what was found names the file then.
+    let naming = Naming::from(data);
+    if let Some(same) = library.already_filed(&note, file, &naming)? {
+        return Ok(Outcome::AlreadyFiled(same));
+    }
+    let file = library.attach(&note, file, &naming)?;
+    Ok(Outcome::Attached { note, file })
 }
 
 /// A source from what a file says about itself. `is_book` is for a file that could not be read at all.
