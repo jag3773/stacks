@@ -467,8 +467,8 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in("secondary-t", ctx::SHELL),
         s::<nav::ShowLinks>()
             .does(|this, window, cx| this.show_nav(Mode::Links, false, window, cx))
-            .label(tr("Backlinks", "Rétroliens")).icon("backlink.svg").group(Go)
-            .help(tr("Backlinks: the notes that link to this one", "Rétroliens : les notes qui mènent à celle-ci")).edit()
+            .label(tr("Links of the note", "Liens de la note")).icon("backlink.svg").group(Go)
+            .help(tr("Links of the note: the notes that link to it, and what it links to", "Liens de la note : les notes qui mènent à elle, et ce vers quoi elle renvoie")).edit()
             .key_in("secondary-l", ctx::SHELL),
         s::<nav::ShowCalendar>()
             .does(|this, window, cx| this.show_nav(Mode::Calendar, false, window, cx))

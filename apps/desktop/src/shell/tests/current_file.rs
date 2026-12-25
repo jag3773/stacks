@@ -104,7 +104,8 @@ fn the_current_file_in_the_graph_is_not_the_backlink_anchor(cx: &mut TestAppCont
     frames(cx);
     assert_eq!(
         shell.read_with(cx, |s, _| s.nav.rows().iter().map(|r| r.path.clone()).collect::<Vec<_>>()),
-        vec![root.join("Other.md")]
+        vec![root.join("Other.md"), root.join("Foreign.svg")],
+        "what links to the note, then what it links to"
     );
 }
 

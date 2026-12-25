@@ -24,6 +24,7 @@ mod keycaps;
 mod launching;
 mod layers;
 mod layout;
+mod linked;
 mod motion;
 mod palette_commands;
 mod panel_rows;
@@ -201,9 +202,12 @@ fn french_says_vous() {
 }
 
 /// The config folder is global to the process: a test that moves it under `root` holds the guard
-/// until it ends, so that another does not move it while it uses it.
+/// until it ends, so that another does not move it while it uses it. Its layout has every tool on the left, so that
+/// a test places what it needs; the one of a first launch is `linked.rs`'s.
 fn isolated_config(root: &Path) -> platform::config::Isolated {
-    platform::config::isolate(root)
+    let config = platform::config::isolate(root);
+    platform::config::save(platform::config::File::Layout, "tree split 238 0").unwrap();
+    config
 }
 
 pub(super) use platform::scratch::TempDir;

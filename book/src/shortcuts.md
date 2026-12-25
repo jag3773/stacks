@@ -95,11 +95,11 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | `Ctrl+Shift+click` | Open a \[\[link\]\] in the other pane |
 | Drag from the tree | Onto a pane: open the file there; onto the right half of a single pane: open a second one |
 | `Ctrl+E` | Vault tree |
-| Current file | The tree marks the file shown in the active tab and pane, including diagrams, pictures and tables; selection stays separate. The graph marks it when it has a node. Backlinks stay on the last note |
+| Current file | The tree marks the file shown in the active tab and pane, including diagrams, pictures and tables; selection stays separate. The graph marks it when it has a node. The links stay those of the last note |
 | `Ctrl+Shift+T` | Recent notes |
 | `Ctrl+G` | Graph of the notes |
 | `Ctrl+T` | Tags |
-| `Ctrl+L` | Backlinks: the notes that link to this one |
+| `Ctrl+L` | Links of the note: the notes that link to it, and what it links to |
 | `Ctrl+Shift+J` | Calendar: arrows, Page Up/Down for the month, Enter opens the day (a dot marks the days with a note) |
 | A picture | Shown in place of the note; a square in the graph |
 | A .csv or .tsv | A grid in place of the note; not in the graph |

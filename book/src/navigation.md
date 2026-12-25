@@ -20,7 +20,7 @@ On the first launch a panel is open on the left. From top to bottom:
 | Recent | `Ctrl + Shift + T` | every note, from the most to the least recently opened |
 | Graph | `Ctrl + G` | one dot per note, one line per `[[link]]` between two notes |
 | Tags | `Ctrl + T` | every `#tag` of the vault with its number of notes. Unfold a tag to see them. |
-| Backlinks | `Ctrl + L` | the notes that link to the open note, see [Backlinks](links.md#backlinks) |
+| Links of the note | `Ctrl + L` | the notes that link to the open note, and what it links to, see [Links of the note](links.md#links-of-the-note) |
 | Calendar | `Ctrl + Shift + J` | one month of daily notes, see [The calendar](daily-notes.md#the-calendar) |
 | Search | `Ctrl + Shift + F` | every match of a search in the vault, see [Search the vault](search.md#search-the-vault) |
 
@@ -95,7 +95,7 @@ One dot per note, bigger with its links.
 
 Links to notes that do not exist yet are left out.
 
-Backlinks stay on the last note while a diagram, picture or table is displayed. Choosing a file in the tree or graph does not turn it into a backlink target.
+The links stay those of the last note while a diagram, picture or table is displayed. Choosing a file in the tree or graph does not change that.
 
 ## The trash
 

@@ -79,7 +79,7 @@ impl Shell {
             Mode::Recent => ("nav-recent", "clock.svg", tr("Recent notes", "Notes récentes"), keys(&ShowRecent)),
             Mode::Graph => ("nav-graph", "graph.svg", tr("Graph of the notes", "Graphe des notes"), keys(&ShowGraph)),
             Mode::Tags => ("nav-tags", "tag.svg", "Tags", keys(&ShowTags)),
-            Mode::Links => ("nav-links", "backlink.svg", tr("Backlinks", "Rétroliens"), keys(&ShowLinks)),
+            Mode::Links => ("nav-links", "backlink.svg", tr("Links of the note", "Liens de la note"), keys(&ShowLinks)),
             Mode::Calendar => ("nav-calendar", "i-calendar.svg", tr("Calendar", "Calendrier"), keys(&ShowCalendar)),
             Mode::Search => (
                 "nav-find",

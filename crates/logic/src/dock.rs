@@ -6,6 +6,8 @@ use std::collections::HashSet;
 
 /// Default width of a dock, at scale 1.
 pub const LIST_W: f32 = 238.;
+/// Width of the right dock on a first launch, where the links of the note are.
+const LINKS_W: f32 = 264.;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum Mode {
@@ -14,7 +16,7 @@ pub enum Mode {
     Recent,
     Graph,
     Tags,
-    /// Backlinks: the notes that lead to the open note.
+    /// The links of the open note: the notes that lead to it, and what it leads to.
     Links,
     /// Calendar: a month, showing the days that have their note.
     Calendar,
@@ -75,7 +77,12 @@ pub struct Layout {
 /// Reads the file: `mode panel list_w graph_w`, then, in any order, `left=`, `right=`, `width=`,
 /// `show=` and `fold=` (older files stop after the numbers). Whatever is missing or unknown
 /// takes its default.
+///
+/// Without any file, the links of the note show in the right dock.
 pub fn parse(text: &str) -> Layout {
+    if text.trim().is_empty() {
+        return Layout { right_w: LINKS_W, ..parse("tree right=links show=links") };
+    }
     let mut words = text.split_whitespace();
     let mode = words.next().and_then(Mode::named).unwrap_or_default();
     let (positional, keyed): (Vec<&str>, Vec<&str>) = words.partition(|w| !w.contains('='));
@@ -215,7 +222,7 @@ mod tests {
             (vec![Links, Tree], vec![Tags], vec![Tags])
         );
         // Empty or absent: the defaults.
-        assert_eq!(read(""), (vec![Tree], vec![], vec![]));
+        assert_eq!(read(""), (vec![Tree], vec![Links], vec![Links]));
     }
 
     #[test]

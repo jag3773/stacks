@@ -115,7 +115,9 @@ impl Shell {
         (self.nav.mode(), self.nav.panel() == Panel::Rail, &self.vault, &self.dirs, &self.images, open)
             .hash(&mut hasher);
         if self.nav.mode() == Mode::Links {
-            (self.nav.anchor(), &self.backlinks.of, &self.backlinks.rows).hash(&mut hasher);
+            // Their height is measured once: larger letters measure them again.
+            f32::from(self.theme.px(100.)).to_bits().hash(&mut hasher);
+            (self.nav.anchor(), &self.backlinks.of, &self.backlinks.rows, &self.backlinks.out).hash(&mut hasher);
         }
         if self.nav.mode() == Mode::Recent {
             self.recent.hash(&mut hasher);
@@ -141,15 +143,7 @@ impl Shell {
             Mode::Graph | Mode::Calendar | Mode::Search => Vec::new(),
             Mode::Tags => tag_rows(&self.notes, self.nav.open()),
             // The index says, line by line; until it does, the links kept with the notes.
-            Mode::Links if self.nav.anchor().is_some() && self.backlinks.of == *self.nav.anchor() => {
-                let row = |(path, _): &(PathBuf, String)| Row {
-                    path: path.clone(),
-                    name: vault::stem(path),
-                    depth: 0,
-                    dir: None,
-                };
-                self.backlinks.rows.iter().map(row).collect()
-            }
+            Mode::Links if self.nav.anchor().is_some() && self.backlinks.of == *self.nav.anchor() => self.link_rows(),
             Mode::Links => (self.nav.anchor().iter())
                 .flat_map(|target| wiki::backlinks(&self.notes, target))
                 .map(|n| Row { path: n.path.clone(), name: n.name.clone(), depth: 0, dir: None })
@@ -164,7 +158,10 @@ impl Shell {
 
     pub(super) fn selected_row(&self) -> Option<usize> {
         let sel = self.nav.sel().as_ref()?;
-        self.nav.rows().iter().position(|r| r.path == *sel)
+        let (rows, last) = (self.nav.rows(), self.nav.sel_row());
+        // A note may be there twice: linked from it, and linking to it.
+        let same = rows.get(last).is_some_and(|row| row.path == *sel);
+        if same { Some(last) } else { rows.iter().position(|r| r.path == *sel) }
     }
 
     /// Selects the row; a note shows as a preview if it has room.
@@ -172,13 +169,20 @@ impl Shell {
         let Some(row) = self.nav.rows().get(ix) else {
             return;
         };
-        let (path, is_note) = (row.path.clone(), row.dir.is_none());
+        let mut is_note = row.dir.is_none();
+        let path = row.path.clone();
         self.nav.clear_marked();
         self.nav.scroll().scroll_to_item(ix, ScrollStrategy::Center);
+        if self.nav.mode() == Mode::Links {
+            self.reveal_link(ix);
+            // A note still to be written has nothing to show, and a PDF opens elsewhere: both wait for Enter.
+            is_note = self.missing_link(ix).is_none() && !vault::is_attachment(&path);
+        }
         if is_note && self.nav.panel() == Panel::Split {
             self.preview_note(&path, window, cx);
         }
         self.nav.set_sel(Some(path));
+        self.nav.set_sel_row(ix);
         self.nav.set_needs_reveal(false);
         cx.notify();
     }
@@ -329,6 +333,12 @@ impl Shell {
         };
         let (path, dir) = (row.path.clone(), row.dir.is_some());
         self.nav.clear_marked();
+        if self.nav.mode() == Mode::Links
+            && let Some(target) = self.missing_link(ix)
+        {
+            self.open_wiki(&target, window, cx);
+            return self.nav.give_note_room();
+        }
         if dir {
             if !self.nav.close_dir(&path) {
                 self.nav.unfold(path.clone());
@@ -569,29 +579,15 @@ impl Shell {
                     }
                     _ => detail,
                 };
-                // Under backlinks, the line of the note that carries the link.
-                let links = mode == Mode::Links;
-                let detail = match self.nav.anchor().as_ref().filter(|_| links) {
-                    Some(_) => {
-                        let line = self.backlinks.rows.iter().find(|(path, _)| *path == row.path).map(|(_, line)| line);
-                        // An embedded section is said to be one.
-                        line.map(|line| match embed::parse(line) {
-                            Some(_) => format!("{} · {}", tr("embedded", "incorporé"), line.trim()),
-                            None => line.trim().to_string(),
-                        })
-                        .unwrap_or_default()
-                    }
-                    None => detail,
-                };
                 // A folder of the tree that cannot be read says so and why, instead of looking empty.
                 let closed = self.unreadable.iter().find(|(dir, _)| tree && *dir == row.path);
                 let detail = match closed {
                     Some((_, why)) => format!("{} {}", tr("unreadable:", "illisible :"), logic::lang::io_reason(&std::io::Error::from(*why))),
                     None => detail,
                 };
-                let wide = links || closed.is_some();
+                let wide = closed.is_some();
                 let said = closed.map(|_| detail.clone());
-                let foldable = !matches!(mode, Mode::Recent | Mode::Links);
+                let foldable = mode != Mode::Recent;
                 let chevron = match row.dir {
                     Some(true) => "chevron-down.svg",
                     Some(false) => "chevron-right.svg",
@@ -835,6 +831,9 @@ impl Shell {
             if source != self.nav.rows_from() {
                 self.nav.set_rows(self.nav_rows());
                 self.nav.set_rows_from(source);
+                if mode == Mode::Links {
+                    self.reset_links();
+                }
             }
             // A file just made is revealed once it is listed.
             if let Some(ix) = self.selected_row()
@@ -1021,10 +1020,7 @@ impl Shell {
             (Mode::Tags, _) => "Tags".to_string(),
             (Mode::Calendar, _) => tr("Calendar", "Calendrier").to_string(),
             (Mode::Search, _) => tr("Search", "Recherche").to_string(),
-            (Mode::Links, _) => {
-                let name = self.nav.anchor().as_deref().map(vault::stem).unwrap_or_default();
-                format!("{} {name}", tr("Links to", "Liens vers"))
-            }
+            (Mode::Links, _) => self.links_title(),
             _ => tr("Recent", "Récents").to_string(),
         };
         // In the open column the header is a caption, its buttons waiting for the pointer.
@@ -1088,6 +1084,7 @@ impl Shell {
                                 )
                             })
                             .map(|d| match caption {
+                                _ if mode == Mode::Links => linked::heading(d, t),
                                 true => d.pl(t.px(10.)).text_size(t.font_small()).text_color(t.soft),
                                 false => crate::ui::widgets::title_text(d, t, 15.),
                             })
@@ -1280,10 +1277,13 @@ impl Shell {
                         .to_string()
                 }
                 Mode::Links if self.nav.anchor().is_none() => {
-                    tr("Open a note to see what links to it", "Ouvrez une note pour voir ce qui renvoie vers elle")
-                        .to_string()
+                    tr("Open a note to see its links", "Ouvrez une note pour voir ses liens").to_string()
                 }
-                Mode::Links => tr("No note links here yet", "Aucune note ne renvoie ici pour l'instant").to_string(),
+                Mode::Links => tr(
+                    "No links yet. Write [[ in a note to link to another",
+                    "Aucun lien pour l'instant. Écrivez [[ dans une note pour en lier une autre",
+                )
+                .to_string(),
                 _ => tr("No recent note", "Aucune note récente").to_string(),
             };
             div()
@@ -1401,6 +1401,7 @@ impl Shell {
                 Mode::Graph => d.child(div().flex_1().min_h_0().child(self.graph.clone())),
                 Mode::Calendar => d.child(self.render_calendar(cx)),
                 Mode::Search => d.child(self.render_vault_find(window, cx)),
+                Mode::Links if nothing.is_none() => d.child(self.render_links(window, cx)),
                 _ => d.child(div().flex_1().min_h_0().relative().flex().flex_col().child(list).children(nothing)),
             })
     }

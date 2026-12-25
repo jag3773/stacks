@@ -334,6 +334,8 @@ pub struct Nav {
     dragging: bool,
     /// Selected row (note or folder).
     sel: Option<PathBuf>,
+    /// The row it was chosen on, among those that show the same file.
+    sel_row: usize,
     /// Multiple selection (Ctrl+click, Shift+click); empty as long as a single row
     /// is chosen. `sel` is then the row Shift+click extends from.
     marked: HashSet<PathBuf>,
@@ -413,6 +415,7 @@ impl Nav {
             graph_w: px(saved.graph_w),
             dragging: false,
             sel: None,
+            sel_row: 0,
             followed: None,
             marked: HashSet::new(),
             sel_at: Default::default(),
@@ -555,6 +558,14 @@ impl Nav {
 
     pub fn set_sel(&mut self, sel: Option<PathBuf>) {
         self.sel = sel;
+    }
+
+    pub fn sel_row(&self) -> usize {
+        self.sel_row
+    }
+
+    pub fn set_sel_row(&mut self, row: usize) {
+        self.sel_row = row;
     }
 
     pub fn marked(&self) -> &HashSet<PathBuf> {

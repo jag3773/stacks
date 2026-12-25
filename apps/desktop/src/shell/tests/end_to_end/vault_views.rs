@@ -53,9 +53,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     assert_eq!(rows(cx), ["Source A"]);
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(
-        shell.read_with(cx, |s, _| s.pane().path.as_deref() == Some(&*root.join("Source A.md"))) && rows(cx).is_empty()
-    );
+    assert!(shell.read_with(cx, |s, _| s.pane().path.as_deref() == Some(&*root.join("Source A.md"))));
+    assert_eq!(rows(cx), ["Cible"], "nothing links to it, and it links to one note");
     for name in ["Cible.md", "Source A.md", "Source B.md"] {
         fs::remove_file(root.join(name)).unwrap();
     }

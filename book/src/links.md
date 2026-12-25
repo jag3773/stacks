@@ -14,13 +14,17 @@
 
 When a note is renamed, the links to it follow. See [Renaming](vault.md#names-and-renaming).
 
-## Backlinks
+## Links of the note
 
-The **Backlinks** view of the panel (`Ctrl + L`) lists the notes that link to the open one, each with the line that holds the link.
+The pane at the right of the note shows two lists. **Linked from** has the notes that link to the open one, each with the line that holds the link. **Links to** has what the open note links to, each with its folder.
 
+- `Ctrl + L` goes to the pane. The arrows move through both lists, and `Enter` opens the selected note.
+- A link to a note that does not exist yet is grayed and marked *Not created yet*. `Enter` or a click creates it.
+- `Ctrl + click` opens the note in the pane beside.
+- The pane shows while there is room for it. It can also go to the left, or into a tab. See [Docks](tabs-and-panes.md#docks).
 - Links written with an alias, and links inside tables, count.
 - Embeds count too, marked *embedded*.
-- The list follows the note you open, not the one you preview while moving through the list. So you can look at each linking note in turn.
+- The lists follow the note you open, not the one you preview while moving through them. So you can look at each note in turn.
 
 ## Tags
 

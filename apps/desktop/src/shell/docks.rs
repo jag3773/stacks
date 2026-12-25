@@ -4,6 +4,9 @@
 use super::*;
 use crate::views::nav::DIVIDER;
 
+/// What the right dock leaves to the panes: a line of text that still reads well.
+const NOTE_ROOM: Pixels = px(440.);
+
 /// Where a dragged tool would land: the right dock or the left one, at that place in its stack.
 pub(super) type ToolAim = (bool, usize);
 
@@ -105,12 +108,12 @@ impl Shell {
         cx.notify();
     }
 
-    /// Width of the right dock: the one it was given, as long as the panes keep `MIN_PANE`; none
+    /// Width of the right dock: the one it was given, as long as the panes keep `NOTE_ROOM`; none
     /// (the dock hides) when even 160 px would take it from them.
     pub(super) fn right_width(&self) -> Pixels {
         let left =
             if self.left_open() && self.nav.panel() == Panel::Split { self.split_width() + DIVIDER } else { px(0.) };
-        let room = self.nav.total() - self.rail_width() - left - self.nav.aside() - DIVIDER - pane::MIN_PANE;
+        let room = self.nav.total() - self.rail_width() - left - self.nav.aside() - DIVIDER - NOTE_ROOM;
         match room < px(160.) {
             true => px(0.),
             false => self.nav.right_w().clamp(px(160.), room),
