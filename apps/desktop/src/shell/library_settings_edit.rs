@@ -27,6 +27,15 @@ pub(super) struct SettingEdit {
     _heard: [Subscription; 2],
 }
 
+impl SettingEdit {
+    pub(super) fn set_theme(&self, theme: Theme, cx: &mut Context<Shell>) {
+        match &self.input {
+            Input::Line(field) => field.update(cx, |field, cx| field.set_theme(theme, cx)),
+            Input::Lines(lines) => lines.update(cx, |lines, cx| lines.set_theme(theme, cx)),
+        }
+    }
+}
+
 impl Shell {
     pub(super) fn edit_setting(&mut self, row: LibraryRow, now: &str, window: &mut Window, cx: &mut Context<Self>) {
         let theme = self.theme;

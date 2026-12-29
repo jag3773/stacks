@@ -363,8 +363,7 @@ impl Shell {
         Some((text, at, wide))
     }
 
-    /// The two fields of the vault search, for a test.
-    #[cfg(test)]
+    /// The two fields of the vault search.
     pub(super) fn vault_fields(&self) -> Option<(Entity<Field>, Entity<Field>)> {
         self.vault_find.as_ref().map(|find| (find.query.clone(), find.with.clone()))
     }

@@ -98,6 +98,12 @@ impl Field {
         cx.notify();
     }
 
+    /// The theme it is drawn with, for a test.
+    #[cfg(test)]
+    pub fn theme(&self) -> Theme {
+        self.theme
+    }
+
     /// How far a scrolling field has moved its text, for a test.
     #[cfg(test)]
     pub fn scrolled(&self) -> Pixels {

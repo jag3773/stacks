@@ -55,6 +55,12 @@ impl Lines {
         lines
     }
 
+    pub fn set_theme(&mut self, theme: Theme, cx: &mut Context<Self>) {
+        self.theme = theme;
+        self.rows.iter().for_each(|(field, _)| field.update(cx, |field, cx| field.set_theme(theme, cx)));
+        cx.notify();
+    }
+
     /// What is typed, without the empty lines.
     pub fn text(&self, cx: &gpui::App) -> String {
         let lines: Vec<&str> = self.rows.iter().map(|(field, _)| field.read(cx).text().trim()).collect();
