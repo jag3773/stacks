@@ -339,3 +339,25 @@ fn the_bar_belongs_to_its_pane(cx: &mut TestAppContext) {
         (cx.debug_bounds("find-bar").unwrap(), cx.debug_bounds("pane-0").unwrap(), cx.debug_bounds("pane-1").unwrap());
     assert!(inside(bar, right) && apart(bar, left), "{bar:?} in {right:?}");
 }
+
+/// Replace opened on a match keeps the search that found it: the match is what is shown, not what was asked for.
+#[gpui::test]
+fn replace_keeps_a_search_by_pattern(cx: &mut TestAppContext) {
+    let mut w = super::properties::open(cx, "find-pattern", "a 12 b 345");
+    let finding = |w: &mut super::properties::Window| {
+        w.shell.read_with(w.cx, |s, cx| s.pane().editor.read(cx).finding(cx).map(|(query, _, n)| (query, n)))
+    };
+    let found = Some((r"\d+".to_string(), 2));
+    w.keys("secondary-f");
+    w.typed(r"\d+");
+    w.keys("alt-r");
+    assert_eq!(finding(&mut w), found);
+    w.keys("secondary-r");
+    assert_eq!(finding(&mut w), found);
+    // Closed on a match and opened again, the same search is there, whole.
+    w.keys("escape secondary-f");
+    assert_eq!(finding(&mut w), found);
+    // Another selection is a new search.
+    w.keys("escape secondary-home shift-right secondary-f");
+    assert_eq!(finding(&mut w).map(|(query, _)| query).as_deref(), Some("a"));
+}

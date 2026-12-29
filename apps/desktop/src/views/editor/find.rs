@@ -125,12 +125,17 @@ impl Editor {
     /// open, each switches to its mode, the search, its settings and the current match unchanged. A selection on
     /// one line becomes the search; over several, the search keeps to it.
     pub(super) fn open_find(&mut self, replace: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let picked = (!self.sel.is_empty()).then(|| (self.sel.clone(), self.content[self.sel.clone()].to_string()));
-        let (was_open, picked_any) = (self.find.is_some(), picked.is_some());
+        let (was_open, picked_any) = (self.find.is_some(), !self.sel.is_empty());
         let mut find = match self.find.take().or_else(|| self.found.take()) {
             Some(find) => find,
             None => self.new_finder(window, cx),
         };
+        // The match the bar selected to show it is not something to look for: its search stays as it was written.
+        let shown = find.hits.get(find.at) == Some(&self.sel)
+            && logic::search::replacements(&self.content, &find.query(cx), "", find.options)
+                .iter()
+                .any(|(hit, _)| *hit == self.sel);
+        let picked = (picked_any && !shown).then(|| (self.sel.clone(), self.content[self.sel.clone()].to_string()));
         match picked {
             Some((_, text)) if !text.contains('\n') => find.query.update(cx, |field, cx| field.set(&text, cx)),
             Some((range, _)) => (find.span, find.inside) = (Some(range), true),
