@@ -31,7 +31,11 @@ impl Shell {
         }
         if !linked {
             let label = tr("Address of an empty git repository", "Adresse d'un dépôt git vide");
-            return self.ask_text(label, window, cx, |this, url, _, cx| this.git_connect(url, cx));
+            let why = tr(
+                "Sync keeps this vault the same on all your computers, through a private git repository on a server such as GitHub, GitLab or Codeberg. Create an empty repository there, paste its address here and press Enter: your notes are sent to it. Esc leaves everything as it is.",
+                "La synchronisation garde ce coffre identique sur tous vos ordinateurs, par un dépôt git privé sur un serveur comme GitHub, GitLab ou Codeberg. Créez-y un dépôt vide, collez son adresse ici et appuyez sur Entrée : vos notes y sont envoyées. Échap laisse tout en l'état.",
+            );
+            return self.ask_text(label, Some(why), window, cx, |this, url, _, cx| this.git_connect(url, cx));
         }
         // What an interrupted sync left to settle counts as this one's.
         let settled = match git::save(&root) {
@@ -207,7 +211,7 @@ impl Shell {
     /// "Clone a vault": the repository address, then the folder to put it in.
     pub(super) fn ask_clone(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let label = tr("Address of the git repository to clone", "Adresse du dépôt git à cloner");
-        self.ask_text(label, window, cx, |_, url, window, cx| {
+        self.ask_text(label, None, window, cx, |_, url, window, cx| {
             let paths = cx.prompt_for_paths(PathPromptOptions {
                 files: false,
                 directories: true,

@@ -3,16 +3,24 @@
 use super::*;
 
 impl Shell {
-    /// Asks for a line of free text (a URL) in the palette, then passes it to `then`.
+    /// Asks for a line of free text (a URL) in the palette, then passes it to `then`. `why` says under the field
+    /// what it is for, when its label is not enough.
     pub(super) fn ask_text(
         &mut self,
         label: &'static str,
+        why: Option<&'static str>,
         window: &mut Window,
         cx: &mut Context<Self>,
         then: fn(&mut Self, String, &mut Window, &mut Context<Self>),
     ) {
         let theme = self.theme;
-        let palette = cx.new(|cx| Palette::prompt(label, "", theme, cx));
+        let palette = cx.new(|cx| {
+            let prompt = Palette::prompt(label, "", theme, cx);
+            match why {
+                Some(why) => prompt.saying(why),
+                None => prompt,
+            }
+        });
         cx.subscribe_in(&palette, window, move |this, _, event, window, cx| {
             this.palette = None;
             match this.vault {

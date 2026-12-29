@@ -58,15 +58,13 @@ pub struct Command {
 }
 
 impl Command {
-    /// What was typed is its label, with or without the brackets that end it, or starts (three letters at least) one
-    /// of its own names: the palette offers it before « Create », so Enter runs it rather than making a note of that
-    /// name.
+    /// What was typed is its label, with or without the brackets that end it: the palette offers it before the
+    /// other commands that have these words.
     pub fn named(&self, query: &str) -> bool {
         let query = crate::lang::fold(query.trim());
         let label = crate::lang::fold(self.label);
         let short = label.split_once(" (").map_or(label.as_str(), |(short, _)| short);
-        let starts = |word: &str| crate::lang::fold(word).starts_with(&query);
-        label == query || short == query || query.chars().count() >= 3 && self.also.split_whitespace().any(starts)
+        label == query || short == query
     }
 }
 

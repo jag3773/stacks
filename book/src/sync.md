@@ -29,7 +29,7 @@ A message says what was sent and received, or why it failed. The sync button of 
 
 ### A vault not in git yet
 
-The same command asks for the address of an *empty* repository. Create one on GitHub, GitLab or Codeberg, or on any server you reach by SSH with `git init --bare notes.git`. Stacks then connects the vault and sends its notes.
+The same command says what the sync does, and asks for the address of an *empty* repository. `Esc` leaves everything as it is. Create one on GitHub, GitLab or Codeberg, or on any server you reach by SSH with `git init --bare notes.git`. Stacks then connects the vault and sends its notes.
 
 The trash (`.trash`) is left out of the repository, through a `.gitignore`. A repository that already has a history is not overwritten.
 

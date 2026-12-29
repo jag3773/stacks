@@ -48,11 +48,12 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
                 settle(cx);
                 let panel = bounds_of(cx, "palette-panel");
                 assert!(
-                    panel.left() >= px(0.) && panel.right() <= px(width) + px(0.5),
+                    panel.left() >= px(0.) && panel.right() <= px(width) + px(0.5) && panel.bottom() <= px(720.),
                     "{query}: {panel:?} in {width}"
                 );
                 // The rows of the list, folder before age, none over its neighbour.
-                // Commands are listed after the notes, on rows of their own.
+                // Commands are on rows of their own. The list scrolls: what is past its end is cut there.
+                let end = cx.debug_bounds("palette-list").map_or(px(0.), |list| list.bottom());
                 let listed = shell.read_with(cx, |s, cx| s.palette.as_ref().map_or(0, |p| p.read(cx).listed())).min(14);
                 let mut lowest = px(0.);
                 for i in 0..listed {
@@ -60,7 +61,7 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
                         assert!(i > 0, "{query}: no row");
                         break;
                     };
-                    lowest = lowest.max(row.bottom());
+                    lowest = lowest.max(row.bottom().min(end));
                     assert!((row.size.height - t.px(38.)).abs() < px(0.5), "{query} row {i}: {row:?}");
                     assert!(
                         row.left() >= panel.left() && row.right() <= panel.right() + px(0.5),

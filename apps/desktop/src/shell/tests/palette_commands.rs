@@ -81,3 +81,138 @@ fn a_word_that_starts_with_what_is_typed_comes_first(cx: &mut TestAppContext) {
     let said = shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.to_string()).collect::<Vec<_>>());
     assert!(shell.read_with(cx, |s, _| s.tool_shown(nav::Mode::Graph)), "Enter ran another command: {said:?}");
 }
+
+/// The words typed are looked for in the name of a command and in its other names together, and what answers to all
+/// of them comes before « Créer »: Enter does not make a stray note. A note whose name has the words stays first.
+#[gpui::test]
+fn a_command_that_answers_to_every_word_comes_before_a_new_note(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "palette-words");
+    fs::write(root.join("Ajouter une source au jardin.md"), "# Ajouter une source au jardin\n").unwrap();
+    // Its letters are those of « réglages », scattered.
+    fs::write(root.join("Résumé glacé des pages lues.md"), "# Résumé glacé des pages lues\n").unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    settle(cx);
+    let count = shell.read_with(cx, |s, _| s.notes.len());
+    let runs = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).runs()).unwrap_or_default())
+    };
+    // « Ajouter une référence », whose other names are « source doi isbn ».
+    cx.simulate_keystrokes("secondary-p");
+    cx.simulate_input("source ajouter");
+    settle(cx);
+    assert_eq!(runs(cx), ["app::AddSource"]);
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    assert!(shell.read_with(cx, |s, _| s.dialog.is_some()), "Enter opens « Ajouter une référence »");
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+    // The settings too, though they are listed when nothing is typed, and before a note that only has the letters.
+    cx.simulate_keystrokes("secondary-p");
+    cx.simulate_input("réglages");
+    settle(cx);
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    assert!(shell.read_with(cx, |s, _| s.pane().settings()), "Enter opens the settings");
+    assert_eq!(shell.read_with(cx, |s, _| s.notes.len()), count, "no note was made");
+    // The words are in the name of a note: it is first.
+    cx.simulate_keystrokes("secondary-p");
+    cx.simulate_input("ajouter une source");
+    settle(cx);
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("Ajouter une source au jardin.md")));
+}
+
+/// The settings, the templates and the updates are found among the commands (F10) as in the palette.
+#[gpui::test]
+fn the_command_palette_finds_what_the_palette_finds(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "palette-extras");
+    settle(cx);
+    for keys in ["secondary-p", "f10"] {
+        for (typed, key) in [
+            ("police", "font"),
+            ("largeur de page", "page"),
+            ("animations", "motion"),
+            ("mise à jour", "check-update"),
+            ("mises à jour", "toggle-updates"),
+            ("insérer un modèle", "template-insert"),
+        ] {
+            cx.simulate_keystrokes(keys);
+            cx.simulate_input(typed);
+            settle(cx);
+            assert!(shows(cx, key), "{keys}: {typed:?} does not offer {key}");
+            cx.simulate_keystrokes("escape");
+        }
+    }
+    cx.simulate_keystrokes("f10");
+    cx.simulate_input("largeur de page");
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    let first = shell.read_with(cx, |s, cx| s.palette.as_ref().and_then(|p| p.read(cx).choice_at(0)));
+    assert!(first.is_some(), "Enter lists the widths");
+}
+
+/// The palette stays in the window whatever its size. Its list scrolls with the wheel, and follows the arrows.
+#[gpui::test]
+fn the_palette_fits_the_window_and_its_list_scrolls(cx: &mut TestAppContext) {
+    let (_root, _shell, cx, _config) = start(cx, "palette-scroll");
+    let bounds = |cx: &mut gpui::VisualTestContext, name: &'static str| {
+        cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} is not drawn"))
+    };
+    for (width, height) in [(860., 720.), (860., 400.), (420., 560.)] {
+        cx.simulate_resize(size(px(width), px(height)));
+        cx.simulate_keystrokes("f10");
+        cx.executor().advance_clock(Duration::from_millis(400));
+        settle(cx);
+        let (panel, foot) = (bounds(cx, "palette-panel"), bounds(cx, "palette-footer"));
+        assert!(panel.bottom() <= px(height) && foot.bottom() <= panel.bottom(), "{height}: {panel:?}, {foot:?}");
+        let list = bounds(cx, "palette-list");
+        assert!(list.bottom() <= foot.top() + px(0.5), "{list:?} over {foot:?}");
+        let within = |cx: &mut gpui::VisualTestContext, name: &'static str| {
+            cx.debug_bounds(name)
+                .is_some_and(|row| row.top() >= list.top() - px(0.5) && row.bottom() <= list.bottom() + px(0.5))
+        };
+        let wheel = |cx: &mut gpui::VisualTestContext, by: f32| {
+            cx.simulate_event(gpui::ScrollEvent {
+                position: list.center(),
+                delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(by))),
+                ..Default::default()
+            });
+            settle(cx);
+        };
+        // The last command is out of sight: the wheel brings it, then the arrow (up from the first is the last).
+        assert!(!within(cx, "command-check-update"));
+        wheel(cx, -100_000.);
+        assert!(within(cx, "command-check-update"), "{height}: the wheel does not reach the end");
+        wheel(cx, 100_000.);
+        assert!(!within(cx, "command-check-update"));
+        cx.simulate_keystrokes("up");
+        settle(cx);
+        assert!(within(cx, "command-check-update"), "{height}: the list does not follow the arrows");
+        cx.simulate_keystrokes("down");
+        settle(cx);
+        assert!(!within(cx, "command-check-update"), "{height}: back to the first");
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+    }
+}
+
+/// A vault without a server: the sync button says what sync is and what it needs, and Esc changes nothing.
+#[gpui::test]
+fn the_sync_says_what_it_needs(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "palette-sync");
+    for width in [420., 860.] {
+        cx.simulate_resize(size(px(width), px(720.)));
+        shell.update_in(cx, |s, window, cx| s.git_sync(window, cx));
+        cx.executor().advance_clock(Duration::from_millis(400));
+        settle(cx);
+        let panel = cx.debug_bounds("palette-panel").expect("the address is asked for");
+        let why = cx.debug_bounds("palette-why").expect("what for is said");
+        assert!(why.left() >= panel.left() && why.right() <= panel.right(), "{why:?} in {panel:?}");
+        assert!(why.bottom() <= panel.bottom() && why.size.height > px(40.), "several lines: {why:?} in {panel:?}");
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.toasts.is_empty()));
+        assert!(!root.join(".git").exists());
+    }
+}

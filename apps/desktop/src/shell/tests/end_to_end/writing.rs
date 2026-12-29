@@ -60,12 +60,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     shell.update(cx, |s, _| s.update = Some(update::Release { version: "9.9.9".into(), ..Default::default() }));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("mises à jour");
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("enter");
     assert!(shell.read_with(cx, |s, _| !s.prefs.updates && s.update.is_none()));
     assert!(config::load(config::File::Settings).contains("updates=off\n"));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("mises à jour");
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("enter");
     assert!(shell.read_with(cx, |s, _| s.prefs.updates));
     assert!(!config::load(config::File::Settings).contains("updates"));
 
@@ -76,7 +76,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     shell.update(cx, |s, _| s.update = Some(release));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("mettre à jour");
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(shell.read_with(cx, |s, _| !s.updating && s.told(Tone::Failed, "Mise à jour impossible")));
     shell.update(cx, |s, _| (s.update, s.toasts) = (None, Vec::new()));
@@ -85,7 +85,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // that GitHub does not answer, or shows the banner.
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("maintenant");
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("enter");
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Busy, "Recherche")));
     let version = |v: &str| Ok(update::Release { version: v.into(), ..Default::default() });
     shell.update(cx, |s, cx| s.checked(version(env!("CARGO_PKG_VERSION")), cx));

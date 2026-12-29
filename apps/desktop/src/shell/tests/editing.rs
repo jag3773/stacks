@@ -259,8 +259,9 @@ fn templates_journey(cx: &mut TestAppContext) {
     let palette = |cx: &mut gpui::VisualTestContext, typed: &str| {
         cx.simulate_keystrokes("secondary-p");
         cx.simulate_input(typed);
-        cx.simulate_keystrokes("down enter");
+        cx.simulate_keystrokes("enter");
     };
+    // Named by all the words typed, the command comes before « Créer »: Enter runs it.
     // Once the palette is proven, gestures are launched by their action: the palette's list
     // changes with the notes that resemble what is typed.
     let start = |cx: &mut gpui::VisualTestContext, act: TemplateAct| {

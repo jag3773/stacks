@@ -15,12 +15,20 @@ use crate::{
     ui::theme::Theme,
     ui::widgets::keycaps,
 };
+use logic::commands::Group;
 use logic::lang::{fold, quoted, tr};
 use logic::markdown::ListStyle;
 use logic::rank::fuzzy;
 
-/// Height of a row of the list.
+/// Height of a row of the list, and of the title over a group of commands.
 const ROW: f32 = 38.;
+const TITLE: f32 = 32.;
+
+/// Commands listed for what is typed among the notes: the rest are a letter more away, or in the command palette.
+const OFFERED: usize = 10;
+
+/// The place (`rank`) of a command that only holds what is typed in the middle of a word.
+const LOOSE: usize = 4;
 
 fn updates_label(on: bool) -> &'static str {
     if on {
@@ -162,6 +170,16 @@ enum Item {
     Command(usize),
 }
 
+/// What the palette does without a command of the table: a setting, a template, an update… Drawn like a command.
+struct Extra {
+    item: Item,
+    /// Its name for the debug selectors (`command-font`).
+    key: &'static str,
+    label: String,
+    icon: &'static str,
+    group: Group,
+}
+
 pub struct Palette {
     /// The vault's folder: what the rows' folders are shown from.
     root: PathBuf,
@@ -180,6 +198,8 @@ pub struct Palette {
     selected: usize,
     /// Input field: its label. No note is offered then.
     prompt: Option<String>,
+    /// What an input field is for, in full sentences under it.
+    why: Option<&'static str>,
     /// Choice list: `entries` are the options, without creation or commands.
     choices: bool,
     /// Search in the vault's text: one found line per choice, no note by name nor command.
@@ -199,6 +219,8 @@ pub struct Palette {
     /// palette finds them by what they do, and offers the `here` ones without typing anything.
     commands: Vec<logic::commands::Command>,
     here: usize,
+    /// What else can be done, set anew with the list (`refresh`).
+    extras: Vec<Extra>,
     /// Only the commands (F10, or ">" typed first), and the name of what is being looked at.
     commands_only: bool,
     context: &'static str,
@@ -208,6 +230,10 @@ pub struct Palette {
     /// a text longer than the frame slides under it so the cursor stays in view.
     scroll: gpui::ScrollHandle,
     caret: std::rc::Rc<std::cell::Cell<Option<Pixels>>>,
+    /// Scroll of the list, and whether the selected row is to be brought into view: it is when the selection moved,
+    /// not when the wheel did.
+    list: gpui::ScrollHandle,
+    follow: std::rc::Rc<std::cell::Cell<bool>>,
     theme: Theme,
 }
 
@@ -219,31 +245,25 @@ impl Focusable for Palette {
     }
 }
 
-/// A command matches the search when its label contains it, or when each typed word
-/// starts one of its words (`new fol`: "New folder"). No subsequence, unlike
-/// notes: `plan` would bring up « Annuler le remplacement ».
-pub fn command(query: &str, label: &str) -> bool {
-    let (query, label) = (fold(query), fold(label));
-    if label.contains(query.trim()) {
-        return true;
-    }
-    starts_words(&query, &label)
+/// Each typed word starts one of the words of `text`, both folded.
+fn starts_words(query: &str, text: &str) -> bool {
+    let starts = |typed: &str| text.match_indices(typed).any(|(at, _)| !text[..at].ends_with(char::is_alphanumeric));
+    query.split_whitespace().all(starts)
 }
 
-/// Each typed word starts one of the words of `label`, both folded.
-fn starts_words(query: &str, label: &str) -> bool {
-    let words: Vec<&str> = label.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
-    query.split_whitespace().all(|typed| words.iter().any(|word| word.starts_with(typed)))
-}
-
-/// The place of a command that matches: its label starts with what was typed, then one of its words does, then the
-/// rest (`graph`: "Graph of the notes" comes before "bibliography").
-fn rank(query: &str, label: &str, also: &str) -> usize {
-    let (query, label, also) = (fold(query), fold(label), fold(also));
+/// The place of a command among those that match, `None` when it does not. Its label starts with what was typed;
+/// then each typed word starts a word of its label (`new fol`: "New folder"), or else of its label or its other
+/// names (`add source`: "Add reference", also `source doi isbn`); then the rest, which only holds it (`graph`:
+/// "Graph of the notes" comes before "bibliography"). 0 is left to the one named by what was typed. No subsequence, unlike notes:
+/// `plan` would bring up « Annuler le remplacement ».
+fn rank(query: &str, label: &str, also: &str) -> Option<usize> {
+    let (query, label, also) = (fold(query.trim()), fold(label), fold(also));
     match () {
-        _ if label.starts_with(query.trim()) => 0,
-        _ if starts_words(&query, &label) || starts_words(&query, &also) => 1,
-        _ => 2,
+        _ if label.starts_with(&query) => Some(1),
+        _ if starts_words(&query, &label) => Some(2),
+        _ if starts_words(&query, &format!("{label} {also}")) => Some(3),
+        _ if label.contains(&query) || also.contains(&query) => Some(LOOSE),
+        _ => None,
     }
 }
 
@@ -276,6 +296,7 @@ impl Palette {
             aside: false,
             root: PathBuf::new(),
             prompt: None,
+            why: None,
             choices: false,
             updates: None,
             installable: None,
@@ -285,11 +306,14 @@ impl Palette {
             editable: None,
             commands: Vec::new(),
             here: 0,
+            extras: Vec::new(),
             commands_only: false,
             context: "",
             top: px(72.),
             scroll: gpui::ScrollHandle::new(),
             caret: Default::default(),
+            list: gpui::ScrollHandle::new(),
+            follow: Default::default(),
             theme,
         };
         this.refresh();
@@ -349,6 +373,12 @@ impl Palette {
         this
     }
 
+    /// Says under the input field what it is for, and what happens next.
+    pub fn saying(mut self, why: &'static str) -> Self {
+        self.why = Some(why);
+        self
+    }
+
     /// Stuck to the top of its container: for a window that is only this field.
     pub fn at_top(mut self) -> Self {
         self.top = px(8.);
@@ -361,7 +391,7 @@ impl Palette {
         let entries = options.into_iter().map(|name| Entry { name, ..Entry::default() }).collect();
         let mut this = Self { prompt: Some(label.into()), choices: true, ..Self::new(entries, "", theme, cx) };
         this.refresh();
-        this.selected = this.items.iter().position(|i| this.choice(i) == Some(current)).unwrap_or(0);
+        this.go_to(this.items.iter().position(|i| this.choice(i) == Some(current)).unwrap_or(0));
         this
     }
 
@@ -378,7 +408,7 @@ impl Palette {
         let mut this =
             Self { prompt: Some(label.into()), choices: true, editable, ..Self::new(entries, "", theme, cx) };
         this.refresh();
-        this.selected = this.items.iter().position(|i| matches!(i, Item::Note(n) if *n == current)).unwrap_or(0);
+        this.go_to(this.items.iter().position(|i| matches!(i, Item::Note(n) if *n == current)).unwrap_or(0));
         this
     }
 
@@ -391,7 +421,7 @@ impl Palette {
 
     /// Preselects the choice at index `index` (two choices can bear the same name).
     pub fn select(mut self, index: usize) -> Self {
-        self.selected = index.min(self.items.len().saturating_sub(1));
+        self.go_to(index.min(self.items.len().saturating_sub(1)));
         self
     }
 
@@ -494,138 +524,189 @@ impl Palette {
         let chosen =
             self.items.get(self.selected).copied().filter(|item| self.selected > 0 && !matches!(item, Item::Text(_)));
         self.refresh();
-        self.selected = chosen.and_then(|item| self.items.iter().position(|i| *i == item)).unwrap_or(0);
+        self.go_to(chosen.and_then(|item| self.items.iter().position(|i| *i == item)).unwrap_or(0));
         cx.notify();
     }
 
+    /// Selects the row `at`, and has the list follow.
+    fn go_to(&mut self, at: usize) {
+        self.selected = at;
+        self.follow.set(true);
+    }
+
+    /// What can be done beside the commands of the table.
+    fn extras(&self) -> Vec<Extra> {
+        let mut all = Vec::new();
+        let mut add = |item, key, label: &str, icon, group| {
+            all.push(Extra { item, key, label: label.to_string(), icon, group });
+        };
+        if self.undo_swap {
+            add(Item::UndoSwap, "undo-swap", undo_swap_label(), "c-undo.svg", Group::Vault);
+        }
+        if let Some(version) = &self.installable {
+            add(Item::Install, "install-update", &install_label(version), "sync.svg", Group::App);
+        }
+        if let Some(on) = self.updates {
+            add(Item::Updates, "toggle-updates", updates_label(on), "sync.svg", Group::App);
+            add(Item::Check, "check-update", check_label(), "sync.svg", Group::App);
+        }
+        if self.lists {
+            for (act, key) in [(TemplateAct::Insert, "template-insert"), (TemplateAct::Save, "template-save")] {
+                add(Item::Template(act), key, act.label(), "file-plus.svg", Group::Create);
+            }
+        }
+        // The command palette has the block's own commands for this.
+        if self.lists && !self.commands_only {
+            for (style, key, icon) in [
+                (ListStyle::Bullet, "list-bullet", "list-bullet.svg"),
+                (ListStyle::Ordered, "list-ordered", "list-number.svg"),
+                (ListStyle::Task, "list-task", "list-task.svg"),
+                (ListStyle::Text, "list-text", "c-text.svg"),
+            ] {
+                add(Item::Restyle(style), key, list_label(style), icon, Group::Format);
+            }
+        }
+        for (setting, key, icon) in [
+            (Setting::Font, "font", "c-text.svg"),
+            (Setting::Mono, "mono", "code.svg"),
+            (Setting::Page, "page", "panel.svg"),
+            (Setting::Wide, "wide", "table.svg"),
+            (Setting::Bar, "bar", "format.svg"),
+            (Setting::Motion, "motion", "unfold.svg"),
+        ] {
+            add(Item::Setting(setting), key, setting.label(), icon, Group::Look);
+        }
+        all
+    }
+
+    fn extra(&self, item: &Item) -> Option<&Extra> {
+        self.extras.iter().find(|extra| extra.item == *item)
+    }
+
+    /// What can be done that matches `q`, best first, each with its place (`rank`).
+    fn doable(&self, q: &str) -> Vec<(usize, Item)> {
+        let extras = self.extras.iter().filter_map(|extra| Some((rank(q, &extra.label, "")?, extra.item)));
+        // The same words twice would leave one wondering which to take.
+        let twice = |label: &str| self.extras.iter().any(|extra| extra.label == label);
+        let commands = self.commands.iter().enumerate().filter(|(_, c)| !twice(c.label)).filter_map(|(i, c)| {
+            // Among the commands alone, their keys are searched too.
+            let keys = || (self.commands_only && rank(q, &c.keys, "").is_some()).then_some(LOOSE);
+            let place = if c.named(q) { Some(0) } else { rank(q, c.label, c.also).or_else(keys) };
+            Some((place?, Item::Command(i)))
+        });
+        let mut found: Vec<_> = extras.chain(commands).collect();
+        // Stable: the order of the table is kept in each place.
+        found.sort_by_key(|&(place, _)| place);
+        found
+    }
+
+    /// The group of something that can be done, and whether it is the one of what is being viewed.
+    fn group(&self, item: &Item) -> Option<(Group, bool)> {
+        let group = match item {
+            &Item::Command(n) => self.commands[n].group,
+            _ => self.extra(item)?.group,
+        };
+        Some((group, self.here > 0 && self.commands[0].group == group))
+    }
+
+    /// The title over the row `i`: without typing anything, commands go by group, each under its own.
+    fn title(&self, i: usize) -> Option<&'static str> {
+        if !self.query.text.trim().is_empty() {
+            return None;
+        }
+        let (group, here) = self.group(&self.items[i]).filter(|(_, here)| self.commands_only || *here)?;
+        let same = i.checked_sub(1).and_then(|before| self.group(&self.items[before])) == Some((group, here));
+        (!same).then(|| group.title(here))
+    }
+
     fn refresh(&mut self) {
+        self.go_to(0);
+        self.list.set_offset(Default::default());
         if self.prompt.is_some() && !self.choices {
             return self.items.clear();
         }
-        let q = self.query.text.trim().to_lowercase();
         // ">" first: the palette shows only the commands, and the ">"
         // is cleared from the field.
         if !self.commands_only && !self.choices && self.prompt.is_none() && self.query.text.starts_with('>') {
             self.query = Line::new(self.query.text[1..].trim_start());
             self.commands_only = true;
         }
+        self.extras = if self.choices { Vec::new() } else { self.extras() };
+        let q = self.query.text.trim().to_lowercase();
         if self.commands_only {
-            let q = self.query.text.trim().to_lowercase();
-            let mut found: Vec<usize> = (0..self.commands.len())
-                .filter(|&i| q.is_empty() || command(&q, self.commands[i].label) || command(&q, &self.commands[i].keys))
-                .collect();
-            found.sort_by_key(|&i| rank(&q, self.commands[i].label, self.commands[i].also));
-            self.items = found.into_iter().map(Item::Command).collect();
-            self.selected = 0;
+            self.items = if q.is_empty() {
+                let mut all: Vec<Item> = (0..self.commands.len()).map(Item::Command).collect();
+                all.extend(self.extras.iter().map(|extra| extra.item));
+                // Stable: the commands of a group keep their order, and what else it has comes after them.
+                all.sort_by_key(|item| self.group(item).map(|(group, here)| (!here, group)));
+                all
+            } else {
+                self.doable(&q).into_iter().map(|(_, item)| item).collect()
+            };
             return;
         }
-        let mut items: Vec<Item> = if let Some(tag) = q.strip_prefix('#') {
-            (0..self.entries.len())
-                .filter(|&i| self.entries[i].tags.iter().any(|t| t.starts_with(tag)))
-                .map(Item::Note)
-                .collect()
+        let mut items: Vec<Item> = Vec::new();
+        // Names that hold the letters typed here and there, then the notes found by their text: what can be done
+        // by that name comes before them.
+        let mut faint: Vec<Item> = Vec::new();
+        if let Some(tag) = q.strip_prefix('#') {
+            items.extend(
+                (0..self.entries.len())
+                    .filter(|&i| self.entries[i].tags.iter().any(|t| t.starts_with(tag)))
+                    .map(Item::Note),
+            );
         } else {
             let mut scored: Vec<(i32, usize)> =
                 self.names.iter().enumerate().filter_map(|(i, name)| Some((fuzzy(&q, name)?, i))).collect();
             // Stable sort: at equal score, the "most recent first" order is kept.
             scored.sort_by_key(|(score, _)| -score);
             let mut named = vec![false; self.entries.len()];
-            for &(_, i) in &scored {
+            for &(score, i) in &scored {
                 named[i] = true;
+                // Under zero, `fuzzy` found the letters, not the word.
+                let list = if score >= 0 || self.choices { &mut items } else { &mut faint };
+                list.push(Item::Note(i));
             }
-            let mut items: Vec<Item> = scored.into_iter().map(|(_, i)| Item::Note(i)).collect();
             // After the names: the notes whose text contains all the words, most recent first.
             // A single letter would bring up nearly all of them.
             // The index answers a moment later; a word being completed keeps what its beginning found.
             if !self.choices && self.searched(&q) && q.starts_with(&self.found_for) {
-                items.extend((0..self.found.len()).filter(|&i| !named[self.found[i].0]).take(8).map(Item::Text));
+                faint.extend((0..self.found.len()).filter(|&i| !named[self.found[i].0]).take(8).map(Item::Text));
             }
-            items
-        };
+        }
         if self.choices {
             self.items = items;
-            self.selected = 0;
             return;
         }
         items.truncate(8);
-        // Without typing anything, on a table or a diagram: what can be done there, under the recent notes.
-        if q.is_empty() && self.context != "Note" {
-            items.extend((0..self.here.min(self.commands.len()).min(6)).map(Item::Command));
+        faint.truncate(8 - items.len());
+        if q.is_empty() {
+            // Without typing anything, on a table or a diagram: what can be done there, under the recent notes.
+            if self.context != "Note" {
+                items.extend((0..self.here.min(self.commands.len()).min(6)).map(Item::Command));
+            }
+            // Always offered: the vault, the settings and the help.
+            items.extend((0..self.commands.len()).filter(|&i| self.commands[i].pinned).map(Item::Command));
+            self.items = items;
+            return;
         }
-        // A command whose name is what was typed (« santé ») comes before « Create »: Enter runs it,
-        // rather than making a note of its name.
-        let named: Vec<usize> = (0..self.commands.len())
-            .filter(|&i| !self.commands[i].pinned && self.commands[i].named(&q))
-            .take(3)
-            .collect();
-        items.extend(named.iter().map(|&i| Item::Command(i)));
-        let exact = self.names.contains(&q);
-        if !q.is_empty() && !q.starts_with('#') && !exact {
+        let mut doable = if q.starts_with('#') { Vec::new() } else { self.doable(&q) };
+        doable.truncate(OFFERED);
+        // What answers to every word typed comes before « Create »: Enter runs it, rather than making a note of
+        // that name.
+        let loose = doable.split_off(doable.partition_point(|&(place, _)| place < LOOSE));
+        items.extend(doable.into_iter().map(|(_, item)| item));
+        items.extend(faint);
+        if !q.starts_with('#') && !self.names.contains(&q) {
             items.push(Item::Create);
         }
-        // Offered even when nothing is typed: the vault and the help.
-        let pinned = |c: &logic::commands::Command| c.pinned && command(&q, c.label);
-        items.extend((0..self.commands.len()).filter(|&i| pinned(&self.commands[i])).map(Item::Command));
-        if self.undo_swap && !q.is_empty() && command(&q, undo_swap_label()) {
-            items.push(Item::UndoSwap);
-        }
-        if let Some(version) = &self.installable
-            && !q.is_empty()
-            && command(&q, &install_label(version))
-        {
-            items.push(Item::Install);
-        }
-        if let Some(on) = self.updates
-            && !q.is_empty()
-            && command(&q, updates_label(on))
-        {
-            items.push(Item::Updates);
-        }
-        if self.updates.is_some() && !q.is_empty() && command(&q, check_label()) {
-            items.push(Item::Check);
-        }
-        if !q.is_empty() && self.lists {
-            items.extend(
-                [TemplateAct::Insert, TemplateAct::Save]
-                    .into_iter()
-                    .filter(|a| command(&q, a.label()))
-                    .map(Item::Template),
-            );
-        }
-        if self.lists && !q.is_empty() {
-            items.extend(
-                [ListStyle::Bullet, ListStyle::Ordered, ListStyle::Task, ListStyle::Text]
-                    .into_iter()
-                    .filter(|&s| command(&q, list_label(s)))
-                    .map(Item::Restyle),
-            );
-        }
-        // The app's commands, by what they do (the pinned ones are above already).
-        if !q.is_empty() {
-            let mut found: Vec<usize> = (0..self.commands.len())
-                .filter(|&i| {
-                    !self.commands[i].pinned
-                        && !named.contains(&i)
-                        && (command(&q, self.commands[i].label) || command(&q, self.commands[i].also))
-                })
-                .collect();
-            // Stable: the order of the table is kept in each group.
-            found.sort_by_key(|&i| rank(&q, self.commands[i].label, self.commands[i].also));
-            items.extend(found.into_iter().take(8).map(Item::Command));
-        }
-        // The settings do not clutter the list until searched for.
-        for setting in [Setting::Font, Setting::Mono, Setting::Page, Setting::Wide, Setting::Bar, Setting::Motion] {
-            if !q.is_empty() && command(&q, setting.label()) {
-                items.push(Item::Setting(setting));
-            }
-        }
+        items.extend(loose.into_iter().map(|(_, item)| item));
         self.items = items;
-        self.selected = 0;
     }
 
     fn step(&mut self, by: usize, cx: &mut Context<Self>) {
         if !self.items.is_empty() {
-            self.selected = (self.selected + by) % self.items.len();
+            self.go_to((self.selected + by) % self.items.len());
             self.preview(cx);
             cx.notify();
         }
@@ -681,27 +762,35 @@ impl crate::ui::line::LineInput for Palette {
 crate::ui::line::line_input!(Palette);
 
 impl Palette {
-    /// A command: its icon, its label, its keys one by one; above, the title of its group
+    /// The height of the row `i`, the title over it included.
+    fn height(&self, i: usize) -> Pixels {
+        self.theme.px(ROW + if self.title(i).is_some() { TITLE } else { 0. })
+    }
+
+    /// Something that can be done: its icon, its label, its keys one by one; above, the title of its group
     /// when it opens it.
-    fn command_row(&self, i: usize, n: usize, header: bool, cx: &Context<Self>) -> gpui::Div {
+    fn command_row(
+        &self,
+        i: usize,
+        (action, label, icon, keys): (&'static str, String, &'static str, &str),
+        cx: &Context<Self>,
+    ) -> gpui::Div {
         let t = self.theme;
-        let c = &self.commands[n];
         let on = i == self.selected;
-        let title = header.then(|| {
+        let title = self.title(i).map(|title| {
             div()
                 .px_4()
-                .pt(t.px(10.))
+                .h(t.px(TITLE))
                 .pb(t.px(4.))
+                .flex()
+                .items_end()
                 .text_size(t.px(11.5))
                 .text_color(t.soft)
-                .child(c.group.title(n < self.here))
+                .child(title)
         });
         let row = div()
             .id(("command", i))
-            .debug_selector({
-                let action = c.action;
-                move || format!("command-{action}")
-            })
+            .debug_selector(move || format!("command-{action}"))
             .mx(t.px(6.))
             .px_3()
             .h(t.px(ROW))
@@ -712,10 +801,9 @@ impl Palette {
             .cursor_pointer()
             .when(on, |d| d.bg(t.selection))
             .when(!on, |d| d.hover(|s| s.bg(t.hover)))
-            .child(svg().path(c.icon).size(t.px(16.)).flex_none().text_color(if on { t.accent } else { t.soft }))
-            .child(div().flex_1().min_w_0().truncate().child(c.label))
-            .when(self.dot == Some(c.action), |d| {
-                let action = c.action;
+            .child(svg().path(icon).size(t.px(16.)).flex_none().text_color(if on { t.accent } else { t.soft }))
+            .child(div().flex_1().min_w_0().truncate().child(label))
+            .when(self.dot == Some(action), |d| {
                 d.child(
                     div()
                         .debug_selector(move || format!("command-dot-{action}"))
@@ -724,21 +812,14 @@ impl Palette {
                         .child("●"),
                 )
             })
-            .child(
-                keycaps(&c.keys, t, on)
-                    .debug_selector({
-                        let action = c.action;
-                        move || format!("command-keys-{action}")
-                    })
-                    .flex_none(),
-            )
+            .child(keycaps(keys, t, on).debug_selector(move || format!("command-keys-{action}")).flex_none())
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| this.confirm(i, cx)));
-        div().flex().flex_col().children(title).child(row)
+        div().flex_none().flex().flex_col().children(title).child(row)
     }
 }
 
 impl Render for Palette {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (t, top) = (self.theme, self.top);
         let focus = self.focus.clone();
         let entity = cx.entity();
@@ -782,17 +863,60 @@ impl Render for Palette {
         .absolute()
         .size_0();
 
-        // A choice list shows 14 lines at a time, around the selected choice.
-        let first = self.selected.saturating_sub(6).min(self.items.len().saturating_sub(14));
-        let rows = self.items.iter().enumerate().skip(first).take(14).map(|(i, item)| {
+        // The panel stops short of the bottom of the window; the list takes what is left, and scrolls.
+        let most = (window.viewport_size().height - top - t.px(24.)).max(t.px(180.));
+        // Only the rows in view are drawn, between two spaces as high as the others.
+        let mut end = px(0.);
+        let spans: Vec<(Pixels, Pixels)> = (0..self.items.len())
+            .map(|i| {
+                let start = end;
+                end += self.height(i);
+                (start, end)
+            })
+            .collect();
+        let from = (-self.list.offset().y).min(self.list.max_offset().y).min(end - t.px(ROW)).max(px(0.));
+        let first = spans.partition_point(|&(_, below)| below <= from);
+        let count = spans[first..].partition_point(|&(above, _)| above < from + most);
+        let drawn = match count {
+            0 => (px(0.), px(0.)),
+            _ => (spans[first].0, spans[first + count - 1].1),
+        };
+        let chosen = spans.get(self.selected).copied();
+        let (list, follow_choice) = (self.list.clone(), self.follow.clone());
+        // Once the list has its place: the selected row is brought into view if it moved, and one more frame is
+        // asked for when what shows is not what was drawn.
+        let settle = canvas(
+            |_, _, _| (),
+            move |_, _, _, cx| {
+                let (room, mut offset) = (list.bounds().size.height, list.offset());
+                let before = offset.y;
+                if let (true, Some((above, below))) = (follow_choice.replace(false), chosen) {
+                    if above + offset.y < px(0.) {
+                        offset.y = -above;
+                    } else if below + offset.y > room {
+                        offset.y = room - below;
+                    }
+                }
+                let seen = (-offset.y, (room - offset.y).min(end));
+                if offset.y != before {
+                    list.set_offset(offset);
+                }
+                if offset.y != before || seen.0 + px(0.5) < drawn.0 || seen.1 > drawn.1 + px(0.5) {
+                    // During drawing, `Window::refresh` has no effect: request the render afterwards.
+                    cx.defer(move |cx| cx.notify(palette));
+                }
+            },
+        )
+        .absolute()
+        .size_0();
+
+        let rows = self.items.iter().enumerate().skip(first).take(count).map(|(i, item)| {
             if let &Item::Command(n) = item {
-                // Without typing anything, commands go by group, each under its title.
-                let grouped = self.query.text.trim().is_empty() && (self.commands_only || n < self.here);
-                let group = self.commands[n].group;
-                let same =
-                    |prev: Option<&Item>| matches!(prev, Some(&Item::Command(m)) if self.commands[m].group == group);
-                let header = grouped && (i == first || !same(i.checked_sub(1).and_then(|p| self.items.get(p))));
-                return self.command_row(i, n, header, cx);
+                let c = &self.commands[n];
+                return self.command_row(i, (c.action, c.label.to_string(), c.icon, &c.keys), cx);
+            }
+            if let Some(extra) = self.extra(item) {
+                return self.command_row(i, (extra.key, extra.label.clone(), extra.icon, ""), cx);
             }
             let (label, detail) = match item {
                 Item::Note(n) => {
@@ -811,21 +935,11 @@ impl Render for Palette {
                     let (entry, excerpt) = &self.found[*n];
                     (self.entries[*entry].name.clone(), excerpt.clone())
                 }
-                Item::Create => (
+                // The commands and the like are drawn above.
+                _ => (
                     format!("{} {}", tr("Create", "Créer"), quoted(self.query.text.trim())),
                     tr("new note", "nouvelle note").into(),
                 ),
-                Item::Updates => (updates_label(self.updates.unwrap_or(true)).to_string(), String::new()),
-                Item::Check => (check_label().to_string(), String::new()),
-                &Item::Restyle(style) => (list_label(style).to_string(), String::new()),
-                &Item::Command(n) if self.dot == Some(self.commands[n].action) => {
-                    (self.commands[n].label.to_string(), "●".to_string())
-                }
-                &Item::Command(n) => (self.commands[n].label.to_string(), self.commands[n].keys.clone()),
-                &Item::Template(act) => (act.label().to_string(), String::new()),
-                Item::UndoSwap => (undo_swap_label().to_string(), String::new()),
-                Item::Install => (install_label(self.installable.as_deref().unwrap_or_default()), String::new()),
-                Item::Setting(setting) => (setting.label().to_string(), String::new()),
             };
             let note = matches!(item, Item::Note(_));
             let faded = matches!(item, Item::Note(n) if self.entries[*n].faded);
@@ -836,6 +950,7 @@ impl Render for Palette {
             let soft = |d: gpui::Div| d.text_size(t.font_small()).text_color(t.soft);
             div()
                 .debug_selector(move || format!("palette-item-{i}"))
+                .flex_none()
                 .mx(t.px(6.))
                 .px_3()
                 .h(t.px(ROW))
@@ -881,11 +996,7 @@ impl Render for Palette {
                         div()
                             .truncate()
                             .when(!matches!(item, Item::Text(_)), |d| d.flex_none())
-                            .text_color(match item {
-                                &Item::Command(n) if self.dot == Some(self.commands[n].action) => t.accent,
-                                _ if i == self.selected => t.text,
-                                _ => t.soft,
-                            })
+                            .text_color(if i == self.selected { t.text } else { t.soft })
                             .text_size(t.font_small())
                             .child(detail),
                     )
@@ -925,6 +1036,7 @@ impl Render for Palette {
             };
             div()
                 .debug_selector(|| "palette-footer".into())
+                .flex_none()
                 .mt(t.px(6.))
                 .px(t.px(18.))
                 .py(t.px(10.))
@@ -980,11 +1092,15 @@ impl Render for Palette {
                 .mt(self.top)
                 .w(t.px(560.))
                 .max_w_full()
+                .max_h(most)
+                .flex()
+                .flex_col()
                 .pb(t.px(if footer.is_some() { 0. } else { 6. }))
                 .text_size(t.px(14.))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(
                     div()
+                        .flex_none()
                         .h(t.px(52.))
                         .px(t.px(18.))
                         .mb(t.px(6.))
@@ -1014,10 +1130,14 @@ impl Render for Palette {
                         )
                         .when(self.query.text.is_empty(), |d| {
                             d.child(div().min_w_0().truncate().text_color(t.soft).child(
-                                self.prompt.clone().unwrap_or_else(|| match self.commands_only {
-                                    true => tr("Search a command…", "Rechercher une commande…").into(),
-                                    false => {
-                                        tr("Search or create a note, #tag…", "Chercher ou créer une note, #tag…").into()
+                                self.prompt.clone().unwrap_or_else(|| {
+                                    match self.commands_only {
+                                        true => tr("Search a command…", "Rechercher une commande…").into(),
+                                        false => tr(
+                                            "Find or create a note, run a command, #tag…",
+                                            "Chercher ou créer une note, lancer une commande, #tag…",
+                                        )
+                                        .into(),
                                     }
                                 }),
                             ))
@@ -1051,7 +1171,32 @@ impl Render for Palette {
                             )
                         }),
                 )
-                .children(rows)
+                .children(self.why.map(|why| {
+                    div()
+                        .debug_selector(|| "palette-why".into())
+                        .flex_none()
+                        .px(t.px(18.))
+                        .py(t.px(6.))
+                        .text_size(t.font_body())
+                        .text_color(t.soft)
+                        .child(why)
+                }))
+                .when(!self.items.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .id("palette-list")
+                            .debug_selector(|| "palette-list".into())
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.list)
+                            .flex()
+                            .flex_col()
+                            .child(div().flex_none().h(drawn.0))
+                            .children(rows)
+                            .child(div().flex_none().h(end - drawn.1)),
+                    )
+                    .child(settle)
+                })
                 .children(footer)
                 .children(self.nothing_to_show().map(|said| {
                     div()
@@ -1075,10 +1220,11 @@ impl Render for Palette {
 
 #[cfg(test)]
 mod tests {
-    use super::command;
+    use super::{LOOSE, rank};
 
     #[test]
     fn finds_commands_by_words() {
+        let command = |query: &str, label: &str| rank(query, label, "").is_some();
         assert!(command("folder", "New folder"));
         assert!(command("new fol", "New folder"));
         assert!(command("theme", "Thème…"));
@@ -1090,5 +1236,16 @@ mod tests {
         // No more subsequence: scattered letters do not bring up an unrelated command.
         assert!(!command("plan", "Annuler le remplacement dans le coffre"));
         assert!(!command("nvf", "New folder"));
+    }
+
+    #[test]
+    fn the_words_typed_are_looked_for_in_the_label_and_the_other_names_together() {
+        let add = |query| rank(query, "Add reference", "source doi isbn");
+        // One word in the label, the other among its names, in any order, each by its start.
+        assert_eq!((add("add source"), add("source add"), add("ad sou")), (Some(3), Some(3), Some(3)));
+        assert_eq!((add("add"), add("ref"), add("doi")), (Some(1), Some(2), Some(3)));
+        assert_eq!((add("add note"), add("addsource")), (None, None), "every word is needed");
+        // In the middle of a word: found, after « Create ».
+        assert_eq!(rank("graph", "Export bibliography", ""), Some(LOOSE));
     }
 }
