@@ -1,0 +1,82 @@
+# The macOS disk image. A tag `v1.2.3` builds it and puts it in a draft release, which a person publishes. A push
+# that touches the packaging, or a run by hand, builds and tries it too: the image stays with the run.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+    branches: ["**"]
+    # Not looked at for a tag.
+    paths:
+      - .github/workflows/release.yml
+      - packaging/macos/**
+      - scripts/*-macos.sh
+      - xtask/src/licences.rs
+      - xtask/src/pdfium.rs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # What PDFium asks for, and what Info.plist says.
+  MACOSX_DEPLOYMENT_TARGET: "13.0"
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      # See ci.yml: this repository names its commits by SHA-256.
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          ref: ${{ github.ref }}
+      - name: Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Version
+        run: |
+          version=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "stacks").version')
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "The tag is $GITHUB_REF_NAME, and Cargo.toml says $version." >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >>"$GITHUB_ENV"
+      - run: cargo build --release --locked -p stacks
+      - run: cargo xtask pdfium
+      - run: scripts/bundle-macos.sh target/release/stacks "$VERSION" dist/stacks-macos.dmg target/pdfium
+      - run: scripts/try-macos.sh dist/stacks-macos.dmg "$VERSION"
+      - run: shasum -a 256 dist/stacks-macos.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stacks-macos
+          path: dist/stacks-macos.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: macos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: stacks-macos
+          path: dist
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/stacks-macos.dmg --repo "$GITHUB_REPOSITORY" --draft
+          --verify-tag --title "$GITHUB_REF_NAME" --generate-notes

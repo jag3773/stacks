@@ -1,0 +1,38 @@
+[
+  {
+    "id": "doe2020",
+    "type": "article-journal",
+    "title": "A Study of Things",
+    "author": [
+      { "family": "Doe", "given": "Jane" },
+      { "family": "Beethoven", "given": "Ludwig", "non-dropping-particle": "van" },
+      { "literal": "World Health Organization" }
+    ],
+    "editor": [{ "family": "Roe", "given": "Rick" }],
+    "issued": { "date-parts": [[2020, 5, 4]] },
+    "accessed": { "date-parts": [["2024", "1", "2"]] },
+    "container-title": "Journal of Things",
+    "volume": 12,
+    "issue": "3",
+    "page": "1-10",
+    "DOI": "https://doi.org/10.1000/ABC",
+    "ISSN": "1234-5678",
+    "keyword": "climate, policy",
+    "note": "Read twice.",
+    "medium": "Print"
+  },
+  {
+    "id": "http://zotero.org/users/1/items/ABCD2345",
+    "type": "book",
+    "title": "A Book",
+    "author": [{ "family": "Poe", "given": "Edgar" }],
+    "issued": { "raw": "March 1999" },
+    "ISBN": "978-0-14-312837-3",
+    "publisher": "Example Press",
+    "publisher-place": "Chicago"
+  },
+  { "id": "odd", "type": "hologram", "title": "Odd Type", "issued": { "date-parts": [["nope"]] } },
+  "not an item",
+  { "id": "doe2020", "type": "book", "title": "Same id again" },
+  { "type": "webpage", "URL": "https://example.com", "title": "No Id" }
+]

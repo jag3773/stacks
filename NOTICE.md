@@ -1,10 +1,20 @@
 # Notices
 
-Stacks is MIT-licensed. It builds on the work below. Each keeps its own licence.
+Our code is MIT, see [`LICENSE`](LICENSE). It builds on the work below, used and not rewritten. Each part keeps its own licence, and every one of them is compatible with MIT.
 
 | Component | Use | Licence |
 |---|---|---|
-| [Bref](https://github.com/alarboulletmarin/bref) by Andréa | The note app Stacks is forked from, at tag `v0.4.9` | MIT; its licence text is added as `LICENSE-BREF` when the fork is imported |
-| [obsidian-stacks](https://github.com/jag3773/obsidian-stacks) | The library's behaviour, tests and fixtures, ported to Rust | MIT |
+| [Bref](https://github.com/alarboulletmarin/bref) by Andréa | The note app Stacks is forked from, at tag `v0.4.9` | MIT, text in [`LICENSE-BREF`](LICENSE-BREF) |
+| [obsidian-stacks](https://github.com/jag3773/obsidian-stacks) | The library's behaviour, tests and fixtures, ported to Rust; the logo | MIT |
+| [GPUI](https://www.gpui.rs/) by Zed Industries | The window, text and drawing | Apache-2.0 |
+| [Inter](https://github.com/rsms/inter) | The font of the text and the interface | SIL Open Font License 1.1, text in `crates/platform/fonts/OFL-Inter.txt` |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | The font of code and paths | SIL Open Font License 1.1, text in `crates/platform/fonts/OFL-JetBrainsMono.txt` |
+| [Space Grotesk](https://github.com/floriankarsten/space-grotesk) | The font of titles | SIL Open Font License 1.1, text in `crates/platform/fonts/OFL-SpaceGrotesk.txt` |
+| [PDFium](https://pdfium.googlesource.com/pdfium/) by Google and Foxit | Reading PDFs, as a separate library | BSD-3-Clause and Apache-2.0; its own licence and those of the parts it holds are in the archive below, in `LICENSE` and `licenses/`, and go with every package that ships the library |
+| [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) by Benoît Blanchon | The build of PDFium, release `chromium/8179` | MIT |
+| [citeproc-js](https://github.com/Juris-M/citeproc-js) 2.4.63, copyright (c) 2009-2019 Frank Bennett | Citations and bibliographies in a CSL style, as obsidian-stacks uses it: the unmodified file of the npm package [`citeproc`](https://www.npmjs.com/package/citeproc/v/2.4.63), in `crates/library/src/csl/citeproc/citeproc.js`, built into the app | [CPAL 1.0](https://opensource.org/license/cpal_1-0), for that file alone. Its author also offers the AGPL; Stacks uses it under the CPAL. The text is beside the file, in `CPAL-1.0.txt`. The source is this repository and the npm package |
+| [QuickJS](https://github.com/quickjs-ng/quickjs), through [rquickjs](https://github.com/DelSkayn/rquickjs) | Runs citeproc-js | MIT |
+| [Chicago author-date style](https://github.com/citation-style-language/styles) by the Citation Style Language project and the authors named in the file | The citation style used until the user picks one, as obsidian-stacks bundles it, in `crates/library/src/csl/chicago-author-date.csl` | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), for that file alone |
+| [US English locale](https://github.com/citation-style-language/locales) by the Citation Style Language project and the authors named in the file | The words and dates of citations, as obsidian-stacks bundles it, in `crates/library/src/csl/locales-en-US.xml` | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), for that file alone |
 
-The first build adds entries here for GPUI, PDFium, the CSL processor, and the bundled citation style and locale, as each lands.
+The Rust crates are named in `Cargo.lock`; `cargo deny check` refuses any licence outside the list in `deny.toml`.

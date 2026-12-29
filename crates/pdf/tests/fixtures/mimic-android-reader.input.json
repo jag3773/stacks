@@ -1,0 +1,382 @@
+{
+ "pdfjs": "4.10.38",
+ "file": "mimic-android-reader.pdf",
+ "pageLabels": null,
+ "pages": [
+  {
+   "page": 1,
+   "annotations": [
+    {
+     "id": "14R",
+     "subtype": "Highlight",
+     "rect": [
+      72,
+      691.47998046875,
+      540,
+      719.7650146484375
+     ],
+     "quadPoints": [
+      429.095947265625,
+      719.7650146484375,
+      540,
+      719.7650146484375,
+      429.095947265625,
+      707.47998046875,
+      540,
+      707.47998046875,
+      72,
+      703.7650146484375,
+      250.90847778320312,
+      703.7650146484375,
+      72,
+      691.47998046875,
+      250.90847778320312,
+      691.47998046875
+     ],
+     "color": [
+      255,
+      236,
+      59
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "tablet",
+      "modificationDate": "D:20260412081230+02'00'",
+      "creationDate": "D:20260412081230+02'00'"
+     }
+    },
+    {
+     "id": "15R",
+     "subtype": "Highlight",
+     "rect": [
+      72,
+      617.47998046875,
+      540,
+      645.7650146484375
+     ],
+     "quadPoints": [
+      495.337158203125,
+      645.7650146484375,
+      540,
+      645.7650146484375,
+      495.337158203125,
+      633.47998046875,
+      540,
+      633.47998046875,
+      72,
+      629.7650146484375,
+      130.68020629882812,
+      629.7650146484375,
+      72,
+      617.47998046875,
+      130.68020629882812,
+      617.47998046875
+     ],
+     "color": [
+      144,
+      238,
+      144
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "tablet",
+      "modificationDate": "D:20260415220110+02'00'",
+      "creationDate": "D:20260412081502+02'00'"
+     }
+    }
+   ],
+   "items": [
+    {
+     "str": "When I wrote the following pages, or rather the bulk of them, I lived alone, in the",
+     "dir": "ltr",
+     "width": 468.00000169999987,
+     "height": 10.5,
+     "transform": [
+      10.5,
+      0,
+      0,
+      10.5,
+      72,
+      710
+     ],
+     "fontName": "g_d3_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "woods, a mile from any neighbor, in a house which I had built myself, on the shore of",
+     "dir": "ltr",
+     "width": 467.9999640000001,
+     "height": 10.5,
+     "transform": [
+      10.5,
+      0,
+      0,
+      10.5,
+      72,
+      694
+     ],
+     "fontName": "g_d3_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "Walden Pond, in Concord, Massachusetts, and earned my living by the labor of my",
+     "dir": "ltr",
+     "width": 468.00002780000005,
+     "height": 10.5,
+     "transform": [
+      10.5,
+      0,
+      0,
+      10.5,
+      72,
+      678
+     ],
+     "fontName": "g_d3_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "hands only. I lived there two years and two months.",
+     "dir": "ltr",
+     "width": 276.1684365999999,
+     "height": 10.5,
+     "transform": [
+      10.5,
+      0,
+      0,
+      10.5,
+      72,
+      662
+     ],
+     "fontName": "g_d3_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "I went to the woods because I wished to live deliberately, to front only the essential",
+     "dir": "ltr",
+     "width": 468.00004265,
+     "height": 10.5,
+     "transform": [
+      10.5,
+      0,
+      0,
+      10.5,
+      72,
+      636
+     ],
+     "fontName": "g_d3_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "facts of life, and see if I could not learn what it had to teach, and not, when I came to",
+     "dir": "ltr",
+     "width": 468.00001615,
+     "height": 10.5,
+     "transform": [
+      10.5,
+      0,
+      0,
+      10.5,
+      72,
+      620
+     ],
+     "fontName": "g_d3_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "die, discover that I had not lived.",
+     "dir": "ltr",
+     "width": 176.06984224999997,
+     "height": 10.5,
+     "transform": [
+      10.5,
+      0,
+      0,
+      10.5,
+      72,
+      604
+     ],
+     "fontName": "g_d3_f2",
+     "hasEOL": false
+    }
+   ],
+   "fontWidths": {
+    "g_d3_f2": {
+     "W": 1027.832,
+     "h": 644.043,
+     "e": 591.7969,
+     "n": 644.043,
+     "I": 395.0195,
+     "w": 855.957,
+     "r": 478.0273,
+     "o": 602.0508,
+     "t": 401.8555,
+     "f": 370.1172,
+     "l": 319.8242,
+     "i": 319.8242,
+     "g": 640.1367,
+     "p": 640.1367,
+     "a": 596.1914,
+     "s": 513.1836,
+     ",": 317.8711,
+     "b": 640.1367,
+     "u": 644.043,
+     "k": 605.957,
+     "m": 948.2422,
+     "v": 564.9414,
+     "d": 640.1367,
+     "y": 564.9414,
+     "c": 560.0586,
+     "P": 672.8516,
+     "C": 765.1367,
+     "M": 1023.926,
+     ".": 317.8711
+    }
+   }
+  },
+  {
+   "page": 2,
+   "annotations": [
+    {
+     "id": "16R",
+     "subtype": "Highlight",
+     "rect": [
+      72,
+      707.47998046875,
+      329.6396484375,
+      719.7650146484375
+     ],
+     "quadPoints": [
+      72,
+      719.7650146484375,
+      329.6396484375,
+      719.7650146484375,
+      72,
+      707.47998046875,
+      329.6396484375,
+      707.47998046875
+     ],
+     "color": [
+      255,
+      236,
+      59
+     ],
+     "contentsObj": {
+      "str": "",
+      "dir": "ltr"
+     },
+     "extra": {
+      "author": "tablet",
+      "modificationDate": "D:20260416070000+02'00'",
+      "creationDate": null
+     }
+    }
+   ],
+   "items": [
+    {
+     "str": "The mass of men lead lives of quiet desperation. What is called resignation is",
+     "dir": "ltr",
+     "width": 412.0326818999999,
+     "height": 10.5,
+     "transform": [
+      10.5,
+      0,
+      0,
+      10.5,
+      72,
+      710
+     ],
+     "fontName": "g_d3_f2",
+     "hasEOL": true
+    },
+    {
+     "str": "confirmed desperation.",
+     "dir": "ltr",
+     "width": 123.99539804999999,
+     "height": 10.5,
+     "transform": [
+      10.5,
+      0,
+      0,
+      10.5,
+      72,
+      694
+     ],
+     "fontName": "g_d3_f2",
+     "hasEOL": false
+    }
+   ],
+   "fontWidths": {
+    "g_d3_f2": {
+     "T": 666.9922,
+     "h": 644.043,
+     "e": 591.7969,
+     "m": 948.2422,
+     "a": 596.1914,
+     "s": 513.1836,
+     "o": 602.0508,
+     "f": 370.1172,
+     "n": 644.043,
+     "l": 319.8242,
+     "d": 640.1367,
+     "i": 319.8242,
+     "v": 564.9414,
+     "q": 640.1367,
+     "u": 644.043,
+     "t": 401.8555,
+     "p": 640.1367,
+     "r": 478.0273,
+     ".": 317.8711,
+     "W": 1027.832,
+     "c": 560.0586,
+     "g": 640.1367
+    }
+   }
+  }
+ ],
+ "result": {
+  "annotations": [
+   {
+    "id": "tw01pq",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "yellow",
+    "text": "I lived alone, in the woods, a mile from any neighbor,",
+    "comments": [],
+    "top": 719.7650146484375,
+    "left": 72
+   },
+   {
+    "id": "g4qjdj",
+    "kind": "highlight",
+    "page": 1,
+    "pageLabel": "1",
+    "color": "green",
+    "text": "essential facts of life,",
+    "comments": [],
+    "top": 645.7650146484375,
+    "left": 72
+   },
+   {
+    "id": "lp5wbv",
+    "kind": "highlight",
+    "page": 2,
+    "pageLabel": "2",
+    "color": "yellow",
+    "text": "The mass of men lead lives of quiet desperation.",
+    "comments": [],
+    "top": 719.7650146484375,
+    "left": 72
+   }
+  ],
+  "pageCount": 2,
+  "skipped": 0,
+  "pagesWithoutText": []
+ }
+}

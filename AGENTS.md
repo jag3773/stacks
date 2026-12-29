@@ -21,7 +21,7 @@ These are settled. Work inside them; open a proposal (section 9) to change one.
 | PDF engine | PDFium through `pdfium-render` |
 | Licence | MIT for our code; dependencies from the allow-list in `deny.toml` |
 | Interface text | Through `tr("English", "Français")`, inherited from Bref. Tests run in French |
-| Tests | `cargo nextest`; they run offline, in any order, with no display |
+| Tests | `cargo nextest`; they run offline, in any order, with no display. Those that read PDFs need `cargo xtask pdfium` once |
 | Commands | `make check` (format, lint, licences, wasm check) and `make test`; `make bench` for the budgets |
 | Commits | Subject starts with `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `build:` or `chore:`; linear history |
 
@@ -30,6 +30,8 @@ These are settled. Work inside them; open a proposal (section 9) to change one.
 ```
 apps/desktop      GPUI window: shell, views, ui, command table
 crates/mcp        agent server over stdio
+──────────────────────────────────────────────────────────────
+crates/host       the library's doors to the real computer, for both
 ──────────────────────────────────────────────────────────────
 crates/library    the research library
 crates/query      list views and .base reading
@@ -66,7 +68,7 @@ Each kind of work has one template. Copy it, fill the blanks, stop.
 | A command | One `CommandSpec` row in `apps/desktop/src/shell/command_table.rs`; the palette, help panel and shortcuts derive from it |
 | A view | A folder under `apps/desktop/src/views/<name>/` that talks to the shell through its own event type |
 | A pure function | A module in `crates/logic`, unit-tested in the same file |
-| A metadata source | A file in `crates/library/src/metadata/` implementing `Source`, with recorded fixtures in `crates/library/tests/fixtures/` |
+| A metadata source | A file in `crates/library/src/metadata/` with a `lookup_<name>` function, called from `Asked` in `lookup.rs`, with recorded fixtures in `crates/library/tests/fixtures/` |
 | An importer | A file in `crates/library/src/importers/` implementing `Importer` |
 | An index table | A migration file in `crates/store/migrations/` and a typed reader in `crates/store/src/index/` |
 | An MCP tool | A file in `crates/mcp/src/tools/` |

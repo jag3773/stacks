@@ -1,0 +1,41 @@
+TY  - JOUR
+ID  - doe2020
+AU  - Doe, Jane
+AU  - van Beethoven, Ludwig
+A1  - World Health Organization
+TI  - A Study of
+  Many Things
+T2  - Journal of Things
+PY  - 2020
+DA  - 2020/05/04/
+VL  - 12
+IS  - 3
+SP  - 1
+EP  - 10
+SN  - 1234-5678
+DO  - 10.1000/abc
+UR  - https://example.com/a
+L1  - file:///Users/x/papers/doe.pdf
+KW  - climate
+KW  - policy; law
+AB  - First line.
+Second line.
+N1  - A note.
+M3  - Print
+ER  - 
+
+TY  - BOOK
+ID  - 42
+AU  - Poe, Edgar
+TI  - A Book
+PY  - 1999///
+SN  - 978-0-14-312837-3
+PB  - Example Press
+CY  - Chicago
+A2  - Roe, Rick
+TY  - WIDGET
+TI  - Missing End
+PY  - sometime
+SN  - not-a-number
+ER  -
+stray text

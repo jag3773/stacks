@@ -1,0 +1,277 @@
+//! Status messages at the bottom of the window.
+
+use super::*;
+
+/// Tone of a status message: it picks its icon, and whether it goes away by itself.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Tone {
+    Info,
+    Done,
+    Failed,
+    /// Operation in progress: stays shown until the message that gives its outcome.
+    Busy,
+}
+
+pub(super) struct Toast {
+    pub(super) id: usize,
+    pub(super) tone: Tone,
+    pub(super) text: String,
+    pub(super) undo: Option<Undo>,
+    /// What to do about it, on a button.
+    pub(super) offer: Option<Offer>,
+    /// The job of the library it tells of (`library_jobs.rs`): only that job replaces it.
+    pub(super) job: Option<usize>,
+}
+
+/// What the « Undo » button of a message does.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Undo {
+    /// Puts back at `.1`, where it was, what is now at `.0`, in the trash.
+    PutBack(PathBuf, PathBuf),
+    /// The last import of the library.
+    Import,
+    /// What a job of the library did to notes that were there.
+    Library(::library::library::Kept),
+    /// The note `.0`, just made with the text `.1`, goes to the trash, unless it has another text by now.
+    TrashNew(PathBuf, String),
+}
+
+/// What a message asks for: its button does it, and so does a command.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Offer {
+    /// Both copies of a PDF changed: the check that asks which one to keep.
+    CheckTablet,
+    /// The vault's settings name a command this computer never ran.
+    ReviewCommand,
+    /// What stayed in the inbox, and why.
+    ShowInbox,
+    /// More messages than fit.
+    ShowMessages,
+}
+
+/// Display duration of a status message.
+pub(super) const TOAST: Duration = Duration::from_secs(4);
+/// A failure is read, not glanced at: it stays longer, and a click or Esc takes it away.
+pub(super) const FAILED: Duration = Duration::from_secs(12);
+/// How long the way back from a change of many notes is offered: there is no other.
+const WAY_BACK: Duration = Duration::from_secs(60);
+
+impl Shell {
+    /// Shows a status message, which goes on click or after `TOAST`. It replaces the
+    /// "in progress" message whose outcome it is.
+    // ponytail: a single "in progress" operation at a time, beside the jobs of the library, which have a message each.
+    pub(super) fn say(&mut self, tone: Tone, text: impl Into<String>, cx: &mut Context<Self>) {
+        self.say_undoable(tone, text, None, cx);
+    }
+
+    /// Writes a config file; if that fails, the reason is shown (the choice holds until the app closes).
+    pub(super) fn keep(&mut self, file: config::File, text: &str, cx: &mut Context<Self>) {
+        if let Err(e) = config::save(file, text) {
+            self.say(
+                Tone::Failed,
+                format!(
+                    "{} ({}): {e}",
+                    tr("Settings not saved", "Réglages non enregistrés"),
+                    config::path(file).display()
+                ),
+                cx,
+            );
+        }
+    }
+
+    /// `say`, with an « Undo » button that puts `undo.0` back at `undo.1`.
+    pub(super) fn say_undoable(
+        &mut self,
+        tone: Tone,
+        text: impl Into<String>,
+        undo: Option<(PathBuf, PathBuf)>,
+        cx: &mut Context<Self>,
+    ) {
+        self.say_with(tone, text, undo.map(|(from, to)| Undo::PutBack(from, to)), cx);
+    }
+
+    /// `say`, with an « Undo » button.
+    pub(super) fn say_with(&mut self, tone: Tone, text: impl Into<String>, undo: Option<Undo>, cx: &mut Context<Self>) {
+        self.say_all(tone, text.into(), undo, None, cx);
+    }
+
+    /// `say`, with a button that does what `offer` says.
+    pub(super) fn say_offering(&mut self, tone: Tone, text: impl Into<String>, offer: Offer, cx: &mut Context<Self>) {
+        self.say_all(tone, text.into(), None, Some(offer), cx);
+    }
+
+    fn say_all(&mut self, tone: Tone, text: String, undo: Option<Undo>, offer: Option<Offer>, cx: &mut Context<Self>) {
+        // Repeated retries of one failed save refresh its message instead of covering the view.
+        let repeated = |t: &Toast| tone == Tone::Failed && t.tone == Tone::Failed && t.text == text;
+        self.toasts.retain(|t| t.job.is_some() || (t.tone != Tone::Busy && !repeated(t)));
+        self.toasted += 1;
+        let id = self.toasted;
+        self.toasts.push(Toast { id, tone, text, undo, offer, job: None });
+        if tone != Tone::Busy {
+            // A failure stays longest; a long message is given time to be read.
+            let text_len = self.toasts.last().map_or(0, |t| t.text.chars().count());
+            let far = self.toasts.last().is_some_and(|t| matches!(t.undo, Some(Undo::Library(_))));
+            let lasts = if far {
+                WAY_BACK
+            } else if tone == Tone::Failed {
+                FAILED
+            } else {
+                TOAST + Duration::from_millis(40 * text_len.saturating_sub(40) as u64)
+            };
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(lasts).await;
+                this.update(cx, |this, cx| {
+                    this.toasts.retain(|t| t.id != id);
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
+        cx.notify();
+    }
+
+    fn undo(&mut self, undo: Undo, window: &mut Window, cx: &mut Context<Self>) {
+        match undo {
+            Undo::PutBack(from, to) => self.put_back(&from, &to, cx),
+            Undo::Import => self.undo_import(window, cx),
+            Undo::Library(kept) => self.take_back(kept, window, cx),
+            Undo::TrashNew(note, text) => self.trash_new(&note, &text, cx),
+        }
+    }
+
+    fn take_offer(&mut self, offer: Offer, window: &mut Window, cx: &mut Context<Self>) {
+        match offer {
+            Offer::CheckTablet => self.check_tablet(window, cx),
+            Offer::ReviewCommand => self.with_command(window, cx, |_, _, _| {}),
+            Offer::ShowInbox => self.show_inbox(window, cx),
+            Offer::ShowMessages => self.show_messages(window, cx),
+        }
+    }
+
+    /// The button of the last message that has one, for the keys.
+    pub(super) fn answer_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(at) = self.toasts.iter().rposition(|toast| toast.undo.is_some() || toast.offer.is_some()) else {
+            return self.say(Tone::Info, tr("No message offers anything", "Aucun message ne propose rien"), cx);
+        };
+        let toast = self.toasts.remove(at);
+        match (toast.undo, toast.offer) {
+            (Some(undo), _) => self.undo(undo, window, cx),
+            (None, Some(offer)) => self.take_offer(offer, window, cx),
+            (None, None) => {}
+        }
+        cx.notify();
+    }
+
+    /// Esc: the failures still shown go away.
+    pub(super) fn dismiss_failures(&mut self) {
+        self.toasts.retain(|t| t.tone != Tone::Failed);
+    }
+
+    /// A success removes the errors still shown.
+    pub(super) fn calm(&mut self) {
+        self.toasts.retain(|t| t.tone != Tone::Failed);
+    }
+
+    /// A message of this tone contains `part`.
+    #[cfg(test)]
+    pub(super) fn told(&self, tone: Tone, part: &str) -> bool {
+        self.toasts.iter().any(|t| t.tone == tone && t.text.contains(part))
+    }
+}
+
+/// Background of a status message or of the update banner.
+pub(super) fn status_card(t: Theme) -> Div {
+    crate::ui::widgets::floating(t).pl_3().pr_2().py_1p5().text_size(t.font_body()).flex().items_center().gap_3()
+}
+
+impl Shell {
+    /// Status messages, stacked above the word counter: a click removes them.
+    pub(super) fn render_toasts(&self, cx: &mut Context<Self>) -> Vec<Div> {
+        let t = self.theme;
+        self.toasts
+            .iter()
+            .map(|toast| {
+                let id = toast.id;
+                let (icon, color) = match toast.tone {
+                    Tone::Info => ("info.svg", t.soft),
+                    Tone::Done => ("check.svg", t.hue(ui::theme::GREEN, t.bg)),
+                    Tone::Failed => ("alert.svg", t.hue(ui::theme::RED, t.bg)),
+                    Tone::Busy => ("spinner.svg", t.soft),
+                };
+                let icon = svg().path(icon).size(t.px(14.)).flex_none().text_color(color);
+                let icon = match toast.tone {
+                    Tone::Busy => icon
+                        .with_animation(
+                            ("toast-spin", id),
+                            Animation::new(Duration::from_secs(1)).repeat(),
+                            |icon, delta| icon.with_transformation(Transformation::rotate(percentage(delta))),
+                        )
+                        .into_any_element(),
+                    _ => icon.into_any_element(),
+                };
+                let card = status_card(t)
+                    .max_w(t.px(440.))
+                    .child(icon)
+                    .child(div().debug_selector(move || format!("toast-{id}")).min_w_0().child(toast.text.clone()));
+                // A job goes on whether its message is seen or not: it is stopped, not dismissed.
+                if let Some(job) = toast.job {
+                    let stop = ui::widgets::text_button(("toast-stop", id), tr("Stop", "Arrêter"), t)
+                        .debug_selector(|| "toast-stop".into())
+                        .tab_index(0)
+                        .key_context(ui::keys::context::BUTTON)
+                        .focus(|s| s.border_color(t.accent))
+                        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                        .on_click(cx.listener(move |this, _, window, cx| this.stop_job(job, window, cx)));
+                    return card.child(stop);
+                }
+                let act = |name: &'static str, label: &'static str| {
+                    div()
+                        .id((name, id))
+                        .debug_selector(move || name.into())
+                        .flex_none()
+                        .px_2()
+                        .rounded(t.small())
+                        .text_color(t.accent)
+                        .hover(|s| s.bg(t.hover))
+                        .child(label)
+                };
+                card.cursor_pointer()
+                    .children(toast.undo.clone().map(|undo| {
+                        act("toast-undo", tr("Undo", "Annuler")).on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, window, cx| {
+                                this.toasts.retain(|t| t.id != id);
+                                this.undo(undo.clone(), window, cx);
+                                cx.stop_propagation();
+                            }),
+                        )
+                    }))
+                    .children(toast.offer.map(|offer| {
+                        let label = match offer {
+                            Offer::CheckTablet | Offer::ReviewCommand => tr("Review", "Examiner"),
+                            Offer::ShowInbox | Offer::ShowMessages => tr("Show", "Afficher"),
+                        };
+                        act("toast-offer", label).on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, window, cx| {
+                                this.toasts.retain(|t| t.id != id);
+                                this.take_offer(offer, window, cx);
+                                // A dialog keeps the keys it was just given.
+                                window.prevent_default();
+                                cx.stop_propagation();
+                            }),
+                        )
+                    }))
+                    .child(svg().path("close.svg").size(t.px(14.)).flex_none().text_color(t.soft))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            this.toasts.retain(|t| t.id != id);
+                            cx.notify();
+                        }),
+                    )
+            })
+            .collect()
+    }
+}

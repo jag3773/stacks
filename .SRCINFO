@@ -1,0 +1,25 @@
+pkgbase = bref
+	pkgdesc = Fast, minimal Markdown note-taking app
+	pkgver = 0.4.8
+	pkgrel = 1
+	url = https://github.com/alarboulletmarin/bref
+	arch = x86_64
+	arch = aarch64
+	license = MIT
+	makedepends = cargo
+	makedepends = fontconfig
+	makedepends = freetype2
+	depends = libxcb
+	depends = libxkbcommon
+	depends = libxkbcommon-x11
+	depends = wayland
+	depends = vulkan-icd-loader
+	depends = noto-fonts-emoji
+	optdepends = vulkan-driver: a Vulkan driver for your GPU is required to open the window
+	conflicts = encre
+	replaces = encre
+	options = !debug
+	source = bref-0.4.8.tar.gz::https://github.com/alarboulletmarin/bref/archive/refs/tags/v0.4.8.tar.gz
+	sha256sums = c6a7cd1aea0212a0264c8202284c388425ec0414aa02d85d17d1705f38032943
+
+pkgname = bref
