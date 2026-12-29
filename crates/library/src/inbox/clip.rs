@@ -18,18 +18,13 @@ use crate::{
     network::NetworkTracker,
     properties::{PropertyKey, PropertyNames},
     settings::Settings,
-    text::as_text,
+    text::{as_text, web_address},
     traits::LibraryError,
 };
 
 /// The page a clip is of: the first web address the settings' properties hold, alone or in a list.
 fn clip_url(p: &Properties, settings: &Settings) -> Option<String> {
-    let address = |text: &&String| re!("(?i)^https?://").is_match(text);
-    settings.url_properties.iter().find_map(|name| match p.get(name) {
-        PropertyValue::Text(url) => Some(url).filter(address).cloned(),
-        PropertyValue::List(items) => items.iter().find(address).cloned(),
-        _ => None,
-    })
+    settings.url_properties.iter().find_map(|name| web_address(p.get(name))).map(String::from)
 }
 
 /// An address can be typed in the place of this value: there is none, or it was meant as an address and is not a whole

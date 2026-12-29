@@ -10,7 +10,7 @@ use crate::{
     metadata::{pubmed::pubmed_url, types::ReferenceData},
     properties::PropertyKey,
     settings::Settings,
-    text::as_text,
+    text::{as_text, web_address},
     traits::LibraryError,
 };
 
@@ -151,8 +151,7 @@ impl Library {
         if let Some(isbn) = normalize_isbn(&field(PropertyKey::Isbn)) {
             return Some(Identifier::new(IdentifierKind::Isbn, &isbn));
         }
-        let url = field(PropertyKey::Url);
-        re!("(?i)^https?://").is_match(trim(&url)).then(|| Identifier::new(IdentifierKind::Url, trim(&url)))
+        web_address(p.get(settings.prop(PropertyKey::Url))).map(|url| Identifier::new(IdentifierKind::Url, url))
     }
 
     /// The reference with the same DOI, ISBN (either form) or any of its URLs.

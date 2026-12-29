@@ -8,11 +8,10 @@ use logic::{lang::tr, path::VaultPath};
 use crate::{
     attachments::extension_of,
     identifiers::normalize_doi,
-    js::trim,
     library::{Library, Naming, Properties, unlink},
     metadata::fulltext::{PdfCandidate, PdfSearch, describe_candidate, download_pdf, find_pdf_candidates},
     properties::PropertyKey,
-    text::as_text,
+    text::{as_text, web_address},
     traits::{Http, LibraryError},
 };
 
@@ -56,9 +55,11 @@ impl FullText {
     }
 
     fn identity(&self, p: &Properties) -> Identity {
-        let field = |key| as_text(p.get(&self.library.prop(key)));
-        let url = trim(&field(PropertyKey::Url)).to_string();
-        Identity { doi: normalize_doi(&field(PropertyKey::Doi)), url: Some(url).filter(|url| !url.is_empty()) }
+        let field = |key| p.get(&self.library.prop(key));
+        Identity {
+            doi: normalize_doi(&as_text(field(PropertyKey::Doi))),
+            url: web_address(field(PropertyKey::Url)).map(String::from),
+        }
     }
 
     /// Looks for places to take a PDF from. `Invalid` says for the user why there is none.

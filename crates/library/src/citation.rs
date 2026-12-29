@@ -9,7 +9,7 @@ use crate::{
     metadata::dates::parse_date,
     names::{PersonName, names_from_property},
     properties::{PropertyKey, PropertyNames},
-    text::as_text,
+    text::{as_text, web_address},
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,7 +177,7 @@ pub fn note_to_csl(properties: &[(String, PropertyValue)], names: &PropertyNames
         isbn: get(Isbn),
         issn: get(Issn),
         doi: get(Doi),
-        url: get(Url),
+        url: raw(Url).and_then(web_address).map(String::from).or_else(|| get(Url)),
         language: get(Language),
         summary: get(Abstract),
     })

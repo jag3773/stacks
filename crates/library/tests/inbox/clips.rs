@@ -2,6 +2,8 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
+use library::{citation::note_to_csl, identifiers::IdentifierKind, properties::PropertyNames};
+
 use super::*;
 
 const NEWS: &str = r#"<script type="application/ld+json">{"@type":"NewsArticle","headline":"Remote Title",
@@ -160,6 +162,11 @@ fn an_address_in_a_list_is_the_address() {
     let note = s.filed("Inbox/one.md");
     assert_eq!(s.list(&note, "url"), ["The Economist", "https://a.example/ports"]);
     assert!(s.text(&note).starts_with(clip.split("---\nbody").next().unwrap()));
+    // It is the address of the reference too.
+    let id = s.library.identifier_of(&path(&note)).unwrap();
+    assert_eq!((id.kind, id.value.as_str()), (IdentifierKind::Url, "https://a.example/ports"));
+    let cited = note_to_csl(s.library.properties(&path(&note)).as_slice(), &PropertyNames::default()).unwrap();
+    assert_eq!(cited.url.as_deref(), Some("https://a.example/ports"));
     s.clock.advance(600_000);
     assert_eq!(s.automatic("Inbox/two.md"), Outcome::Duplicate(path(&note)));
 }
