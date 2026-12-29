@@ -274,10 +274,10 @@ impl Shell {
         self.load_property_names(cx);
         self.settle_lists(window, cx);
         self.track(cx);
-        let title = match (self.pane().displayed_path(), &self.vault) {
-            (Some(p), _) => vault::stem(p),
-            (None, Some(_)) => tr("New note", "Nouvelle note").to_string(),
-            (None, None) => "Stacks".to_string(),
+        // The window says what the active tab says; without a vault there is no tab.
+        let title = match self.vault {
+            Some(_) => self.tab_name(self.active, cx),
+            None => "Stacks".to_string(),
         };
         if title != self.title {
             window.set_window_title(&title);

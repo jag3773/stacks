@@ -78,6 +78,7 @@ mod vim_page;
 mod vim_rc;
 mod welcome_says;
 mod window;
+mod window_title;
 mod writing_keys;
 
 use super::*;
