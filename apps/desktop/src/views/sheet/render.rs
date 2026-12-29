@@ -72,7 +72,7 @@ impl Render for Sheet {
                     .child(head)
                     .children(self.render_handles(c0..c1)),
             )
-            .children(self.edit.as_ref().map(|edit| self.render_edit(edit)));
+            .children(self.edit.as_ref().map(|edit| self.render_edit(edit, window, cx)));
 
         let number = |r: usize, y: f32| {
             let inside = selected.iter().any(|(rows, _)| rows.contains(&r));
@@ -383,8 +383,8 @@ impl Sheet {
         out
     }
 
-    /// Width of `text` shaped in `font` at `size` (scale 1).
-    fn text_width(&self, window: &Window, text: &str, size: f32, font: gpui::Font) -> f32 {
+    /// Width of `text` shaped in `font` at `size`.
+    fn text_width(&self, window: &Window, text: &str, size: Pixels, font: gpui::Font) -> f32 {
         let run = gpui::TextRun {
             len: text.len(),
             font,
@@ -393,13 +393,8 @@ impl Sheet {
             underline: None,
             strikethrough: None,
         };
-        f32::from(
-            window
-                .text_system()
-                .shape_line(gpui::SharedString::from(text.to_string()), self.theme.px(size), &[run], None)
-                .width,
-        )
-        .ceil()
+        f32::from(window.text_system().shape_line(gpui::SharedString::from(text.to_string()), size, &[run], None).width)
+            .ceil()
             + 1.
     }
 
@@ -424,12 +419,22 @@ impl Sheet {
         );
         // The width of everything but the name: summary, pills (10 px each side), two icons, gaps, and the margins.
         let sans = || gpui::font(t.sans);
-        let pills: f32 =
-            [&delimiter, &encoding, &header].iter().map(|text| self.text_width(window, text, 12., sans()) + 20.).sum();
-        let fixed = self.text_width(window, &summary, 13., sans()) + pills + 2. * 28. + 8. * 4. + 16. * 4. + 24. + 24.;
+        let pills: f32 = [&delimiter, &encoding, &header]
+            .iter()
+            .map(|text| self.text_width(window, text, t.px(12.), sans()) + 20.)
+            .sum();
+        let counts = self.text_width(window, &summary, t.px(13.), sans());
+        let fixed = counts + pills + 2. * 28. + 8. * 4. + 16. * 4. + 24. + 24.;
         let serif = gpui::Font { weight: FontWeight::BOLD, ..gpui::font(crate::ui::assets::TITLE) };
-        let room = (f32::from(self.body.size.width) + 48. - f32::from(t.px(fixed))).max(80.);
-        let title = crate::views::nav::ellipsize(&title, room, |s| self.text_width(window, s, 22., serif.clone()));
+        let named = |s: &str| self.text_width(window, s, t.px(22.), serif.clone());
+        let page = f32::from(self.body.size.width);
+        let beside = page + 48. - f32::from(t.px(fixed));
+        // Without room for a name beside them, the settings go under: the name then has the line, but for the summary.
+        let room = match beside >= named(&title) || beside >= f32::from(t.px(220.)) {
+            true => beside,
+            false => page - counts - 16.,
+        };
+        let title = crate::views::nav::ellipsize(&title, room.max(80.), named);
         div()
             .flex_none()
             .pl(px(24.))
@@ -538,14 +543,41 @@ impl Sheet {
             .text_size(size)
     }
 
-    pub(super) fn render_edit(&self, edit: &Line) -> gpui::Div {
+    /// The cell being typed in. Its box is as wide as the text asks, over the next cells, and never leaves the grid: a
+    /// longer text slides in it, the caret always in sight.
+    pub(super) fn render_edit(&self, edit: &Line, window: &Window, cx: &mut Context<Self>) -> gpui::Div {
         let t = self.theme;
         let (row, col) = self.cursor;
+        let mono = self.mono.get(col) == Some(&true);
+        let font = gpui::font(if mono { t.mono } else { t.sans });
+        // The padding, the border and the caret.
+        let around = 2. * PAD + 4. + 2.;
+        let (grid, cell, x) = (self.view().0, self.widths[col], self.xs[col] - self.scroll.0);
+        let longest = edit.text.lines().map(|line| self.text_width(window, line, px(self.text_px()), font.clone()));
+        let wide = longest.fold(cell, |wide, line| wide.max(line + around)).min(grid.max(cell.min(80.)));
+        // The box follows its cell out of the grid when the grid is scrolled, and keeps in it otherwise.
+        let left = if x + cell > 0. && x < grid { x.min(grid - wide).max(0.) } else { x };
+        let (shown, layout) = edit.shown(t);
+        let placed = layout.clone();
+        let (scroll, at) = (self.edit_scroll.clone(), edit.cursor());
+        let follow = canvas(
+            |_, _, _| (),
+            move |frame, _, window, _| {
+                let Some(caret) = layout.position_for_index(at) else { return };
+                let (x, was) = (caret.x - layout.bounds().left(), scroll.get());
+                let now = was.min(x).max(x + px(2.) - frame.size.width).max(px(0.));
+                if now != was {
+                    scroll.set(now);
+                    window.refresh();
+                }
+            },
+        );
         div()
+            .debug_selector(|| "sheet-edit".into())
             .absolute()
-            .left(px(self.xs[col] - self.scroll.0))
+            .left(px(left))
             .top(px(self.y_of(row)))
-            .min_w(px(self.widths[col]))
+            .w(px(wide))
             .h(px(ROW))
             .px(px(PAD))
             .cursor_text()
@@ -556,8 +588,25 @@ impl Sheet {
             .border_2()
             .border_color(t.accent)
             .text_size(px(self.text_px()))
-            .when(self.mono.get(col) == Some(&true), |d| d.font_family(t.mono))
-            .child(edit.shown(t).0)
+            .when(mono, |d| d.font_family(t.mono))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                    let (Ok(at) | Err(at)) = placed.index_for_position(e.position);
+                    this.press_edit(at, e, window, cx);
+                }),
+            )
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    // Sideways only: a value of several lines shows them all, over the rows around.
+                    .overflow_x_hidden()
+                    .child(shown.flex_none().ml(-self.edit_scroll.get()))
+                    .child(follow.absolute().inset_0()),
+            )
     }
 
     /// The handles on the right edge of the columns, in the top row: nothing to see at rest, the cursor changes

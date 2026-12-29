@@ -76,7 +76,9 @@ impl Sheet {
             })
             .collect();
         changes.push(Change::Set(cells));
-        self.commit(changes, cx);
+        if !self.commit(changes, cx) {
+            return;
+        }
         self.more.clear();
         (self.anchor, self.cursor) = ((top, left), (top + height - 1, left + width.max(1) - 1));
         self.show(self.cursor);

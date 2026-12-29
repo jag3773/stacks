@@ -61,6 +61,7 @@ mod settings_page;
 mod shared_index;
 mod sharing;
 mod sheet_header;
+mod sheet_typing;
 mod sheet_widths;
 mod shortcuts_page;
 mod table_open;

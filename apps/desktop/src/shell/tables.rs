@@ -15,8 +15,10 @@ impl Shell {
                 let theme = self.theme;
                 let sheet = cx.new(|cx| Sheet::new(path.to_path_buf(), loaded, theme, cx));
                 cx.subscribe(&sheet, Self::on_sheet_event).detach();
-                self.set_file(Some(FileView { path: path.to_path_buf(), kind: FileKind::Sheet(sheet) }), cx);
-                self.calm();
+                // The view there was may refuse to be left: what it said of its file stays.
+                if self.set_file(Some(FileView { path: path.to_path_buf(), kind: FileKind::Sheet(sheet) }), cx) {
+                    self.calm();
+                }
             }
             Err(e) => {
                 self.set_file(None, cx);
@@ -30,6 +32,7 @@ impl Shell {
     pub(super) fn on_sheet_event(&mut self, _: Entity<Sheet>, event: &SheetEvent, cx: &mut Context<Self>) {
         match event {
             SheetEvent::Error(message) => self.say(Tone::Failed, message.clone(), cx),
+            SheetEvent::Said(why) => self.say(Tone::Info, *why, cx),
             SheetEvent::Kept(copy) => self.say_kept(copy, cx),
             // A file appeared next to the table: the tree shows it.
             SheetEvent::Exported => {

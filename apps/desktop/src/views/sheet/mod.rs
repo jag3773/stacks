@@ -17,10 +17,12 @@ use mouse::*;
 pub use widths::ems;
 
 use std::{
+    cell::Cell,
     fs,
     io::BufWriter,
     ops::Range,
     path::{Path, PathBuf},
+    rc::Rc,
     sync::{Arc, Mutex},
     time::{Duration, SystemTime},
 };
@@ -147,6 +149,8 @@ impl Pick {
 
 pub enum SheetEvent {
     Error(String),
+    /// Why nothing happens, when nothing failed.
+    Said(&'static str),
     /// A file was just written next to the table.
     Exported,
     /// Another program wrote the table meanwhile: its version is in this file.
@@ -176,8 +180,13 @@ pub struct Sheet {
     anchor: (usize, usize),
     /// Selections kept by Ctrl+click (anchor, cursor), on top of the current one.
     more: Vec<((usize, usize), (usize, usize))>,
+    /// The selection was taken by column (a header, Ctrl+Space): of a table with a single column, nothing else tells it
+    /// from all its rows.
+    by_col: bool,
     /// Text being typed in the active cell.
     edit: Option<Line>,
+    /// How far that text went to the left, for the caret to stay in the frame of the cell.
+    edit_scroll: Rc<Cell<Pixels>>,
     /// Width of each column, and x of its left edge (one more, for the total).
     widths: Vec<f32>,
     xs: Vec<f32>,
@@ -220,7 +229,9 @@ impl Sheet {
             cursor: (0, 0),
             anchor: (0, 0),
             more: Vec::new(),
+            by_col: false,
             edit: None,
+            edit_scroll: Rc::default(),
             widths: Vec::new(),
             xs: Vec::new(),
             chosen: kept(&path).widths,
@@ -428,6 +439,8 @@ impl Sheet {
     /// Scrolls the view to the cell.
     fn show(&mut self, (row, col): (usize, usize)) {
         let (w, h) = self.view();
+        // A cell that is not there has no edges.
+        let (row, col) = (row.min(self.last_row()), col.min(self.cols() - 1));
         let (left, right) = (self.xs[col], self.xs[col + 1]);
         if left < self.scroll.0 {
             self.scroll.0 = left;
@@ -473,7 +486,7 @@ impl Sheet {
     /// Returns to where we were. The scroll is clamped once the grid knows its size
     /// (`measured`), not before: it has not been drawn yet.
     pub fn set_view(&mut self, cursor: (usize, usize), scroll: (f32, f32), cx: &mut Context<Self>) {
-        (self.cursor, self.anchor) = (cursor, cursor);
+        (self.cursor, self.anchor, self.by_col) = (cursor, cursor, false);
         self.more.clear();
         self.clamp();
         self.scroll = scroll;
@@ -481,7 +494,7 @@ impl Sheet {
     }
 
     fn select_to(&mut self, to: (usize, usize), extend: bool, cx: &mut Context<Self>) {
-        self.cursor = to;
+        (self.cursor, self.by_col) = (to, false);
         if !extend {
             self.anchor = to;
             self.more.clear();
@@ -519,7 +532,7 @@ impl Sheet {
     fn select_all(&mut self, cx: &mut Context<Self>) {
         self.finish(cx);
         self.more.clear();
-        (self.anchor, self.cursor) = ((self.last_row(), self.cols() - 1), (0, 0));
+        (self.anchor, self.cursor, self.by_col) = ((self.last_row(), self.cols() - 1), (0, 0), false);
         cx.notify();
     }
 
