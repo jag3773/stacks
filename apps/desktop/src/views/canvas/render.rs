@@ -82,7 +82,8 @@ impl Render for Canvas {
                 (None, &[id]) => this.start_editing(id, cx),
                 _ => {}
             }))
-            // Escape: finish writing, drop the tool, then the selection; otherwise the window decides.
+            // Escape: finish writing, drop the tool, then the selection. With nothing left to give up, the help beside
+            // the diagram may close; the diagram stays, it is what the tab shows.
             .on_action(cx.listener(|this, _: &Cancel, _, cx| {
                 if this.editing.is_some() {
                     this.stop_editing(cx);

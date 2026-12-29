@@ -873,11 +873,13 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in("tab", ctx::CANVAS),
         s::<canvas::Confirm>()
             .key_in("enter", ctx::CANVAS),
-        // Escape in a diagram where nothing is in progress anymore: back to the note, if its
-        // tab has one under it.
+        // Escape in an enlarged figure or an SVG from elsewhere: back to the note, if its tab has one under it. A
+        // diagram is worked in, and Escape pressed once too often must not hide it: only the help beside it closes.
         s::<canvas::Cancel>()
             .does(|this, window, cx| {
-                if this.has_note(cx) {
+                if this.pane().drawing().is_some() {
+                    cx.propagate();
+                } else if this.has_note(cx) {
                     window.focus(&this.pane().editor.focus_handle(cx), cx);
                     cx.notify();
                 }

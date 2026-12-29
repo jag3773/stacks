@@ -13,6 +13,7 @@ mod canvas_text;
 mod clipboard;
 mod command_gaps;
 mod current_file;
+mod diagram_ways;
 mod docks;
 mod drops;
 mod editing;

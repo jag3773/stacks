@@ -335,6 +335,8 @@ pub struct Canvas {
     bounds: Bounds<Pixels>,
     /// The PNG image was just saved: the button shows it for a moment.
     exported: bool,
+    /// Where the export button was drawn, for its menu.
+    export_at: std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
     /// Path of the next arrows: the last one chosen.
     route: Route,
 }
@@ -378,6 +380,7 @@ impl Canvas {
             hand: CursorStyle::Arrow,
             bounds: Bounds::default(),
             exported: false,
+            export_at: Default::default(),
             route: Route::Elbow,
         }
     }
@@ -457,6 +460,11 @@ impl Canvas {
     /// The theme, as the window knows it.
     pub fn sync(&mut self, theme: Theme) {
         self.theme = theme;
+    }
+
+    /// Where the export button is in the window, once it was drawn.
+    pub fn export_button(&self) -> Option<Bounds<Pixels>> {
+        self.export_at.get()
     }
 
     pub fn exported(&mut self, cx: &mut Context<Self>) {

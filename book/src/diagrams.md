@@ -21,6 +21,7 @@ Pick a tool, from its key or from the **dock** at the bottom of the canvas (sele
 - The shapes and arrows buttons open a menu that names each one with its key. A shape can also be dragged from a menu or from the library and dropped on the canvas.
 - Undo, redo and export sit in a small cluster at the top left.
 - With a menu open (shapes, relationships, the right click, the library), the arrow keys go along its rows and `Enter` picks the one that is lit.
+- `Esc` gives up what is in progress, one thing at a time: the text being written, an open menu, the tool, then the selection. With nothing left to give up, the diagram stays shown.
 
 ## The bar over the selection
 
@@ -123,7 +124,7 @@ A diagram saved by a newer Stacks than yours opens in the viewer, read-only, wit
 
 ![Opening an SVG: without Stacks's source it opens in the viewer; written by a newer Stacks, read-only; otherwise on the canvas, saved with the lowest version that can say what it holds](img/opening-a-diagram-file.svg)
 
-**Share / Export**, in the existing controls at the top left, offers PNG export beside the diagram (dark on white), **Copy as SVG** and **Save an SVG copy…**. SVG copies use the current canvas, including unsaved changes, and keep the source metadata for editing. Saving a copy leaves the original path and unsaved state unchanged. A name already taken is not replaced: the copy gets a number, which the message gives. A message reports completion or failure.
+**Share / Export**, in the existing controls at the top left, opens its menu under its button. It offers PNG export beside the diagram (dark on white), **Copy as SVG** and **Save an SVG copy…**. SVG copies use the current canvas, including unsaved changes, and keep the source metadata for editing. Saving a copy leaves the original path and unsaved state unchanged. A name already taken is not replaced: the copy gets a number, which the message gives. A message reports completion or failure.
 
 ## From Mermaid to the canvas
 

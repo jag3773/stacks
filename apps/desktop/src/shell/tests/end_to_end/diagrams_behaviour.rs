@@ -78,7 +78,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_keystrokes("secondary-z");
         assert_eq!(drawn(cx).links.len(), 2);
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&sm).unwrap();
         // The starting point: a traffic light, with its loop.
         let (from, canvas) = shell.read_with(cx, |s, _| (s.pane().file_path().cloned(), s.pane().drawing().cloned()));
@@ -166,7 +166,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_keystrokes("secondary-a delete");
         assert_eq!((drawn(cx).shapes.len(), drawn(cx).links.len()), (0, 0));
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&sq).unwrap();
     }
     // Combined fragments: choosing one in the library with messages selected wraps them; a message inside is picked
@@ -269,7 +269,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_keystrokes("secondary-z");
         assert!(drawn(cx).shapes.iter().any(|s| s.form == diagram::Form::Fragment));
         cx.simulate_keystrokes("secondary-a delete escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&fr).unwrap();
     }
     // Activity diagrams: a row of the library holds an action; a pin dropped on the border of the action sits on it, is held by
@@ -335,7 +335,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         assert!(text.contains("version 9\n") && text.contains(" pin ") && text.contains(" row "), "{text}");
         assert!(Diagram::from_svg(&text).unwrap() == drawn(cx));
         cx.simulate_keystrokes("secondary-a delete escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&act).unwrap();
     }
     // Components and deployment: a device (a 3D box) holds the artifact dropped on it and takes it along; a port sits on the border of
@@ -399,7 +399,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         assert!(text.contains("version 10\n") && text.contains(" node ") && text.contains(" component "), "{text}");
         assert!(Diagram::from_svg(&text).unwrap() == d);
         cx.simulate_keystrokes("secondary-a delete escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&dep).unwrap();
     }
     // From Mermaid to the canvas: the diagram shown large becomes a diagram of the vault, next to the note, which is not touched.
@@ -460,7 +460,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             assert_eq!(&fs::read_to_string(note).unwrap_or_default(), before.as_ref().unwrap());
         }
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&path).unwrap();
     }
     // A picture or a diagram selected in the tree is not a folder: what is created from the tree goes beside it, not "inside" it.
@@ -485,7 +485,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         });
         cx.run_until_parked();
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&drawing).unwrap();
         fs::remove_file(&made[0]).unwrap();
         shell.update(cx, |s, _| s.nav.set_sel(None));
@@ -576,7 +576,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             }
         }
         cx.simulate_keystrokes("escape secondary-a delete escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&drag).unwrap();
     }
     // The chrome of the canvas: a dock at the bottom, menus that name what they hold, a bar over the selection.
@@ -940,6 +940,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_keystrokes("escape");
         fs::remove_file(&chrome).unwrap();
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
     }
 }

@@ -26,8 +26,15 @@ impl Shell {
     }
 
     pub(super) fn show_share(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A button may just have given the keys to its pane: that pane is the active one from now on.
+        self.sync_after_change(window, cx);
         if self.share_choices(self.active, cx).is_empty() {
             return;
+        }
+        // A diagram has a button of its own, far from the status line: the menu opens under it.
+        if let Some(button) = self.pane().drawing().and_then(|canvas| canvas.read(cx).export_button()) {
+            let at = point(button.left(), button.bottom() + self.theme.px(4.));
+            return self.show_menu(Menu::share(at, self.active).by_keys(), window, cx);
         }
         // Anchored clamps the common floating menu to the window, including narrow panes.
         let area = self.pane_box.get();

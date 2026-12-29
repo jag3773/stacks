@@ -551,6 +551,7 @@ impl Canvas {
     pub(super) fn cluster(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let (undo, redo) = (crate::ui::keys::of(cx, &Undo), crate::ui::keys::of(cx, &Redo));
+        let export_at = self.export_at.clone();
         div()
             .absolute()
             .top_3()
@@ -599,12 +600,23 @@ impl Canvas {
             .child(div().w(px(1.)).h(px(16.)).mx_1().bg(t.border))
             .child(
                 button("d-export", if self.exported { "check.svg" } else { "export.svg" }, false, t)
+                    .debug_selector(|| "d-export".into())
                     .tooltip(tip(
                         tr("Share / Export", "Partager / Exporter"),
                         crate::ui::keys::of(cx, &crate::actions::ShareDocument),
                         t,
                     ))
-                    .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)),
+                    .child(
+                        gpui::canvas(move |bounds, _, _| export_at.set(Some(bounds)), |_, _, _, _| {})
+                            .absolute()
+                            .size_full(),
+                    )
+                    // The keys come to the diagram first: the menu is for the document that has them, and the button
+                    // does not take them from another pane by itself.
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        window.focus(&this.focus, cx);
+                        window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)
+                    })),
             )
     }
 
