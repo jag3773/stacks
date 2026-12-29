@@ -79,6 +79,10 @@ impl Shell {
                     sheet.update(cx, |sheet, _| sheet.moved(moved));
                 }
             }
+            // A picture is read under its new name from now on.
+            if let Some(FileView { path, kind: FileKind::Image }) = this.pane().file() {
+                this.follow_alone(&path.clone(), cx);
+            }
             this.pane_mut().new_dir = this.pane_mut().new_dir.as_ref().map(shift);
             this.pane_mut().path = this.pane_mut().path.as_ref().map(shift);
             if reload && this.pane().path.as_deref() == Some(to) {

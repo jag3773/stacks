@@ -148,6 +148,41 @@ fn past_the_most_pictures_followed_the_oldest_are_let_go(cx: &mut TestAppContext
     assert_eq!(cx.update(|_, cx| followed(cx)), MOST);
 }
 
+/// A picture alone in its tab is asked for once, however long it is looked at: it is not one of those that go.
+#[gpui::test]
+fn a_picture_alone_in_its_tab_stays_followed(cx: &mut TestAppContext) {
+    use crate::ui::pictures::{MOST, followed, seen};
+    let (root, shell, cx, _config) = start(cx, "picture-alone");
+    let picture = root.join("Vue.png");
+    fs::write(&picture, png(300, 200)).unwrap();
+    watch(cx);
+    shell.update_in(cx, |s, window, cx| s.open_from_nav(&picture, window, cx));
+    until("the picture in its tab", cx, |cx| wide(&picture, cx) == Some(300));
+    for others in [0..MOST, MOST..MOST + 10] {
+        cx.update(|_, cx| others.for_each(|i| seen(&root.join(format!("{i}.png")), cx)));
+        settle(cx);
+    }
+    assert_eq!(cx.update(|_, cx| followed(cx)), MOST);
+    fs::write(&picture, png(120, 80)).unwrap();
+    until("the new picture in its tab", cx, |cx| wide(&picture, cx) == Some(120));
+}
+
+/// Renamed while it is open, it is read under its new name: it is followed there.
+#[gpui::test]
+fn a_picture_renamed_in_its_tab_stays_followed(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "picture-renamed");
+    let (was, now) = (root.join("Vue.png"), root.join("Port.png"));
+    fs::write(&was, png(300, 200)).unwrap();
+    watch(cx);
+    shell.update_in(cx, |s, window, cx| s.open_from_nav(&was, window, cx));
+    until("the picture in its tab", cx, |cx| wide(&was, cx) == Some(300));
+    fs::rename(&was, &now).unwrap();
+    shell.update(cx, |s, cx| s.relocate(&was, &now, false, cx));
+    until("the picture under its new name", cx, |cx| wide(&now, cx) == Some(300));
+    fs::write(&now, png(120, 80)).unwrap();
+    until("the new picture in its tab", cx, |cx| wide(&now, cx) == Some(120));
+}
+
 /// Enlarged from a note, a picture is a picture, not a drawing.
 #[gpui::test]
 fn an_enlarged_picture_is_not_called_a_drawing(cx: &mut TestAppContext) {

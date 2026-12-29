@@ -37,6 +37,17 @@ impl Shell {
         .detach();
     }
 
+    /// Follows on the disk a picture that a tab shows by itself, for as long as one does.
+    pub(super) fn follow_alone(&self, path: &Path, cx: &mut Context<Self>) {
+        let shell = cx.weak_entity();
+        let alone = move |cx: &App| {
+            let Some(shell) = shell.upgrade() else { return Vec::new() };
+            let files = shell.read(cx).panes.iter().filter_map(Pane::file);
+            files.filter(|file| matches!(file.kind, FileKind::Image)).map(|file| file.path.clone()).collect()
+        };
+        crate::ui::pictures::seen_alone(path, alone, cx);
+    }
+
     /// Loads the note into the editor; false if the file is unreadable.
     pub(super) fn load_note(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
         // Already in the other pane: two editors on the same file would overwrite each other.
@@ -76,7 +87,7 @@ impl Shell {
             let theme = self.theme;
             let kind = match open {
                 _ if !svg => {
-                    crate::ui::pictures::seen(path, cx);
+                    self.follow_alone(path, cx);
                     FileKind::Image
                 }
                 // A diagram opens in its canvas, ready to be edited again.

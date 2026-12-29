@@ -6,6 +6,7 @@ use std::{
     collections::HashMap,
     fs,
     path::{Path, PathBuf},
+    rc::Rc,
     time::SystemTime,
 };
 
@@ -21,9 +22,14 @@ struct Picture {
     asked: u64,
 }
 
+/// Says which pictures the tabs show by themselves.
+type Alone = Rc<dyn Fn(&App) -> Vec<PathBuf>>;
+
 #[derive(Default)]
 struct Seen {
     files: HashMap<PathBuf, Picture>,
+    /// Those asked for once, by `seen_alone`, and drawn since.
+    alone: Option<Alone>,
     /// How many times a picture was asked for.
     asks: u64,
     /// What it was when the drawing under way began, if one asked for a picture.
@@ -60,13 +66,21 @@ pub fn seen(path: &Path, cx: &mut App) {
     }
 }
 
+/// The same, of a picture that a tab shows by itself. It is said when it opens, not each time it is drawn: those that
+/// `alone` gives are still shown, and are not let go.
+pub fn seen_alone(path: &Path, alone: impl Fn(&App) -> Vec<PathBuf> + 'static, cx: &mut App) {
+    cx.default_global::<Seen>().alone = Some(Rc::new(alone));
+    seen(path, cx);
+}
+
 /// How many are followed at most. A drawing that asks for more by itself keeps them all until the next: they would push
 /// each other out, and be read again, without end.
 // ponytail: one let go while a note that is not laid out again still shows it stays there as it was until the note is;
 // what is on screen would be kept if anyone ever leaves a note open beside that many others.
 pub const MOST: usize = 4096;
 
-/// Past the most, those asked for the longest ago are no longer followed. They are read anew if they are shown again.
+/// Past the most, those asked for the longest ago are no longer followed, except in a tab of their own. They are read
+/// anew if they are shown again.
 fn let_go(cx: &mut App) {
     let seen = cx.global_mut::<Seen>();
     let began = seen.drawing.take().unwrap_or(seen.asks);
@@ -74,7 +88,9 @@ fn let_go(cx: &mut App) {
     if over == 0 {
         return;
     }
-    let before = seen.files.iter().filter(|(_, picture)| picture.asked <= began);
+    let alone = seen.alone.clone().map_or_else(Vec::new, |alone| alone(cx));
+    let seen = cx.global_mut::<Seen>();
+    let before = seen.files.iter().filter(|(path, picture)| picture.asked <= began && !alone.contains(path));
     let mut old: Vec<_> = before.map(|(path, picture)| (picture.asked, path.clone())).collect();
     old.sort_unstable();
     let old: Vec<PathBuf> = old.into_iter().take(over).map(|(_, path)| path).collect();
