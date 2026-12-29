@@ -22,7 +22,7 @@ const NEXT: Duration = Duration::from_secs(30);
 /// What ends within this time is told at once.
 const TOGETHER: Duration = Duration::from_secs(2);
 /// Lines told one by one; past that many, they are counted.
-const LINES: usize = 3;
+pub(super) const LINES: usize = 3;
 
 #[derive(Default)]
 pub(super) struct Automation {

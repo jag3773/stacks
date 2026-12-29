@@ -77,10 +77,25 @@ impl Shell {
         Some((edit.row, text))
     }
 
+    /// Why a text cannot be this setting, here: a folder that is to be outside the vault is not in it.
+    pub(super) fn check_setting(&self, row: LibraryRow, text: &str) -> Result<(), String> {
+        row.check(text)?;
+        let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.into());
+        let inside = |vault: &PathBuf| real(Path::new(text.trim())).starts_with(real(vault));
+        if matches!(row.kind(), Kind::Folder) && !text.trim().is_empty() && self.vault.as_ref().is_some_and(inside) {
+            return Err(tr(
+                "This folder is in the vault. Choose one outside it.",
+                "Ce dossier est dans le coffre. Choisissez-en un hors du coffre.",
+            )
+            .into());
+        }
+        Ok(())
+    }
+
     /// Enter: saved, or the row says why not and stays open.
     pub(super) fn save_setting(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((row, text)) = self.typed_setting(cx) else { return };
-        if let Err(why) = row.check(&text) {
+        if let Err(why) = self.check_setting(row, &text) {
             if let Some(edit) = &mut self.settings.edit {
                 edit.refused = Some(why);
             }
@@ -101,7 +116,7 @@ impl Shell {
     pub(super) fn leave_setting(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((row, text)) = self.typed_setting(cx) else { return };
         self.settings.edit = None;
-        match row.check(&text) {
+        match self.check_setting(row, &text) {
             Ok(()) => self.set_library(row, text, window, cx),
             Err(why) => self.say(Tone::Failed, logic::lang::colon(row.name(), why), cx),
         }

@@ -111,13 +111,25 @@ impl Shell {
             if let Ok(Ok(Some(paths))) = paths.await
                 && let Some(folder) = paths.into_iter().next()
             {
-                let set = |this: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
-                    this.set_library(row, folder.display().to_string(), window, cx);
-                };
-                this.update_in(cx, set).ok();
+                this.update_in(cx, |this, window, cx| this.take_library_folder(row, &folder, window, cx)).ok();
             }
         })
         .detach();
+    }
+
+    /// The folder chosen in the system's own window: checked as one that is typed.
+    pub(super) fn take_library_folder(
+        &mut self,
+        row: LibraryRow,
+        folder: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let folder = folder.display().to_string();
+        match self.check_setting(row, &folder) {
+            Ok(()) => self.set_library(row, folder, window, cx),
+            Err(why) => self.say(Tone::Failed, logic::lang::colon(row.name(), why), cx),
+        }
     }
 
     /// Over the rows of the library: why they cannot be read, or that they are not yet.
