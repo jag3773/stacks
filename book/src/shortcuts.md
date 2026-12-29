@@ -91,6 +91,7 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 |  | Save the note as PDF (A4, unsaved edits included); pictures, figures and embeds that cannot be printed are listed |
 | `Ctrl+click` | Open a \[\[link\]\], \#tag or URL |
 | `F1` / `Ctrl+/` | This help |
+|  | The user guide, in the browser |
 | `Ctrl+Q` | Save and quit; stay open if saving fails |
 
 ## Navigation

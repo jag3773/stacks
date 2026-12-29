@@ -48,4 +48,4 @@ Read `Cmd` (⌘) for `Ctrl`, and `Option` (⌥) for `Alt`, and for `Ctrl` when m
 | `F3` and `Shift + F3` | `Cmd + G` and `Cmd + Shift + G` too, while the search bar has the keys |
 | `Home` and `End` | `Cmd + Left` and `Cmd + Right` too; `Cmd + Delete` erases back to the start of the line |
 
-The menu bar holds the main commands, with the keys in effect.
+The menu bar holds the main commands, with the keys in effect. **Stacks Guide**, in its Help menu and in the command palette, opens this guide.

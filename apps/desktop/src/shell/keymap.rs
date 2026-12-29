@@ -127,6 +127,7 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
                 k!(ExportPdf),
                 t(&format!("{MOD}+{click}"), tr("Open a [[link]], #tag or URL", "Ouvrir un [[lien]], #tag ou URL")),
                 k!(ToggleHelp),
+                k!(OpenGuide),
                 k!(Quit),
             ],
         ),

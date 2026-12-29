@@ -15,13 +15,32 @@ use keys::context as ctx;
 pub(super) type Handler = fn(&mut Shell, &mut Window, &mut Context<Shell>);
 
 /// Registers the handler of one action type on an element (one instance per action type).
-type Bind = fn(Div, &Context<Shell>, Handler) -> Div;
+type Bind = fn(Div, &Context<Shell>, Handler, Over) -> Div;
 
-fn bind<A: Action>(element: Div, cx: &Context<Shell>, handler: Handler) -> Div {
+/// What a command does when something is open over the page.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Over {
+    /// It acts on the page. A list over it (the palette, « Open tabs ») closes first, so that what the command does is
+    /// seen; a dialog is answered or closed first, and until then the command does nothing.
+    Page,
+    /// The same under a dialog, but a list stays: its keys, not another place to go.
+    List,
+    /// It touches no page: the window itself, or the text of the field that has the keys.
+    All,
+}
+
+fn bind<A: Action>(element: Div, cx: &Context<Shell>, handler: Handler, over: Over) -> Div {
     element.on_action(cx.listener(move |this, _: &A, window, cx| {
-        // A dialog is answered or closed first: what is under it does not move.
-        if this.dialog.is_none() || A::name_for_type() == Quit::name_for_type() {
-            handler(this, window, cx);
+        if this.dialog.is_some() && over != Over::All {
+            return;
+        }
+        match this.palette.clone().filter(|_| over == Over::Page) {
+            // Closed as Escape does it: what it showed for a try is taken back, and the keys return to the page.
+            Some(list) => {
+                list.update(cx, |_, cx| cx.emit(PaletteEvent::Dismiss));
+                cx.defer_in(window, move |this, window, cx| handler(this, window, cx));
+            }
+            None => handler(this, window, cx),
         }
     }))
 }
@@ -52,6 +71,7 @@ pub(super) struct CommandSpec {
     /// What the window does when the action arrives (none: a view handles it).
     handler: Option<Handler>,
     bind: Bind,
+    over: Over,
 }
 
 impl CommandSpec {
@@ -82,6 +102,10 @@ impl CommandSpec {
     /// What the window does on this action.
     fn does(mut self, handler: Handler) -> Self {
         self.handler = Some(handler);
+        self
+    }
+    fn over(mut self, over: Over) -> Self {
+        self.over = over;
         self
     }
     /// Its shortcut can be changed (the help lists it).
@@ -134,6 +158,7 @@ fn s<A: Action>() -> CommandSpec {
         keys: Vec::new(),
         handler: None,
         bind: bind::<A>,
+        over: Over::Page,
     }
 }
 
@@ -710,7 +735,12 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .help(tr("This help", "Cette aide")).edit()
             .key("f1")
             .key("secondary-/"),
+        s::<OpenGuide>()
+            .does(|_, _, cx| cx.open_url(settings_page::GUIDE))
+            .label(tr("Stacks Guide", "Guide de Stacks")).icon("info.svg").group(App)
+            .help(tr("The user guide, in the browser", "Le guide d'utilisation, dans le navigateur")).edit(),
         s::<Quit>()
+            .over(Over::All)
             .does(|this, window, cx| {
                 cx.stop_propagation();
                 if this.may_close_window(window, cx) {
@@ -727,6 +757,7 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .help(tr("Find by name or text, create, filter by #tag", "Chercher par nom ou texte, créer, filtrer par #tag")).edit()
             .key("secondary-p"),
         s::<CloseHelp>()
+            .over(Over::List)
             .does(|this, window, cx| {
                 if this.help.open {
                     this.set_help(false, window, cx)
@@ -802,12 +833,14 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         // From button to button, where Tab has no other use (the note indents with it). In the window's own
         // context: a binding with none counts as the deepest and would take Tab from the views that use it.
         s::<FocusNext>()
+            .over(Over::List)
             .does(|_, window, cx| window.focus_next(cx))
             .help(tr("From the panel: go from button to button (Shift+Tab: back); Enter or Space presses it", "Depuis le panneau : aller de bouton en bouton (Maj+Tab : revenir) ; Entrée ou Espace l'actionne")).edit()
             .key_in("tab", ctx::SHELL),
         s::<ui::widgets::Press>()
             .key_in("enter", ctx::BUTTON),
         s::<FocusPrev>()
+            .over(Over::List)
             .does(|_, window, cx| window.focus_prev(cx))
             .help(tr("Back to the previous button", "Revenir au bouton précédent")).edit()
             .key_in("shift-tab", ctx::SHELL),
@@ -1236,10 +1269,10 @@ pub(super) fn specs() -> Vec<CommandSpec> {
 /// Puts the window's handlers on its element: every entry that has one.
 pub(super) fn register(element: Div, cx: &Context<Shell>) -> Div {
     // The table does not change: its handlers are gathered once, not at every frame.
-    static HANDLERS: std::sync::OnceLock<Vec<(Bind, Handler)>> = std::sync::OnceLock::new();
-    let all =
-        HANDLERS.get_or_init(|| specs().into_iter().filter_map(|spec| Some((spec.bind, spec.handler?))).collect());
-    all.iter().fold(element, |element, (bind, handler)| bind(element, cx, *handler))
+    static HANDLERS: std::sync::OnceLock<Vec<(Bind, Handler, Over)>> = std::sync::OnceLock::new();
+    let all = HANDLERS
+        .get_or_init(|| specs().into_iter().filter_map(|spec| Some((spec.bind, spec.handler?, spec.over))).collect());
+    all.iter().fold(element, |element, (bind, handler, over)| bind(element, cx, *handler, *over))
 }
 
 /// The label of an action, from the table (it panics if the entry has none: a bug in the table).

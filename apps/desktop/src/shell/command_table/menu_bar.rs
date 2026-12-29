@@ -20,15 +20,15 @@ enum Edit {
 pub(super) fn rows() -> Vec<CommandSpec> {
     vec![
         s::<About>().does(|this, window, cx| this.set_help(true, window, cx)),
-        s::<Minimize>().does(|_, window, _| window.minimize_window()),
-        s::<ZoomWindow>().does(|_, window, _| window.zoom_window()),
-        s::<ToggleFullScreen>().does(|_, window, _| window.toggle_fullscreen()),
-        s::<EditUndo>().does(|_, window, cx| edit(Edit::Undo, window, cx)),
-        s::<EditRedo>().does(|_, window, cx| edit(Edit::Redo, window, cx)),
-        s::<EditCut>().does(|_, window, cx| edit(Edit::Cut, window, cx)),
-        s::<EditCopy>().does(|_, window, cx| edit(Edit::Copy, window, cx)),
-        s::<EditPaste>().does(|_, window, cx| edit(Edit::Paste, window, cx)),
-        s::<EditSelectAll>().does(|_, window, cx| edit(Edit::All, window, cx)),
+        s::<Minimize>().over(Over::All).does(|_, window, _| window.minimize_window()),
+        s::<ZoomWindow>().over(Over::All).does(|_, window, _| window.zoom_window()),
+        s::<ToggleFullScreen>().over(Over::All).does(|_, window, _| window.toggle_fullscreen()),
+        s::<EditUndo>().over(Over::All).does(|_, window, cx| edit(Edit::Undo, window, cx)),
+        s::<EditRedo>().over(Over::All).does(|_, window, cx| edit(Edit::Redo, window, cx)),
+        s::<EditCut>().over(Over::All).does(|_, window, cx| edit(Edit::Cut, window, cx)),
+        s::<EditCopy>().over(Over::All).does(|_, window, cx| edit(Edit::Copy, window, cx)),
+        s::<EditPaste>().over(Over::All).does(|_, window, cx| edit(Edit::Paste, window, cx)),
+        s::<EditSelectAll>().over(Over::All).does(|_, window, cx| edit(Edit::All, window, cx)),
     ]
 }
 
@@ -211,8 +211,7 @@ fn menus() -> Vec<Menu> {
                 item::<ZoomIn>(),
                 item::<ZoomOut>(),
                 item::<ZoomReset>(),
-                line(),
-                MenuItem::action(tr("Full Screen", "Plein écran"), ToggleFullScreen),
+                // macOS adds « Enter Full Screen » below: the menu does not say it twice.
             ],
         ),
         menu(
@@ -239,6 +238,9 @@ fn menus() -> Vec<Menu> {
                 item::<SplitDown>(),
             ],
         ),
-        menu(tr("Help", "Aide"), vec![MenuItem::action(tr("Keyboard Shortcuts", "Raccourcis clavier"), ToggleHelp)]),
+        menu(
+            tr("Help", "Aide"),
+            vec![item::<OpenGuide>(), MenuItem::action(tr("Keyboard Shortcuts", "Raccourcis clavier"), ToggleHelp)],
+        ),
     ]
 }

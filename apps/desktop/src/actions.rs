@@ -7,6 +7,7 @@ actions!(
     app,
     [
         ToggleCommands,
+        OpenGuide,
         ShareDocument,
         AddProperty,
         ToggleProperties,
