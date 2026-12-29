@@ -541,6 +541,10 @@ impl Shell {
             EditorEvent::Ex { save, close } => self.run_ex(*save, *close, window, cx),
             EditorEvent::Failed(message) => self.say(Tone::Failed, message.clone(), cx),
             EditorEvent::Hint(why) => self.say(Tone::Info, *why, cx),
+            EditorEvent::PasteFiles(paths, at) => {
+                let version = editor.read(cx).revision();
+                self.drop_paths(paths.clone(), Aim::Note { pane, at: *at, version }, cx);
+            }
         }
     }
 

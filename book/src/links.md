@@ -60,7 +60,7 @@ The file stays plain Markdown: other apps show the line as a link.
 
 `![](picture.png)` or `![[picture.png]]` shows the picture under its line: PNG, JPEG, GIF, WebP, SVG, BMP, TIFF or AVIF. Stacks looks for it next to the note, then at the top of the vault, then by its file name anywhere in the vault.
 
-- `Ctrl + V` with a picture in the clipboard saves it next to the note, or where the [settings of Obsidian](vault.md#settings-of-obsidian) say, and inserts its `![](…)` line.
+- `Ctrl + V` with a picture in the clipboard saves it next to the note, or where the [settings of Obsidian](vault.md#settings-of-obsidian) say, and inserts its `![](…)` line. On macOS and Windows, files copied in the file manager are pasted as if they were [dropped](#dropping-files) under the line of the cursor.
 - `![[picture.png|300]]` or `![text|300](picture.png)` draws it 300 pixels wide, and `|300x200` gives the height too. It is never wider than the text. Printing follows the size.
 - Typing `![[` suggests the diagrams and pictures of the vault.
 - **Enlarge**: point at a picture (PNG, JPEG, GIF, WebP…), a formula, an SVG or a Mermaid diagram, and a magnifier button appears at its corner, or beside it when it is too small to hold it. It opens a viewer: `Ctrl + wheel` zooms around the pointer, and dragging moves the picture. See [the viewer](diagrams.md#svg-files-from-elsewhere).
@@ -93,4 +93,4 @@ One `Ctrl + Z` takes the lines back; the copies stay.
 
 `[[Folder]]` opens the folder as a [list page](boards.md#list-pages) when no note has that name.
 
-**Not possible**: pasting files copied in a file manager (the toolkit only passes text and pictures), and playing video or audio inside a note.
+**Not possible**: on Linux, pasting files copied in a file manager (the toolkit only passes text and pictures there), and, everywhere, playing video or audio inside a note.

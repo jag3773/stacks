@@ -86,7 +86,12 @@ impl Editor {
             return 0;
         };
         let line = self.line_range(row.start);
-        let mut point = if y > row.y + row.height / 2. { (line.end + 1).min(self.content.len()) } else { line.start };
+        let point = if y > row.y + row.height / 2. { (line.end + 1).min(self.content.len()) } else { line.start };
+        self.clear_of_blocks(point)
+    }
+
+    /// The line start `point`, or the next one that is not in a table, a code block or the front matter.
+    pub(super) fn clear_of_blocks(&self, mut point: usize) -> usize {
         let front = md::front_matter(&self.content);
         if point > 0 && point < front {
             point = front;

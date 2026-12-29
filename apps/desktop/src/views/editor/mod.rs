@@ -290,6 +290,8 @@ pub enum EditorEvent {
     Failed(String),
     /// A command has nothing to do where the cursor is: why, told without alarm.
     Hint(&'static str),
+    /// Files copied in the system's file manager, pasted: filed and linked as dropped ones are, at that byte.
+    PasteFiles(Vec<PathBuf>, usize),
     /// A source chosen to be cited, once the page is asked for.
     Locate(Citable),
     /// `:w`, `:q` or `:wq` in Vim mode: save the note, close its tab.
@@ -624,6 +626,11 @@ impl Editor {
         self.vim_loaded(false);
         self.reveal = true;
         cx.notify();
+    }
+
+    /// Something is selected, in the text or by a table's handle: there is something to copy.
+    pub fn has_selection(&self) -> bool {
+        !self.sel.is_empty() || self.more.iter().any(|(sel, _)| !sel.is_empty()) || self.pick_cells().is_some()
     }
 
     pub fn set_theme(&mut self, theme: Theme, cx: &mut Context<Self>) {

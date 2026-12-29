@@ -143,7 +143,7 @@ Links between notes are covered in [Links, embeds and files](links.md). Type `[@
 - `Ctrl + D` selects the word under the cursor. Pressed again, it adds a cursor on its next occurrence.
 - `Alt + click` adds a cursor where you click (not in a table).
 
-What you type, delete or move then applies to every cursor, and one undo undoes it for all. `Esc` goes back to one cursor.
+What you type, delete or move then applies to every cursor, and one undo undoes it for all. Copy and cut take every selection, each on its line. `Esc` goes back to one cursor.
 
 ## Outline
 

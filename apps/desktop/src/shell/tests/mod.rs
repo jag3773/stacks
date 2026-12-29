@@ -10,6 +10,7 @@ mod calendar_head;
 mod canvas_nesting;
 mod canvas_text;
 mod command_gaps;
+mod clipboard;
 mod current_file;
 mod docks;
 mod drops;

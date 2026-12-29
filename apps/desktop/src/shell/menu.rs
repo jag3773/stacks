@@ -406,8 +406,11 @@ impl Shell {
             if web {
                 groups[0].push((tr("Copy the address", "Copier l'adresse"), Do::CopyAddress));
             }
-            groups[1].push((label::<editor::Cut>(), Do::Cut));
-            groups[1].push((label::<editor::Copy>(), Do::Copy));
+            // Nothing selected, nothing to cut.
+            if self.pane().editor.read(cx).has_selection() {
+                groups[1].push((label::<editor::Cut>(), Do::Cut));
+                groups[1].push((label::<editor::Copy>(), Do::Copy));
+            }
             groups[1].push((label::<editor::Paste>(), Do::Paste));
             if self.pane().editor.read(cx).in_table() {
                 // In a table: its rows, its columns, then the table.

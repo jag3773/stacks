@@ -11,6 +11,26 @@ impl Editor {
             }
             return;
         }
+        if !self.more.is_empty() {
+            // Each cursor's selection on a line of its own, in the order of the text.
+            let mut sels: Vec<_> = self.more.iter().map(|(sel, _)| sel.clone()).chain([self.sel.clone()]).collect();
+            sels.retain(|sel| !sel.is_empty());
+            sels.sort_by_key(|sel| sel.start);
+            if !sels.is_empty() {
+                let texts: Vec<&str> = sels.into_iter().map(|sel| &self.content[sel]).collect();
+                cx.write_to_clipboard(ClipboardItem::new_string(texts.join("\n")));
+            }
+            if cut {
+                self.push_undo(true);
+                self.held = true;
+                self.each(cx, |this, cx| {
+                    if !this.sel.is_empty() {
+                        this.edit(this.sel.clone(), "", cx);
+                    }
+                });
+            }
+            return;
+        }
         if self.sel.is_empty() {
             return;
         }
@@ -26,6 +46,21 @@ impl Editor {
         let Some(item) = cx.read_from_clipboard() else {
             return;
         };
+        // Files copied in the system's file manager: the shell copies them into the vault, as when they are dropped.
+        let files = item.entries().iter().find_map(|entry| match entry {
+            ClipboardEntry::ExternalPaths(paths) => Some(paths.paths().to_vec()),
+            _ => None,
+        });
+        if let Some(files) = files.filter(|files| !files.is_empty() && !self.dirs.is_empty()) {
+            // Once, whatever the number of cursors.
+            if !self.held {
+                let line = self.line_range(self.cursor());
+                let empty = self.content[line.clone()].trim().is_empty();
+                let at = if empty { line.start } else { (line.end + 1).min(self.content.len()) };
+                cx.emit(EditorEvent::PasteFiles(files, self.clear_of_blocks(at)));
+            }
+            return;
+        }
         let image = item.entries().iter().find_map(|entry| match entry {
             ClipboardEntry::Image(image) => Some((image, extension(image.format)?)),
             _ => None,
