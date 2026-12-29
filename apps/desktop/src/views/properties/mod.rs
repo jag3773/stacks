@@ -214,8 +214,7 @@ impl PropertyCard {
     pub fn ask(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(cx);
         if let Some(row) = self.rows.iter().position(|row| row.name == name) {
-            self.at = (row, Part::Value);
-            return self.edit(window, cx);
+            return self.edit_named(row, window, cx);
         }
         (self.draft, self.asked) = (Some(name.to_string()), true);
         self.type_in(self.rows.len(), Part::Value, "", window, cx);

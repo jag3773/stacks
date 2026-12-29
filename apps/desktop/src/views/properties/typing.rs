@@ -75,8 +75,7 @@ impl PropertyCard {
         // The note has it already: its value is what there is to type.
         if let Some(row) = self.rows.iter().position(|row| row.name == name) {
             self.draft = None;
-            self.at = (row, Part::Value);
-            return self.edit(window, cx);
+            return self.edit_named(row, window, cx);
         }
         self.draft = Some(name);
         self.type_in(self.rows.len(), Part::Value, "", window, cx);
@@ -134,6 +133,15 @@ impl PropertyCard {
             }
             _ if !one_line => cx.emit(CardEvent::Source(Some(name))),
             (_, value) => self.type_in(row, part, &line_of(&value), window, cx),
+        }
+    }
+
+    /// The value of a row found by its name is typed in. A box only takes the keys: to edit it is to check it.
+    pub(super) fn edit_named(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.at = (row, Part::Value);
+        match self.rows[row].value {
+            PropertyValue::Bool(_) => self.take_keys(window, cx),
+            _ => self.edit(window, cx),
         }
     }
 
