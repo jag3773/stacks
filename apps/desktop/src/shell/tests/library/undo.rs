@@ -139,3 +139,39 @@ fn what_was_typed_since_stays(cx: &mut TestAppContext) {
     assert_eq!(read(&root, "References/deux.md"), before);
     assert!(!root.join("References/trois.md").exists(), "a note deleted elsewhere is not made again");
 }
+
+/// The way back of an import that did not begin is offered again too, once: a note open cannot be saved, or too much
+/// waits.
+#[cfg(unix)]
+#[gpui::test]
+fn the_way_back_of_an_import_is_offered_again(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "undo-import-again");
+    reference(&root, "un");
+    watch(cx);
+    let note = root.join("References/un.md");
+    shell.update_in(cx, |s, window, cx| s.open_from_nav(&note, window, cx));
+    settle(cx);
+    shell.update(cx, |s, cx| s.say_with(Tone::Done, "importé", Some(Undo::Import), cx));
+    let ways = |cx: &mut Cx| {
+        settle(cx);
+        shell.read_with(cx, |s, _| s.toasts.iter().filter(|toast| toast.undo == Some(Undo::Import)).count())
+    };
+    let mut ends: Vec<_> = (0..9).map(|_| hold(&shell, cx)).collect();
+    click("toast-undo", cx);
+    assert_eq!(ways(cx), 1, "refused");
+    ends.drain(..).for_each(|end| end.send(()).unwrap());
+    settle(cx);
+    // Its place is taken by a folder: no save goes through.
+    let text = read(&root, "References/un.md");
+    fs::remove_file(&note).unwrap();
+    fs::create_dir(&note).unwrap();
+    cx.simulate_input("Tapé ");
+    click("toast-undo", cx);
+    assert_eq!(ways(cx), 1, "not saved");
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Enregistrez cette note, puis annulez")));
+    // Asked from the palette while the message is there: one button is left.
+    shell.update_in(cx, |s, window, cx| s.undo_import(window, cx));
+    assert_eq!(ways(cx), 1, "twice");
+    fs::remove_dir(&note).unwrap();
+    fs::write(&note, text).unwrap();
+}

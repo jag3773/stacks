@@ -2,6 +2,7 @@
 
 use super::cite::source;
 use super::*;
+use crate::views::library::new_reference::NewReference;
 
 fn copied(cx: &mut Cx) -> String {
     cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default()
@@ -210,4 +211,29 @@ fn the_file_follows_the_sources_when_the_settings_say_so(cx: &mut TestAppContext
     pass(1000, cx);
     pass(6000, cx);
     assert!(!file.exists());
+}
+
+/// The export ends while a form is filled in: its question waits, and what was typed stays.
+#[gpui::test]
+fn the_question_of_the_export_leaves_an_open_form_alone(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = library(cx, "export-form");
+    write(&root, "library.json", r#"[{"id": "zotero"}]"#);
+    settings(&root, r#"{"exportPath": "library.json"}"#, cx);
+    let held = super::undo::hold(&shell, cx);
+    act(ExportBibliography, cx);
+    shell.update_in(cx, |s, window, cx| s.new_reference("", "", window, cx));
+    settle(cx);
+    let form = shell.read_with(cx, |s, _| s.dialog_of::<NewReference>()).unwrap().entity_id();
+    let theirs = "Bibliographie non exportée : library.json a été modifié ou créé par un autre programme";
+    held.send(()).unwrap();
+    said(&shell, Tone::Failed, theirs, cx);
+    assert!(shell.read_with(cx, |s, _| s.shows_dialog(form)), "the form went");
+    // Its button, pressed over the form, changes nothing to it.
+    click("toast-offer", cx);
+    said(&shell, Tone::Failed, theirs, cx);
+    assert!(shell.read_with(cx, |s, _| s.shows_dialog(form)), "the form went");
+    // The form closed, it asks.
+    shell.update_in(cx, |s, window, cx| s.close_dialog(window, cx));
+    click("toast-offer", cx);
+    until("the question", cx, |cx| cx.debug_bounds("dialog-ask").is_some());
 }

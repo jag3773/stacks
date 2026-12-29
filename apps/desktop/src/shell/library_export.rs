@@ -27,9 +27,14 @@ pub(super) async fn write_out(shelf: &Shelf, over: bool) -> Result<ExportResult,
 }
 
 /// Why a file was left alone.
-pub(super) fn foreign(done: &ExportResult) -> String {
+fn foreign(done: &ExportResult) -> String {
     let what = tr("was changed or made by another program", "a été modifié ou créé par un autre programme");
     format!("{} {what}", done.path)
+}
+
+/// The bibliography stays as it is, and why.
+pub(super) fn not_exported(done: &ExportResult) -> String {
+    colon(tr("Bibliography not exported", "Bibliographie non exportée"), foreign(done))
 }
 
 /// `214 references written to library.json (CSL-JSON)`, and what the filter left out.
@@ -85,12 +90,17 @@ impl Shell {
                     Err(why) => return Some(Finished::said(Tone::Failed, why.to_string())),
                 };
                 if done.outcome == Outcome::Foreign {
-                    this.ask_to_replace(&done, window, cx);
+                    match this.dialog.is_some() {
+                        // Another dialog was opened meanwhile, and what is typed there has no undo: the question
+                        // waits behind a button.
+                        true => this.say_offering(Tone::Failed, not_exported(&done), Offer::ExportOver, cx),
+                        false => this.ask_to_replace(&done, window, cx),
+                    }
                     return None;
                 }
                 let line = line(&done, &filter);
                 let problems = &done.bibliography.problems;
-                if !problems.is_empty() {
+                if !problems.is_empty() && this.dialog.is_none() {
                     let named = |problem: &::library::bibliography::BibProblem| {
                         let name = problem.citekey.clone().unwrap_or_else(|| problem.path.to_string());
                         colon(name, &problem.problem)

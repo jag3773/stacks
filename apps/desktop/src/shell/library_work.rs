@@ -121,8 +121,7 @@ pub(super) async fn carry_out(shelf: Arc<Shelf>, work: Work) -> Ran {
             let what = tr("Bibliography not exported", "Bibliographie non exportée");
             match library_export::write_out(&shelf, false).await {
                 Ok(done) if done.outcome == Outcome::Foreign => {
-                    let why = logic::lang::colon(what, library_export::foreign(&done));
-                    ran.said.push((Tone::Failed, why, Some(Offer::ExportOver)));
+                    ran.said.push((Tone::Failed, library_export::not_exported(&done), Some(Offer::ExportOver)));
                 }
                 Ok(_) => {}
                 Err(why) => ran.said.push(failed(what, why.to_string())),
