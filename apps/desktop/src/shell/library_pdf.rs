@@ -1,7 +1,6 @@
 //! The PDF of a source: finding one, and the highlights that are in it. And completing the source itself.
 
 use ::library::{
-    automatic::Mode,
     extract::{describe_extraction, notes_for},
     metadata::fulltext::PdfCandidate,
     traits::LibraryError,
@@ -64,23 +63,23 @@ impl Shell {
         if !self.ready_for_library(Some(std::slice::from_ref(&note)), cx) {
             return;
         }
-        self.start_job(
+        self.start_whole_job(
             tr("Completing the source", "Recherche de la source"),
             window,
             cx,
-            move |shelf, _| {
+            move |shelf| {
                 Box::pin(async move {
-                    let done = shelf.completer.complete(&note, Mode::Asked).await?;
+                    let series = shelf.series();
+                    let done = series.complete_asked(&note).await?;
                     let said = done.message(&shelf.library.settings()).unwrap_or_default();
-                    Ok((done.into_changed().is_ok(), said))
+                    let tone = if done.into_changed().is_ok() { Tone::Done } else { Tone::Info };
+                    Ok((tone, said, series.kept.clone()))
                 })
             },
-            |_, done, _, _| {
-                Some(match done {
-                    Ok((true, said)) => Finished::said(Tone::Done, said),
-                    Ok((false, said)) => Finished::said(Tone::Info, said),
-                    Err(why) => Finished::said(Tone::Failed, why.to_string()),
-                })
+            |_, done, _, _| match done {
+                Ok((tone, said, kept)) => Some(Finished::undoable(tone, said, kept)),
+                Err(LibraryError::Cancelled) => None,
+                Err(why) => Some(Finished::said(Tone::Failed, why.to_string())),
             },
         );
     }
@@ -125,24 +124,31 @@ impl Shell {
                 })
             },
             move |this, done: Result<(Vec<String>, Vec<String>), LibraryError>, window, cx| {
-                let (mut said, mut failed) = match done {
+                let (said, failed) = match done {
                     Ok(done) => done,
+                    Err(LibraryError::Cancelled) => return None,
                     Err(why) => return Some(Finished::said(Tone::Failed, why.to_string())),
                 };
+                let tone = match (said.len(), failed.is_empty()) {
+                    (0, false) => Tone::Failed,
+                    (read, true) if read == total => Tone::Done,
+                    _ => Tone::Info,
+                };
                 if total == 1 {
-                    if let Some(why) = failed.pop() {
-                        this.say(Tone::Failed, why, cx);
-                    }
-                    return said.pop().map(|said| Finished::said(Tone::Done, said));
+                    // What was read, and what went wrong with it, are one message.
+                    let all: Vec<_> = said.into_iter().chain(failed).collect();
+                    return (!all.is_empty()).then(|| Finished::said(tone, all.join(" · ")));
                 }
-                let (number, read) = (logic::lang::number, tr("PDFs read of", "PDF lus sur"));
+                let number = logic::lang::number;
+                let read =
+                    logic::lang::plural(said.len(), ("PDF read of", "PDF lu sur"), ("PDFs read of", "PDF lus sur"));
                 let line = format!("{} {read} {}", number(said.len()), number(total));
                 if !failed.is_empty() {
                     let title = tr("Highlights", "Surlignages").to_string();
                     let sections = vec![(tr("Not read", "Non lus").to_string(), failed)];
                     this.show_report(Report { title, line: line.clone(), sections }, window, cx);
                 }
-                Some(Finished::said(Tone::Done, line))
+                Some(Finished::said(tone, line))
             },
         );
     }

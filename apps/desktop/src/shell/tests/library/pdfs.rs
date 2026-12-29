@@ -103,7 +103,46 @@ fn highlights_go_in_the_note(cx: &mut TestAppContext) {
     watch(cx);
     shell.update_in(cx, |s, window, cx| s.extract_notes(sources, window, cx));
     until("a report", cx, |cx| shell.read_with(cx, |s, _| s.dialog_of::<ReportView>().is_some()));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "1 PDF lus sur 2")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "1 PDF lu sur 2")), "not all: no green check");
+}
+
+/// Nothing could be read: one message, which is a failure, for one source as for several.
+#[gpui::test]
+fn no_pdf_read_is_a_failure(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "pdf-none-read");
+    source(&root, &shell, None, cx);
+    write(&root, "References/rien.md", "---\ncitekey: rien\n---\n");
+    watch(cx);
+    let at = |name: &str| store::VaultPath::new(name).unwrap();
+    let two = vec![at(NOTE), at("References/rien.md")];
+    shell.update_in(cx, |s, window, cx| s.extract_notes(two, window, cx));
+    until("a report", cx, |cx| shell.read_with(cx, |s, _| s.dialog_of::<ReportView>().is_some()));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "0 PDF lu sur 2")));
+    shell.update(cx, |s, _| s.toasts.clear());
+    shell.update_in(cx, |s, window, cx| s.extract_notes(vec![at(NOTE)], window, cx));
+    until("the end", cx, |cx| shell.read_with(cx, |s, _| s.toasts.iter().any(|toast| toast.job.is_none())));
+    let tones: Vec<_> = shell.read_with(cx, |s, _| s.toasts.iter().map(|toast| toast.tone).collect());
+    assert_eq!(tones, [Tone::Failed]);
+}
+
+/// Completed by its command, a note comes back as it was, its name too, as after a batch.
+#[gpui::test]
+fn a_completed_source_is_taken_back(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "pdf-complete");
+    // Or the app would complete it by itself first.
+    settings(&root, r#"{"app": {"automations": false}}"#, cx);
+    let server = crossref();
+    ask(&shell, &server, cx);
+    write(&root, "References/x.md", "---\ndoi: 10.5555/quiet\n---\nMoi.\n");
+    watch(cx);
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("References/x.md"), window, cx));
+    settle(cx);
+    act(&shell, cx, Shell::complete_note);
+    message(&shell, Tone::Done, "quistQuietHarbours2020", cx);
+    assert!(!root.join("References/x.md").exists());
+    click("toast-undo", cx);
+    message(&shell, Tone::Done, "Annulé", cx);
+    assert_eq!(fs::read_to_string(root.join("References/x.md")).unwrap(), "---\ndoi: 10.5555/quiet\n---\nMoi.\n");
 }
 
 /// The settings' command comes with the vault: it runs only after a yes, asked once on this computer.

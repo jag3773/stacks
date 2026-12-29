@@ -6,7 +6,7 @@ use futures::{FutureExt, future::BoxFuture};
 use library::{
     automatic::Mode,
     batch_actions::{BatchActions, CompleteKindle},
-    completion::Completer,
+    completion::{Completed, Completer},
     library::{Kept, Library, TakenBack},
     traits::{Http, LibraryError},
 };
@@ -23,10 +23,15 @@ pub struct Series {
 }
 
 impl Series {
-    /// `Shelf::complete`, kept.
+    /// `Shelf::complete`, kept, with what it came to.
+    pub async fn complete_asked(&self, note: &VaultPath) -> Result<Completed, LibraryError> {
+        self.completer.complete(note, Mode::Asked).await
+    }
+
+    /// The same as one item of a batch.
     pub fn complete<'a>(&'a self, note: &VaultPath) -> BoxFuture<'a, Result<bool, LibraryError>> {
         let note = note.clone();
-        async move { self.completer.complete(&note, Mode::Asked).await?.into_changed() }.boxed()
+        async move { self.complete_asked(&note).await?.into_changed() }.boxed()
     }
 
     /// `Shelf::batch`, kept. `kindle` is always `|note: &VaultPath| series.complete(note)`.
