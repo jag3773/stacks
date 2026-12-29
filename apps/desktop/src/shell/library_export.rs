@@ -37,11 +37,6 @@ pub(super) fn not_exported(found: &Found) -> String {
     colon(tr("Bibliography not exported", "Bibliographie non exportée"), foreign(found))
 }
 
-/// The bibliography stays as it is, and why.
-pub(super) fn not_exported(done: &ExportResult) -> String {
-    colon(tr("Bibliography not exported", "Bibliographie non exportée"), foreign(done))
-}
-
 /// `214 references written to library.json (CSL-JSON)`, and what the filter left out.
 fn line(done: &ExportResult, filter: &str) -> String {
     let count = done.bibliography.items.len();

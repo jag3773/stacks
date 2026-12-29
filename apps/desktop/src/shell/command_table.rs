@@ -38,7 +38,7 @@ fn bind<A: Action>(element: Div, cx: &Context<Shell>, handler: Handler, over: Ov
             // Closed as Escape does it: what it showed for a try is taken back, and the keys return to the page.
             Some(list) => {
                 list.update(cx, |_, cx| cx.emit(PaletteEvent::Dismiss));
-                cx.defer_in(window, move |this, window, cx| handler(this, window, cx));
+                cx.defer_in(window, handler);
             }
             None => handler(this, window, cx),
         }
