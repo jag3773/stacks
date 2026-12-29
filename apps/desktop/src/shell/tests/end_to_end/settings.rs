@@ -26,7 +26,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(found.iter().all(|row| logic::lang::fold(row.effect).contains("commente")), "{found:?}");
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("maj+f");
-    assert!(rows(cx).iter().any(|row| row.keys.ends_with("Maj+F")));
+    assert!(rows(cx).iter().any(|row| row.keys == keys::show("secondary-shift-f")));
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("zzz");
     assert!(rows(cx).is_empty());
@@ -50,7 +50,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let editing = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, _| s.help.edit.as_ref().map(|edit| (edit.action, edit.issue.clone())))
     };
-    let graph = format!("{MOD}+G");
+    let graph = keys::show("secondary-g");
     cx.simulate_keystrokes("f1");
     cx.simulate_input("graphe des notes");
     assert_eq!(keys_of(cx, "nav::ShowGraph"), (graph.clone(), false));
@@ -68,7 +68,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(matches!(editing(cx), Some((_, Some(KeyIssue::Refused(_))))));
     cx.simulate_keystrokes("secondary-shift-u");
     assert_eq!(editing(cx), None);
-    assert_eq!(keys_of(cx, "nav::ShowGraph"), (format!("{MOD}+Maj+U"), true));
+    assert_eq!(keys_of(cx, "nav::ShowGraph"), (keys::show("secondary-shift-u"), true));
     assert_eq!(config::load(config::File::Keys), "nav::ShowGraph=secondary-shift-u\n");
     cx.simulate_keystrokes("escape escape");
     assert!(!shell.read_with(cx, |s, _| s.help.open));
@@ -85,11 +85,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("down enter secondary-p");
     assert_eq!(editing(cx), Some(("nav::ShowGraph", Some(KeyIssue::Taken(vec!["app::OpenPalette"])))));
     assert!(shell.read_with(cx, |s, _| s.palette.is_none()));
-    assert_eq!(keys_of(cx, "nav::ShowGraph").0, format!("{MOD}+Maj+U"));
+    assert_eq!(keys_of(cx, "nav::ShowGraph").0, keys::show("secondary-shift-u"));
     // Enter replaces: the other action loses its shortcut, and the list shows it.
     cx.simulate_keystrokes("enter");
     assert_eq!(editing(cx), None);
-    assert_eq!(keys_of(cx, "nav::ShowGraph"), (format!("{MOD}+P"), true));
+    assert_eq!(keys_of(cx, "nav::ShowGraph"), (keys::show("secondary-p"), true));
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("filtrer par #tag");
     assert_eq!(keys_of(cx, "app::OpenPalette"), (String::new(), true));

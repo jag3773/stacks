@@ -11,7 +11,8 @@ struct Probe {
     on: bool,
 }
 
-const CASES: [&str; 8] = ["", "A", "Ctrl+K", "Ctrl+Maj+C", "Ctrl++", "+", "Ctrl+Alt+Maj+Suppr", "F10"];
+const CASES: [&str; 10] =
+    ["", "A", "Ctrl+K", "Ctrl+Maj+C", "Ctrl++", "+", "Ctrl+Alt+Maj+Suppr", "F10", "F10 / Ctrl+Maj+C", "⇧⌘C"];
 
 impl Render for Probe {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -40,11 +41,11 @@ fn keycaps_widget(cx: &mut TestAppContext) {
         let empty = cx.debug_bounds("probe-0").map(|b| b.size);
         assert!(empty.is_none_or(|s| s.height == px(0.)), "{empty:?}");
         let one = bounds_of(cx, "probe-1");
-        let [two, three, plus_chord, plus, long, f10] =
-            [2, 3, 4, 5, 6, 7].map(|i| bounds_of(cx, leak(format!("probe-{i}"))));
+        let [two, three, plus_chord, plus, long, f10, both, signs] =
+            [2, 3, 4, 5, 6, 7, 8, 9].map(|i| bounds_of(cx, leak(format!("probe-{i}"))));
         // Too narrow for the badges side by side: they wrap, and none leaves the box.
         if width < px(100.) {
-            for b in [two, three, plus_chord, long] {
+            for b in [two, three, plus_chord, long, both] {
                 assert!(b.size.width <= width && b.size.height > one.size.height, "{b:?}");
             }
             continue;
@@ -60,6 +61,12 @@ fn keycaps_widget(cx: &mut TestAppContext) {
         assert!(f10.size.width >= px(20.) && (f10.size.height - one.size.height).abs() < px(1.));
         assert!((long.size.height - one.size.height).abs() < px(1.), "{long:?}");
         assert!(long.size.width <= width);
+        // Two shortcuts of one action: the badges of each, and a "/" between them that is no badge.
+        let slash = both.size.width - f10.size.width - three.size.width;
+        assert!(slash > px(6.) && slash < one.size.width, "{both:?} {f10:?} {three:?}");
+        assert!((both.size.height - one.size.height).abs() < px(1.), "{both:?}");
+        // The signs of a Mac: three badges, without a "+" in the text.
+        assert!(signs.size.width >= px(3. * 20. + 2. * 3.) && signs.size.width < three.size.width, "{signs:?}");
         // Selected or not, the badges are the same size.
         assert_eq!(three.size.width, bounds_of(cx, "probe-3").size.width);
     }

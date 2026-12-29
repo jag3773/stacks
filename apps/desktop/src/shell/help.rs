@@ -20,6 +20,8 @@ pub(super) struct Help {
     /// The sections and the width of the last frame that drew them as they are: the sections far
     /// from the window are then drawn as empty boxes of their measured height (`render_help`).
     pub(super) laid: std::cell::RefCell<Option<(Vec<&'static str>, gpui::Pixels)>>,
+    /// The picked row has just changed: the list scrolls to it when it is next drawn.
+    pub(super) follow: std::rc::Rc<std::cell::Cell<bool>>,
 }
 
 /// What prevents keys from becoming a shortcut as they are.
@@ -92,9 +94,8 @@ impl Shell {
         self.help_rows(cx).into_iter().flat_map(|(_, rows)| rows).filter_map(|row| row.action).collect()
     }
 
-    /// Up and down in the help: the picked row, among those whose keys can be changed.
-    // ponytail: the list does not scroll to the picked row; searching brings it back
-    // on screen. One `ScrollHandle` per section if the need is confirmed.
+    /// Up and down in the help: the picked row, among those whose keys can be changed; the list follows it
+    /// (see `keep_in_sight`).
     pub(super) fn help_step(&mut self, down: bool, cx: &mut Context<Self>) {
         let actions = self.help_actions(cx);
         let at = self.help.sel.and_then(|sel| actions.iter().position(|action| *action == sel));
@@ -105,7 +106,32 @@ impl Shell {
             (Some(at), false) => at.saturating_sub(1),
         };
         self.help.sel = actions.get(next).copied();
+        self.help.follow.set(true);
         cx.notify();
+    }
+
+    /// Laid over the picked row: once after a step, it scrolls the list so that the row is in sight. Where the row
+    /// lies is known only when it is placed, so the scroll shows at the frame after.
+    fn keep_in_sight(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (scroll, follow, me) = (self.help.scroll.clone(), self.help.follow.clone(), cx.entity());
+        let slack = self.theme.px(8.);
+        gpui::canvas(
+            move |row, _, cx| {
+                if !follow.take() {
+                    return;
+                }
+                let (view, offset) = (scroll.bounds(), scroll.offset());
+                let (above, below) = (view.top() + slack - row.top(), row.bottom() + slack - view.bottom());
+                let by = if above > px(0.) { above } else { -below.max(px(0.)) };
+                if by != px(0.) {
+                    scroll.set_offset(point(offset.x, (offset.y + by).min(px(0.))));
+                    cx.defer(move |cx| me.update(cx, |_, cx| cx.notify()));
+                }
+            },
+            |_, _, _, _| (),
+        )
+        .absolute()
+        .size_full()
     }
 
     /// Awaits the keys of the shortcut for `action`.
@@ -173,8 +199,8 @@ impl Shell {
         let mut usual: Vec<String> =
             defaults().into_iter().filter(|bind| bind.action == action).map(|bind| bind.keys).collect();
         usual.dedup();
-        // Back to its original keys: nothing left to remember for this action.
-        if usual == [keys.clone()] {
+        // Back to its original keys, or to none if it had none: nothing left to remember for this action.
+        if usual == [keys.clone()] || usual.is_empty() && keys.is_empty() {
             self.changes.remove(action);
         } else {
             self.changes.insert(action.to_string(), keys.clone());
@@ -208,7 +234,12 @@ impl Shell {
     /// Applies `changes`: the bindings in effect change right away, without restarting.
     pub(super) fn rebind(&mut self, cx: &mut Context<Self>) {
         let open = editable();
-        self.bound = keys::effective(&defaults(), &self.changes, &|action| open.contains(action));
+        let defaults = defaults();
+        // The commands that have no key of their own, and that can be given one.
+        let mut keyless: Vec<&'static str> =
+            open.iter().copied().filter(|action| !defaults.iter().any(|bind| bind.action == *action)).collect();
+        keyless.sort();
+        self.bound = keys::effective(&defaults, &keyless, &self.changes, &|action| open.contains(action));
         install(cx, &self.bound);
         cx.notify();
     }
@@ -478,7 +509,7 @@ impl Shell {
                         .flex_col()
                         .gap_1()
                         .rounded(t.small())
-                        .when(chosen, |d| d.bg(t.selection_idle()))
+                        .when(chosen, |d| d.relative().bg(t.selection_idle()).child(self.keep_in_sight(cx)))
                         .child(div().flex().gap_3().child(keys).child(
                             div().flex_1().min_w_0().text_color(if chosen { t.text } else { t.soft }).child(row.effect),
                         ))

@@ -62,22 +62,26 @@ pub fn button_turned(
         )
 }
 
-/// A shortcut ("Ctrl+Maj+C") as one badge per key, in a row; nothing when it is empty.
+/// A shortcut ("Ctrl+Maj+C") as one badge per key, in a row; nothing when it is empty. Two shortcuts of one
+/// action ("F10 / Ctrl+Maj+P") have a bare "/" between their badges: without it they read as one combination.
 /// `on`: the row behind is selected, so the badges are lighter than it.
 pub fn keycaps(keys: &str, t: Theme, on: bool) -> Div {
-    let caps = logic::commands::keycaps(keys).into_iter().map(|key| {
-        div()
-            .min_w(t.px(20.))
-            .px(t.px(6.))
-            .rounded(t.small())
-            .flex()
-            .justify_center()
-            .bg(if on { t.panel.opacity(0.7) } else { t.code_bg })
-            .text_size(t.px(11.5))
-            .text_color(if on { t.text } else { t.soft })
-            .child(key)
-    });
-    div().flex().items_center().gap(t.px(3.)).children(caps)
+    let text = || div().text_size(t.px(11.5)).text_color(if on { t.text } else { t.soft });
+    let mut row = div().flex().items_center().gap(t.px(3.));
+    for (i, keys) in keys.split(" / ").enumerate() {
+        row = row.children((i > 0).then(|| text().child("/")));
+        row = row.children(logic::commands::keycaps(keys).into_iter().map(|key| {
+            text()
+                .min_w(t.px(20.))
+                .px(t.px(6.))
+                .rounded(t.small())
+                .flex()
+                .justify_center()
+                .bg(if on { t.panel.opacity(0.7) } else { t.code_bg })
+                .child(key)
+        }));
+    }
+    row
 }
 
 /// Tooltip of an icon button: what it does and, if it has one, its shortcut. Without it,

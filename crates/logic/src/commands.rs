@@ -78,11 +78,17 @@ pub fn arrange(mut list: Vec<Command>, here: Option<Group>) -> (Vec<Command>, us
     (list, count)
 }
 
-/// Keys as read on a keyboard ("Ctrl+Shift+C") into separate keys, to show each
-/// in its badge; "Ctrl++" keeps its "+".
+/// Keys as read on a keyboard ("Ctrl+Shift+C", or "⇧⌘C" on a Mac) into separate keys, to show each
+/// in its badge; "Ctrl++" and "⌘+" keep their "+".
 pub fn keycaps(keys: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut rest = keys;
+    // The signs of the modifiers stand side by side; a "+" after them joins a word ("⌘+click"), or is the key.
+    while let Some(sign) = rest.chars().next().filter(|c| "⌃⌥⇧⌘".contains(*c)) {
+        out.push(sign.into());
+        rest = &rest[sign.len_utf8()..];
+        rest = rest.strip_prefix('+').filter(|word| !word.is_empty()).unwrap_or(rest);
+    }
     while !rest.is_empty() {
         match rest.find('+') {
             // A leading "+" is the key itself.
@@ -167,5 +173,12 @@ mod tests {
         assert_eq!(keycaps("F10"), ["F10"]);
         assert_eq!(keycaps("Alt+Haut"), ["Alt", "↑"]);
         assert!(keycaps("").is_empty());
+        // The signs of a Mac, with no "+" between them.
+        assert_eq!(keycaps("⇧⌘C"), ["⇧", "⌘", "C"]);
+        assert_eq!(keycaps("⌘+"), ["⌘", "+"]);
+        assert_eq!(keycaps("⌘+clic"), ["⌘", "clic"]);
+        assert_eq!(keycaps("⌘+⇧+clic"), ["⌘", "⇧", "clic"]);
+        assert_eq!(keycaps("⌥⌘Début"), ["⌥", "⌘", "Début"]);
+        assert_eq!(keycaps("⌫"), ["⌫"]);
     }
 }

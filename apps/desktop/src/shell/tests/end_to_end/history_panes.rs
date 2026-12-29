@@ -104,8 +104,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // the one in force, and nothing for an action that has none.
     let keys = |cx: &mut gpui::VisualTestContext, what: nav::Do| cx.update(|_, cx| what.keys(cx));
     assert_eq!(keys(cx, nav::Do::Rename), "F2");
-    assert_eq!(keys(cx, nav::Do::Duplicate), format!("{MOD}+D"));
-    assert_eq!(keys(cx, nav::Do::Bold), format!("{MOD}+B"));
+    assert_eq!(keys(cx, nav::Do::Duplicate), keys::show("secondary-d"));
+    assert_eq!(keys(cx, nav::Do::Bold), keys::show("secondary-b"));
     assert_eq!(keys(cx, nav::Do::OpenLink), format!("{MOD}+clic"));
     assert_eq!(keys(cx, nav::Do::Icon), "");
     shell.update(cx, |s, cx| s.key_set("nav::Rename", "f6".into(), &[], cx));
