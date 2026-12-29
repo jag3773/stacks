@@ -19,7 +19,7 @@ The list is a [`.base` file](bases.md) in your vault, so you can sort it, filter
 
 1. Type an ISBN, a DOI, an arXiv ID, a PubMed ID, a web address, or the title of a book. For a title, you can add its first author. A title of one word is not looked up: enter that one by hand.
 2. `Enter` looks it up. The dialog shows the note as it will be written, and where. Nothing is written yet.
-3. `Enter` again files it, and opens the note. **Undo** in the message puts it in the trash, unless you have changed it since.
+3. `Enter` again files it, and opens the note. **Undo** in the message, for a minute, puts it in the trash, unless you have changed it since.
 
 - **You already have it.** The dialog says so without asking anyone, and `Enter` opens the note you have.
 - **Nothing was found, or you are offline.** The dialog says which, and keeps what you typed. Try again, or choose **Enter by hand**.
@@ -29,7 +29,7 @@ Looking something up sends what you typed, and nothing else from your vault, to 
 
 ## Enter one by hand
 
-**New reference without a lookup** in the palette, or **Enter by hand** in the dialog. Only the title is needed. Write the authors one to a line: `Enter` makes a line, `Ctrl + Enter` files the source. The identifier you typed before is kept.
+**New reference without a lookup** in the palette, or **Enter by hand** in the dialog. Only the title is needed. Write the authors one to a line: `Enter` makes a line, `Ctrl + Enter` files the source. The identifier you typed before is kept. If your library has the source already, the form says so and keeps what you typed: open the note you have, or correct the identifier.
 
 ## Cite a source
 
@@ -63,6 +63,8 @@ The message says what was left out: a citekey that is not in your library, a sou
 
 **Export bibliography** writes one file with all your sources, at the place and in the format the settings say: CSL-JSON, BibLaTeX or BibTeX. A filter, such as `status: processed`, keeps only some of them. If something is wrong with a source, a report says what.
 
+A file with that name that Stacks did not write, or that was changed since, is not replaced without asking: it may be the export of another program. The export done by itself leaves it alone, and a message offers to **Review** it.
+
 With **Write it again when a source changes** on, the file is written again a few seconds after a source changes. This needs **File, complete and export by itself** too.
 
 **Copy bibliography entry for current reference** copies the entry of one source, in the same format.
@@ -71,9 +73,9 @@ With **Write it again when a source changes** on, the file is written again a fe
 
 **Import from Zotero** reads a whole Zotero library. In Zotero, install the Better BibTeX extension, choose **File**, then **Export Library**, with the format Better BibTeX JSON, and save the file in your vault. Nothing changes in Zotero.
 
-**Import bibliography file** reads a CSL-JSON, BibTeX, BibLaTeX or RIS file of your vault. The **Import** button of the library's list opens it.
+**Import bibliography file** reads a CSL-JSON, BibTeX, BibLaTeX or RIS file of your vault. The **Import** button of the library's list opens it. Each of the two windows has a button that leads to the other.
 
-1. Choose the file. The newest ones of your vault are offered.
+1. Choose the file. The newest ones of your vault are offered. If there is none, the window says so and shows you the folder where to save one: it is then listed.
 2. Say what to do with what it holds:
    - for Zotero, what each collection becomes: a collection, a reading status, or nothing. **Read the file** lists them;
    - which tags become properties, one rule to a line: `Own = owned: true`, or `Reviewed-in-* = status: processed`;
@@ -84,7 +86,7 @@ With **Write it again when a source changes** on, the file is written again a fe
 
 What you have already is found by its file name, its citekey, its Zotero link, its DOI or ISBN, or its title: importing the same file again updates your notes and makes no doubles. The text of your notes is never changed. PDFs that are not in the vault are listed, not copied.
 
-A report note opens at the end, with every list. **Undo**, in the message, gives your notes back the text they had and puts the new ones in the trash. **Undo last import** does the same later. A note written in since stays as it is, and is named.
+A report note opens at the end, with every list. **Undo**, in the message, for a minute, gives your notes back the text they had and puts the new ones in the trash. **Undo last import** does the same later. A note written in since stays as it is, and is named.
 
 ## The inbox
 
@@ -95,8 +97,9 @@ A PDF without a DOI or an ISBN is filed under its title or its file name.
 What cannot be filed stays where it is: a clip without an address, a PDF that is damaged or needs a password. `Ctrl + Alt + I` shows it, with the reason under each name:
 
 - `Enter`, or **File it now**, tries again. **File all** does so for everything, and so does **Process inbox now** in the palette.
-- **Enter by hand** opens the form for a file no service knows. The file goes with the source you describe.
+- **Enter by hand** opens the form for a file no service knows. The file goes with the source you describe. `Esc` goes back to the inbox.
 - `Ctrl + Enter`, or **Open**, opens it.
+- `Esc`, or a click beside the list, closes it. The list of duplicates and the reports close in the same way. A window where you typed or chose something does not close on a click beside it.
 
 Without a network, a source waits and is tried again, less and less often.
 
@@ -118,9 +121,9 @@ You can set a status, add a collection or remove one, make the citekeys again, o
 - **Regenerate citekey for current note** makes the citekey again. A note named after its citekey is renamed, and the links to it follow. Citations written `[@citekey]` in your drafts do not.
 - **Review duplicate references** lists the notes that describe the same source: same DOI, ISBN or address, or same title and year. `Enter` compares a pair. Choose the note to keep, then, where the notes disagree, the value to keep. Properties, tags, text and links are put together, and the other note goes to the trash. **Merge duplicates of current reference** does it for the open source. To merge notes that Stacks did not find, select them in the list and choose **Merge**.
 - **Repair attachment links** finds the files that sources lost, and links the files named after a source to it. You see each repair before it is done.
-- **Check library health** opens a page with all of this in one place: sources without a citekey, or not named after it, the same citekey twice, attachments not found, properties missing, a status unchanged for a long time. Each line opens the note or puts it right. The page follows the vault while it is open. **Save as a note** writes it in `Stacks health check.md`, beside the folder of your sources.
+- **Check library health** opens a page with all of this in one place: sources without a citekey, or not named after it, the same citekey twice, attachments not found, properties missing, a status unchanged for a long time. Each line opens the note or puts it right. The page follows the vault while it is open. If the check fails, it says why, and **Check again** tries once more. **Save as a note** writes it in `Stacks health check.md`, beside the folder of your sources.
 
-**Undo**, in the message that follows, takes any of these back, links and names included. A note written in since stays as it is, and is named. The way back is there for a minute, unless you close the message. From the keyboard, **Do what the last message offers** in the palette presses its button. A note a merge brought back also stays in the trash.
+**Undo**, in the message that follows, takes any of these back, links and names included. A note written in since stays as it is, and is named. The way back is there for a minute, unless you close the message, also when only a part was done. From the keyboard, **Do what the last message offers** in the palette presses its button. A note a merge brought back also stays in the trash.
 
 ## The PDF of a source
 
@@ -128,7 +131,7 @@ With a source open:
 
 - **Find PDF for current reference** looks for a copy that is free to read: on Unpaywall, if you gave an address in the settings, and on the page of the source. It shows where each copy comes from. Choose one and `Enter` downloads it. What is not a PDF is refused, and you can try another.
 - **Extract annotations for current note** writes the highlights and comments of its PDF in the note. What you wrote around them stays. In the list of your sources, select several and choose **Extract highlights** to do them all.
-- **Complete current reference** looks up a source that has an identifier and no citekey yet.
+- **Complete current reference** looks up a source that has an identifier and no citekey yet. **Undo**, in the message, takes it back.
 
 The menu of a source in the side panel has the most used of these commands.
 
@@ -136,11 +139,11 @@ The settings can take the highlights each time a PDF is saved by another program
 
 ## Read on a tablet
 
-Choose the **Tablet folder** in the settings: a folder outside the vault that your reading app syncs. Then:
+Choose the **Tablet folder** in the settings: a folder that your reading app syncs. A folder of the vault is refused. Then:
 
 1. Give a source the status that sends it (`reading` at first), or use **Send PDF to tablet folder**. A copy of its PDF goes there.
 2. Read and highlight on the tablet.
-3. When the file comes back, Stacks brings it into the vault, writes its highlights in the note and changes its status, if the settings name one. **Check tablet folder for returned PDFs** does it at once.
+3. When the file comes back, Stacks brings it into the vault, writes its highlights in the note and changes its status, if the settings name one. **Check tablet folder for returned PDFs** does it at once, and lists what it did.
 
 If the PDF changed in both places, Stacks changes nothing by itself. A message offers to **Review**: you see both copies, with their date, their size and how many highlights they have, and choose the one to go on with. The other is kept beside it. `Esc` decides later: the PDF is then named as waiting for your choice, and the next check asks again.
 
