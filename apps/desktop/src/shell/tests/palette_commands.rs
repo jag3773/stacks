@@ -96,14 +96,14 @@ fn a_command_that_answers_to_every_word_comes_before_a_new_note(cx: &mut TestApp
     let runs = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).runs()).unwrap_or_default())
     };
-    // « Ajouter une référence », whose other names are « source doi isbn ».
+    // « Ajouter une source », by a word of its name in any order.
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("source ajouter");
     settle(cx);
     assert_eq!(runs(cx), ["app::AddSource"]);
     cx.simulate_keystrokes("enter");
     settle(cx);
-    assert!(shell.read_with(cx, |s, _| s.dialog.is_some()), "Enter opens « Ajouter une référence »");
+    assert!(shell.read_with(cx, |s, _| s.dialog.is_some()), "Enter opens « Ajouter une source »");
     cx.simulate_keystrokes("escape");
     settle(cx);
     // The settings too, though they are listed when nothing is typed, and before a note that only has the letters.

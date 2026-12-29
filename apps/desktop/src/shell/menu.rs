@@ -253,10 +253,15 @@ impl Shell {
         }
     }
 
+    /// The file the active pane shows: the picture or the table as well as the note. None under a list page or the
+    /// health page: the note they hide is not what one acts on.
+    pub(super) fn file_shown(&self) -> Option<&PathBuf> {
+        self.pane().displayed_path().filter(|_| !self.pane().listed())
+    }
+
     /// A row menu's entry on the file of the active pane; "Show as a list" lists its folder.
     pub(super) fn file_do(&mut self, what: Do, window: &mut Window, cx: &mut Context<Self>) {
-        // What the pane shows, the picture or the table as well as the note.
-        let Some(path) = self.pane().displayed_path().cloned() else {
+        let Some(path) = self.file_shown().cloned() else {
             let first = tr("Open a file first", "Ouvrez d'abord un fichier");
             return self.say(Tone::Info, first, cx);
         };

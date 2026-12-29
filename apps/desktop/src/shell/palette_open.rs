@@ -257,8 +257,10 @@ impl Shell {
         use gpui::Action as _;
         let is = |names: &[&str]| names.contains(&action);
         let pane = self.pane();
-        pane.displayed_path().is_none()
+        self.file_shown().is_none()
             && is(&[
+                RenameFile::name_for_type(),
+                TrashFile::name_for_type(),
                 nav::OpenAside::name_for_type(),
                 nav::SetIcon::name_for_type(),
                 nav::ShowFolder::name_for_type(),

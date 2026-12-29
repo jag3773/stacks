@@ -108,9 +108,13 @@ impl CommandSpec {
 /// A row menu's gesture on the file shown, and on it alone: were it one of several rows marked in the tree, the
 /// menu would take them all.
 fn on_file_shown(this: &mut Shell, what: nav::Do, window: &mut Window, cx: &mut Context<Shell>) {
-    let Some(path) = this.pane().displayed_path().cloned() else {
-        let none =
-            tr("This is not a file yet: write something first", "Ce n'est pas encore un fichier : écrivez d'abord");
+    let Some(path) = this.file_shown().cloned() else {
+        let none = match this.pane().shows_note() {
+            true => {
+                tr("This is not a file yet: write something first", "Ce n'est pas encore un fichier : écrivez d'abord")
+            }
+            false => tr("Open a file first", "Ouvrez d'abord un fichier"),
+        };
         return this.say(Tone::Info, none, cx);
     };
     this.nav.clear_marked();
@@ -400,7 +404,8 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(commands::reveal_label()).icon("export.svg").group(Note),
         s::<nav::MoveTo>()
             .does(|this, window, cx| this.file_do(nav::Do::MoveTo, window, cx))
-            .label(tr("Move the note to a folder…", "Déplacer la note vers un dossier…")).icon("folder-plus.svg").group(Note),
+            .label(tr("Move the note to a folder…", "Déplacer la note vers un dossier…")).icon("folder-plus.svg").group(Note)
+            .also("file le fichier"),
         s::<nav::SetIcon>()
             .does(|this, window, cx| this.file_do(nav::Do::Icon, window, cx))
             .label(tr("Icon of the note…", "Icône de la note…")).icon("heart.svg").group(Note),
@@ -570,6 +575,12 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .does(|this, window, cx| this.tab_to_side(Side::Down, window, cx))
             .label(tr("Move the tab to the pane below", "Déplacer l'onglet vers le volet du dessous")).icon("c-down.svg").group(Go)
             .help(tr("Move the tab to the pane below (split off if there is none)", "Déplacer l'onglet vers le volet du dessous (découpé s'il n'y en a pas)")).edit(),
+        // Before the rows that close more: Enter on « close » closes one tab.
+        s::<ClosePane>()
+            .does(|this, window, cx| this.close_tab(this.active, window, cx))
+            .label(tr("Close tab", "Fermer l'onglet")).icon("close.svg").group(Go)
+            .help(tr("Save and close the focused tab; keep it open if saving fails", "Enregistrer et fermer l'onglet actif ; le garder ouvert si l'enregistrement échoue")).edit()
+            .key("secondary-w"),
         s::<CloseOtherTabs>()
             .does(|this, window, cx| this.close_other_tabs(this.active, window, cx))
             .label(tr("Close the other tabs of the pane", "Fermer les autres onglets du volet")).icon("close.svg").group(Go)
@@ -645,8 +656,9 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         // After the row that opens the trash: Enter on « trash » shows it, and puts nothing in it.
         s::<TrashFile>()
             .does(|this, window, cx| on_file_shown(this, nav::Do::Trash, window, cx))
-            // Its other name stands in the label, not in `also`: Enter on a note called « trash » must not do it.
-            .label(tr("Delete the file (move it to the trash)", "Supprimer le fichier (le mettre à la corbeille)")).icon("trash.svg").group(Vault)
+            // Its other name stands in the label, not in `also`: Enter on a note called « trash » must not do it. The
+            // label does not say « move »: that is the command that takes the file to a folder.
+            .label(tr("Delete the file (to the trash)", "Supprimer le fichier (à la corbeille)")).icon("trash.svg").group(Vault)
             .help(tr("Move the open file to the trash; the message that says so undoes it", "Mettre le fichier ouvert à la corbeille ; le message qui le dit l'annule")).edit(),
         s::<VaultHealth>()
             .does(|this, window, cx| this.open_health(window, cx))
@@ -758,11 +770,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .does(|this, window, cx| this.focus_side(Side::Down, window, cx))
             .help(tr("Go to the pane below", "Aller au volet du dessous")).edit()
             .key(if cfg!(target_os = "macos") { "cmd-alt-down" } else { "alt-shift-down" }),
-        s::<ClosePane>()
-            .does(|this, window, cx| this.close_tab(this.active, window, cx))
-            .label(tr("Close tab", "Fermer l'onglet")).icon("close.svg").group(Go)
-            .help(tr("Save and close the focused tab; keep it open if saving fails", "Enregistrer et fermer l'onglet actif ; le garder ouvert si l'enregistrement échoue")).edit()
-            .key("secondary-w"),
         s::<ReopenTab>()
             .does(|this, window, cx| this.reopen_tab(window, cx))
             .label(tr("Reopen closed tab", "Rouvrir l'onglet fermé")).icon("clock.svg").group(Go)

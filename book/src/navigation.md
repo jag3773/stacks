@@ -43,7 +43,7 @@ The same keys work in every view. The calendar has its own arrows.
 | `←` `→` | tree and tags: fold or unfold a folder or a tag. Graph: move to the nearest note on that side. |
 | `Tab` | graph: walk through the notes linked to the selected one |
 | `Tab`, `Shift + Tab` | tree, recent and tags: go along the buttons of the panel and of the rail. A ring shows which one has the keys; `Enter` or `Space` presses it. |
-| `F2`, `Delete` (`Cmd + Delete` on macOS) | tree, recent and tags: rename the selected note or folder, move it to the trash. For the open file, from anywhere: **Rename the file…** and **Delete the file** in the palette |
+| `F2`, `Delete` (`Cmd + Delete` on macOS) | tree, recent and tags: rename the selected note or folder, move it to the trash. For the open file, from anywhere: **Rename the file…** and **Delete the file (to the trash)** in the palette |
 | `Ctrl + Shift + N` | new folder, next to the selected line of the tree |
 | `Esc` | back to the note |
 

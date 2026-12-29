@@ -37,7 +37,7 @@ A click opens any of them. The first key you type clears the page.
 - Notes whose name matches come first. CSV tables, pictures and diagrams are found by their file name too (`contacts.csv`).
 - Then come the notes whose text contains every word you typed (from two letters), with the line where the first word appears.
 - Each row shows the note's folder and, on the right, how long ago it was written. A line of keys under the list reminds the main gestures.
-- Commands and settings are found too, by the words of their name or by another name they have: `add source` finds **Add reference**. They come after the notes named by what you typed.
+- Commands and settings are found too, by the words of their name or by another name they have: `add reference` finds **Add source**. They come after the notes named by what you typed.
 - If no note has that name, **Create** makes it. A command that has every word you typed comes before it, so `Enter` runs the command rather than making a note.
 - `#` lists the notes carrying a tag.
 - `>` switches to the command palette: `>bold`, `>delete row`.

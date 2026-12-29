@@ -253,7 +253,7 @@ fn starts_words(query: &str, text: &str) -> bool {
 
 /// The place of a command among those that match, `None` when it does not. Its label starts with what was typed;
 /// then each typed word starts a word of its label (`new fol`: "New folder"), or else of its label or its other
-/// names (`add source`: "Add reference", also `source doi isbn`); then the rest, which only holds it (`graph`:
+/// names (`add reference`: "Add source", also `reference doi isbn`); then the rest, which only holds it (`graph`:
 /// "Graph of the notes" comes before "bibliography"). 0 is left to the one named by what was typed. No subsequence, unlike notes:
 /// `plan` would bring up « Annuler le remplacement ».
 fn rank(query: &str, label: &str, also: &str) -> Option<usize> {
@@ -1240,11 +1240,11 @@ mod tests {
 
     #[test]
     fn the_words_typed_are_looked_for_in_the_label_and_the_other_names_together() {
-        let add = |query| rank(query, "Add reference", "source doi isbn");
+        let add = |query| rank(query, "Add source", "reference doi isbn");
         // One word in the label, the other among its names, in any order, each by its start.
-        assert_eq!((add("add source"), add("source add"), add("ad sou")), (Some(3), Some(3), Some(3)));
-        assert_eq!((add("add"), add("ref"), add("doi")), (Some(1), Some(2), Some(3)));
-        assert_eq!((add("add note"), add("addsource")), (None, None), "every word is needed");
+        assert_eq!((add("add reference"), add("reference add"), add("ad ref")), (Some(3), Some(3), Some(3)));
+        assert_eq!((add("add"), add("sou"), add("doi")), (Some(1), Some(2), Some(3)));
+        assert_eq!((add("add note"), add("addreference")), (None, None), "every word is needed");
         // In the middle of a word: found, after « Create ».
         assert_eq!(rank("graph", "Export bibliography", ""), Some(LOOSE));
     }

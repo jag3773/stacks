@@ -64,10 +64,11 @@ fn the_palette_renames_and_trashes_the_file_shown(cx: &mut TestAppContext) {
     assert!(!root.join("Beta.md").exists() && root.join("Gamma.md").exists());
     let undo = shell.read_with(cx, |s, _| s.toasts.iter().any(|t| t.text.contains("Mis à la corbeille")));
     assert!(undo);
-    // A new note is no file yet: it says so rather than do nothing.
+    // A new note is no file yet: the menus and a chosen shortcut say so rather than do nothing.
     shell.update_in(cx, |s, window, cx| s.new_note_in(None, window, cx));
     settle(cx);
-    run(cx, "renommer");
+    cx.dispatch_action(crate::actions::RenameFile);
+    settle(cx);
     assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Info, "pas encore un fichier")));
 }
 
@@ -158,4 +159,77 @@ fn a_command_without_keys_can_be_given_some(cx: &mut TestAppContext) {
     // Taken, they are said to be.
     let bound = shell.read_with(cx, |s, _| s.bound.clone());
     assert_eq!(keys::clashes(&bound, &defaults(), "app::Today", "secondary-shift-u"), ["app::SaveLayout"]);
+}
+
+/// A page of its own hides the note: what acts on the file shown leaves that note alone, says why, and is not offered.
+#[gpui::test]
+fn a_note_under_a_list_or_health_page_is_not_the_file_shown(cx: &mut TestAppContext) {
+    use crate::actions::{RenameFile, TrashFile};
+    let (root, shell, cx, _config) = start(cx, "palette-covered");
+    fs::create_dir(root.join("Autre")).unwrap();
+    fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
+    let offered = |cx: &mut Cx| {
+        let (list, _) = shell.update_in(cx, |s, window, cx| s.palette_commands(window, cx));
+        ["app::RenameFile", "app::TrashFile", "nav::MoveTo", "nav::SetIcon"]
+            .map(|name| list.iter().any(|command| command.action == name))
+    };
+    type Page = fn(&mut Shell, &mut Window, &mut Context<Shell>);
+    let pages: [(&str, Page); 3] = [
+        ("a folder", |s, window, cx| s.open_listing(s.vault.clone().unwrap().join("Autre"), window, cx)),
+        ("the health", |s, window, cx| s.open_health(window, cx)),
+        ("the settings", |s, window, cx| s.open_settings(None, window, cx)),
+    ];
+    for (what, page) in pages {
+        open(&shell, cx, &root.join("Alpha.md"));
+        assert_eq!(offered(cx), [true; 4], "on the note, before {what}");
+        shell.update_in(cx, page);
+        settle(cx);
+        assert_eq!(offered(cx), [false; 4], "{what}");
+        for action in [Box::new(TrashFile) as Box<dyn gpui::Action>, Box::new(RenameFile), Box::new(nav::MoveTo)] {
+            let name = action.name();
+            shell.update(cx, |s, _| s.toasts.clear());
+            cx.update(|window, cx| window.dispatch_action(action, cx));
+            settle(cx);
+            assert!(root.join("Alpha.md").exists(), "{what}: {name} took the hidden note");
+            let said =
+                shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Info, "Ouvrez d'abord un fichier"));
+            assert!(said, "{what}: {name}");
+        }
+    }
+}
+
+/// Enter runs the first command found: the words of a harmless one do not lead to one that takes files or tabs away.
+#[gpui::test]
+fn enter_runs_what_the_words_say(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "palette-first");
+    fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
+    open(&shell, cx, &root.join("Alpha.md"));
+    let first = |cx: &mut Cx, typed: &str| {
+        cx.simulate_keystrokes("secondary-p");
+        cx.simulate_input(typed);
+        settle(cx);
+        let runs = shell.read_with(cx, |s, cx| s.palette.as_ref().unwrap().read(cx).runs());
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        runs.first().copied()
+    };
+    let mut found: Vec<_> = ["déplacer fichier", "déplacer le fichier", "fermer", "corbeille", "supprimer fichier"]
+        .map(|typed| (typed, first(cx, typed)))
+        .into();
+    let english = ["move file", "move the file", "move file to", "close", "trash", "delete file"];
+    logic::lang::in_english(|| found.extend(english.map(|typed| (typed, first(cx, typed)))));
+    let wanted = [
+        ("déplacer fichier", "nav::MoveTo"),
+        ("déplacer le fichier", "nav::MoveTo"),
+        ("fermer", "app::ClosePane"),
+        ("corbeille", "app::RestoreTrash"),
+        ("supprimer fichier", "app::TrashFile"),
+        ("move file", "nav::MoveTo"),
+        ("move the file", "nav::MoveTo"),
+        ("move file to", "nav::MoveTo"),
+        ("close", "app::ClosePane"),
+        ("trash", "app::RestoreTrash"),
+        ("delete file", "app::TrashFile"),
+    ];
+    assert_eq!(found, wanted.map(|(typed, runs)| (typed, Some(runs))));
 }
