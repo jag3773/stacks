@@ -7,7 +7,7 @@ A pane holds as many files as you like, as in a code editor.
 - **Opening**: a click on a file in the tree, a note chosen in the palette, a link followed, a new note: each opens in a tab of its own, right of the one shown. If the file is already open, its tab comes to the front instead. A note is open only once.
 - **Previewing**: browsing the tree with the arrows previews notes in a single tab, in italics. The next note browsed replaces it. Opening it for good keeps it.
 - **The row of tabs** is the top of the page. An orange line runs under the tab shown (a grey one in the panes the keys are not in). A click shows a tab. Its cross, or the middle button, closes it. A dot in place of the cross says it is not saved yet.
-- **More tabs than the row holds**: a small arrow at its right end lists them all. The mouse wheel scrolls the row.
+- **More tabs than the row holds**: a small arrow at its right end lists them all. The mouse wheel scrolls the row. The tab shown comes wholly into view when it changes, when its name does, and when the row gets wider or narrower.
 - **The title of the window** is the name of the tab shown: a note, a list, the library, the settings, the graph. It is what the system shows where it lists the windows.
 
 | Key | Action |

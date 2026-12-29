@@ -162,8 +162,8 @@ impl Shell {
         let t = self.theme;
         let tabs = self.groups[group].tabs.clone();
         let shown = self.groups[group].shown;
-        // Brought into view once when it changes, so the wheel stays free afterwards. gpui scrolls with
-        // the places of the last frame: a bar not drawn yet (at startup) asks for one more frame.
+        // Brought into view once when it changes, so the wheel stays free afterwards; again when its width or the
+        // room does, seen once the row is laid out (below). A bar not drawn yet (at startup) asks for one more frame.
         if self.groups[group].seen != Some(shown)
             && let Some(at) = tabs.iter().position(|tab| *tab == shown)
         {
@@ -287,6 +287,7 @@ impl Shell {
         // one more frame.
         let scroll = self.groups[group].scroll.clone();
         let (more, me) = (scroll.max_offset().x > px(0.), cx.entity());
+        let place = tabs.iter().position(|tab| *tab == shown);
         div()
             .id(("tabs", group))
             .debug_selector(move || format!("tabs-{group}"))
@@ -337,8 +338,19 @@ impl Shell {
             )
             .child(
                 gpui::canvas(
-                    move |_, _, cx| {
-                        if (scroll.max_offset().x > px(0.)) != more {
+                    move |_, window, cx| {
+                        // The tab shown has another name, or the row another width: it may be cut.
+                        let now = place
+                            .and_then(|at| scroll.bounds_for_item(at))
+                            .map(|tab| (tab.size.width, scroll.bounds().size.width));
+                        let before = window.with_global_id("tab-shown".into(), |id, window| {
+                            window.with_element_state(id, |before, _| (before.flatten(), now))
+                        });
+                        let resized = before.is_some() && before != now;
+                        if let Some(at) = place.filter(|_| resized) {
+                            scroll.scroll_to_item(at);
+                        }
+                        if resized || (scroll.max_offset().x > px(0.)) != more {
                             cx.defer(move |cx| me.update(cx, |_, cx| cx.notify()));
                         }
                     },
