@@ -7,10 +7,10 @@ pub(super) fn rows() -> Vec<CommandSpec> {
     vec![
         s::<AddSource>()
             .does(|this, window, cx| this.add_source(window, cx))
-            .label(tr("Add reference", "Ajouter une référence"))
+            .label(tr("Add source", "Ajouter une source"))
             .icon("i-book.svg")
             .group(Library)
-            .also("source doi isbn")
+            .also("reference doi isbn")
             .help(tr(
                 "Add a source to the library, from its DOI, ISBN, address or title",
                 "Ajouter une source à la bibliothèque, depuis son DOI, son ISBN, son adresse ou son titre",

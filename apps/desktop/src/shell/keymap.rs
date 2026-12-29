@@ -41,8 +41,8 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
         Row::text(format!("{} › {word}", if palette.is_empty() { "Palette" } else { &palette }), effect)
     };
     let click = tr("click", "clic");
-    let shift = tr("Shift", "Maj");
-    let word = if cfg!(target_os = "macos") { "Alt" } else { "Ctrl" };
+    let (alt, shift) = (keys::ALT, keys::shift());
+    let word = if cfg!(target_os = "macos") { alt } else { MOD };
     let mut sections = vec![
         (
             tr("Library", "Bibliothèque"),
@@ -192,6 +192,8 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
                 k!(nav::Rename),
                 k!(nav::Duplicate),
                 k!(nav::Trash),
+                k!(RenameFile),
+                k!(TrashFile),
                 t(&format!("{MOD}+{click} / {shift}+{click}"), tr("Select several rows: move, duplicate, trash them together", "Sélectionner plusieurs lignes : les déplacer, dupliquer, jeter ensemble")),
                 t(tr("Right click", "Clic droit"), tr("Copy the link or the path, set an icon, show a folder or a tag as a list…", "Copier le lien ou le chemin, donner une icône, afficher un dossier ou un tag en liste…")),
                 k!(FocusNext),
@@ -225,7 +227,7 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
                 t("---", tr("Alone on a line of a box: a compartment (UML class)", "Seul sur une ligne d'une boîte : un compartiment (classe UML)")),
                 t("«interface»  + static x: int  abstract f()", tr("In a class: a stereotype line, then members; static is underlined, abstract in italics; name : Type is an object", "Dans une classe : une ligne de stéréotype, puis des membres ; static est souligné, abstract en italique ; nom : Type est un objet")),
                 t(&format!("{shift}+{click} / {MOD}+{click}"), tr("Add a shape to the selection, or take it out", "Ajouter une forme à la sélection, ou l'en retirer")),
-                t(&format!("Alt+{click}"), tr("Select what lies under the selection at that spot, then round to the top: shapes stacked, an arrow under a filled shape", "Sélectionner ce qui est sous la sélection à cet endroit, puis revenir au-dessus : formes empilées, flèche sous une forme remplie")),
+                t(&format!("{alt}+{click}"), tr("Select what lies under the selection at that spot, then round to the top: shapes stacked, an arrow under a filled shape", "Sélectionner ce qui est sous la sélection à cet endroit, puis revenir au-dessus : formes empilées, flèche sous une forme remplie")),
                 t(tr("Delete", "Suppr"), tr("Remove the selection", "Retirer la sélection")),
                 k!(canvas::Duplicate),
                 k!(canvas::Undo),
@@ -378,13 +380,13 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
                 k!(editor::InlineCode),
                 p(tr("formatting bar", "barre de mise en forme"), tr("Under the note, centered: bold, italic, underline, strikethrough, highlight (five colors), code, link, lists, tasks, table (in a table: add or delete a row or a column); a lit button means the selection has the style, click again to remove it; only the active pane shows it; in a narrow note it folds into a button at the bottom, in the middle, that opens it; hide it with the palette", "Sous la note, au centre : gras, italique, souligné, barré, surligné (cinq couleurs), code, lien, listes, tâches, tableau (dans un tableau : ajouter ou supprimer une ligne ou une colonne) ; un bouton allumé : la sélection a le style, un second clic le retire ; seul le pane actif la montre ; dans une note étroite, elle se replie en un bouton en bas, au centre, qui l'ouvre ; masquable par la palette")),
                 k!(editor::SelectNext),
-                t(&format!("Alt+{click}"), tr("Add a cursor", "Ajouter un curseur")),
+                t(&format!("{alt}+{click}"), tr("Add a cursor", "Ajouter un curseur")),
                 k!(editor::InsertLink),
                 t(
                     tr("Embed a section", "Incorporer une section"),
                     tr(
-                        "![[Note#Heading]] alone on a line shows that heading and what is under it, up to the next heading of the same level, in place and live: ![[Note]] the whole note (without its front matter), ![[Note#^id]] the block that ends with ^id. Framed, with the source's name at the top right: a click on it, or a double click on the frame, opens the note there (Alt+Left comes back). Typing ![[Note# offers the headings of the note, #^ its blocks. Read-only; an embed that leads back to itself says so, and three levels are shown at most. Renaming the note or the heading rewrites the embeds and links to it",
-                        "![[Note#Titre]] seul sur une ligne montre ce titre et ce qu'il y a dessous, jusqu'au titre suivant de même niveau, sur place et en direct : ![[Note]] toute la note (sans son en-tête), ![[Note#^id]] le bloc qui finit par ^id. Dans un cadre, avec le nom de la source en haut à droite : un clic dessus, ou un double clic sur le cadre, ouvre la note à cet endroit (Alt+Gauche revient). Taper ![[Note# propose les titres de la note, #^ ses blocs. Lecture seule ; une incorporation qui revient sur elle-même le dit, et trois niveaux s'affichent au plus. Renommer la note ou le titre réécrit les incorporations et les liens qui y mènent",
+                        "![[Note#Heading]] alone on a line shows that heading and what is under it, up to the next heading of the same level, in place and live: ![[Note]] the whole note (without its front matter), ![[Note#^id]] the block that ends with ^id. Framed, with the source's name at the top right: a click on it, or a double click on the frame, opens the note there (Back returns). Typing ![[Note# offers the headings of the note, #^ its blocks. Read-only; an embed that leads back to itself says so, and three levels are shown at most. Renaming the note or the heading rewrites the embeds and links to it",
+                        "![[Note#Titre]] seul sur une ligne montre ce titre et ce qu'il y a dessous, jusqu'au titre suivant de même niveau, sur place et en direct : ![[Note]] toute la note (sans son en-tête), ![[Note#^id]] le bloc qui finit par ^id. Dans un cadre, avec le nom de la source en haut à droite : un clic dessus, ou un double clic sur le cadre, ouvre la note à cet endroit (Précédent y ramène). Taper ![[Note# propose les titres de la note, #^ ses blocs. Lecture seule ; une incorporation qui revient sur elle-même le dit, et trois niveaux s'affichent au plus. Renommer la note ou le titre réécrit les incorporations et les liens qui y mènent",
                     ),
                 ),
                 k!(editor::OpenEmbed),
@@ -437,9 +439,12 @@ pub(super) fn defaults() -> Vec<keys::Bind> {
 }
 
 /// Replaces all of the app's bindings with these.
-pub(super) fn install(cx: &mut App, binds: &[keys::Bind]) {
-    let binds: Vec<KeyBinding> = binds
+pub(super) fn install(cx: &mut App, bound: &[keys::Bind]) {
+    // The keys of the menu bar come before the app's, so that these win where they are the same.
+    let menus = command_table::menu_bar::bindings(bound);
+    let binds: Vec<KeyBinding> = menus
         .iter()
+        .chain(bound)
         .filter_map(|bind| {
             let mut action = cx.build_action(bind.action, None).ok()?;
             if action.as_any().is::<crate::ui::widgets::Press>() {
@@ -451,8 +456,10 @@ pub(super) fn install(cx: &mut App, binds: &[keys::Bind]) {
         .collect();
     cx.clear_key_bindings();
     cx.bind_keys(binds);
+    command_table::menu_bar::show(cx);
 }
 
 pub(super) fn bind_keys(cx: &mut App) {
+    command_table::menu_bar::listen(cx);
     install(cx, &defaults());
 }

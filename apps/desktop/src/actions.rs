@@ -111,6 +111,21 @@ actions!(
         ZoomIn,
         ZoomOut,
         ZoomReset,
+        RenameFile,
+        TrashFile,
+        About,
+        Hide,
+        HideOthers,
+        ShowAll,
+        Minimize,
+        ZoomWindow,
+        ToggleFullScreen,
+        EditUndo,
+        EditRedo,
+        EditCut,
+        EditCopy,
+        EditPaste,
+        EditSelectAll,
         Quit
     ]
 );

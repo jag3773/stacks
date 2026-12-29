@@ -236,8 +236,15 @@ impl Render for Sheet {
                 }
             }))
             .on_action(cx.listener(|this, _: &SelectAll, _, cx| this.select_all(cx)))
-            .on_action(cx.listener(|this, _: &WidenColumn, _, cx| this.step_width(1., cx)))
-            .on_action(cx.listener(|this, _: &NarrowColumn, _, cx| this.step_width(-1., cx)))
+            // On a Mac, Option+. and Option+, are ≥ and ≤ in a cell being written.
+            .on_action(cx.listener(|this, _: &WidenColumn, _, cx| match &this.edit {
+                Some(_) if cfg!(target_os = "macos") => cx.propagate(),
+                _ => this.step_width(1., cx),
+            }))
+            .on_action(cx.listener(|this, _: &NarrowColumn, _, cx| match &this.edit {
+                Some(_) if cfg!(target_os = "macos") => cx.propagate(),
+                _ => this.step_width(-1., cx),
+            }))
             .on_action(cx.listener(|this, _: &FitColumn, _, cx| this.fit_selection(cx)))
             .on_action(cx.listener(|this, _: &ResetColumnWidths, _, cx| this.reset_widths(cx)))
             .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))

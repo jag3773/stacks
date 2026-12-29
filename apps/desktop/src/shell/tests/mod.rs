@@ -9,6 +9,7 @@ mod board_header;
 mod calendar_head;
 mod canvas_nesting;
 mod canvas_text;
+mod command_gaps;
 mod current_file;
 mod docks;
 mod drops;
@@ -33,6 +34,8 @@ mod layout;
 mod layouts;
 mod library;
 mod linked;
+#[cfg(target_os = "macos")]
+mod mac_keys;
 mod meanwhile;
 mod missing;
 mod motion;

@@ -316,11 +316,16 @@ impl Editor {
         if self.refresh_find(cx) { self.show_hit(cx) } else { cx.notify() }
     }
 
-    /// One of the search's settings switched: case, whole words, regular expression.
+    /// One of the search's settings switched: case, whole words, regular expression. With no search open, the key
+    /// goes on: on a Mac, Option with a letter types a character (Option+C is ç).
     pub(super) fn find_flip(&mut self, option: logic::search::FindOption, cx: &mut Context<Self>) {
-        if let Some(find) = &mut self.find {
-            find.options.flip(option);
-        }
+        let Some(find) = &mut self.find else {
+            if cfg!(target_os = "macos") {
+                cx.propagate();
+            }
+            return;
+        };
+        find.options.flip(option);
         self.find_changed(cx);
     }
 

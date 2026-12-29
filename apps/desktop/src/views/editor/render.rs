@@ -65,6 +65,9 @@ impl Render for Editor {
                 this.each(cx, |this, cx| this.delete(Motion::WordRight, cx))
             }),
         )
+        .on_action(
+            cx.listener(|this, _: &DeleteToStart, _, cx| this.each(cx, |this, cx| this.delete(Motion::Home, cx))),
+        )
         .on_action(cx.listener(|this, _: &SelectNext, _, cx| this.select_next(cx)))
         .on_action(cx.listener(|this, _: &SelectAll, _, cx| {
             this.more.clear();
@@ -117,7 +120,12 @@ impl Render for Editor {
         .on_action(cx.listener(|this, _: &TableSortDesc, _, cx| this.table_op(TableOp::SortDesc, cx)))
         .on_action(cx.listener(|this, _: &TableTranspose, _, cx| this.table_op(TableOp::Transpose, cx)))
         .on_action(cx.listener(|this, _: &OpenEmbed, _, cx| this.open_embed_here(cx)))
-        .on_action(cx.listener(|this, _: &TableAutoSum, _, cx| this.auto_sum(cx)))
+        // Nothing to add up here: on a Mac the key goes on, and types its character (Option+= is ≠).
+        .on_action(cx.listener(|this, _: &TableAutoSum, _, cx| {
+            if !this.auto_sum(cx) && cfg!(target_os = "macos") {
+                cx.propagate();
+            }
+        }))
         .on_action(cx.listener(|this, _: &TableCopyResults, _, cx| this.copy_results(cx)))
         .on_action(cx.listener(|this, _: &AlignLeft, _, cx| this.align(":--", cx)))
         .on_action(cx.listener(|this, _: &AlignCenter, _, cx| this.align(":-:", cx)))

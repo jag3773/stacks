@@ -97,6 +97,7 @@ actions!(
         Delete,
         DeleteWordLeft,
         DeleteWordRight,
+        DeleteToStart,
         Left,
         Right,
         Up,
