@@ -225,3 +225,45 @@ fn a_line_never_runs_under_its_control(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// What agents may do is kept like any other setting, and its arrows go the way its choices are drawn.
+#[gpui::test]
+fn what_agents_may_do_is_kept(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "settings-agents");
+    cx.simulate_keystrokes("secondary-,");
+    shell.update(cx, |s, cx| s.show_section(Section::Agents, cx));
+    settle(cx);
+    let at = cx.debug_bounds("settings-access-read-only").expect("the choice").center();
+    cx.simulate_click(at, gpui::Modifiers::none());
+    settle(cx);
+    assert!(config::load(config::File::Settings).contains("agents=read-only\n"));
+    // Left: « Lecture et écriture », drawn first. Right: back.
+    cx.simulate_keystrokes("left");
+    assert!(!config::load(config::File::Settings).contains("agents="));
+    cx.simulate_keystrokes("right");
+    assert!(config::load(config::File::Settings).contains("agents=read-only\n"));
+}
+
+/// The fields on screen follow the theme and the text size: what they show of the cursor and the selection is theirs.
+#[gpui::test]
+fn the_fields_on_screen_follow_the_theme(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "settings-fields");
+    cx.simulate_keystrokes("secondary-shift-f");
+    shell.update_in(cx, |s, window, cx| s.set_help(true, window, cx));
+    settle(cx);
+    let looks = |cx: &mut gpui::VisualTestContext| {
+        shell.read_with(cx, |s, cx| {
+            let (query, with) = s.vault_fields().expect("the vault search");
+            let help = s.help.find.clone().expect("the help's search");
+            [query, with, help].map(|field| (field.read(cx).theme().bg, field.read(cx).theme().size))
+        })
+    };
+    let before = looks(cx);
+    let dark = shell.read_with(cx, |s, _| s.theme.bg == gpui::Hsla::from(gpui::rgb(THEMES[0].1[0])));
+    shell.update_in(cx, |s, window, cx| {
+        s.set_prefs(|p| (p.theme, p.size) = (THEMES[if dark { 1 } else { 0 }].0.into(), 20.), window, cx)
+    });
+    let now = shell.read_with(cx, |s, _| (s.theme.bg, s.theme.size));
+    assert!(before.iter().all(|look| *look != now));
+    assert_eq!(looks(cx), [now; 3]);
+}

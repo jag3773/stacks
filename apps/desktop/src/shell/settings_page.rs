@@ -256,8 +256,8 @@ impl Row {
                 "stacks mcp permet à un agent de lire et d'écrire le coffre avec les règles de Stacks : liens, corbeille, schémas. Rien ne quitte cet ordinateur.",
             ),
             Row::Access => tr(
-                "Read only: the agent cannot write, rename or trash anything.",
-                "Lecture seule : l'agent ne peut rien écrire, renommer ni mettre à la corbeille.",
+                "Read only: an agent cannot write, rename or trash anything. This changes the configuration below: copy it to your agent again for it to take effect.",
+                "Lecture seule : un agent ne peut rien écrire, renommer ni mettre à la corbeille. Ceci change la configuration ci-dessous : copiez-la de nouveau dans votre agent pour qu'il en tienne compte.",
             ),
             Row::Client => tr(
                 "Add this to the client's configuration file, next to its other servers.",
@@ -339,8 +339,6 @@ pub(super) struct SettingsPage {
     pub(super) sel: Option<Row>,
     /// The picked row must be scrolled into view on the next frame.
     reveal: bool,
-    /// The agents' configuration is shown for a read-only server.
-    pub(super) read_only: bool,
     /// The row whose text was just copied: its button says so for a moment.
     copied: Option<Row>,
     /// The setting of the library being typed.
@@ -362,7 +360,6 @@ impl SettingsPage {
             section: Section::Appearance,
             sel: None,
             reveal: false,
-            read_only: false,
             copied: None,
             edit: None,
             remote: None,
@@ -595,7 +592,8 @@ impl Shell {
                     self.toggle_updates(cx);
                 }
             }
-            Row::Access => self.settings.read_only = by < 0,
+            // « Read only » is the choice on the right.
+            Row::Access => self.set_read_only(by > 0, window, cx),
             _ => return false,
         }
         cx.notify();
@@ -632,7 +630,7 @@ impl Shell {
                 self.set_prefs(|p| p.motion = if p.motion == "off" { "on" } else { "off" }.into(), window, cx)
             }
             Row::Updates => self.toggle_updates(cx),
-            Row::Access => self.settings.read_only = !self.settings.read_only,
+            Row::Access => self.set_read_only(!self.read_only(), window, cx),
             Row::Size => self.resize_text(None, window, cx),
             Row::Font => self.choose_setting(Setting::Font, window, cx),
             Row::Mono => self.choose_setting(Setting::Mono, window, cx),
@@ -649,11 +647,20 @@ impl Shell {
         cx.notify();
     }
 
+    /// The agents' configuration is shown for a read-only server.
+    fn read_only(&self) -> bool {
+        self.prefs.agents == READ_ONLY
+    }
+
+    fn set_read_only(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_prefs(|p| p.agents = if on { READ_ONLY } else { "" }.into(), window, cx);
+    }
+
     /// Copies the agents' configuration of `row`; its button says « Copied » for a moment.
     fn settings_copy(&mut self, row: Row, cx: &mut Context<Self>) {
         let text = match row {
-            Row::Claude => claude_command(&program(), self.settings.read_only),
-            _ => client_json(&program(), self.settings.read_only),
+            Row::Claude => claude_command(&program(), self.read_only()),
+            _ => client_json(&program(), self.read_only()),
         };
         cx.write_to_clipboard(ClipboardItem::new_string(text));
         self.settings.copied = Some(row);
@@ -1067,7 +1074,7 @@ impl Shell {
                 .into_any_element(),
             ),
             Row::Access => {
-                let read_only = self.settings.read_only;
+                let read_only = self.read_only();
                 let both = [
                     ("full", tr("Read and write", "Lecture et écriture"), false),
                     ("read-only", tr("Read only", "Lecture seule"), true),
@@ -1080,9 +1087,9 @@ impl Shell {
                         .children(both.into_iter().map(|(id, label, ro)| {
                             choice(gpui::SharedString::from(format!("settings-access-{id}")), label, read_only == ro, t)
                                 .debug_selector(move || format!("settings-access-{id}"))
-                                .on_click(cx.listener(move |this, _, _, cx| {
+                                .on_click(cx.listener(move |this, _, window, cx| {
                                     this.settings.sel = Some(Row::Access);
-                                    this.settings.read_only = ro;
+                                    this.set_read_only(ro, window, cx);
                                     cx.notify();
                                 }))
                         }))
@@ -1238,8 +1245,8 @@ impl Shell {
                 .debug_selector(|| "settings-git-state".into())
                 .into_any_element(),
             ),
-            Row::Client => Some(block(client_json(&program(), self.settings.read_only))),
-            Row::Claude => Some(block(claude_command(&program(), self.settings.read_only))),
+            Row::Client => Some(block(client_json(&program(), self.read_only()))),
+            Row::Claude => Some(block(claude_command(&program(), self.read_only()))),
             _ => None,
         };
         (control, below)
@@ -1308,8 +1315,11 @@ impl Shell {
     }
 }
 
-/// The user guide, online.
-pub(super) const GUIDE: &str = "https://github.com/jag3773/stacks/blob/main/book/src/settings.md";
+/// The user guide, online: its table of contents.
+pub(super) const GUIDE: &str = "https://github.com/jag3773/stacks/blob/main/book/src/SUMMARY.md";
+
+/// The value of `Prefs::agents` for agents that may only read.
+const READ_ONLY: &str = "read-only";
 
 #[cfg(test)]
 mod tests {
@@ -1323,6 +1333,16 @@ mod tests {
         for section in Section::ALL {
             assert!(Row::ALL.iter().any(|row| row.section() == section), "{section:?} has no row");
         }
+    }
+
+    #[test]
+    fn the_guide_opens_on_its_contents() {
+        let page = GUIDE.split("/blob/main/").nth(1).unwrap();
+        let text = std::fs::read_to_string(std::path::Path::new("../..").join(page)).unwrap();
+        assert!(
+            text.contains("](first-steps.md)") && text.contains("](settings.md)"),
+            "every chapter is one click away"
+        );
     }
 
     #[test]

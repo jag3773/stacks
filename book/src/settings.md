@@ -34,7 +34,7 @@ It opens as a tab of the active pane, like a note. Put it next to a note to try 
 - **Files & links**: the vault (its folder, **Open another…**, **Clone…**), where new notes and daily notes go, the trash (**Restore…**), the [configuration folder](vault.md#configuration-files).
 - **Library**: where your sources go and how they are written. See [below](#the-library).
 - **Sync & backup**: git (the server the vault syncs with, the time of the last sync, **Sync now**, or **Connect…** for a vault not linked yet), and a backup of the whole vault. See [Syncing a vault](sync.md).
-- **Agents**: what [`stacks mcp`](agents.md) gives an agent, **Read and write** or **Read only**, and the configuration to copy: the JSON for Claude Desktop, Cursor, VS Code and the others, and the command for Claude Code. Both name this copy of Stacks by its full path. **Copy** puts it on the clipboard.
+- **Agents**: what [`stacks mcp`](agents.md) gives an agent, **Read and write** or **Read only**, and the configuration to copy. The choice is kept, and changes that configuration: copy it to the agent again for it to take effect. There are two: the JSON for Claude Desktop, Cursor, VS Code and the others, and the command for Claude Code. Both name this copy of Stacks by its full path. **Copy** puts it on the clipboard.
 - **Shortcuts**: how many you changed, and the list itself (the help panel, `F1`), where you [change them](#changing-a-shortcut).
 - **Updates & about**: the version, **Check now**, the daily check on or off (see [Updates](updates.md)), the guide, the code and Ko-fi.
 
@@ -116,6 +116,7 @@ These choices are kept in a file named `settings`, in the [configuration folder]
 | `rename` | `on`, `off` | Editor › **Rename the file when its title changes** | |
 | `vim` | `on`, `off` | Editor › **Vim keys** | `vim keys`, see [Vim keys](vim.md) |
 | `motion` | `on`, `off` | Appearance › **Animations** | `animations` |
+| `agents` | `read-only` for a configuration that only lets agents read | Agents | |
 | `updates` | `off` to stop the daily check | Updates & about › **Check for updates** | `updates`, see [Updates](updates.md) |
 
 ## Changing a shortcut

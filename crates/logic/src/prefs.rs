@@ -22,6 +22,8 @@ pub struct Prefs {
     pub rename: String,
     /// Vim keys in the notes: `on`, anything else leaves them off.
     pub vim: String,
+    /// What the configuration offered to agents lets them do: `read-only`, anything else is read and write.
+    pub agents: String,
 }
 
 impl Prefs {
@@ -40,6 +42,7 @@ impl Prefs {
             motion: String::new(),
             rename: String::new(),
             vim: String::new(),
+            agents: String::new(),
         };
         for (key, value) in text.lines().filter_map(|line| line.split_once('=')) {
             match key {
@@ -54,6 +57,7 @@ impl Prefs {
                 "motion" => prefs.motion = value.into(),
                 "rename" => prefs.rename = value.into(),
                 "vim" => prefs.vim = value.into(),
+                "agents" => prefs.agents = value.into(),
                 _ => {}
             }
         }
@@ -74,6 +78,7 @@ impl Prefs {
             ("motion", &self.motion),
             ("rename", &self.rename),
             ("vim", &self.vim),
+            ("agents", &self.agents),
         ];
         for (key, value) in chosen {
             if !value.is_empty() {
@@ -115,6 +120,10 @@ mod tests {
         let vim = Prefs::parse("vim=on\n");
         assert_eq!((vim.vim.as_str(), prefs.vim.as_str()), ("on", ""));
         assert_eq!(Prefs::parse(&vim.to_text()), vim);
+        // What agents may do: absent until chosen.
+        let agents = Prefs::parse("agents=read-only\n");
+        assert_eq!((agents.agents.as_str(), prefs.agents.as_str()), ("read-only", ""));
+        assert_eq!(Prefs::parse(&agents.to_text()), agents);
         assert!(!prefs.to_text().contains("page=") && !prefs.to_text().contains("wide="));
     }
 }
