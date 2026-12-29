@@ -144,7 +144,7 @@ impl Shell {
         let updates = self.prefs.updates;
         let installable = self.update.as_ref().filter(|r| r.asset.is_some()).map(|r| r.version.clone());
         let lists = self.pane().shows_note() && !self.board_shown(cx);
-        let swap = !self.swapped.is_empty();
+        let swap = self.swapped_here();
         let (commands, here) = self.palette_commands(window, cx);
         let context = self.here_group(cx).1;
         let dot = self.health_dot(cx).then(<crate::actions::VaultHealth as gpui::Action>::name_for_type);

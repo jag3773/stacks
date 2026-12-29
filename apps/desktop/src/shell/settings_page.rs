@@ -347,6 +347,8 @@ pub(super) struct SettingsPage {
     pub(super) remote: Option<String>,
     /// Time of the last sync that succeeded in this session.
     pub(super) synced: Option<String>,
+    /// A vault is being cloned: one at a time.
+    pub(super) cloning: bool,
     scroll: gpui::ScrollHandle,
     /// Width of the page at the last frame: under `NARROW`, the sections go above.
     width: std::rc::Rc<std::cell::Cell<Pixels>>,
@@ -364,6 +366,7 @@ impl SettingsPage {
             edit: None,
             remote: None,
             synced: None,
+            cloning: false,
             scroll: gpui::ScrollHandle::new(),
             width: Default::default(),
         }

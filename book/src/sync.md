@@ -16,7 +16,7 @@ Put the vault in a folder synced by iCloud, Dropbox, Google Drive or Syncthing. 
 
 ![The git sync: commit, then fetch, merge and push, again while the server rejects the push, three times at most](img/git-sync.svg)
 
-A message says what was sent and received, or why it failed. The sync button of the rail turns while it runs; a red dot says the last sync failed.
+A message says what was sent and received, or why it failed. The sync button of the rail turns while it runs; a red dot says the last sync of this vault failed.
 
 ### Conflicts
 
@@ -35,7 +35,7 @@ The trash (`.trash`) is left out of the repository, through a `.gitignore`. A re
 
 ### On another computer
 
-**Clone a vault from a git address…**, in the palette or on the welcome screen, asks for the address and a folder, then opens the clone as the vault. The vault's folder is named after the last part of the address, without `.git`, and must not exist yet.
+**Clone a vault from a git address…**, in the palette or on the welcome screen, asks for the address and a folder, then opens the clone as the vault. The vault's folder is named after the last part of the address, without `.git`, and must not exist yet. Vaults are cloned one at a time. If the open vault cannot be left when the clone is ready (it is syncing, or a note cannot be saved), Stacks says where the clone is, and **Switch vault** lists it.
 
 ### Requirements
 

@@ -33,7 +33,7 @@ impl Shell {
         config::keep(config::File::Vaults, &vaults::write(&self.vaults));
     }
 
-    /// The vault at `root` was just opened: the list remembers it, and when.
+    /// The vault at `root` was just opened, or cloned: the list remembers it, and when.
     pub(super) fn remember_vault(&mut self, root: &Path) {
         vaults::remember(&mut self.vaults, root, now());
         self.save_vaults();
@@ -75,6 +75,9 @@ impl Shell {
         self.keep_session(cx);
         self.set_vault(root.clone(), window, cx);
         if self.vault.as_ref() == Some(&root) {
+            // How the sync went, and with which server, was the other vault's.
+            self.sync_broken = false;
+            (self.settings.synced, self.settings.remote) = (None, None);
             self.bring_back(&root, window, cx);
         }
     }
