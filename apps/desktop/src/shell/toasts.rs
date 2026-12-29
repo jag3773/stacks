@@ -47,13 +47,16 @@ pub(super) enum Offer {
     ShowInbox,
     /// More messages than fit.
     ShowMessages,
+    /// The bibliography file is not the app's own: exporting asks whether to replace it.
+    ExportOver,
 }
 
 /// Display duration of a status message.
 pub(super) const TOAST: Duration = Duration::from_secs(4);
 /// A failure is read, not glanced at: it stays longer, and a click or Esc takes it away.
 pub(super) const FAILED: Duration = Duration::from_secs(12);
-/// How long the way back from a change of many notes is offered: there is no other.
+/// How long a message with something to do is there: the way back from what the library did, which has no other
+/// door, or what it offers to show.
 const WAY_BACK: Duration = Duration::from_secs(60);
 
 impl Shell {
@@ -110,7 +113,8 @@ impl Shell {
         if tone != Tone::Busy {
             // A failure stays longest; a long message is given time to be read.
             let text_len = self.toasts.last().map_or(0, |t| t.text.chars().count());
-            let far = self.toasts.last().is_some_and(|t| matches!(t.undo, Some(Undo::Library(_))));
+            let back = |undo: &Undo| matches!(undo, Undo::Library(_) | Undo::Import | Undo::TrashNew(..));
+            let far = self.toasts.last().is_some_and(|t| t.offer.is_some() || t.undo.as_ref().is_some_and(back));
             let lasts = if far {
                 WAY_BACK
             } else if tone == Tone::Failed {
@@ -146,6 +150,7 @@ impl Shell {
             Offer::ReviewCommand => self.with_command(window, cx, |_, _, _| {}),
             Offer::ShowInbox => self.show_inbox(window, cx),
             Offer::ShowMessages => self.show_messages(window, cx),
+            Offer::ExportOver => self.export_bibliography(window, cx),
         }
     }
 
@@ -163,14 +168,19 @@ impl Shell {
         cx.notify();
     }
 
-    /// Esc: the failures still shown go away.
+    /// Esc: the failures still shown go away. One that holds the way back stays: work half done is undone from there.
     pub(super) fn dismiss_failures(&mut self) {
-        self.toasts.retain(|t| t.tone != Tone::Failed);
+        self.toasts.retain(|t| t.tone != Tone::Failed || t.undo.is_some());
     }
 
-    /// A success removes the errors still shown.
+    /// A success, a save for instance, removes the errors still shown, in the same way.
     pub(super) fn calm(&mut self) {
-        self.toasts.retain(|t| t.tone != Tone::Failed);
+        self.dismiss_failures();
+    }
+
+    /// The last import is another one, or none: a message about the one before no longer offers to undo it.
+    pub(super) fn forget_import(&mut self) {
+        self.toasts.retain(|t| t.undo != Some(Undo::Import));
     }
 
     /// A message of this tone contains `part`.
@@ -182,13 +192,37 @@ impl Shell {
 
 /// Background of a status message or of the update banner.
 pub(super) fn status_card(t: Theme) -> Div {
-    crate::ui::widgets::floating(t).pl_3().pr_2().py_1p5().text_size(t.font_body()).flex().items_center().gap_3()
+    // It is over the page and over a dialog: a click on it reaches neither.
+    crate::ui::widgets::floating(t)
+        .occlude()
+        .pl_3()
+        .pr_2()
+        .py_1p5()
+        .text_size(t.font_body())
+        .flex()
+        .items_center()
+        .gap_3()
 }
 
 impl Shell {
-    /// Status messages, stacked above the word counter: a click removes them.
+    /// How far the messages stand above their usual place, so that they leave the buttons at the bottom of a page
+    /// alone: the formatting bar, that bar opened above its button in a narrow note, the bar of the notes selected in
+    /// a list.
+    fn toasts_lift(&self, cx: &App) -> Pixels {
+        let rises = self.panes.iter().map(|pane| match pane.list_view() {
+            Some(list) if !list.read(cx).selected().is_empty() => 56.,
+            None if pane.shows_note() => pane.editor.read(cx).bar_rise(),
+            _ => 0.,
+        });
+        self.theme.px(62. + rises.fold(0., f32::max)) - px(20.)
+    }
+
+    /// Status messages, stacked above the word counter and the formatting bar: a click removes them.
     pub(super) fn render_toasts(&self, cx: &mut Context<Self>) -> Vec<Div> {
-        let t = self.theme;
+        if self.toasts.is_empty() {
+            return Vec::new();
+        }
+        let (t, lift, last) = (self.theme, self.toasts_lift(cx), self.toasts.len());
         self.toasts
             .iter()
             .map(|toast| {
@@ -211,11 +245,16 @@ impl Shell {
                     _ => icon.into_any_element(),
                 };
                 let card = status_card(t)
+                    .debug_selector(move || format!("toast-card-{id}"))
+                    .min_w_0()
                     .max_w(t.px(440.))
                     .child(icon)
                     .child(div().debug_selector(move || format!("toast-{id}")).min_w_0().child(toast.text.clone()));
                 // A job goes on whether its message is seen or not: it is stopped, not dismissed.
                 if let Some(job) = toast.job {
+                    if !self.library.jobs.can_stop(job) {
+                        return card;
+                    }
                     let stop = ui::widgets::text_button(("toast-stop", id), tr("Stop", "Arrêter"), t)
                         .debug_selector(|| "toast-stop".into())
                         .tab_index(0)
@@ -249,7 +288,7 @@ impl Shell {
                     }))
                     .children(toast.offer.map(|offer| {
                         let label = match offer {
-                            Offer::CheckTablet | Offer::ReviewCommand => tr("Review", "Examiner"),
+                            Offer::CheckTablet | Offer::ReviewCommand | Offer::ExportOver => tr("Review", "Examiner"),
                             Offer::ShowInbox | Offer::ShowMessages => tr("Show", "Afficher"),
                         };
                         act("toast-offer", label).on_mouse_down(
@@ -271,6 +310,12 @@ impl Shell {
                             cx.notify();
                         }),
                     )
+            })
+            .enumerate()
+            // In a row of its own, a card is never wider than a narrow window.
+            .map(|(nth, card)| {
+                let row = div().w_full().flex().justify_end().child(card);
+                row.when(nth + 1 == last, |row| row.mb(lift))
             })
             .collect()
     }

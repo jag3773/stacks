@@ -29,8 +29,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     // Status messages: a click removes the one it targets, the others go by themselves after four
     // seconds; the one of an operation in progress stays, until the message that gives its outcome.
     shell.update(cx, |s, cx| s.say(Tone::Busy, "En cours", cx));
-    let view = cx.update(|window, _| window.viewport_size());
-    cx.simulate_click(point(view.width - px(60.), view.height - px(70.)), gpui::Modifiers::none());
+    cx.run_until_parked();
+    let id = shell.read_with(cx, |s, _| s.toasts.last().unwrap().id);
+    let card = cx.debug_bounds(format!("toast-card-{id}").leak()).unwrap();
+    cx.simulate_click(card.center(), gpui::Modifiers::none());
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "titres") && !s.told(Tone::Busy, "")));
     shell.update(cx, |s, cx| s.say(Tone::Busy, "En cours", cx));
     cx.executor().advance_clock(TOAST);

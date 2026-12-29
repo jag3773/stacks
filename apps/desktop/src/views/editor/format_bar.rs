@@ -84,6 +84,16 @@ impl Editor {
         }
     }
 
+    /// How much higher than in the bottom row the bar reaches, at the interface's scale of 1, when it is open above the
+    /// button that collapses it: its buttons then go to the next line as they need.
+    pub fn bar_rise(&self) -> f32 {
+        if self.bar.at != Some(Bar::Compact) || !self.bar.open {
+            return 0.;
+        }
+        let room = (f32::from(self.viewport.size.width) / self.theme.ui - 42.).max(26.);
+        36. + 26. * ((BAR_WIDTH / room).ceil() - 1.)
+    }
+
     /// The note is too narrow for the bar: it collapses into a button.
     #[cfg(test)]
     pub fn bar_folded(&self) -> bool {
