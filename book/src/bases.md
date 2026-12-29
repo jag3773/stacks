@@ -15,6 +15,8 @@ A `.base` file is a list of notes: which ones, in what order, with which propert
 
 A click on the name opens the note, and a click on a link in a cell follows it; with `Ctrl + Shift` they open to the side. When you come back with `Alt + Left`, the list is as you left it.
 
+In a narrow pane, the filter and the buttons go under the title, so that the title can be read whole.
+
 ## Filter and sort
 
 - **Type** to filter: the rows that hold the text in any cell stay. `status: read` looks in one column, by its title. `Down` or `Enter` goes back to the rows, `Esc` clears the filter.

@@ -61,8 +61,9 @@ impl ListView {
                     .flex_wrap()
                     .items_center()
                     .gap(t.px(8.))
-                    // In a narrow page the filter and the buttons go under the title.
-                    .child(title.flex_1().min_w(t.px(150.)).truncate())
+                    // It counts for all its words: what has no room beside it goes under it, and it is cut only when
+                    // the whole line is too short.
+                    .child(title.flex_grow_1().max_w_full().truncate())
                     .child(filter)
                     .children(actions),
             )
