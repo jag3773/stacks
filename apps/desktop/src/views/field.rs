@@ -226,13 +226,16 @@ impl Render for Field {
             return field.child(shown);
         }
         // The cursor kept in sight: after drawing, the line moves by what it went out of the frame.
-        let (scroll, at, room) = (self.scroll.clone(), self.line.cursor(), t.px(6.));
+        let (scroll, at, len, room) = (self.scroll.clone(), self.line.cursor(), self.text().len(), t.px(6.));
         let follow = canvas(
             |_, _, _| (),
             move |frame, _, window, _| {
                 let Some(caret) = layout.position_for_index(at) else { return };
-                let x = caret.x - layout.bounds().left();
+                let left = layout.bounds().left();
+                let (x, end) = (caret.x - left, layout.position_for_index(len).map_or(caret.x, |end| end.x) - left);
                 let was = scroll.get();
+                // A shorter text took the place of a long one: no more is hidden at its start than has to be.
+                let most = (end + room - frame.size.width).max(gpui::px(0.));
                 let now = if x - was > frame.size.width - room {
                     x - frame.size.width + room
                 } else if x < was {
@@ -240,8 +243,9 @@ impl Render for Field {
                 } else {
                     was
                 };
+                let now = now.min(most);
                 if now != was {
-                    scroll.set(now.max(gpui::px(0.)));
+                    scroll.set(now);
                     window.refresh();
                 }
             },
