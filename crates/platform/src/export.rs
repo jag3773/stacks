@@ -14,7 +14,7 @@ pub fn save(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 /// `link` puts the staged file in place. A disk without hard links (exFAT, FAT: most USB keys) refuses every one: the
-/// name is then taken by making the file, which refuses an existing one all the same, and the bytes go in it.
+/// name is then taken by an empty file, which refuses an existing one all the same, and the staged one takes its place.
 fn publish(path: &Path, bytes: &[u8], link: impl Fn(&Path, &Path) -> io::Result<()>) -> io::Result<()> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let dir = path.parent().unwrap_or(Path::new("."));
@@ -31,7 +31,7 @@ fn publish(path: &Path, bytes: &[u8], link: impl Fn(&Path, &Path) -> io::Result<
         file.sync_all()?;
         drop(file);
         match link(&temp, path) {
-            Err(e) if e.kind() != io::ErrorKind::AlreadyExists => copy(path, bytes),
+            Err(e) if e.kind() != io::ErrorKind::AlreadyExists => take(&temp, path),
             done => done,
         }
     })();
@@ -39,15 +39,15 @@ fn publish(path: &Path, bytes: &[u8], link: impl Fn(&Path, &Path) -> io::Result<
     result
 }
 
-fn copy(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = fs::File::create_new(path)?;
-    let written = file.write_all(bytes).and_then(|()| file.sync_all());
-    if written.is_err() {
-        // A part of a document must not pass for the whole: this file is ours, just made.
-        drop(file);
+/// A kill in between leaves an empty file, never a part of a document that would pass for the whole.
+fn take(temp: &Path, path: &Path) -> io::Result<()> {
+    drop(fs::File::create_new(path)?);
+    let put = fs::rename(temp, path);
+    if put.is_err() {
+        // This file is ours, just made.
         let _ = fs::remove_file(path);
     }
-    written
+    put
 }
 
 #[cfg(test)]
@@ -67,6 +67,30 @@ mod tests {
         assert!(publish(&dir.join("absent/copie.md"), b"", none).is_err());
         assert_eq!(fs::read(&path).unwrap(), b"texte");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "nothing staged is left");
+    }
+
+    /// The name is taken empty, then gets the whole copy at once: a kill never leaves a part of it there.
+    #[test]
+    fn a_disk_without_hard_links_never_has_a_part_of_the_copy() {
+        let dir = TempDir::new("export-whole");
+        let path = dir.join("copie.md");
+        let none = || Err(io::Error::from(io::ErrorKind::Unsupported));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let staged = std::cell::Cell::new(0);
+            let look = |temp: &Path, _: &Path| {
+                staged.set(fs::metadata(temp)?.ino());
+                none()
+            };
+            publish(&path, b"texte", look).unwrap();
+            assert_eq!(fs::metadata(&path).unwrap().ino(), staged.get(), "the file written and synced beside it");
+            fs::remove_file(&path).unwrap();
+        }
+        // The copy cannot be put there: the name taken for it is given back.
+        let lost = |temp: &Path, _: &Path| fs::remove_file(temp).and_then(|()| none());
+        assert!(publish(&path, b"texte", lost).is_err());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
     }
 
     #[test]

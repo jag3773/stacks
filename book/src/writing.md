@@ -162,7 +162,7 @@ Headings inside code blocks are not listed.
 - **Copy note as plain text** removes presentation using the rules below.
 - **Save a Markdown copy…** and **Save a text copy…** ask for a destination. A file is never replaced, even after the system dialog confirms it: the copy gets a number (`Note 2.md`), and the message gives its name.
 - These actions use the **whole note**, including unsaved edits. A selected passage does not change their scope. The original path, text and unsaved state stay as they were.
-- Saving publishes a complete copy atomically. A disk that cannot do so, such as many USB keys, gets the copy written directly, and a copy cut short is removed.
+- Saving publishes a complete copy atomically. On a disk that cannot do so in one step, such as many USB keys, a copy stopped halfway (the app is killed, the key is pulled out) can leave an empty file with its name and a hidden one beside it, but never a part of the copy under its name.
 - A message confirms a copy or saved file, or explains a failure. Cancelling the destination dialog writes nothing.
 - `Ctrl + Shift + C` still copies the code block the cursor is in, otherwise the whole note as Markdown. `Ctrl + C` copies the selected passage.
 
