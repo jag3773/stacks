@@ -144,6 +144,18 @@ impl Shell {
         cx.notify();
     }
 
+    /// The column goes with its cards: the message says how to have it back.
+    fn board_drop_column(&mut self, c: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.board_edit(|text| remove_column(text, c), cx);
+        // The keys that undo go to the board.
+        window.focus(self.pane().board.focus(), cx);
+        let undo = crate::ui::keys::of(cx, &Undo);
+        let gone = tr("Column removed with its cards", "Colonne supprimée avec ses cartes");
+        let back = tr("brings it back", "la fait revenir");
+        self.say(Tone::Done, if undo.is_empty() { gone.into() } else { format!("{gone} · {undo} {back}") }, cx);
+        cx.notify();
+    }
+
     /// Space on a card: checks it, or unchecks it.
     fn board_tick(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(Slot::Card(c, i)) = self.board_slot(cx) else { return false };
@@ -278,7 +290,18 @@ impl Shell {
                 .gap_2()
                 .child(title)
                 .child(div().flex_none().text_color(t.soft).child(logic::lang::number(count)))
-                .child(div().flex_1());
+                .child(div().flex_1())
+                .child(
+                    crate::ui::widgets::button(("column-remove", c), "trash.svg", false, t)
+                        .debug_selector(move || format!("column-remove-{c}"))
+                        .size(t.px(24.))
+                        .tooltip(crate::ui::widgets::tip(
+                            tr("Remove the column and its cards", "Supprimer la colonne et ses cartes"),
+                            String::new(),
+                            t,
+                        ))
+                        .on_click(cx.listener(move |this, _, window, cx| this.board_drop_column(c, window, cx))),
+                );
             // The width of a card, measured when drawing: the held one keeps its own.
             let width = self.pane().board.card().clone();
             let measure = canvas(move |bounds, _, _| width.set(bounds.size.width), |_, _, _, _| ())

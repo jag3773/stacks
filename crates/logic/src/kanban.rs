@@ -155,8 +155,24 @@ pub fn rename_column(text: &str, column: usize, title: &str) -> Option<String> {
         .then(|| format!("{}{}{}", &text[..start], title.trim(), &text[start + old.title.len()..]))
 }
 
-/// The note with one more column, at the end.
+/// Where the columns end: before the settings that the Kanban plugin of Obsidian keeps at the bottom of the file,
+/// which are in no column.
+fn columns_end(text: &str) -> usize {
+    let last = columns(text).last().map_or(0, |column| column.line.end);
+    let mut at = last;
+    for line in text[last..].split_inclusive('\n') {
+        if line.strip_prefix("%%").is_some_and(|said| said.trim_start().starts_with("kanban:settings")) {
+            return at;
+        }
+        at += line.len();
+    }
+    text.len()
+}
+
+/// The note with one more column, after the others.
 pub fn add_column(text: &str, title: &str) -> Option<String> {
+    let (text, after) = text.split_at(columns_end(text));
+    let gap = if after.is_empty() { "" } else { "\n" };
     let lead = if text.is_empty() || text.ends_with("\n\n") {
         ""
     } else if text.ends_with('\n') {
@@ -164,14 +180,14 @@ pub fn add_column(text: &str, title: &str) -> Option<String> {
     } else {
         "\n\n"
     };
-    (!title.trim().is_empty()).then(|| format!("{text}{lead}## {}\n", title.trim()))
+    (!title.trim().is_empty()).then(|| format!("{text}{lead}## {}\n{gap}{after}", title.trim()))
 }
 
 /// The note without the column, its cards and what is under its heading.
 pub fn remove_column(text: &str, column: usize) -> Option<String> {
     let all = columns(text);
     let start = all.get(column)?.line.start;
-    let end = all.get(column + 1).map_or(text.len(), |next| next.line.start);
+    let end = all.get(column + 1).map_or_else(|| columns_end(text), |next| next.line.start);
     Some(format!("{}{}", &text[..start], &text[end..]))
 }
 
@@ -292,6 +308,24 @@ mod tests {
                 && columns(&fresh).iter().map(|c| c.title).collect::<Vec<_>>() == ["À faire", "En cours", "Fait"]
                 && fresh.ends_with("## Fait\n")
         );
+    }
+
+    /// The Kanban plugin of Obsidian keeps its settings at the bottom of the file: no gesture on the last column
+    /// takes them along, nor goes after them.
+    #[test]
+    fn the_settings_of_the_plugin_stay_at_the_bottom() {
+        let settings = "%% kanban:settings\n```\n{\"kanban-plugin\":\"basic\"}\n```\n%%";
+        let text =
+            format!("---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] un\n\n\n## B\n\n- [ ] deux\n\n\n\n{settings}");
+        let removed = remove_column(&text, 1).unwrap();
+        assert_eq!(removed, format!("---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] un\n\n\n{settings}"));
+        let added = add_column(&text, "C").unwrap();
+        assert!(added.ends_with(&format!("- [ ] deux\n\n\n\n## C\n\n{settings}")), "{added}");
+        // The last one goes too, and one comes back.
+        let none = remove_column(&removed, 0).unwrap();
+        assert_eq!(none, format!("---\nkanban-plugin: basic\n---\n\n{settings}"));
+        let again = add_column(&none, "D").unwrap();
+        assert_eq!(again, format!("---\nkanban-plugin: basic\n---\n\n## D\n\n{settings}"));
     }
 
     /// The header counts: French agrees for 0 and 1 (singular) and 2 and more, thousands are set apart,
