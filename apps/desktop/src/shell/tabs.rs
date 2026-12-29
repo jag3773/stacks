@@ -51,6 +51,10 @@ impl Shell {
             };
         }
         if let Some(path) = pane.displayed_path() {
+            // The library's list is called by what it is: its file has the name of the app.
+            if pane.list_view().is_some() && self.library_list().as_deref() == Some(path) {
+                return tr("Library", "Bibliothèque").to_string();
+            }
             return vault::stem(path);
         }
         let first = pane.editor.read(cx).text().lines().next().unwrap_or_default().trim_start_matches('#').trim();

@@ -103,6 +103,8 @@ pub enum Change {
 pub struct BatchAction {
     pub id: &'static str,
     pub label: SharedString,
+    /// With fewer notes selected, the button is dimmed.
+    pub least: usize,
 }
 
 /// Whether a note is one of those.
@@ -112,6 +114,8 @@ pub struct ListView {
     focus: FocusHandle,
     theme: Theme,
     path: PathBuf,
+    /// Its heading, when it is not the name of the file.
+    title: Option<SharedString>,
     /// `None` until the index of the vault is open.
     index: Option<Arc<VaultIndex>>,
     /// The state of the index the rows were last asked in.
@@ -131,6 +135,8 @@ pub struct ListView {
     /// Where a selection made with Shift began.
     anchor: Option<usize>,
     selected: HashSet<VaultPath>,
+    /// Every row shown is selected (`weigh`).
+    all: bool,
     /// Cells just rewritten, shown until the index has read the note again: the state it was then in.
     written: HashMap<(VaultPath, String), (PropertyValue, u64)>,
     typing: Option<Typing>,
@@ -159,6 +165,7 @@ impl ListView {
             focus: cx.focus_handle(),
             theme,
             path,
+            title: None,
             index: None,
             state: 0,
             base: Ok(Arc::default()),
@@ -171,6 +178,7 @@ impl ListView {
             at: (0, 0),
             anchor: None,
             selected: HashSet::new(),
+            all: false,
             written: HashMap::new(),
             typing: None,
             actions: Vec::new(),
@@ -206,6 +214,21 @@ impl ListView {
             self.head_actions = actions;
             cx.notify();
         }
+    }
+
+    /// The heading of the view; `None`: the name of its file.
+    pub fn set_title(&mut self, title: Option<&'static str>, cx: &mut Context<Self>) {
+        let title = title.map(SharedString::from);
+        if self.title != title {
+            self.title = title;
+            cx.notify();
+        }
+    }
+
+    /// What the view is headed with.
+    pub fn heading(&self) -> SharedString {
+        let of_file = || self.path.file_stem().unwrap_or_default().to_string_lossy().into_owned().into();
+        self.title.clone().unwrap_or_else(of_file)
     }
 
     /// The file was renamed, or moved.

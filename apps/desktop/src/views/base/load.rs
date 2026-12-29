@@ -210,6 +210,7 @@ impl ListView {
         self.anchor = None;
         let places = self.shown.places.clone();
         self.selected.retain(|note| places.contains_key(note));
+        self.weigh();
         if self.typing.as_ref().is_some_and(|typing| self.shown.line_of(&typing.note).is_none()) {
             self.commit(cx);
         }

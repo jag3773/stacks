@@ -38,21 +38,26 @@ const BATCH: &str = "library-batch";
 const MERGE: &str = "library-merge";
 
 fn selection_actions(library: bool) -> Vec<BatchAction> {
-    let mut actions = vec![BatchAction { id: COPY_LINKS, label: tr("Copy links", "Copier les liens").into() }];
+    let mut actions =
+        vec![BatchAction { id: COPY_LINKS, label: tr("Copy links", "Copier les liens").into(), least: 1 }];
     if library {
-        actions.insert(0, BatchAction { id: BATCH, label: tr("Edit…", "Modifier…").into() });
-        actions.push(BatchAction { id: MERGE, label: tr("Merge", "Fusionner").into() });
-        actions.push(BatchAction { id: CITATION, label: tr("Copy citation", "Copier la citation").into() });
+        actions.insert(0, BatchAction { id: BATCH, label: tr("Edit…", "Modifier…").into(), least: 1 });
+        actions.push(BatchAction { id: MERGE, label: tr("Merge", "Fusionner").into(), least: 2 });
+        actions.push(BatchAction { id: CITATION, label: tr("Copy citation", "Copier la citation").into(), least: 1 });
         let bibliography = tr("Copy bibliography", "Copier la bibliographie");
-        actions.push(BatchAction { id: BIBLIOGRAPHY, label: bibliography.into() });
-        actions.push(BatchAction { id: EXTRACT, label: tr("Extract highlights", "Extraire les surlignages").into() });
+        actions.push(BatchAction { id: BIBLIOGRAPHY, label: bibliography.into(), least: 1 });
+        actions.push(BatchAction {
+            id: EXTRACT,
+            label: tr("Extract highlights", "Extraire les surlignages").into(),
+            least: 1,
+        });
     }
     actions
 }
 
 fn library_actions() -> Vec<BatchAction> {
-    let import = BatchAction { id: IMPORT, label: tr("Import", "Importer").into() };
-    vec![import, BatchAction { id: ADD_SOURCE, label: tr("+ Add source", "+ Ajouter une source").into() }]
+    let import = BatchAction { id: IMPORT, label: tr("Import", "Importer").into(), least: 1 };
+    vec![import, BatchAction { id: ADD_SOURCE, label: tr("+ Add source", "+ Ajouter une source").into(), least: 1 }]
 }
 
 impl Shell {
@@ -80,8 +85,10 @@ impl Shell {
         {
             self.lists.kept.remove(old);
         }
-        self.set_file(Some(FileView { path: path.to_path_buf(), kind: FileKind::List(list) }), cx);
-        self.calm();
+        // The view there was may refuse to be left: what it said of its file stays.
+        if self.set_file(Some(FileView { path: path.to_path_buf(), kind: FileKind::List(list) }), cx) {
+            self.calm();
+        }
         cx.notify();
         false
     }
@@ -107,6 +114,8 @@ impl Shell {
                     }
                     let head = if is_library { library_actions() } else { Vec::new() };
                     list.set_head_actions(head, cx);
+                    // Its file has the name of the app: what it lists says more.
+                    list.set_title(is_library.then(|| tr("Library", "Bibliothèque")), cx);
                     list.follow(&index, state, cx);
                 });
             }

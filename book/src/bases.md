@@ -13,7 +13,7 @@ A `.base` file is a list of notes: which ones, in what order, with which propert
 | `F2` | rewrite the cell, or check its box |
 | `Alt + Page Down`, `Alt + Page Up` | next, previous view of the base |
 
-A click on the name opens the note, and a click on a link in a cell follows it. When you come back with `Alt + Left`, the list is as you left it.
+A click on the name opens the note, and a click on a link in a cell follows it; with `Ctrl + Shift` they open to the side. When you come back with `Alt + Left`, the list is as you left it.
 
 ## Filter and sort
 
@@ -29,7 +29,7 @@ A note that is open in a tab changes there, and you can undo it there. A note th
 
 ## Select several notes
 
-`Space` selects a note, `Shift` with the arrows or a click selects a range, `Ctrl + A` takes every row shown. The boxes at the left do the same. A bar then offers what can be done with the selected notes: **Copy links** (`Ctrl + C`). A note that shares its name with another gets a link with its path. When they are sources of your [library](library.md#change-many-sources-at-once), it also offers to edit them, to merge them, to copy their citations or their bibliography, and to extract their highlights. Notes that the filter hides stay selected, and the bar counts them.
+`Space` selects a note, `Shift` with the arrows or a click, on a name too, selects a range, `Ctrl + A` takes every row shown. The boxes at the left do the same; the one above them takes every row shown, and once they are all taken lets them go. A bar under the rows then offers what can be done with the selected notes: **Copy links** (`Ctrl + C`). A note that shares its name with another gets a link with its path. When they are sources of your [library](library.md#change-many-sources-at-once), it also offers to edit them, to merge them (two or more), to copy their citations or their bibliography, and to extract their highlights. Notes that the filter hides stay selected, and the bar counts them.
 
 ## What Stacks understands
 

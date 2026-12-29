@@ -7,7 +7,7 @@ use crate::views::base::ListView;
 
 const BASE: &str = "views:\n  - name: Tout\n    order: [file.name, year, notes, statut]\n";
 
-fn list(window: &mut Window, name: &str, base: &str) -> Entity<ListView> {
+pub(super) fn list(window: &mut Window, name: &str, base: &str) -> Entity<ListView> {
     let file = window.root.join(name);
     fs::write(&file, base).unwrap();
     window.shell.update(window.cx, |s, cx| s.rescan(cx));

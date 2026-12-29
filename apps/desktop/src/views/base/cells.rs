@@ -105,7 +105,8 @@ impl ListView {
             .children(cells)
     }
 
-    /// A click opens the note from its name, rewrites a property, and only takes the keys to the others.
+    /// A click opens the note from its name, rewrites a property, and only takes the keys to the others. With Shift or
+    /// the secondary key it is for the row; with both, the note opens to the side, as a link does in the text.
     fn render_cell(&self, line: usize, c: usize, row: &Row, here: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let column = &self.shown.rows.columns[c];
@@ -137,7 +138,8 @@ impl ListView {
             .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                 let held = e.modifiers();
                 this.at.1 = c;
-                if held.secondary(cx) || (held.shift && !opens) || !(opens || edits) {
+                let aside = opens && held.shift && held.secondary(cx);
+                if !aside && (held.secondary(cx) || held.shift || !(opens || edits)) {
                     // The row takes it: it is selected, or has the keys.
                     return;
                 }
@@ -150,7 +152,7 @@ impl ListView {
                 }
                 if let Some(row) = this.row_at(line) {
                     let note = row.path.clone();
-                    cx.emit(ListEvent::Open(note, held.shift));
+                    cx.emit(ListEvent::Open(note, aside));
                 }
             }))
             .child(self.render_value((line, c), value, opens, cx))
@@ -183,9 +185,14 @@ impl ListView {
                 // Quiet until it is pointed at: a column of links is a column of names first.
                 .hover(|s| s.text_color(t.accent).underline())
                 .on_click(cx.listener(move |_, e: &ClickEvent, _, cx| {
+                    let held = e.modifiers();
+                    if held.shift && !held.secondary(cx) {
+                        // A range of rows: the row takes it.
+                        return;
+                    }
                     // The link opens; its cell is not typed in.
                     cx.stop_propagation();
-                    cx.emit(ListEvent::Follow(link.clone(), e.modifiers().shift));
+                    cx.emit(ListEvent::Follow(link.clone(), held.shift));
                 }))
                 .child(shown)
                 .into_any_element()
