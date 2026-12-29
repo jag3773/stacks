@@ -250,6 +250,25 @@ fn the_bar_holds_its_place(cx: &mut TestAppContext) {
     assert_eq!(scrolled(cx), px(0.));
 }
 
+/// The cursor of a long search is in sight in the frame that follows each key, with nothing else to draw it again.
+#[gpui::test]
+fn a_long_search_slides_with_each_key(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "find-slide");
+    cx.simulate_keystrokes("secondary-f");
+    let query = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).find_fields().unwrap().0);
+    let inside = |what: &str, cx: &mut Cx| {
+        let (field, caret) = (cx.debug_bounds("find-query").unwrap(), query.read_with(cx, |field, _| field.caret()));
+        let caret = caret.unwrap().x;
+        assert!(caret >= field.left() && caret <= field.right(), "{what}: {caret:?} in {field:?}");
+    };
+    cx.simulate_input(&"x".repeat(300));
+    inside("typed", cx);
+    cx.simulate_keystrokes("home");
+    inside("at the start", cx);
+    cx.simulate_keystrokes("end");
+    inside("at the end", cx);
+}
+
 /// Replacing at the edges: an empty replacement, one that holds the search, `$1` with no group, the last
 /// match (it goes round to the first), regular expressions that match nothing wide (`^`, `a*`).
 #[gpui::test]

@@ -94,6 +94,32 @@ fn a_long_text_never_leaves_the_grid(cx: &mut TestAppContext) {
     }
 }
 
+/// The caret is in sight in the frame that follows each key, with nothing else to draw it again.
+#[gpui::test]
+fn a_long_text_slides_with_each_key(cx: &mut TestAppContext) {
+    let text = format!("a,b\n{},2\n", "mot ".repeat(200));
+    let (root, shell, cx, _config) = window(cx, "typing-slide", &[("data.csv", text.as_bytes())]);
+    cx.simulate_resize(size(px(860.), px(720.)));
+    open(&shell, cx, &root, "data.csv");
+    let sheet = sheet(&shell, cx);
+    sheet.update(cx, |s, cx| s.set_view((1, 0), (0., 0.), cx));
+    frames(cx);
+    // How much of the text is past the right edge of its box: none while the caret is at its end.
+    let hidden = |cx: &mut Cx| {
+        let (edit, text) = (cx.debug_bounds("sheet-edit").unwrap(), cx.debug_bounds("sheet-edit-text").unwrap());
+        text.right() - edit.right()
+    };
+    cx.simulate_keystrokes("f2");
+    assert!(hidden(cx) <= px(0.), "opened: {:?}", hidden(cx));
+    for _ in 0..3 {
+        cx.simulate_input("W");
+        assert!(hidden(cx) <= px(0.), "typed: {:?}", hidden(cx));
+    }
+    cx.simulate_keystrokes("home");
+    let (edit, text) = (cx.debug_bounds("sheet-edit").unwrap(), cx.debug_bounds("sheet-edit-text").unwrap());
+    assert!(text.left() >= edit.left(), "{text:?} in {edit:?}");
+}
+
 /// Nothing is pasted, inserted or duplicated in a table that is only shown: the cursor stays on a cell there is.
 #[gpui::test]
 fn a_table_that_only_reads_refuses_a_paste(cx: &mut TestAppContext) {

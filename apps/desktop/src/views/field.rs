@@ -110,6 +110,12 @@ impl Field {
         self.scroll.get()
     }
 
+    /// Where the cursor was last drawn, for a test.
+    #[cfg(test)]
+    pub fn caret(&self) -> Option<Point<Pixels>> {
+        self.layout.as_ref()?.position_for_index(self.line.cursor())
+    }
+
     fn changed(&mut self, cx: &mut Context<Self>) {
         cx.emit(FieldEvent::Changed);
         cx.notify();
@@ -233,9 +239,10 @@ impl Render for Field {
         }
         // The cursor kept in sight: after drawing, the line moves by what it went out of the frame.
         let (scroll, at, len, room) = (self.scroll.clone(), self.line.cursor(), self.text().len(), t.px(6.));
+        let this = cx.entity_id();
         let follow = canvas(
             |_, _, _| (),
-            move |frame, _, window, _| {
+            move |frame, _, _, cx| {
                 let Some(caret) = layout.position_for_index(at) else { return };
                 let left = layout.bounds().left();
                 let (x, end) = (caret.x - left, layout.position_for_index(len).map_or(caret.x, |end| end.x) - left);
@@ -250,9 +257,11 @@ impl Render for Field {
                     was
                 };
                 let now = now.min(most);
-                if now != was {
+                // Less is a rounding, which must not ask for frame after frame.
+                if (now - was).abs() > gpui::px(0.5) {
                     scroll.set(now);
-                    window.refresh();
+                    // During drawing, `Window::refresh` has no effect: request the render afterwards.
+                    cx.defer(move |cx| cx.notify(this));
                 }
             },
         );

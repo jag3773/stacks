@@ -559,16 +559,18 @@ impl Sheet {
         let left = if x + cell > 0. && x < grid { x.min(grid - wide).max(0.) } else { x };
         let (shown, layout) = edit.shown(t);
         let placed = layout.clone();
-        let (scroll, at) = (self.edit_scroll.clone(), edit.cursor());
+        let (scroll, at, sheet) = (self.edit_scroll.clone(), edit.cursor(), cx.entity_id());
         let follow = canvas(
             |_, _, _| (),
-            move |frame, _, window, _| {
+            move |frame, _, _, cx| {
                 let Some(caret) = layout.position_for_index(at) else { return };
                 let (x, was) = (caret.x - layout.bounds().left(), scroll.get());
                 let now = was.min(x).max(x + px(2.) - frame.size.width).max(px(0.));
-                if now != was {
+                // Less is a rounding, which must not ask for frame after frame.
+                if (now - was).abs() > px(0.5) {
                     scroll.set(now);
-                    window.refresh();
+                    // During drawing, `Window::refresh` has no effect: request the render afterwards.
+                    cx.defer(move |cx| cx.notify(sheet));
                 }
             },
         );
@@ -604,7 +606,7 @@ impl Sheet {
                     .flex()
                     // Sideways only: a value of several lines shows them all, over the rows around.
                     .overflow_x_hidden()
-                    .child(shown.flex_none().ml(-self.edit_scroll.get()))
+                    .child(shown.debug_selector(|| "sheet-edit-text".into()).flex_none().ml(-self.edit_scroll.get()))
                     .child(follow.absolute().inset_0()),
             )
     }
