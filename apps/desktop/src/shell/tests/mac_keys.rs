@@ -148,6 +148,28 @@ fn the_delete_key_of_a_mac_removes(cx: &mut TestAppContext) {
     }
 }
 
+/// In a table, Cmd with that key removes the selected rows, and the menus say so; in a cell being written it erases back
+/// to the start of the text, as in every field.
+#[gpui::test]
+fn command_delete_removes_the_rows_of_a_table(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "mac-rows");
+    fs::write(root.join("t.csv"), "a,b\n1,2\n3,4\n").unwrap();
+    open(&shell, cx, &root.join("t.csv"));
+    let sheet = shell.read_with(cx, |s, _| s.shown_sheet().expect("the table is shown"));
+    shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx), cx));
+    settle(cx);
+    let table = |cx: &mut Cx| {
+        sheet.read_with(cx, |s, _| (0..s.table().rows()).map(|r| s.table().row(r).join("|")).collect::<Vec<_>>())
+    };
+    cx.simulate_keystrokes("down f2 cmd-backspace");
+    cx.simulate_input("x");
+    cx.simulate_keystrokes("enter");
+    assert_eq!(table(cx), ["a|b", "x|2", "3|4"]);
+    cx.simulate_keystrokes("up cmd-backspace");
+    assert_eq!(table(cx), ["a|b", "3|4"]);
+    assert_eq!(cx.update(|_, cx| keys::of(cx, &crate::views::sheet::DeleteRows)), keys::show("cmd-backspace"));
+}
+
 /// macOS adds « Enter Full Screen » to the View menu: ours is not there a second time, and its key works.
 #[gpui::test]
 fn full_screen_is_in_the_menu_once(cx: &mut TestAppContext) {

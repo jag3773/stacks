@@ -43,6 +43,7 @@ Read `Cmd` (⌘) for `Ctrl`, and `Option` (⌥) for `Alt`, and for `Ctrl` when m
 | `Alt + Left` and `Alt + Right`, back and forward | `Cmd + [` and `Cmd + ]` |
 | `Alt + Shift + arrows`, from pane to pane | `Cmd + Option + arrows` |
 | `Delete`, on a file of the panel | `Cmd + Delete`, as in the Finder |
+| `Ctrl + Delete`, in a table file | `Cmd + Delete`, on the selected rows or columns |
 | `Delete`, on a card or a property | the `Delete` key, above `Return` |
 | `Shift + Delete`, in a list of the palette | `Shift` with that same key |
 | `F3` and `Shift + F3` | `Cmd + G` and `Cmd + Shift + G` too, while the search bar has the keys |

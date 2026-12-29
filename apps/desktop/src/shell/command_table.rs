@@ -1017,6 +1017,7 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in("secondary-shift-enter", ctx::SHEET),
         s::<sheet::DeleteRows>()
             .help(tr("Table: remove the selected rows, or the columns when whole columns are selected", "Tableau : retirer les lignes sélectionnées, ou les colonnes si des colonnes entières sont sélectionnées")).edit()
+            .mac("cmd-backspace", ctx::SHEET)
             .key_in("secondary-delete", ctx::SHEET),
         s::<editor::TableDeleteSpan>()
             .help(tr("Remove the row, or the columns taken by their grip", "Supprimer la ligne, ou les colonnes prises par leur poignée")).edit()
