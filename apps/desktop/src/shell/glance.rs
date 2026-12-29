@@ -141,7 +141,7 @@ impl Shell {
         let t = self.theme;
         let (link, gap) = (card.aimed.at, px(4.));
         let room = window.viewport_size().height - link.bottom();
-        let below = room > t.px(HEIGHT + 64.) || room > link.top();
+        let below = room > t.px(HEIGHT + 88.) || room > link.top();
         let (corner, at) = match below {
             true => (Corner::TopLeft, link.bottom_left() + point(px(0.), gap)),
             false => (Corner::BottomLeft, link.origin - point(px(0.), gap)),
@@ -151,6 +151,14 @@ impl Shell {
             (_, None) => Some(tr("Nothing to preview", "Aucun aperçu")),
             _ => None,
         };
+        // The gesture that follows a link is not one to guess. A missing file has nothing to open.
+        let does = match &card.path {
+            Some(_) => Some(tr("on the link opens it", "sur le lien l'ouvre")),
+            None if self.wiki_dir(&card.title).is_some() => Some(tr("on the link opens it", "sur le lien l'ouvre")),
+            None if logic::files::is_file_shown(Path::new(&card.title)) => None,
+            None => Some(tr("on the link creates it", "sur le lien la crée")),
+        };
+        let how = does.map(|does| format!("{MOD}+{} {does}", tr("click", "clic")));
         let path = card.path.clone();
         let sheet = crate::ui::widgets::floating(t)
             .id("glance")
@@ -178,7 +186,15 @@ impl Shell {
             }))
             .child(div().text_size(t.font_small()).text_color(t.soft).truncate().child(card.title.clone()))
             .children(said.map(|said| div().text_size(t.font_body()).child(said)))
-            .children(card.text.clone().map(|editor| Glimpse { editor, width: t.px(WIDTH), height: t.px(HEIGHT) }));
+            .children(card.text.clone().map(|editor| Glimpse { editor, width: t.px(WIDTH), height: t.px(HEIGHT) }))
+            .children(how.map(|how| {
+                div()
+                    .debug_selector(|| "glance-how".into())
+                    .text_size(t.font_small())
+                    .text_color(t.soft)
+                    .truncate()
+                    .child(how)
+            }));
         Some(deferred(anchored().position(at).anchor(corner).snap_to_window_with_margin(px(8.)).child(sheet)))
     }
 }
