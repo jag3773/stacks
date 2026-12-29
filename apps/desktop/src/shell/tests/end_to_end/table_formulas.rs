@@ -105,10 +105,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
 
     // Completion after `=`: functions, ranges, columns by letter or header; nothing for what is written whole, nor outside a formula.
     let table = "| Item | Qty | Total |\n| --- | --- | --- |\n| a | 3 | =s |";
-    j.load(cx, table, table.len() - 2);
+    j.typed(cx, table, table.len() - 2);
     assert_eq!(offered(cx), ["Somme des nombres sum("]);
     cx.simulate_keystrokes("enter");
-    assert!(text(cx).ends_with("| =sum( |"), "{:?}", text(cx));
+    assert!(text(cx).contains("| =sum( "), "{:?}", text(cx));
     j.load(cx, table, table.len() - 2);
     cx.simulate_keystrokes("backspace");
     cx.simulate_input("q");
@@ -131,15 +131,15 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         ("=if(a", 5, vec!["Moyenne avg(", "Valeur absolue abs(", "Les cellules au-dessus above"]),
     ] {
         let table = format!("| Item | Qty | Total |\n| --- | --- | --- |\n| a | 3 | {formula} |");
-        j.load(cx, &table, table.len() - 2 - (formula.len() - at));
+        j.typed(cx, &table, table.len() - 2 - (formula.len() - at));
         assert_eq!(offered(cx), want, "{formula}");
     }
     // A `/` in a formula is a division, not a command; outside one, the command menu opens as before.
     let divide = "| a | b |\n| - | - |\n| 4 | =A /";
-    j.load(cx, divide, divide.len());
+    j.typed(cx, divide, divide.len());
     assert!(offered(cx).is_empty(), "{:?}", offered(cx));
     j.load(cx, "| a | b |\n| - | - |\n| 4 | x /", 30);
-    j.load(cx, "/h", 2);
+    j.typed(cx, "/h", 2);
     assert!(!offered(cx).is_empty());
 
     // A highlight in a cell is text, not a formula: no `#ERR`, with the cursor in it or not, in the header, among numbers.

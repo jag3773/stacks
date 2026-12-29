@@ -142,7 +142,12 @@ impl Render for Editor {
         .on_action(cx.listener(|this, _: &Comment, _, cx| this.comment(cx)))
         .on_action(cx.listener(|this, _: &Copy, _, cx| this.copy(false, cx)))
         .on_action(cx.listener(|this, _: &Cut, _, cx| this.copy(true, cx)))
-        .on_action(cx.listener(|this, _: &Paste, _, cx| this.each(cx, |this, cx| this.paste(cx))))
+        .on_action(cx.listener(|this, _: &Paste, _, cx| {
+            // What is pasted goes on with what was being typed, or with nothing.
+            let typing = this.typing;
+            this.each(cx, |this, cx| this.paste(cx));
+            this.typing = typing;
+        }))
         .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
         .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))
         // The bar's keys that also work from the note while it is open; its others are on the bar.

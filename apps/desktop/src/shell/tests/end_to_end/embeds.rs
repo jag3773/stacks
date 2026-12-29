@@ -131,7 +131,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     j.load(cx, "![[photo.png]]\n\n```\n![[Projet emb]]\n```\n\n[[Projet emb]]\n\n- ![[Projet emb]]\n", 0);
     assert_eq!(embeds(cx), []);
     // Completion after `#`: the headings of the note, then after `^` its blocks.
-    j.load(cx, "![[Projet emb#", 14);
+    j.typed(cx, "![[Projet emb#", 14);
     let offered =
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).completions());
     assert_eq!(offered(cx), ["#Projet", "#Objectifs", "#Détail", "#Contacts"]);
@@ -139,9 +139,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(offered(cx), ["#Détail"]);
     cx.simulate_keystrokes("enter");
     assert_eq!(text(cx), "![[Projet emb#Détail]]");
-    j.load(cx, "![[Projet emb#^", 15);
+    j.typed(cx, "![[Projet emb#^", 15);
     assert_eq!(offered(cx), ["#^obj"]);
-    j.load(cx, "[[Inconnue emb#", 15);
+    j.typed(cx, "[[Inconnue emb#", 15);
     assert!(offered(cx).is_empty());
     // A heading renamed in its note: the embeds and the links that point at it follow, in the other notes.
     open(cx, &note("Projet emb"));

@@ -366,6 +366,9 @@ pub struct Editor {
     cells: grid::Cache,
     ac_index: usize,
     ac_dismissed: Option<usize>,
+    /// The last gesture wrote text: only then does the completion list show. A click or an arrow in a finished
+    /// link, or on a `/`, opens nothing.
+    typing: bool,
     /// The sources found for what is typed after `[@`.
     cited: Option<Cited>,
     /// Table picker open under the cursor: chosen columns and rows.
@@ -530,6 +533,7 @@ impl Editor {
             cells: grid::Cache::default(),
             ac_index: 0,
             ac_dismissed: None,
+            typing: false,
             cited: None,
             grid: None,
             grid_typed: String::new(),
@@ -611,6 +615,7 @@ impl Editor {
         self.undo = Snapshots::default();
         self.redo = Snapshots::default();
         self.last_edit = None;
+        self.typing = false;
         self.edited_at = usize::MAX;
         self.scroll_y = px(0.);
         self.table_x.clear();

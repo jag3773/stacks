@@ -23,7 +23,7 @@ pub(super) const COMMANDS: &[Command] = &[
     ("warning", "Panel: warning", "Panneau : attention", "> [!WARNING]\n> ", ""),
     ("caution", "Panel: danger", "Panneau : danger", "> [!CAUTION]\n> ", ""),
     ("quote", "Quote", "Citation", "> ", ""),
-    ("code", "Code block", "Bloc de code", "```", "\n\n```"),
+    ("code", "Code block", "Bloc de code", "```\n", "\n```"),
     ("mermaid", "Mermaid diagram", "Diagramme Mermaid", "```mermaid\n", "\n```"),
     ("math", "Formula", "Formule", "$$\n", "\n$$"),
     ("rule", "Divider", "Séparateur", "---\n", ""),
@@ -63,7 +63,7 @@ impl Editor {
 
     /// Start of the query (after `[[` or `/`) and what matches it.
     pub(super) fn completion(&self) -> Option<(usize, Vec<Choice<'_>>)> {
-        if !self.sel.is_empty() || !self.more.is_empty() || self.vim_commands() {
+        if !self.typing || !self.sel.is_empty() || !self.more.is_empty() || self.vim_commands() {
             return None;
         }
         let c = self.cursor();
@@ -212,6 +212,7 @@ impl Editor {
             Choice::Word(&(name, _, _, after)) => {
                 self.push_undo(true);
                 self.edit(start..c, &format!("{name}{after}"), cx);
+                self.typing = true;
             }
             Choice::Column(letter, _) => {
                 self.push_undo(true);
@@ -255,6 +256,8 @@ impl Editor {
                 let tail = if after.is_empty() || c == line.end { "" } else { "\n" };
                 self.edit(slash..c, &format!("{lead}{before}{after}{tail}"), cx);
                 self.move_to(slash + lead.len() + before.len(), cx);
+                // The `[[` just put asks for its note.
+                self.typing = true;
             }
         }
         true

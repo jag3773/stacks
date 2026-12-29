@@ -2,7 +2,7 @@
 
 ## Links between notes
 
-- `[[` suggests your notes. A link to a note that does not exist creates it when you open it: `[[Folder/Note]]` in that folder, made if needed, and `[[Note]]` where [new notes go](vault.md#notes).
+- `[[` suggests your notes as you type. A click or an arrow in a finished link opens no list. A link to a note that does not exist creates it when you open it: `[[Folder/Note]]` in that folder, made if needed, and `[[Note]]` where [new notes go](vault.md#notes).
 - `[[Groceries]]` finds the note by file name, in any subfolder, ignoring case.
 - `[[Note|alias]]` shows another text. `[[Note#Heading]]` points at a heading, `[[#Heading]]` at one of the same note.
 - `[[Folder/Groceries]]` tells two notes of the same name apart. Without a folder, the link opens the one nearest the top of the vault.

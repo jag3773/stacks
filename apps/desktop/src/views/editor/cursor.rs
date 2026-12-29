@@ -60,6 +60,7 @@ impl Editor {
     pub(super) fn move_to(&mut self, to: usize, cx: &mut Context<Self>) {
         self.bar.swatches = false;
         self.bar.open = false;
+        self.typing = false;
         self.sel = to..to;
         self.reversed = false;
         self.goal_x = None;
@@ -78,6 +79,7 @@ impl Editor {
             self.reversed = !self.reversed;
             self.sel = self.sel.end..self.sel.start;
         }
+        self.typing = false;
         self.goal_x = None;
         self.reveal = true;
         cx.notify();

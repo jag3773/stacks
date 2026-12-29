@@ -52,6 +52,12 @@ impl Journey {
         self.shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string())
     }
 
+    /// The note is `text`, the letter before byte `at` just typed: only typing opens the completion list.
+    pub fn typed(&self, cx: &mut gpui::VisualTestContext, text: &str, at: usize) {
+        self.load(cx, &format!("{}{}", &text[..at - 1], &text[at..]), at - 1);
+        cx.simulate_input(&text[at - 1..at]);
+    }
+
     /// Loads `text` in the active editor, the cursor at byte `cursor`.
     pub fn load(&self, cx: &mut gpui::VisualTestContext, text: &str, cursor: usize) {
         self.shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(text.to_string(), cursor, cx)));

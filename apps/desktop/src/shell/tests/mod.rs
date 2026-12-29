@@ -39,6 +39,7 @@ mod mac_keys;
 mod meanwhile;
 mod missing;
 mod motion;
+mod offered;
 mod on_selection;
 mod palette_commands;
 mod panel_rows;

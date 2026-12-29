@@ -210,6 +210,7 @@ impl Editor {
         if let Some(hit) = self.find.as_ref().and_then(|find| find.hits.get(find.at).cloned()) {
             self.sel = hit;
             self.reversed = false;
+            self.typing = false;
             self.more.clear();
             self.goal_x = None;
             self.grid = None;
