@@ -63,7 +63,9 @@ The message says what was left out: a citekey that is not in your library, a sou
 
 **Export bibliography** writes one file with all your sources, at the place and in the format the settings say: CSL-JSON, BibLaTeX or BibTeX. A filter, such as `status: processed`, keeps only some of them. If something is wrong with a source, a report says what.
 
-A file with that name that Stacks did not write, or that was changed since, is not replaced without asking: it may be the export of another program. The export done by itself leaves it alone, and a message offers to **Review** it.
+The first time, a file that is already there is not replaced without asking: it may be the export of another program. The export done by itself leaves it alone, and a message offers to **Review** it. Your yes is for the file as it was when Stacks asked: if it changes before you answer, Stacks asks again.
+
+Once Stacks has made the file, or you agreed to replace it, that name is its own on all the computers the vault is synced with: each export replaces what is there, whoever wrote it. So give the export of another program another name. If you choose another file in the settings, or if an earlier version of Stacks made the file, Stacks may ask once more.
 
 With **Write it again when a source changes** on, the file is written again a few seconds after a source changes. This needs **File, complete and export by itself** too.
 

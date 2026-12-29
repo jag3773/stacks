@@ -18,27 +18,48 @@ pub struct ExportResult {
     pub path: VaultPath,
     pub format: BibFormat,
     pub outcome: Outcome,
-    /// What the file holds if it is the library's: for `App::exported`, which tells it from another next time.
+}
+
+impl ExportResult {
+    /// The file is the library's from now on: its path is for `App::exported`. One that already held the same
+    /// was exported before that was kept; an empty bibliography proves nothing.
+    pub fn is_own(&self) -> bool {
+        match self.outcome {
+            Outcome::Written => true,
+            Outcome::Same => !self.bibliography.items.is_empty(),
+            Outcome::Foreign(_) => false,
+        }
+    }
+}
+
+/// A file that is not known to be the library's, as it was when it was found. Given back to `export`, it says
+/// that the user agrees to replace that one, and no other.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Found {
+    pub path: VaultPath,
     pub sha256: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Written,
     /// The file already held exactly this.
     Same,
-    /// The file there is not the one the library wrote last: it was left alone.
-    Foreign,
+    /// The file there is not known to be the library's: it was left alone.
+    Foreign(Found),
 }
 
 /// Writes the bibliography of the notes, less those the settings filter out, to the file the settings
-/// name. A file that would not change is not touched, nor, unless `over` says so, one that somebody else
-/// made or changed: it may be the export of another program, kept there to be imported.
+/// name. A file that would not change is not touched. One that the settings do not know as the library's is
+/// left alone too, unless it is the one `agreed` names, with the same content: it may be the export of another
+/// program, kept there to be imported.
+// ponytail: once the path is the library's, what another program puts there is replaced: telling it apart needs a
+// record that changes with each export, and that two computers would then have in conflict.
 pub fn export(
     vault: &dyn VaultAccess,
     settings: &Settings,
     sources: &[BibSource],
-    over: bool,
+    agreed: Option<&Found>,
 ) -> Result<ExportResult, LibraryError> {
     let path = setting_path(&settings.export_path).ok_or_else(|| {
         LibraryError::Invalid(
@@ -55,12 +76,17 @@ pub fn export(
     let old = if vault.exists(&path) { Some(vault.read_bytes(&path)?) } else { None };
     let outcome = match &old {
         Some(old) if old == text.as_bytes() => Outcome::Same,
-        Some(old) if !over && sha256(old) != settings.app.exported => Outcome::Foreign,
-        Some(old) => vault.replace(&path, old, text.as_bytes()).map(|()| Outcome::Written)?,
+        Some(old) => {
+            let found = Found { path: path.clone(), sha256: sha256(old) };
+            if settings.app.exported == path.as_str() || agreed == Some(&found) {
+                vault.replace(&path, old, text.as_bytes()).map(|()| Outcome::Written)?
+            } else {
+                Outcome::Foreign(found)
+            }
+        }
         None => vault.create(&path, text.as_bytes()).map(|()| Outcome::Written)?,
     };
-    let sha256 = sha256(text.as_bytes());
-    Ok(ExportResult { bibliography, path, format: settings.export_format, outcome, sha256 })
+    Ok(ExportResult { bibliography, path, format: settings.export_format, outcome })
 }
 
 /// When to write the file by itself: some time after the last change of a note of the library. The app

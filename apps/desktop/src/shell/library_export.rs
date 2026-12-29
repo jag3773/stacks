@@ -3,7 +3,7 @@
 
 use ::library::{
     citations::library_sources,
-    export::{ExportResult, Outcome, export},
+    export::{ExportResult, Found, Outcome, export},
     settings::Settings,
     traits::LibraryError,
 };
@@ -14,22 +14,27 @@ use super::*;
 use crate::views::library::report::Report;
 use library_jobs::Finished;
 
-/// Reads the library and writes the file of the settings; `over` one that is not the app's own too.
-pub(super) async fn write_out(shelf: &Shelf, over: bool) -> Result<ExportResult, LibraryError> {
+/// Reads the library and writes the file of the settings; over one that is not the app's own, only that of `agreed`.
+pub(super) async fn write_out(shelf: &Shelf, agreed: Option<&Found>) -> Result<ExportResult, LibraryError> {
     let library = &shelf.library;
-    let done = export(library.vault(), &library.settings(), &library_sources(library)?, over)?;
-    if done.outcome != Outcome::Foreign && library.settings().app.exported != done.sha256 {
+    let done = export(library.vault(), &library.settings(), &library_sources(library)?, agreed)?;
+    if done.is_own() && library.settings().app.exported != done.path.as_str() {
         // The file is written: if this is not kept, the next export asks, and nothing is lost.
-        let kept = |settings: &mut Settings| settings.app.exported.clone_from(&done.sha256);
+        let kept = |settings: &mut Settings| settings.app.exported = done.path.to_string();
         library.exclusive().await?.change_settings(kept).ok();
     }
     Ok(done)
 }
 
-/// Why a file was left alone.
-fn foreign(done: &ExportResult) -> String {
-    let what = tr("was changed or made by another program", "a été modifié ou créé par un autre programme");
-    format!("{} {what}", done.path)
+/// Why a file was left alone. An earlier version may have exported it: only its name and its place are known.
+fn foreign(found: &Found) -> String {
+    let what = tr("may be the file of another program", "est peut-être le fichier d'un autre programme");
+    format!("{} {what}", found.path)
+}
+
+/// The bibliography stays as it is, and why.
+pub(super) fn not_exported(found: &Found) -> String {
+    colon(tr("Bibliography not exported", "Bibliographie non exportée"), foreign(found))
 }
 
 /// The bibliography stays as it is, and why.
@@ -56,25 +61,25 @@ fn line(done: &ExportResult, filter: &str) -> String {
 
 impl Shell {
     pub(super) fn export_bibliography(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.export_to_file(false, window, cx);
+        self.export_to_file(None, window, cx);
     }
 
     /// Asks before a file the app did not write goes: it has no undo.
-    fn ask_to_replace(&mut self, done: &ExportResult, window: &mut Window, cx: &mut Context<Self>) {
-        let title = format!("{} {}{}", tr("Replace", "Remplacer"), done.path.name(), tr("?", " ?"));
+    fn ask_to_replace(&mut self, found: Found, window: &mut Window, cx: &mut Context<Self>) {
+        let title = format!("{} {}{}", tr("Replace", "Remplacer"), found.path.name(), tr("?", " ?"));
         let setting = tr(
-            "The bibliography takes its place, and what it holds is lost. To keep it, cancel, and give the bibliography another file in the library's settings.",
-            "La bibliographie prend sa place, et ce qu'il contient est perdu. Pour le garder, annulez, et donnez un autre fichier à la bibliographie dans les réglages de la bibliothèque.",
+            "The bibliography takes its place, now and at each later export, and what it holds is lost. To keep it, cancel, and give the bibliography another file in the library's settings.",
+            "La bibliographie prend sa place, maintenant et à chaque export suivant, et ce qu'il contient est perdu. Pour le garder, annulez, et donnez un autre fichier à la bibliographie dans les réglages de la bibliothèque.",
         );
-        let act = |this: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
+        let why = format!("{}.", foreign(&found));
+        let act = move |this: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
             this.close_dialog(window, cx);
-            this.export_to_file(true, window, cx);
+            this.export_to_file(Some(found.clone()), window, cx);
         };
-        let why = format!("{}.", foreign(done));
         self.question(&title, &[&why, setting], tr("Replace", "Remplacer"), act, window, cx);
     }
 
-    fn export_to_file(&mut self, over: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn export_to_file(&mut self, agreed: Option<Found>, window: &mut Window, cx: &mut Context<Self>) {
         self.flush(cx);
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         let filter = shelf.library.settings().export_filter.clone();
@@ -82,19 +87,19 @@ impl Shell {
             tr("Exporting the bibliography", "Export de la bibliographie"),
             window,
             cx,
-            move |shelf| Box::pin(async move { write_out(&shelf, over).await }),
+            move |shelf| Box::pin(async move { write_out(&shelf, agreed.as_ref()).await }),
             move |this, done, window, cx| {
                 let done = match done {
                     Ok(done) => done,
                     Err(LibraryError::Cancelled) => return None,
                     Err(why) => return Some(Finished::said(Tone::Failed, why.to_string())),
                 };
-                if done.outcome == Outcome::Foreign {
+                if let Outcome::Foreign(found) = done.outcome {
                     match this.dialog.is_some() {
                         // Another dialog was opened meanwhile, and what is typed there has no undo: the question
                         // waits behind a button.
-                        true => this.say_offering(Tone::Failed, not_exported(&done), Offer::ExportOver, cx),
-                        false => this.ask_to_replace(&done, window, cx),
+                        true => this.say_offering(Tone::Failed, not_exported(&found), Offer::ExportOver, cx),
+                        false => this.ask_to_replace(found, window, cx),
                     }
                     return None;
                 }

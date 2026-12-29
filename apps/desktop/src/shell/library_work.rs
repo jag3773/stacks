@@ -119,9 +119,9 @@ pub(super) async fn carry_out(shelf: Arc<Shelf>, work: Work) -> Ran {
         // In silence, as nobody asked: only a failure is told, or a file that is not replaced without a yes.
         Work::Export => {
             let what = tr("Bibliography not exported", "Bibliographie non exportée");
-            match library_export::write_out(&shelf, false).await {
-                Ok(done) if done.outcome == Outcome::Foreign => {
-                    ran.said.push((Tone::Failed, library_export::not_exported(&done), Some(Offer::ExportOver)));
+            match library_export::write_out(&shelf, None).await.map(|done| done.outcome) {
+                Ok(Outcome::Foreign(found)) => {
+                    ran.said.push((Tone::Failed, library_export::not_exported(&found), Some(Offer::ExportOver)));
                 }
                 Ok(_) => {}
                 Err(why) => ran.said.push(failed(what, why.to_string())),
