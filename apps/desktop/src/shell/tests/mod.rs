@@ -42,6 +42,7 @@ mod mac_keys;
 #[cfg(target_os = "macos")]
 mod mac_menus;
 mod meanwhile;
+mod messages_lift;
 mod messages_stay;
 mod missing;
 mod motion;

@@ -223,10 +223,20 @@ pub(super) fn status_card(t: Theme) -> Div {
 impl Shell {
     /// How far the messages stand above their usual place, so that they leave the buttons at the bottom of a page
     /// alone: the formatting bar, that bar opened above its button in a narrow note, the bar of the notes selected in
-    /// a list.
+    /// a list. Only the pages in sight at the bottom of the window count: the messages are not near the others.
     fn toasts_lift(&self, cx: &App) -> Pixels {
         let usual = self.theme.px(62.) - px(20.);
-        let lifts = self.panes.iter().map(|pane| match pane.list_view() {
+        let alone = self.alone();
+        let lowest = self.layout.rects().into_iter().filter(|(group, rect)| match alone {
+            Some(alone) => alone == *group,
+            None => rect.bottom() > 1. - 1e-3,
+        });
+        let shown = lowest.filter_map(|(group, _)| self.panes.get(self.groups.get(group)?.shown));
+        // The panel on the whole window hides them all.
+        let shown = shown.filter(|_| self.nav.panel() != Panel::Full);
+        let lifts = shown.map(|pane| match pane.list_view() {
+            // Under another page, or a picture viewed large, its bar is not drawn.
+            Some(_) if pane.listed() || pane.figure().is_some() => usual,
             Some(list) => list.read(cx).bar_reach() - BOTTOM,
             None if pane.shows_note() => usual + self.theme.px(pane.editor.read(cx).bar_rise()),
             None => usual,
