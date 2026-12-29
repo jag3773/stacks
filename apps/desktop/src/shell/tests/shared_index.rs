@@ -73,6 +73,17 @@ fn what_others_tell_the_index_reaches_the_lists(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.indexing.state), state);
 }
 
+/// The pause between two looks grows with what a look takes. That is told by the clock the pause is counted on: by
+/// another one, a computer that is busy would have the tests wait for minutes that never pass.
+#[gpui::test]
+fn a_look_is_timed_by_the_clock_that_waits(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "look-timed");
+    fs::write(root.join("Un.md"), "# Un\n").unwrap();
+    watch(cx);
+    assert_eq!(names(&shell, cx), ["Un"], "the vault was looked at");
+    assert_eq!(shell.read_with(cx, |s, _| s.indexing.took), Duration::ZERO);
+}
+
 /// Two renames at once would each miss the links the other moves.
 #[test]
 fn a_rename_waits_for_that_of_another_copy() {

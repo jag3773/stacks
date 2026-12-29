@@ -129,7 +129,8 @@ impl Shell {
             // The library's settings changed: they are not in the index.
             let settings = Arc::new(AtomicBool::new(false));
             let mut watched: Option<(Arc<VaultIndex>, Option<Watch>)> = None;
-            let (mut pause, mut check) = (ROUND, Instant::now());
+            let clock = cx.background_executor().clone();
+            let (mut pause, mut check) = (ROUND, clock.now());
             loop {
                 signal.wait(cx.background_executor().timer(pause)).await;
                 // A vault still being read for the first time is left alone: a second reading beside it would
@@ -166,12 +167,12 @@ impl Shell {
                     };
                     watched = Some((index, watch));
                     // What changed between the first reading and the watch.
-                    check = Instant::now();
+                    check = clock.now();
                 }
                 let missed = watched.as_ref().and_then(|(_, watch)| watch.as_ref().map(Watch::missed));
                 pause = if missed == Some(0) { ROUND } else { ROUND.max(took * 200) };
                 let mut look = std::mem::take(&mut *lock(&seen));
-                look.all |= whole_look(missed, took, Instant::now(), &mut check);
+                look.all |= whole_look(missed, took, clock.now(), &mut check);
                 let settings = settings.swap(false, Ordering::Relaxed) || look.all;
                 if look.is_empty() && !settings {
                     continue;
