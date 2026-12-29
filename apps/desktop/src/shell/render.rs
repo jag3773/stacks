@@ -498,6 +498,7 @@ impl Shell {
             .child(icon_button("close", "close.svg", t.danger_hover(), t).on_click(cx.listener(
                 |this, _, window, cx| {
                     if this.may_close_window(window, cx) {
+                        this.keep_size(Some(window));
                         window.remove_window();
                     }
                 },

@@ -1,6 +1,6 @@
 //! The side panel's tools and the `layout` file line that remembers where they are: the panel's
-//! place, the widths, the tools stacked in the left dock and those of the right dock. Pure: the
-//! panel itself (`views/nav.rs`) turns the widths into pixels.
+//! place, the widths, the tools stacked in the left dock and those of the right dock. It holds the size of the
+//! window too. Pure: the panel itself (`views/nav.rs`) turns the widths into pixels.
 
 use std::collections::HashSet;
 
@@ -72,10 +72,12 @@ pub struct Layout {
     pub right_shown: Vec<Mode>,
     pub right_w: f32,
     pub folded: HashSet<Mode>,
+    /// Size of the window, when it was changed once: `window=WxH`.
+    pub window: Option<(f32, f32)>,
 }
 
 /// Reads the file: `mode panel list_w graph_w`, then, in any order, `left=`, `right=`, `width=`,
-/// `show=` and `fold=` (older files stop after the numbers). Whatever is missing or unknown
+/// `show=`, `fold=` and `window=` (older files stop after the numbers). Whatever is missing or unknown
 /// takes its default.
 ///
 /// Without any file, the links of the note show in the right dock.
@@ -112,6 +114,7 @@ pub fn parse(text: &str) -> Layout {
         right,
         right_shown,
         folded,
+        window: key("window").and_then(size),
         panel: match words.next() {
             Some("rail") => Panel::Rail,
             Some("full") => Panel::Full,
@@ -120,6 +123,13 @@ pub fn parse(text: &str) -> Layout {
         list_w: words.next().and_then(|w| w.parse().ok()).unwrap_or(LIST_W),
         graph_w: words.next().and_then(|w| w.parse().ok()).unwrap_or(0.),
     }
+}
+
+/// `WxH`, unless it is not a size (a file edited by hand).
+fn size(word: &str) -> Option<(f32, f32)> {
+    let side = |side: &str| side.parse::<f32>().ok().filter(|side| side.is_finite() && *side > 0.);
+    let (width, height) = word.split_once('x')?;
+    Some((side(width)?, side(height)?))
 }
 
 /// The line `parse` reads back (keys only when they say something).
@@ -144,6 +154,9 @@ pub fn write(layout: &Layout) -> String {
         let mut folded: Vec<&Mode> = layout.folded.iter().collect();
         folded.sort_by_key(|m| m.name());
         line += &format!(" fold={}", names(&mut folded.into_iter()));
+    }
+    if let Some((width, height)) = layout.window {
+        line += &format!(" window={width}x{height}");
     }
     line
 }
@@ -223,6 +236,20 @@ mod tests {
         );
         // Empty or absent: the defaults.
         assert_eq!(read(""), (vec![Tree], vec![Links], vec![Links]));
+    }
+
+    /// The size of the window is one word more, which an older version passes over; only a size is read.
+    #[test]
+    fn the_window_has_a_size_once_it_was_changed() {
+        let line = "tree split 260 0 right=links width=264 show=links window=1000x700.5";
+        let l = parse(line);
+        assert_eq!((l.window, l.right_w), (Some((1000., 700.5)), 264.));
+        assert_eq!(write(&l), line);
+        assert_eq!(parse("tree split 260 0").window, None);
+        for word in ["0x700", "-1x700", "700x-0", "NaNx700", "infx700", "1e99x700", "700", "x", "", "1x2x3", "axb"] {
+            let l = parse(&format!("recent rail 300 0 window={word}"));
+            assert_eq!((l.window, l.mode, l.panel, l.list_w), (None, Mode::Recent, Panel::Rail, 300.), "{word:?}");
+        }
     }
 
     #[test]

@@ -16,7 +16,7 @@ const FOLDER: &str = "stacks";
 pub enum File {
     /// The vault (first line) and the recent notes: one path per line.
     Config,
-    /// Layout of the navigation panel, on one line.
+    /// Layout of the navigation panel, and size of the window, on one line.
     Layout,
     /// Chosen appearance (theme, fonts, size): one `key=value` line per setting.
     Settings,

@@ -398,6 +398,8 @@ pub struct Nav {
     right_dragging: bool,
     /// Tools stacked in a dock and folded down to their header.
     folded: HashSet<Mode>,
+    /// The size of the window, written beside the panel in its file (`shell/window_size.rs`).
+    window: Option<(f32, f32)>,
 }
 
 impl Nav {
@@ -409,9 +411,9 @@ impl Nav {
     /// The panel another vault had (`line`, as `line()` writes it): its views, docks and widths come back;
     /// what pointed into the vault left (selection, open folders) is reset.
     pub fn restore(&mut self, line: &str) {
-        let native_bar = self.native_bar;
+        let (native_bar, window) = (self.native_bar, self.window);
         *self = Self::from_line(self.focus.clone(), line);
-        self.native_bar = native_bar;
+        (self.native_bar, self.window) = (native_bar, window);
         self.save();
     }
 
@@ -428,6 +430,7 @@ impl Nav {
             right_shown: saved.right_shown,
             right_dragging: false,
             folded: saved.folded,
+            window: saved.window,
             panel: saved.panel,
             list_w: px(saved.list_w),
             graph_w: px(saved.graph_w),
@@ -453,12 +456,23 @@ impl Nav {
     }
 
     pub fn save(&self) {
-        config::keep(config::File::Layout, &format!("{}\n", self.line()));
+        config::keep(config::File::Layout, &format!("{}\n", dock::write(&self.layout())));
     }
 
-    /// The panel on one line: the left view, the panel's state and widths, then the docks.
+    /// The window has a new size: it is written with the panel.
+    pub fn keep_window(&mut self, size: (f32, f32)) {
+        self.window = Some(size);
+        self.save();
+    }
+
+    /// The panel on one line: the left view, the panel's state and widths, then the docks. A vault or a named
+    /// layout keeps this line: the size of the window is not in it.
     pub fn line(&self) -> String {
-        let layout = dock::Layout {
+        dock::write(&dock::Layout { window: None, ..self.layout() })
+    }
+
+    fn layout(&self) -> dock::Layout {
+        dock::Layout {
             mode: self.left_mode(),
             panel: self.panel,
             list_w: f32::from(self.list_w),
@@ -468,8 +482,8 @@ impl Nav {
             right_shown: self.right_shown.clone(),
             right_w: f32::from(self.right_w),
             folded: self.folded.clone(),
-        };
-        dock::write(&layout)
+            window: self.window,
+        }
     }
 
     pub fn focus(&self) -> &FocusHandle {

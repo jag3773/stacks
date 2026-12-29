@@ -78,6 +78,7 @@ mod travel;
 mod updates;
 mod vaults;
 mod vim;
+mod window_size;
 
 use capture::*;
 use drops::*;
@@ -275,6 +276,8 @@ struct Shell {
     /// Its install is in progress.
     updating: bool,
     title: String,
+    /// The size of the window, to open at it next time.
+    window_size: window_size::WindowSize,
     prefs: Prefs,
     theme: Theme,
     /// Hovered window edge (resizing without system decorations).
@@ -317,7 +320,11 @@ impl Shell {
         // there (`sync_after_change`), never while drawing.
         cx.observe_in(&cx.entity(), window, |this, _, window, cx| this.sync_after_change(window, cx)).detach();
         // Nothing holds input anymore (the tab that had it is gone from the screen): it goes back to the active pane.
-        cx.observe_window_bounds(window, |this, window, cx| this.sync_after_change(window, cx)).detach();
+        cx.observe_window_bounds(window, |this, window, cx| {
+            this.follow_size(window, cx);
+            this.sync_after_change(window, cx);
+        })
+        .detach();
         // A key, whatever it does, takes the preview of a link away.
         cx.observe_keystrokes(|this, _, _, cx| {
             if this.glance.card.is_some() {
@@ -334,9 +341,15 @@ impl Shell {
         .detach();
         let shell = cx.entity().downgrade();
         window.on_window_should_close(cx, move |window, cx| {
-            shell.update(cx, |this, cx| this.may_close_window(window, cx)).unwrap_or(true)
+            shell
+                .update(cx, |this, cx| {
+                    this.keep_size(Some(window));
+                    this.may_close_window(window, cx)
+                })
+                .unwrap_or(true)
         });
         cx.on_app_quit(|this, cx| {
+            this.keep_size(None);
             this.each_pane(|this| {
                 this.keep_card(cx);
                 this.flush_one(cx);
@@ -428,6 +441,7 @@ impl Shell {
             update: None,
             updating: false,
             title: String::new(),
+            window_size: window_size::WindowSize::new(window),
             prefs,
             theme,
             edge: None,
@@ -528,7 +542,7 @@ pub fn run() {
             );
             return show(opened, cx);
         }
-        let bounds = Bounds::centered(None, size(px(860.), px(720.)), cx);
+        let bounds = window_size::opening_bounds(cx);
         let opened = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -541,7 +555,7 @@ pub fn run() {
                 // ignore the request and keep their native bar.
                 window_decorations: Some(WindowDecorations::Client),
                 window_background: WindowBackgroundAppearance::Transparent,
-                window_min_size: Some(size(px(360.), px(240.))),
+                window_min_size: Some(window_size::LEAST),
                 ..Default::default()
             },
             |window, cx| {

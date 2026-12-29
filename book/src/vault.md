@@ -141,7 +141,7 @@ Stacks keeps its own state in a configuration folder, outside the vault:
 | `vaults` | the [vaults you opened](#several-vaults), their names and colours, in your order |
 | `session-1`, `session-2`… | what each vault had on screen when you left it: its panel, recent notes, panes and tabs |
 | `layouts-1`, `layouts-2`… | the [layouts](tabs-and-panes.md#layouts) you named, for each vault |
-| `layout` | the navigation panel and its docks |
+| `layout` | the navigation panel and its docks, and the size of the window |
 | `commands` | the commands of your vaults' settings that you allowed on this computer |
 | `panes` | the panes and their tabs |
 | `settings` | the [appearance and other choices](settings.md#the-settings-file) |
