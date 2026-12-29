@@ -53,6 +53,44 @@ fn a_message_with_something_to_do_stays_a_minute(cx: &mut TestAppContext) {
     assert!(said(cx).is_empty());
 }
 
+/// A failure said again keeps its place, before what was said in between: the command answers it all the same, then
+/// the other one.
+#[gpui::test]
+fn the_command_answers_what_was_said_last(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "messages-latest");
+    ["a", "b", "c"].iter().for_each(|name| write(&root, &format!(".trash/{name}.md"), name));
+    let undo = |name: &str| {
+        let name = format!("{name}.md");
+        Some(Undo::PutBack(root.join(".trash").join(&name), root.join(name)))
+    };
+    let back = || ["a", "b", "c"].map(|name| root.join(format!("{name}.md")).exists());
+    shell.update(cx, |s, cx| {
+        s.say_with(Tone::Failed, "à moitié", undo("a"), cx);
+        s.say_with(Tone::Done, "fait", undo("b"), cx);
+        s.say_with(Tone::Failed, "à moitié", undo("c"), cx);
+    });
+    let said = shell.read_with(cx, |s, _| s.toasts.iter().map(|toast| toast.text.clone()).collect::<Vec<_>>());
+    assert_eq!(said, ["à moitié", "fait"], "the places are the same");
+    command("faire ce que propose le dernier message", cx);
+    assert_eq!(back(), [false, false, true]);
+    command("faire ce que propose le dernier message", cx);
+    assert_eq!(back(), [false, true, true]);
+}
+
+/// The same for what a failure offers to show.
+#[gpui::test]
+fn the_command_takes_the_offer_made_again(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "messages-offer");
+    shell.update(cx, |s, cx| {
+        s.say_offering(Tone::Failed, "messages", Offer::ShowMessages, cx);
+        s.say_with(Tone::Done, "importé", Some(Undo::Import), cx);
+        s.say_offering(Tone::Failed, "messages", Offer::ShowMessages, cx);
+    });
+    command("faire ce que propose le dernier message", cx);
+    assert!(shell.read_with(cx, |s, _| s.dialog_of::<ReportView>().is_some()));
+    assert!(offered(&shell, cx), "the import can still be undone");
+}
+
 /// « Stop » is on the message of a job only while it does something.
 #[gpui::test]
 fn a_job_that_goes_to_its_end_is_not_stopped(cx: &mut TestAppContext) {

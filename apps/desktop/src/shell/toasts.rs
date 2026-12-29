@@ -16,6 +16,8 @@ pub(super) enum Tone {
 
 pub(super) struct Toast {
     pub(super) id: usize,
+    /// When it was last said, in the numbers of `id`: said again, it keeps its place and its `id`.
+    pub(super) said: usize,
     pub(super) tone: Tone,
     pub(super) text: String,
     pub(super) undo: Option<Undo>,
@@ -30,7 +32,7 @@ pub(super) struct Toast {
 
 impl Toast {
     pub(super) fn new(id: usize, tone: Tone, text: String) -> Self {
-        Self { id, tone, text, undo: None, offer: None, job: None, stay: None, place: hold::Place::default() }
+        Self { id, said: id, tone, text, undo: None, offer: None, job: None, stay: None, place: hold::Place::default() }
     }
 }
 
@@ -140,13 +142,14 @@ impl Shell {
             (Some(Undo::PutBack(..)), _) => Some(read.max(FAILED)),
             (None, _) => Some(read),
         };
+        self.toasted += 1;
         // Repeated retries of one failed save refresh its message, where it is, instead of covering the view.
         let repeated = |t: &Toast| tone == Tone::Failed && t.tone == Tone::Failed && t.text == text;
         if let Some(at) = self.toasts.iter().position(repeated) {
-            (self.toasts[at].undo, self.toasts[at].offer) = (undo, offer);
+            let toast = &mut self.toasts[at];
+            (toast.undo, toast.offer, toast.said) = (undo, offer, self.toasted);
             return self.renew_toast(at, lasts, cx);
         }
-        self.toasted += 1;
         self.push_toast(Toast { undo, offer, ..Toast::new(self.toasted, tone, text) }, lasts, cx);
     }
 
@@ -170,9 +173,10 @@ impl Shell {
         }
     }
 
-    /// The button of the last message that has one, for the keys.
+    /// The button of the message said last among those that have one, for the keys. It may be above others.
     pub(super) fn answer_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(at) = self.toasts.iter().rposition(|toast| toast.undo.is_some() || toast.offer.is_some()) else {
+        let answered = self.toasts.iter().enumerate().filter(|(_, t)| t.undo.is_some() || t.offer.is_some());
+        let Some((at, _)) = answered.max_by_key(|(_, t)| t.said) else {
             return self.say(Tone::Info, tr("No message offers anything", "Aucun message ne propose rien"), cx);
         };
         let toast = self.toasts.remove(at);
