@@ -39,6 +39,7 @@ mod linked;
 #[cfg(target_os = "macos")]
 mod mac_keys;
 mod meanwhile;
+mod messages_stay;
 mod missing;
 mod motion;
 mod offered;

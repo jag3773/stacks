@@ -1,5 +1,7 @@
 //! Status messages at the bottom of the window.
 
+mod hold;
+
 use super::*;
 
 /// Tone of a status message: it picks its icon, and whether it goes away by itself.
@@ -21,6 +23,15 @@ pub(super) struct Toast {
     pub(super) offer: Option<Offer>,
     /// The job of the library it tells of (`library_jobs.rs`): only that job replaces it.
     pub(super) job: Option<usize>,
+    /// How long it is still there; `None`: until something takes it away.
+    pub(super) stay: Option<hold::Stay>,
+    pub(super) place: hold::Place,
+}
+
+impl Toast {
+    pub(super) fn new(id: usize, tone: Tone, text: String) -> Self {
+        Self { id, tone, text, undo: None, offer: None, job: None, stay: None, place: hold::Place::default() }
+    }
 }
 
 /// What the « Undo » button of a message does.
@@ -51,9 +62,10 @@ pub(super) enum Offer {
     ExportOver,
 }
 
-/// Display duration of a status message.
+/// Display duration of a status message. The time stops while the pointer is over the messages (`hold.rs`).
 pub(super) const TOAST: Duration = Duration::from_secs(4);
-/// A failure is read, not glanced at: it stays longer, and a click or Esc takes it away.
+/// A failure is read, not glanced at: it stays longer, and a click or Esc takes it away. So is a message with a
+/// button, at least.
 pub(super) const FAILED: Duration = Duration::from_secs(12);
 /// How long a message with something to do is there: the way back from what the library did, which has no other
 /// door, or what it offers to show.
@@ -112,30 +124,18 @@ impl Shell {
         self.toasts.retain(|t| t.job.is_some() || (t.tone != Tone::Busy && !repeated(t)));
         self.toasted += 1;
         let id = self.toasted;
-        self.toasts.push(Toast { id, tone, text, undo, offer, job: None });
-        if tone != Tone::Busy {
-            // A failure stays longest; a long message is given time to be read.
-            let text_len = self.toasts.last().map_or(0, |t| t.text.chars().count());
-            let back = |undo: &Undo| matches!(undo, Undo::Library(_) | Undo::Import | Undo::TrashNew(..));
-            let far = self.toasts.last().is_some_and(|t| t.offer.is_some() || t.undo.as_ref().is_some_and(back));
-            let lasts = if far {
-                WAY_BACK
-            } else if tone == Tone::Failed {
-                FAILED
-            } else {
-                TOAST + Duration::from_millis(40 * text_len.saturating_sub(40) as u64)
-            };
-            cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(lasts).await;
-                this.update(cx, |this, cx| {
-                    this.toasts.retain(|t| t.id != id);
-                    cx.notify();
-                })
-                .ok();
-            })
-            .detach();
-        }
-        cx.notify();
+        // A long message is given time to be read.
+        let read = TOAST + Duration::from_millis(40 * text.chars().count().saturating_sub(40) as u64);
+        let lasts = match (&undo, tone) {
+            (_, Tone::Busy) => None,
+            _ if offer.is_some() => Some(WAY_BACK),
+            (Some(Undo::Library(_) | Undo::Import | Undo::TrashNew(..)), _) => Some(WAY_BACK),
+            (_, Tone::Failed) => Some(FAILED),
+            // Time to see what happened, to reach the button, and to be sure.
+            (Some(Undo::PutBack(..)), _) => Some(read.max(FAILED)),
+            (None, _) => Some(read),
+        };
+        self.push_toast(Toast { undo, offer, ..Toast::new(id, tone, text) }, lasts, cx);
     }
 
     fn undo(&mut self, undo: Undo, window: &mut Window, cx: &mut Context<Self>) {
@@ -226,10 +226,18 @@ impl Shell {
         if self.toasts.is_empty() {
             return Vec::new();
         }
-        let (t, lift, last) = (self.theme, self.toasts_lift(cx), self.toasts.len());
-        self.toasts
+        let (t, lift) = (self.theme, self.toasts_lift(cx));
+        let places = hold::places(&self.toasts, cx);
+        let last = places.len();
+        let mut listens = Some(self.hear_pointer(places.iter().map(|(_, place)| place.clone()).collect(), cx));
+        places
             .iter()
-            .map(|toast| {
+            .map(|(id, place)| {
+                let Some(toast) = self.toasts.iter().find(|toast| toast.id == *id) else {
+                    // Gone under the pointer: a second click there reaches nothing.
+                    let size = place.get().size;
+                    return div().occlude().w(size.width).h(size.height).flex_none();
+                };
                 let id = toast.id;
                 let (icon, color) = match toast.tone {
                     Tone::Info => ("info.svg", t.soft),
@@ -315,10 +323,13 @@ impl Shell {
                         }),
                     )
             })
+            .zip(&places)
             .enumerate()
             // In a row of its own, a card is never wider than a narrow window.
-            .map(|(nth, card)| {
-                let row = div().w_full().flex().justify_end().child(card);
+            .map(|(nth, (card, (_, place)))| {
+                let place = place.clone();
+                let row = div().w_full().flex().justify_end().child(card).children(listens.take());
+                let row = row.on_children_prepainted(move |drawn, _, _| place.set(drawn[0]));
                 row.when(nth + 1 == last, |row| row.mb(lift))
             })
             .collect()

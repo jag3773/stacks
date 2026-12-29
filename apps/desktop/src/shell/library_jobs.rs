@@ -131,9 +131,8 @@ impl Shell {
         self.toasted += 1;
         let (id, label) = (self.toasted, label.into());
         let text = logic::lang::colon(&label, tr("waiting for its turn", "attend son tour"));
-        self.toasts.push(Toast { id, tone: Tone::Busy, text, undo: None, offer: None, job: Some(id) });
+        self.push_toast(Toast { job: Some(id), ..Toast::new(id, Tone::Busy, text) }, None, cx);
         self.queue_job(id, label, shelf, work, end, window, cx);
-        cx.notify();
         true
     }
 
