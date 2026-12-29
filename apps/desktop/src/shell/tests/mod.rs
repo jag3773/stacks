@@ -71,6 +71,7 @@ mod vim;
 mod vim_page;
 mod vim_rc;
 mod window;
+mod writing_keys;
 
 use super::*;
 use crate::{ui::theme::contrast, views::editor::grid};

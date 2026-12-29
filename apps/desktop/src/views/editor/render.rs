@@ -65,9 +65,13 @@ impl Render for Editor {
                 this.each(cx, |this, cx| this.delete(Motion::WordRight, cx))
             }),
         )
-        .on_action(
-            cx.listener(|this, _: &DeleteToStart, _, cx| this.each(cx, |this, cx| this.delete(Motion::Home, cx))),
-        )
+        .on_action(cx.listener(|this, _: &DeleteToStart, _, cx| {
+            this.each(cx, |this, cx| {
+                // At the start of a line, the line break before it, as the systems do.
+                let start = this.sel.is_empty() && this.line_range(this.cursor()).start == this.cursor();
+                this.delete(if start { Motion::Left } else { Motion::Home }, cx)
+            })
+        }))
         .on_action(cx.listener(|this, _: &SelectNext, _, cx| this.select_next(cx)))
         .on_action(cx.listener(|this, _: &SelectAll, _, cx| {
             this.more.clear();
