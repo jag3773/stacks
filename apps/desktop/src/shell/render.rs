@@ -79,17 +79,6 @@ impl Render for Shell {
                 self.keep(config::File::Panes, &state, cx);
                 self.panes_saved = state;
             }
-            let toasts = self.render_toasts(cx);
-            let toasts = div()
-                .absolute()
-                .bottom(px(54.))
-                .left_4()
-                .right_4()
-                .flex()
-                .flex_col()
-                .items_end()
-                .gap_2()
-                .children(toasts);
             // The left dock first: it settles which tool takes the keys.
             let docks = self.render_nav(window, cx);
             let docked = self.render_right_dock(window, cx);
@@ -102,8 +91,12 @@ impl Render for Shell {
                 .when(self.nav.panel() != Panel::Full, |d| d.child(note).children(comments).children(docked))
                 .children(self.palette.clone())
                 .children(self.render_dialog())
-                .child(toasts)
         };
+        // Over the welcome page as over the panes: a clone that fails there is said there.
+        let toasts = self.render_toasts(cx);
+        let toasts =
+            div().absolute().bottom(px(54.)).left_4().right_4().flex().flex_col().items_end().gap_2().children(toasts);
+        let body = body.child(toasts);
 
         let content = div()
             .size_full()

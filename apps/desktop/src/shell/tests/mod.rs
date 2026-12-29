@@ -76,6 +76,7 @@ mod vault_switch;
 mod vim;
 mod vim_page;
 mod vim_rc;
+mod welcome_says;
 mod window;
 mod writing_keys;
 
