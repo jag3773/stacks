@@ -109,7 +109,8 @@ fn a_file_that_cannot_be_read_says_why(cx: &mut TestAppContext) {
         |cx: &mut Cx| shell.read_with(cx, |s, cx| format!("{:?}", s.dialog_of::<Import>().unwrap().read(cx).step));
     cx.simulate_input("absent.bib");
     cx.simulate_keystrokes("enter");
-    until("no such file", cx, |cx| step(cx).contains("Aucun fichier à absent.bib"));
+    until("no such file", cx, |cx| step(cx).contains("Aucun fichier à absent.bib dans votre coffre"));
+    assert!(step(cx).contains("« Choisir un fichier… »"), "{}", step(cx));
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("refs.txt");
     cx.simulate_keystrokes("enter");

@@ -12,7 +12,10 @@ mod prepare;
 mod report;
 mod undo;
 
-use logic::{lang::tr, path::VaultPath};
+use logic::{
+    lang::{quoted, tr},
+    path::VaultPath,
+};
 
 pub use apply::{Imported, Run, apply};
 pub use prepare::Left;
@@ -43,11 +46,7 @@ pub struct Preview {
 
 /// Reads the Better BibTeX JSON export of `choices.export_path` and decides everything. Nothing is written.
 pub fn plan(library: &Library, choices: &ImportChoices) -> Result<Preview, LibraryError> {
-    let hint = tr(
-        "Put the Better BibTeX JSON export in your vault and choose it.",
-        "Mettez l'export Better BibTeX JSON dans le coffre et choisissez-le.",
-    );
-    let (file, bytes) = read_file(library, &choices.export_path, hint)?;
+    let (file, bytes) = read_file(library, &choices.export_path)?;
     plan_outside(library, file.as_str(), &bytes, choices)
 }
 
@@ -78,9 +77,18 @@ pub fn plan_outside(
     }
 }
 
-/// The file at a path the user gave, and what it holds.
-pub(crate) fn read_file(library: &Library, path: &str, hint: &str) -> Result<(VaultPath, Vec<u8>), LibraryError> {
-    let none = || LibraryError::Invalid(format!("{} {path}. {hint}", tr("No file at", "Aucun fichier à")));
+/// The file of the vault at a path the user gave, and what it holds. Without one, the button of the window that takes
+/// a file from anywhere is named.
+pub(crate) fn read_file(library: &Library, path: &str) -> Result<(VaultPath, Vec<u8>), LibraryError> {
+    let none = || {
+        LibraryError::Invalid(format!(
+            "{} {path} {}. {} {}",
+            tr("No file at", "Aucun fichier à"),
+            tr("in your vault", "dans votre coffre"),
+            quoted(tr("Choose a file…", "Choisir un fichier…")),
+            tr("takes one from any folder.", "en prend un dans n'importe quel dossier.")
+        ))
+    };
     let file = VaultPath::new(trim(path)).ok().filter(|file| !file.is_root()).ok_or_else(none)?;
     match library.vault().read_bytes(&file) {
         Err(LibraryError::NotFound(_)) => Err(none()),

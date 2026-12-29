@@ -77,7 +77,7 @@ With **Write it again when a source changes** on, the file is written again a fe
 
 **Import bibliography file** reads a CSL-JSON, BibTeX, BibLaTeX or RIS file. The **Import** button of the library's list opens it. Each of the two windows has a button that leads to the other.
 
-1. Choose the file. **Choose a file…** opens the dialog of your system: the file can be in your downloads or in any other folder. It is only read: Stacks does not move it, change it, or copy it into the vault. For a file of your vault, you can also type its name: the newest ones are offered under the field. If the file cannot be read, or is of another kind, the window says why, and you can choose another. A file you chose for the wrong one of the two windows is still chosen when you go to the other.
+1. Choose the file. **Choose a file…** opens the dialog of your system: the file can be in your downloads or in any other folder. It is only read: Stacks does not move it, change it, or copy it into the vault. For a file of your vault, you can also type its name: the newest ones are offered under the field. If the vault has no file of that name, the window says so, and **Choose a file…** takes one from any folder. If the file cannot be read, or is of another kind, the window says why, and you can choose another. A file you chose for the wrong one of the two windows is still chosen when you go to the other.
 2. Say what to do with what it holds:
    - for Zotero, what each collection becomes: a collection, a reading status, or nothing. **Read the file** lists them;
    - which tags become properties, one rule to a line: `Own = owned: true`, or `Reviewed-in-* = status: processed`;

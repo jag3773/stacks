@@ -14,8 +14,7 @@ use crate::{
 
 /// Reads the file of `choices.export_path` and decides everything. Nothing is written.
 pub fn plan(library: &Library, choices: &ImportChoices) -> Result<Preview, LibraryError> {
-    let hint = tr("Put the bibliography file in your vault and choose it.", "Mettez la bibliographie dans le coffre.");
-    let (file, bytes) = read_file(library, &choices.export_path, hint)?;
+    let (file, bytes) = read_file(library, &choices.export_path)?;
     // A path of the file is relative to its folder.
     plan_bytes(library, file.as_str(), &file.parent(), &bytes, choices)
 }

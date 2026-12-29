@@ -121,6 +121,16 @@ fn files_that_are_no_bibliography_are_refused_with_a_reason() {
     }
 }
 
+/// The file may be anywhere on the computer: nobody has to put it in the vault.
+#[test]
+fn a_name_that_is_no_file_of_the_vault_leads_to_the_button_that_takes_any() {
+    // The second is read as an export of Zotero.
+    for file in ["refs.bib", EXPORT_PATH] {
+        let e = file_setup(file, &[]).plan().unwrap_err().to_string();
+        assert_eq!(e, format!("No file at {file} in your vault. \"Choose a file…\" takes one from any folder."));
+    }
+}
+
 /// The bytes of a file the user chose elsewhere: the same plan, but for the files it names, sought in the vault only.
 #[test]
 fn a_file_that_is_not_in_the_vault_gives_the_same_plan() {
