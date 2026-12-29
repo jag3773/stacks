@@ -40,7 +40,6 @@ fn a_click_in_the_cell_being_typed_places_the_caret(cx: &mut TestAppContext) {
                     modifiers,
                     button: MouseButton::Left,
                     click_count,
-                    ..Default::default()
                 }),
             }
         }
