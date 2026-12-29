@@ -144,7 +144,7 @@ Shapes, texts, arrows and what they hold on to are kept. Freehand strokes and pi
 
 ## SVG files from elsewhere
 
-**Share / Export** in the SVG viewer copies or saves the original SVG. In an image view, it saves an image copy. It acts on the displayed file, even when a note is loaded underneath.
+**Share / Export** in the SVG viewer, at the bottom right, opens its menu just above its button. It copies or saves the original SVG. In an image view, it saves an image copy. It acts on the displayed file, even when a note is loaded underneath.
 
 An SVG from draw.io, Mermaid.js, Inkscape or a browser opens in a viewer, fitted to its width. Pictures, formulas and Mermaid diagrams enlarged from a note open in the same viewer. Its share button, for an SVG, copies or saves that file.
 

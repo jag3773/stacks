@@ -157,7 +157,7 @@ Headings inside code blocks are not listed.
 
 ## Copy and share
 
-- **Share / Export**, at the right of the status line or in the command palette, opens the menu for the current document. Its default shortcut is `Ctrl + Alt + E`. Use arrows, `Enter` and `Esc`.
+- **Share / Export**, at the right of the status line or in the command palette, opens the menu for the current document. With several panes, the button is for the document above it. Its default shortcut is `Ctrl + Alt + E`. Use arrows, `Enter` and `Esc`.
 - **Copy note as Markdown** copies the original Markdown, including front matter and comments.
 - **Copy note as plain text** removes presentation using the rules below.
 - **Save a Markdown copy…** and **Save a text copy…** ask for a destination. A file is never replaced, even after the system dialog confirms it: the copy gets a number (`Note 2.md`), and the message gives its name.

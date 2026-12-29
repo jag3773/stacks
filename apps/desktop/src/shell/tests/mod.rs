@@ -64,6 +64,7 @@ mod safety;
 mod save_close;
 mod select_all;
 mod settings_page;
+mod share_buttons;
 mod shared_index;
 mod sharing;
 mod sheet_header;

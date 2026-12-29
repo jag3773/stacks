@@ -25,16 +25,35 @@ impl Shell {
         }
     }
 
+    /// Where the export button of what the active pane shows was drawn, if that view has its own.
+    fn export_button(&self, cx: &App) -> Option<Bounds<Pixels>> {
+        let pane = self.pane();
+        if let Some(figure) = pane.figure() {
+            return figure.read(cx).export_button();
+        }
+        match &pane.file()?.kind {
+            FileKind::Drawing(canvas) => canvas.read(cx).export_button(),
+            FileKind::Sheet(sheet) => sheet.read(cx).export_button(),
+            FileKind::Svg(viewer) => viewer.read(cx).export_button(),
+            FileKind::Image | FileKind::List(_) => None,
+        }
+    }
+
     pub(super) fn show_share(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // A button may just have given the keys to its pane: that pane is the active one from now on.
         self.sync_after_change(window, cx);
         if self.share_choices(self.active, cx).is_empty() {
             return;
         }
-        // A diagram has a button of its own, far from the status line: the menu opens under it.
-        if let Some(button) = self.pane().drawing().and_then(|canvas| canvas.read(cx).export_button()) {
-            let at = point(button.left(), button.bottom() + self.theme.px(4.));
-            return self.show_menu(Menu::share(at, self.active).by_keys(), window, cx);
+        // A view with a button of its own, far from the status line: the menu opens under it, or over it at the foot
+        // of the window.
+        if let Some(button) = self.export_button(cx) {
+            let gap = self.theme.px(4.);
+            let menu = match window.viewport_size().height - button.bottom() < self.theme.px(190.) {
+                true => Menu::share(point(button.left(), button.top() - gap), self.active).above(),
+                false => Menu::share(point(button.left(), button.bottom() + gap), self.active),
+            };
+            return self.show_menu(menu.by_keys(), window, cx);
         }
         // Anchored clamps the common floating menu to the window, including narrow panes.
         let area = self.pane_box.get();

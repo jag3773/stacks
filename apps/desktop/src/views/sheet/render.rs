@@ -410,6 +410,7 @@ impl Sheet {
     /// one in force tinted), copy and export. The name is cut with an ellipsis to what the other parts leave.
     pub(super) fn render_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
+        let export_at = self.export_at.clone();
         let title = store::vault::stem(&self.path);
         let summary = self.summary_text();
         let (delimiter, encoding, header) = (
@@ -482,9 +483,16 @@ impl Sheet {
                                 crate::ui::keys::of(cx, &crate::actions::ShareDocument),
                                 t,
                             ))
-                            .on_click(|_, window, cx| {
+                            .child(
+                                gpui::canvas(move |bounds, _, _| export_at.set(Some(bounds)), |_, _, _, _| {})
+                                    .absolute()
+                                    .size_full(),
+                            )
+                            // The keys come to the table first: the menu is for the document that has them.
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                window.focus(&this.focus, cx);
                                 window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)
-                            }),
+                            })),
                     ),
             )
     }

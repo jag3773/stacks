@@ -90,7 +90,7 @@ CSV and TSV files can be renamed (they keep their extension), moved, duplicated 
 
 ## Share a CSV or TSV
 
-- **Share / Export** in the table header opens **Copy as… (table/selection)** and **Export as… (table/selection)**.
+- **Share / Export** in the table header opens its menu under its button: **Copy as… (table/selection)** and **Export as… (table/selection)**.
 - Both offer TSV, CSV, Markdown and JSON, using current edits.
 - The scope follows the existing grid controls: several selected cells, or the whole table when only one cell is selected.
 - Exports choose a free filename beside the source and refuse to replace a name that becomes occupied. A message confirms the export or reports a failure.

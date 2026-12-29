@@ -134,7 +134,13 @@ impl Shell {
                         .debug_selector(|| "copy-all".into())
                         .size(t.px(28.))
                         .tooltip(tip(tr("Share / Export", "Partager / Exporter"), keys::of(cx, &ShareDocument), t))
-                        .on_click(cx.listener(|this, _, window, cx| this.show_share(window, cx))),
+                        // The menu is for the document above the button, whatever pane has the keys.
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            if this.group() != group {
+                                this.focus_group(group, window, cx);
+                            }
+                            this.show_share(window, cx)
+                        })),
                 )
             });
         Some(line)

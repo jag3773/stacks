@@ -89,6 +89,8 @@ pub struct Menu {
     tab: Option<usize>,
     /// Share/export menu, pinned to the document tab that opened it.
     share: Option<usize>,
+    /// `at` is its bottom left corner, not its top one: it opens over what is under it.
+    above: bool,
     /// The entry the arrow keys are on.
     chosen: Option<usize>,
     /// What had the focus before it opened, to give it back.
@@ -121,6 +123,11 @@ impl Menu {
         Menu { at, share: Some(pane), ..Default::default() }
     }
 
+    /// Opens upwards from its place.
+    pub fn above(self) -> Self {
+        Menu { above: true, ..self }
+    }
+
     /// Opened from the keyboard: the arrows start on the first entry.
     pub fn by_keys(self) -> Self {
         Menu { chosen: Some(0), ..self }
@@ -133,6 +140,11 @@ impl Menu {
 
     pub fn at(&self) -> Point<Pixels> {
         self.at
+    }
+
+    /// The corner of the menu that is at its place.
+    pub fn corner(&self) -> gpui::Anchor {
+        if self.above { gpui::Anchor::BottomLeft } else { gpui::Anchor::TopLeft }
     }
 
     pub fn target(&self) -> Option<&PathBuf> {

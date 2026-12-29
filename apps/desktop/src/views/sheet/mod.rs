@@ -208,6 +208,8 @@ pub struct Sheet {
     lossy: bool,
     /// The selection was just copied: the icon shows it for a moment.
     copied: bool,
+    /// Where the export button was drawn, for its menu.
+    export_at: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
 impl EventEmitter<SheetEvent> for Sheet {}
@@ -245,10 +247,16 @@ impl Sheet {
             disk: Arc::new(Disk::new(loaded.seen)),
             lossy: loaded.lossy,
             copied: false,
+            export_at: Rc::default(),
             path,
         };
         this.fresh_table();
         this
+    }
+
+    /// Where the export button is in the window, once it was drawn.
+    pub fn export_button(&self) -> Option<Bounds<Pixels>> {
+        self.export_at.get()
     }
 
     /// Current theme.

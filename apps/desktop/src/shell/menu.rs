@@ -529,7 +529,7 @@ impl Shell {
         let t = self.theme;
         let groups = self.menu_groups(cx);
         let chosen = menu.chosen();
-        let at = menu.at();
+        let (at, corner) = (menu.at(), menu.corner());
         let target = menu.target().cloned();
         let entry = |i: usize, (label, what): (&'static str, Do), cx: &mut Context<Self>| {
             let target = target.clone();
@@ -589,7 +589,7 @@ impl Shell {
                 // The menu is as wide as its longest label with its shortcut, whatever
                 // the font, and stays in the window, even opened near an edge.
                 .child(
-                    gpui::anchored().position(at).snap_to_window_with_margin(t.px(8.)).child(
+                    gpui::anchored().anchor(corner).position(at).snap_to_window_with_margin(t.px(8.)).child(
                         crate::ui::widgets::floating(t)
                             .debug_selector(|| "menu".into())
                             .track_focus(&self.menu_focus)

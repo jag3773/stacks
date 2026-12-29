@@ -188,6 +188,8 @@ pub struct Viewer {
     /// Requested tiles, oldest first, and those being drawn.
     tiles: VecDeque<Tile>,
     flying: Vec<Tile>,
+    /// Where the export button was drawn, for its menu.
+    export_at: std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
 }
 
 impl Focusable for Viewer {
@@ -213,6 +215,7 @@ impl Viewer {
             bounds: Bounds::default(),
             tiles: VecDeque::new(),
             flying: Vec::new(),
+            export_at: Default::default(),
         }
     }
 
@@ -221,6 +224,11 @@ impl Viewer {
         if let Source::Mermaid(text) = &self.source {
             cx.emit(ViewerEvent::ToCanvas(text.clone()));
         }
+    }
+
+    /// Where the export button is in the window, once it was drawn.
+    pub fn export_button(&self) -> Option<Bounds<Pixels>> {
+        self.export_at.get()
     }
 
     /// The SVG file shown, if it is one.
@@ -508,6 +516,7 @@ impl Render for Viewer {
                     .on_click(cx.listener(|this, _, _, cx| this.zoom_by(1.25, cx))),
             )
             .when(matches!(self.source, Source::File(..)), |d| {
+                let export_at = self.export_at.clone();
                 d.child(
                     button("v-share", "export.svg", false, t)
                         .debug_selector(|| "v-share".into())
@@ -516,7 +525,16 @@ impl Render for Viewer {
                             crate::ui::keys::of(cx, &crate::actions::ShareDocument),
                             t,
                         ))
-                        .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)),
+                        .child(
+                            canvas(move |bounds, _, _| export_at.set(Some(bounds)), |_, _, _, _| {})
+                                .absolute()
+                                .size_full(),
+                        )
+                        // The keys come to the viewer first: the menu is for the document that has them.
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            window.focus(&this.focus, cx);
+                            window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)
+                        })),
                 )
             });
         // A Mermaid class, sequence or state diagram can be carried on by hand, on the canvas.
