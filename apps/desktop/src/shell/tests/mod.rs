@@ -51,6 +51,7 @@ mod properties_yaml;
 mod render_pure;
 mod safety;
 mod save_close;
+mod select_all;
 mod settings_page;
 mod shared_index;
 mod sharing;

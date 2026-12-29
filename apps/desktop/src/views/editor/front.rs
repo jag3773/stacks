@@ -235,10 +235,11 @@ impl Editor {
             let adding = self.front.card.as_ref().is_some_and(|(card, _)| card.read(cx).adding());
             return if adding { Shown::Card } else { Shown::Text };
         }
-        let inside = |sel: &Range<usize>, reversed: bool| (if reversed { sel.start } else { sel.end }) < meta;
+        // The start of the selection, whichever end moves: its lines are never taken without being seen.
+        let inside = |sel: &Range<usize>| sel.start < meta;
         // Nothing after the block, not even a line for the caret: its lines stay.
         let last = !self.content[..meta].ends_with('\n');
-        if last || inside(&self.sel, self.reversed) || self.more.iter().any(|(sel, reversed)| inside(sel, *reversed)) {
+        if last || inside(&self.sel) || self.more.iter().any(|(sel, _)| inside(sel)) {
             return Shown::Text;
         }
         self.read_front(cx);

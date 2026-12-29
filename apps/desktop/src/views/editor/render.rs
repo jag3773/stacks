@@ -71,7 +71,9 @@ impl Render for Editor {
         .on_action(cx.listener(|this, _: &SelectNext, _, cx| this.select_next(cx)))
         .on_action(cx.listener(|this, _: &SelectAll, _, cx| {
             this.more.clear();
-            this.move_to(0, cx);
+            // What the card hides is not taken: typing over the text would erase the properties, unseen.
+            let hidden = this.front.shown == front::Shown::Card;
+            this.move_to(if hidden { md::front_matter(&this.content) } else { 0 }, cx);
             this.select_to(this.content.len(), cx);
         }))
         .on_action(cx.listener(|this, _: &Newline, _, cx| this.each(cx, |this, cx| this.newline(cx))))
