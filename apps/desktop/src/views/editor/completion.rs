@@ -178,6 +178,14 @@ impl Editor {
         match items[self.ac_index.min(items.len() - 1)].clone() {
             Choice::Name(name) => {
                 let name = name.to_string();
+                // The link shows another name than its note's (`|elle]]`): that name stays, only the note changes.
+                let rest = &self.content[c..self.line_range(c).end];
+                if (rest.starts_with('|') || rest.starts_with("\\|")) && rest.contains("]]") {
+                    let end = start + name.len() + rest.find("]]").map_or(0, |i| i + 2);
+                    self.edit(start..c, &name, cx);
+                    self.move_to(end, cx);
+                    return true;
+                }
                 let closed = self.content[c..].starts_with("]]");
                 if let Some(link) = self.link_said(start, &name) {
                     let from = start - if link.starts_with('!') { 3 } else { 2 };

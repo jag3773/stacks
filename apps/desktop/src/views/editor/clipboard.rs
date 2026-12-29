@@ -78,8 +78,9 @@ impl Editor {
         self.push_undo(true);
         // An address pasted over text makes it a link.
         if !sel.is_empty() && md::is_url(text.trim()) && self.linkable() {
-            let linked = format!("[{}]({})", &self.content[sel.clone()], text.trim());
-            return self.edit(sel, &linked, cx);
+            let part = self.past_marker();
+            let linked = format!("[{}]({})", &self.content[part.clone()], text.trim());
+            return self.edit(part, &linked, cx);
         }
         self.edit(sel, &text, cx);
         // A line pasted under a table becomes part of it: its columns line up.

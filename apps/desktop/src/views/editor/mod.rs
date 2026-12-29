@@ -288,6 +288,8 @@ pub enum EditorEvent {
     OpenAt(logic::embed::Target, bool),
     /// Something the user asked for did not happen (a pasted picture that could not be saved): the shell tells them.
     Failed(String),
+    /// A command has nothing to do where the cursor is: why, told without alarm.
+    Hint(&'static str),
     /// A source chosen to be cited, once the page is asked for.
     Locate(Citable),
     /// `:w`, `:q` or `:wq` in Vim mode: save the note, close its tab.

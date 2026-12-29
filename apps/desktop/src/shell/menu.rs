@@ -428,7 +428,11 @@ impl Shell {
                 groups[2].push((label::<editor::Highlight>(), Do::Highlight));
                 groups[2].push((label::<editor::InlineCode>(), Do::Code));
                 groups[2].push((
-                    if web { tr("Edit the link", "Modifier le lien") } else { tr("Make a link", "Faire un lien") },
+                    if link.as_ref().is_some_and(|l| !matches!(l, Link::Tag(_))) {
+                        tr("Edit the link", "Modifier le lien")
+                    } else {
+                        tr("Make a link", "Faire un lien")
+                    },
                     Do::Link,
                 ));
                 groups[2].push((

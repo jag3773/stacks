@@ -122,7 +122,7 @@ What lands in the note is plain Markdown.
 Pointing at a line shows a grip on its left (`⋮⋮`). A block is a heading, a line of text, a list item with what is indented under it, a quote or a panel, a code block, or a table.
 
 - **Drag the grip** to move the block. A line shows where it lands.
-- **Click the grip** to select the block and open its menu: turn it into text, a heading, a list, a quote or a code block; duplicate it; move it up or down; copy, cut, comment or delete it.
+- **Click the grip** to select the block and open its menu: turn it into text, a heading, a list, a quote or a code block; duplicate it; move it up or down; copy, cut, comment or delete it. The comment goes on the first line of the block that has text, after its `#`, `-` or `>`.
 - **The `+`** left of the grip adds a line under the block and opens the `/` list.
 - `Alt + Up` and `Alt + Down` move the block of the cursor. In a table, they move its row.
 
@@ -131,7 +131,8 @@ Blank lines between blocks travel with them. The first line, the title of the no
 ## Links in the text
 
 - `[text](address)` is a link to an address with a protocol (`https://`, `mailto:`…). A file of the vault is linked with `[[name]]` instead.
-- `Ctrl + K` makes the selection a link, `[text](address)`. On a link, it selects the address to change it. It does not work over several cells of a table.
+- `Ctrl + K` makes the selection a link, `[text](address)`; the `#` or `-` of its line stays outside. On a link, it selects the address, or the note of a `[[link]]`, to change it.
+- A link holds on a single line. Over several lines, or in a code block, Stacks says why it makes none. It does not work over several cells of a table.
 - `Ctrl + V` over a selection: a pasted address makes it a link.
 - `Ctrl + click` opens a `[[link]]`, a `#tag`, a URL or a `[text](address)` link.
 

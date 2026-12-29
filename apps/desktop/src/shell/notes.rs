@@ -540,6 +540,7 @@ impl Shell {
             EditorEvent::Locate(source) => self.locate_source(source, window, cx),
             EditorEvent::Ex { save, close } => self.run_ex(*save, *close, window, cx),
             EditorEvent::Failed(message) => self.say(Tone::Failed, message.clone(), cx),
+            EditorEvent::Hint(why) => self.say(Tone::Info, *why, cx),
         }
     }
 
@@ -568,7 +569,8 @@ impl Shell {
     /// Opens the note of an embed or of a link to a heading, scrolled to what it points at: the heading,
     /// the block (a note comes back from there with Alt+Left, like after any link).
     pub(super) fn open_at(&mut self, target: &embed::Target, aside: bool, window: &mut Window, cx: &mut Context<Self>) {
-        match (aside, self.wiki_path(&target.note)) {
+        let note = self.wiki_path(&target.note);
+        match (aside, note.clone()) {
             // The note itself: nothing to open.
             _ if target.note.is_empty() => {}
             (true, Some(path)) => self.open_aside(&path, window, cx),
@@ -580,7 +582,16 @@ impl Shell {
         let at = self.pane().editor.read(cx).text();
         let at = embed::position(at, &anchor).filter(|_| anchor != embed::Anchor::Whole);
         if let Some(at) = at {
-            self.pane().editor.update(cx, |e, cx| e.jump(at, true, cx));
+            return self.pane().editor.update(cx, |e, cx| e.jump(at, true, cx));
+        }
+        // Renamed or erased since: the note shows, without a word on why it is at its top.
+        if target.note.is_empty() || (note.is_some() && note == self.pane().path) {
+            let gone = match anchor {
+                embed::Anchor::Whole => return,
+                embed::Anchor::Heading(name) => (tr("No heading", "Pas de titre"), logic::lang::quoted(name)),
+                embed::Anchor::Block(id) => (tr("No block", "Pas de bloc"), logic::lang::quoted(format!("^{id}"))),
+            };
+            self.say(Tone::Info, format!("{} {} {}", gone.0, gone.1, tr("in this note", "dans cette note")), cx);
         }
     }
 
