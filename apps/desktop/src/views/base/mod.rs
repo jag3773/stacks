@@ -295,6 +295,11 @@ impl ListView {
         (bare(&sort.property) == bare(id)).then_some(sort.descending)
     }
 
+    #[cfg(test)]
+    pub fn is_typing(&self) -> bool {
+        self.typing.is_some()
+    }
+
     /// The lines as they read, for a test: the cells of a row, or the name of a group.
     #[cfg(test)]
     pub fn drawn(&self) -> Vec<String> {

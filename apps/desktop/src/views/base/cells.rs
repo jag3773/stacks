@@ -10,7 +10,7 @@ use render::{BOXES, ROW};
 impl ListView {
     /// The least width of a column, in pixels: they share what the window has beyond.
     pub(super) fn wide(&self, column: usize) -> gpui::Pixels {
-        let em = self.shown.columns.get(column).map_or(4., |(em, _)| *em);
+        let em = self.shown.columns.get(column).map_or(4., |look| look.wide);
         px(em * f32::from(self.theme.font_body())) + self.theme.px(2. * PAD)
     }
 
@@ -117,7 +117,7 @@ impl ListView {
             .typing
             .as_ref()
             .filter(|typing| typing.note == row.path && Some(typing.property.as_str()) == column.property());
-        let (value, codes) = (self.value(row, c), self.shown.columns[c].1);
+        let (value, look) = (self.value(row, c), &self.shown.columns[c]);
         let frame = self
             .frame(c)
             .id(ElementId::NamedInteger("base-cell".into(), (line * 1000 + c) as u64))
@@ -134,7 +134,7 @@ impl ListView {
             .text_color(if opens { t.text } else { t.soft })
             .when(opens, |d| d.font_weight(FontWeight::MEDIUM).cursor_pointer().hover(|s| s.text_color(t.accent)))
             .when(edits, |d| d.cursor_text())
-            .when(codes, |d| d.font_family(t.mono).text_size(t.font_small()))
+            .when(look.codes, |d| d.font_family(t.mono).text_size(t.font_small()))
             .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                 let held = e.modifiers();
                 this.at.1 = c;
@@ -155,7 +155,12 @@ impl ListView {
                     cx.emit(ListEvent::Open(note, aside));
                 }
             }))
-            .child(self.render_value((line, c), value, opens, cx))
+            .child(if edits && look.boxes && value.is_empty() {
+                // Neither yes nor no yet: paler than a box that says no.
+                div().child(check_box(false, t).opacity(0.5))
+            } else {
+                self.render_value((line, c), value, opens, cx)
+            })
     }
 
     fn render_value(&self, at: (usize, usize), value: &PropertyValue, plain: bool, cx: &mut Context<Self>) -> Div {
