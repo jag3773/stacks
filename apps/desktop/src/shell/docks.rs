@@ -40,7 +40,7 @@ impl Shell {
     }
 
     /// The tools open as a tab of some pane.
-    fn tabbed(&self) -> Vec<Mode> {
+    pub(super) fn tabbed(&self) -> Vec<Mode> {
         self.panes.iter().filter_map(|pane| pane.tool()).collect()
     }
 
@@ -56,10 +56,9 @@ impl Shell {
         self.nav.right_open(&self.tabbed())
     }
 
-    /// The tool is in sight: in its dock, or as a tab.
+    /// The tool is in sight: in its dock, if the window has room to draw it, or as a tab.
     pub(super) fn tool_shown(&self, mode: Mode) -> bool {
-        let tabs = self.tabbed();
-        tabs.contains(&mode) || self.nav.docked(mode, &tabs)
+        self.tool_tab(mode).is_some() || self.docked_now(mode)
     }
 
     /// The tool's view comes into `Nav` and its dock opens on it.
@@ -95,7 +94,7 @@ impl Shell {
         // The keys go to another tool in sight, or back to the note.
         match self.nav.next_docked(right, &tabs) {
             Some(next) if had_focus => self.nav.activate(next),
-            _ if had_focus => window.focus(&self.pane().editor.focus_handle(cx), cx),
+            _ if had_focus => self.focus_pane(self.active, window, cx),
             _ => {}
         }
         self.settle_nav(window, cx);
@@ -169,6 +168,7 @@ impl Shell {
 
     /// The tool as a tab of the active pane, or its tab brought to the front if it is one already.
     pub(super) fn tool_to_tab(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
+        self.nav.give_note_room();
         if self.tool_tab(mode).is_none() {
             self.fresh_tab(window, cx);
             self.pane_mut().set_tool(mode);

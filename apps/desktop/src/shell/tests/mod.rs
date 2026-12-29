@@ -44,6 +44,7 @@ mod offered;
 mod on_selection;
 mod palette_commands;
 mod panel_rows;
+mod panel_ways;
 mod panes;
 #[cfg(unix)]
 mod paste_failure;

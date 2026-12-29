@@ -67,4 +67,14 @@ fn the_calendar_stays_inside_its_sheet(cx: &mut TestAppContext) {
             }
         }
     }
+    // The title of the month leads back to today.
+    cx.simulate_keystrokes("secondary-0");
+    settle(cx);
+    let at = cx.debug_bounds("month-prev").unwrap().center();
+    cx.simulate_click(at, gpui::Modifiers::none());
+    assert_ne!(shell.read_with(cx, |s, _| s.nav.day()), platform::clock::today());
+    settle(cx);
+    let at = cx.debug_bounds("month-title").unwrap().center();
+    cx.simulate_click(at, gpui::Modifiers::none());
+    assert_eq!(shell.read_with(cx, |s, _| s.nav.day()), platform::clock::today());
 }

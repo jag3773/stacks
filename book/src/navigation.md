@@ -8,7 +8,7 @@ On the first launch a panel is open on the left. From top to bottom:
 
 - the logo, back and forward, and the button that folds the panel;
 - **Find or run anything**, which opens [the palette](first-steps.md#find-anything-the-palette) (`Ctrl + P`): the notes, and the commands;
-- the places: **Library** and **Inbox** (see [The library](library.md)), **Notes** (with their number), **Calendar** and **Graph**. The place shown is on a tint;
+- the places: **Library** and **Inbox** (see [The library](library.md)), **Notes** (with their number), **Calendar** and **Graph**. The place shown is on a tint. From the library or the graph, **Notes** goes back to the note you read last;
 - what the place holds: for the notes, the tree of the vault. Point at its title, or press `Tab`, for the buttons that sort and create;
 - a strip of small buttons: new note, recent notes, tags, links, search, trash, sync and settings.
 
@@ -91,7 +91,7 @@ One dot per note, bigger with its links.
 - Names show for the open note, its neighbours and the most linked notes. Pointing at any dot shows its name, and lights up the notes it is linked to. A dot without links leaves the others as they are.
 - Drag the background to move around. Scroll to zoom. The target button glides back to the whole graph.
 - Drag a note to move it: the notes linked to it follow, the closest ones the most.
-- With the graph on the whole window, a click only selects. `Enter` or a double click brings the note back.
+- With the graph as a tab or on the whole window, a click only selects. `Enter` or a double click brings the note back.
 
 Links to notes that do not exist yet are left out.
 

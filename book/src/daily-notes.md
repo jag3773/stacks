@@ -16,7 +16,7 @@ The **Calendar** view of the panel (`Ctrl + Shift + J`) shows one month.
 
 - Today is a round pill. A dot under a day means it has its daily note.
 - The last days of the neighbouring months are dimmed, and open their note too.
-- Arrows change the day. `Page Up` and `Page Down` change the month.
+- Arrows change the day. `Page Up` and `Page Down` change the month. A click on its title goes back to today.
 - `Enter` or a click opens the note of the day, or creates it.
 - The week starts on Monday in French, on Sunday in English.
 
