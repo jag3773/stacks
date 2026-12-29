@@ -128,11 +128,7 @@ impl Shell {
         offer: Option<Offer>,
         cx: &mut Context<Self>,
     ) {
-        // Repeated retries of one failed save refresh its message instead of covering the view.
-        let repeated = |t: &Toast| tone == Tone::Failed && t.tone == Tone::Failed && t.text == text;
-        self.toasts.retain(|t| t.job.is_some() || (t.tone != Tone::Busy && !repeated(t)));
-        self.toasted += 1;
-        let id = self.toasted;
+        self.toasts.retain(|t| t.job.is_some() || t.tone != Tone::Busy);
         // A long message is given time to be read.
         let read = TOAST + Duration::from_millis(40 * text.chars().count().saturating_sub(40) as u64);
         let lasts = match (&undo, tone) {
@@ -144,7 +140,14 @@ impl Shell {
             (Some(Undo::PutBack(..)), _) => Some(read.max(FAILED)),
             (None, _) => Some(read),
         };
-        self.push_toast(Toast { undo, offer, ..Toast::new(id, tone, text) }, lasts, cx);
+        // Repeated retries of one failed save refresh its message, where it is, instead of covering the view.
+        let repeated = |t: &Toast| tone == Tone::Failed && t.tone == Tone::Failed && t.text == text;
+        if let Some(at) = self.toasts.iter().position(repeated) {
+            (self.toasts[at].undo, self.toasts[at].offer) = (undo, offer);
+            return self.renew_toast(at, lasts, cx);
+        }
+        self.toasted += 1;
+        self.push_toast(Toast { undo, offer, ..Toast::new(self.toasted, tone, text) }, lasts, cx);
     }
 
     fn undo(&mut self, undo: Undo, window: &mut Window, cx: &mut Context<Self>) {

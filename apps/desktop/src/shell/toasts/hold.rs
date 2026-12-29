@@ -22,14 +22,29 @@ pub(in crate::shell) struct Stay {
 /// The places held while the pointer is over the messages, from the top: a message that goes leaves its own empty.
 /// There is one window, so one of these. Empty: nothing is held.
 #[derive(Default)]
-struct Held(Vec<(usize, Place)>);
+struct Held(Vec<Spot>);
 
 impl Global for Held {}
+
+/// The place of the message `id`, held.
+struct Spot {
+    id: usize,
+    place: Place,
+    /// What it says, if it is a failure: said again, it comes back there.
+    failure: Option<String>,
+}
+
+impl Spot {
+    fn of(toast: &Toast) -> Self {
+        let failure = (toast.tone == Tone::Failed).then(|| toast.text.clone());
+        Self { id: toast.id, place: toast.place.clone(), failure }
+    }
+}
 
 /// The places to draw, from the top: those of messages gone too while the pointer is there.
 pub(super) fn places(toasts: &[Toast], cx: &App) -> Vec<(usize, Place)> {
     match cx.try_global::<Held>() {
-        Some(held) if !held.0.is_empty() => held.0.clone(),
+        Some(held) if !held.0.is_empty() => held.0.iter().map(|spot| (spot.id, spot.place.clone())).collect(),
         _ => toasts.iter().map(|toast| (toast.id, toast.place.clone())).collect(),
     }
 }
@@ -47,9 +62,28 @@ impl Shell {
             self.toasts.push(toast);
             self.run_stay(self.toasts.len() - 1, cx);
         } else {
-            // Over the others, which stay where they are.
-            held.insert(0, (toast.id, toast.place.clone()));
+            let new = Spot::of(&toast);
+            // The same failure went from there, taken away by Escape or by another note that was saved.
+            match held.iter_mut().find(|spot| new.failure.is_some() && spot.failure == new.failure) {
+                Some(spot) => (spot.id, toast.place) = (toast.id, spot.place.clone()),
+                // Over the others, which stay where they are.
+                None => held.insert(0, new),
+            }
             self.toasts.push(toast);
+        }
+        cx.notify();
+    }
+
+    /// The message at `at` is said again: it stays where it is, there for `lasts` from now, or from when the pointer
+    /// leaves the messages.
+    pub(super) fn renew_toast(&mut self, at: usize, lasts: Option<Duration>, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let stay = &mut self.toasts[at].stay;
+        // The timer already set is over.
+        let run = stay.as_ref().map_or(0, |stay| stay.run) + 1;
+        *stay = lasts.map(|left| Stay { left, since: now, run });
+        if cx.default_global::<Held>().0.is_empty() {
+            self.run_stay(at, cx);
         }
         cx.notify();
     }
@@ -80,7 +114,7 @@ impl Shell {
         }
         let held = &mut cx.default_global::<Held>().0;
         if over {
-            *held = self.toasts.iter().map(|toast| (toast.id, toast.place.clone())).collect();
+            *held = self.toasts.iter().map(Spot::of).collect();
             let now = cx.background_executor().now();
             for stay in self.toasts.iter_mut().filter_map(|toast| toast.stay.as_mut()) {
                 stay.left = stay.left.saturating_sub(now.saturating_duration_since(stay.since));

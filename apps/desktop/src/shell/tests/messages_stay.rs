@@ -108,3 +108,53 @@ fn the_time_runs_again_when_the_pointer_leaves_the_window(cx: &mut TestAppContex
     secs(cx, 13);
     assert!(said(&shell, cx).is_empty());
 }
+
+/// A save that fails again and again under the pointer says it in one place: no empty place is left, no message climbs.
+#[gpui::test]
+fn a_failure_said_again_under_the_pointer_keeps_its_place(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "stay-again");
+    shell.update(cx, |s, cx| {
+        s.say(Tone::Failed, "disque plein : a", cx);
+        s.say(Tone::Failed, "disque plein : b", cx);
+        s.say_with(Tone::Done, "un", put_back("un"), cx);
+    });
+    let texts = ["disque plein : a", "disque plein : b", "un"];
+    let before = texts.map(|text| card(&shell, cx, text));
+    point_at(cx, before[2].center());
+    secs(cx, 11);
+    for _ in 0..10 {
+        shell.update(cx, |s, cx| texts[..2].iter().for_each(|text| s.say(Tone::Failed, *text, cx)));
+        cx.executor().advance_clock(SAVED);
+    }
+    assert_eq!(texts.map(|text| card(&shell, cx, text)), before);
+    // Another note is saved in between, or Escape is pressed: it comes back where it was.
+    for _ in 0..3 {
+        shell.update(cx, |s, _| s.calm());
+        settle(cx);
+        shell.update(cx, |s, cx| texts[..2].iter().for_each(|text| s.say(Tone::Failed, *text, cx)));
+        assert_eq!(texts.map(|text| card(&shell, cx, text)), before);
+    }
+    // The pointer goes away: the failure has its whole time from the last time it was said.
+    point_at(cx, point(px(5.), px(5.)));
+    secs(cx, 11);
+    assert_eq!(said(&shell, cx).len(), 3);
+    secs(cx, 2);
+    assert!(said(&shell, cx).is_empty());
+}
+
+/// Without the pointer too: it stays where it is among the others, and its time starts again.
+#[gpui::test]
+fn a_failure_said_again_has_its_time_from_the_start(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "stay-time");
+    shell.update(cx, |s, cx| {
+        s.say(Tone::Failed, "disque plein", cx);
+        s.say_with(Tone::Done, "un", put_back("un"), cx);
+    });
+    secs(cx, 8);
+    shell.update(cx, |s, cx| s.say(Tone::Failed, "disque plein", cx));
+    assert_eq!(said(&shell, cx), ["disque plein", "un"]);
+    secs(cx, 8);
+    assert_eq!(said(&shell, cx), ["disque plein"]);
+    secs(cx, 5);
+    assert!(said(&shell, cx).is_empty());
+}
