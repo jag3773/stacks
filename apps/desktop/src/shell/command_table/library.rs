@@ -120,8 +120,8 @@ pub(super) fn rows() -> Vec<CommandSpec> {
             .group(Library)
             .also("biblatex mendeley endnote")
             .help(tr(
-                "Bring in the references of a file of your vault: a preview says what will change",
-                "Faire entrer les références d'un fichier du coffre : un aperçu dit ce qui changera",
+                "Bring in the references of a file: a preview says what will change",
+                "Faire entrer les références d'un fichier : un aperçu dit ce qui changera",
             ))
             .edit(),
         s::<UndoImport>()

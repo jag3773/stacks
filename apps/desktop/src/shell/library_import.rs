@@ -1,4 +1,4 @@
-//! Importing references from Zotero or from a bibliography file of the vault: the dialog, the preview, the job.
+//! Importing references from Zotero or from a bibliography file, of the vault or not: the dialog, the preview, the job.
 
 use ::library::{
     file_import,
@@ -34,16 +34,29 @@ fn files_of(shelf: &Shelf, zotero: bool) -> Vec<String> {
     files.into_iter().map(|file| file.path.to_string()).collect()
 }
 
-/// Reads the file, and keeps the choices for the next time.
-async fn plan(shelf: Arc<Shelf>, choices: ImportChoices, zotero: bool) -> Result<Arc<ImportPlan>, LibraryError> {
+/// Reads the file, the one that is `outside` the vault if there is one, and keeps the choices for the next time.
+async fn plan(
+    shelf: Arc<Shelf>,
+    choices: ImportChoices,
+    outside: Option<PathBuf>,
+    zotero: bool,
+) -> Result<Arc<ImportPlan>, LibraryError> {
     let (_, wrong) = parse_tag_rules(&choices.tag_rules);
     if !wrong.is_empty() {
         return Err(LibraryError::Invalid(wrong.join("\n")));
     }
     let library = &shelf.library;
-    let read = if zotero { zotero_import::plan } else { file_import::plan };
-    let preview = read(library, &choices)?;
-    library.exclusive().await?.change_settings(|settings| *choices_of(settings, zotero) = choices.clone())?;
+    let preview = match &outside {
+        Some(file) => shelf.plan_outside(file, &choices, zotero)?,
+        None if zotero => zotero_import::plan(library, &choices)?,
+        None => file_import::plan(library, &choices)?,
+    };
+    library.exclusive().await?.change_settings(|settings| {
+        let kept = choices_of(settings, zotero);
+        // The settings go with the vault: the file they name is one of its own.
+        let export_path = if outside.is_some() { &kept.export_path } else { &choices.export_path }.clone();
+        *kept = ImportChoices { export_path, ..choices.clone() };
+    })?;
     Ok(Arc::new(preview.plan))
 }
 
@@ -60,7 +73,15 @@ impl Shell {
                 this.close_dialog(window, cx);
                 this.run_import(plan.clone(), ImportChoices::clone(choices), window, cx);
             }
-            ImportEvent::Other => this.import_sources(!zotero, window, cx),
+            ImportEvent::Other => {
+                let chosen = view.read(cx).outside().map(Path::to_path_buf);
+                this.import_sources(!zotero, window, cx);
+                // It may be here because the file is of the other kind.
+                if let (Some(file), Some(view)) = (chosen, this.dialog_of::<Import>()) {
+                    view.update(cx, |view, cx| view.choose_outside(file, cx));
+                }
+            }
+            ImportEvent::Choose => this.choose_import(view, window, cx),
             ImportEvent::ShowVault => {
                 if let Some(vault) = &this.vault {
                     cx.reveal_path(vault);
@@ -84,6 +105,30 @@ impl Shell {
         .detach();
     }
 
+    /// The system's own dialog. A file of the vault chosen there is named as if it was typed.
+    fn choose_import(&mut self, view: &Entity<Import>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(shelf) = self.shelf_or_say(cx) else { return };
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(tr("Choose", "Choisir").into()),
+        });
+        let view = view.downgrade();
+        cx.spawn_in(window, async move |_, cx| {
+            if let Ok(Ok(Some(paths))) = paths.await
+                && let Some(file) = paths.into_iter().next()
+            {
+                view.update(cx, |view, cx| match shelf.index().vault().relative(&file) {
+                    Some(inside) => view.choose(inside.as_str(), cx),
+                    None => view.choose_outside(file, cx),
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
     fn plan_import(
         &mut self,
         view: &Entity<Import>,
@@ -95,11 +140,12 @@ impl Shell {
         self.flush(cx);
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         let (asked, zotero) = (view.downgrade(), view.read(cx).zotero);
+        let outside = view.read(cx).outside().map(Path::to_path_buf);
         let task = self.ask_library(
             &shelf,
             window,
             cx,
-            move |shelf| Box::pin(plan(shelf, choices, zotero)),
+            move |shelf| Box::pin(plan(shelf, choices, outside, zotero)),
             move |_, planned, window, cx| {
                 asked.update(cx, |view, cx| view.answer(planned.map_err(|why| why.to_string()), window, cx)).ok();
             },
@@ -184,7 +230,7 @@ impl Shell {
             self.show_report(report, window, cx);
         }
         let tone = if done.left.is_empty() { Tone::Done } else { Tone::Info };
-        Finished { tone, text: said, undo: Some(Undo::Import), open: Some(done.report) }
+        Finished { undo: Some(Undo::Import), open: Some(done.report), ..Finished::said(tone, said) }
     }
 
     /// « Undo last import »: asked first, as the message that offered it is long gone.

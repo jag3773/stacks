@@ -21,7 +21,7 @@ pub use undo::{Undone, undo};
 
 use crate::{
     importers::{
-        detect::Format,
+        detect::{Format, format_of},
         plan::{ImportOptions, ImportPlan, VaultNote, plan_import},
     },
     js::trim,
@@ -48,8 +48,34 @@ pub fn plan(library: &Library, choices: &ImportChoices) -> Result<Preview, Libra
         "Mettez l'export Better BibTeX JSON dans le coffre et choisissez-le.",
     );
     let (file, bytes) = read_file(library, &choices.export_path, hint)?;
-    // Zotero's paths are those of the computer it ran on: only the names can be found in the vault.
-    plan_file(library, Format::Zotero, &file, &bytes, choices, &|files, path| files.named(file_name(path)))
+    plan_outside(library, file.as_str(), &bytes, choices)
+}
+
+/// The same for an export that is not in the vault, read by the caller.
+pub fn plan_outside(
+    library: &Library,
+    name: &str,
+    bytes: &[u8],
+    choices: &ImportChoices,
+) -> Result<Preview, LibraryError> {
+    let refused = |next: &str| {
+        let what = tr("isn't a Better BibTeX JSON export.", "n'est pas un export Better BibTeX JSON.");
+        Err(LibraryError::Invalid(format!("{name} {what} {next}")))
+    };
+    match format_of(bytes, name) {
+        Some(Format::Bibtex | Format::Ris) => refused(tr(
+            "Use Import bibliography file, which reads it.",
+            "Utilisez l'import d'un fichier de bibliographie, qui le lit.",
+        )),
+        None => refused(tr(
+            "In Zotero, choose that format when you export.",
+            "Dans Zotero, choisissez ce format à l'export.",
+        )),
+        // Zotero's paths are those of the computer it ran on: only the names can be found in the vault.
+        Some(Format::Zotero | Format::CslJson) => {
+            plan_file(library, Format::Zotero, name, bytes, choices, &|files, path| files.named(file_name(path)))
+        }
+    }
 }
 
 /// The file at a path the user gave, and what it holds.
@@ -66,7 +92,7 @@ pub(crate) fn read_file(library: &Library, path: &str, hint: &str) -> Result<(Va
 pub(crate) fn plan_file(
     library: &Library,
     format: Format,
-    file: &VaultPath,
+    file: &str,
     bytes: &[u8],
     choices: &ImportChoices,
     find: &dyn Fn(&Files, &str) -> Option<VaultPath>,

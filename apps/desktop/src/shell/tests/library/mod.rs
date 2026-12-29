@@ -11,6 +11,7 @@ pub mod cite;
 mod dialogs;
 mod hostile;
 mod import;
+mod import_outside;
 mod jobs;
 mod keyboard;
 mod leaving;

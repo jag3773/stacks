@@ -1,7 +1,7 @@
-//! « Import »: a file of references of the vault, what to do with what it holds (`import_rules.rs`), then what that
+//! « Import »: a file of references, of the vault or chosen elsewhere, what to do with what it holds (`import_rules.rs`), then what that
 //! would do (`import_preview.rs`). Any change of the choices drops the preview: what is imported is what was shown.
 
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 use ::library::{importers::plan::ImportPlan, settings::ImportChoices};
 use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, Task, Window, prelude::*};
@@ -29,7 +29,9 @@ pub enum ImportEvent {
     Import(Arc<ImportPlan>, Box<ImportChoices>),
     /// The other kind of import: from Zotero, or from a file.
     Other,
-    /// Show the folder of the vault, where the file goes.
+    /// Choose a file anywhere on the computer, in the system's own dialog.
+    Choose,
+    /// Show the folder of the vault, where a file may go.
     ShowVault,
     Cancel,
 }
@@ -37,6 +39,8 @@ pub enum ImportEvent {
 pub struct Import {
     pub(super) card: FocusHandle,
     pub(super) file: Entity<Field>,
+    /// A file that is not in the vault, chosen in the system's dialog: it counts in place of the field.
+    pub(super) outside: Option<PathBuf>,
     /// The files of the vault that may hold references, the newest first.
     files: Vec<String>,
     /// The vault was looked through, and has none.
@@ -79,7 +83,7 @@ impl Import {
         let file = cx.new(|cx| Field::new(&choices.export_path, theme, cx).scrolling().in_form());
         cx.subscribe(&file, |this, _, event, cx| match event {
             FieldEvent::Changed => {
-                this.at = 0;
+                (this.at, this.outside) = (0, None);
                 this.collections.clear();
                 this.changed(cx);
             }
@@ -98,6 +102,7 @@ impl Import {
         Import {
             card: cx.focus_handle(),
             file,
+            outside: None,
             files: Vec::new(),
             none: false,
             at: 0,
@@ -146,12 +151,15 @@ impl Import {
         cx.notify();
     }
 
-    fn typed(&self, cx: &gpui::App) -> String {
+    pub(super) fn typed(&self, cx: &gpui::App) -> String {
         self.file.read(cx).text().trim().to_string()
     }
 
-    /// The files that have what is typed in their path; none once it is one of them.
+    /// The files that have what is typed in their path; none once it is one of them, or once another is chosen.
     pub(super) fn offered(&self, cx: &gpui::App) -> Vec<&String> {
+        if self.outside.is_some() {
+            return Vec::new();
+        }
         let typed = self.typed(cx).to_lowercase();
         if self.files.iter().any(|file| file.to_lowercase() == typed) {
             return Vec::new();
@@ -159,8 +167,9 @@ impl Import {
         self.files.iter().filter(|file| file.to_lowercase().contains(&typed)).take(OFFERED).collect()
     }
 
-    pub(super) fn choose(&mut self, file: &str, cx: &mut Context<Self>) {
+    pub fn choose(&mut self, file: &str, cx: &mut Context<Self>) {
         self.file.update(cx, |field, cx| field.set(file, cx));
+        self.outside = None;
         self.collections.clear();
         self.changed(cx);
     }
@@ -173,9 +182,11 @@ impl Import {
 
     /// Reads the file: for its collections only, or to say what it would do.
     pub(super) fn read(&mut self, reading: bool, cx: &mut Context<Self>) {
-        self.choices.export_path = self.typed(cx);
+        // By its name alone: the report says it, and the vault goes to other computers.
+        let outside = self.outside.as_ref().map(|file| file.file_name().unwrap_or_default().to_string_lossy());
+        self.choices.export_path = outside.map_or_else(|| self.typed(cx), |name| name.into_owned());
         self.choices.tag_rules = self.rules.read(cx).text(cx);
-        if self.choices.export_path.is_empty() {
+        if !self.has_file(cx) {
             self.step = Step::Failed(tr("Choose a file first.", "Choisissez d'abord un fichier.").into());
             return cx.notify();
         }
@@ -226,7 +237,7 @@ impl Render for Import {
                 let what = plural(count, ("reference", "référence"), ("references", "références"));
                 (format!("{} {} {what}", tr("Import", "Importer"), number(count)), count == 0)
             }
-            None => (tr("Preview", "Aperçu").into(), self.asking.is_some() || self.typed(cx).is_empty()),
+            None => (tr("Preview", "Aperçu").into(), self.asking.is_some() || !self.has_file(cx)),
         };
         let cancel = button("dialog-cancel", tr("Cancel", "Annuler"), false, false, t)
             .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)));

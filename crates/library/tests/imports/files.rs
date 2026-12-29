@@ -121,6 +121,27 @@ fn files_that_are_no_bibliography_are_refused_with_a_reason() {
     }
 }
 
+/// The bytes of a file the user chose elsewhere: the same plan, but for the files it names, sought in the vault only.
+#[test]
+fn a_file_that_is_not_in_the_vault_gives_the_same_plan() {
+    let bib = "@book{a2000, title = {A}, file = {paper.pdf}}";
+    let inside = file_setup("l.bib", &[("l.bib", bib), ("PDF/paper.pdf", "%PDF")]);
+    let outside = file_setup("", &[("PDF/paper.pdf", "%PDF")]);
+    let plan = |name: &str, bytes: &str| {
+        in_english(|| file_import::plan_outside(&outside.library, name, bytes.as_bytes(), &outside.choices))
+    };
+    assert_eq!(plan("l.bib", bib).unwrap().plan, inside.plan().unwrap());
+    assert_eq!(plan("a.jpg", "\u{1}").unwrap_err().to_string(), "a.jpg isn't CSL-JSON, BibTeX or RIS.");
+    let zotero = |name: &str, bytes: &[u8]| {
+        in_english(|| zotero_import::plan_outside(&outside.library, name, bytes, &outside.choices))
+    };
+    assert!(!zotero("z.json", ZOTERO_EXPORT).unwrap().plan.creates.is_empty());
+    for (name, bytes) in [("l.bib", bib), ("a.jpg", "\u{1}")] {
+        let why = zotero(name, bytes.as_bytes()).unwrap_err().to_string();
+        assert!(why.starts_with(&format!("{name} isn't a Better BibTeX JSON export.")), "{why}");
+    }
+}
+
 #[test]
 fn a_path_of_an_attachment_never_leaves_the_vault() {
     let bib = "@book{a2000, title = {A}, file = {../../outside.pdf}}";
