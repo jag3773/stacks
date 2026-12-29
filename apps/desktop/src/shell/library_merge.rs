@@ -28,6 +28,11 @@ fn keeper(shelf: &Shelf, group: &DuplicateGroup) -> Option<VaultPath> {
 impl Shell {
     /// The sources several notes describe.
     pub(super) fn review_duplicates(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.list_duplicates(false, window, cx);
+    }
+
+    /// `merged`: some were just merged, and a message says so. If they were the last, there is no list to show.
+    fn list_duplicates(&mut self, merged: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.flush(cx);
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         let theme = self.theme;
@@ -37,13 +42,16 @@ impl Shell {
             DuplicatesEvent::Cancel => this.close_dialog(window, cx),
         })
         .detach();
-        let asked = view.downgrade();
+        let (asked, own) = (view.downgrade(), view.entity_id());
         let search = self.ask_library(
             &shelf,
             window,
             cx,
             |shelf| Box::pin(async move { duplicate_groups(&shelf.library) }),
-            move |_, found, _, cx| {
+            move |this, found, window, cx| {
+                if merged && found.as_ref().is_ok_and(|groups| groups.is_empty()) && this.shows_dialog(own) {
+                    return this.close_dialog(window, cx);
+                }
                 asked
                     .update(cx, |view, cx| match found {
                         Ok(groups) => view.offer(groups, cx),
@@ -164,11 +172,11 @@ impl Shell {
         // The one that is read goes: the one that stays takes its tab.
         let here = self.pane().path.as_ref().and_then(|path| shelf.index().vault().relative(path));
         let open = here.is_some_and(|here| plans.iter().any(|plan| plan.drop == here)).then(|| keep.clone());
-        let started = self.start_job(
+        let started = self.start_whole_job(
             tr("Merging the references", "Fusion des références"),
             window,
             cx,
-            move |shelf, _| {
+            move |shelf| {
                 Box::pin(async move {
                     let series = shelf.series();
                     let done = merge(&series.library.exclusive().await?, &plans);
@@ -189,7 +197,7 @@ impl Shell {
                 };
                 let whole = done.stopped.is_none();
                 match (shown, listed && whole) {
-                    (true, true) => this.review_duplicates(window, cx),
+                    (true, true) => this.list_duplicates(true, window, cx),
                     (true, false) => this.close_dialog(window, cx),
                     _ => {}
                 }

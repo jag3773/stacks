@@ -3,10 +3,15 @@
 use gpui::{AnyView, Div};
 
 use super::*;
-use crate::views::library::{
-    ask::Ask,
-    dialog::{DialogEvent, Step},
-    report::{Report, ReportView},
+use crate::views::{
+    library::{
+        ask::Ask,
+        dialog::{DialogEvent, Step},
+        duplicates::Duplicates,
+        inbox::InboxList,
+        report::{Report, ReportView},
+    },
+    palette::Dismiss,
 };
 
 pub(super) struct OpenDialog {
@@ -64,9 +69,18 @@ impl Shell {
         }
     }
 
+    /// Nothing was typed or chosen in the dialog shown: a click beside it closes it, as Escape does. In any other, the
+    /// click would lose something.
+    fn holds_nothing(&self) -> bool {
+        self.dialog_of::<Ask>().is_some()
+            || self.dialog_of::<ReportView>().is_some()
+            || self.dialog_of::<InboxList>().is_some()
+            || self.dialog_of::<Duplicates>().is_some()
+    }
+
     pub(super) fn render_dialog(&self) -> Option<Div> {
         let dialog = self.dialog.as_ref()?;
-        let t = self.theme;
+        let (t, plain) = (self.theme, self.holds_nothing());
         Some(
             div()
                 .absolute()
@@ -78,7 +92,13 @@ impl Shell {
                 .occlude()
                 .bg(gpui::black().opacity(if t.bg.l < 0.5 { 0.5 } else { 0.25 }))
                 .track_focus(&self.dialog_area)
-                .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                    window.prevent_default();
+                    // The second click of a double click that opened it does not close it.
+                    if plain && event.click_count == 1 {
+                        window.dispatch_action(Box::new(Dismiss), cx);
+                    }
+                })
                 .child(dialog.view.clone()),
         )
     }

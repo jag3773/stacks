@@ -3,7 +3,11 @@
 use gpui::{Context, Div, Window, div, prelude::*};
 use logic::lang::tr;
 
-use super::{dialog::labelled, import::Import};
+use super::{
+    dialog::{button, labelled},
+    import::{Import, ImportEvent},
+    parts::aside,
+};
 
 impl Import {
     fn files(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -34,6 +38,34 @@ impl Import {
             .gap(t.px(4.))
             .child(labelled("import-field", name, hint, &self.file, t, window, cx))
             .children(rows)
+            .children(self.none.then(|| self.no_file(cx)))
+    }
+
+    /// The vault has nothing to offer: what is looked for, and where to put it.
+    fn no_file(&self, cx: &mut Context<Self>) -> Div {
+        let t = self.theme;
+        let none = if self.zotero {
+            tr(
+                "There is no JSON file in this vault yet. Save the export in the vault's folder, and it is listed here.",
+                "Il n'y a pas encore de fichier JSON dans ce coffre. Enregistrez l'export dans le dossier du coffre : il paraîtra ici.",
+            )
+        } else {
+            tr(
+                "There is no CSL-JSON, BibTeX, BibLaTeX or RIS file in this vault yet. Put one in the vault's folder, and it is listed here.",
+                "Il n'y a pas encore de fichier CSL-JSON, BibTeX, BibLaTeX ou RIS dans ce coffre. Mettez-en un dans le dossier du coffre : il paraîtra ici.",
+            )
+        };
+        let show = tr("Show the vault's folder", "Afficher le dossier du coffre");
+        let show = button("import-show-vault", show, false, false, t)
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(ImportEvent::ShowVault)));
+        div()
+            .debug_selector(|| "import-none".into())
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(t.px(8.))
+            .child(aside(none, t))
+            .child(show)
     }
 
     pub(super) fn choices_page(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -49,11 +81,18 @@ impl Import {
                 "Mettez un fichier CSL-JSON, BibTeX, BibLaTeX ou RIS dans votre coffre. Ce que vous avez déjà est retrouvé par clé, DOI, ISBN ou titre, et complété.",
             )
         };
+        let other = match self.zotero {
+            true => tr("Import a bibliography file instead", "Importer plutôt un fichier de bibliographie"),
+            false => tr("Import from Zotero instead", "Importer plutôt depuis Zotero"),
+        };
+        let other = button("import-other", other, false, false, t)
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(ImportEvent::Other)));
         div()
             .flex()
             .flex_col()
             .gap(t.px(16.))
             .child(div().text_color(t.soft).child(what))
+            .child(div().flex().child(other))
             .child(self.files(window, cx))
             .child(self.rules_page(cx))
     }

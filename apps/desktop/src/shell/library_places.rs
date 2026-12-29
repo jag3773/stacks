@@ -45,6 +45,7 @@ impl Shell {
                 if !this.is_library(&shelf) {
                     return;
                 }
+                this.reread_import(cx);
                 let counts = &mut this.library.counts;
                 counts.counting = false;
                 if (counts.sources, counts.inbox) != (sources, inbox) {

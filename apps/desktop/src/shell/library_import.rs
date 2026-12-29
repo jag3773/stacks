@@ -60,21 +60,28 @@ impl Shell {
                 this.close_dialog(window, cx);
                 this.run_import(plan.clone(), ImportChoices::clone(choices), window, cx);
             }
+            ImportEvent::Other => this.import_sources(!zotero, window, cx),
+            ImportEvent::ShowVault => {
+                if let Some(vault) = &this.vault {
+                    cx.reveal_path(vault);
+                }
+            }
             ImportEvent::Cancel => this.close_dialog(window, cx),
         })
         .detach();
-        let asked = view.downgrade();
-        self.ask_library(
-            &shelf,
-            window,
-            cx,
-            move |shelf| Box::pin(async move { Ok(files_of(&shelf, zotero)) }),
-            move |_, files, _, cx| {
-                asked.update(cx, |view, cx| view.offer(files.unwrap_or_default(), cx)).ok();
-            },
-        )
-        .detach();
         self.show_dialog(&view, window, cx);
+        self.reread_import(cx);
+    }
+
+    /// The import, if it is shown, lists the files of the vault again: one may have just been saved there.
+    pub(super) fn reread_import(&mut self, cx: &mut Context<Self>) {
+        let (Some(shelf), Some(view)) = (self.library.shelf.clone(), self.dialog_of::<Import>()) else { return };
+        let (view, zotero) = (view.downgrade(), view.read(cx).zotero);
+        cx.spawn(async move |_, cx| {
+            let files = cx.background_executor().spawn(async move { files_of(&shelf, zotero) }).await;
+            view.update(cx, |view, cx| view.offer(files, cx)).ok();
+        })
+        .detach();
     }
 
     fn plan_import(
@@ -127,14 +134,20 @@ impl Shell {
                 })
             },
             move |this, done, window, cx| match done {
-                Ok(done) => Some(this.imported(done, window, cx)),
+                Ok(done) => {
+                    this.forget_import();
+                    Some(this.imported(done, window, cx))
+                }
                 // Stopped before its turn: nothing was written.
                 Err(LibraryError::Cancelled) if shelf.library.settings().last_import_backup == before => None,
                 Err(why) => {
                     let mut said = Finished::said(Tone::Failed, why.to_string());
                     // Once its backup is there, some notes may be written: it can be undone.
                     let began = shelf.library.settings().last_import_backup != before;
-                    said.undo = began.then_some(Undo::Import);
+                    if began {
+                        this.forget_import();
+                        said.undo = Some(Undo::Import);
+                    }
                     Some(said)
                 }
             },

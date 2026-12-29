@@ -46,8 +46,7 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     assert!(!root.join("References/bis.md").exists());
     assert_eq!(read("Voyage.md"), "Voir [[quist2020]] et [[quist2020|le port]].\n");
     assert_eq!(j.text(cx), read("Voyage.md"), "the open note is read again");
-    until("no other", cx, |cx| cx.debug_bounds("duplicates-none").is_some());
-    cx.simulate_keystrokes("escape");
+    until("no other, so no list", cx, |cx| shell.read_with(cx, |s, _| s.dialog.is_none()));
     click("toast-undo", cx);
     message(shell, Tone::Done, "Annulé", cx);
     assert!(as_before(), "{}", read("Voyage.md"));

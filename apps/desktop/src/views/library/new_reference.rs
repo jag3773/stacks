@@ -5,7 +5,7 @@ use ::library::{
     manual::{MANUAL_TYPES, ManualInput},
 };
 use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, Window, div, prelude::*};
-use logic::lang::tr;
+use logic::{lang::tr, path::VaultPath};
 
 use super::{
     dialog::{Step, button, frame, label, labelled},
@@ -22,6 +22,8 @@ use crate::{
 
 pub enum NewReferenceEvent {
     Create(ManualInput),
+    /// The note the library has already.
+    Open(VaultPath),
     Cancel,
 }
 
@@ -49,6 +51,8 @@ pub struct NewReference {
     authors: Entity<Lines>,
     date: Entity<Field>,
     identifier: Entity<Field>,
+    /// The note the library has of this source: nothing was filed.
+    there: Option<VaultPath>,
     pub step: Step,
     theme: Theme,
 }
@@ -83,7 +87,19 @@ impl NewReference {
         })
         .detach();
         let card = cx.focus_handle();
-        NewReference { card, kind: MANUAL_TYPES[0].0, title, authors, date, identifier, step: Step::Idle, theme }
+        let (kind, there, step) = (MANUAL_TYPES[0].0, None, Step::Idle);
+        NewReference { card, kind, title, authors, date, identifier, there, step, theme }
+    }
+
+    /// The library has the source in `note`: said in the form, which keeps what was typed.
+    pub fn is_there(&mut self, note: VaultPath, citekey: &str, cx: &mut Context<Self>) {
+        let there = logic::lang::colon(tr("Already in your library", "Déjà dans votre bibliothèque"), citekey);
+        let next = tr(
+            "Nothing was filed. Open that note, or correct the identifier.",
+            "Rien n'a été rangé. Ouvrez cette note, ou corrigez l'identifiant.",
+        );
+        (self.there, self.step) = (Some(note), Step::Failed(format!("{there}. {next}")));
+        cx.notify();
     }
 
     fn writing(&self) -> bool {
@@ -92,7 +108,7 @@ impl NewReference {
 
     fn changed(&mut self, cx: &mut Context<Self>) {
         if !self.writing() {
-            self.step = Step::Idle;
+            (self.there, self.step) = (None, Step::Idle);
             cx.notify();
         }
     }
@@ -148,7 +164,7 @@ impl Render for NewReference {
             .child(labelled("reference-identifier", identifier, "", &self.identifier, t, window, cx));
         let busy = self.writing();
         let leave = if busy { tr("Close", "Fermer") } else { tr("Cancel", "Annuler") };
-        let buttons = vec![
+        let mut buttons = vec![
             button("dialog-cancel", leave, false, false, t)
                 .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
                 .into_any_element(),
@@ -156,6 +172,11 @@ impl Render for NewReference {
                 .on_click(cx.listener(|this, _, _, cx| this.confirm(cx)))
                 .into_any_element(),
         ];
+        if let Some(note) = self.there.clone() {
+            let open = button("reference-open", tr("Open that note", "Ouvrir cette note"), false, false, t)
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(NewReferenceEvent::Open(note.clone()))));
+            buttons.insert(1, open.into_any_element());
+        }
         let title = tr("New reference", "Nouvelle référence");
         frame("new-reference", title, body, &self.step, buttons, &self.card, t)
             .on_action(cx.listener(|this, _: &Confirm, _, cx| this.confirm(cx)))

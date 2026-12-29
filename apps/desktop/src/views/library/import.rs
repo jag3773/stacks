@@ -27,6 +27,10 @@ pub enum ImportEvent {
     /// Read the file with these choices, and say what it would do.
     Plan(Box<ImportChoices>),
     Import(Arc<ImportPlan>, Box<ImportChoices>),
+    /// The other kind of import: from Zotero, or from a file.
+    Other,
+    /// Show the folder of the vault, where the file goes.
+    ShowVault,
     Cancel,
 }
 
@@ -35,6 +39,8 @@ pub struct Import {
     pub(super) file: Entity<Field>,
     /// The files of the vault that may hold references, the newest first.
     files: Vec<String>,
+    /// The vault was looked through, and has none.
+    pub(super) none: bool,
     pub(super) at: usize,
     pub(super) rules: Entity<Lines>,
     pub(super) choices: ImportChoices,
@@ -93,6 +99,7 @@ impl Import {
             card: cx.focus_handle(),
             file,
             files: Vec::new(),
+            none: false,
             at: 0,
             rules,
             choices,
@@ -109,6 +116,7 @@ impl Import {
     }
 
     pub fn offer(&mut self, files: Vec<String>, cx: &mut Context<Self>) {
+        self.none = files.is_empty();
         self.files = files;
         cx.notify();
     }
