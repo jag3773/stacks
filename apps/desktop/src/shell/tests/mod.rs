@@ -39,6 +39,8 @@ mod library;
 mod linked;
 #[cfg(target_os = "macos")]
 mod mac_keys;
+#[cfg(target_os = "macos")]
+mod mac_menus;
 mod meanwhile;
 mod messages_stay;
 mod missing;
