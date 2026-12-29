@@ -65,7 +65,7 @@ fn a_picture_rewritten_elsewhere_is_shown_as_it_is_now(cx: &mut TestAppContext) 
 /// The looks at the files are aside, one at a time, and those of a vault that was left are forgotten.
 #[gpui::test]
 fn pictures_are_looked_at_aside_and_forgotten_with_their_vault(cx: &mut TestAppContext) {
-    use crate::ui::pictures::{MOST, changes, follow, followed, seen};
+    use crate::ui::pictures::{changes, follow, followed, seen};
     let (root, shell, cx, _config) = start(cx, "picture-aside");
     let picture = root.join("Vue.png");
     fs::write(&picture, png(30, 20)).unwrap();
@@ -84,9 +84,6 @@ fn pictures_are_looked_at_aside_and_forgotten_with_their_vault(cx: &mut TestAppC
     cx.update(|_, cx| follow(cx));
     settle(cx);
     assert_eq!(cx.update(|_, cx| changes(cx)), before + 2);
-    // The list has an end.
-    cx.update(|_, cx| (0..MOST + 10).for_each(|i| seen(&root.join(format!("{i}.png")), cx)));
-    assert_eq!(cx.update(|_, cx| followed(cx)), MOST);
     // Another vault, then this one again: the picture is read as it is by now.
     assert_eq!(wide(&picture, cx), None);
     settle(cx);
@@ -99,6 +96,56 @@ fn pictures_are_looked_at_aside_and_forgotten_with_their_vault(cx: &mut TestAppC
     wide(&picture, cx);
     settle(cx);
     assert_eq!(wide(&picture, cx), Some(90));
+}
+
+/// The list has an end, and what leaves it leaves the memory of gpui too: however many were shown, a picture is never
+/// one that its file no longer holds.
+#[gpui::test]
+fn past_the_most_pictures_followed_the_oldest_are_let_go(cx: &mut TestAppContext) {
+    use crate::ui::pictures::{MOST, changes, follow, followed, seen};
+    let (root, _shell, cx, _config) = start(cx, "picture-most");
+    let many = |from: usize, count: usize, cx: &mut Cx| {
+        cx.update(|_, cx| (from..from + count).for_each(|i| seen(&root.join(format!("{i}.png")), cx)));
+        settle(cx);
+    };
+    let show = |path: &Path, cx: &mut Cx| {
+        cx.update(|_, cx| seen(path, cx));
+        wide(path, cx);
+        settle(cx);
+        wide(path, cx)
+    };
+    let (old, new) = (root.join("Vieille.png"), root.join("Vue.png"));
+    for path in [&old, &new] {
+        fs::write(path, png(30, 20)).unwrap();
+    }
+    assert_eq!(show(&old, cx), Some(30));
+    many(0, MOST, cx);
+    assert_eq!(cx.update(|_, cx| followed(cx)), MOST);
+    // Past the most, a picture is followed like any other.
+    assert_eq!(show(&new, cx), Some(30));
+    assert_eq!(cx.update(|_, cx| followed(cx)), MOST);
+    fs::write(&new, png(120, 80)).unwrap();
+    let before = cx.update(|_, cx| changes(cx));
+    cx.update(|_, cx| follow(cx));
+    settle(cx);
+    assert_eq!(cx.update(|_, cx| changes(cx)), before + 1);
+    assert_eq!(show(&new, cx), Some(120));
+    // The one that left the list is read again when it is shown again.
+    fs::write(&old, png(200, 80)).unwrap();
+    assert_eq!(show(&old, cx), Some(200));
+    // One still shown is not the one that goes.
+    many(MOST, MOST - 1, cx);
+    cx.update(|_, cx| seen(&old, cx));
+    many(2 * MOST, 10, cx);
+    fs::write(&old, png(90, 60)).unwrap();
+    cx.update(|_, cx| follow(cx));
+    settle(cx);
+    assert_eq!(cx.update(|_, cx| changes(cx)), before + 2);
+    // A page that shows more than the most by itself keeps them all: they would push each other out without end.
+    many(4 * MOST, MOST + 10, cx);
+    assert_eq!(cx.update(|_, cx| followed(cx)), MOST + 10);
+    many(0, 1, cx);
+    assert_eq!(cx.update(|_, cx| followed(cx)), MOST);
 }
 
 /// Enlarged from a note, a picture is a picture, not a drawing.
