@@ -67,6 +67,15 @@ impl Shell {
         self.nav.put_tool(mode, &tabs);
     }
 
+    /// The tool, just put in its dock, is one that is drawn: when the window leaves the right dock no room, it joins
+    /// those on the left. The keys never go to what nobody sees.
+    pub(super) fn seat_tool(&mut self, mode: Mode) {
+        if self.nav.right().contains(&mode) && self.right_open() && self.right_width() <= px(0.) {
+            let tabs = self.tabbed();
+            self.nav.place_tool(mode, false, self.dock_tools(false).len(), &tabs);
+        }
+    }
+
     /// Shift+click on the rail: the tool joins the others of its dock, at the bottom, or leaves
     /// them if it is shown.
     pub(super) fn stack_tool(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
@@ -74,10 +83,12 @@ impl Shell {
         if tabs.contains(&mode) {
             return self.show_nav(mode, false, window, cx);
         }
-        match self.nav.docked(mode, &tabs) {
+        // In a dock without room, it is not in sight: asking for it shows it.
+        match self.docked_now(mode) {
             true => self.hide_tool(mode, window, cx),
             false => {
                 self.nav.stack_tool(mode, &tabs);
+                self.seat_tool(mode);
                 window.focus(self.nav.focus(), cx);
                 self.refresh_graph(cx);
                 self.settle_nav(window, cx);

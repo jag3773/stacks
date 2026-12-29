@@ -81,6 +81,37 @@ fn the_links_show_in_a_small_window_too(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("tool-links").is_none() && cx.debug_bounds("tool-tree").is_some());
 }
 
+/// So do the search of the vault, kept on the right, and a view added to the others with Shift: the keys never go to
+/// a field that is not drawn.
+#[gpui::test]
+fn what_lives_on_the_right_shows_on_the_left_without_room(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = vault(cx, "ways-no-room");
+    cx.simulate_resize(size(px(860.), px(720.)));
+    let shift = Modifiers::shift();
+    let shift_click = |cx: &mut Cx, id: &'static str| {
+        settle(cx);
+        let at = cx.debug_bounds(id).unwrap().center();
+        cx.simulate_click(at, shift);
+        settle(cx);
+    };
+    shell.update(cx, |s, _| s.nav.restore("tree right=links show=links"));
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Beta.md"), window, cx));
+    settle(cx);
+    assert!(cx.debug_bounds("dock-right").is_none());
+    shift_click(cx, "nav-links");
+    assert!(cx.debug_bounds("tool-links").is_some() && cx.debug_bounds("tool-tree").is_some());
+    shift_click(cx, "nav-links");
+    assert!(cx.debug_bounds("tool-links").is_none() && cx.debug_bounds("tool-tree").is_some());
+    shell.update(cx, |s, _| s.nav.restore("tree right=search"));
+    settle(cx);
+    cx.simulate_keystrokes("secondary-shift-f");
+    settle(cx);
+    assert!(cx.debug_bounds("dock-right").is_none() && cx.debug_bounds("tool-search").is_some());
+    cx.simulate_input("beta");
+    cx.simulate_keystrokes("secondary-a secondary-c");
+    assert_eq!(cx.read_from_clipboard().and_then(|item| item.text()).as_deref(), Some("beta"));
+}
+
 /// In the graph's tab a click selects a dot and a drag moves it: the page stays the graph.
 #[gpui::test]
 fn a_dot_of_the_graph_page_is_selected_and_dragged(cx: &mut TestAppContext) {

@@ -84,11 +84,7 @@ impl Shell {
             return self.hide_tool(mode, window, cx);
         }
         self.put_tool(mode);
-        // The window leaves the right dock no room: the tool joins those on the left, where it is seen.
-        if self.nav.right().contains(&mode) && self.right_open() && self.right_width() <= px(0.) {
-            let tabs = self.tabbed();
-            self.nav.place_tool(mode, false, self.dock_tools(false).len(), &tabs);
-        }
+        self.seat_tool(mode);
         self.nav.set_needs_reveal(true);
         window.focus(self.nav.focus(), cx);
         self.refresh_graph(cx);
