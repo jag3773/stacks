@@ -67,6 +67,7 @@ impl Shell {
         if self.shelf_or_say(cx).is_none() {
             return;
         }
+        self.nav.give_note_room();
         self.flush(cx);
         match self.panes.iter().position(|pane| pane.health().is_some_and(|page| page.library.is_some())) {
             Some(tab) => {

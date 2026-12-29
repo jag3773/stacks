@@ -114,6 +114,7 @@ impl Shell {
         if self.vault.is_none() {
             return;
         }
+        self.nav.give_note_room();
         // What is being typed counts: it is saved before the scan reads the index.
         self.flush(cx);
         match self.panes.iter().position(|pane| pane.health().is_some_and(HealthPage::is_of_vault)) {
@@ -305,6 +306,7 @@ impl Shell {
                     match vault::rename(&copy, &original) {
                         Ok(()) => {
                             self.relocate(&copy, &original, true, cx);
+                            self.nav.reveal(&original);
                             let name = original.file_name().unwrap_or_default().to_string_lossy().into_owned();
                             let said = tr(
                                 "Copy kept; the original is in the trash, to restore under another name if needed:",

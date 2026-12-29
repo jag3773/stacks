@@ -84,6 +84,7 @@ impl Shell {
     /// Opens the note of a day, or creates it, from the template for it if there is one.
     pub(super) fn open_daily(&mut self, date: Date, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else { return };
+        self.nav.give_note_room();
         if let Some(path) = self.day_note(date) {
             return self.open(&path, window, cx);
         }

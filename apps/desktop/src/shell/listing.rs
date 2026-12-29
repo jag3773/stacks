@@ -25,6 +25,7 @@ pub(super) fn lists(of: &Path, note: &Note) -> bool {
 impl Shell {
     /// Opens the list page of a folder, or of a tag (`#tag`); typing goes to its filter.
     pub(super) fn open_listing(&mut self, of: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.nav.give_note_room();
         let theme = self.theme;
         let filter = cx.new(|cx| Field::new("", theme, cx));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();

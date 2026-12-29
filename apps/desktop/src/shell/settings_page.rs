@@ -411,6 +411,7 @@ impl Shell {
         if self.vault.is_none() {
             return;
         }
+        self.nav.give_note_room();
         // The file edited by hand since: the page shows what it says now.
         let disk = Prefs::parse(&config::load(config::File::Settings));
         if disk != self.prefs {
