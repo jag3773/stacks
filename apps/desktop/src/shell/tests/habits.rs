@@ -72,6 +72,14 @@ fn a_vault_of_obsidian_keeps_its_habits(cx: &mut TestAppContext) {
     assert!(text.contains("[[Inbox/Later|Later]]") && text.contains("[[files/scan.pdf|scan.pdf]]"), "{text}");
     assert!(root.join("files/scan.pdf").exists());
 
+    // « New note here » on a folder of the tree is filed in that folder, whatever the vault says.
+    let here = root.join("Archive");
+    shell.update_in(cx, |s, window, cx| s.menu_do(crate::views::nav::Do::NewNote, Some(here.clone()), window, cx));
+    cx.simulate_input("# Kept here");
+    cx.executor().advance_clock(SAVED);
+    settle(cx);
+    assert!(here.join("Kept here.md").exists(), "{:?}", files(&root));
+
     // What the vault leaves out is not searched, and still opens.
     assert!(
         shell.read_with(cx, |s, _| s.excluded(&root.join("Archive/Old.md")) && !s.excluded(&root.join("d/Plan.md")))

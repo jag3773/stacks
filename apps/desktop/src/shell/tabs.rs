@@ -89,8 +89,14 @@ impl Shell {
         }
     }
 
-    /// Ctrl+W or the cross of a tab: that tab closes; input stays where it was unless it was there.
+    /// Ctrl+W or the cross of a tab: that tab closes; input stays where it was unless it was there. The last tab of
+    /// the window gives way to a new empty note.
     pub(super) fn close_tab(&mut self, tab: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.panes.len() == 1 {
+            // A note only browsed closes like another: nothing opens in its place.
+            self.pane_mut().preview = false;
+            return self.close_tabs(&[tab], None, window, cx);
+        }
         let keep = (self.active != tab).then_some(self.active);
         self.active = tab;
         if !self.close_pane(window, cx) {
@@ -118,6 +124,32 @@ impl Shell {
     pub(super) fn close_all_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let all: Vec<usize> = (0..self.panes.len()).collect();
         self.close_tabs(&all, None, window, cx);
+    }
+
+    /// The tabs of `group` in a list: the way to those the bar has no room for.
+    fn list_tabs(&mut self, group: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let names = self.tab_labels(group, cx);
+        // Followed by their editors: a tab may close by itself while the list is open.
+        let ids: Vec<_> = self.groups[group].tabs.iter().map(|&tab| self.panes[tab].editor.entity_id()).collect();
+        let shown = self.groups[group].tabs.iter().position(|tab| *tab == self.groups[group].shown).unwrap_or(0);
+        let theme = self.theme;
+        let palette =
+            cx.new(|cx| Palette::choose(tr("Open tabs", "Onglets ouverts"), names, "", theme, cx).select(shown));
+        cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
+            if matches!(event, PaletteEvent::Preview(_)) {
+                return;
+            }
+            let chosen = palette.read(cx).chosen().filter(|_| matches!(event, PaletteEvent::Submit(_)));
+            let tab = chosen
+                .and_then(|at| ids.get(at))
+                .and_then(|id| this.panes.iter().position(|pane| pane.editor.entity_id() == *id));
+            this.palette = None;
+            this.focus_pane(tab.unwrap_or(this.active), window, cx);
+        })
+        .detach();
+        window.focus(&palette.focus_handle(cx), cx);
+        self.palette = Some(palette);
+        cx.notify();
     }
 
     /// The tabs of `group`. The one shown is underlined, in the signal colour in the active pane; one
@@ -150,6 +182,8 @@ impl Shell {
         // While a tab is dragged over this bar: a line where it would land.
         let aim = self.tab_aim.filter(|(over, _)| *over == group).map(|(_, at)| at);
         let count = tabs.len();
+        // The new empty note a window is left with: there is nothing to close.
+        let bare = self.panes.len() == 1 && !self.pane().preview && self.spare_tab(cx);
         let line =
             move || div().absolute().top_0().bottom_0().w(t.px(2.)).bg(t.accent).debug_selector(|| "tab-aim".into());
         let cells = tabs.iter().zip(labels).enumerate().map(|(at, (&tab, label))| {
@@ -157,7 +191,7 @@ impl Shell {
             let (on, over) = (tab == shown, hovered == Some(tab));
             let slot = div().size(t.px(16.)).flex_none().flex().items_center().justify_center();
             let dirty = pane.dirty || pane.canvas_dirty || pane.sheet().is_some_and(|sheet| sheet.read(cx).is_dirty());
-            let slot = match (over || on && !dirty, dirty) {
+            let slot = match ((over || on && !dirty) && !bare, dirty) {
                 (true, _) => slot.child(
                     div()
                         .id(("tab-close", tab))
@@ -245,6 +279,10 @@ impl Shell {
         // The window buttons sit over the top right corner: the right pane's bar stops before them,
         // so that no tab scrolls under them.
         let corner = client && group == self.corner_group();
+        // More tabs than the bar holds: a button lists them all. Known once the bar is laid out: a change asks for
+        // one more frame.
+        let scroll = self.groups[group].scroll.clone();
+        let (more, me) = (scroll.max_offset().x > px(0.), cx.entity());
         div()
             .id(("tabs", group))
             .debug_selector(move || format!("tabs-{group}"))
@@ -293,5 +331,26 @@ impl Shell {
                             .when(client, |d| d.map(crate::ui::widgets::drag_window)),
                     ),
             )
+            .child(
+                gpui::canvas(
+                    move |_, _, cx| {
+                        if (scroll.max_offset().x > px(0.)) != more {
+                            cx.defer(move |cx| me.update(cx, |_, cx| cx.notify()));
+                        }
+                    },
+                    |_, _, _, _| (),
+                )
+                .absolute(),
+            )
+            .when(more, |d| {
+                d.child(
+                    div().flex_none().h_full().px(t.px(4.)).flex().items_center().child(
+                        crate::ui::widgets::button(("tabs-more", group), "chevron-down.svg", false, t)
+                            .debug_selector(move || format!("tabs-more-{group}"))
+                            .tooltip(crate::ui::widgets::tip(tr("Open tabs", "Onglets ouverts"), String::new(), t))
+                            .on_click(cx.listener(move |this, _, window, cx| this.list_tabs(group, window, cx))),
+                    ),
+                )
+            })
     }
 }

@@ -216,16 +216,19 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input("seul");
     assert_eq!(text(cx), "# Pane D\n\nseul");
-    // Down to one tab, the last one does not close.
+    // Down to one tab, the last one gives way to a new empty note; closed again, that one stays.
     shell.update_in(cx, |s, window, cx| {
         while s.panes.len() > 1 {
             let other = s.groups[0].tabs.iter().copied().find(|&t| t != s.active).unwrap();
             s.close_tab(other, window, cx);
         }
     });
-    cx.simulate_keystrokes("secondary-w");
+    cx.simulate_keystrokes("secondary-w secondary-w");
+    assert_eq!(shown(cx), (0, vec![None]));
+    assert_eq!(shell.read_with(cx, |s, _| s.panes.len()), 1, "a window keeps one tab");
+    cx.simulate_keystrokes("secondary-alt-t");
     assert_eq!(shown(cx), sides(0, &["D"]));
-    assert_eq!(shell.read_with(cx, |s, _| s.panes.len()), 1, "the last tab does not close");
+    cx.run_until_parked();
     // Dropped near the right edge of a pane, a note opens in a new pane split off there.
     let whole = cx.debug_bounds("pane-0").unwrap();
     // The tree may have scrolled to the note shown.

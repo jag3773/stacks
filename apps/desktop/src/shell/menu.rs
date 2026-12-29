@@ -41,6 +41,7 @@ impl Shell {
         match (what, tab) {
             (Do::CloseTab, Some(tab)) => return self.close_tab(tab, window, cx),
             (Do::CloseOtherTabs, Some(tab)) => return self.close_other_tabs(tab, window, cx),
+            (Do::ReopenTab, Some(_)) => return self.reopen_tab(window, cx),
             (Do::CloseTabsInPane, Some(tab)) => return self.close_tabs_in_pane(self.group_of(tab), window, cx),
             _ => {}
         }
@@ -107,11 +108,14 @@ impl Shell {
         match (what, target) {
             (Do::MoveTo, Some(_)) => self.ask_move(all, window, cx),
             (Do::Open, Some(path)) => self.open_from_nav(&path, window, cx),
+            // Another app opens it: a pane made for it would stay empty.
+            (Do::OpenAside, Some(path)) if vault::is_attachment(&path) => self.open_from_nav(&path, window, cx),
             (Do::OpenAside, Some(path)) => self.open_aside(&path, window, cx),
             (Do::NewNote, _) => {
                 self.nav.open_dir(dir.clone());
-                self.nav.set_sel(Some(dir));
-                self.new_note_here(window, cx);
+                self.nav.set_sel(Some(dir.clone()));
+                // This folder, whatever the vault says of its new notes.
+                self.new_note_in(Some(dir), window, cx);
             }
             (Do::FromTemplate, _) => {
                 self.nav.open_dir(dir.clone());
@@ -251,7 +255,11 @@ impl Shell {
 
     /// A row menu's entry on the file of the active pane; "Show as a list" lists its folder.
     pub(super) fn file_do(&mut self, what: Do, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(path) = self.pane().path.clone() else { return };
+        // What the pane shows, the picture or the table as well as the note.
+        let Some(path) = self.pane().displayed_path().cloned() else {
+            let first = tr("Open a file first", "Ouvrez d'abord un fichier");
+            return self.say(Tone::Info, first, cx);
+        };
         let target = if matches!(what, Do::List) { path.parent().map(Path::to_path_buf) } else { Some(path) };
         self.menu_do(what, target, window, cx)
     }
@@ -384,6 +392,9 @@ impl Shell {
             groups[0].push((tr("Close other tabs", "Fermer les autres onglets"), Do::CloseOtherTabs));
             groups[0]
                 .push((tr("Close all tabs in this pane", "Fermer tous les onglets de ce volet"), Do::CloseTabsInPane));
+            if !self.closed.is_empty() {
+                groups[1].push((tr("Reopen closed tab", "Rouvrir l'onglet fermé"), Do::ReopenTab));
+            }
         } else if menu.block() {
             // A block's handle: what it can become, move or duplicate it, copy it, delete it.
             use editor::BlockOp;
@@ -458,7 +469,9 @@ impl Shell {
         } else {
             if !is_dir && !many {
                 groups[0].push((tr("Open", "Ouvrir"), Do::Open));
-                groups[0].push((tr("Open to the side", "Ouvrir à côté"), Do::OpenAside));
+                if !menu.target().is_some_and(|path| vault::is_attachment(path)) {
+                    groups[0].push((tr("Open to the side", "Ouvrir à côté"), Do::OpenAside));
+                }
             }
             if tree && !many {
                 groups[1].push((tr("New note here", "Nouvelle note ici"), Do::NewNote));

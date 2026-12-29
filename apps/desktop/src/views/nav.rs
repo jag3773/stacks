@@ -231,6 +231,7 @@ pub enum Do {
     CloseTab,
     CloseOtherTabs,
     CloseTabsInPane,
+    ReopenTab,
 }
 
 /// Formats available from the current document's sharing menu.
@@ -291,6 +292,7 @@ impl Do {
             Do::CloseTab => of(cx, &crate::actions::ClosePane),
             Do::CloseOtherTabs => of(cx, &crate::actions::CloseOtherTabs),
             Do::CloseTabsInPane => of(cx, &crate::actions::CloseTabsInPane),
+            Do::ReopenTab => of(cx, &crate::actions::ReopenTab),
             Do::Cut => of(cx, &editor::Cut),
             Do::Copy => of(cx, &editor::Copy),
             Do::Paste => of(cx, &editor::Paste),
