@@ -61,14 +61,24 @@ impl Shell {
 
 /// Where the window opens: at the size it had, in the middle of the screen.
 pub(super) fn opening_bounds(cx: &App) -> Bounds<Pixels> {
-    // Wayland names no primary screen: the window may then be as large as the largest.
-    let largest = || cx.displays().iter().map(|display| display.visible_bounds().size).reduce(|a, b| a.max(&b));
-    let screen = cx.primary_display().map(|display| display.visible_bounds().size).or_else(largest);
+    let size_of = |display: std::rc::Rc<dyn gpui::PlatformDisplay>| display.visible_bounds().size;
+    let screen = largest(cx.primary_display().map(size_of), cx.displays().into_iter().map(size_of));
     Bounds::centered(None, opening_size(&config::load(config::File::Layout), screen), cx)
 }
 
+/// The largest size the window may open at: the primary screen. Wayland names none, and gpui then gives each screen as
+/// its mode over a whole scale, unturned: 2560 by 1440 at 125 % is 2048 by 1152, said to be 1280 by 720. The whole
+/// scale is the real one rounded up, so twice the longest side, both ways, is never under the real screen (down to a
+/// scale of 50 %), and still bounds a size that a hand made absurd.
+pub(super) fn largest(
+    primary: Option<Size<Pixels>>,
+    screens: impl Iterator<Item = Size<Pixels>>,
+) -> Option<Size<Pixels>> {
+    primary.or_else(|| screens.map(|s| s.width.max(s.height) * 2.).max().map(|side| size(side, side)))
+}
+
 /// The size `layout` gives, which may come from another screen or from a hand: never smaller than the smallest
-/// window, nor larger than the screen. Without a screen to compare it with, the first size.
+/// window, nor larger than `screen`, which `largest` gives. Without a screen to compare it with, the first size.
 pub(super) fn opening_size(layout: &str, screen: Option<Size<Pixels>>) -> Size<Pixels> {
     match (logic::dock::parse(layout).window, screen) {
         (Some((width, height)), Some(screen)) => size(px(width), px(height)).min(&screen).max(&LEAST),

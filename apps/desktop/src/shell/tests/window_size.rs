@@ -1,7 +1,7 @@
 //! The window opens at the size it had: written once it stops changing, read again, kept inside the screen.
 
 use super::*;
-use crate::shell::window_size::{SETTLED, opening_bounds, opening_size};
+use crate::shell::window_size::{SETTLED, largest, opening_bounds, opening_size};
 
 fn layout() -> String {
     config::load(config::File::Layout)
@@ -148,4 +148,52 @@ fn the_opening_size_is_always_usable() {
     // A screen smaller than the smallest window.
     let tiny = Some(size(px(320.), px(200.)));
     assert_eq!(opening_size("tree split 238 0 window=1000x700", tiny), size(px(360.), px(240.)));
+}
+
+/// Wayland names no primary screen, and gpui gives each one as its mode over a whole scale: a window as large as the
+/// real screen opens at that size again, and one that a hand made absurd does not.
+#[test]
+fn a_screen_said_smaller_than_it_is_does_not_shrink_the_window() {
+    // The mode, the scale, and whether the screen stands on its side, which the mode does not say.
+    for (width, height, scale, turned) in [
+        (2560., 1440., 1.25, false),
+        (2560., 1440., 1.25, true),
+        (3840., 2160., 1.5, false),
+        (3840., 2160., 1.05, true),
+        (2880., 1800., 2., false),
+        (1920., 1080., 1., true),
+        (1920., 1080., 0.5, false),
+    ] {
+        let said = size(px(width / f32::ceil(scale)), px(height / f32::ceil(scale)));
+        let (w, h) = (f32::floor(width / scale), f32::floor(height / scale));
+        let (w, h) = if turned { (h, w) } else { (w, h) };
+        // Alone, or beside a smaller one, in any order: the system gives them in none.
+        let small = size(px(800.), px(600.));
+        for screens in [vec![said], vec![small, said], vec![said, small]] {
+            let limit = largest(None, screens.into_iter());
+            assert_eq!(
+                opening_size(&format!("tree split 238 0 window={w}x{h}"), limit),
+                size(px(w), px(h)),
+                "{said:?} at {scale}"
+            );
+            let absurd = opening_size("tree split 238 0 window=1e30x1e30", limit);
+            assert!(absurd.width <= said.width * 2. && absurd.height <= said.width * 2., "{absurd:?} on {said:?}");
+        }
+    }
+    // A primary screen is believed, whatever the others are.
+    let (primary, other) = (size(px(1440.), px(900.)), size(px(3840.), px(2160.)));
+    assert_eq!(largest(Some(primary), [other, primary].into_iter()), Some(primary));
+    assert_eq!(largest(None, std::iter::empty()), None);
+}
+
+/// No screen at all: the size in the file is left alone, and the window opens as at a first launch.
+#[gpui::test]
+fn without_a_screen_the_window_opens_at_the_first_size(cx: &mut TestAppContext) {
+    let (_root, _shell, cx, _config) = start(cx, "window-size-no-screen");
+    cx.simulate_resize(size(px(1000.), px(700.)));
+    wait(cx, SETTLED);
+    let screen = cx.update(|_, cx| cx.primary_display().unwrap().id());
+    cx.cx.simulate_display_removed(screen);
+    assert_eq!(cx.update(|_, cx| (cx.displays().len(), opening_bounds(cx).size)), (0, size(px(860.), px(720.))));
+    assert_eq!(kept().as_deref(), Some("window=1000x700"));
 }
