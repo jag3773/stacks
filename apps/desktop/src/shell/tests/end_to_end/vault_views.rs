@@ -267,7 +267,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.simulate_input("capture rapide");
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Done, "copiée")));
+    assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Info, "copiée")));
     assert!(cx.read_from_clipboard().and_then(|item| item.text()).is_some_and(|text| text.ends_with(" --capture")));
     shell.update(cx, |s, _| s.toasts.clear());
 

@@ -64,7 +64,8 @@ The note is created if the day has none yet, and found wherever you keep your da
 **Put it under a key**: open the palette, type `capture` and choose **Set up the quick capture shortcut**.
 
 - **GNOME**: done. Stacks adds the shortcut `Super + Shift + N` to your keyboard settings and tells you so. If those keys are taken, it adds none and says so: set your own keys in Settings › Keyboard › Custom Shortcuts, under *Stacks: capture*. Asking again never adds a second one.
-- **Elsewhere** (KDE, macOS, Windows…): an app cannot take a system-wide shortcut by itself. Stacks copies the command to the clipboard, ready to paste into a new shortcut of your system settings.
+- **macOS**: Stacks copies the command. Open the Shortcuts app, make a shortcut with the action *Run Shell Script*, paste the command there, then give the shortcut its keys in its details (*Add Keyboard Shortcut*).
+- **Elsewhere** (KDE, Windows…): an app cannot take a system-wide shortcut by itself. Stacks copies the command to the clipboard, ready to paste into a new shortcut of your system settings.
 
 Without any setup, on Linux, right click the icon of Stacks in the dock or the app grid: **Quick capture** is there.
 
