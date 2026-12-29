@@ -44,3 +44,49 @@ fn a_dialog_keeps_its_field_and_buttons(cx: &mut TestAppContext) {
         inside(button, card, cx);
     }
 }
+
+/// Beside a note, down to the least window: the views of the library go as many to a line as there is room for, the
+/// buttons over them take few lines, and nothing lies over something else.
+#[gpui::test]
+fn the_top_of_the_list_takes_few_lines_in_a_narrow_pane(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "narrow-views");
+    write(&root, "References/un.md", "---\ncitekey: un\ntitle: Un\n---\n");
+    watch(cx);
+    cx.simulate_resize(size(px(1400.), px(800.)));
+    shell.update_in(cx, |s, window, cx| s.create_library_list(window, cx));
+    until("the list", cx, |cx| shell.read_with(cx, |s, _| s.pane().list_view().is_some()));
+    let list = shell.read_with(cx, |s, _| s.active);
+    shell.update_in(cx, |s, window, cx| s.open_aside(&root.join("References/un.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.focus_pane(list, window, cx));
+    let mut widths = Vec::new();
+    for wide in [360., 420., 500., 640., 760., 900., 1100., 1400.] {
+        cx.simulate_resize(size(px(wide), px(800.)));
+        settle(cx);
+        let page = cx.debug_bounds("base").unwrap_or_else(|| panic!("{wide}: the list is not drawn"));
+        widths.push(page.size.width);
+        let lines = |ids: &[&'static str], cx: &mut Cx| {
+            let all: Vec<_> = ids.iter().map(|id| inside(id, page, cx)).collect();
+            for (at, one) in all.iter().enumerate() {
+                assert!(all[at + 1..].iter().all(|other| !one.intersects(other)), "{wide}: {all:?}");
+            }
+            // Those of one line have their middles at one height.
+            let mut lines: Vec<_> = all.iter().map(|of| of.center().y.round()).collect();
+            lines.sort();
+            lines.dedup();
+            (lines.len(), all)
+        };
+        let (over, top) = lines(&["base-title", "base-filter", "library-import", "library-add"], cx);
+        let views: [&'static str; 8] = std::array::from_fn(|n| leak(format!("base-view-{n}")));
+        let (under, views) = lines(&views, cx);
+        assert!(top.iter().all(|one| one.bottom() <= views[0].top()), "{wide}: {top:?} over {views:?}");
+        // A view goes to the next line only when the whole width has no room for it.
+        for pair in views.windows(2).filter(|pair| pair[1].top() > pair[0].top()) {
+            let ends = pair[0].right() + px(6.) + pair[1].size.width;
+            assert!(ends > page.right() - px(20.), "{wide}: {pair:?} in {page:?}");
+        }
+        if page.size.width >= px(240.) {
+            assert!(over <= 3 && under <= 4, "{wide}: {over} and {under} lines in {page:?}");
+        }
+    }
+    assert!(widths.iter().any(|w| *w < px(320.)) && widths.iter().any(|w| *w > px(500.)), "{widths:?}");
+}

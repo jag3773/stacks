@@ -32,9 +32,10 @@ impl ListView {
         let field = self.filter.read(cx);
         let (typing, empty) = (field.focus_handle(cx).is_focused(window), field.text().is_empty());
         let filter = field_frame("base-filter", self.filter.clone(), typing, empty, tr("Filter", "Filtrer"), t)
-            .flex_none()
-            .w(t.px(200.))
-            .max_w_full()
+            // Beside a button it gives way, down to what a word needs.
+            .flex_basis(t.px(100.))
+            .min_w(t.px(100.))
+            .max_w(t.px(200.))
             .h(t.px(34.));
         let last = self.head_actions.len().saturating_sub(1);
         let actions = self.head_actions.iter().enumerate().map(|(at, action)| {
@@ -61,7 +62,7 @@ impl ListView {
                     .items_center()
                     .gap(t.px(8.))
                     // In a narrow page the filter and the buttons go under the title.
-                    .child(title.flex_1().min_w(t.px(100.)).truncate())
+                    .child(title.flex_1().min_w(t.px(150.)).truncate())
                     .child(filter)
                     .children(actions),
             )
