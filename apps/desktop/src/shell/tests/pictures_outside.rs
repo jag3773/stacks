@@ -62,6 +62,45 @@ fn a_picture_rewritten_elsewhere_is_shown_as_it_is_now(cx: &mut TestAppContext) 
     until("the new picture in its tab", cx, |cx| wide(&picture, cx) == Some(90));
 }
 
+/// The looks at the files are aside, one at a time, and those of a vault that was left are forgotten.
+#[gpui::test]
+fn pictures_are_looked_at_aside_and_forgotten_with_their_vault(cx: &mut TestAppContext) {
+    use crate::ui::pictures::{MOST, changes, follow, followed, seen};
+    let (root, shell, cx, _config) = start(cx, "picture-aside");
+    let picture = root.join("Vue.png");
+    fs::write(&picture, png(30, 20)).unwrap();
+    cx.update(|_, cx| seen(&picture, cx));
+    fs::write(&picture, png(120, 80)).unwrap();
+    let before = cx.update(|_, cx| {
+        let before = changes(cx);
+        (0..3).for_each(|_| follow(cx));
+        assert_eq!(changes(cx), before, "the interface waits for no disk");
+        before
+    });
+    settle(cx);
+    assert_eq!(cx.update(|_, cx| changes(cx)), before + 1);
+    // The next change starts a look again.
+    fs::write(&picture, png(200, 80)).unwrap();
+    cx.update(|_, cx| follow(cx));
+    settle(cx);
+    assert_eq!(cx.update(|_, cx| changes(cx)), before + 2);
+    // The list has an end.
+    cx.update(|_, cx| (0..MOST + 10).for_each(|i| seen(&root.join(format!("{i}.png")), cx)));
+    assert_eq!(cx.update(|_, cx| followed(cx)), MOST);
+    // Another vault, then this one again: the picture is read as it is by now.
+    assert_eq!(wide(&picture, cx), None);
+    settle(cx);
+    assert_eq!(wide(&picture, cx), Some(200));
+    let other = root.join("Autre coffre");
+    fs::create_dir(&other).unwrap();
+    shell.update_in(cx, |s, window, cx| s.switch_to(other, window, cx));
+    assert_eq!(cx.update(|_, cx| followed(cx)), 0);
+    fs::write(&picture, png(90, 60)).unwrap();
+    wide(&picture, cx);
+    settle(cx);
+    assert_eq!(wide(&picture, cx), Some(90));
+}
+
 /// Enlarged from a note, a picture is a picture, not a drawing.
 #[gpui::test]
 fn an_enlarged_picture_is_not_called_a_drawing(cx: &mut TestAppContext) {
