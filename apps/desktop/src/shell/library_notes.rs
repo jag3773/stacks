@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::views::library::report::Report;
+use ::library::traits::LibraryError;
 use library_jobs::Finished;
 use store::VaultPath;
 
@@ -85,16 +86,23 @@ impl Shell {
             return;
         }
         let label = tr("Undoing the import", "Annulation de l'import");
-        self.start_job(
+        self.start_whole_job(
             label,
             window,
             cx,
-            |shelf, _| Box::pin(async move { shelf.undo_import().await }),
+            |shelf| Box::pin(async move { shelf.undo_import().await }),
             |this, done, window, cx| {
                 let done = match done {
                     Ok(done) => done,
+                    // Not begun: the way back is still there.
+                    Err(LibraryError::Cancelled) => {
+                        let still = tr("Not undone yet", "Pas encore annulé");
+                        let undo = Some(Undo::Import);
+                        return Some(Finished { undo, ..Finished::said(Tone::Info, still) });
+                    }
                     Err(why) => return Some(Finished::said(Tone::Failed, why.to_string())),
                 };
+                this.forget_import();
                 let number = logic::lang::number;
                 let said = format!(
                     "{} {} {} · {} {}",

@@ -130,6 +130,7 @@ impl Shell {
                 }
                 let (filed, total) = match filed {
                     Ok(filed) => filed,
+                    Err(LibraryError::Cancelled) => return None,
                     Err(why) => return Some(Finished::said(Tone::Failed, why.to_string())),
                 };
                 Some(this.items_filed(filed, total, one, cx))
