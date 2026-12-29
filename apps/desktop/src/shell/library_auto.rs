@@ -193,14 +193,15 @@ impl Shell {
                 self.say(Tone::Done, said, cx);
             }
         }
-        let (stayed, others): (Vec<_>, Vec<_>) =
-            others.into_iter().partition(|(_, _, offer)| *offer == Some(Offer::ShowInbox));
+        let (stayed, others): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|(_, _, offer)| matches!(offer, Some(Offer::ShowInbox | Offer::AddAddress(_))));
         if stayed.len() > 1 {
             let what = tr("items stay in the inbox", "éléments restent dans la boîte de réception");
             let said = format!("{} {what}", logic::lang::number(stayed.len()));
             self.say_offering(Tone::Info, said, Offer::ShowInbox, cx);
         } else {
-            stayed.into_iter().for_each(|(tone, said, _)| self.say_offering(tone, said, Offer::ShowInbox, cx));
+            stayed.into_iter().for_each(|(tone, said, offer)| self.say_all(tone, said, None, offer, cx));
         }
         self.say_these(others, cx);
     }

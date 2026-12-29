@@ -65,12 +65,13 @@ pub(super) struct Finished {
     pub(super) tone: Tone,
     pub(super) text: String,
     pub(super) undo: Option<Undo>,
+    pub(super) offer: Option<Offer>,
     pub(super) open: Option<VaultPath>,
 }
 
 impl Finished {
     pub(super) fn said(tone: Tone, text: impl Into<String>) -> Finished {
-        Finished { tone, text: text.into(), undo: None, open: None }
+        Finished { tone, text: text.into(), undo: None, offer: None, open: None }
     }
 
     /// With the way back, when the library kept one.
@@ -291,7 +292,7 @@ impl Shell {
             if let Some(note) = &finished.open {
                 self.open(&shelf.index().vault().absolute(note), window, cx);
             }
-            self.say_with(finished.tone, finished.text, finished.undo, cx);
+            self.say_all(finished.tone, finished.text, finished.undo, finished.offer, cx);
         }
         self.next_job(window, cx);
     }

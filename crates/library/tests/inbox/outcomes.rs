@@ -19,10 +19,12 @@ fn the_messages_say_what_became_of_a_file() {
     assert_eq!(told(Outcome::AlreadyFiled(file)), already);
     assert!(told(Outcome::Incomplete).starts_with("orchard.epub looks incomplete"));
     assert!(told(Outcome::Offline).starts_with("Couldn't reach the network for orchard.epub"));
-    assert_eq!(told(Outcome::NoUrl), "No URL found in orchard.epub; left in the inbox.");
+    let clip = path("Inbox/clip.md");
+    let none = in_english(|| Outcome::NoUrl.message(&clip)).unwrap();
+    assert_eq!(none, "No web address in clip.md; left in the inbox. Open it to add its address, then file it again.");
     assert_eq!(told(Outcome::NotWaiting), "");
-    let french = "Aucune adresse web dans orchard.epub ; laissé dans la boîte de réception.";
-    assert_eq!(Outcome::NoUrl.message(&item).unwrap(), french);
+    let french = "Aucune adresse web dans clip.md ; laissé dans la boîte de réception. Ouvrez-le pour ajouter son adresse, puis rangez-le de nouveau.";
+    assert_eq!(Outcome::NoUrl.message(&clip).unwrap(), french);
 }
 
 #[test]

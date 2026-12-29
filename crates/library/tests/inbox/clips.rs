@@ -102,6 +102,19 @@ fn a_note_without_a_web_address_stays() {
 }
 
 #[test]
+fn the_property_that_waits_for_the_address_is_one_the_note_has() {
+    for (text, name) in [
+        ("text", Some("url")),
+        ("---\nsource:\n---\n", Some("source")),
+        ("---\nurl: https://a.example\n---\n", None),
+        ("---\nurl: a: b\n---\n", None),
+    ] {
+        let s = with(&[("Inbox/n.md", text)]);
+        assert_eq!(s.inbox.address_property(&path("Inbox/n.md")).as_deref(), name, "{text:?}");
+    }
+}
+
+#[test]
 fn a_note_whose_properties_cannot_be_read_stays_and_says_why() {
     let broken = "---\nurl: https://a.example\ntitle: a: b\n---\n";
     let s = with(&[("Inbox/n.md", broken)]);

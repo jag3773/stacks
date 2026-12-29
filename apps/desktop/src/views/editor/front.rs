@@ -42,6 +42,8 @@ pub(super) struct Front {
     pub(super) host: Option<usize>,
     /// The keys go to the card at the next drawing: to its first row, or to its last one.
     enter: Option<bool>,
+    /// The property to type a value for at the next drawing, once the note is the one it is of.
+    wanted: Option<String>,
     /// The cell that has the keys must be in sight.
     pub(super) follow: bool,
     /// A text was loaded, when the note was at this path. Elsewhere now, it is another note: the keys go back to
@@ -156,6 +158,29 @@ impl Editor {
         cx.notify();
     }
 
+    /// The value of the property `name` is to be typed: the card shows, the keys in its cell.
+    pub fn ask_property(&mut self, name: String, cx: &mut Context<Self>) {
+        self.front.wanted = Some(name);
+        cx.notify();
+    }
+
+    fn ask_now(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.read_front(cx);
+        let broken = self.front.read.as_ref().is_some_and(|(.., problem)| problem.is_some());
+        if self.readonly || self.front.place.is_none() || broken {
+            return;
+        }
+        self.front.source = false;
+        let meta = md::front_matter(&self.content);
+        if self.cursor() < meta {
+            self.move_to(meta, cx);
+        }
+        let card = self.card(window, cx);
+        // The rows first: it may be one of them.
+        self.read_front(cx);
+        card.update(cx, |card, cx| card.ask(name, window, cx));
+    }
+
     fn card(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<PropertyCard> {
         if let Some((card, _)) = &self.front.card {
             return card.clone();
@@ -206,6 +231,9 @@ impl Editor {
             if held {
                 window.focus(&self.focus, cx);
             }
+        }
+        if let Some(name) = self.front.wanted.take() {
+            self.ask_now(&name, window, cx);
         }
         let was = self.front.shown;
         self.front.shown = self.front_now(cx);

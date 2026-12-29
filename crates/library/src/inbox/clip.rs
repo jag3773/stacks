@@ -40,6 +40,19 @@ fn clip_doi(p: &Properties, settings: &Settings) -> Option<String> {
 }
 
 impl Inbox {
+    /// The property where the address of a note goes, when the note has none: one of the settings' that it has
+    /// already, otherwise the first. `None` for a note that has an address, or whose properties cannot be read.
+    pub fn address_property(&self, note: &VaultPath) -> Option<String> {
+        let settings = self.library.settings();
+        let clipped = self.library.read_properties(note).ok()?;
+        if clip_url(&clipped, &settings).is_some() {
+            return None;
+        }
+        let names = &settings.url_properties;
+        let there = names.iter().find(|name| clipped.as_slice().iter().any(|(has, _)| has == *name));
+        there.or(names.first()).cloned()
+    }
+
     pub(super) async fn process_note(&self, note: &VaultPath, mode: Mode) -> Result<Outcome, LibraryError> {
         let (library, settings) = (&self.library, self.library.settings());
         let clipped = library.read_properties(note)?;

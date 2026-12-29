@@ -107,6 +107,7 @@ impl PropertyCard {
         let text = typing.field.read(cx).text().trim().to_string();
         let draft = self.draft.take();
         match (draft, typing.part, self.rows.get(typing.row)) {
+            (Some(_), Part::Value, _) if self.asked && text.is_empty() => None,
             (Some(name), Part::Value, _) => {
                 let value = retyped(&name, None, &text);
                 Some(CardEvent::Set(name, value))

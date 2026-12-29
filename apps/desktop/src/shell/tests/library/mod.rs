@@ -18,6 +18,7 @@ mod leaving;
 mod lists;
 mod messages;
 mod narrow;
+mod no_address;
 mod pdfs;
 mod settings;
 mod size;

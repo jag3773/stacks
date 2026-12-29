@@ -100,6 +100,8 @@ pub struct PropertyCard {
     typing: Option<Typing>,
     /// The property being added, once it has a name.
     draft: Option<String>,
+    /// The app began it, not the user: left without a value, it is not written.
+    asked: bool,
     /// The name chosen in the list under the field.
     pick: Option<usize>,
     /// Where the cell that has the keys was last drawn.
@@ -126,6 +128,7 @@ impl PropertyCard {
             at: (0, Part::Value),
             typing: None,
             draft: None,
+            asked: false,
             pick: None,
             seen: Rc::default(),
         }
@@ -203,8 +206,19 @@ impl PropertyCard {
     /// A new row, its name to type.
     pub fn add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(cx);
-        self.draft = Some(String::new());
+        (self.draft, self.asked) = (Some(String::new()), false);
         self.type_in(self.rows.len(), Part::Name, "", window, cx);
+    }
+
+    /// The value of the property `name` to type, for someone who was told that it lacks: nothing typed, nothing changes.
+    pub fn ask(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.commit(cx);
+        if let Some(row) = self.rows.iter().position(|row| row.name == name) {
+            self.at = (row, Part::Value);
+            return self.edit(window, cx);
+        }
+        (self.draft, self.asked) = (Some(name.to_string()), true);
+        self.type_in(self.rows.len(), Part::Value, "", window, cx);
     }
 
     /// The first link of the cell that has the keys.

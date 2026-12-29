@@ -81,7 +81,8 @@ pub(super) async fn carry_out(shelf: Arc<Shelf>, work: Work) -> Ran {
                     } else {
                         // Tried again in silence: it was told the first time.
                         let told = said.clone().filter(|_| tries == 0);
-                        ran.said.extend(told.map(|said| (Tone::Info, said, Some(Offer::ShowInbox))));
+                        let offer = library_inbox::next_for(&outcome, &path);
+                        ran.said.extend(told.map(|said| (Tone::Info, said, Some(offer))));
                         said
                     }
                 }

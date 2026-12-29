@@ -48,7 +48,7 @@ pub(super) enum Undo {
 }
 
 /// What a message asks for: its button does it, and so does a command.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) enum Offer {
     /// Both copies of a PDF changed: the check that asks which one to keep.
     CheckTablet,
@@ -56,6 +56,8 @@ pub(super) enum Offer {
     ReviewCommand,
     /// What stayed in the inbox, and why.
     ShowInbox,
+    /// This clip of the inbox has no web address: it is opened, the address to type.
+    AddAddress(store::VaultPath),
     /// More messages than fit.
     ShowMessages,
     /// The bibliography file is not the app's own: exporting asks whether to replace it.
@@ -118,7 +120,14 @@ impl Shell {
         self.say_all(tone, text.into(), None, Some(offer), cx);
     }
 
-    fn say_all(&mut self, tone: Tone, text: String, undo: Option<Undo>, offer: Option<Offer>, cx: &mut Context<Self>) {
+    pub(super) fn say_all(
+        &mut self,
+        tone: Tone,
+        text: String,
+        undo: Option<Undo>,
+        offer: Option<Offer>,
+        cx: &mut Context<Self>,
+    ) {
         // Repeated retries of one failed save refresh its message instead of covering the view.
         let repeated = |t: &Toast| tone == Tone::Failed && t.tone == Tone::Failed && t.text == text;
         self.toasts.retain(|t| t.job.is_some() || (t.tone != Tone::Busy && !repeated(t)));
@@ -152,6 +161,7 @@ impl Shell {
             Offer::CheckTablet => self.check_tablet(window, cx),
             Offer::ReviewCommand => self.with_command(window, cx, |_, _, _| {}),
             Offer::ShowInbox => self.show_inbox(window, cx),
+            Offer::AddAddress(clip) => self.add_address(&clip, window, cx),
             Offer::ShowMessages => self.show_messages(window, cx),
             Offer::ExportOver => self.export_bibliography(window, cx),
         }
@@ -298,16 +308,17 @@ impl Shell {
                             }),
                         )
                     }))
-                    .children(toast.offer.map(|offer| {
+                    .children(toast.offer.clone().map(|offer| {
                         let label = match offer {
                             Offer::CheckTablet | Offer::ReviewCommand | Offer::ExportOver => tr("Review", "Examiner"),
                             Offer::ShowInbox | Offer::ShowMessages => tr("Show", "Afficher"),
+                            Offer::AddAddress(_) => tr("Add the address", "Ajouter l'adresse"),
                         };
                         act("toast-offer", label).on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, window, cx| {
                                 this.toasts.retain(|t| t.id != id);
-                                this.take_offer(offer, window, cx);
+                                this.take_offer(offer.clone(), window, cx);
                                 // A dialog keeps the keys it was just given.
                                 window.prevent_default();
                                 cx.stop_propagation();
