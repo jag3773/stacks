@@ -4,6 +4,7 @@ use logic::{lang::tr, path::VaultPath};
 
 use crate::{
     bibliography::{BibSource, Bibliography, build_bibliography, parse_filter, render},
+    roundtrip::sha256,
     settings::{BibFormat, Settings, setting_path},
     traits::{LibraryError, VaultAccess},
 };
@@ -16,16 +17,28 @@ pub struct ExportResult {
     pub bibliography: Bibliography,
     pub path: VaultPath,
     pub format: BibFormat,
-    /// False when the file already held exactly this.
-    pub written: bool,
+    pub outcome: Outcome,
+    /// What the file holds if it is the library's: for `App::exported`, which tells it from another next time.
+    pub sha256: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Written,
+    /// The file already held exactly this.
+    Same,
+    /// The file there is not the one the library wrote last: it was left alone.
+    Foreign,
 }
 
 /// Writes the bibliography of the notes, less those the settings filter out, to the file the settings
-/// name. A file that would not change is not touched.
+/// name. A file that would not change is not touched, nor, unless `over` says so, one that somebody else
+/// made or changed: it may be the export of another program, kept there to be imported.
 pub fn export(
     vault: &dyn VaultAccess,
     settings: &Settings,
     sources: &[BibSource],
+    over: bool,
 ) -> Result<ExportResult, LibraryError> {
     let path = setting_path(&settings.export_path).ok_or_else(|| {
         LibraryError::Invalid(
@@ -39,11 +52,15 @@ pub fn export(
     let filter = parse_filter(&settings.export_filter);
     let bibliography = build_bibliography(sources, &settings.property_names, filter.as_ref());
     let text = render(&bibliography.items, settings.export_format);
-    let same = vault.exists(&path) && vault.read(&path).is_ok_and(|old| old == text);
-    if !same {
-        vault.write(&path, &text)?;
-    }
-    Ok(ExportResult { bibliography, path, format: settings.export_format, written: !same })
+    let old = if vault.exists(&path) { Some(vault.read_bytes(&path)?) } else { None };
+    let outcome = match &old {
+        Some(old) if old == text.as_bytes() => Outcome::Same,
+        Some(old) if !over && sha256(old) != settings.app.exported => Outcome::Foreign,
+        Some(old) => vault.replace(&path, old, text.as_bytes()).map(|()| Outcome::Written)?,
+        None => vault.create(&path, text.as_bytes()).map(|()| Outcome::Written)?,
+    };
+    let sha256 = sha256(text.as_bytes());
+    Ok(ExportResult { bibliography, path, format: settings.export_format, outcome, sha256 })
 }
 
 /// When to write the file by itself: some time after the last change of a note of the library. The app

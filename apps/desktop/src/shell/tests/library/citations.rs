@@ -151,6 +151,36 @@ fn the_bibliography_file_is_written_when_asked(cx: &mut TestAppContext) {
     assert!(file.contains("vendel1998") && !file.contains("quist2020"), "{file}");
 }
 
+/// A file the app did not write is not replaced without a yes, whoever asks for the export.
+#[gpui::test]
+fn a_file_of_another_program_is_not_replaced_unasked(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = library(cx, "export-foreign");
+    let theirs = r#"[{"id": "zotero"}]"#;
+    let file = root.join("library.json");
+    write(&root, "library.json", theirs);
+    settings(&root, r#"{"exportPath": "library.json", "autoExport": true}"#, cx);
+    pass(6000, cx);
+    source(&root, "ong1982", "Orality", "Walter Ong", 1982);
+    by_itself("said", cx, |cx| {
+        shell.read_with(cx, |s, _| s.told(Tone::Failed, "library.json a été modifié ou créé par un autre programme"))
+    });
+    assert_eq!(fs::read_to_string(&file).unwrap(), theirs);
+    // Its button asks; cancelled, the file stays.
+    click("toast-offer", cx);
+    until("the question", cx, |cx| cx.debug_bounds("dialog-ask").is_some());
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+    assert_eq!(fs::read_to_string(&file).unwrap(), theirs);
+    act(ExportBibliography, cx);
+    until("the question", cx, |cx| cx.debug_bounds("dialog-ask").is_some());
+    cx.simulate_keystrokes("enter");
+    said(&shell, Tone::Done, "3 références écrites dans library.json", cx);
+    assert!(fs::read_to_string(&file).unwrap().contains("ong1982"));
+    // It is the app's own from now on: it follows the sources again.
+    source(&root, "ong1983", "Orality", "Walter Ong", 1983);
+    by_itself("the file", cx, |_| fs::read_to_string(&file).is_ok_and(|text| text.contains("ong1983")));
+}
+
 #[gpui::test]
 fn the_file_follows_the_sources_when_the_settings_say_so(cx: &mut TestAppContext) {
     let (root, _shell, cx, _config) = library(cx, "export-auto");

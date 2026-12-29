@@ -12,13 +12,17 @@ use serde_json::{Map, Value};
 pub struct App {
     /// The app files, completes and exports by itself. Off, only the user's commands act.
     pub automations: bool,
+    /// SHA-256 of the bibliography file as the app last wrote it: a file that holds something else is not
+    /// replaced without asking.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub exported: String,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
 impl Default for App {
     fn default() -> Self {
-        App { automations: true, extra: Map::new() }
+        App { automations: true, exported: String::new(), extra: Map::new() }
     }
 }
 

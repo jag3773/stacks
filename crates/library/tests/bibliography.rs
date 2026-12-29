@@ -9,7 +9,7 @@ use library::{
         BibSource, Bibliography, build_bibliography, matches_filter, parse_filter, render, tex, to_bib, to_csl_json,
     },
     citation::{CslItem, note_to_csl},
-    export::{AutoExport, export},
+    export::{AutoExport, Outcome, export},
     properties::PropertyNames,
     settings::{BibFormat, Settings},
     traits::VaultAccess,
@@ -232,18 +232,39 @@ fn settings() -> Settings {
 #[test]
 fn an_export_writes_the_file_and_leaves_it_alone_when_nothing_changed() {
     let vault = MemoryVault::with(&[]);
-    let first = export(&vault, &settings(), &notes()).unwrap();
-    assert!(first.written);
+    let mut settings = settings();
+    let first = export(&vault, &settings, &notes(), false).unwrap();
+    assert_eq!(first.outcome, Outcome::Written);
     assert_eq!(vault.text("bib/library.json"), Some(to_csl_json(&first.bibliography.items)));
-    assert!(!export(&vault, &settings(), &notes()).unwrap().written);
-    assert!(export(&vault, &settings(), &notes()[..1]).unwrap().written);
+    // As the caller keeps it.
+    settings.app.exported = first.sha256;
+    assert_eq!(export(&vault, &settings, &notes(), false).unwrap().outcome, Outcome::Same);
+    assert_eq!(export(&vault, &settings, &notes()[..1], false).unwrap().outcome, Outcome::Written);
+}
+
+/// The default name is one that other programs give their own export.
+#[test]
+fn an_export_leaves_a_file_it_did_not_write_unless_it_is_told_to() {
+    let theirs = r#"[{"id": "zotero"}]"#;
+    let vault = MemoryVault::with(&[("bib/library.json", theirs)]);
+    let mut settings = settings();
+    let left = export(&vault, &settings, &notes(), false).unwrap();
+    assert_eq!(left.outcome, Outcome::Foreign);
+    assert_eq!(vault.text("bib/library.json").as_deref(), Some(theirs));
+    let over = export(&vault, &settings, &notes(), true).unwrap();
+    assert_eq!(over.outcome, Outcome::Written);
+    // Written, then changed by somebody else.
+    settings.app.exported = over.sha256;
+    vault.write(&path("bib/library.json"), theirs).unwrap();
+    assert_eq!(export(&vault, &settings, &notes(), false).unwrap().outcome, Outcome::Foreign);
+    assert_eq!(vault.text("bib/library.json").as_deref(), Some(theirs));
 }
 
 #[test]
 fn an_export_without_a_file_says_which_setting_to_fix() {
     let vault = MemoryVault::with(&[]);
     let settings = Settings { export_path: " ".into(), ..Settings::default() };
-    let error = in_english(|| export(&vault, &settings, &notes()).unwrap_err().to_string());
+    let error = in_english(|| export(&vault, &settings, &notes(), false).unwrap_err().to_string());
     assert!(error.contains("Set a bibliography file in the Stacks settings first."), "{error}");
 }
 
@@ -251,7 +272,7 @@ fn an_export_without_a_file_says_which_setting_to_fix() {
 fn an_export_keeps_only_the_notes_the_settings_ask_for() {
     let vault = MemoryVault::with(&[]);
     let settings = Settings { export_filter: "status: queued".into(), ..settings() };
-    let result = export(&vault, &settings, &notes()).unwrap();
+    let result = export(&vault, &settings, &notes(), false).unwrap();
     assert_eq!(ids(&result.bibliography.items), ["garciamarquezCienAnos1967"]);
     assert_eq!(result.bibliography.filtered, 2);
     assert!(vault.exists(&path("bib/library.json")));

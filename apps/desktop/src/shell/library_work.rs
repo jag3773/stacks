@@ -2,6 +2,7 @@
 
 use ::library::{
     automatic::{Due, Mode},
+    export::Outcome,
     settings::Settings,
 };
 use host::Shelf;
@@ -115,11 +116,17 @@ pub(super) async fn carry_out(shelf: Arc<Shelf>, work: Work) -> Ran {
             }
             ran.said.extend(ui.told());
         }
-        // In silence, as nobody asked: only a failure is told.
+        // In silence, as nobody asked: only a failure is told, or a file that is not replaced without a yes.
         Work::Export => {
-            let failure = library_export::write_out(&shelf).err().map(|why| why.to_string());
             let what = tr("Bibliography not exported", "Bibliographie non exportée");
-            ran.said.extend(failure.map(|why| failed(what, why)));
+            match library_export::write_out(&shelf, false).await {
+                Ok(done) if done.outcome == Outcome::Foreign => {
+                    let why = logic::lang::colon(what, library_export::foreign(&done));
+                    ran.said.push((Tone::Failed, why, Some(Offer::ExportOver)));
+                }
+                Ok(_) => {}
+                Err(why) => ran.said.push(failed(what, why.to_string())),
+            }
         }
         Work::Check(Due { path, .. }) => {
             let ui = Listener::default();
