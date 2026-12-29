@@ -184,12 +184,24 @@ impl Shell {
             );
             return self.say(Tone::Info, elsewhere, cx);
         }
+        if self.swapped.is_empty() {
+            return self.say(Tone::Info, tr("No replacement to undo", "Aucun remplacement à annuler"), cx);
+        }
+        // The old texts are given up only to what writes them: without the index they wait.
+        let Some(index) = self.indexing.index.clone() else {
+            return match self.scanning {
+                true => {
+                    let wait = tr(
+                        "The vault is still being read: try again in a moment",
+                        "Lecture du coffre en cours : réessayez dans un instant",
+                    );
+                    self.say(Tone::Info, wait, cx)
+                }
+                false => self.say(Tone::Failed, tr("The vault cannot be read", "Le coffre ne peut pas être lu"), cx),
+            };
+        };
         self.flush(cx);
         let swapped = std::mem::take(&mut self.swapped);
-        let index = self.indexing.index.clone().filter(|_| !swapped.is_empty());
-        let Some(index) = index else {
-            return self.say(Tone::Info, tr("No replacement to undo", "Aucun remplacement à annuler"), cx);
-        };
         cx.spawn(async move |this, cx| {
             let done = cx.background_executor().spawn(async move { restore(index.vault(), swapped) }).await;
             this.update(cx, |this, cx| {

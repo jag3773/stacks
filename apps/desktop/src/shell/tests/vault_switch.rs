@@ -172,6 +172,21 @@ fn a_replacement_waits_for_its_vault_to_be_undone(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.switch_to(root.clone(), window, cx));
     cx.run_until_parked();
     assert!(offered(cx), "back in its vault");
+    // Asked for while the vault opens, or when it cannot be opened, the undo waits: nothing is lost.
+    shell.update_in(cx, |s, window, cx| {
+        s.switch_to(other.clone(), window, cx);
+        s.switch_to(root.clone(), window, cx);
+        s.undo_swap(cx);
+        assert!(s.told(Tone::Info, "Lecture du coffre en cours"));
+    });
+    cx.run_until_parked();
+    let index = shell.update(cx, |s, _| s.indexing.index.take());
+    assert!(!offered(cx), "not without its index");
+    shell.update(cx, |s, cx| {
+        s.undo_swap(cx);
+        assert!(s.told(Tone::Failed, "Le coffre ne peut pas être lu"));
+        s.indexing.index = index;
+    });
     shell.update(cx, |s, cx| s.undo_swap(cx));
     cx.run_until_parked();
     assert_eq!(fs::read_to_string(root.join("Un.md")).unwrap(), "un zèbre\n");
