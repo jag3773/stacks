@@ -198,9 +198,10 @@ impl Shell {
     /// A Mermaid diagram of a note becomes a canvas diagram, next to the note, to carry on by hand. The note is
     /// not touched; what could not be read is counted.
     pub(super) fn mermaid_to_canvas(&mut self, source: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(made), Some(dir)) =
-            (logic::mermaid::to_diagram(source), self.diagram_dir().filter(|_| self.vault.is_some()))
-        else {
+        // Beside its note, whatever folder is chosen in the tree.
+        let beside = self.pane().path.as_deref().and_then(Path::parent).map(Path::to_path_buf);
+        let dir = beside.or_else(|| self.diagram_dir()).filter(|_| self.vault.is_some());
+        let (Some(made), Some(dir)) = (logic::mermaid::to_diagram(source), dir) else {
             return;
         };
         let name = self.pane().path.as_deref().map(vault::stem).unwrap_or_default();

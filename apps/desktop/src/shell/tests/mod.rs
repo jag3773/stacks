@@ -50,6 +50,7 @@ mod panes;
 #[cfg(unix)]
 mod paste_failure;
 mod picture_size;
+mod pictures_outside;
 mod places;
 mod properties;
 mod properties_yaml;

@@ -56,11 +56,18 @@ fn sharing_notes_uses_the_whole_live_document(cx: &mut TestAppContext) {
     assert!(fs::read(root.join("copie.pdf")).unwrap().starts_with(b"%PDF-"));
     assert_eq!(state(&shell, cx), before);
     assert_eq!(fs::read_to_string(&source).unwrap(), disk);
-    // Cancel, an occupied file, a directory and a missing parent leave source and destinations intact.
+    // A name already taken, even by the note itself, is not replaced: the copy has a number, and the message says so.
+    choose(cx, 2);
+    cx.simulate_new_path_selection(|_| Some(source.clone()));
+    settle(cx);
+    assert_eq!(fs::read_to_string(root.join("Été 2.md")).unwrap(), before.2);
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Été 2.md")));
+    assert_eq!((state(&shell, cx), fs::read_to_string(&source).unwrap()), (before.clone(), disk.clone()));
+    // Cancel, a directory and a missing parent leave source and destinations intact.
     choose(cx, 2);
     cx.simulate_new_path_selection(|_| None);
     settle(cx);
-    for destination in [source.clone(), root.clone(), root.join("absent/copy.md")] {
+    for destination in [root.to_path_buf(), root.join("absent/copy.md")] {
         choose(cx, 2);
         cx.simulate_new_path_selection(|_| Some(destination.clone()));
         settle(cx);

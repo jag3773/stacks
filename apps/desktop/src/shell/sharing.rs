@@ -6,10 +6,14 @@ use logic::sharing;
 use platform::export;
 
 impl Shell {
-    pub(super) fn share_choices(&self, pane: usize) -> Vec<Share> {
+    pub(super) fn share_choices(&self, pane: usize, cx: &App) -> Vec<Share> {
         let Some(pane) = self.panes.get(pane) else { return Vec::new() };
-        if !pane.page() || pane.listed() || pane.figure().is_some() {
+        if !pane.page() || pane.listed() {
             return Vec::new();
+        }
+        // Enlarged from a note, a figure hides it: only an SVG has a file of its own to give.
+        if let Some(figure) = pane.figure() {
+            return figure.read(cx).file().map_or_else(Vec::new, |_| vec![Share::SvgCopy, Share::SvgSave]);
         }
         match pane.file().map(|file| &file.kind) {
             None => vec![Share::MarkdownCopy, Share::PlainCopy, Share::MarkdownSave, Share::PlainSave, Share::Pdf],
@@ -22,7 +26,7 @@ impl Shell {
     }
 
     pub(super) fn show_share(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.share_choices(self.active).is_empty() {
+        if self.share_choices(self.active, cx).is_empty() {
             return;
         }
         // Anchored clamps the common floating menu to the window, including narrow panes.
@@ -63,10 +67,12 @@ impl Shell {
             }
             _ => {}
         }
+        let enlarged = self.pane().figure().and_then(|figure| figure.read(cx).file().map(Path::to_path_buf));
         let result: std::io::Result<(Vec<u8>, &str)> = match choice {
             Share::MarkdownSave => Ok((self.pane().editor.read(cx).text().as_bytes().to_vec(), "md")),
             Share::PlainSave => Ok((sharing::plain_text(self.pane().editor.read(cx).text()).into_bytes(), "txt")),
             Share::SvgCopy | Share::SvgSave => match self.pane().drawing() {
+                _ if let Some(file) = &enlarged => fs::read(file).map(|bytes| (bytes, "svg")),
                 Some(canvas) => Ok((canvas.read(cx).diagram().to_svg(diagram::COLORS[0]).into_bytes(), "svg")),
                 None => self
                     .pane()
@@ -98,7 +104,7 @@ impl Shell {
             self.say(Tone::Done, tr("SVG copied", "SVG copié"), cx);
             return;
         }
-        let source = self.pane().displayed_path().cloned();
+        let source = enlarged.or(self.pane().displayed_path().cloned());
         let dir = source
             .as_deref()
             .and_then(Path::parent)
@@ -117,6 +123,7 @@ impl Shell {
                     let saved = cx
                         .background_executor()
                         .spawn(async move {
+                            let path = unused(path);
                             let result = export::save(&path, &bytes);
                             (path, result)
                         })
@@ -163,5 +170,15 @@ impl Shell {
             }
         })
         .detach();
+    }
+}
+
+/// The path chosen, its name numbered if a file has it, as for a PDF: nothing is replaced, even when the system's window
+/// asked to, and the copy the user wants is written all the same. The message says its name.
+fn unused(chosen: PathBuf) -> PathBuf {
+    let extension = chosen.extension().and_then(|extension| extension.to_str());
+    match (chosen.parent(), extension) {
+        (Some(dir), Some(extension)) if chosen.is_file() => vault::free_path(dir, &vault::stem(&chosen), extension),
+        _ => chosen,
     }
 }

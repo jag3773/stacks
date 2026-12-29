@@ -32,7 +32,7 @@ impl Shell {
         let link = menu.as_ref().and_then(|menu| menu.text().cloned()).flatten();
         cx.notify();
         if let Do::Share(choice) = what {
-            if let Some(pane) = share.filter(|p| self.share_choices(*p).contains(&choice)) {
+            if let Some(pane) = share.filter(|p| self.share_choices(*p, cx).contains(&choice)) {
                 self.active = pane;
                 self.share_document(choice, window, cx);
             }
@@ -377,7 +377,7 @@ impl Shell {
         let Some(menu) = self.menu.as_ref() else { return Vec::new() };
         if let Some(pane) = menu.share_of() {
             return vec![
-                self.share_choices(pane).into_iter().map(|choice| (choice.label(), Do::Share(choice))).collect(),
+                self.share_choices(pane, cx).into_iter().map(|choice| (choice.label(), Do::Share(choice))).collect(),
             ];
         }
         let is_dir = menu.target().is_none_or(|p| self.dirs.contains(p));

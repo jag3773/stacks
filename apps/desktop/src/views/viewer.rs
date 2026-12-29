@@ -4,7 +4,7 @@
 
 use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -223,6 +223,27 @@ impl Viewer {
         }
     }
 
+    /// The SVG file shown, if it is one.
+    pub fn file(&self) -> Option<&Path> {
+        match &self.source {
+            Source::File(path, _) => Some(path),
+            _ => None,
+        }
+    }
+
+    /// What the viewer says while there is nothing to show.
+    pub fn status(&self) -> Option<&'static str> {
+        let shown = self.doc.is_some() || self.picture.is_some();
+        match (&self.source, self.failed) {
+            _ if shown => None,
+            // The words of a picture opened from the tree.
+            (Source::Raster(_), true) => Some(tr("Unreadable image", "Image illisible")),
+            (Source::Raster(_), false) => Some(tr("Loading…", "Chargement…")),
+            (_, true) => Some(tr("This drawing cannot be read", "Ce dessin ne peut pas être lu")),
+            (_, false) => Some(tr("Drawing…", "Dessin en cours…")),
+        }
+    }
+
     /// The theme, as the window knows it.
     pub fn sync(&mut self, theme: Theme) {
         self.theme = theme;
@@ -318,8 +339,9 @@ impl Viewer {
     /// The picture on screen, read by gpui in the background (animated GIF: its first frame).
     fn picture(&mut self, window: &mut Window, cx: &mut App) -> Option<Arc<RenderImage>> {
         let Source::Raster(path) = &self.source else { return None };
+        crate::ui::pictures::seen(path, cx);
         match window.use_asset::<ImgResourceLoader>(&Resource::Path(path.clone().into()), cx) {
-            Some(Ok(image)) => self.picture = Some(image),
+            Some(Ok(image)) => (self.picture, self.failed) = (Some(image), false),
             Some(Err(_)) => self.failed = self.picture.is_none(),
             None => {}
         }
@@ -488,6 +510,7 @@ impl Render for Viewer {
             .when(matches!(self.source, Source::File(..)), |d| {
                 d.child(
                     button("v-share", "export.svg", false, t)
+                        .debug_selector(|| "v-share".into())
                         .tooltip(tip(
                             tr("Share / Export", "Partager / Exporter"),
                             crate::ui::keys::of(cx, &crate::actions::ShareDocument),
@@ -517,12 +540,7 @@ impl Render for Viewer {
         let note = |text: &'static str| {
             div().absolute().inset_0().flex().items_center().justify_center().text_color(t.soft).child(text)
         };
-        let shown = self.doc.is_some() || self.picture.is_some();
-        let status = match (shown, self.failed) {
-            (false, true) => Some(note(tr("This drawing cannot be read", "Ce dessin ne peut pas être lu"))),
-            (false, false) => Some(note(tr("Drawing…", "Dessin en cours…"))),
-            _ => None,
-        };
+        let status = self.status().map(note);
         div()
             .id("viewer")
             .size_full()

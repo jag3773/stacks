@@ -160,9 +160,9 @@ Headings inside code blocks are not listed.
 - **Share / Export**, at the right of the status line or in the command palette, opens the menu for the current document. Its default shortcut is `Ctrl + Alt + E`. Use arrows, `Enter` and `Esc`.
 - **Copy note as Markdown** copies the original Markdown, including front matter and comments.
 - **Copy note as plain text** removes presentation using the rules below.
-- **Save a Markdown copy…** and **Save a text copy…** ask for a destination. An occupied name is refused, even after the system dialog confirms replacement. Choose another name.
+- **Save a Markdown copy…** and **Save a text copy…** ask for a destination. A file is never replaced, even after the system dialog confirms it: the copy gets a number (`Note 2.md`), and the message gives its name.
 - These actions use the **whole note**, including unsaved edits. A selected passage does not change their scope. The original path, text and unsaved state stay as they were.
-- Saving publishes a complete copy atomically. A filesystem that cannot support this operation reports a failure.
+- Saving publishes a complete copy atomically. A disk that cannot do so, such as many USB keys, gets the copy written directly, and a copy cut short is removed.
 - A message confirms a copy or saved file, or explains a failure. Cancelling the destination dialog writes nothing.
 - `Ctrl + Shift + C` still copies the code block the cursor is in, otherwise the whole note as Markdown. `Ctrl + C` copies the selected passage.
 

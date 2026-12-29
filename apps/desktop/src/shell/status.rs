@@ -87,7 +87,7 @@ impl Shell {
         let vim = (note && !board).then(|| self.pane().editor.read(cx).vim_status()).flatten();
         let boards = note && kanban::is_board(self.pane().editor.read(cx).text());
         let talk = self.pane().said.len();
-        let share = !self.share_choices(self.active).is_empty();
+        let share = !self.share_choices(self.active, cx).is_empty();
         let line = div()
             .debug_selector(move || format!("status-{group}"))
             .flex_none()

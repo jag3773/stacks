@@ -75,7 +75,10 @@ impl Shell {
             let open = self.pane().file().filter(|file| file.path == path).map(|file| file.kind.clone());
             let theme = self.theme;
             let kind = match open {
-                _ if !svg => FileKind::Image,
+                _ if !svg => {
+                    crate::ui::pictures::seen(path, cx);
+                    FileKind::Image
+                }
                 // A diagram opens in its canvas, ready to be edited again.
                 Some(FileKind::Drawing(canvas)) => FileKind::Drawing(canvas),
                 open => {

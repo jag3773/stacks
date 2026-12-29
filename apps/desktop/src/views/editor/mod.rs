@@ -456,6 +456,8 @@ pub struct Editor {
     #[cfg(test)]
     counts: (usize, usize, usize),
     laid_out: Option<LayoutKey>,
+    /// The changes of the pictures on disk that this layout knows of (`ui::pictures`).
+    pictures: u64,
     /// An image or a diagram is still loading: the layout will be redone.
     loading: bool,
     /// Total height of the lines, and indices of the lines that carry a copy button.
@@ -580,6 +582,7 @@ impl Editor {
             #[cfg(test)]
             counts: (0, 0, 0),
             laid_out: None,
+            pictures: 0,
             loading: false,
             total_y: px(0.),
             opening: Vec::new(),

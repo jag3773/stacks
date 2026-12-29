@@ -130,6 +130,7 @@ impl Shell {
                 this.reload(cx);
             }
         });
+        crate::ui::pictures::follow(cx);
     }
 
     pub(super) fn set_vault(&mut self, root: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
