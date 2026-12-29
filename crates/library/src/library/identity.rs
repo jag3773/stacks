@@ -60,10 +60,12 @@ impl Identity {
         let names =
             std::iter::once(settings.prop(PropertyKey::Url)).chain(settings.url_properties.iter().map(|n| &**n));
         let urls: Vec<&str> = names
-            .filter_map(|name| match p.get(name) {
-                PropertyValue::Text(url) => Some(url.as_str()),
-                _ => None,
+            .flat_map(|name| match p.get(name) {
+                PropertyValue::Text(url) => std::slice::from_ref(url),
+                PropertyValue::List(urls) => urls,
+                _ => &[],
             })
+            .map(String::as_str)
             .collect();
         Identity::new(&Sought { doi: Some(&doi), isbn: Some(&isbn), url: None }, &urls)
     }

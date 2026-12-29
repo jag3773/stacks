@@ -22,12 +22,26 @@ use crate::{
     traits::LibraryError,
 };
 
-/// The page a clip is of: the first of the settings' properties that holds a web address.
+/// The page a clip is of: the first web address the settings' properties hold, alone or in a list.
 fn clip_url(p: &Properties, settings: &Settings) -> Option<String> {
+    let address = |text: &&String| re!("(?i)^https?://").is_match(text);
     settings.url_properties.iter().find_map(|name| match p.get(name) {
-        PropertyValue::Text(url) if re!("(?i)^https?://").is_match(url) => Some(url.clone()),
+        PropertyValue::Text(url) => Some(url).filter(address).cloned(),
+        PropertyValue::List(items) => items.iter().find(address).cloned(),
         _ => None,
     })
+}
+
+/// An address can be typed in the place of this value: there is none, or it was meant as an address and is not a whole
+/// one (`quiet.example/page`, `htp://quiet.example`). In doubt it is something else, which nobody may type over unaware.
+fn awaits_address(v: &PropertyValue) -> bool {
+    let PropertyValue::Text(text) = v else { return *v == PropertyValue::Null };
+    // The name of a site is in small letters: `J.Smith` is someone.
+    let meant = re!(r"^(?:(?i:ht{1,3}ps?):?/*)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?$").is_match(text);
+    // The name of a file looks like that of a site.
+    let file =
+        re!(r"(?i)\.(?:pdf|epub|mobi|azw3?|md|txt|rtf|docx?|odt|html?|bib|ris|csv|png|jpe?g|svg)$").is_match(text);
+    text.is_empty() || meant && !file
 }
 
 /// The DOI a clipper read from the page (`citation_doi`).
@@ -40,8 +54,9 @@ fn clip_doi(p: &Properties, settings: &Settings) -> Option<String> {
 }
 
 impl Inbox {
-    /// The property where the address of a note goes, when the note has none: one of the settings' that it has
-    /// already, otherwise the first. `None` for a note that has an address, or whose properties cannot be read.
+    /// The property where the address of a note goes, when the note has none: one of the settings' that waits for it,
+    /// otherwise the first that the note does not have. `None` for a note that has an address, whose properties cannot
+    /// be read, or where each of these properties holds something else.
     pub fn address_property(&self, note: &VaultPath) -> Option<String> {
         let settings = self.library.settings();
         let clipped = self.library.read_properties(note).ok()?;
@@ -49,8 +64,8 @@ impl Inbox {
             return None;
         }
         let names = &settings.url_properties;
-        let there = names.iter().find(|name| clipped.as_slice().iter().any(|(has, _)| has == *name));
-        there.or(names.first()).cloned()
+        let there = names.iter().find(|name| clipped.contains(name) && awaits_address(clipped.get(name)));
+        there.or_else(|| names.iter().find(|name| !clipped.contains(name))).cloned()
     }
 
     pub(super) async fn process_note(&self, note: &VaultPath, mode: Mode) -> Result<Outcome, LibraryError> {

@@ -92,9 +92,7 @@ fn a_clip_pointed_at_another_page_during_its_lookup_is_left() {
 
 #[test]
 fn a_note_without_a_web_address_stays() {
-    for text in
-        ["", "just text", "---\ntitle: T\nurl: ftp://a\nsource: 5\n---\n", "---\nurl: [\"https://a.example\"]\n---\n"]
-    {
+    for text in ["", "just text", "---\ntitle: T\nurl: ftp://a\nsource: 5\n---\n", "---\nurl: [The Economist]\n---\n"] {
         let s = with(&[("Inbox/n.md", text)]);
         assert_eq!(s.automatic("Inbox/n.md"), Outcome::NoUrl, "{text:?}");
         assert!(s.urls().is_empty() && s.vault.disk.log().is_empty());
@@ -108,10 +106,62 @@ fn the_property_that_waits_for_the_address_is_one_the_note_has() {
         ("---\nsource:\n---\n", Some("source")),
         ("---\nurl: https://a.example\n---\n", None),
         ("---\nurl: a: b\n---\n", None),
+        // What was meant as an address is corrected where it is.
+        ("---\nurl: quiet.example\n---\n", Some("url")),
+        ("---\nsource: www.quiet.example/a/page?of=it\n---\n", Some("source")),
+        ("---\nsource: htp:/quiet.example/a\n---\n", Some("source")),
+        ("---\nurl: The Economist\nsource:\n---\n", Some("source")),
+        // Each holds an address already.
+        ("---\nsource:\n  - https://a.example\n---\n", None),
     ] {
         let s = with(&[("Inbox/n.md", text)]);
         assert_eq!(s.inbox.address_property(&path("Inbox/n.md")).as_deref(), name, "{text:?}");
     }
+}
+
+/// What someone wrote for another reason is not offered to be typed over: the address goes in a property of its own.
+#[test]
+fn a_property_that_holds_something_else_does_not_wait_for_the_address() {
+    for value in [
+        "The Economist",
+        "Kindle",
+        "true",
+        "5",
+        "2025-03-01",
+        "\"[[Un livre]]\"",
+        "10.1000/quiet",
+        "kindle://book/7",
+        "someone@quiet.example",
+        "J.Smith",
+        "livre.pdf",
+        "Articles/livre.v2.pdf",
+        "[The Economist]",
+        "[quiet.example]",
+        "|\n  Un\n  Deux",
+        "\n  name: The Economist",
+    ] {
+        for (has, free) in [("source", "url"), ("url", "source")] {
+            let s = with(&[("Inbox/n.md", &format!("---\n{has}: {value}\n---\n"))]);
+            assert_eq!(s.inbox.address_property(&path("Inbox/n.md")).as_deref(), Some(free), "{has}: {value}");
+        }
+    }
+    // Nowhere to put it: no field is offered over what is there.
+    let s = with(&[("Inbox/n.md", "---\nurl: Kindle\nsource: The Economist\n---\n")]);
+    assert_eq!(s.inbox.address_property(&path("Inbox/n.md")), None);
+}
+
+/// The address is there to see: the clip is filed, and another of the same page is recognised.
+#[test]
+fn an_address_in_a_list_is_the_address() {
+    let clip = "---\ntitle: Ports\nurl:\n  - The Economist\n  - https://a.example/ports\n---\nbody\n";
+    let again = "---\ntitle: Ports, again\nsource: [\"https://a.example/ports/\"]\n---\n";
+    let s = with(&[("Inbox/one.md", clip), ("Inbox/two.md", again)]);
+    s.answer(|_| Reply::status(503));
+    let note = s.filed("Inbox/one.md");
+    assert_eq!(s.list(&note, "url"), ["The Economist", "https://a.example/ports"]);
+    assert!(s.text(&note).starts_with(clip.split("---\nbody").next().unwrap()));
+    s.clock.advance(600_000);
+    assert_eq!(s.automatic("Inbox/two.md"), Outcome::Duplicate(path(&note)));
 }
 
 #[test]

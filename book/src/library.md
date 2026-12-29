@@ -100,7 +100,7 @@ What cannot be filed stays where it is: a clip without a web address, a PDF that
 
 - `Enter`, or **File it now**, tries again. **File all** does so for everything, and so does **Process inbox now** in the palette.
 - **Enter by hand** opens the form for a file no service knows. The file goes with the source you describe. `Esc` goes back to the inbox.
-- `Ctrl + Enter`, or **Open**, opens it. A clip that stayed because it has no web address opens with the address to type: paste it, press `Enter`, then file the clip again from the inbox. **Add the address**, in the message, does the same. If you type nothing, the clip stays as it was.
+- `Ctrl + Enter`, or **Open**, opens it. A clip that stayed because it has no web address opens with the address to type: paste it, press `Enter`, then file the clip again from the inbox. **Add the address**, in the message, does the same. If you type nothing, the clip stays as it was. A clip has its address in the property `url` or `source`, alone or in a list. If one of them says something else, such as the name of a newspaper, that stays, and the address goes in the other. If both do, the clip opens and you say yourself which one to change.
 - `Esc`, or a click beside the list, closes it. The list of duplicates and the reports close in the same way. A window where you typed or chose something does not close on a click beside it.
 
 Without a network, a source waits and is tried again, less and less often.
