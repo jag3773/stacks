@@ -28,7 +28,7 @@ The rail holds, at the top: the command palette, back and forward, the views, se
 
 - **Fold**: press the key of the view on display, or click its icon. The panel folds back to the rail.
 - **Resize**: drag the line between the panel and the note. Dragged all the way left, the panel folds to its rail. All the way right, it takes the whole window. Double-click the line for the default width.
-- **Whole window**: `Ctrl + M`, or the arrows button at the top of the panel, puts the panel on the whole window, and back.
+- **Whole window**: `Ctrl + M` (`Control + Cmd + B` on macOS), or the arrows button at the top of the panel, puts the panel on the whole window, and back.
 
 Views can also sit on the right of the window, or stack. See [Docks](tabs-and-panes.md#docks).
 
@@ -43,7 +43,7 @@ The same keys work in every view. The calendar has its own arrows.
 | `←` `→` | tree and tags: fold or unfold a folder or a tag. Graph: move to the nearest note on that side. |
 | `Tab` | graph: walk through the notes linked to the selected one |
 | `Tab`, `Shift + Tab` | tree, recent and tags: go along the buttons of the panel and of the rail. A ring shows which one has the keys; `Enter` or `Space` presses it. |
-| `F2`, `Delete` | tree, recent and tags: rename the selected note or folder, move it to the trash |
+| `F2`, `Delete` (`Cmd + Delete` on macOS) | tree, recent and tags: rename the selected note or folder, move it to the trash. For the open file, from anywhere: **Rename the file…** and **Delete the file** in the palette |
 | `Ctrl + Shift + N` | new folder, next to the selected line of the tree |
 | `Esc` | back to the note |
 
