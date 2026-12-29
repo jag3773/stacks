@@ -27,16 +27,15 @@ fn clip_url(p: &Properties, settings: &Settings) -> Option<String> {
     settings.url_properties.iter().find_map(|name| web_address(p.get(name))).map(String::from)
 }
 
-/// An address can be typed in the place of this value: there is none, or it was meant as an address and is not a whole
-/// one (`quiet.example/page`, `htp://quiet.example`). In doubt it is something else, which nobody may type over unaware.
+/// An address can be typed in the place of this value: there is none, or it shows that it was meant as an address and is
+/// not a whole one (`htp://quiet.example`, `www.quiet.example`, `quiet.example/page`). One word with a dot shows nothing:
+/// `slides.pptx`, `node.js` and `jane.doe` look like a site too, and nobody may type over them unaware.
 fn awaits_address(v: &PropertyValue) -> bool {
     let PropertyValue::Text(text) = v else { return *v == PropertyValue::Null };
-    // The name of a site is in small letters: `J.Smith` is someone.
-    let meant = re!(r"^(?:(?i:ht{1,3}ps?):?/*)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?$").is_match(text);
-    // The name of a file looks like that of a site.
-    let file =
-        re!(r"(?i)\.(?:pdf|epub|mobi|azw3?|md|txt|rtf|docx?|odt|html?|bib|ris|csv|png|jpe?g|svg)$").is_match(text);
-    text.is_empty() || meant && !file
+    let scheme = re!(r"^(?i:h+t+p+s?)(?::/*|//)\S+$");
+    let www = re!(r"^(?i:www)\.\S+$");
+    let more_than_a_host = re!(r"^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?[/?#]\S*$");
+    text.is_empty() || [scheme, www, more_than_a_host].iter().any(|sign| sign.is_match(text))
 }
 
 /// The DOI a clipper read from the page (`citation_doi`).
