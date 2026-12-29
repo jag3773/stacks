@@ -216,3 +216,31 @@ fn the_sync_says_what_it_needs(cx: &mut TestAppContext) {
         assert!(!root.join(".git").exists());
     }
 }
+
+/// A command that would do nothing on what the page shows is not offered; from its keys, it says what it needs.
+#[gpui::test]
+fn the_palette_offers_what_works_on_the_page(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "palette-idle");
+    fs::write(root.join("Table.csv"), "a,b\n1,2\n").unwrap();
+    fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    settle(cx);
+    let offered = |cx: &mut gpui::VisualTestContext| {
+        settle(cx);
+        let (list, _) = shell.update_in(cx, |s, window, cx| s.palette_commands(window, cx));
+        ["nav::CopyPath", "app::Outline"].map(|name| list.iter().any(|command| command.action == name))
+    };
+    assert_eq!(offered(cx), [false, true], "a new note has no file yet");
+    cx.dispatch_action(nav::CopyPath);
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Ouvrez d'abord un fichier")));
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Alpha.md"), window, cx));
+    assert_eq!(offered(cx), [true, true]);
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Table.csv"), window, cx));
+    assert_eq!(offered(cx), [true, false]);
+    // The path of the table, not that of a note under it.
+    cx.dispatch_action(nav::CopyPath);
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied, Some(root.join("Table.csv").display().to_string()));
+    cx.dispatch_action(crate::actions::Outline);
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Ouvrez d'abord une note")));
+}

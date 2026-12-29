@@ -82,8 +82,11 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.vault.is_none() || self.pane().file().is_some() {
+        if self.vault.is_none() {
             return;
+        }
+        if !self.pane().shows_note() {
+            return self.say(Tone::Info, tr("Open a note first", "Ouvrez d'abord une note"), cx);
         }
         let before = self.pane().editor.read(cx).position();
         if heads.is_empty() {
@@ -166,8 +169,12 @@ impl Shell {
             this.palette = None;
             window.focus(&this.pane().editor.focus_handle(cx), cx);
             let aside = palette.read(cx).aside;
+            if matches!(event, PaletteEvent::Open(_) | PaletteEvent::Create(_)) {
+                this.nav.give_note_room();
+            }
             match event {
-                PaletteEvent::Open(path) if aside => this.open_aside(path, window, cx),
+                // An attachment opens in another app: no pane is made for it.
+                PaletteEvent::Open(path) if aside && !vault::is_attachment(path) => this.open_aside(path, window, cx),
                 PaletteEvent::Open(path) => this.open(path, window, cx),
                 PaletteEvent::Create(name) => this.open_wiki(name, window, cx),
                 PaletteEvent::Setting(setting) => this.choose_setting(*setting, window, cx),
@@ -222,7 +229,7 @@ impl Shell {
         let here = self.here_group(cx).0;
         let list = command_table::specs()
             .into_iter()
-            .filter(|spec| available.contains(spec.action))
+            .filter(|spec| available.contains(spec.action) && !self.idle(spec.action))
             // Gestures of a block, a table or a diagram only count there: elsewhere, they would do nothing.
             .filter(|spec| {
                 !matches!(spec.group, Some(Group::Block | Group::Table | Group::Diagram)) || spec.group == here
@@ -241,6 +248,37 @@ impl Shell {
             })
             .collect();
         commands::arrange(list, here)
+    }
+
+    /// The command would do nothing here: it acts on the file shown and there is none, or on a note and the pane
+    /// shows something else.
+    fn idle(&self, action: &str) -> bool {
+        use crate::actions::*;
+        use gpui::Action as _;
+        let is = |names: &[&str]| names.contains(&action);
+        let pane = self.pane();
+        pane.displayed_path().is_none()
+            && is(&[
+                nav::OpenAside::name_for_type(),
+                nav::SetIcon::name_for_type(),
+                nav::ShowFolder::name_for_type(),
+                nav::CopyLink::name_for_type(),
+                nav::CopyPath::name_for_type(),
+                nav::CopyRelative::name_for_type(),
+                nav::Reveal::name_for_type(),
+                nav::MoveTo::name_for_type(),
+            ])
+            || !pane.shows_note()
+                && is(&[
+                    Outline::name_for_type(),
+                    ShowComments::name_for_type(),
+                    AddProperty::name_for_type(),
+                    ToggleProperties::name_for_type(),
+                    SplitNote::name_for_type(),
+                    MergeNote::name_for_type(),
+                    CopyAll::name_for_type(),
+                    ExportPdf::name_for_type(),
+                ])
     }
 
     /// The command palette (F10, or the rail's first button): the palette, only the commands.

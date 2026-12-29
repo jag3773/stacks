@@ -55,6 +55,8 @@ impl Shell {
     pub(super) fn add_property(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shows_text(cx) {
             self.pane().editor.clone().update(cx, |editor, cx| editor.add_property(window, cx));
+        } else if self.vault.is_some() {
+            self.say(Tone::Info, tr("Open a note first", "Ouvrez d'abord une note"), cx);
         }
     }
 
@@ -62,6 +64,8 @@ impl Shell {
     pub(super) fn toggle_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shows_text(cx) {
             self.pane().editor.clone().update(cx, |editor, cx| editor.toggle_properties(window, cx));
+        } else if self.vault.is_some() {
+            self.say(Tone::Info, tr("Open a note first", "Ouvrez d'abord une note"), cx);
         }
     }
 
