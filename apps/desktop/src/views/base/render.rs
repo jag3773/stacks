@@ -1,7 +1,7 @@
 //! The view drawn: what `head.rs` puts at the top, the table, the bar of the selected notes and the line at the bottom.
 
 use super::*;
-use gpui::{AnyElement, Div, div, svg, uniform_list};
+use gpui::{AnyElement, Bounds, Div, canvas, div, svg, uniform_list};
 use logic::lang::{number, plural, tr};
 
 use crate::{
@@ -192,7 +192,17 @@ impl ListView {
                         this.let_go(cx);
                     })),
             );
-        div().flex_none().px(t.px(8.)).py(t.px(8.)).flex().justify_center().child(bar)
+        // What floats over the page stays above the bar (`bar_reach`): it hears of another place.
+        let (kept, view) = (self.bar.clone(), cx.entity().downgrade());
+        let measure = move |bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
+            let reach = window.viewport_size().height - bounds.top();
+            if kept.replace(reach) != reach {
+                let view = view.clone();
+                cx.defer(move |cx| view.update(cx, |_, cx| cx.notify()).unwrap_or_default());
+            }
+        };
+        let measure = canvas(measure, |_, _, _, _| ()).absolute().inset_0();
+        div().relative().flex_none().px(t.px(8.)).py(t.px(8.)).flex().justify_center().child(bar).child(measure)
     }
 
     fn render_foot(&self) -> Div {

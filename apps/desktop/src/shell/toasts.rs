@@ -59,6 +59,9 @@ pub(super) const FAILED: Duration = Duration::from_secs(12);
 /// door, or what it offers to show.
 const WAY_BACK: Duration = Duration::from_secs(60);
 
+/// Where the column of the messages ends, above the bottom of the window (`render.rs`).
+const BOTTOM: Pixels = px(54.);
+
 impl Shell {
     /// Shows a status message, which goes on click or after `TOAST`. It replaces the
     /// "in progress" message whose outcome it is.
@@ -209,12 +212,13 @@ impl Shell {
     /// alone: the formatting bar, that bar opened above its button in a narrow note, the bar of the notes selected in
     /// a list.
     fn toasts_lift(&self, cx: &App) -> Pixels {
-        let rises = self.panes.iter().map(|pane| match pane.list_view() {
-            Some(list) if !list.read(cx).selected().is_empty() => 56.,
-            None if pane.shows_note() => pane.editor.read(cx).bar_rise(),
-            _ => 0.,
+        let usual = self.theme.px(62.) - px(20.);
+        let lifts = self.panes.iter().map(|pane| match pane.list_view() {
+            Some(list) => list.read(cx).bar_reach() - BOTTOM,
+            None if pane.shows_note() => usual + self.theme.px(pane.editor.read(cx).bar_rise()),
+            None => usual,
         });
-        self.theme.px(62. + rises.fold(0., f32::max)) - px(20.)
+        lifts.fold(usual, Pixels::max)
     }
 
     /// Status messages, stacked above the word counter and the formatting bar: a click removes them.

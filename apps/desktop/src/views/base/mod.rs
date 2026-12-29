@@ -11,13 +11,15 @@ mod select;
 mod typing;
 
 use std::{
+    cell::Cell,
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    rc::Rc,
     sync::Arc,
 };
 
 use gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, ScrollHandle, SharedString, Subscription,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, Pixels, ScrollHandle, SharedString, Subscription,
     UniformListScrollHandle, Window, prelude::*,
 };
 use host::VaultIndex;
@@ -146,6 +148,9 @@ pub struct ListView {
     head_actions: Vec<BatchAction>,
     list: UniformListScrollHandle,
     across: ScrollHandle,
+    /// How far the bar of the selected notes, with the space around it, reached above the bottom of the window when it
+    /// was last drawn.
+    bar: Rc<Cell<Pixels>>,
     /// The events of the filter, listened to once there is a window to give the keys back in.
     heard: Option<Subscription>,
 }
@@ -186,6 +191,7 @@ impl ListView {
             head_actions: Vec::new(),
             list: UniformListScrollHandle::new(),
             across: ScrollHandle::new(),
+            bar: Rc::default(),
             heard: None,
         }
     }
@@ -238,6 +244,12 @@ impl ListView {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// How far above the bottom of the window what floats over the page has to be, to leave the bar of the selected
+    /// notes alone: it takes as many lines as its buttons need. None without a selection.
+    pub fn bar_reach(&self) -> Pixels {
+        if self.selected.is_empty() { gpui::px(0.) } else { self.bar.get() }
     }
 
     /// The view has the keys: its table, its filter or a cell being typed in.

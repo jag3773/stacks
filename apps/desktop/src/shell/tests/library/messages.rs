@@ -152,11 +152,20 @@ fn a_message_leaves_the_bar_of_a_selection_alone(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("space");
     until("the bar", cx, |cx| cx.debug_bounds("base-bar").is_some());
     shell.update(cx, |s, cx| s.say_with(Tone::Done, "à lire ".repeat(20), Some(Undo::Import), cx));
-    settle(cx);
     let id = shell.read_with(cx, |s, _| s.toasts.last().unwrap().id);
-    let card = cx.debug_bounds(format!("toast-card-{id}").leak()).unwrap();
-    let bar = cx.debug_bounds("base-bar").unwrap();
-    assert!(card.bottom() <= bar.top(), "{card:?} over {bar:?}");
+    let mut lines = Vec::new();
+    // Its buttons go to the next line as they need.
+    for (width, scale) in [(1000., 0.), (420., 0.), (360., 0.), (1000., 6.)] {
+        cx.simulate_resize(size(px(width), px(700.)));
+        shell.update_in(cx, |s, window, cx| s.resize_text(Some(scale), window, cx));
+        settle(cx);
+        let card = cx.debug_bounds(format!("toast-card-{id}").leak()).unwrap();
+        let bar = cx.debug_bounds("base-bar").unwrap();
+        assert!(card.bottom() <= bar.top(), "{width} {scale}: {card:?} over {bar:?}");
+        assert!(card.bottom() > bar.top() - px(80.), "{width} {scale}: {card:?} far above {bar:?}");
+        lines.push(bar.size.height);
+    }
+    assert!(lines[1] > lines[0] * 2., "the bar takes several lines in a narrow window: {lines:?}");
 }
 
 /// More than fits, after a check that was asked for: shown at once, under the name of what was asked.
