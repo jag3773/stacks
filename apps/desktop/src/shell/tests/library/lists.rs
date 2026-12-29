@@ -62,6 +62,8 @@ fn the_library_opens_its_list(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_inbox_lists_what_waits(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-inbox");
+    // Nothing is filed by itself: it would ask the web for these addresses, and answer from a thread of its own.
+    settings(&root, r#"{"app": {"automations": false}}"#, cx);
     let list = |cx: &mut Cx| shell.read_with(cx, |s, _| s.dialog_of::<InboxList>());
     cx.simulate_keystrokes("secondary-alt-i");
     settle(cx);
@@ -79,7 +81,7 @@ fn the_inbox_lists_what_waits(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down secondary-enter");
     settle(cx);
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("Inbox/b.md")));
-    write(&root, ::library::settings::SETTINGS_PATH, r#"{"inboxFolder": ""}"#);
+    write(&root, ::library::settings::SETTINGS_PATH, r#"{"inboxFolder": "", "app": {"automations": false}}"#);
     watch(cx);
     cx.simulate_keystrokes("secondary-alt-i");
     settle(cx);
