@@ -87,10 +87,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_input("maintenant");
     cx.simulate_keystrokes("down enter");
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Busy, "Recherche")));
-    let version = |v: &str| Some(update::Release { version: v.into(), ..Default::default() });
+    let version = |v: &str| Ok(update::Release { version: v.into(), ..Default::default() });
     shell.update(cx, |s, cx| s.checked(version(env!("CARGO_PKG_VERSION")), cx));
     assert!(shell.read_with(cx, |s, _| s.update.is_none() && s.told(Tone::Done, "à jour") && !s.told(Tone::Busy, "")));
-    shell.update(cx, |s, cx| s.checked(None, cx));
+    shell.update(cx, |s, cx| s.checked(Err(update::Silence::Offline), cx));
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "GitHub")));
     shell.update(cx, |s, cx| s.checked(version("9.9.9"), cx));
     assert!(

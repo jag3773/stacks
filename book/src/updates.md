@@ -4,7 +4,7 @@ Once a day, in the background, Stacks asks GitHub whether a newer version exists
 
 ## Updating
 
-Where Stacks can install itself, the banner offers **Update** (also **Update Stacks to …** in the palette). It downloads the new version, installs it, and restarts. Your notes are saved first.
+Where Stacks can install itself, the banner offers **Update** (also **Update Stacks to …** in the palette). It downloads the new version, installs it, and restarts. Your notes are saved first. If one cannot be, Stacks says so and stays open, with your text: save it, then quit to start the new version.
 
 | Installed with | What Update does |
 |---|---|
@@ -24,5 +24,5 @@ The check is the only network request the app makes for itself until you press *
 
 ## Controls
 
-- **Check now**: type `check for updates now` in the palette, or press **Check now** in **Updates & about** of the [settings tab](settings.md#the-settings-tab). Stacks answers that it is up to date, or shows the banner. This works even when the daily check is off.
+- **Check now**: type `check for updates now` in the palette, or press **Check now** in **Updates & about** of the [settings tab](settings.md#the-settings-tab). Stacks answers that it is up to date, shows the banner, or says why it cannot tell: no connection, no version published yet, or GitHub refusing the request for a while. This works even when the daily check is off.
 - **Stop or resume the daily check**: the **Check for updates** switch of the settings tab, or `updates` in the palette. The choice is kept as `updates=off` in the [`settings` file](settings.md#the-settings-file), and the time of the last check in the `update` file, both in the [configuration folder](vault.md#configuration-files).

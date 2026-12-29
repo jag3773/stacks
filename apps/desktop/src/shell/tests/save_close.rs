@@ -294,3 +294,30 @@ fn failed_config_save_is_told(cx: &mut TestAppContext) {
     store::vault::refuse_writes(&settings, false);
     assert!(told);
 }
+
+/// An update does not take away what cannot be saved: it neither starts, nor quits once installed.
+#[gpui::test]
+fn an_update_waits_for_a_note_that_cannot_be_saved(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "update-unsaved");
+    let alpha = root.join("Alpha.md");
+    fs::write(&alpha, "# Alpha\n\noriginal").unwrap();
+    open(&shell, cx, &alpha);
+    store::vault::refuse_writes(&alpha, true);
+    cx.simulate_keystrokes("secondary-end");
+    cx.simulate_input(" ajout");
+    let release =
+        update::Release { version: "9.9.9".into(), asset: Some("file:///absent".into()), ..Default::default() };
+    shell.update_in(cx, |s, window, cx| {
+        s.update = Some(release);
+        s.install_update(window, cx);
+        assert!(!s.updating, "nothing starts");
+    });
+    cx.run_until_parked();
+    assert!(!shell.read_with(cx, |s, _| s.told(Tone::Failed, "Mise à jour impossible")), "nor failed");
+    assert!(shell.read_with(cx, |s, cx| s.pane().dirty && s.pane().editor.read(cx).text().ends_with(" ajout")));
+    // Typed during the download: the new version is in place, the window stays and says what to do.
+    shell.update_in(cx, |s, window, cx| s.installed(Ok(()), window, cx));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Mise à jour installée") && s.update.is_none()));
+    assert!(shell.read_with(cx, |s, _| s.pane().dirty));
+    store::vault::refuse_writes(&alpha, false);
+}

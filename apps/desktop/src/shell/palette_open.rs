@@ -181,7 +181,7 @@ impl Shell {
                     this.pane().editor.update(cx, |e, cx| e.restyle(*style, cx));
                 }
                 PaletteEvent::UndoSwap => this.undo_swap(cx),
-                PaletteEvent::InstallUpdate => this.install_update(cx),
+                PaletteEvent::InstallUpdate => this.install_update(window, cx),
                 // Closed without a choice: we get back what the pane showed, table or diagram included.
                 PaletteEvent::Dismiss => this.focus_pane(this.active, window, cx),
                 PaletteEvent::Search(_)
