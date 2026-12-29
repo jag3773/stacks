@@ -92,10 +92,20 @@ impl Render for Shell {
                 .children(self.palette.clone())
                 .children(self.render_dialog())
         };
-        // Over the welcome page as over the panes: a clone that fails there is said there.
+        // Over the welcome page as over the panes: a clone that fails there is said there. Its text is centred,
+        // that of the messages is not.
         let toasts = self.render_toasts(cx);
-        let toasts =
-            div().absolute().bottom(px(54.)).left_4().right_4().flex().flex_col().items_end().gap_2().children(toasts);
+        let toasts = div()
+            .absolute()
+            .bottom(px(54.))
+            .left_4()
+            .right_4()
+            .flex()
+            .flex_col()
+            .items_end()
+            .gap_2()
+            .text_left()
+            .children(toasts);
         let body = body.child(toasts);
 
         let content = div()
