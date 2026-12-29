@@ -90,23 +90,7 @@ impl Editor {
         let line = self.line_range(self.sel.start);
         let (sel, table) = (self.sel.clone(), md::paste_table(&text).filter(|_| !self.in_code(line.start)));
         if let Some(table) = table {
-            let alone = self.content[line.start..sel.start].trim().is_empty();
-            let apart = line.start == 0 || self.content[..line.start].ends_with("\n\n");
-            let lead = match (alone, apart) {
-                (true, true) => "",
-                (true, false) => "\n",
-                (false, _) => "\n\n",
-            };
-            let rest = self.line_range(sel.end);
-            let next = self.content[rest.end..].strip_prefix('\n').and_then(|n| n.lines().next());
-            let tail = if !self.content[sel.end..rest.end].trim().is_empty() {
-                "\n\n"
-            } else if next.is_some_and(|n| !n.trim().is_empty()) {
-                "\n"
-            } else {
-                ""
-            };
-            let from = if alone { line.start } else { sel.start };
+            let (from, lead, tail) = self.table_room(&sel);
             self.push_undo(true);
             return self.edit(from..sel.end, &format!("{lead}{table}{tail}"), cx);
         }
@@ -120,6 +104,29 @@ impl Editor {
         self.edit(sel, &text, cx);
         // A line pasted under a table becomes part of it: its columns line up.
         self.realign(cx);
+    }
+
+    /// What a table put in place of `sel` needs to be alone: where it starts, then what goes before and after it.
+    /// A blank line on each side: stuck to a text, it would be part of it.
+    pub(super) fn table_room(&self, sel: &Range<usize>) -> (usize, &'static str, &'static str) {
+        let line = self.line_range(sel.start);
+        let alone = self.content[line.start..sel.start].trim().is_empty();
+        let apart = line.start == 0 || self.content[..line.start].ends_with("\n\n");
+        let lead = match (alone, apart) {
+            (true, true) => "",
+            (true, false) => "\n",
+            (false, _) => "\n\n",
+        };
+        let rest = self.line_range(sel.end);
+        let next = self.content[rest.end..].strip_prefix('\n').and_then(|n| n.lines().next());
+        let tail = if !self.content[sel.end..rest.end].trim().is_empty() {
+            "\n\n"
+        } else if next.is_some_and(|n| !n.trim().is_empty()) {
+            "\n"
+        } else {
+            ""
+        };
+        (if alone { line.start } else { sel.start }, lead, tail)
     }
 }
 

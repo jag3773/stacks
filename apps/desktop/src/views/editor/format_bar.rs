@@ -294,9 +294,7 @@ impl Editor {
                 button(10, icon("table.svg", false), false)
                     .on_click(cx.listener(|this, _, window, cx| {
                         window.focus(&this.focus, cx);
-                        this.grid = Some((3, 3));
-                        this.grid_typed.clear();
-                        cx.notify();
+                        this.pick_table(cx);
                     }))
                     .into_any_element(),
             ]
