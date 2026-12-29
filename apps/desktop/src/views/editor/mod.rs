@@ -628,6 +628,18 @@ impl Editor {
         cx.notify();
     }
 
+    /// The same note as the disk has it now, changed by another program or another view: what could be undone
+    /// still can, the change itself first.
+    pub fn reread(&mut self, text: String, cursor: usize, cx: &mut Context<Self>) {
+        let (mut undo, mut redo) = (std::mem::take(&mut self.undo), std::mem::take(&mut self.redo));
+        if text != self.content {
+            undo.push(self.content.clone(), self.sel.clone());
+            redo = Snapshots::default();
+        }
+        self.load(text, cursor, cx);
+        (self.undo, self.redo) = (undo, redo);
+    }
+
     /// Something is selected, in the text or by a table's handle: there is something to copy.
     pub fn has_selection(&self) -> bool {
         !self.sel.is_empty() || self.more.iter().any(|(sel, _)| !sel.is_empty()) || self.pick_cells().is_some()

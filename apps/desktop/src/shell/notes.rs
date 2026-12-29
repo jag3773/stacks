@@ -128,7 +128,10 @@ impl Shell {
                 self.pane_mut().base = text.clone();
                 self.calm();
                 let cursor = markdown::body_start(&text);
-                self.pane().editor.update(cx, |e, cx| e.load(text, cursor, cx));
+                self.pane().editor.update(cx, |e, cx| match same {
+                    true => e.reread(text, cursor, cx),
+                    false => e.load(text, cursor, cx),
+                });
                 self.push_dirs(cx);
                 self.nav.reveal(path);
                 true

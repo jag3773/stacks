@@ -204,7 +204,7 @@ Limits:
 
 | Key | Action |
 |---|---|
-| `Ctrl + Z`, `Ctrl + Shift + Z` (or `Ctrl + Y`) | undo, redo |
+| `Ctrl + Z`, `Ctrl + Shift + Z` (or `Ctrl + Y`) | undo, redo. A change made to the open note by another app, or in a list, is a step of its own. |
 | `Ctrl + ←` `→`, `Ctrl + Backspace` | move, delete by word |
 | `Ctrl + Home`, `Ctrl + End` | start, end of the note |
 | `Ctrl + A` `C` `X` `V` | select all, copy, cut, paste |
