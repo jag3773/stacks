@@ -133,7 +133,9 @@ impl Shell {
                     false => e.load(text, cursor, cx),
                 });
                 self.push_dirs(cx);
-                self.nav.reveal(path);
+                if !same {
+                    self.nav.reveal(path);
+                }
                 true
             }
             Err(e) => {

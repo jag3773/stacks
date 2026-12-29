@@ -85,7 +85,10 @@ impl Shell {
                 this.reload(cx);
             }
         });
-        self.nav.reveal(to);
+        // The selection keeps to its file, and the tree stays as it is unfolded: what the app files by itself must not
+        // move it. A move that was asked for is shown by its caller.
+        self.nav.set_sel(self.nav.sel().as_ref().map(shift));
+        self.nav.set_followed(self.nav.followed().as_ref().map(shift));
         self.files_changed(cx);
     }
 

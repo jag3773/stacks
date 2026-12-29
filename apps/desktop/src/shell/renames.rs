@@ -115,6 +115,7 @@ impl Shell {
         };
         if let Some(to) = &change.to {
             self.relocate(&change.path, to, change.retitle, cx);
+            self.nav.reveal(to);
         }
         // A note that could not be rewritten keeps its old links: say which, the others went on.
         for (path, e) in done.failed {
