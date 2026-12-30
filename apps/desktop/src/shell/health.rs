@@ -235,10 +235,12 @@ impl Shell {
     /// and is saved; any other is written on disk. False if nothing changed.
     fn fix_note(&mut self, path: &Path, change: impl Fn(&str) -> Option<String>, cx: &mut Context<Self>) -> bool {
         if let Some(tab) = self.panes.iter().position(|pane| pane.path.as_deref() == Some(path)) {
-            let editor = self.panes[tab].editor.clone();
-            let Some(text) = change(editor.read(cx).text()) else { return false };
-            editor.update(cx, |e, cx| e.rewrite(&text, cx));
             return self.in_pane(tab, |this| {
+                // What is being typed in it comes first: written after, it would undo the change.
+                this.keep_card(cx);
+                let editor = this.pane().editor.clone();
+                let Some(text) = change(editor.read(cx).text()) else { return false };
+                editor.update(cx, |e, cx| e.rewrite(&text, cx));
                 this.pane_mut().dirty = true;
                 this.flush_one(cx)
             });
