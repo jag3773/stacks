@@ -150,6 +150,7 @@ impl Shell {
 
     /// The shown tabs whose title or heading is no longer being typed: what follows from it is done.
     pub(super) fn settle_titles(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.keep_hidden_fields(cx);
         for tab in self.groups.iter().map(|group| group.shown).collect::<Vec<_>>() {
             let pane = &self.panes[tab];
             if !pane.unsettled || pane.dirty {

@@ -16,6 +16,7 @@ impl Shell {
 
     /// Switches from the board to the note's text, and back; the choice holds while it stays open.
     pub(super) fn toggle_board(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.keep_field(cx);
         if self.pane_mut().board.toggle_text() {
             window.focus(&self.pane().editor.focus_handle(cx), cx);
         }
@@ -24,8 +25,11 @@ impl Shell {
 
     /// Applies a gesture made on the board to the note's text: it is undone like a keystroke.
     pub(super) fn board_edit(&mut self, change: impl Fn(&str) -> Option<String>, cx: &mut Context<Self>) {
-        if let Some(text) = change(self.pane().editor.read(cx).text()) {
+        let old = self.pane().editor.read(cx).text();
+        if let Some(text) = change(old).filter(|text| text != old) {
             self.pane().editor.update(cx, |e, cx| e.rewrite(&text, cx));
+            // The editor says so too, but only later: the note may be saved and left before that.
+            self.pane_mut().dirty = true;
         }
     }
 
@@ -68,9 +72,17 @@ impl Shell {
     /// Confirms what is written in the open field. After a card added with Enter
     /// (`again`), the field reopens for the next one: chain them without reaching for the mouse.
     pub(super) fn board_commit(&mut self, again: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((slot, field)) = self.pane_mut().board.take_field() else {
-            return;
-        };
+        match self.keep_field(cx) {
+            None => {}
+            Some((Slot::New(c), true)) if again => self.board_write(Slot::New(c), window, cx),
+            Some(_) => window.focus(self.pane().board.focus(), cx),
+        }
+    }
+
+    /// The open field closes, and what is typed in it goes to the note. Says where it was, and whether it had text.
+    /// Whatever leaves the board calls it: the keys go where that sends them.
+    pub(super) fn keep_field(&mut self, cx: &mut Context<Self>) -> Option<(Slot, bool)> {
+        let (slot, field) = self.pane_mut().board.take_field()?;
         let typed = field.read(cx).text().to_string();
         let written = !typed.trim().is_empty();
         self.board_edit(
@@ -83,11 +95,26 @@ impl Shell {
             },
             cx,
         );
-        match slot {
-            Slot::New(c) if again && written => self.board_write(Slot::New(c), window, cx),
-            _ => window.focus(self.pane().board.focus(), cx),
-        }
         cx.notify();
+        Some((slot, written))
+    }
+
+    /// The same for the boards in sight a moment ago, where a page or a picture now is.
+    pub(super) fn keep_hidden_fields(&mut self, cx: &mut Context<Self>) {
+        for tab in self.groups.iter().map(|group| group.shown).collect::<Vec<_>>() {
+            self.in_pane(tab, |this| {
+                if this.pane().board.field().is_some() && !this.board_shown(cx) {
+                    this.keep_field(cx);
+                }
+            });
+        }
+    }
+
+    /// Undo and redo change the board under the open field, which would then be written in another card: it closes first,
+    /// and what it adds is the first step undone.
+    fn board_step(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.board_commit(false, window, cx);
+        self.pane().editor.update(cx, |e, cx| if back { e.undo(cx) } else { e.redo(cx) });
     }
 
     /// An arrow on the board: the keys go from spot to spot, and the board scrolls to it.
@@ -273,6 +300,7 @@ impl Shell {
                 Some(field) => card_box(t).shadow(t.lifted()).border_color(t.accent).child(field).into_any_element(),
                 None => div()
                     .id(("card-add", c))
+                    .debug_selector(move || format!("card-add-{c}"))
                     .px_2()
                     .py_1()
                     .rounded(t.small())
@@ -407,8 +435,8 @@ impl Shell {
             .id("board")
             .key_context(crate::ui::keys::context::BOARD)
             .track_focus(self.pane().board.focus())
-            .on_action(cx.listener(|this, _: &Undo, _, cx| this.pane().editor.update(cx, |e, cx| e.undo(cx))))
-            .on_action(cx.listener(|this, _: &Redo, _, cx| this.pane().editor.update(cx, |e, cx| e.redo(cx))))
+            .on_action(cx.listener(|this, _: &Undo, window, cx| this.board_step(true, window, cx)))
+            .on_action(cx.listener(|this, _: &Redo, window, cx| this.board_step(false, window, cx)))
             .on_action(cx.listener(|this, _: &CardUp, _, cx| this.board_walk((0, -1), cx)))
             .on_action(cx.listener(|this, _: &CardDown, _, cx| this.board_walk((0, 1), cx)))
             .on_action(cx.listener(|this, _: &CardLeft, _, cx| this.board_walk((-1, 0), cx)))

@@ -98,6 +98,12 @@ impl Shell {
 
     /// Moves the note or folder to the vault's trash (`.trash`).
     pub(super) fn trash(&mut self, root: &Path, path: &Path, cx: &mut Context<Self>) {
+        // What is being typed goes with the note: it is there when the note comes back.
+        self.each_pane(|this| {
+            if this.pane().path.as_ref().is_some_and(|open| open.starts_with(path)) {
+                this.keep_card(cx);
+            }
+        });
         self.flush(cx);
         let trashed = match vault::trash(root, path) {
             Ok(trashed) => trashed,

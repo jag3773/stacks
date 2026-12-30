@@ -52,9 +52,8 @@ impl Board {
         self.text
     }
 
-    /// Switches between the board and the text (the open field is dropped); true: the text.
+    /// Switches between the board and the text, once the open field is written; true: the text.
     pub fn toggle_text(&mut self) -> bool {
-        self.field = None;
         self.text = !self.text;
         self.text
     }

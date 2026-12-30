@@ -43,9 +43,10 @@ impl Shell {
     }
 
     /// What is being typed in the card of the pane's note joins it, before the note is left or closed; so does what
-    /// is typed in a cell of the list shown over it.
+    /// is typed in its board, or in a cell of the list shown over it.
     pub(super) fn keep_card(&mut self, cx: &mut Context<Self>) {
         self.keep_cell(cx);
+        self.keep_field(cx);
         if self.pane().editor.update(cx, |editor, cx| editor.keep_card(cx)) {
             self.pane_mut().dirty = true;
         }

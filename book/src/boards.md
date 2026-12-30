@@ -24,7 +24,7 @@ Type `kanban` in the palette and choose **New kanban board**. A note opens as a 
 | `Delete` | remove the card; on a title, the column with its cards |
 | `Ctrl + Z` | undo the last gesture, right on the board |
 
-A card being written is a real line of text: arrows, word by word with `Ctrl`, selection with `Shift`, `Ctrl + Backspace`, copy and paste, a click to place the cursor. The same goes for the palette and a cell of a CSV table.
+A card being written is a real line of text: arrows, word by word with `Ctrl`, selection with `Shift`, `Ctrl + Backspace`, copy and paste, a click to place the cursor. The same goes for the palette and a cell of a CSV table. Only `Esc` drops what is typed: a click elsewhere, the **Text** button, another note or closing the window add it to the note.
 
 Columns narrow to fit the window.
 

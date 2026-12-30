@@ -6,6 +6,7 @@ mod base_rows;
 mod bases;
 mod benches;
 mod beside;
+mod board_field;
 mod board_header;
 mod calendar_head;
 mod canvas_nesting;
