@@ -109,17 +109,14 @@ fn the_property_that_waits_for_the_address_is_one_the_note_has() {
         ("---\nurl: https://a.example\n---\n", None),
         ("---\nurl: a: b\n---\n", None),
         // What was meant as an address is corrected where it is.
-        ("---\nurl: quiet.example/page\n---\n", Some("url")),
-        ("---\nurl: quiet.example?of=it\n---\n", Some("url")),
-        ("---\nurl: quiet.example:8080/#part\n---\n", Some("url")),
         ("---\nsource: www.example.org\n---\n", Some("source")),
         ("---\nsource: www.quiet.example/a/page?of=it\n---\n", Some("source")),
         ("---\nsource: htp://quiet.example\n---\n", Some("source")),
         ("---\nsource: http:/quiet\n---\n", Some("source")),
         ("---\nsource: HTTPS//quiet.example/a\n---\n", Some("source")),
-        // One word with a dot is not enough: a free property comes first, then an empty one.
+        // A dot is not enough, whatever follows: the address goes in a free property, or in an empty one.
         ("---\nurl: quiet.example\n---\n", Some("source")),
-        ("---\nurl: quiet.example\nsource:\n---\n", Some("source")),
+        ("---\nurl: quiet.example/page\nsource:\n---\n", Some("source")),
         ("---\nurl: The Economist\nsource:\n---\n", Some("source")),
         // Each holds an address already.
         ("---\nsource:\n  - https://a.example\n---\n", None),
@@ -132,6 +129,7 @@ fn the_property_that_waits_for_the_address_is_one_the_note_has() {
 /// What someone wrote for another reason is not offered to be typed over: the address goes in a property of its own.
 #[test]
 fn a_property_that_holds_something_else_does_not_wait_for_the_address() {
+    let mut typed_over = Vec::new();
     for value in [
         "The Economist",
         "Kindle",
@@ -145,12 +143,17 @@ fn a_property_that_holds_something_else_does_not_wait_for_the_address() {
         "J.Smith",
         "jane.doe",
         "quiet.example",
+        "quiet.example/page",
+        "quiet.example?of=it",
+        "quiet.example:8080/#part",
         "node.js",
         "livre.pdf",
         "slides.pptx",
         "data.xlsx",
         "Articles/livre.v2.pdf",
         "notes/page.md",
+        "notes.old/page.md",
+        "\"livre.pdf#page=3\"",
         "http/2",
         "https",
         "\"http: le protocole\"",
@@ -161,9 +164,12 @@ fn a_property_that_holds_something_else_does_not_wait_for_the_address() {
     ] {
         for (has, free) in [("source", "url"), ("url", "source")] {
             let s = with(&[("Inbox/n.md", &format!("---\n{has}: {value}\n---\n"))]);
-            assert_eq!(s.inbox.address_property(&path("Inbox/n.md")).as_deref(), Some(free), "{has}: {value}");
+            if s.inbox.address_property(&path("Inbox/n.md")).as_deref() != Some(free) {
+                typed_over.push(format!("{has}: {value}"));
+            }
         }
     }
+    assert!(typed_over.is_empty(), "{typed_over:?}");
     // Nowhere to put it: no field is offered over what is there.
     let s = with(&[("Inbox/n.md", "---\nurl: Kindle\nsource: The Economist\n---\n")]);
     assert_eq!(s.inbox.address_property(&path("Inbox/n.md")), None);

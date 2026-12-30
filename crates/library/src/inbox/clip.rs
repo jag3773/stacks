@@ -28,14 +28,14 @@ fn clip_url(p: &Properties, settings: &Settings) -> Option<String> {
 }
 
 /// An address can be typed in the place of this value: there is none, or it shows that it was meant as an address and is
-/// not a whole one (`htp://quiet.example`, `www.quiet.example`, `quiet.example/page`). One word with a dot shows nothing:
-/// `slides.pptx`, `node.js` and `jane.doe` look like a site too, and nobody may type over them unaware.
+/// not a whole one, by a broken scheme or a `www.` (`htp://quiet.example`, `www.quiet.example`). A dot shows nothing,
+/// whatever follows: `slides.pptx`, `jane.doe`, `livre.pdf#page=3` and `notes.old/page.md` look like a site too, and
+/// nobody may type over them unaware.
 fn awaits_address(v: &PropertyValue) -> bool {
     let PropertyValue::Text(text) = v else { return *v == PropertyValue::Null };
     let scheme = re!(r"^(?i:h+t+p+s?)(?::/*|//)\S+$");
     let www = re!(r"^(?i:www)\.\S+$");
-    let more_than_a_host = re!(r"^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?[/?#]\S*$");
-    text.is_empty() || [scheme, www, more_than_a_host].iter().any(|sign| sign.is_match(text))
+    text.is_empty() || scheme.is_match(text) || www.is_match(text)
 }
 
 /// The DOI a clipper read from the page (`citation_doi`).
