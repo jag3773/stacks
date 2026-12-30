@@ -42,6 +42,14 @@ impl Shell {
         cx.notify();
     }
 
+    /// The page that had the keys went, and a list or a table is under it: the keys go there. Given to the note, which
+    /// is under both, they would close it (`settle_pane`).
+    pub(super) fn uncover_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.focused(cx).is_none() && self.pane().file().is_some() && !self.pane().listed() {
+            self.focus_pane(self.active, window, cx);
+        }
+    }
+
     /// List page: the columns ("Note", then the front-matter keys) and, sorted, the notes of the
     /// folder or tag that the filter keeps, with their cells.
     pub(super) fn listed(&self, cx: &App) -> Option<Rc<Listed>> {

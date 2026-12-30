@@ -95,6 +95,7 @@ impl Shell {
 
     /// The lists in sight read their rows again if the index changed, and what they asked is done.
     pub(super) fn settle_lists(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.uncover_file(window, cx);
         for (list, event) in std::mem::take(&mut self.lists.asked) {
             self.list_asks(&list, event, window, cx);
         }

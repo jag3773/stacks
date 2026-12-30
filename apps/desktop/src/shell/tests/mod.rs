@@ -49,6 +49,7 @@ mod missing;
 mod motion;
 mod offered;
 mod on_selection;
+mod page_over;
 mod palette_commands;
 mod pane_buttons;
 mod panel_rows;
