@@ -375,7 +375,11 @@ impl Sheet {
                     button(gpui::SharedString::from(format!("sheet-span-{name}")), icon, false, t)
                         .debug_selector(move || format!("sheet-span-{name}"))
                         .tooltip(tip(label, crate::ui::keys::of(cx, action.as_ref()), t))
-                        .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
+                        // The keys come to the table first: the gesture is for what has them.
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            window.focus(&this.focus, cx);
+                            window.dispatch_action(action.boxed_clone(), cx)
+                        }))
                         .into_any_element(),
                 );
             }

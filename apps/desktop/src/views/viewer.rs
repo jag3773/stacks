@@ -551,6 +551,7 @@ impl Render for Viewer {
                 .occlude()
                 .child(
                     button("v-to-canvas", "pencil.svg", false, t)
+                        .debug_selector(|| "v-to-canvas".into())
                         .tooltip(tip(tr("Edit on the canvas", "Modifier sur le canevas"), String::new(), t))
                         .on_click(cx.listener(|this, _, _, cx| this.edit_on_canvas(cx))),
                 )

@@ -11,6 +11,10 @@ impl Shell {
         let shows = |pane: &Pane| pane.drawing() == Some(&canvas);
         if let Some(pane) = self.panes.iter().position(shows) {
             self.in_pane(pane, |this| this.canvas_event(canvas, event, cx));
+            // What starts from a template opens beside the diagram whose library it was picked in.
+            if matches!(event, CanvasEvent::Template(_)) {
+                self.active = pane;
+            }
         }
     }
 
@@ -186,8 +190,14 @@ impl Shell {
     pub(super) fn show_figure(&mut self, source: viewer::Source, window: &mut Window, cx: &mut Context<Self>) {
         let theme = self.theme;
         let figure = cx.new(|cx| viewer::Viewer::new(source, theme, cx));
-        cx.subscribe_in(&figure, window, |this, _, event, window, cx| match event {
-            viewer::ViewerEvent::ToCanvas(text) => this.mermaid_to_canvas(text, window, cx),
+        cx.subscribe_in(&figure, window, |this, figure, event, window, cx| match event {
+            viewer::ViewerEvent::ToCanvas(text) => {
+                // Its button does not take the keys from another pane: the drawing is that of its own note.
+                if let Some(pane) = this.panes.iter().position(|pane| pane.figure() == Some(figure)) {
+                    this.active = pane;
+                }
+                this.mermaid_to_canvas(text, window, cx)
+            }
         })
         .detach();
         window.focus(&figure.focus_handle(cx), cx);

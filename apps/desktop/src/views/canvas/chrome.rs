@@ -426,7 +426,7 @@ impl Canvas {
     }
 
     /// The bar at the bottom: select, shapes, arrows, text, and the library.
-    fn dock(&self, cx: &mut Context<Self>) -> Div {
+    fn dock(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let menu = |id: &'static str, icon: &'static str, lit: bool, open: bool| {
             div()
@@ -461,6 +461,10 @@ impl Canvas {
         };
         let divider = || div().w(px(1.)).h(px(16.)).mx_1().bg(t.border);
         div()
+            .id("d-dock")
+            // What is typed after a click there (a search in the library, a letter of a menu) is for the diagram: the
+            // keys leave the other pane.
+            .on_click(cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)))
             .p(px(3.))
             .flex()
             .items_center()
@@ -747,6 +751,7 @@ impl Canvas {
                     focus == Some(Lib::Start(i)),
                     t,
                 )
+                .debug_selector(move || format!("d-start-{i}"))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.library = None;
                     cx.emit(CanvasEvent::Template(i));
