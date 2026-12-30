@@ -455,6 +455,8 @@ impl Shell {
         match saved {
             Ok(path) => {
                 self.pane_mut().dirty = false;
+                // Written in, it is no longer a note only looked at.
+                let opened = std::mem::take(&mut self.pane_mut().preview);
                 self.pane_mut().unsettled = self.pane().followed != content;
                 self.pane_mut().base = content.clone();
                 self.calm();
@@ -481,6 +483,9 @@ impl Shell {
                     self.pane_mut().path = Some(path.clone());
                     self.push_names(cx);
                     self.push_dirs(cx);
+                }
+                if opened {
+                    self.touch(&path);
                 }
                 self.refresh_graph(cx);
             }
@@ -520,15 +525,25 @@ impl Shell {
         }
         match event {
             EditorEvent::Changed => {
-                self.in_pane(pane, |this| {
+                // Said once the change is made: the note may be saved by then, and another one be in the editor.
+                let saved = self.in_pane(pane, |this| {
+                    let text = this.pane().editor.read(cx).text();
+                    let saved = !this.pane().dirty && this.pane().path.is_some() && text == this.pane().base;
                     // The board key was just written into the text: stay there, the
                     // corner button shows the board when wanted.
-                    let board = kanban::is_board(this.pane().editor.read(cx).text());
+                    let board = kanban::is_board(text);
                     this.pane_mut().board.typed(board);
+                    if saved {
+                        return true;
+                    }
                     this.keep_preview();
                     this.pane_mut().dirty = true;
                     this.pane_mut().stuck = false;
+                    false
                 });
+                if saved {
+                    return;
+                }
                 self.in_pane(pane, |this| this.offer_sources(window, cx));
                 self.save_gen += 1;
                 let generation = self.save_gen;

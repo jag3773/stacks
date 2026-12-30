@@ -188,3 +188,60 @@ fn undo_keeps_the_card_for_redo(cx: &mut TestAppContext) {
     settle(o.cx);
     assert_eq!(o.text(), BOARD.replace("- [ ] a\n", "- [ ] a\n- [ ] tapées\n"));
 }
+
+/// The note browsed next is not the one that was written: it stays a preview, and its file is left alone.
+#[gpui::test]
+fn the_note_previewed_after_a_board_stays_a_preview(cx: &mut TestAppContext) {
+    let mut o = board(cx, "field-preview");
+    let (note, other) = (o.root.join("Projet.md"), o.root.join("Autre.md"));
+    let old = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+    fs::File::options().write(true).open(&other).unwrap().set_modified(old).unwrap();
+    o.shell.update_in(o.cx, |s, window, cx| {
+        s.close_tab(0, window, cx);
+        // Browsed from the tree, which has the keys.
+        window.focus(s.nav.focus(), cx);
+        s.preview_note(&note, window, cx);
+    });
+    settle(o.cx);
+    o.type_card();
+    o.shell.update_in(o.cx, |s, window, cx| {
+        window.focus(s.nav.focus(), cx);
+        s.preview_note(&other, window, cx);
+    });
+    settle(o.cx);
+    let shown =
+        o.shell.read_with(o.cx, |s, _| (s.panes.len(), s.pane().path.clone(), s.pane().preview, s.pane().dirty));
+    assert_eq!(shown, (1, Some(other.clone()), true, false));
+    o.cx.executor().advance_clock(notes::SAVE_DELAY * 2);
+    settle(o.cx);
+    assert_eq!(fs::metadata(&other).unwrap().modified().unwrap(), old);
+    assert_eq!(o.disk(), added());
+}
+
+/// A change is told of after it is made: saved by then, it still makes an opened note of a preview, and one made after
+/// that save is saved too.
+#[gpui::test]
+fn a_change_saved_before_it_is_told_of_counts(cx: &mut TestAppContext) {
+    let mut o = board(cx, "field-told");
+    let add = |s: &mut Shell, card: &str, cx: &mut Context<Shell>| {
+        s.board_edit(|text| crate::views::kanban::add_card(text, 0, card), cx);
+    };
+    o.shell.update(o.cx, |s, cx| {
+        s.pane_mut().preview = true;
+        add(s, "tapée", cx);
+        s.flush(cx);
+    });
+    settle(o.cx);
+    assert!(!o.shell.read_with(o.cx, |s, _| s.pane().preview || s.pane().dirty));
+    assert_eq!(o.disk(), added());
+    let editor = o.shell.read_with(o.cx, |s, _| s.pane().editor.clone());
+    o.shell.update(o.cx, |s, cx| {
+        add(s, "une", cx);
+        s.flush(cx);
+        editor.update(cx, |e, cx| e.rewrite(BOARD, cx));
+    });
+    settle(o.cx);
+    o.cx.executor().advance_clock(notes::SAVE_DELAY * 2);
+    settle(o.cx);
+    assert_eq!(o.disk(), BOARD);
+}
