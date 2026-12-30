@@ -49,6 +49,7 @@ mod motion;
 mod offered;
 mod on_selection;
 mod palette_commands;
+mod pane_buttons;
 mod panel_rows;
 mod panel_ways;
 mod panes;

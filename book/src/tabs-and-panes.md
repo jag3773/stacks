@@ -51,7 +51,7 @@ Tabs come back at the next start. A tab out of sight keeps its text, cursor and 
 
 - A new pane opens on the palette, to choose what goes there. Each pane shows anything Stacks can show.
 - A pane is split only if both halves keep room to write: 300 px wide, 200 px high. Otherwise a message says so. The very first split folds the panel onto its rail when that is enough.
-- The pane with the focus is marked by a line at its top, and a thin accent ring. The palette, the tree and the shortcuts act on it.
+- The pane with the focus is marked by a line at its top, and a thin accent ring. The palette, the tree and the shortcuts act on it. A button of the status line, of a board, of a table or of a diagram acts on the pane it is in, which then has the focus.
 - A note already shown in one pane is not opened twice: the focus moves to it.
 - The layout comes back at the next launch, and the window opens at the size it had, in the middle of the screen. If the screen is smaller now, the window fits in it. Full screen, a maximized window and the place of the window are not remembered.
 

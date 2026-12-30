@@ -170,7 +170,7 @@ impl Shell {
     /// spot to spot, Alt+arrows carry the card, Enter writes, Space ticks, Delete removes.
     pub(super) fn render_board(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         // The pane this board occupies: gestures starting from it, later, target it.
-        let pane = self.active;
+        let (pane, group) = (self.active, self.group());
         let t = self.theme;
         let text = self.pane().editor.read(cx).text().to_string();
         let writing = self.pane().board.field().as_ref().map(|(slot, field)| (*slot, field.clone()));
@@ -300,7 +300,10 @@ impl Shell {
                             String::new(),
                             t,
                         ))
-                        .on_click(cx.listener(move |this, _, window, cx| this.board_drop_column(c, window, cx))),
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.keys_to(group, window, cx);
+                            this.board_drop_column(c, window, cx)
+                        })),
                 );
             // The width of a card, measured when drawing: the held one keeps its own.
             let width = self.pane().board.card().clone();
@@ -385,8 +388,12 @@ impl Shell {
                 )
                 .into_any_element(),
             None => crate::ui::widgets::button("column-add", "plus.svg", lit((all.len(), 0)), t)
+                .debug_selector(|| "column-add".into())
                 .flex_none()
-                .on_click(cx.listener(|this, _, window, cx| this.board_write(Slot::NewColumn, window, cx)))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.keys_to(group, window, cx);
+                    this.board_write(Slot::NewColumn, window, cx)
+                }))
                 .into_any_element(),
         };
         // The title, and what is left to do: the pattern a table's header takes too.

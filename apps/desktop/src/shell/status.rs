@@ -136,9 +136,7 @@ impl Shell {
                         .tooltip(tip(tr("Share / Export", "Partager / Exporter"), keys::of(cx, &ShareDocument), t))
                         // The menu is for the document above the button, whatever pane has the keys.
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            if this.group() != group {
-                                this.focus_group(group, window, cx);
-                            }
+                            this.keys_to(group, window, cx);
                             this.show_share(window, cx)
                         })),
                 )
@@ -146,9 +144,19 @@ impl Shell {
         Some(line)
     }
 
+    /// A button of pane `group` was clicked: what follows is for that pane. A button does not take the keys from
+    /// another pane by itself, and a gesture acts on the pane that has them. True if they were elsewhere.
+    pub(super) fn keys_to(&mut self, group: usize, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let elsewhere = self.group() != group;
+        if elsewhere {
+            self.focus_group(group, window, cx);
+        }
+        elsewhere
+    }
+
     /// Opens and closes the comments of the note, with their number, whether they show or not.
     fn comments_button(&self, count: usize, cx: &mut Context<Self>) -> Stateful<Div> {
-        let t = self.theme;
+        let (t, group) = (self.theme, self.group());
         button("comments-toggle", "i-chat.svg", !self.comments_shut, t)
             .debug_selector(|| "comments-toggle".into())
             .tooltip(tip(tr("Comments of the note", "Commentaires de la note"), String::new(), t))
@@ -164,20 +172,25 @@ impl Shell {
                     .text_color(if self.comments_shut { t.soft } else { t.accent })
                     .child(render::badge_label(count)),
             )
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.comments_shut = !this.comments_shut;
+            // Only the pane with the keys shows its comments: those of another one open, even if some were shown.
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.comments_shut = !this.keys_to(group, window, cx) && !this.comments_shut;
                 cx.notify();
             }))
     }
 
     /// A note that is a kanban board: from the board to its text, and back.
     fn board_button(&self, board: bool, cx: &mut Context<Self>) -> Stateful<Div> {
-        let t = self.theme;
+        let (t, group) = (self.theme, self.group());
         let said = if board { tr("Show the text", "Voir le texte") } else { tr("Show the board", "Voir le tableau") };
         button("board-toggle", "board.svg", board, t)
+            .debug_selector(|| "board-toggle".into())
             .tooltip(tip(said, String::new(), t))
             // On the board the button says what it does.
             .when(board, |d| d.w_auto().px_2().gap_1().text_color(t.accent).child(tr("Text", "Texte")))
-            .on_click(cx.listener(|this, _, window, cx| this.toggle_board(window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.keys_to(group, window, cx);
+                this.toggle_board(window, cx)
+            }))
     }
 }
