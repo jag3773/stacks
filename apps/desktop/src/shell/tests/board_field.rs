@@ -222,7 +222,7 @@ fn the_note_previewed_after_a_board_stays_a_preview(cx: &mut TestAppContext) {
 /// that save is saved too.
 #[gpui::test]
 fn a_change_saved_before_it_is_told_of_counts(cx: &mut TestAppContext) {
-    let mut o = board(cx, "field-told");
+    let o = board(cx, "field-told");
     let add = |s: &mut Shell, card: &str, cx: &mut Context<Shell>| {
         s.board_edit(|text| crate::views::kanban::add_card(text, 0, card), cx);
     };
