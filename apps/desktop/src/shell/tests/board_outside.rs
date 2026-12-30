@@ -126,3 +126,22 @@ fn a_board_emptied_meanwhile_keeps_what_is_typed(cx: &mut TestAppContext) {
     w.keys("enter");
     assert!(w.text().contains("tapée"), "{}", w.text());
 }
+
+/// A gesture waits to be saved when the field opens: the save merges what the other program wrote.
+#[gpui::test]
+fn the_merge_of_a_save_does_not_move_the_field_to_another_card(cx: &mut TestAppContext) {
+    let mut w = open(cx, "out-merge", BOARD);
+    w.shell.update_in(w.cx, |s, window, cx| {
+        s.board_edit(|text| crate::views::kanban::tick(text, (1, 0)), cx);
+        s.board_write(Slot::Card(0, 1), window, cx);
+    });
+    w.settle();
+    w.typed("ien");
+    fs::write(&w.note, BOARD.replace("- [ ] a\n", "- [ ] neuve\n- [ ] a\n")).unwrap();
+    w.cx.executor().advance_clock(notes::SAVE_DELAY * 2);
+    w.settle();
+    let merged = BOARD.replace("- [ ] a\n", "- [ ] neuve\n- [ ] a\n").replace("- [ ] c\n", "- [x] c\n");
+    assert_eq!(w.text(), merged);
+    w.keys("enter");
+    assert_eq!(w.text(), merged.replace("- [ ] b\n", "- [ ] bien\n"));
+}

@@ -360,7 +360,11 @@ impl Shell {
         let ours = self.pane().editor.read(cx).text().to_string();
         if disk != ours {
             match logic::merge::onto(&self.pane().base, &ours, &disk) {
-                Some(edits) => self.pane().editor.update(cx, |e, cx| e.absorb(&edits, cx)),
+                Some(edits) => {
+                    self.pane().editor.update(cx, |e, cx| e.absorb(&edits, cx));
+                    let field = self.pane_mut().board.take_field();
+                    self.follow_field(field, &ours, cx);
+                }
                 None => {
                     let date = date_name(today());
                     let copy = git::free_conflict_path(path, &date, "");
