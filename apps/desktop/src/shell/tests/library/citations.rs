@@ -318,3 +318,24 @@ fn the_question_of_the_export_leaves_an_open_form_alone(cx: &mut TestAppContext)
     click("toast-offer", cx);
     until("the question", cx, |cx| cx.debug_bounds("dialog-ask").is_some());
 }
+
+/// The bibliography comes while a card is being written: the card stays open, and is written in its own place.
+#[gpui::test]
+fn a_bibliography_leaves_the_card_being_written_alone(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = library(cx, "copy-board");
+    let board = "---\nkanban: true\n---\n# Projet\n\n## Un\n\n- [ ] a\n- [ ] Vu [@vendel1998]\n";
+    write(&root, "Projet.md", board);
+    pass(1000, cx);
+    open(&shell, &root, "Projet.md", cx);
+    let note = |cx: &mut Cx| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
+    shell.update_in(cx, |s, window, cx| s.board_write(crate::views::kanban::Slot::Card(0, 0), window, cx));
+    settle(cx);
+    cx.simulate_input("h");
+    act(InsertBibliography, cx);
+    until("the bibliography", cx, |cx| note(cx) != board);
+    let written = note(cx);
+    assert!(written.starts_with(board) && written.contains("## Bibliographie\n"), "{written}");
+    cx.simulate_input("!");
+    cx.simulate_keystrokes("enter");
+    assert_eq!(note(cx), written.replace("- [ ] a\n", "- [ ] ah!\n"));
+}
