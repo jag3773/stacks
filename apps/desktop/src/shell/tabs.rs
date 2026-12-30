@@ -339,14 +339,15 @@ impl Shell {
             .child(
                 gpui::canvas(
                     move |_, window, cx| {
-                        // The tab shown has another name, or the row another width: it may be cut.
+                        // The tab shown has another name, or the row another width: it may be cut. Nothing is known
+                        // of before when the row was not drawn, behind a pane that had the whole window.
                         let now = place
                             .and_then(|at| scroll.bounds_for_item(at))
                             .map(|tab| (tab.size.width, scroll.bounds().size.width));
                         let before = window.with_global_id("tab-shown".into(), |id, window| {
                             window.with_element_state(id, |before, _| (before.flatten(), now))
                         });
-                        let resized = before.is_some() && before != now;
+                        let resized = now.is_some() && before != now;
                         if let Some(at) = place.filter(|_| resized) {
                             scroll.scroll_to_item(at);
                         }

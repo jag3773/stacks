@@ -75,6 +75,23 @@ fn the_tab_shown_stays_whole_when_the_row_narrows(cx: &mut TestAppContext) {
     }
 }
 
+/// The row is not drawn while the other pane has the whole window, which narrows meanwhile.
+#[gpui::test]
+fn the_tab_shown_is_whole_when_its_pane_comes_back(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = crowded(cx, "tabs-zoom");
+    cx.simulate_resize(size(px(1600.), px(700.)));
+    shell.update_in(cx, |s, window, cx| assert!(s.add_pane(Side::Right, window, cx)));
+    settle(cx);
+    whole(&shell, "abc", cx);
+    shell.update(cx, |s, cx| s.toggle_zoom(cx));
+    settle(cx);
+    assert!(cx.debug_bounds("tabs-row-0").is_none(), "the other pane is alone");
+    cx.simulate_resize(size(px(1000.), px(700.)));
+    settle(cx);
+    shell.update(cx, |s, cx| s.toggle_zoom(cx));
+    whole(&shell, "abc", cx);
+}
+
 /// Another tab is looked for with the wheel: nothing brings the row back while the name and the room stay the same.
 #[gpui::test]
 fn the_wheel_moves_the_row_of_tabs_freely(cx: &mut TestAppContext) {
