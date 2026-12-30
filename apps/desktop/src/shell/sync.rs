@@ -31,7 +31,11 @@ impl Shell {
         }
         if !linked {
             let label = tr("Address of an empty git repository", "Adresse d'un dépôt git vide");
-            return self.ask_text(label, window, cx, |this, url, _, cx| this.git_connect(url, cx));
+            let why = tr(
+                "Sync keeps this vault the same on all your computers, through a private git repository on a server such as GitHub, GitLab or Codeberg. Create an empty repository there, paste its address here and press Enter: your notes are sent to it. Esc leaves everything as it is.",
+                "La synchronisation garde ce coffre identique sur tous vos ordinateurs, par un dépôt git privé sur un serveur comme GitHub, GitLab ou Codeberg. Créez-y un dépôt vide, collez son adresse ici et appuyez sur Entrée : vos notes y sont envoyées. Échap laisse tout en l'état.",
+            );
+            return self.ask_text(label, Some(why), window, cx, |this, url, _, cx| this.git_connect(url, cx));
         }
         // What an interrupted sync left to settle counts as this one's.
         let settled = match git::save(&root) {
@@ -182,6 +186,7 @@ impl Shell {
                 this.syncing = false;
                 match done {
                     Ok(()) => {
+                        this.sync_broken = false;
                         this.read_remote();
                         this.say(
                             Tone::Done,
@@ -206,8 +211,11 @@ impl Shell {
 
     /// "Clone a vault": the repository address, then the folder to put it in.
     pub(super) fn ask_clone(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.already_cloning(cx) {
+            return;
+        }
         let label = tr("Address of the git repository to clone", "Adresse du dépôt git à cloner");
-        self.ask_text(label, window, cx, |_, url, window, cx| {
+        self.ask_text(label, None, window, cx, |_, url, window, cx| {
             let paths = cx.prompt_for_paths(PathPromptOptions {
                 files: false,
                 directories: true,
@@ -225,25 +233,50 @@ impl Shell {
         });
     }
 
+    /// One clone at a time: a second one is refused, and said.
+    fn already_cloning(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.settings.cloning {
+            let wait = tr(
+                "A vault is already being cloned: wait until it is done",
+                "Un coffre est déjà en cours de clonage : attendez qu'il soit terminé",
+            );
+            self.say(Tone::Info, wait, cx);
+        }
+        self.settings.cloning
+    }
+
     /// Clones the repository into a new folder of `parent`, which becomes the open vault.
     pub(super) fn clone_to(&mut self, url: String, parent: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if self.already_cloning(cx) {
+            return;
+        }
         let into = parent.join(git::folder_of(&url));
         if vault::name_taken(&parent, &git::folder_of(&url)).is_some() {
             let taken = tr("Not cloned: this folder already exists:", "Clonage impossible : ce dossier existe déjà :");
             return self.say(Tone::Failed, format!("{taken} {}", into.display()), cx);
         }
+        self.settings.cloning = true;
         self.say(Tone::Busy, tr("Cloning the vault…", "Clonage du coffre…"), cx);
         cx.spawn_in(window, async move |this, cx| {
             let target = into.clone();
             let done = cx.background_executor().spawn(async move { git::clone(&url, &target) }).await;
-            this.update_in(cx, |this, window, cx| match done {
-                Ok(()) => {
-                    this.switch_to(into, window, cx);
-                    this.say(Tone::Done, tr("Vault cloned", "Coffre cloné"), cx)
+            this.update_in(cx, |this, window, cx| {
+                this.settings.cloning = false;
+                if let Err(e) = done {
+                    let what = logic::lang::colon(tr("Not cloned", "Clonage impossible"), e.text());
+                    return this.say(Tone::Failed, what, cx);
                 }
-                Err(e) => {
-                    this.say(Tone::Failed, logic::lang::colon(tr("Not cloned", "Clonage impossible"), e.text()), cx)
+                this.switch_to(into.clone(), window, cx);
+                if this.vault.as_ref() == Some(&into) {
+                    return this.say(Tone::Done, tr("Vault cloned", "Coffre cloné"), cx);
                 }
+                // The switch was refused (a sync, a note that cannot be saved): the list of vaults has the clone.
+                this.remember_vault(&into);
+                let (cloned, open) = (
+                    tr("Vault cloned into", "Coffre cloné dans"),
+                    tr("open it with \"Switch vault\"", "ouvrez-le par « Changer de coffre »"),
+                );
+                this.say(Tone::Done, logic::lang::colon(format!("{cloned} {}", into.display()), open), cx)
             })
             .ok();
         })

@@ -9,6 +9,7 @@ mod clock;
 mod http;
 mod index;
 mod links;
+mod outside;
 mod pdf;
 mod reading;
 mod series;

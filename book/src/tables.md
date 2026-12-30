@@ -2,7 +2,7 @@
 
 ## Make a table
 
-- **`/table`** opens a grid under the cursor. Move the pointer over it, or use the arrows, to choose the number of columns and rows, then click or press `Enter`. The empty table is written, and the cursor waits in its first cell. For a table larger than the grid, type its size while the grid is open, columns first: `12x5`.
+- **`/table`** opens a grid under the cursor. Move the pointer over it, or use the arrows, to choose the number of columns and rows, then click or press `Enter`. The empty table is written, with a blank line between it and the text around it, and the cursor waits in its first cell. In a code block there is no table to insert. For a table larger than the grid, type its size while the grid is open, columns first: `12x5`.
 - **By hand**: `| a | b |` then `Tab` is enough. The line of dashes is written for you.
 - **The formatting bar** has a table button too.
 

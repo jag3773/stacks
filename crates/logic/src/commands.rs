@@ -58,15 +58,13 @@ pub struct Command {
 }
 
 impl Command {
-    /// What was typed is its label, with or without the brackets that end it, or starts (three letters at least) one
-    /// of its own names: the palette offers it before « Create », so Enter runs it rather than making a note of that
-    /// name.
+    /// What was typed is its label, with or without the brackets that end it: the palette offers it before the
+    /// other commands that have these words.
     pub fn named(&self, query: &str) -> bool {
         let query = crate::lang::fold(query.trim());
         let label = crate::lang::fold(self.label);
         let short = label.split_once(" (").map_or(label.as_str(), |(short, _)| short);
-        let starts = |word: &str| crate::lang::fold(word).starts_with(&query);
-        label == query || short == query || query.chars().count() >= 3 && self.also.split_whitespace().any(starts)
+        label == query || short == query
     }
 }
 
@@ -78,11 +76,17 @@ pub fn arrange(mut list: Vec<Command>, here: Option<Group>) -> (Vec<Command>, us
     (list, count)
 }
 
-/// Keys as read on a keyboard ("Ctrl+Shift+C") into separate keys, to show each
-/// in its badge; "Ctrl++" keeps its "+".
+/// Keys as read on a keyboard ("Ctrl+Shift+C", or "⇧⌘C" on a Mac) into separate keys, to show each
+/// in its badge; "Ctrl++" and "⌘+" keep their "+".
 pub fn keycaps(keys: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut rest = keys;
+    // The signs of the modifiers stand side by side; a "+" after them joins a word ("⌘+click"), or is the key.
+    while let Some(sign) = rest.chars().next().filter(|c| "⌃⌥⇧⌘".contains(*c)) {
+        out.push(sign.into());
+        rest = &rest[sign.len_utf8()..];
+        rest = rest.strip_prefix('+').filter(|word| !word.is_empty()).unwrap_or(rest);
+    }
     while !rest.is_empty() {
         match rest.find('+') {
             // A leading "+" is the key itself.
@@ -167,5 +171,12 @@ mod tests {
         assert_eq!(keycaps("F10"), ["F10"]);
         assert_eq!(keycaps("Alt+Haut"), ["Alt", "↑"]);
         assert!(keycaps("").is_empty());
+        // The signs of a Mac, with no "+" between them.
+        assert_eq!(keycaps("⇧⌘C"), ["⇧", "⌘", "C"]);
+        assert_eq!(keycaps("⌘+"), ["⌘", "+"]);
+        assert_eq!(keycaps("⌘+clic"), ["⌘", "clic"]);
+        assert_eq!(keycaps("⌘+⇧+clic"), ["⌘", "⇧", "clic"]);
+        assert_eq!(keycaps("⌥⌘Début"), ["⌥", "⌘", "Début"]);
+        assert_eq!(keycaps("⌫"), ["⌫"]);
     }
 }

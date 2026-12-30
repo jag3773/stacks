@@ -33,14 +33,31 @@ impl ListView {
             self.selected.insert(note);
         }
         (self.at.0, self.anchor) = (line, None);
+        self.weigh();
+        // The bar that comes takes the bottom of the table: the row just ticked stays in sight.
+        self.list.scroll_to_item(line, ScrollStrategy::Nearest);
         cx.notify();
     }
 
-    /// All the notes shown, or none when they all are: made aside, a big vault has many.
+    /// Whether every row shown is selected. To count is not enough: the filter hides selected notes.
+    pub(super) fn weigh(&mut self) {
+        let shown = &self.shown;
+        let on = |line: &Line| match line {
+            Line::Row(row) => self.selected.contains(&shown.rows.rows[*row].path),
+            Line::Group(..) => true,
+        };
+        self.all = shown.count > 0 && self.selected.len() >= shown.count && shown.lines.iter().all(on);
+    }
+
+    /// All the notes shown, or none of them when they all are: made aside, a big vault has many.
     pub(super) fn select_all(&mut self, cx: &mut Context<Self>) {
-        let (shown, count) = (self.shown.clone(), self.selected.len());
-        if count > 0 && count == shown.count {
-            return self.let_go(cx);
+        let shown = self.shown.clone();
+        if self.all {
+            // Those the filter hides stay selected.
+            self.selected.retain(|note| shown.line_of(note).is_none());
+            self.anchor = None;
+            self.weigh();
+            return cx.notify();
         }
         cx.spawn(async move |this, cx| {
             let of = shown.clone();
@@ -56,6 +73,7 @@ impl ListView {
                 // Other rows came meanwhile: these are perhaps no longer all, nor all there.
                 if Arc::ptr_eq(&this.shown, &shown) {
                     this.selected.extend(all);
+                    this.weigh();
                     cx.notify();
                 }
             })
@@ -65,7 +83,7 @@ impl ListView {
     }
 
     pub(super) fn let_go(&mut self, cx: &mut Context<Self>) {
-        (self.selected, self.anchor) = (HashSet::new(), None);
+        (self.selected, self.anchor, self.all) = (HashSet::new(), None, false);
         cx.notify();
     }
 
@@ -86,6 +104,7 @@ impl ListView {
             }
         }
         self.at.0 = line;
+        self.weigh();
         self.show_cursor(cx);
     }
 

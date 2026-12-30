@@ -125,12 +125,17 @@ impl Editor {
     /// open, each switches to its mode, the search, its settings and the current match unchanged. A selection on
     /// one line becomes the search; over several, the search keeps to it.
     pub(super) fn open_find(&mut self, replace: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let picked = (!self.sel.is_empty()).then(|| (self.sel.clone(), self.content[self.sel.clone()].to_string()));
-        let (was_open, picked_any) = (self.find.is_some(), picked.is_some());
+        let (was_open, picked_any) = (self.find.is_some(), !self.sel.is_empty());
         let mut find = match self.find.take().or_else(|| self.found.take()) {
             Some(find) => find,
             None => self.new_finder(window, cx),
         };
+        // The match the bar selected to show it is not something to look for: its search stays as it was written.
+        let shown = find.hits.get(find.at) == Some(&self.sel)
+            && logic::search::replacements(&self.content, &find.query(cx), "", find.options)
+                .iter()
+                .any(|(hit, _)| *hit == self.sel);
+        let picked = (picked_any && !shown).then(|| (self.sel.clone(), self.content[self.sel.clone()].to_string()));
         match picked {
             Some((_, text)) if !text.contains('\n') => find.query.update(cx, |field, cx| field.set(&text, cx)),
             Some((range, _)) => (find.span, find.inside) = (Some(range), true),
@@ -205,6 +210,7 @@ impl Editor {
         if let Some(hit) = self.find.as_ref().and_then(|find| find.hits.get(find.at).cloned()) {
             self.sel = hit;
             self.reversed = false;
+            self.typing = false;
             self.more.clear();
             self.goal_x = None;
             self.grid = None;
@@ -316,11 +322,16 @@ impl Editor {
         if self.refresh_find(cx) { self.show_hit(cx) } else { cx.notify() }
     }
 
-    /// One of the search's settings switched: case, whole words, regular expression.
+    /// One of the search's settings switched: case, whole words, regular expression. With no search open, the key
+    /// goes on: on a Mac, Option with a letter types a character (Option+C is ç).
     pub(super) fn find_flip(&mut self, option: logic::search::FindOption, cx: &mut Context<Self>) {
-        if let Some(find) = &mut self.find {
-            find.options.flip(option);
-        }
+        let Some(find) = &mut self.find else {
+            if cfg!(target_os = "macos") {
+                cx.propagate();
+            }
+            return;
+        };
+        find.options.flip(option);
         self.find_changed(cx);
     }
 

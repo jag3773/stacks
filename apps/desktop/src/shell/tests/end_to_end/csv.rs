@@ -33,7 +33,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("down right right");
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("de A à Z");
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("enter");
     assert_eq!(all(cx), "id|name|score/2|Léa|9/3|Zoé|10/1|Max|");
     table_op(cx, editor::TableOp::SortDesc);
     assert_eq!(all(cx), "id|name|score/3|Zoé|10/2|Léa|9/1|Max|");

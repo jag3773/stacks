@@ -15,7 +15,7 @@ use crate::views::library::dialog::button;
 impl ListView {
     pub(super) fn render_head(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
-        let title = self.path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let title = self.heading();
         let views = self.base.as_ref().map_or(&[][..], |base| &base.views);
         let pills = views.iter().enumerate().filter(|_| views.len() > 1).map(|(i, view)| {
             let name = if view.name.trim().is_empty() {
@@ -29,14 +29,14 @@ impl ListView {
             }))
         });
         let pills: Vec<_> = pills.collect();
-        let alone = pills.is_empty();
         let field = self.filter.read(cx);
         let (typing, empty) = (field.focus_handle(cx).is_focused(window), field.text().is_empty());
         let filter = field_frame("base-filter", self.filter.clone(), typing, empty, tr("Filter", "Filtrer"), t)
-            .flex_none()
-            .w(t.px(200.))
-            .max_w_full()
-            .h(t.px(30.));
+            // Beside a button it gives way, down to what a word needs.
+            .flex_basis(t.px(100.))
+            .min_w(t.px(100.))
+            .max_w(t.px(200.))
+            .h(t.px(34.));
         let last = self.head_actions.len().saturating_sub(1);
         let actions = self.head_actions.iter().enumerate().map(|(at, action)| {
             let id = action.id;
@@ -54,30 +54,21 @@ impl ListView {
             .pb(t.px(12.))
             .flex()
             .flex_col()
-            .gap(t.px(14.))
+            .gap(t.px(10.))
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
                     .gap(t.px(8.))
-                    // In a narrow page the buttons, then the filter, go under what they are beside.
-                    .child(title.flex_1().min_w(t.px(100.)).truncate())
+                    // It counts for all its words: what has no room beside it goes under it, and it is cut only when
+                    // the whole line is too short.
+                    .child(title.flex_grow_1().max_w_full().truncate())
+                    .child(filter)
                     .children(actions),
             )
-            .child(
-                div()
-                    .flex()
-                    // The filter goes under the views when they would not have room for one.
-                    .flex_wrap()
-                    .items_start()
-                    .gap(t.px(12.))
-                    .when(!pills.is_empty(), |d| {
-                        d.child(div().flex_1().min_w(t.px(100.)).flex().flex_wrap().gap(t.px(6.)).children(pills))
-                    })
-                    .when(alone, |d| d.justify_end())
-                    .child(filter),
-            )
+            // The views have the whole width: a base may have many, and each line of them is one row less in sight.
+            .when(!pills.is_empty(), |d| d.child(div().flex().flex_wrap().gap(t.px(6.)).children(pills)))
     }
 
     /// What the base asks and is not done here, by name: nothing is left out in silence.
@@ -140,9 +131,10 @@ fn view_pill(i: usize, name: String, on: bool, t: Theme) -> Stateful<Div> {
     div()
         .id(("base-view", i))
         .debug_selector(move || format!("base-view-{i}"))
-        .h(t.px(30.))
-        .px(t.px(12.))
+        .h(t.px(26.))
+        .px(t.px(10.))
         .max_w(t.px(260.))
+        .text_size(t.font_small())
         .flex()
         .items_center()
         .rounded(t.tab())

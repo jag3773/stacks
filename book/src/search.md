@@ -47,6 +47,6 @@ From the vault search, `Ctrl + R` (or the chevron) shows the *Replace with* fiel
 - The cross at the end of a match sets it aside: it is neither listed nor replaced.
 - A note that cannot be written is reported; the others are replaced.
 
-**Undo the replacement in the vault**, in the palette, puts every note back, except those changed since.
+**Undo the replacement in the vault**, in the palette, puts every note back, except those changed since. It is offered in the vault where you replaced: after switching to another one, come back to undo.
 
 Each note is read again just before it is written. One that changed after the count, in another program for example, is left as it is, and the message says how many there were.

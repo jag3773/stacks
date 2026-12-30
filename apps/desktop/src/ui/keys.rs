@@ -6,8 +6,16 @@ use logic::lang::fold;
 use logic::lang::tr;
 use std::collections::BTreeMap;
 
-/// Shortcut key, as displayed: Cmd on macOS, Ctrl elsewhere.
-pub const MOD: &str = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
+/// Shortcut key, as displayed: ⌘ on macOS, Ctrl elsewhere.
+pub const MOD: &str = if cfg!(target_os = "macos") { "⌘" } else { "Ctrl" };
+
+/// The Alt key, as displayed: a Mac names it Option and draws it ⌥.
+pub const ALT: &str = if cfg!(target_os = "macos") { "⌥" } else { "Alt" };
+
+/// The Shift key, as displayed.
+pub fn shift() -> &'static str {
+    if cfg!(target_os = "macos") { "⇧" } else { tr("Shift", "Maj") }
+}
 
 /// The key contexts: where a binding applies. The names live here only; views set them on
 /// their element (`key_context`), the default table binds against them.
@@ -144,25 +152,47 @@ pub fn canon(keys: &str) -> Option<String> {
     parse(keys).map(|stroke| spell(&stroke))
 }
 
-/// Keys as read on a keyboard: "Ctrl+Shift+P".
+/// Keys as read on a keyboard: "Ctrl+Shift+P", or "⇧⌘P" on macOS, with the signs and the order of its menus.
 pub fn show(keys: &str) -> String {
     let Some(stroke) = parse(keys) else { return keys.to_string() };
     let m = stroke.modifiers;
-    let mac = cfg!(target_os = "macos");
-    let (secondary, other) = if mac { (m.platform, m.control) } else { (m.control, m.platform) };
+    if cfg!(target_os = "macos") {
+        let held = [(m.control, "⌃"), (m.alt, ALT), (m.shift, shift()), (m.platform, MOD)];
+        let signs: String = held.into_iter().filter(|(held, _)| *held).map(|(_, sign)| sign).collect();
+        return format!("{}{signs}{}", if m.function { "Fn+" } else { "" }, named(&stroke.key));
+    }
     let mut parts: Vec<String> = Vec::new();
-    for (held, name) in [
-        (secondary, MOD),
-        (other, if mac { "Ctrl" } else { "Super" }),
-        (m.alt, "Alt"),
-        (m.shift, tr("Shift", "Maj")),
-        (m.function, "Fn"),
-    ] {
+    for (held, name) in [(m.control, MOD), (m.platform, "Super"), (m.alt, ALT), (m.shift, shift()), (m.function, "Fn")]
+    {
         if held {
             parts.push(name.to_string());
         }
     }
-    parts.push(match stroke.key.as_str() {
+    parts.push(named(&stroke.key));
+    parts.join("+")
+}
+
+/// A key by its name, or its sign on macOS. There, the key named Delete erases backwards (⌫), and the one that
+/// erases forwards (⌦) is not on a laptop: the words would say one for the other.
+fn named(key: &str) -> String {
+    if cfg!(target_os = "macos") {
+        let sign = match key {
+            "enter" => "↩",
+            "escape" => "⎋",
+            "tab" => "⇥",
+            "backspace" => "⌫",
+            "delete" => "⌦",
+            "left" => "←",
+            "right" => "→",
+            "up" => "↑",
+            "down" => "↓",
+            _ => "",
+        };
+        if !sign.is_empty() {
+            return sign.into();
+        }
+    }
+    match key {
         "enter" => tr("Enter", "Entrée").into(),
         "escape" => tr("Esc", "Échap").into(),
         "space" => tr("Space", "Espace").into(),
@@ -180,8 +210,42 @@ pub fn show(keys: &str) -> String {
         "tab" => "Tab".into(),
         "menu" => "Menu".into(),
         key => key.to_uppercase(),
-    });
-    parts.join("+")
+    }
+}
+
+/// The signs of a Mac shortcut in words ("⇧⌘P": "cmd+shift+p"), for a search typed in words; empty when it has
+/// none.
+fn spoken(keys: &str) -> String {
+    let word = |sign: &str| match sign {
+        "⌘" => Some((0, "cmd")),
+        "⌃" => Some((1, "ctrl")),
+        "⌥" => Some((2, "alt")),
+        "⇧" => Some((3, tr("shift", "maj"))),
+        "↩" => Some((4, tr("enter", "entrée"))),
+        "⎋" => Some((4, tr("esc", "échap"))),
+        "⇥" => Some((4, "tab")),
+        "⌫" => Some((4, tr("backspace", "retour arrière"))),
+        "⌦" => Some((4, tr("delete", "suppr"))),
+        _ => None,
+    };
+    let mut out = String::new();
+    for keys in keys.split(" / ") {
+        let caps = logic::commands::keycaps(keys);
+        if caps.iter().all(|cap| word(cap).is_none()) {
+            continue;
+        }
+        let mut words: Vec<(u8, &str)> = caps.iter().map(|cap| word(cap).unwrap_or((4, cap))).collect();
+        words.sort_by_key(|(at, _)| *at);
+        out.push(' ');
+        out.push_str(&words.into_iter().map(|(_, word)| word).collect::<Vec<_>>().join("+"));
+        // The other names of the modifiers, on the keys themselves or in English.
+        for (sign, names) in [("⌘", " command"), ("⌃", " control"), ("⌥", " option"), ("⇧", " shift")] {
+            if caps.iter().any(|cap| cap == sign) {
+                out.push_str(names);
+            }
+        }
+    }
+    out
 }
 
 /// Two contexts where the same keystroke can arrive. A binding with no context, or of "Shell"
@@ -195,6 +259,8 @@ pub fn meets(a: Option<&str>, b: Option<&str>) -> bool {
     everywhere(a) || everywhere(b) || a == b || field(a, b) || field(b, a)
 }
 
+/// Where an action has its keys. One without a default key takes those it is given wherever it can run: none
+/// of its contexts is known here, and a binding whose action nothing answers lets the keys go on.
 fn contexts(defaults: &[Bind], action: &str) -> Vec<Option<&'static str>> {
     let mut found = Vec::new();
     for bind in defaults.iter().filter(|bind| bind.action == action) {
@@ -202,20 +268,34 @@ fn contexts(defaults: &[Bind], action: &str) -> Vec<Option<&'static str>> {
             found.push(bind.context);
         }
     }
+    if found.is_empty() {
+        found.push(None);
+    }
     found
 }
 
 /// The bindings in force: the default ones, where each changed action keeps only the
 /// chosen keys (in each of its contexts, at the place it held: for an equal
 /// context, the last binding wins). A choice wins over a changeable action (`open`)
-/// that has the same keys by default: it is left without a shortcut.
-pub fn effective(defaults: &[Bind], changes: &Changes, open: &dyn Fn(&str) -> bool) -> Vec<Bind> {
+/// that has the same keys by default: it is left without a shortcut. An action of `keyless` (changeable, with
+/// no default key) has the keys chosen for it, everywhere.
+pub fn effective(
+    defaults: &[Bind],
+    keyless: &[&'static str],
+    changes: &Changes,
+    open: &dyn Fn(&str) -> bool,
+) -> Vec<Bind> {
     let taken: Vec<(&str, Option<&'static str>)> = changes
         .iter()
         .filter(|(_, keys)| !keys.is_empty())
         .flat_map(|(action, keys)| contexts(defaults, action).into_iter().map(move |context| (keys.as_str(), context)))
         .collect();
     let mut out: Vec<Bind> = Vec::with_capacity(defaults.len());
+    for &action in keyless {
+        if let Some(keys) = changes.get(action).filter(|keys| !keys.is_empty()) {
+            out.push(Bind { keys: keys.clone(), action, context: None });
+        }
+    }
     for bind in defaults {
         match changes.get(bind.action) {
             Some(keys) => {
@@ -253,7 +333,12 @@ pub fn system(keys: &str) -> bool {
     let m = stroke.modifiers;
     let key = stroke.key.as_str();
     if cfg!(target_os = "macos") {
-        m.platform && matches!(key, "tab" | "space" | "h" | "m")
+        // The switch of apps and of windows, Spotlight, hide and minimize, the screenshots; the input sources and
+        // the spaces; the desktop.
+        m.platform && (matches!(key, "tab" | "space" | "`") || !m.shift && matches!(key, "h" | "m"))
+            || m.platform && m.shift && matches!(key, "3" | "4" | "5")
+            || m.control && (key == "space" && !m.shift || matches!(key, "left" | "right" | "up" | "down"))
+            || key == "f11"
     } else {
         m.platform || (m.alt && matches!(key, "tab" | "f4" | "space")) || (m.control && m.alt && key == "delete")
     }
@@ -293,8 +378,7 @@ pub fn read(text: &str, defaults: &[Bind], open: &dyn Fn(&str) -> bool) -> (Chan
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#')) {
         let wanted = line.split_once('=').and_then(|(action, keys)| {
             let (action, keys) = (action.trim(), keys.trim());
-            let known = open(action) && defaults.iter().any(|bind| bind.action == action);
-            if !known {
+            if !open(action) {
                 return None;
             }
             if keys.is_empty() {
@@ -338,7 +422,7 @@ pub fn filter(sections: Sections, query: &str) -> Sections {
         .into_iter()
         .filter_map(|(title, mut rows)| {
             rows.retain(|row| {
-                let row = fold(&format!("{} {}", row.keys, row.effect));
+                let row = fold(&format!("{}{} {}", row.keys, spoken(&row.keys), row.effect));
                 words.iter().all(|word| row.contains(word))
             });
             (!rows.is_empty()).then_some((title, rows))
@@ -393,7 +477,7 @@ mod tests {
         Bind { keys: canon(keys).unwrap(), action, context }
     }
 
-    /// A small set of bindings: `Type` and `Close` cannot be changed.
+    /// A small set of bindings: `Type` and `Close` cannot be changed, and `Such` is no command.
     fn base() -> Vec<Bind> {
         vec![
             b("secondary-p", "app::Palette", None),
@@ -411,7 +495,7 @@ mod tests {
     }
 
     fn open(action: &str) -> bool {
-        !matches!(action, "editor::Type" | "editor::Close")
+        !matches!(action, "editor::Type" | "editor::Close" | "no::Such")
     }
 
     fn of<'a>(binds: &'a [Bind], action: &str) -> Vec<(&'a str, Option<&'static str>)> {
@@ -434,10 +518,40 @@ mod tests {
 
     #[test]
     fn show_reads_like_a_keyboard() {
-        assert_eq!(show("secondary-shift-p"), format!("{}+Maj+P", MOD));
-        assert_eq!(show("alt-enter"), "Alt+Entrée");
         assert_eq!(show("f1"), "F1");
-        assert_eq!(show("secondary--"), format!("{}+-", MOD));
+        if cfg!(target_os = "macos") {
+            // The signs and the order of the menus of macOS; Home and the page keys, which few know the signs of, in words.
+            assert_eq!(show("secondary-shift-p"), "⇧⌘P");
+            assert_eq!(show("cmd-ctrl-alt-shift-f1"), "⌃⌥⇧⌘F1");
+            assert_eq!((show("alt-enter"), show("escape"), show("tab")), ("⌥↩".into(), "⎋".into(), "⇥".into()));
+            assert_eq!((show("cmd-backspace"), show("delete")), ("⌘⌫".into(), "⌦".into()));
+            assert_eq!((show("cmd-alt-left"), show("secondary-home")), ("⌥⌘←".into(), "⌘Début".into()));
+            assert_eq!((show("secondary--"), show("secondary-+")), ("⌘-".into(), "⌘+".into()));
+        } else {
+            assert_eq!(show("secondary-shift-p"), "Ctrl+Maj+P");
+            assert_eq!(show("alt-enter"), "Alt+Entrée");
+            assert_eq!(show("secondary--"), "Ctrl+-");
+        }
+    }
+
+    /// The signs of a Mac are found by the words that name them, as typed before there were signs.
+    #[test]
+    fn signs_are_searched_in_words() {
+        let all: Sections = vec![(
+            "Notes",
+            vec![Row::text("⇧⌘P", "Palette"), Row::text("⌥⌘⌫ / F3", "Autre"), Row::text("⌘ + clic", "Souris")],
+        )];
+        let found = |query: &str| {
+            let rows = filter(all.clone(), query).into_iter().flat_map(|(_, rows)| rows);
+            rows.map(|row| row.effect).collect::<Vec<_>>()
+        };
+        assert_eq!(found("cmd+maj+p"), ["Palette"]);
+        assert_eq!(found("⇧⌘p"), ["Palette"]);
+        assert_eq!(found("shift"), ["Palette"]);
+        assert_eq!(found("option"), ["Autre"]);
+        assert_eq!(found("cmd+alt+retour"), ["Autre"]);
+        assert_eq!(found("command"), ["Palette", "Autre", "Souris"]);
+        assert_eq!(spoken("Ctrl+P / F3"), "", "keys in words need no other");
     }
 
     #[test]
@@ -468,12 +582,12 @@ mod tests {
     #[test]
     fn a_change_replaces_the_default_in_each_context() {
         let base = base();
-        assert_eq!(effective(&base, &Changes::new(), &open), base);
+        assert_eq!(effective(&base, &[], &Changes::new(), &open), base);
         let mut changes = Changes::new();
         changes.insert("editor::Find".into(), "secondary-shift-g".into());
         changes.insert("app::Help".into(), "f9".into());
         changes.insert("nav::Graph".into(), String::new());
-        let now = effective(&base, &changes, &open);
+        let now = effective(&base, &[], &changes, &open);
         // Both contexts follow, at the place the binding held (the order decides who wins).
         assert_eq!(
             of(&now, "editor::Find"),
@@ -496,14 +610,27 @@ mod tests {
         // their choice stays, the action arrives without a shortcut.
         let mut changes = Changes::new();
         changes.insert("nav::Graph".into(), "secondary-p".into());
-        let now = effective(&base(), &changes, &open);
+        let now = effective(&base(), &[], &changes, &open);
         assert_eq!(of(&now, "nav::Graph"), [("secondary-p", Some("Shell"))]);
         assert!(of(&now, "app::Palette").is_empty());
         // In contexts that do not meet, both stay.
         let mut changes = Changes::new();
         changes.insert("sheet::Undo".into(), "secondary-d".into());
-        let now = effective(&base(), &changes, &open);
+        let now = effective(&base(), &[], &changes, &open);
         assert_eq!(of(&now, "editor::Next").len() + of(&now, "nav::Twin").len(), 2);
+    }
+
+    /// A command that has no default key has those it is given, everywhere; its keys are then taken for the others.
+    #[test]
+    fn a_command_without_keys_takes_some() {
+        let mut changes = Changes::new();
+        changes.insert("app::Quiet".into(), "secondary-g".into());
+        let now = effective(&base(), &["app::Quiet", "app::Silent"], &changes, &open);
+        assert_eq!(of(&now, "app::Quiet"), [("secondary-g", None)]);
+        assert!(of(&now, "nav::Graph").is_empty(), "the choice wins over the default");
+        assert_eq!(clashes(&base(), &base(), "app::Quiet", "secondary-g"), ["nav::Graph"]);
+        assert_eq!(clashes(&now, &base(), "app::Palette", "secondary-g"), ["app::Quiet"]);
+        assert_eq!(read("app::Quiet=secondary-g\n", &base(), &open), (changes, Vec::new()));
     }
 
     #[test]
@@ -522,7 +649,13 @@ mod tests {
     fn keys_the_system_keeps() {
         assert!(!system("secondary-shift-y") && !system("f5") && !system("alt-left"));
         if cfg!(target_os = "macos") {
-            assert!(system("cmd-tab") && system("cmd-space"));
+            for keys in ["cmd-tab", "cmd-space", "cmd-h", "cmd-alt-h", "cmd-m", "cmd-`", "cmd-shift-4", "f11"] {
+                assert!(system(keys), "{keys}");
+            }
+            assert!(system("ctrl-space") && system("ctrl-up"));
+            for keys in ["cmd-shift-h", "cmd-shift-m", "cmd-4", "ctrl-shift-space", "alt-up"] {
+                assert!(!system(keys), "{keys}");
+            }
         } else {
             assert!(system("alt-tab") && system("alt-f4") && system("cmd-l"));
         }
@@ -579,11 +712,11 @@ mod tests {
         let mut changes = Changes::new();
         changes.insert("app::Help".into(), "f9".into());
         changes.insert("nav::Graph".into(), String::new());
-        let now = effective(&base(), &changes, &open);
+        let now = effective(&base(), &[], &changes, &open);
         assert_eq!(shown(&now, "app::Help"), "F9");
         assert_eq!(shown(&now, "nav::Graph"), "");
         // Two default keys, once each even when bound in two contexts.
-        assert_eq!(shown(&base(), "app::Help"), format!("F1 / {}+/", MOD));
-        assert_eq!(shown(&base(), "editor::Find"), format!("{}+F", MOD));
+        assert_eq!(shown(&base(), "app::Help"), format!("F1 / {}", show("secondary-/")));
+        assert_eq!(shown(&base(), "editor::Find"), show("secondary-f"));
     }
 }

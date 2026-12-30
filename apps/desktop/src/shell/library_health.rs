@@ -8,6 +8,7 @@ use ::library::{
     health::{Commands, HealthReport, problem_count},
     maintenance::{check, write_report},
     settings::Settings,
+    traits::LibraryError,
 };
 use gpui::{AnyElement, Div, Stateful};
 use logic::lang::{number, plural};
@@ -66,6 +67,7 @@ impl Shell {
         if self.shelf_or_say(cx).is_none() {
             return;
         }
+        self.nav.give_note_room();
         self.flush(cx);
         match self.panes.iter().position(|pane| pane.health().is_some_and(|page| page.library.is_some())) {
             Some(tab) => {
@@ -105,7 +107,7 @@ impl Shell {
         if page.looking || seen {
             return;
         }
-        (page.looking, page.of) = (true, Some((state, settings)));
+        (page.looking, page.of, page.fault) = (true, Some((state, settings)), None);
         let own = shelf.clone();
         cx.spawn(async move |this, cx| {
             let found = cx.background_executor().spawn(async move { check(&own.library) }).await;
@@ -151,11 +153,11 @@ impl Shell {
         if !self.ready_for_library(None, cx) {
             return;
         }
-        self.start_job(
+        self.start_whole_job(
             tr("Writing the report", "Écriture du rapport"),
             window,
             cx,
-            move |shelf, _| {
+            move |shelf| {
                 Box::pin(async move {
                     let commands = Commands {
                         check: command_table::label::<CheckLibraryHealth>(),
@@ -166,14 +168,13 @@ impl Shell {
                     write_report(&*shelf.library.exclusive().await?, &report, commands)
                 })
             },
-            |_, done, _, _| {
-                Some(match done {
-                    Ok(note) => {
-                        let said = format!("{} {}", tr("Report written:", "Rapport écrit :"), note.stem());
-                        Finished { open: Some(note), ..Finished::said(Tone::Done, said) }
-                    }
-                    Err(why) => Finished::said(Tone::Failed, why.to_string()),
-                })
+            |_, done, _, _| match done {
+                Ok(note) => {
+                    let said = format!("{} {}", tr("Report written:", "Rapport écrit :"), note.stem());
+                    Some(Finished { open: Some(note), ..Finished::said(Tone::Done, said) })
+                }
+                Err(LibraryError::Cancelled) => None,
+                Err(why) => Some(Finished::said(Tone::Failed, why.to_string())),
             },
         );
     }
@@ -228,6 +229,7 @@ impl Shell {
         let report = library.report.as_deref();
         let problems = report.map_or(0, problem_count);
         let summary = match report {
+            None if library.fault.is_some() => tr("could not be checked", "n'a pas pu être vérifiée").to_string(),
             None => tr("Looking…", "Recherche…").to_string(),
             Some(_) if problems == 0 => tr("nothing to fix", "rien à corriger").to_string(),
             Some(_) => format!("{} {}", number(problems), tr("to look at", "à examiner")),
@@ -252,6 +254,17 @@ impl Shell {
                 .h(t.px(26.))
                 .on_click(cx.listener(|this, _, window, cx| this.save_report(window, cx)))
         });
+        let again = library.fault.is_some().then(|| {
+            act("library-health-again".into(), tr("Check again", "Vérifier de nouveau").into(), true, t).on_click(
+                cx.listener(|this, _, _, cx| {
+                    if let Some(page) = this.library_page() {
+                        page.of = None;
+                    }
+                    this.check_library(cx);
+                    cx.notify();
+                }),
+            )
+        });
         let mut body = Vec::new();
         for section in report.map(sections).unwrap_or_default() {
             let folded = library.folded.contains(section.key);
@@ -273,7 +286,7 @@ impl Shell {
             .child(page_head(t, "health", 22., title().to_string(), summary).pb_2())
             .children(library.fault.clone().map(|why| div().pb_2().child(why)))
             .children(checked.map(|line| div().text_color(t.soft).pb_2().child(line)))
-            .child(div().flex().gap_2().children(repair).children(save))
+            .child(div().flex().gap_2().children(again).children(repair).children(save))
             .children(body)
             .when(healthy, |d| {
                 let well = tr(

@@ -104,12 +104,14 @@ fn the_identifier_of_a_note_is_its_doi_then_its_isbn_then_its_url() {
         ("b.md", &note(1)),
         ("c.md", &note(2)),
         ("d.md", "---\nurl: ftp://x\nisbn: 12\n---\n"),
+        ("e.md", "---\nurl: [The Economist, https://b.example, https://c.example]\n---\n"),
     ]);
     let of = |p: &str| s.library.identifier_of(&path(p));
     assert_eq!(of("a.md"), Some(Identifier::new(IdentifierKind::Doi, "10.1000/x")));
     assert_eq!(of("b.md"), Some(Identifier::new(IdentifierKind::Isbn, "9780143128373")));
     assert_eq!(of("c.md"), Some(Identifier::new(IdentifierKind::Url, "https://a.example/")));
     assert_eq!(of("d.md"), None);
+    assert_eq!(of("e.md"), Some(Identifier::new(IdentifierKind::Url, "https://b.example")));
 }
 
 #[test]

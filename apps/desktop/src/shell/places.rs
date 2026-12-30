@@ -50,12 +50,18 @@ impl Shell {
 
     /// Shows the panel, or folds it onto its rail.
     pub(super) fn toggle_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match self.nav.panel() {
-            Panel::Rail => {
-                self.nav.set_panel(Panel::Split);
-                self.refresh_graph(cx);
+        if self.left_open() {
+            self.nav.set_panel(Panel::Rail);
+        } else {
+            self.nav.set_panel(Panel::Split);
+            // Its last tool went to a tab: it opens on another one, not on nothing.
+            let tabs = self.tabbed();
+            if self.dock_tools(false).is_empty()
+                && let Some(other) = Mode::ALL.into_iter().find(|m| !self.nav.right().contains(m) && !tabs.contains(m))
+            {
+                self.put_tool(other);
             }
-            _ => self.nav.set_panel(Panel::Rail),
+            self.refresh_graph(cx);
         }
         self.settle_nav(window, cx);
     }
@@ -66,6 +72,10 @@ impl Shell {
         if mode == Mode::Graph {
             return self.tool_to_tab(mode, window, cx);
         }
+        // The notes asked for from a page that is none: the last one read comes back with the tree.
+        if mode == Mode::Tree && (self.pane().tool() == Some(Mode::Graph) || self.library_in_sight()) {
+            self.back_to_notes(window, cx);
+        }
         if self.dock_tools(false).contains(&mode) {
             self.nav.activate(mode);
             return window.focus(self.nav.focus(), cx);
@@ -73,13 +83,38 @@ impl Shell {
         self.show_nav(mode, false, window, cx);
     }
 
+    /// Brings back the tab of the note read last, or opens it; an empty note when the vault has none.
+    fn back_to_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let tab =
+            |path: &Path| self.panes.iter().position(|pane| pane.shows_note() && pane.path.as_deref() == Some(path));
+        if let Some(tab) = self.recent.iter().find_map(|path| tab(path)) {
+            return self.focus_pane(tab, window, cx);
+        }
+        match self.by_recency().first().map(|note| note.path.clone()) {
+            Some(path) => self.open(&path, window, cx),
+            None => {
+                self.fresh_tab(window, cx);
+                self.focus_pane(self.active, window, cx);
+            }
+        }
+    }
+
+    /// The place of the panel that is lit. Only one is: none here when the page is a place itself, the graph or the
+    /// library's list; of the notes and the calendar stacked, the one that has the keys.
+    pub(super) fn tool_lit(&self) -> Option<Mode> {
+        if self.pane().tool() == Some(Mode::Graph) || self.library_in_sight() {
+            return None;
+        }
+        [self.nav.mode(), Mode::Tree, Mode::Calendar]
+            .into_iter()
+            .find(|mode| matches!(mode, Mode::Tree | Mode::Calendar) && self.tool_shown(*mode))
+    }
+
     fn places(&self, cx: &mut Context<Self>) -> Vec<PlaceRow> {
         let keys = |action: &dyn Action| crate::ui::keys::of(cx, action);
-        // A tool of the panel is lit as long as the graph does not hold the page.
         let graph = self.pane().tool() == Some(Mode::Graph);
-        // So with the library's list, whose row is above the notes'.
         let library = self.library_in_sight();
-        let lit = |mode| !graph && !(library && mode == Mode::Tree) && self.tool_shown(mode);
+        let lit = |mode| self.tool_lit() == Some(mode);
         let read = !self.scanning && self.unreadable.iter().all(|(dir, _)| Some(dir) != self.vault.as_ref());
         vec![
             PlaceRow {
@@ -242,7 +277,8 @@ impl Shell {
         let strip = div()
             .debug_selector(|| "nav-strip".into())
             .flex_none()
-            .px_2()
+            // Eight buttons, those of a vault that syncs, stand in one row of the panel's own width.
+            .px(t.px(4.))
             .pt_1()
             .flex()
             .flex_wrap()

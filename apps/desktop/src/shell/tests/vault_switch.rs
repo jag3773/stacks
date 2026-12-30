@@ -132,3 +132,117 @@ fn several_vaults(cx: &mut TestAppContext) {
     assert_eq!((known.label(), known.color, known.path), ("Perso".to_string(), Some(1), moved.clone()));
     let _ = fs::remove_dir_all(&moved);
 }
+
+/// Another folder beside `root`, empty.
+fn beside(root: &Path, name: &str) -> PathBuf {
+    let other = root.with_file_name(format!("{}-{name}", root.file_name().unwrap().to_string_lossy()));
+    let _ = fs::remove_dir_all(&other);
+    fs::create_dir_all(&other).unwrap();
+    other
+}
+
+/// A replacement in a vault is undone in that vault: another one neither offers it nor loses it.
+#[gpui::test]
+fn a_replacement_waits_for_its_vault_to_be_undone(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "vault-swap");
+    let other = beside(&root, "Autre");
+    fs::write(root.join("Un.md"), "un zèbre\n").unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    cx.run_until_parked();
+    let swap = logic::search::Swap { query: "zèbre".into(), with: "okapi".into(), options: Default::default() };
+    shell.update_in(cx, |s, window, cx| s.replace_in_vault(swap, window, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(root.join("Un.md")).unwrap(), "un okapi\n");
+    let offered = |cx: &mut Cx| {
+        cx.simulate_keystrokes("secondary-p");
+        cx.simulate_input("annuler le remplacement");
+        settle(cx);
+        let offered = cx.debug_bounds("command-undo-swap").is_some();
+        cx.simulate_keystrokes("escape");
+        offered
+    };
+    shell.update_in(cx, |s, window, cx| s.switch_to(other.clone(), window, cx));
+    cx.run_until_parked();
+    assert!(!offered(cx), "not in the other vault");
+    shell.update(cx, |s, cx| s.undo_swap(cx));
+    cx.run_until_parked();
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "autre coffre") && !s.told(Tone::Done, "rétablies")));
+    shell.update_in(cx, |s, window, cx| s.switch_to(root.clone(), window, cx));
+    cx.run_until_parked();
+    assert!(offered(cx), "back in its vault");
+    // Asked for while the vault opens, or when it cannot be opened, the undo waits: nothing is lost.
+    shell.update_in(cx, |s, window, cx| {
+        s.switch_to(other.clone(), window, cx);
+        s.switch_to(root.clone(), window, cx);
+        s.undo_swap(cx);
+        assert!(s.told(Tone::Info, "Lecture du coffre en cours"));
+    });
+    cx.run_until_parked();
+    let index = shell.update(cx, |s, _| s.indexing.index.take());
+    assert!(!offered(cx), "not without its index");
+    shell.update(cx, |s, cx| {
+        s.undo_swap(cx);
+        assert!(s.told(Tone::Failed, "Le coffre ne peut pas être lu"));
+        s.indexing.index = index;
+    });
+    shell.update(cx, |s, cx| s.undo_swap(cx));
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(root.join("Un.md")).unwrap(), "un zèbre\n");
+    let _ = fs::remove_dir_all(&other);
+}
+
+/// How the last sync went, and with which server, is said of the vault it was, not of the next one.
+#[gpui::test]
+fn a_vault_does_not_show_the_sync_of_another(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "vault-sync-state");
+    let other = beside(&root, "Autre");
+    shell.update(cx, |s, _| {
+        s.sync_broken = true;
+        (s.settings.synced, s.settings.remote) = (Some("10:42".into()), Some("git@serveur:notes.git".into()));
+    });
+    shell.update_in(cx, |s, window, cx| s.switch_to(other.clone(), window, cx));
+    cx.run_until_parked();
+    let state = shell.read_with(cx, |s, _| (s.sync_broken, s.settings.synced.clone(), s.settings.remote.clone()));
+    assert_eq!(state, (false, None, None));
+    let _ = fs::remove_dir_all(&other);
+}
+
+/// One clone at a time, and a clone the window could not open is said to be there, and listed.
+#[gpui::test]
+fn a_clone_is_alone_and_says_where_it_went(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "vault-clone");
+    let lab = beside(&root, "Clones");
+    let server = lab.join("notes.git");
+    fs::create_dir_all(&server).unwrap();
+    let made = std::process::Command::new("git").current_dir(&server).args(["init", "-q", "--bare"]).output();
+    assert!(made.unwrap().status.success());
+    let url = server.to_str().unwrap().to_string();
+    let (first, second) = (lab.join("un"), lab.join("deux"));
+    fs::create_dir(&first).unwrap();
+    fs::create_dir(&second).unwrap();
+    shell.update_in(cx, |s, window, cx| {
+        // Something else works in the vault: it cannot be left.
+        s.syncing = true;
+        s.clone_to(url.clone(), first.clone(), window, cx);
+        s.clone_to(url.clone(), second.clone(), window, cx);
+    });
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "déjà en cours de clonage")));
+    cx.run_until_parked();
+    assert!(first.join("notes").is_dir() && !second.join("notes").exists());
+    assert_eq!(shell.read_with(cx, |s, _| s.vault.clone()), Some(root.clone()), "the vault that syncs stays");
+    let said = shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.clone()).collect::<Vec<_>>());
+    let place = first.join("notes").display().to_string();
+    assert!(said.iter().any(|text| text.contains(&place) && text.contains("Changer de coffre")), "{said:?}");
+    assert!(labels(&shell, cx).contains(&"notes".to_string()), "the list has it");
+    // Then another may start, and opens.
+    shell.update_in(cx, |s, window, cx| {
+        s.syncing = false;
+        s.clone_to(url, second.clone(), window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(shell.read_with(cx, |s, _| s.vault.clone()), Some(second.join("notes")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Coffre cloné")));
+    let _ = fs::remove_dir_all(&lab);
+}

@@ -2,6 +2,8 @@
 
 `Ctrl + Shift + M` annotates a word, a line or the line of an image, without changing its text. Without a selection, it comments the line.
 
+A comment holds on one line. Over several lines, it goes on the first one that has text and no comment yet; the `#`, `-` or `>` of the line stays outside. In a code block, or where there is nothing to comment, Stacks says so and changes nothing.
+
 ## In the file
 
 The comment is kept in the note itself, as [CriticMarkup](https://criticmarkup.com/):

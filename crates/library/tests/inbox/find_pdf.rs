@@ -109,8 +109,18 @@ fn a_missing_email_is_explained_and_the_page_is_still_tried() {
     s.vault.disk.put(NOTE, "---\nurl: https://a.example/post\n---\n");
     let why = refusal(find(&s, NOTE));
     assert!(why.contains("Unpaywall needs a DOI"), "{why}");
-    s.vault.disk.put(NOTE, "---\ntitle: T\n---\n");
-    assert!(refusal(find(&s, NOTE)).contains("has no DOI or URL"));
+    for none in ["title: T", "url: The Economist"] {
+        s.vault.disk.put(NOTE, format!("---\n{none}\n---\n"));
+        assert!(refusal(find(&s, NOTE)).contains("has no DOI or URL"), "{none}");
+    }
+}
+
+#[test]
+fn the_page_tried_is_the_first_address_in_a_list() {
+    let s = library(&[(NOTE, "---\nurl: [The Economist, https://a.example/ports, https://b.example]\n---\n")], "");
+    let why = refusal(find(&s, NOTE));
+    assert!(why.contains("No PDF found"), "{why}");
+    assert_eq!(s.urls(), ["https://a.example/ports"]);
 }
 
 /// The search is made, then the note becomes `after` while the PDF downloads.

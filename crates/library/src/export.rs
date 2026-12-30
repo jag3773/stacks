@@ -4,6 +4,7 @@ use logic::{lang::tr, path::VaultPath};
 
 use crate::{
     bibliography::{BibSource, Bibliography, build_bibliography, parse_filter, render},
+    roundtrip::sha256,
     settings::{BibFormat, Settings, setting_path},
     traits::{LibraryError, VaultAccess},
 };
@@ -16,16 +17,49 @@ pub struct ExportResult {
     pub bibliography: Bibliography,
     pub path: VaultPath,
     pub format: BibFormat,
-    /// False when the file already held exactly this.
-    pub written: bool,
+    pub outcome: Outcome,
+}
+
+impl ExportResult {
+    /// The file is the library's from now on: its path is for `App::exported`. One that already held the same
+    /// was exported before that was kept; an empty bibliography proves nothing.
+    pub fn is_own(&self) -> bool {
+        match self.outcome {
+            Outcome::Written => true,
+            Outcome::Same => !self.bibliography.items.is_empty(),
+            Outcome::Foreign(_) => false,
+        }
+    }
+}
+
+/// A file that is not known to be the library's, as it was when it was found. Given back to `export`, it says
+/// that the user agrees to replace that one, and no other.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Found {
+    pub path: VaultPath,
+    pub sha256: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Written,
+    /// The file already held exactly this.
+    Same,
+    /// The file there is not known to be the library's: it was left alone.
+    Foreign(Found),
 }
 
 /// Writes the bibliography of the notes, less those the settings filter out, to the file the settings
-/// name. A file that would not change is not touched.
+/// name. A file that would not change is not touched. One that the settings do not know as the library's is
+/// left alone too, unless it is the one `agreed` names, with the same content: it may be the export of another
+/// program, kept there to be imported.
+// ponytail: once the path is the library's, what another program puts there is replaced: telling it apart needs a
+// record that changes with each export, and that two computers would then have in conflict.
 pub fn export(
     vault: &dyn VaultAccess,
     settings: &Settings,
     sources: &[BibSource],
+    agreed: Option<&Found>,
 ) -> Result<ExportResult, LibraryError> {
     let path = setting_path(&settings.export_path).ok_or_else(|| {
         LibraryError::Invalid(
@@ -39,11 +73,20 @@ pub fn export(
     let filter = parse_filter(&settings.export_filter);
     let bibliography = build_bibliography(sources, &settings.property_names, filter.as_ref());
     let text = render(&bibliography.items, settings.export_format);
-    let same = vault.exists(&path) && vault.read(&path).is_ok_and(|old| old == text);
-    if !same {
-        vault.write(&path, &text)?;
-    }
-    Ok(ExportResult { bibliography, path, format: settings.export_format, written: !same })
+    let old = if vault.exists(&path) { Some(vault.read_bytes(&path)?) } else { None };
+    let outcome = match &old {
+        Some(old) if old == text.as_bytes() => Outcome::Same,
+        Some(old) => {
+            let found = Found { path: path.clone(), sha256: sha256(old) };
+            if settings.app.exported == path.as_str() || agreed == Some(&found) {
+                vault.replace(&path, old, text.as_bytes()).map(|()| Outcome::Written)?
+            } else {
+                Outcome::Foreign(found)
+            }
+        }
+        None => vault.create(&path, text.as_bytes()).map(|()| Outcome::Written)?,
+    };
+    Ok(ExportResult { bibliography, path, format: settings.export_format, outcome })
 }
 
 /// When to write the file by itself: some time after the last change of a note of the library. The app

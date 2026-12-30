@@ -118,6 +118,18 @@ fn a_web_page_keeps_its_site_its_address_and_the_date_it_was_read() {
 }
 
 #[test]
+fn the_address_of_a_record_is_the_first_one_its_property_holds() {
+    let url = |value| record(json!({"citekey": "k", "type": "webpage", "url": value})).url;
+    let (a, b) = ("https://a.example/ports", "http://b.example");
+    assert_eq!(url(json!(["The Economist", a])).as_deref(), Some(a));
+    assert_eq!(url(json!([a, b])).as_deref(), Some(a));
+    // Without any, what is there is kept as it was.
+    assert_eq!(url(json!("a.example/ports")).as_deref(), Some("a.example/ports"));
+    assert_eq!(url(json!(["The Economist", "Kindle"])).as_deref(), Some("The Economist"));
+    assert_eq!(url(json!([])), None);
+}
+
+#[test]
 fn an_organization_stays_whole() {
     let item = record(json!({
         "citekey": "g2020", "type": "report", "title": "Global Report", "authors": ["{Elevation Worship}"], "year": 2020,

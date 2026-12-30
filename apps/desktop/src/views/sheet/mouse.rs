@@ -32,6 +32,21 @@ pub(super) enum Hit {
 }
 
 impl Sheet {
+    /// A click in the cell being typed in: the caret goes there, Shift selects up to there, two clicks take the word
+    /// and three the whole text. The grid does not see it, which would end the edit.
+    pub(super) fn press_edit(&mut self, at: usize, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        window.focus(&self.focus, cx);
+        let Some(line) = &mut self.edit else { return };
+        match e.click_count {
+            0 | 1 if e.modifiers.shift => line.extend(at),
+            0 | 1 => line.place(at),
+            2 => line.select_word(at),
+            _ => line.select_all(),
+        }
+        cx.notify();
+    }
+
     pub(super) fn hit(&self, p: Point<Pixels>) -> Hit {
         let (x, y) = (f32::from(p.x - self.body.origin.x), f32::from(p.y - self.body.origin.y));
         let (w, h) = (f32::from(self.body.size.width), f32::from(self.body.size.height));
@@ -203,7 +218,7 @@ impl Sheet {
     pub(super) fn pick_col(&mut self, c: usize, extend: bool, cx: &mut Context<Self>) {
         self.finish(cx);
         let from = if extend { self.anchor.1 } else { c };
-        (self.anchor, self.cursor) = ((self.last_row(), from), (0, c));
+        (self.anchor, self.cursor, self.by_col) = ((self.last_row(), from), (0, c), true);
         cx.notify();
     }
 
@@ -211,7 +226,7 @@ impl Sheet {
     pub(super) fn pick_row(&mut self, r: usize, extend: bool, cx: &mut Context<Self>) {
         self.finish(cx);
         let from = if extend { self.anchor.0 } else { r };
-        (self.anchor, self.cursor) = ((from, self.cols() - 1), (r, 0));
+        (self.anchor, self.cursor, self.by_col) = ((from, self.cols() - 1), (r, 0), false);
         cx.notify();
     }
 }

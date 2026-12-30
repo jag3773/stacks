@@ -12,7 +12,7 @@ const HEAD: &str = "# Keyboard shortcuts
 <!-- Written by the test `shortcuts_page_is_current` from `help_sections` (src/shell/keymap.rs).
      Do not edit by hand: run `make docs`. -->
 
-Every line of the help panel (`F1`), with the default keys of Linux and Windows. On macOS, read `Cmd` for `Ctrl`, and `Alt` for `Ctrl` when moving by word. Moving between panes is `Cmd + Alt + arrows`, and back and forward are `Cmd + [` and `Cmd + ]`.
+Every line of the help panel (`F1`), with the default keys of Linux and Windows. On macOS, read `Cmd` (⌘) for `Ctrl`, and `Option` (⌥) for `Alt`, and for `Ctrl` when moving by word: [what else differs there](introduction.md#on-a-mac).
 
 `Ctrl+P › word` means: open the palette and type that word. A line without keys has no default shortcut. Any line that names an action can be given keys in the help panel: see [Changing a shortcut](settings.md#changing-a-shortcut).
 ";

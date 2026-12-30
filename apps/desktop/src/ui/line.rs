@@ -34,6 +34,7 @@ actions!(
         Delete,
         DeleteWordLeft,
         DeleteWordRight,
+        DeleteToStart,
         Copy,
         Cut,
         Paste
@@ -280,7 +281,7 @@ impl Line {
 /// that use it: at equal depth, the last binding wins.
 pub fn bindings(word: &str) -> Vec<Bind> {
     let c = Some(super::keys::context::LINE);
-    vec![
+    let mut all = vec![
         bind("left", &Left, c),
         bind("right", &Right, c),
         bind(&format!("{word}-left"), &WordLeft, c),
@@ -301,7 +302,18 @@ pub fn bindings(word: &str) -> Vec<Bind> {
         bind("secondary-c", &Copy, c),
         bind("secondary-x", &Cut, c),
         bind("secondary-v", &Paste, c),
-    ]
+    ];
+    // A Mac laptop has no Home or End key: every text field there has these.
+    if cfg!(target_os = "macos") {
+        all.extend([
+            bind("cmd-left", &Start, c),
+            bind("cmd-right", &End, c),
+            bind("cmd-shift-left", &SelectStart, c),
+            bind("cmd-shift-right", &SelectEnd, c),
+            bind("cmd-backspace", &DeleteToStart, c),
+        ]);
+    }
+    all
 }
 
 /// Wires the gestures of an input line onto a view's element `el`: `line` gives the current
@@ -333,7 +345,7 @@ pub fn keys<E: InteractiveElement, V: 'static>(
     }
     // An action of the context "Line" bound on the element, and what it does to the line.
     type Handler<E, V> = fn(E, &Context<V>, fn(&mut V) -> Option<&mut Line>, fn(&mut V, &mut Context<V>), Act) -> E;
-    let moves: [(Handler<E, V>, Act); 20] = [
+    let moves: [(Handler<E, V>, Act); 21] = [
         (on::<Left, E, V>, |l, _| (l.go(To::Left, false), false).1),
         (on::<Right, E, V>, |l, _| (l.go(To::Right, false), false).1),
         (on::<WordLeft, E, V>, |l, _| (l.go(To::WordLeft, false), false).1),
@@ -351,6 +363,7 @@ pub fn keys<E: InteractiveElement, V: 'static>(
         (on::<Delete, E, V>, |l, _| (l.delete(To::Right), true).1),
         (on::<DeleteWordLeft, E, V>, |l, _| (l.delete(To::WordLeft), true).1),
         (on::<DeleteWordRight, E, V>, |l, _| (l.delete(To::WordRight), true).1),
+        (on::<DeleteToStart, E, V>, |l, _| (l.delete(To::Start), true).1),
         (on::<Copy, E, V>, |l, cx| {
             (cx.write_to_clipboard(ClipboardItem::new_string(l.selected().to_string())), false).1
         }),

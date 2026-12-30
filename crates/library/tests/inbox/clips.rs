@@ -2,6 +2,8 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
+use library::{citation::note_to_csl, identifiers::IdentifierKind, properties::PropertyNames};
+
 use super::*;
 
 const NEWS: &str = r#"<script type="application/ld+json">{"@type":"NewsArticle","headline":"Remote Title",
@@ -92,13 +94,104 @@ fn a_clip_pointed_at_another_page_during_its_lookup_is_left() {
 
 #[test]
 fn a_note_without_a_web_address_stays() {
-    for text in
-        ["", "just text", "---\ntitle: T\nurl: ftp://a\nsource: 5\n---\n", "---\nurl: [\"https://a.example\"]\n---\n"]
-    {
+    for text in ["", "just text", "---\ntitle: T\nurl: ftp://a\nsource: 5\n---\n", "---\nurl: [The Economist]\n---\n"] {
         let s = with(&[("Inbox/n.md", text)]);
         assert_eq!(s.automatic("Inbox/n.md"), Outcome::NoUrl, "{text:?}");
         assert!(s.urls().is_empty() && s.vault.disk.log().is_empty());
     }
+}
+
+#[test]
+fn the_property_that_waits_for_the_address_is_one_the_note_has() {
+    for (text, name) in [
+        ("text", Some("url")),
+        ("---\nsource:\n---\n", Some("source")),
+        ("---\nurl: https://a.example\n---\n", None),
+        ("---\nurl: a: b\n---\n", None),
+        // What was meant as an address is corrected where it is.
+        ("---\nsource: www.example.org\n---\n", Some("source")),
+        ("---\nsource: www.quiet.example/a/page?of=it\n---\n", Some("source")),
+        ("---\nsource: htp://quiet.example\n---\n", Some("source")),
+        ("---\nsource: http:/quiet\n---\n", Some("source")),
+        ("---\nsource: HTTPS//quiet.example/a\n---\n", Some("source")),
+        // A dot is not enough, whatever follows: the address goes in a free property, or in an empty one.
+        ("---\nurl: quiet.example\n---\n", Some("source")),
+        ("---\nurl: quiet.example/page\nsource:\n---\n", Some("source")),
+        ("---\nurl: The Economist\nsource:\n---\n", Some("source")),
+        // Each holds an address already.
+        ("---\nsource:\n  - https://a.example\n---\n", None),
+    ] {
+        let s = with(&[("Inbox/n.md", text)]);
+        assert_eq!(s.inbox.address_property(&path("Inbox/n.md")).as_deref(), name, "{text:?}");
+    }
+}
+
+/// What someone wrote for another reason is not offered to be typed over: the address goes in a property of its own.
+#[test]
+fn a_property_that_holds_something_else_does_not_wait_for_the_address() {
+    let mut typed_over = Vec::new();
+    for value in [
+        "The Economist",
+        "Kindle",
+        "true",
+        "5",
+        "2025-03-01",
+        "\"[[Un livre]]\"",
+        "10.1000/quiet",
+        "kindle://book/7",
+        "someone@quiet.example",
+        "J.Smith",
+        "jane.doe",
+        "quiet.example",
+        "quiet.example/page",
+        "quiet.example?of=it",
+        "quiet.example:8080/#part",
+        "node.js",
+        "livre.pdf",
+        "slides.pptx",
+        "data.xlsx",
+        "Articles/livre.v2.pdf",
+        "notes/page.md",
+        "notes.old/page.md",
+        "\"livre.pdf#page=3\"",
+        "http/2",
+        "https",
+        "\"http: le protocole\"",
+        "[The Economist]",
+        "[quiet.example]",
+        "|\n  Un\n  Deux",
+        "\n  name: The Economist",
+    ] {
+        for (has, free) in [("source", "url"), ("url", "source")] {
+            let s = with(&[("Inbox/n.md", &format!("---\n{has}: {value}\n---\n"))]);
+            if s.inbox.address_property(&path("Inbox/n.md")).as_deref() != Some(free) {
+                typed_over.push(format!("{has}: {value}"));
+            }
+        }
+    }
+    assert!(typed_over.is_empty(), "{typed_over:?}");
+    // Nowhere to put it: no field is offered over what is there.
+    let s = with(&[("Inbox/n.md", "---\nurl: Kindle\nsource: The Economist\n---\n")]);
+    assert_eq!(s.inbox.address_property(&path("Inbox/n.md")), None);
+}
+
+/// The address is there to see: the clip is filed, and another of the same page is recognised.
+#[test]
+fn an_address_in_a_list_is_the_address() {
+    let clip = "---\ntitle: Ports\nurl:\n  - The Economist\n  - https://a.example/ports\n---\nbody\n";
+    let again = "---\ntitle: Ports, again\nsource: [\"https://a.example/ports/\"]\n---\n";
+    let s = with(&[("Inbox/one.md", clip), ("Inbox/two.md", again)]);
+    s.answer(|_| Reply::status(503));
+    let note = s.filed("Inbox/one.md");
+    assert_eq!(s.list(&note, "url"), ["The Economist", "https://a.example/ports"]);
+    assert!(s.text(&note).starts_with(clip.split("---\nbody").next().unwrap()));
+    // It is the address of the reference too.
+    let id = s.library.identifier_of(&path(&note)).unwrap();
+    assert_eq!((id.kind, id.value.as_str()), (IdentifierKind::Url, "https://a.example/ports"));
+    let cited = note_to_csl(s.library.properties(&path(&note)).as_slice(), &PropertyNames::default()).unwrap();
+    assert_eq!(cited.url.as_deref(), Some("https://a.example/ports"));
+    s.clock.advance(600_000);
+    assert_eq!(s.automatic("Inbox/two.md"), Outcome::Duplicate(path(&note)));
 }
 
 #[test]

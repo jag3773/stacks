@@ -46,8 +46,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     drag(cx, 414., 60.);
     assert_eq!(shell.read_with(cx, |s, _| s.nav.panel()), Panel::Rail);
 
-    // Recent notes, full screen (Ctrl+M), then Escape gives back the room and focus to the note.
-    cx.simulate_keystrokes("secondary-shift-t secondary-m");
+    // Recent notes, full screen (Ctrl+M; on macOS that minimizes the window, so another key), then Escape gives back
+    // the room and focus to the note.
+    let full = if cfg!(target_os = "macos") { "cmd-ctrl-b" } else { "secondary-m" };
+    cx.simulate_keystrokes("secondary-shift-t");
+    cx.simulate_keystrokes(full);
     assert_eq!(shell.read_with(cx, |s, _| s.panel_view()), (Mode::Recent, Panel::Full));
     cx.simulate_keystrokes("down escape");
     assert_eq!(shell.read_with(cx, |s, _| s.nav.panel()), Panel::Split);
@@ -86,7 +89,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(shell.read_with(cx, |s, _| !s.pane().preview && s.recent[0] == *s.pane().path.as_ref().unwrap()));
     assert!(cx.update(|window, cx| shell.read(cx).pane().editor.focus_handle(cx).is_focused(window)));
     // Full screen: the selection no longer moves the note; Enter gives it its place back.
-    cx.simulate_keystrokes("secondary-g secondary-m tab");
+    cx.simulate_keystrokes("secondary-g");
+    cx.simulate_keystrokes(full);
+    cx.simulate_keystrokes("tab");
     let open = shell.read_with(cx, |s, _| s.pane().path.clone());
     assert!(shell.read_with(cx, |s, _| s.nav.panel() == Panel::Full && *s.nav.sel() != s.pane().path));
     cx.simulate_keystrokes("enter");

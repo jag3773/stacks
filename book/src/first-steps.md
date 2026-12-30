@@ -8,6 +8,8 @@ On first launch, Stacks asks for a **vault**: the folder that holds your notes.
 - **Open another folder…** picks an existing one. Dropping a folder on the welcome screen does the same.
 - **Clone a vault from a git address…** fetches a vault kept in git. See [Syncing a vault](sync.md).
 
+If one of these cannot be done, a message at the bottom of the screen says why. A clone under way is said there too.
+
 That is the only setup. Stacks remembers the vault and the last note you had open. `Ctrl + O` changes the vault at any time, and lists the [vaults you opened before](vault.md#several-vaults).
 
 On Linux, you can put Stacks one key away: bind the command `stacks` in your desktop settings (GNOME: Settings → Keyboard → Custom Shortcuts).
@@ -37,7 +39,8 @@ A click opens any of them. The first key you type clears the page.
 - Notes whose name matches come first. CSV tables, pictures and diagrams are found by their file name too (`contacts.csv`).
 - Then come the notes whose text contains every word you typed (from two letters), with the line where the first word appears.
 - Each row shows the note's folder and, on the right, how long ago it was written. A line of keys under the list reminds the main gestures.
-- If no note has that name, the last row creates it.
+- Commands and settings are found too, by the words of their name or by another name they have: `add reference` finds **Add source**. They come after the notes named by what you typed.
+- If no note has that name, **Create** makes it. A command that has every word you typed comes before it, so `Enter` runs the command rather than making a note.
 - `#` lists the notes carrying a tag.
 - `>` switches to the command palette: `>bold`, `>delete row`.
 
@@ -45,7 +48,7 @@ With nothing typed, on a CSV table or in a table of a note, the palette offers t
 
 ## Every command: the command palette
 
-`F10` (or `Ctrl + Shift + P`, or the first button of the rail) opens the command palette. It lists every command the current view can do, with an icon, a short name and its keys. Commands are grouped, and those of what you are on (a block, a table, a diagram) come first.
+`F10` (or `Ctrl + Shift + P`, or the first button of the rail) opens the command palette. It lists every command the current view can do, with an icon, a short name and its keys. Commands are grouped, and those of what you are on (a block, a table, a diagram) come first. The settings (`font`, `page width`…), the templates and the update check are there too. The list scrolls with the wheel, and follows the arrows.
 
 Type to find a command by what it does, then `Enter` runs it where you were. Any word of its name works, accents ignored. Names that start with what you typed come first, then those with a word that does:
 

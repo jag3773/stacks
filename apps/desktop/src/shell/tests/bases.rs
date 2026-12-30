@@ -7,7 +7,7 @@ use crate::views::base::ListView;
 
 const BASE: &str = "views:\n  - name: Tout\n    order: [file.name, year, notes, statut]\n";
 
-fn list(window: &mut Window, name: &str, base: &str) -> Entity<ListView> {
+pub(super) fn list(window: &mut Window, name: &str, base: &str) -> Entity<ListView> {
     let file = window.root.join(name);
     fs::write(&file, base).unwrap();
     window.shell.update(window.cx, |s, cx| s.rescan(cx));
@@ -79,6 +79,37 @@ fn a_cell_that_cannot_be_written_says_so_and_changes_nothing(cx: &mut TestAppCon
     assert_eq!(fs::read_to_string(w.root.join("Bloc.md")).unwrap(), broken);
     assert!(said(&mut w).iter().any(|text| text.contains("Non réécrite « Bloc »")), "{:?}", said(&mut w));
     assert!(drawn(&mut w, &list).iter().all(|row| !row.contains("|4|")), "the cell shows what the note holds");
+}
+
+/// Where the others are checked, a note without the property has a box to check too. A column that nothing says the kind
+/// of, or that holds something else as well, is typed in.
+#[gpui::test]
+fn an_empty_cell_among_boxes_is_checked(cx: &mut TestAppContext) {
+    let mut w = open(cx, "base-boxes", "---\nlu: false\nmixte: true\n---\n# Fiche\n");
+    fs::write(w.root.join("Autre.md"), "---\nmixte: oui\n---\n# Autre\n").unwrap();
+    let base = "views:\n  - name: Tout\n    order: [file.name, lu, vide, mixte]\n";
+    let list = list(&mut w, "B.base", base);
+    assert_eq!(drawn(&mut w, &list), ["Andy Clark|||", "Autre|||oui", "Fiche|false||true"]);
+    let typing = |w: &mut Window| list.read_with(w.cx, |list, _| list.is_typing());
+    w.click("base-cell-0-1");
+    assert!(!typing(&mut w), "it is not a text");
+    assert_eq!(drawn(&mut w, &list)[0], "Andy Clark|true||");
+    let clark = w.root.join("Andy Clark.md");
+    assert_eq!(fs::read_to_string(&clark).unwrap(), "---\nlu: true\n---\n# Andy Clark\n");
+    // Again, as any box; and with the keys.
+    w.click("base-cell-0-1");
+    assert_eq!(fs::read_to_string(&clark).unwrap(), "---\nlu: false\n---\n# Andy Clark\n");
+    w.keys("down f2");
+    assert!(!typing(&mut w));
+    assert_eq!(drawn(&mut w, &list)[1], "Autre|true||oui");
+    // Nothing says what these hold.
+    for cell in ["base-cell-0-2", "base-cell-0-3"] {
+        w.click(cell);
+        assert!(typing(&mut w), "{cell}");
+        w.keys("escape");
+    }
+    // The note nobody touched keeps every byte.
+    assert_eq!(fs::read_to_string(&w.note).unwrap(), "---\nlu: false\nmixte: true\n---\n# Fiche\n");
 }
 
 #[gpui::test]

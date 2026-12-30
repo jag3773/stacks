@@ -3,7 +3,10 @@
 
 use std::sync::Mutex;
 
-use ::library::roundtrip::{ConflictChoice, ConflictInfo, RoundTripUi};
+use ::library::{
+    roundtrip::{ConflictChoice, ConflictInfo, RoundTripUi},
+    traits::LibraryError,
+};
 use futures::{
     FutureExt, StreamExt,
     channel::{mpsc, oneshot},
@@ -14,8 +17,11 @@ use store::VaultPath;
 use super::*;
 use crate::views::library::{conflict::Conflict, report::Report};
 use indexing::lock;
+use library_auto::LINES;
 use library_jobs::Finished;
 
+/// A message, and what it offers.
+type Told = (Tone, String, Option<Offer>);
 type Asked = (ConflictInfo, oneshot::Sender<ConflictChoice>);
 
 /// What a round trip says, kept until it ends. A question goes to the window if there is somebody to answer it; else
@@ -29,7 +35,7 @@ pub(super) struct Listener {
 
 impl Listener {
     /// What there is to tell. Of two copies that changed, only that there is a question.
-    pub(super) fn told(self) -> Vec<(Tone, String, Option<Offer>)> {
+    pub(super) fn told(self) -> Vec<Told> {
         let both = tr("Both copies of this PDF changed:", "Les deux copies de ce PDF ont changé :");
         let said = std::mem::take(&mut *lock(&self.said)).into_iter().map(|said| (Tone::Info, said, None));
         let left = std::mem::take(&mut *lock(&self.left)).into_iter();
@@ -71,16 +77,15 @@ impl Shell {
     }
 
     pub(super) fn send_note(&mut self, note: VaultPath, window: &mut Window, cx: &mut Context<Self>) {
-        self.start_job(
+        self.start_whole_job(
             tr("Sending to the tablet", "Envoi sur la tablette"),
             window,
             cx,
-            move |shelf, _| Box::pin(async move { shelf.round_trip(&Listener::default()).send(&note).await }),
-            |_, sent, _, _| {
-                Some(match sent {
-                    Ok(said) => Finished::said(Tone::Done, said),
-                    Err(why) => Finished::said(Tone::Failed, why.to_string()),
-                })
+            move |shelf| Box::pin(async move { shelf.round_trip(&Listener::default()).send(&note).await }),
+            |_, sent, _, _| match sent {
+                Ok(said) => Some(Finished::said(Tone::Done, said)),
+                Err(LibraryError::Cancelled) => None,
+                Err(why) => Some(Finished::said(Tone::Failed, why.to_string())),
             },
         );
     }
@@ -103,26 +108,44 @@ impl Shell {
             }
         })
         .detach();
-        self.start_job(
+        self.start_whole_job(
             tr("Checking the tablet folder", "Vérification du dossier de la tablette"),
             window,
             cx,
-            move |shelf, _| {
+            move |shelf| {
                 Box::pin(async move {
                     let ui = Listener { ask: Some(ask), ..Listener::default() };
                     shelf.round_trip(&ui).check_all(true).await?;
                     Ok(ui.told())
                 })
             },
-            |this, told, _, cx| {
+            |this, told, window, cx| {
                 let told = match told {
                     Ok(told) => told,
+                    Err(LibraryError::Cancelled) => return None,
                     Err(why) => return Some(Finished::said(Tone::Failed, why.to_string())),
                 };
-                this.say_these(told, cx);
+                this.tablet_checked(told, window, cx);
                 None
             },
         );
+    }
+
+    /// What the check came to. It was asked for: what does not fit in messages is shown at once, unless another dialog
+    /// is there by now.
+    pub(super) fn tablet_checked(&mut self, told: Vec<Told>, window: &mut Window, cx: &mut Context<Self>) {
+        if told.len() <= LINES || self.dialog.is_some() {
+            return self.say_these(told, cx);
+        }
+        let left = told.iter().any(|(_, _, offer)| *offer == Some(Offer::CheckTablet));
+        let lines = told.into_iter().map(|(_, line, _)| line).collect();
+        let sections = vec![(tr("PDFs", "PDF").into(), lines)];
+        let title = tr("Tablet folder", "Dossier de la tablette").into();
+        self.show_report(Report { title, line: String::new(), sections }, window, cx);
+        if left {
+            let both = tr("Some PDFs changed in both places", "Des PDF ont changé aux deux endroits");
+            self.say_offering(Tone::Failed, both, Offer::CheckTablet, cx);
+        }
     }
 
     /// The question about one PDF. Any other dialog is left alone: both copies then stay, and a message says so.

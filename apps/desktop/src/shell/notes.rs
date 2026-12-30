@@ -37,6 +37,17 @@ impl Shell {
         .detach();
     }
 
+    /// Follows on the disk a picture that a tab shows by itself, for as long as one does.
+    pub(super) fn follow_alone(&self, path: &Path, cx: &mut Context<Self>) {
+        let shell = cx.weak_entity();
+        let alone = move |cx: &App| {
+            let Some(shell) = shell.upgrade() else { return Vec::new() };
+            let files = shell.read(cx).panes.iter().filter_map(Pane::file);
+            files.filter(|file| matches!(file.kind, FileKind::Image)).map(|file| file.path.clone()).collect()
+        };
+        crate::ui::pictures::seen_alone(path, alone, cx);
+    }
+
     /// Loads the note into the editor; false if the file is unreadable.
     pub(super) fn load_note(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
         // Already in the other pane: two editors on the same file would overwrite each other.
@@ -75,7 +86,10 @@ impl Shell {
             let open = self.pane().file().filter(|file| file.path == path).map(|file| file.kind.clone());
             let theme = self.theme;
             let kind = match open {
-                _ if !svg => FileKind::Image,
+                _ if !svg => {
+                    self.follow_alone(path, cx);
+                    FileKind::Image
+                }
                 // A diagram opens in its canvas, ready to be edited again.
                 Some(FileKind::Drawing(canvas)) => FileKind::Drawing(canvas),
                 open => {
@@ -128,9 +142,14 @@ impl Shell {
                 self.pane_mut().base = text.clone();
                 self.calm();
                 let cursor = markdown::body_start(&text);
-                self.pane().editor.update(cx, |e, cx| e.load(text, cursor, cx));
+                self.pane().editor.update(cx, |e, cx| match same {
+                    true => e.reread(text, cursor, cx),
+                    false => e.load(text, cursor, cx),
+                });
                 self.push_dirs(cx);
-                self.nav.reveal(path);
+                if !same {
+                    self.nav.reveal(path);
+                }
                 true
             }
             Err(e) => {
@@ -283,12 +302,15 @@ impl Shell {
             let (preview, page) = (self.pane_mut().preview, self.pane_mut().take_page());
             let old = self.pane().editor.read(cx).text().to_string();
             let (at, scroll) = self.pane().editor.read(cx).view();
+            // What is being typed in its board is not confirmed for that.
+            let field = self.pane_mut().board.take_field();
             if self.load_note(&path, cx) {
                 self.pane().editor.update(cx, |e, cx| {
                     let at = logic::merge::follow(&old, e.text(), at);
                     e.set_view(at, scroll, cx);
                 });
             }
+            self.follow_field(field, &old, cx);
             self.pane_mut().preview = preview;
             if let Some(page) = page {
                 self.pane_mut().set_cover(page);
@@ -338,7 +360,11 @@ impl Shell {
         let ours = self.pane().editor.read(cx).text().to_string();
         if disk != ours {
             match logic::merge::onto(&self.pane().base, &ours, &disk) {
-                Some(edits) => self.pane().editor.update(cx, |e, cx| e.absorb(&edits, cx)),
+                Some(edits) => {
+                    self.pane().editor.update(cx, |e, cx| e.absorb(&edits, cx));
+                    let field = self.pane_mut().board.take_field();
+                    self.follow_field(field, &ours, cx);
+                }
                 None => {
                     let date = date_name(today());
                     let copy = git::free_conflict_path(path, &date, "");
@@ -429,6 +455,8 @@ impl Shell {
         match saved {
             Ok(path) => {
                 self.pane_mut().dirty = false;
+                // Written in, it is no longer a note only looked at.
+                let opened = std::mem::take(&mut self.pane_mut().preview);
                 self.pane_mut().unsettled = self.pane().followed != content;
                 self.pane_mut().base = content.clone();
                 self.calm();
@@ -455,6 +483,9 @@ impl Shell {
                     self.pane_mut().path = Some(path.clone());
                     self.push_names(cx);
                     self.push_dirs(cx);
+                }
+                if opened {
+                    self.touch(&path);
                 }
                 self.refresh_graph(cx);
             }
@@ -494,15 +525,29 @@ impl Shell {
         }
         match event {
             EditorEvent::Changed => {
-                self.in_pane(pane, |this| {
+                // Said once the change is made: the note may be saved by then, and another one be in the editor.
+                let saved = self.in_pane(pane, |this| {
+                    let text = this.pane().editor.read(cx).text();
+                    let saved = !this.pane().dirty && this.pane().path.is_some() && text == this.pane().base;
                     // The board key was just written into the text: stay there, the
                     // corner button shows the board when wanted.
-                    let board = kanban::is_board(this.pane().editor.read(cx).text());
+                    let board = kanban::is_board(text);
                     this.pane_mut().board.typed(board);
+                    if saved {
+                        // Opened by that save, it counts in the history; one browsed since still does not.
+                        if !this.pane().preview {
+                            this.pane_mut().peek = false;
+                        }
+                        return true;
+                    }
                     this.keep_preview();
                     this.pane_mut().dirty = true;
                     this.pane_mut().stuck = false;
+                    false
                 });
+                if saved {
+                    return;
+                }
                 self.in_pane(pane, |this| this.offer_sources(window, cx));
                 self.save_gen += 1;
                 let generation = self.save_gen;
@@ -540,6 +585,11 @@ impl Shell {
             EditorEvent::Locate(source) => self.locate_source(source, window, cx),
             EditorEvent::Ex { save, close } => self.run_ex(*save, *close, window, cx),
             EditorEvent::Failed(message) => self.say(Tone::Failed, message.clone(), cx),
+            EditorEvent::Hint(why) => self.say(Tone::Info, *why, cx),
+            EditorEvent::PasteFiles(paths, at) => {
+                let version = editor.read(cx).revision();
+                self.drop_paths(paths.clone(), Aim::Note { pane, at: *at, version }, cx);
+            }
         }
     }
 
@@ -568,7 +618,8 @@ impl Shell {
     /// Opens the note of an embed or of a link to a heading, scrolled to what it points at: the heading,
     /// the block (a note comes back from there with Alt+Left, like after any link).
     pub(super) fn open_at(&mut self, target: &embed::Target, aside: bool, window: &mut Window, cx: &mut Context<Self>) {
-        match (aside, self.wiki_path(&target.note)) {
+        let note = self.wiki_path(&target.note);
+        match (aside, note.clone()) {
             // The note itself: nothing to open.
             _ if target.note.is_empty() => {}
             (true, Some(path)) => self.open_aside(&path, window, cx),
@@ -580,7 +631,16 @@ impl Shell {
         let at = self.pane().editor.read(cx).text();
         let at = embed::position(at, &anchor).filter(|_| anchor != embed::Anchor::Whole);
         if let Some(at) = at {
-            self.pane().editor.update(cx, |e, cx| e.jump(at, true, cx));
+            return self.pane().editor.update(cx, |e, cx| e.jump(at, true, cx));
+        }
+        // Renamed or erased since: the note shows, without a word on why it is at its top.
+        if target.note.is_empty() || (note.is_some() && note == self.pane().path) {
+            let gone = match anchor {
+                embed::Anchor::Whole => return,
+                embed::Anchor::Heading(name) => (tr("No heading", "Pas de titre"), logic::lang::quoted(name)),
+                embed::Anchor::Block(id) => (tr("No block", "Pas de bloc"), logic::lang::quoted(format!("^{id}"))),
+            };
+            self.say(Tone::Info, format!("{} {} {}", gone.0, gone.1, tr("in this note", "dans cette note")), cx);
         }
     }
 

@@ -168,15 +168,40 @@ impl Shell {
         .detach();
     }
 
+    /// There is a replacement to undo, and it was made in the open vault.
+    pub(super) fn swapped_here(&self) -> bool {
+        let root = self.vault.as_ref();
+        self.swapped.first().is_some_and(|(path, ..)| root.is_some_and(|root| path.starts_with(root)))
+    }
+
     /// Undoes the last vault replacement: each note gets its previous text back, except those changed since,
-    /// left as they are.
+    /// left as they are. Made in another vault, it waits for that one to be open again.
     pub(super) fn undo_swap(&mut self, cx: &mut Context<Self>) {
+        if !self.swapped.is_empty() && !self.swapped_here() {
+            let elsewhere = tr(
+                "The last replacement was made in another vault: switch to it to undo it",
+                "Le dernier remplacement a été fait dans un autre coffre : passez à celui-ci pour l'annuler",
+            );
+            return self.say(Tone::Info, elsewhere, cx);
+        }
+        if self.swapped.is_empty() {
+            return self.say(Tone::Info, tr("No replacement to undo", "Aucun remplacement à annuler"), cx);
+        }
+        // The old texts are given up only to what writes them: without the index they wait.
+        let Some(index) = self.indexing.index.clone() else {
+            return match self.scanning {
+                true => {
+                    let wait = tr(
+                        "The vault is still being read: try again in a moment",
+                        "Lecture du coffre en cours : réessayez dans un instant",
+                    );
+                    self.say(Tone::Info, wait, cx)
+                }
+                false => self.say(Tone::Failed, tr("The vault cannot be read", "Le coffre ne peut pas être lu"), cx),
+            };
+        };
         self.flush(cx);
         let swapped = std::mem::take(&mut self.swapped);
-        let index = self.indexing.index.clone().filter(|_| !swapped.is_empty());
-        let Some(index) = index else {
-            return self.say(Tone::Info, tr("No replacement to undo", "Aucun remplacement à annuler"), cx);
-        };
         cx.spawn(async move |this, cx| {
             let done = cx.background_executor().spawn(async move { restore(index.vault(), swapped) }).await;
             this.update(cx, |this, cx| {

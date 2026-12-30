@@ -196,6 +196,12 @@ impl Shell {
                     cx.notify();
                 });
             }
+            NewReferenceEvent::Open(note) => {
+                this.close_dialog(window, cx);
+                this.open_source(note, window, cx);
+            }
+            // It came from the inbox, where the next file waits.
+            NewReferenceEvent::Cancel if file.is_some() => this.show_inbox(window, cx),
             NewReferenceEvent::Cancel => this.close_dialog(window, cx),
         })
         .detach();
@@ -262,6 +268,10 @@ impl Shell {
     ) {
         // Whoever closed the dialog does something else by now: the note does not take the page.
         let awaited = self.shows_dialog(dialog);
+        // Nothing was made: what was typed by hand stays, to be corrected, and says which note has the source.
+        if let (Origin::There, true, Some(form)) = (&filed.origin, awaited, self.dialog_of::<NewReference>()) {
+            return form.update(cx, |form, cx| form.is_there(filed.note, &filed.citekey, cx));
+        }
         if awaited {
             self.close_dialog(window, cx);
         }

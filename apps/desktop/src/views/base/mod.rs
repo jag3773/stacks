@@ -11,13 +11,15 @@ mod select;
 mod typing;
 
 use std::{
+    cell::Cell,
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    rc::Rc,
     sync::Arc,
 };
 
 use gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, ScrollHandle, SharedString, Subscription,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, Pixels, ScrollHandle, SharedString, Subscription,
     UniformListScrollHandle, Window, prelude::*,
 };
 use host::VaultIndex;
@@ -103,6 +105,8 @@ pub enum Change {
 pub struct BatchAction {
     pub id: &'static str,
     pub label: SharedString,
+    /// With fewer notes selected, the button is dimmed.
+    pub least: usize,
 }
 
 /// Whether a note is one of those.
@@ -112,6 +116,8 @@ pub struct ListView {
     focus: FocusHandle,
     theme: Theme,
     path: PathBuf,
+    /// Its heading, when it is not the name of the file.
+    title: Option<SharedString>,
     /// `None` until the index of the vault is open.
     index: Option<Arc<VaultIndex>>,
     /// The state of the index the rows were last asked in.
@@ -131,6 +137,8 @@ pub struct ListView {
     /// Where a selection made with Shift began.
     anchor: Option<usize>,
     selected: HashSet<VaultPath>,
+    /// Every row shown is selected (`weigh`).
+    all: bool,
     /// Cells just rewritten, shown until the index has read the note again: the state it was then in.
     written: HashMap<(VaultPath, String), (PropertyValue, u64)>,
     typing: Option<Typing>,
@@ -140,6 +148,9 @@ pub struct ListView {
     head_actions: Vec<BatchAction>,
     list: UniformListScrollHandle,
     across: ScrollHandle,
+    /// How far the bar of the selected notes, with the space around it, reached above the bottom of the window when it
+    /// was last drawn.
+    bar: Rc<Cell<Pixels>>,
     /// The events of the filter, listened to once there is a window to give the keys back in.
     heard: Option<Subscription>,
 }
@@ -159,6 +170,7 @@ impl ListView {
             focus: cx.focus_handle(),
             theme,
             path,
+            title: None,
             index: None,
             state: 0,
             base: Ok(Arc::default()),
@@ -171,6 +183,7 @@ impl ListView {
             at: (0, 0),
             anchor: None,
             selected: HashSet::new(),
+            all: false,
             written: HashMap::new(),
             typing: None,
             actions: Vec::new(),
@@ -178,6 +191,7 @@ impl ListView {
             head_actions: Vec::new(),
             list: UniformListScrollHandle::new(),
             across: ScrollHandle::new(),
+            bar: Rc::default(),
             heard: None,
         }
     }
@@ -208,6 +222,21 @@ impl ListView {
         }
     }
 
+    /// The heading of the view; `None`: the name of its file.
+    pub fn set_title(&mut self, title: Option<&'static str>, cx: &mut Context<Self>) {
+        let title = title.map(SharedString::from);
+        if self.title != title {
+            self.title = title;
+            cx.notify();
+        }
+    }
+
+    /// What the view is headed with.
+    pub fn heading(&self) -> SharedString {
+        let of_file = || self.path.file_stem().unwrap_or_default().to_string_lossy().into_owned().into();
+        self.title.clone().unwrap_or_else(of_file)
+    }
+
     /// The file was renamed, or moved.
     pub fn moved(&mut self, to: PathBuf) {
         self.path = to;
@@ -215,6 +244,12 @@ impl ListView {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// How far above the bottom of the window what floats over the page has to be, to leave the bar of the selected
+    /// notes alone: it takes as many lines as its buttons need. None without a selection.
+    pub fn bar_reach(&self) -> Pixels {
+        if self.selected.is_empty() { gpui::px(0.) } else { self.bar.get() }
     }
 
     /// The view has the keys: its table, its filter or a cell being typed in.
@@ -258,6 +293,11 @@ impl ListView {
         let bare = |id: &str| logic::base::note_property(id).map(str::to_string).ok_or(id.to_string());
         let id = &self.shown.rows.columns.get(column)?.id;
         (bare(&sort.property) == bare(id)).then_some(sort.descending)
+    }
+
+    #[cfg(test)]
+    pub fn is_typing(&self) -> bool {
+        self.typing.is_some()
     }
 
     /// The lines as they read, for a test: the cells of a row, or the name of a group.

@@ -11,6 +11,10 @@ impl Shell {
         let shows = |pane: &Pane| pane.drawing() == Some(&canvas);
         if let Some(pane) = self.panes.iter().position(shows) {
             self.in_pane(pane, |this| this.canvas_event(canvas, event, cx));
+            // What starts from a template opens beside the diagram whose library it was picked in.
+            if matches!(event, CanvasEvent::Template(_)) {
+                self.active = pane;
+            }
         }
     }
 
@@ -186,8 +190,14 @@ impl Shell {
     pub(super) fn show_figure(&mut self, source: viewer::Source, window: &mut Window, cx: &mut Context<Self>) {
         let theme = self.theme;
         let figure = cx.new(|cx| viewer::Viewer::new(source, theme, cx));
-        cx.subscribe_in(&figure, window, |this, _, event, window, cx| match event {
-            viewer::ViewerEvent::ToCanvas(text) => this.mermaid_to_canvas(text, window, cx),
+        cx.subscribe_in(&figure, window, |this, figure, event, window, cx| match event {
+            viewer::ViewerEvent::ToCanvas(text) => {
+                // Its button does not take the keys from another pane: the drawing is that of its own note.
+                if let Some(pane) = this.panes.iter().position(|pane| pane.figure() == Some(figure)) {
+                    this.active = pane;
+                }
+                this.mermaid_to_canvas(text, window, cx)
+            }
         })
         .detach();
         window.focus(&figure.focus_handle(cx), cx);
@@ -198,9 +208,10 @@ impl Shell {
     /// A Mermaid diagram of a note becomes a canvas diagram, next to the note, to carry on by hand. The note is
     /// not touched; what could not be read is counted.
     pub(super) fn mermaid_to_canvas(&mut self, source: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(made), Some(dir)) =
-            (logic::mermaid::to_diagram(source), self.diagram_dir().filter(|_| self.vault.is_some()))
-        else {
+        // Beside its note, whatever folder is chosen in the tree.
+        let beside = self.pane().path.as_deref().and_then(Path::parent).map(Path::to_path_buf);
+        let dir = beside.or_else(|| self.diagram_dir()).filter(|_| self.vault.is_some());
+        let (Some(made), Some(dir)) = (logic::mermaid::to_diagram(source), dir) else {
             return;
         };
         let name = self.pane().path.as_deref().map(vault::stem).unwrap_or_default();

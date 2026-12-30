@@ -130,6 +130,7 @@ impl Shell {
                 this.reload(cx);
             }
         });
+        crate::ui::pictures::follow(cx);
     }
 
     pub(super) fn set_vault(&mut self, root: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
@@ -152,6 +153,7 @@ impl Shell {
         self.dirs.clear();
         self.images.clear();
         self.recent.clear();
+        crate::ui::pictures::forget(cx);
         self.new_note(String::new(), cx);
         config::save_config(&root, &[]);
         window.focus(&self.pane().editor.focus_handle(cx), cx);

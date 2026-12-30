@@ -250,6 +250,25 @@ fn the_bar_holds_its_place(cx: &mut TestAppContext) {
     assert_eq!(scrolled(cx), px(0.));
 }
 
+/// The cursor of a long search is in sight in the frame that follows each key, with nothing else to draw it again.
+#[gpui::test]
+fn a_long_search_slides_with_each_key(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "find-slide");
+    cx.simulate_keystrokes("secondary-f");
+    let query = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).find_fields().unwrap().0);
+    let inside = |what: &str, cx: &mut Cx| {
+        let (field, caret) = (cx.debug_bounds("find-query").unwrap(), query.read_with(cx, |field, _| field.caret()));
+        let caret = caret.unwrap().x;
+        assert!(caret >= field.left() && caret <= field.right(), "{what}: {caret:?} in {field:?}");
+    };
+    cx.simulate_input(&"x".repeat(300));
+    inside("typed", cx);
+    cx.simulate_keystrokes("home");
+    inside("at the start", cx);
+    cx.simulate_keystrokes("end");
+    inside("at the end", cx);
+}
+
 /// Replacing at the edges: an empty replacement, one that holds the search, `$1` with no group, the last
 /// match (it goes round to the first), regular expressions that match nothing wide (`^`, `a*`).
 #[gpui::test]
@@ -338,4 +357,26 @@ fn the_bar_belongs_to_its_pane(cx: &mut TestAppContext) {
     let (bar, left, right) =
         (cx.debug_bounds("find-bar").unwrap(), cx.debug_bounds("pane-0").unwrap(), cx.debug_bounds("pane-1").unwrap());
     assert!(inside(bar, right) && apart(bar, left), "{bar:?} in {right:?}");
+}
+
+/// Replace opened on a match keeps the search that found it: the match is what is shown, not what was asked for.
+#[gpui::test]
+fn replace_keeps_a_search_by_pattern(cx: &mut TestAppContext) {
+    let mut w = super::properties::open(cx, "find-pattern", "a 12 b 345");
+    let finding = |w: &mut super::properties::Window| {
+        w.shell.read_with(w.cx, |s, cx| s.pane().editor.read(cx).finding(cx).map(|(query, _, n)| (query, n)))
+    };
+    let found = Some((r"\d+".to_string(), 2));
+    w.keys("secondary-f");
+    w.typed(r"\d+");
+    w.keys("alt-r");
+    assert_eq!(finding(&mut w), found);
+    w.keys("secondary-r");
+    assert_eq!(finding(&mut w), found);
+    // Closed on a match and opened again, the same search is there, whole.
+    w.keys("escape secondary-f");
+    assert_eq!(finding(&mut w), found);
+    // Another selection is a new search.
+    w.keys("escape secondary-home shift-right secondary-f");
+    assert_eq!(finding(&mut w).map(|(query, _)| query).as_deref(), Some("a"));
 }

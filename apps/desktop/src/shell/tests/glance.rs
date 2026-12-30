@@ -56,6 +56,9 @@ fn the_pointer_resting_on_a_link_shows_its_note(cx: &mut TestAppContext) {
     // The card is under the link; the pointer goes into it without losing it, and a click opens the note.
     let area = cx.debug_bounds("glance").unwrap();
     assert!(area.top() > link.y && area.size.height > px(100.), "{area:?}");
+    // The gesture that opens a link is not one to guess: the card tells it, inside its frame.
+    let how = cx.debug_bounds("glance-how").expect("how to open the link");
+    assert!(area.contains(&how.origin) && area.contains(&how.bottom_right()), "{how:?} in {area:?}");
     cx.simulate_mouse_move(area.center(), None, none);
     wait(cx, 1000);
     assert!(card(&shell, cx).is_some());

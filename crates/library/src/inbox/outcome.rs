@@ -67,7 +67,14 @@ impl Outcome {
             Outcome::AlreadyFiled(file) => {
                 format!("{item} {} {file}{stays}.", tr("is already filed as", "est déjà classé :"))
             }
-            Outcome::NoUrl => format!("{} {item}{stays}.", tr("No URL found in", "Aucune adresse web dans")),
+            Outcome::NoUrl => format!(
+                "{} {item}{stays}. {}",
+                tr("No web address in", "Aucune adresse web dans"),
+                tr(
+                    "Open it to add its address, then file it again.",
+                    "Ouvrez-le pour ajouter son adresse, puis rangez-le de nouveau."
+                )
+            ),
             Outcome::Offline => format!(
                 "{} {item}{stays}, {}.",
                 tr("Couldn't reach the network for", "Réseau injoignable pour"),

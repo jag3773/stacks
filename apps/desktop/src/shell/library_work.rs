@@ -2,6 +2,7 @@
 
 use ::library::{
     automatic::{Due, Mode},
+    export::Outcome,
     settings::Settings,
 };
 use host::Shelf;
@@ -80,7 +81,8 @@ pub(super) async fn carry_out(shelf: Arc<Shelf>, work: Work) -> Ran {
                     } else {
                         // Tried again in silence: it was told the first time.
                         let told = said.clone().filter(|_| tries == 0);
-                        ran.said.extend(told.map(|said| (Tone::Info, said, Some(Offer::ShowInbox))));
+                        let offer = library_inbox::next_for(&outcome, &path);
+                        ran.said.extend(told.map(|said| (Tone::Info, said, Some(offer))));
                         said
                     }
                 }
@@ -115,11 +117,16 @@ pub(super) async fn carry_out(shelf: Arc<Shelf>, work: Work) -> Ran {
             }
             ran.said.extend(ui.told());
         }
-        // In silence, as nobody asked: only a failure is told.
+        // In silence, as nobody asked: only a failure is told, or a file that is not replaced without a yes.
         Work::Export => {
-            let failure = library_export::write_out(&shelf).err().map(|why| why.to_string());
             let what = tr("Bibliography not exported", "Bibliographie non exportée");
-            ran.said.extend(failure.map(|why| failed(what, why)));
+            match library_export::write_out(&shelf, None).await.map(|done| done.outcome) {
+                Ok(Outcome::Foreign(found)) => {
+                    ran.said.push((Tone::Failed, library_export::not_exported(&found), Some(Offer::ExportOver)));
+                }
+                Ok(_) => {}
+                Err(why) => ran.said.push(failed(what, why.to_string())),
+            }
         }
         Work::Check(Due { path, .. }) => {
             let ui = Listener::default();

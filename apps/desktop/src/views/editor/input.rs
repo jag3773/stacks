@@ -72,6 +72,7 @@ impl EntityInputHandler for Editor {
             };
             self.sel = start + to(r.start)..start + to(r.end);
         }
+        self.typing = true;
     }
 
     fn bounds_for_range(
@@ -98,8 +99,13 @@ impl EntityInputHandler for Editor {
 }
 
 impl Editor {
-    /// Types `text` in place of the range, or of the selection of each cursor.
+    /// Types `text` in place of the range, or of the selection of each cursor: what it starts may be completed.
     pub(super) fn type_text(&mut self, range_utf16: Option<Range<usize>>, text: &str, cx: &mut Context<Self>) {
+        self.put_text(range_utf16, text, cx);
+        self.typing = true;
+    }
+
+    fn put_text(&mut self, range_utf16: Option<Range<usize>>, text: &str, cx: &mut Context<Self>) {
         // Multiple cursors: each receives the text, in place of its selection.
         if !self.more.is_empty() && range_utf16.is_none() && self.marked.is_none() {
             return self.each(cx, |this, cx| this.edit(this.sel.clone(), text, cx));

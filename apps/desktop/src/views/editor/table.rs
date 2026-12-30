@@ -714,19 +714,24 @@ impl Editor {
         self.set_table(range, &rows, (r, c), cx);
     }
 
+    /// Opens the grid that picks the size of a new table; in a code block, a table would be code.
+    pub(super) fn pick_table(&mut self, cx: &mut Context<Self>) {
+        if self.in_code(self.line_range(self.cursor()).start) {
+            return cx.emit(EditorEvent::Hint(tr("No table in a code block", "Pas de tableau dans un bloc de code")));
+        }
+        self.grid = Some((3, 3));
+        self.grid_typed.clear();
+        cx.notify();
+    }
+
     /// Puts an empty table at the cursor, on its own lines.
     pub(super) fn insert_table(&mut self, cols: usize, rows: usize, cx: &mut Context<Self>) {
         let c = self.cursor();
-        let line = self.line_range(c);
-        // An empty line separates it from what comes before: stuck to a quote, it would be part of it.
-        let above = self.content[..line.start].trim_end_matches(' ');
-        let apart = self.content[line.start..c].trim().is_empty() && (above.is_empty() || above.ends_with("\n\n"));
-        let lead = if apart { "" } else { "\n" };
-        let tail = if c == line.end { "" } else { "\n" };
+        let (from, lead, tail) = self.table_room(&(c..c));
         let table = md::new_table(cols, rows);
         self.push_undo(true);
-        self.edit(c..c, &format!("{lead}{}{tail}", md::format_table(&table, "")), cx);
-        if let Some((range, rows, _)) = self.table_at(c + lead.len()) {
+        self.edit(from..c, &format!("{lead}{}{tail}", md::format_table(&table, "")), cx);
+        if let Some((range, rows, _)) = self.table_at(from + lead.len()) {
             self.set_table(range, &rows, (0, 0), cx);
         }
     }

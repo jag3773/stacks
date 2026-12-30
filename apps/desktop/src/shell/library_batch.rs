@@ -219,11 +219,11 @@ impl Shell {
         // Not begun, it takes nothing: the way back is still whole.
         let (undo, still) = (Undo::Library(kept.clone()), tr("Not undone yet", "Pas encore annulé"));
         let again = undo.clone();
-        let began = self.start_job(
+        let began = self.start_whole_job(
             label,
             window,
             cx,
-            move |shelf, _| Box::pin(async move { shelf.take_back(&kept).await }),
+            move |shelf| Box::pin(async move { shelf.take_back(&kept).await }),
             move |this, done, window, cx| {
                 let done = match done {
                     Ok(done) => done,

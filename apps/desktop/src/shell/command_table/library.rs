@@ -7,10 +7,10 @@ pub(super) fn rows() -> Vec<CommandSpec> {
     vec![
         s::<AddSource>()
             .does(|this, window, cx| this.add_source(window, cx))
-            .label(tr("Add reference", "Ajouter une référence"))
+            .label(tr("Add source", "Ajouter une source"))
             .icon("i-book.svg")
             .group(Library)
-            .also("source doi isbn")
+            .also("reference doi isbn")
             .help(tr(
                 "Add a source to the library, from its DOI, ISBN, address or title",
                 "Ajouter une source à la bibliothèque, depuis son DOI, son ISBN, son adresse ou son titre",
@@ -120,8 +120,8 @@ pub(super) fn rows() -> Vec<CommandSpec> {
             .group(Library)
             .also("biblatex mendeley endnote")
             .help(tr(
-                "Bring in the references of a file of your vault: a preview says what will change",
-                "Faire entrer les références d'un fichier du coffre : un aperçu dit ce qui changera",
+                "Bring in the references of a file: a preview says what will change",
+                "Faire entrer les références d'un fichier : un aperçu dit ce qui changera",
             ))
             .edit(),
         s::<UndoImport>()

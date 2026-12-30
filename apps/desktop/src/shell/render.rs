@@ -79,17 +79,6 @@ impl Render for Shell {
                 self.keep(config::File::Panes, &state, cx);
                 self.panes_saved = state;
             }
-            let toasts = self.render_toasts(cx);
-            let toasts = div()
-                .absolute()
-                .bottom(px(54.))
-                .left_4()
-                .right_4()
-                .flex()
-                .flex_col()
-                .items_end()
-                .gap_2()
-                .children(toasts);
             // The left dock first: it settles which tool takes the keys.
             let docks = self.render_nav(window, cx);
             let docked = self.render_right_dock(window, cx);
@@ -102,8 +91,22 @@ impl Render for Shell {
                 .when(self.nav.panel() != Panel::Full, |d| d.child(note).children(comments).children(docked))
                 .children(self.palette.clone())
                 .children(self.render_dialog())
-                .child(toasts)
         };
+        // Over the welcome page as over the panes: a clone that fails there is said there. Its text is centred,
+        // that of the messages is not.
+        let toasts = self.render_toasts(cx);
+        let toasts = div()
+            .absolute()
+            .bottom(px(54.))
+            .left_4()
+            .right_4()
+            .flex()
+            .flex_col()
+            .items_end()
+            .gap_2()
+            .text_left()
+            .children(toasts);
+        let body = body.child(toasts);
 
         let content = div()
             .size_full()
@@ -281,10 +284,10 @@ impl Shell {
         self.load_property_names(cx);
         self.settle_lists(window, cx);
         self.track(cx);
-        let title = match (self.pane().displayed_path(), &self.vault) {
-            (Some(p), _) => vault::stem(p),
-            (None, Some(_)) => tr("New note", "Nouvelle note").to_string(),
-            (None, None) => "Stacks".to_string(),
+        // The window says what the active tab says; without a vault there is no tab.
+        let title = match self.vault {
+            Some(_) => self.tab_name(self.active, cx),
+            None => "Stacks".to_string(),
         };
         if title != self.title {
             window.set_window_title(&title);
@@ -505,6 +508,7 @@ impl Shell {
             .child(icon_button("close", "close.svg", t.danger_hover(), t).on_click(cx.listener(
                 |this, _, window, cx| {
                     if this.may_close_window(window, cx) {
+                        this.keep_size(Some(window));
                         window.remove_window();
                     }
                 },

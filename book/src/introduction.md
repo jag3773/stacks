@@ -27,6 +27,26 @@ Stacks speaks English and French, following the language of your system.
 
 ## Conventions in this guide
 
-- Keys are written for Linux and Windows. On macOS, read `Cmd` for `Ctrl`, and `Alt` for `Ctrl` when moving by word.
+- Keys are written for Linux and Windows. On a Mac, some differ: see [below](#on-a-mac).
 - The keys shown are the defaults. The help panel (`F1`) always shows the ones in effect, and lets you [change them](settings.md#changing-a-shortcut).
 - **Bold** names a button, a menu entry or a palette command, as written in the app.
+
+### On a Mac
+
+Read `Cmd` (⌘) for `Ctrl`, and `Option` (⌥) for `Alt`, and for `Ctrl` when moving or deleting by word. The menus and the help panel of the app write the keys with the signs of macOS: `⇧⌘P` is `Ctrl + Shift + P`. These do not follow the rule:
+
+| In this guide | On a Mac |
+|---|---|
+| `Ctrl + Tab`, `Ctrl + Shift + Tab`, `Ctrl + Shift + Page Up` and `Page Down` | the same, with `Control` |
+| `Ctrl + Space`, in a table file | `Control + Shift + Space`: macOS keeps `Control + Space` to change keyboard |
+| `Ctrl + M`, the panel on the whole window | `Control + Cmd + B`: `Cmd + M` puts the window in the Dock |
+| `Alt + Left` and `Alt + Right`, back and forward | `Cmd + [` and `Cmd + ]` |
+| `Alt + Shift + arrows`, from pane to pane | `Cmd + Option + arrows` |
+| `Delete`, on a file of the panel | `Cmd + Delete`, as in the Finder |
+| `Ctrl + Delete`, in a table file | `Cmd + Delete`, on the selected rows or columns |
+| `Delete`, on a card or a property | the `Delete` key, above `Return` |
+| `Shift + Delete`, in a list of the palette | `Shift` with that same key |
+| `F3` and `Shift + F3` | `Cmd + G` and `Cmd + Shift + G` too, while the search bar has the keys |
+| `Home` and `End` | `Cmd + Left` and `Cmd + Right` too; `Cmd + Delete` erases back to the start of the line |
+
+The menu bar holds the main commands, with the keys in effect. **Stacks Guide**, in its Help menu and in the command palette, opens this guide.

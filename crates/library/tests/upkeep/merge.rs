@@ -77,6 +77,11 @@ fn the_preview_and_the_result_are_said_in_words() {
     let r = go(&s, &[plan]);
     let said = in_english(|| r.message(&path(KEEP)));
     assert_eq!(said, "Merged 1 note into smith2020; 4 links in 2 notes now point to it.");
+    let one = MergeOutcome { links_changed: 1, files_changed: 1, ..r.clone() };
+    let said = in_english(|| one.message(&path(KEEP)));
+    assert_eq!(said, "Merged 1 note into smith2020; 1 link in 1 note now points to it.");
+    let none = MergeOutcome { links_changed: 0, files_changed: 0, ..r };
+    assert_eq!(in_english(|| none.message(&path(KEEP))), "Merged 1 note into smith2020.");
 }
 
 #[test]

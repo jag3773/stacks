@@ -28,7 +28,7 @@ impl Shell {
             return;
         }
         let label = tr("Name of the layout", "Nom de la disposition");
-        self.ask_text(label, window, cx, |this, name, _, cx| {
+        self.ask_text(label, None, window, cx, |this, name, _, cx| {
             this.flush(cx);
             let session = Session { panel: this.nav.line(), recent: Vec::new(), panes: this.panes_state() };
             let mut list = this.layouts();

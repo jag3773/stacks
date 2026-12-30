@@ -359,6 +359,7 @@ impl Editor {
         self.held = false;
         self.ac_index = 0;
         self.ac_dismissed = None;
+        self.typing = true;
         self.handles.hover = None;
         self.reveal = true;
         cx.notify();

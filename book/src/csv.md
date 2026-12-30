@@ -36,7 +36,7 @@ Click a cell, or use the wheel (`Shift + wheel` sideways) and the scroll bars.
 - Typing replaces the cell. `Enter` or `F2` opens it as it is.
 - `Enter` validates and goes down. `Tab` validates and goes right. `Esc` cancels.
 - `Delete` empties the selection.
-- A cell being written edits like any line of text: word moves, selection, paste.
+- A cell being written edits like any line of text: word moves, selection, paste, a click to place the cursor, two to take a word. A text longer than the room there is slides under the cursor.
 
 ## Rows and columns
 
@@ -55,7 +55,7 @@ With whole columns selected (`Ctrl + Space`), the same keys act on columns: as m
 
 `Ctrl + Z` and `Ctrl + Shift + Z` undo and redo. One undo takes each gesture back, a paste included, and the file gets its exact bytes again.
 
-The last column cannot be deleted. Columns and sorting read the whole file, which is fine up to a few hundred thousand rows. Moving columns on a row shorter than they are leaves it a few empty cells longer after the way back.
+The last column cannot be deleted, and a message says so. Columns and sorting read the whole file, which is fine up to a few hundred thousand rows. Moving columns on a row shorter than they are leaves it a few empty cells longer after the way back.
 
 ## Column widths
 
@@ -90,7 +90,7 @@ CSV and TSV files can be renamed (they keep their extension), moved, duplicated 
 
 ## Share a CSV or TSV
 
-- **Share / Export** in the table header opens **Copy as… (table/selection)** and **Export as… (table/selection)**.
+- **Share / Export** in the table header opens its menu under its button: **Copy as… (table/selection)** and **Export as… (table/selection)**.
 - Both offer TSV, CSV, Markdown and JSON, using current edits.
 - The scope follows the existing grid controls: several selected cells, or the whole table when only one cell is selected.
 - Exports choose a free filename beside the source and refuse to replace a name that becomes occupied. A message confirms the export or reports a failure.

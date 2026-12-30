@@ -65,10 +65,19 @@ impl Render for Editor {
                 this.each(cx, |this, cx| this.delete(Motion::WordRight, cx))
             }),
         )
+        .on_action(cx.listener(|this, _: &DeleteToStart, _, cx| {
+            this.each(cx, |this, cx| {
+                // At the start of a line, the line break before it, as the systems do.
+                let start = this.sel.is_empty() && this.line_range(this.cursor()).start == this.cursor();
+                this.delete(if start { Motion::Left } else { Motion::Home }, cx)
+            })
+        }))
         .on_action(cx.listener(|this, _: &SelectNext, _, cx| this.select_next(cx)))
         .on_action(cx.listener(|this, _: &SelectAll, _, cx| {
             this.more.clear();
-            this.move_to(0, cx);
+            // What the card hides is not taken: typing over the text would erase the properties, unseen.
+            let hidden = this.front.shown == front::Shown::Card;
+            this.move_to(if hidden { md::front_matter(&this.content) } else { 0 }, cx);
             this.select_to(this.content.len(), cx);
         }))
         .on_action(cx.listener(|this, _: &Newline, _, cx| this.each(cx, |this, cx| this.newline(cx))))
@@ -117,7 +126,12 @@ impl Render for Editor {
         .on_action(cx.listener(|this, _: &TableSortDesc, _, cx| this.table_op(TableOp::SortDesc, cx)))
         .on_action(cx.listener(|this, _: &TableTranspose, _, cx| this.table_op(TableOp::Transpose, cx)))
         .on_action(cx.listener(|this, _: &OpenEmbed, _, cx| this.open_embed_here(cx)))
-        .on_action(cx.listener(|this, _: &TableAutoSum, _, cx| this.auto_sum(cx)))
+        // Nothing to add up here: on a Mac the key goes on, and types its character (Option+= is ≠).
+        .on_action(cx.listener(|this, _: &TableAutoSum, _, cx| {
+            if !this.auto_sum(cx) && cfg!(target_os = "macos") {
+                cx.propagate();
+            }
+        }))
         .on_action(cx.listener(|this, _: &TableCopyResults, _, cx| this.copy_results(cx)))
         .on_action(cx.listener(|this, _: &AlignLeft, _, cx| this.align(":--", cx)))
         .on_action(cx.listener(|this, _: &AlignCenter, _, cx| this.align(":-:", cx)))
@@ -132,7 +146,12 @@ impl Render for Editor {
         .on_action(cx.listener(|this, _: &Comment, _, cx| this.comment(cx)))
         .on_action(cx.listener(|this, _: &Copy, _, cx| this.copy(false, cx)))
         .on_action(cx.listener(|this, _: &Cut, _, cx| this.copy(true, cx)))
-        .on_action(cx.listener(|this, _: &Paste, _, cx| this.each(cx, |this, cx| this.paste(cx))))
+        .on_action(cx.listener(|this, _: &Paste, _, cx| {
+            // What is pasted goes on with what was being typed, or with nothing.
+            let typing = this.typing;
+            this.each(cx, |this, cx| this.paste(cx));
+            this.typing = typing;
+        }))
         .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
         .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))
         // The bar's keys that also work from the note while it is open; its others are on the bar.

@@ -171,6 +171,7 @@ impl Shell {
         }
         window.focus(&find.query.focus_handle(cx), cx);
         self.put_tool(Mode::Search);
+        self.seat_tool(Mode::Search);
         self.vault_search(cx);
         self.settle_nav(window, cx);
     }
@@ -363,8 +364,7 @@ impl Shell {
         Some((text, at, wide))
     }
 
-    /// The two fields of the vault search, for a test.
-    #[cfg(test)]
+    /// The two fields of the vault search.
     pub(super) fn vault_fields(&self) -> Option<(Entity<Field>, Entity<Field>)> {
         self.vault_find.as_ref().map(|find| (find.query.clone(), find.with.clone()))
     }

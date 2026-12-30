@@ -4,7 +4,7 @@
 
 use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -188,6 +188,8 @@ pub struct Viewer {
     /// Requested tiles, oldest first, and those being drawn.
     tiles: VecDeque<Tile>,
     flying: Vec<Tile>,
+    /// Where the export button was drawn, for its menu.
+    export_at: std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
 }
 
 impl Focusable for Viewer {
@@ -213,6 +215,7 @@ impl Viewer {
             bounds: Bounds::default(),
             tiles: VecDeque::new(),
             flying: Vec::new(),
+            export_at: Default::default(),
         }
     }
 
@@ -220,6 +223,32 @@ impl Viewer {
     pub fn edit_on_canvas(&mut self, cx: &mut Context<Self>) {
         if let Source::Mermaid(text) = &self.source {
             cx.emit(ViewerEvent::ToCanvas(text.clone()));
+        }
+    }
+
+    /// Where the export button is in the window, once it was drawn.
+    pub fn export_button(&self) -> Option<Bounds<Pixels>> {
+        self.export_at.get()
+    }
+
+    /// The SVG file shown, if it is one.
+    pub fn file(&self) -> Option<&Path> {
+        match &self.source {
+            Source::File(path, _) => Some(path),
+            _ => None,
+        }
+    }
+
+    /// What the viewer says while there is nothing to show.
+    pub fn status(&self) -> Option<&'static str> {
+        let shown = self.doc.is_some() || self.picture.is_some();
+        match (&self.source, self.failed) {
+            _ if shown => None,
+            // The words of a picture opened from the tree.
+            (Source::Raster(_), true) => Some(tr("Unreadable image", "Image illisible")),
+            (Source::Raster(_), false) => Some(tr("Loading…", "Chargement…")),
+            (_, true) => Some(tr("This drawing cannot be read", "Ce dessin ne peut pas être lu")),
+            (_, false) => Some(tr("Drawing…", "Dessin en cours…")),
         }
     }
 
@@ -318,8 +347,9 @@ impl Viewer {
     /// The picture on screen, read by gpui in the background (animated GIF: its first frame).
     fn picture(&mut self, window: &mut Window, cx: &mut App) -> Option<Arc<RenderImage>> {
         let Source::Raster(path) = &self.source else { return None };
+        crate::ui::pictures::seen(path, cx);
         match window.use_asset::<ImgResourceLoader>(&Resource::Path(path.clone().into()), cx) {
-            Some(Ok(image)) => self.picture = Some(image),
+            Some(Ok(image)) => (self.picture, self.failed) = (Some(image), false),
             Some(Err(_)) => self.failed = self.picture.is_none(),
             None => {}
         }
@@ -486,14 +516,25 @@ impl Render for Viewer {
                     .on_click(cx.listener(|this, _, _, cx| this.zoom_by(1.25, cx))),
             )
             .when(matches!(self.source, Source::File(..)), |d| {
+                let export_at = self.export_at.clone();
                 d.child(
                     button("v-share", "export.svg", false, t)
+                        .debug_selector(|| "v-share".into())
                         .tooltip(tip(
                             tr("Share / Export", "Partager / Exporter"),
                             crate::ui::keys::of(cx, &crate::actions::ShareDocument),
                             t,
                         ))
-                        .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)),
+                        .child(
+                            canvas(move |bounds, _, _| export_at.set(Some(bounds)), |_, _, _, _| {})
+                                .absolute()
+                                .size_full(),
+                        )
+                        // The keys come to the viewer first: the menu is for the document that has them.
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            window.focus(&this.focus, cx);
+                            window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)
+                        })),
                 )
             });
         // A Mermaid class, sequence or state diagram can be carried on by hand, on the canvas.
@@ -510,6 +551,7 @@ impl Render for Viewer {
                 .occlude()
                 .child(
                     button("v-to-canvas", "pencil.svg", false, t)
+                        .debug_selector(|| "v-to-canvas".into())
                         .tooltip(tip(tr("Edit on the canvas", "Modifier sur le canevas"), String::new(), t))
                         .on_click(cx.listener(|this, _, _, cx| this.edit_on_canvas(cx))),
                 )
@@ -517,12 +559,7 @@ impl Render for Viewer {
         let note = |text: &'static str| {
             div().absolute().inset_0().flex().items_center().justify_center().text_color(t.soft).child(text)
         };
-        let shown = self.doc.is_some() || self.picture.is_some();
-        let status = match (shown, self.failed) {
-            (false, true) => Some(note(tr("This drawing cannot be read", "Ce dessin ne peut pas être lu"))),
-            (false, false) => Some(note(tr("Drawing…", "Dessin en cours…"))),
-            _ => None,
-        };
+        let status = self.status().map(note);
         div()
             .id("viewer")
             .size_full()

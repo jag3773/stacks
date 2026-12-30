@@ -79,18 +79,31 @@ impl Shell {
                     sheet.update(cx, |sheet, _| sheet.moved(moved));
                 }
             }
+            // A picture is read under its new name from now on.
+            if let Some(FileView { path, kind: FileKind::Image }) = this.pane().file() {
+                this.follow_alone(&path.clone(), cx);
+            }
             this.pane_mut().new_dir = this.pane_mut().new_dir.as_ref().map(shift);
             this.pane_mut().path = this.pane_mut().path.as_ref().map(shift);
             if reload && this.pane().path.as_deref() == Some(to) {
                 this.reload(cx);
             }
         });
-        self.nav.reveal(to);
+        // The selection keeps to its file, and the tree stays as it is unfolded: what the app files by itself must not
+        // move it. A move that was asked for is shown by its caller.
+        self.nav.set_sel(self.nav.sel().as_ref().map(shift));
+        self.nav.set_followed(self.nav.followed().as_ref().map(shift));
         self.files_changed(cx);
     }
 
     /// Moves the note or folder to the vault's trash (`.trash`).
     pub(super) fn trash(&mut self, root: &Path, path: &Path, cx: &mut Context<Self>) {
+        // What is being typed goes with the note: it is there when the note comes back.
+        self.each_pane(|this| {
+            if this.pane().path.as_ref().is_some_and(|open| open.starts_with(path)) {
+                this.keep_card(cx);
+            }
+        });
         self.flush(cx);
         let trashed = match vault::trash(root, path) {
             Ok(trashed) => trashed,

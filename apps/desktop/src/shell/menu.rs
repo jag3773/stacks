@@ -32,7 +32,7 @@ impl Shell {
         let link = menu.as_ref().and_then(|menu| menu.text().cloned()).flatten();
         cx.notify();
         if let Do::Share(choice) = what {
-            if let Some(pane) = share.filter(|p| self.share_choices(*p).contains(&choice)) {
+            if let Some(pane) = share.filter(|p| self.share_choices(*p, cx).contains(&choice)) {
                 self.active = pane;
                 self.share_document(choice, window, cx);
             }
@@ -41,6 +41,7 @@ impl Shell {
         match (what, tab) {
             (Do::CloseTab, Some(tab)) => return self.close_tab(tab, window, cx),
             (Do::CloseOtherTabs, Some(tab)) => return self.close_other_tabs(tab, window, cx),
+            (Do::ReopenTab, Some(_)) => return self.reopen_tab(window, cx),
             (Do::CloseTabsInPane, Some(tab)) => return self.close_tabs_in_pane(self.group_of(tab), window, cx),
             _ => {}
         }
@@ -107,11 +108,14 @@ impl Shell {
         match (what, target) {
             (Do::MoveTo, Some(_)) => self.ask_move(all, window, cx),
             (Do::Open, Some(path)) => self.open_from_nav(&path, window, cx),
+            // Another app opens it: a pane made for it would stay empty.
+            (Do::OpenAside, Some(path)) if vault::is_attachment(&path) => self.open_from_nav(&path, window, cx),
             (Do::OpenAside, Some(path)) => self.open_aside(&path, window, cx),
             (Do::NewNote, _) => {
                 self.nav.open_dir(dir.clone());
-                self.nav.set_sel(Some(dir));
-                self.new_note_here(window, cx);
+                self.nav.set_sel(Some(dir.clone()));
+                // This folder, whatever the vault says of its new notes.
+                self.new_note_in(Some(dir), window, cx);
             }
             (Do::FromTemplate, _) => {
                 self.nav.open_dir(dir.clone());
@@ -249,9 +253,18 @@ impl Shell {
         }
     }
 
+    /// The file the active pane shows: the picture or the table as well as the note. None under a list page or the
+    /// health page: the note they hide is not what one acts on.
+    pub(super) fn file_shown(&self) -> Option<&PathBuf> {
+        self.pane().displayed_path().filter(|_| !self.pane().listed())
+    }
+
     /// A row menu's entry on the file of the active pane; "Show as a list" lists its folder.
     pub(super) fn file_do(&mut self, what: Do, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(path) = self.pane().path.clone() else { return };
+        let Some(path) = self.file_shown().cloned() else {
+            let first = tr("Open a file first", "Ouvrez d'abord un fichier");
+            return self.say(Tone::Info, first, cx);
+        };
         let target = if matches!(what, Do::List) { path.parent().map(Path::to_path_buf) } else { Some(path) };
         self.menu_do(what, target, window, cx)
     }
@@ -369,7 +382,7 @@ impl Shell {
         let Some(menu) = self.menu.as_ref() else { return Vec::new() };
         if let Some(pane) = menu.share_of() {
             return vec![
-                self.share_choices(pane).into_iter().map(|choice| (choice.label(), Do::Share(choice))).collect(),
+                self.share_choices(pane, cx).into_iter().map(|choice| (choice.label(), Do::Share(choice))).collect(),
             ];
         }
         let is_dir = menu.target().is_none_or(|p| self.dirs.contains(p));
@@ -384,6 +397,9 @@ impl Shell {
             groups[0].push((tr("Close other tabs", "Fermer les autres onglets"), Do::CloseOtherTabs));
             groups[0]
                 .push((tr("Close all tabs in this pane", "Fermer tous les onglets de ce volet"), Do::CloseTabsInPane));
+            if !self.closed.is_empty() {
+                groups[1].push((tr("Reopen closed tab", "Rouvrir l'onglet fermé"), Do::ReopenTab));
+            }
         } else if menu.block() {
             // A block's handle: what it can become, move or duplicate it, copy it, delete it.
             use editor::BlockOp;
@@ -406,8 +422,11 @@ impl Shell {
             if web {
                 groups[0].push((tr("Copy the address", "Copier l'adresse"), Do::CopyAddress));
             }
-            groups[1].push((label::<editor::Cut>(), Do::Cut));
-            groups[1].push((label::<editor::Copy>(), Do::Copy));
+            // Nothing selected, nothing to cut.
+            if self.pane().editor.read(cx).has_selection() {
+                groups[1].push((label::<editor::Cut>(), Do::Cut));
+                groups[1].push((label::<editor::Copy>(), Do::Copy));
+            }
             groups[1].push((label::<editor::Paste>(), Do::Paste));
             if self.pane().editor.read(cx).in_table() {
                 // In a table: its rows, its columns, then the table.
@@ -428,7 +447,11 @@ impl Shell {
                 groups[2].push((label::<editor::Highlight>(), Do::Highlight));
                 groups[2].push((label::<editor::InlineCode>(), Do::Code));
                 groups[2].push((
-                    if web { tr("Edit the link", "Modifier le lien") } else { tr("Make a link", "Faire un lien") },
+                    if link.as_ref().is_some_and(|l| !matches!(l, Link::Tag(_))) {
+                        tr("Edit the link", "Modifier le lien")
+                    } else {
+                        tr("Make a link", "Faire un lien")
+                    },
                     Do::Link,
                 ));
                 groups[2].push((
@@ -451,7 +474,9 @@ impl Shell {
         } else {
             if !is_dir && !many {
                 groups[0].push((tr("Open", "Ouvrir"), Do::Open));
-                groups[0].push((tr("Open to the side", "Ouvrir à côté"), Do::OpenAside));
+                if !menu.target().is_some_and(|path| vault::is_attachment(path)) {
+                    groups[0].push((tr("Open to the side", "Ouvrir à côté"), Do::OpenAside));
+                }
             }
             if tree && !many {
                 groups[1].push((tr("New note here", "Nouvelle note ici"), Do::NewNote));
@@ -504,7 +529,7 @@ impl Shell {
         let t = self.theme;
         let groups = self.menu_groups(cx);
         let chosen = menu.chosen();
-        let at = menu.at();
+        let (at, corner) = (menu.at(), menu.corner());
         let target = menu.target().cloned();
         let entry = |i: usize, (label, what): (&'static str, Do), cx: &mut Context<Self>| {
             let target = target.clone();
@@ -564,7 +589,7 @@ impl Shell {
                 // The menu is as wide as its longest label with its shortcut, whatever
                 // the font, and stays in the window, even opened near an edge.
                 .child(
-                    gpui::anchored().position(at).snap_to_window_with_margin(t.px(8.)).child(
+                    gpui::anchored().anchor(corner).position(at).snap_to_window_with_margin(t.px(8.)).child(
                         crate::ui::widgets::floating(t)
                             .debug_selector(|| "menu".into())
                             .track_focus(&self.menu_focus)

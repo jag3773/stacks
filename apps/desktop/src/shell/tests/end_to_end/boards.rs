@@ -16,7 +16,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext, here: &Path) {
     cx.simulate_input("tableau zzz");
     cx.simulate_keystrokes(&format!("{word}-backspace"));
     cx.simulate_input("kanban");
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let on_board = |cx: &mut gpui::VisualTestContext| {
         cx.update(|window, cx| shell.read(cx).pane().board.focus().is_focused(window))

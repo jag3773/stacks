@@ -3,7 +3,7 @@
 <!-- Written by the test `shortcuts_page_is_current` from `help_sections` (src/shell/keymap.rs).
      Do not edit by hand: run `make docs`. -->
 
-Every line of the help panel (`F1`), with the default keys of Linux and Windows. On macOS, read `Cmd` for `Ctrl`, and `Alt` for `Ctrl` when moving by word. Moving between panes is `Cmd + Alt + arrows`, and back and forward are `Cmd + [` and `Cmd + ]`.
+Every line of the help panel (`F1`), with the default keys of Linux and Windows. On macOS, read `Cmd` (⌘) for `Ctrl`, and `Option` (⌥) for `Alt`, and for `Ctrl` when moving by word: [what else differs there](introduction.md#on-a-mac).
 
 `Ctrl+P › word` means: open the palette and type that word. A line without keys has no default shortcut. Any line that names an action can be given keys in the help panel: see [Changing a shortcut](settings.md#changing-a-shortcut).
 
@@ -22,7 +22,7 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 |  | Copy the open reference in the format of the bibliography file |
 |  | Write the bibliography file of the settings, for Pandoc, Quarto or LaTeX |
 |  | Bring a Zotero library in, or complete what is here: a preview says what will change |
-|  | Bring in the references of a file of your vault: a preview says what will change |
+|  | Bring in the references of a file: a preview says what will change |
 |  | Give the notes the text they had before the last import |
 |  | Press the button of the last message: undo, review or show |
 | `Ctrl+Shift+Y` | The library: the list of your sources |
@@ -91,6 +91,7 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 |  | Save the note as PDF (A4, unsaved edits included); pictures, figures and embeds that cannot be printed are listed |
 | `Ctrl+click` | Open a \[\[link\]\], \#tag or URL |
 | `F1` / `Ctrl+/` | This help |
+|  | The user guide, in the browser |
 | `Ctrl+Q` | Save and quit; stay open if saving fails |
 
 ## Navigation
@@ -156,6 +157,8 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | `F2` | Panel: rename |
 | `Ctrl+D` | Panel: duplicate |
 | `Delete` | Panel: move to the trash |
+|  | Rename the open file; the links to it follow |
+|  | Move the open file to the trash; the message that says so undoes it |
 | `Ctrl+click` / `Shift+click` | Select several rows: move, duplicate, trash them together |
 | Right click | Copy the link or the path, set an icon, show a folder or a tag as a list… |
 | `Tab` | From the panel: go from button to button (Shift+Tab: back); Enter or Space presses it |
@@ -345,7 +348,7 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | `Ctrl+D` | Several cursors: select the word, then its next occurrence (Esc: back to one) |
 | `Alt+click` | Add a cursor |
 | `Ctrl+K` | Link: \[text\](address) from the selection; on a link, change its address |
-| Embed a section | !\[\[Note\#Heading\]\] alone on a line shows that heading and what is under it, up to the next heading of the same level, in place and live: !\[\[Note\]\] the whole note (without its front matter), !\[\[Note\#^id\]\] the block that ends with ^id. Framed, with the source's name at the top right: a click on it, or a double click on the frame, opens the note there (Alt+Left comes back). Typing !\[\[Note\# offers the headings of the note, \#^ its blocks. Read-only; an embed that leads back to itself says so, and three levels are shown at most. Renaming the note or the heading rewrites the embeds and links to it |
+| Embed a section | !\[\[Note\#Heading\]\] alone on a line shows that heading and what is under it, up to the next heading of the same level, in place and live: !\[\[Note\]\] the whole note (without its front matter), !\[\[Note\#^id\]\] the block that ends with ^id. Framed, with the source's name at the top right: a click on it, or a double click on the frame, opens the note there (Back returns). Typing !\[\[Note\# offers the headings of the note, \#^ its blocks. Read-only; an embed that leads back to itself says so, and three levels are shown at most. Renaming the note or the heading rewrites the embeds and links to it |
 | `Alt+Enter` | On the line of an embed: open its note, at the section |
 | `Ctrl+Shift+M` | Comment the selection or the line (in a table: the cell, or the taken row, column or table); on a comment, resolve it |
 | `Ctrl+P › comments` | Comments: show their panel, jump to one (a badge on the speech bubble counts them) |

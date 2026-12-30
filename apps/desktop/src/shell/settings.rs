@@ -14,8 +14,12 @@ impl Shell {
         if let Some(palette) = &self.palette {
             palette.update(cx, |p, cx| p.set_theme(theme, cx));
         }
-        if let Some(find) = &self.settings.find {
-            find.update(cx, |f, cx| f.set_theme(theme, cx));
+        let vault = self.vault_fields().into_iter().flat_map(|(query, with)| [query, with]);
+        for field in vault.chain(self.settings.find.clone()).chain(self.help.find.clone()) {
+            field.update(cx, |f, cx| f.set_theme(theme, cx));
+        }
+        if let Some(edit) = &self.settings.edit {
+            edit.set_theme(theme, cx);
         }
         cx.notify();
     }

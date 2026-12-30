@@ -161,3 +161,35 @@ fn the_vault_health_page(cx: &mut TestAppContext) {
         "# Lundi\n\n[[Recettes]] puis [[Absente|à voir]]\n"
     );
 }
+
+/// A card being written beside the page says what it said before the fix: written after it, it would undo it.
+#[gpui::test]
+fn a_fixed_link_is_not_put_back_by_the_card_being_written(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "health-board");
+    let board = |card: &str| format!("---\nkanban: true\n---\n# Projet\n\n## Un\n\n- [ ] {card}\n");
+    let note = root.join("Projet.md");
+    fs::write(&note, board("voir [[Recetes]]")).unwrap();
+    fs::write(root.join("Recettes.md"), "# Recettes\n").unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    cx.simulate_resize(size(px(1600.), px(900.)));
+    fold_panel(&shell, cx);
+    shell.update_in(cx, |s, window, cx| {
+        s.open(&note, window, cx);
+        s.board_write(crate::views::kanban::Slot::Card(0, 0), window, cx);
+    });
+    settle(cx);
+    cx.simulate_input(" !");
+    shell.update_in(cx, |s, window, cx| {
+        assert!(s.add_pane(Side::Right, window, cx));
+        s.open_health(window, cx);
+    });
+    settle(cx);
+    click(cx, "health-fix-all");
+    // Back on the board: what is open there is written.
+    shell.update_in(cx, |s, window, cx| {
+        s.focus_group(0, window, cx);
+        s.board_commit(false, window, cx);
+        s.flush(cx);
+    });
+    assert_eq!(fs::read_to_string(&note).unwrap(), board("voir [[Recettes]] !"));
+}

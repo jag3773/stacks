@@ -122,7 +122,7 @@ What lands in the note is plain Markdown.
 Pointing at a line shows a grip on its left (`⋮⋮`). A block is a heading, a line of text, a list item with what is indented under it, a quote or a panel, a code block, or a table.
 
 - **Drag the grip** to move the block. A line shows where it lands.
-- **Click the grip** to select the block and open its menu: turn it into text, a heading, a list, a quote or a code block; duplicate it; move it up or down; copy, cut, comment or delete it.
+- **Click the grip** to select the block and open its menu: turn it into text, a heading, a list, a quote or a code block; duplicate it; move it up or down; copy, cut, comment or delete it. The comment goes on the first line of the block that has text, after its `#`, `-` or `>`.
 - **The `+`** left of the grip adds a line under the block and opens the `/` list.
 - `Alt + Up` and `Alt + Down` move the block of the cursor. In a table, they move its row.
 
@@ -131,7 +131,8 @@ Blank lines between blocks travel with them. The first line, the title of the no
 ## Links in the text
 
 - `[text](address)` is a link to an address with a protocol (`https://`, `mailto:`…). A file of the vault is linked with `[[name]]` instead.
-- `Ctrl + K` makes the selection a link, `[text](address)`. On a link, it selects the address to change it. It does not work over several cells of a table.
+- `Ctrl + K` makes the selection a link, `[text](address)`; the `#` or `-` of its line stays outside. On a link, it selects the address, or the note of a `[[link]]`, to change it.
+- A link holds on a single line. Over several lines, or in a code block, Stacks says why it makes none. It does not work over several cells of a table.
 - `Ctrl + V` over a selection: a pasted address makes it a link.
 - `Ctrl + click` opens a `[[link]]`, a `#tag`, a URL or a `[text](address)` link.
 
@@ -142,7 +143,7 @@ Links between notes are covered in [Links, embeds and files](links.md). Type `[@
 - `Ctrl + D` selects the word under the cursor. Pressed again, it adds a cursor on its next occurrence.
 - `Alt + click` adds a cursor where you click (not in a table).
 
-What you type, delete or move then applies to every cursor, and one undo undoes it for all. `Esc` goes back to one cursor.
+What you type, delete or move then applies to every cursor, and one undo undoes it for all. Copy and cut take every selection, each on its line. `Esc` goes back to one cursor.
 
 ## Outline
 
@@ -156,12 +157,12 @@ Headings inside code blocks are not listed.
 
 ## Copy and share
 
-- **Share / Export**, at the right of the status line or in the command palette, opens the menu for the current document. Its default shortcut is `Ctrl + Alt + E`. Use arrows, `Enter` and `Esc`.
+- **Share / Export**, at the right of the status line or in the command palette, opens the menu for the current document. With several panes, the button is for the document above it. Its default shortcut is `Ctrl + Alt + E`. Use arrows, `Enter` and `Esc`.
 - **Copy note as Markdown** copies the original Markdown, including front matter and comments.
 - **Copy note as plain text** removes presentation using the rules below.
-- **Save a Markdown copy…** and **Save a text copy…** ask for a destination. An occupied name is refused, even after the system dialog confirms replacement. Choose another name.
+- **Save a Markdown copy…** and **Save a text copy…** ask for a destination. A file is never replaced, even after the system dialog confirms it: the copy gets a number (`Note 2.md`), and the message gives its name.
 - These actions use the **whole note**, including unsaved edits. A selected passage does not change their scope. The original path, text and unsaved state stay as they were.
-- Saving publishes a complete copy atomically. A filesystem that cannot support this operation reports a failure.
+- Saving publishes a complete copy atomically. On a disk that cannot do so in one step, such as many USB keys, a copy stopped halfway (the app is killed, the key is pulled out) can leave an empty file with its name and a hidden one beside it, but never a part of the copy under its name.
 - A message confirms a copy or saved file, or explains a failure. Cancelling the destination dialog writes nothing.
 - `Ctrl + Shift + C` still copies the code block the cursor is in, otherwise the whole note as Markdown. `Ctrl + C` copies the selected passage.
 
@@ -203,9 +204,10 @@ Limits:
 
 | Key | Action |
 |---|---|
-| `Ctrl + Z`, `Ctrl + Shift + Z` (or `Ctrl + Y`) | undo, redo |
+| `Ctrl + Z`, `Ctrl + Shift + Z` (or `Ctrl + Y`) | undo, redo. A change made to the open note by another app, or in a list, is a step of its own. |
 | `Ctrl + ←` `→`, `Ctrl + Backspace` | move, delete by word |
 | `Ctrl + Home`, `Ctrl + End` | start, end of the note |
-| `Ctrl + A` `C` `X` `V` | select all, copy, cut, paste |
+| `Cmd + Delete` (macOS) | delete to the start of the line |
+| `Ctrl + A` `C` `X` `V` | select all, copy, cut, paste. While the properties show as a card, select all takes the text and leaves them. |
 | Double click, triple click | select a word, a line. Keep dragging to extend by words, by lines. |
 | `Ctrl + +` (or `Ctrl + =`), `Ctrl + -`, `Ctrl + 0` | bigger, smaller, default text size |

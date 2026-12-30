@@ -40,6 +40,10 @@ impl Fail {
     pub fn text(&self) -> String {
         let text = match self {
             Fail::Told(text) => return text.clone(),
+            Fail::Missing if cfg!(target_os = "macos") => tr(
+                "git is not installed: open the Terminal, run \"xcode-select --install\", then try again.",
+                "git n'est pas installé : ouvrez le Terminal, lancez « xcode-select --install », puis réessayez.",
+            ),
             Fail::Missing => tr(
                 "git is not installed: install it (git-scm.com, or your package manager), then try again.",
                 "git n'est pas installé : installez-le (git-scm.com, ou votre gestionnaire de paquets), puis réessayez.",
@@ -191,6 +195,12 @@ pub fn explain(stderr: &str) -> String {
     last.trim_start_matches("fatal: ").trim_start_matches("error: ").to_string()
 }
 
+/// macOS has a `git` that only tells that Apple's developer tools, git among them, are not installed.
+fn placeholder(stderr: &str) -> bool {
+    let first = stderr.trim_start();
+    first.starts_with("xcode-select:") || first.starts_with("xcrun: error: invalid active developer path")
+}
+
 /// Folder name of a cloned vault: the last piece of the address (a URL, an SSH
 /// address, or a path, Windows style included), without `.git`.
 pub fn folder_of(url: &str) -> String {
@@ -229,10 +239,14 @@ fn call(root: &Path, args: &[&str]) -> Result<Output, Fail> {
         let _ = std::fs::OpenOptions::new().create(true).append(true).open(&empty);
         command.env("GIT_CONFIG_GLOBAL", empty).env("GIT_CONFIG_NOSYSTEM", "1");
     }
-    command.output().map_err(|e| match e.kind() {
+    let out = command.output().map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => Fail::Missing,
         _ => Fail::Told(e.to_string()),
-    })
+    })?;
+    match !out.status.success() && placeholder(&String::from_utf8_lossy(&out.stderr)) {
+        true => Err(Fail::Missing),
+        false => Ok(out),
+    }
 }
 
 /// What git answers, or why it failed.
@@ -254,7 +268,9 @@ pub fn linked(root: &Path) -> Result<bool, Fail> {
     not_home(root)?;
     let out = call(root, &["rev-parse", "--show-toplevel"])?;
     if !out.status.success() {
-        return Ok(false);
+        // Any other failure is told: a repository git refuses to read is not one to connect.
+        let why = String::from_utf8_lossy(&out.stderr);
+        return if why.contains("not a git repository") { Ok(false) } else { Err(Fail::Told(explain(&why))) };
     }
     let top = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
     if std::fs::canonicalize(top).ok() != std::fs::canonicalize(root).ok() {
@@ -581,9 +597,7 @@ pub fn connect(root: &Path, url: &str) -> Result<(), Fail> {
     {
         run(root, &["init", "-q"])?;
     }
-    if linked(root).is_err() {
-        return Err(Fail::Odd(Odd::Inside));
-    }
+    linked(root)?;
     // The trash stays on this machine.
     if let Some(ignored) = ignored {
         crate::atomic::write(&ignore, ignored).map_err(|e| Fail::Told(e.to_string()))?;
@@ -630,6 +644,23 @@ mod tests {
             [("Né.md".to_string(), [true, true, true]), ("dir/gone.md".to_string(), [true, false, true])]
         );
         assert!(unmerged("").is_empty());
+    }
+
+    #[test]
+    fn knows_the_git_that_only_says_it_is_missing() {
+        assert!(placeholder("xcode-select: note: No developer tools were found, requesting install.\n"));
+        assert!(placeholder("xcrun: error: invalid active developer path (/Library/Developer/CommandLineTools)\n"));
+        assert!(!placeholder("fatal: not a git repository (or any of the parent directories): .git\n"));
+        assert!(!placeholder("fatal: unable to access 'https://x/xcode-select: notes.git'\n"));
+    }
+
+    /// A `.git` that git cannot read is not a vault without git: its address is not asked for.
+    #[test]
+    fn a_repository_that_cannot_be_read_is_told() {
+        let vault = TempDir::new("git-unreadable");
+        assert_eq!(linked(&vault), Ok(false));
+        fs::write(vault.join(".git"), "nothing git knows\n").unwrap();
+        assert!(matches!(linked(&vault), Err(Fail::Told(why)) if why.contains(".git")));
     }
 
     #[test]

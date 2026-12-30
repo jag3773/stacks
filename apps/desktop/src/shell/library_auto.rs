@@ -22,7 +22,7 @@ const NEXT: Duration = Duration::from_secs(30);
 /// What ends within this time is told at once.
 const TOGETHER: Duration = Duration::from_secs(2);
 /// Lines told one by one; past that many, they are counted.
-const LINES: usize = 3;
+pub(super) const LINES: usize = 3;
 
 #[derive(Default)]
 pub(super) struct Automation {
@@ -193,14 +193,15 @@ impl Shell {
                 self.say(Tone::Done, said, cx);
             }
         }
-        let (stayed, others): (Vec<_>, Vec<_>) =
-            others.into_iter().partition(|(_, _, offer)| *offer == Some(Offer::ShowInbox));
+        let (stayed, others): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|(_, _, offer)| matches!(offer, Some(Offer::ShowInbox | Offer::AddAddress(_))));
         if stayed.len() > 1 {
             let what = tr("items stay in the inbox", "éléments restent dans la boîte de réception");
             let said = format!("{} {what}", logic::lang::number(stayed.len()));
             self.say_offering(Tone::Info, said, Offer::ShowInbox, cx);
         } else {
-            stayed.into_iter().for_each(|(tone, said, _)| self.say_offering(tone, said, Offer::ShowInbox, cx));
+            stayed.into_iter().for_each(|(tone, said, offer)| self.say_all(tone, said, None, offer, cx));
         }
         self.say_these(others, cx);
     }

@@ -98,10 +98,22 @@ impl Field {
         cx.notify();
     }
 
+    /// The theme it is drawn with, for a test.
+    #[cfg(test)]
+    pub fn theme(&self) -> Theme {
+        self.theme
+    }
+
     /// How far a scrolling field has moved its text, for a test.
     #[cfg(test)]
     pub fn scrolled(&self) -> Pixels {
         self.scroll.get()
+    }
+
+    /// Where the cursor was last drawn, for a test.
+    #[cfg(test)]
+    pub fn caret(&self) -> Option<Point<Pixels>> {
+        self.layout.as_ref()?.position_for_index(self.line.cursor())
     }
 
     fn changed(&mut self, cx: &mut Context<Self>) {
@@ -226,13 +238,17 @@ impl Render for Field {
             return field.child(shown);
         }
         // The cursor kept in sight: after drawing, the line moves by what it went out of the frame.
-        let (scroll, at, room) = (self.scroll.clone(), self.line.cursor(), t.px(6.));
+        let (scroll, at, len, room) = (self.scroll.clone(), self.line.cursor(), self.text().len(), t.px(6.));
+        let this = cx.entity_id();
         let follow = canvas(
             |_, _, _| (),
-            move |frame, _, window, _| {
+            move |frame, _, _, cx| {
                 let Some(caret) = layout.position_for_index(at) else { return };
-                let x = caret.x - layout.bounds().left();
+                let left = layout.bounds().left();
+                let (x, end) = (caret.x - left, layout.position_for_index(len).map_or(caret.x, |end| end.x) - left);
                 let was = scroll.get();
+                // A shorter text took the place of a long one: no more is hidden at its start than has to be.
+                let most = (end + room - frame.size.width).max(gpui::px(0.));
                 let now = if x - was > frame.size.width - room {
                     x - frame.size.width + room
                 } else if x < was {
@@ -240,9 +256,12 @@ impl Render for Field {
                 } else {
                     was
                 };
-                if now != was {
-                    scroll.set(now.max(gpui::px(0.)));
-                    window.refresh();
+                let now = now.min(most);
+                // Less is a rounding, which must not ask for frame after frame.
+                if (now - was).abs() > gpui::px(0.5) {
+                    scroll.set(now);
+                    // During drawing, `Window::refresh` has no effect: request the render afterwards.
+                    cx.defer(move |cx| cx.notify(this));
                 }
             },
         );

@@ -69,10 +69,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     drag(cx, (350., 40.), (350., 40.));
     cx.simulate_keystrokes("delete");
     assert_eq!((saved().shapes.len(), saved().links.len()), (1, 0));
-    // The diagram is among the vault's images; Escape gives control back to the note.
+    // The diagram is among the vault's images. Escape leaves it shown.
     assert!(shell.read_with(cx, |s, _| s.images.contains(&file)));
     cx.simulate_keystrokes("escape escape");
-    cx.run_until_parked();
+    settle(cx);
+    assert!(shell.read_with(cx, |s, _| s.pane().drawing().is_some()));
+    j.back_to_note(cx);
     assert!(shell.read_with(cx, |s, _| s.pane().file().is_none() && s.pane().drawing().is_none()));
 
     // `![[` offers the vault's images and diagrams; Enter completes the name.
@@ -197,7 +199,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let edited = Diagram::from_svg(&written).unwrap();
     assert!(written.lines().any(|l| l == unknown) && edited.shapes.len() == 2 && edited.shapes[1].id == 10);
     cx.simulate_keystrokes("escape escape");
-    cx.run_until_parked();
+    j.back_to_note(cx);
     assert!(shell.read_with(cx, |s, _| s.pane().file().is_none()));
     fs::remove_file(&newer).unwrap();
     fs::remove_file(&mixed).unwrap();
@@ -257,7 +259,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("secondary-z");
     assert!(!canvas.read_with(cx, |c, _| c.diagram().rich) && saved(&old).contains("version 1\n"));
     cx.simulate_keystrokes("escape escape");
-    cx.run_until_parked();
+    j.back_to_note(cx);
     fs::remove_file(&old).unwrap();
     // The texts at the ends of an arrow: Tab goes from one to the next, one step of undo for the
     // three; a text can be dragged along the stroke.
@@ -329,7 +331,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("backspace backspace backspace backspace backspace backspace escape");
     assert_eq!(drawn(cx).links[0].end_text, "");
     cx.simulate_keystrokes("escape escape");
-    cx.run_until_parked();
+    j.back_to_note(cx);
     fs::remove_file(&ends).unwrap();
     // A class: typed as UML notation, it grows to hold its lines and is drawn with its styles.
     cx.simulate_keystrokes("secondary-shift-d");
@@ -357,7 +359,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     );
     // Typing a text with a lone `---` and nothing else makes no class of it: it is drawn as typed.
     cx.simulate_keystrokes("escape escape");
-    cx.run_until_parked();
+    j.back_to_note(cx);
     fs::remove_file(&class).unwrap();
     // Relationships: `k` opens the menu, a letter picks one. Each of them is drawn with its look,
     // and recognised again from the file.
@@ -421,7 +423,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let diamond = canvas.read_with(cx, |c, _| c.diagram().shapes.last().cloned().unwrap());
         assert_eq!((diamond.form, diamond.w, diamond.h), (diagram::Form::Branch, 40., 40.));
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&rel).unwrap();
     }
     // An association class: a dotted line from a class to the middle of an association, which follows it.
@@ -466,7 +468,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let first = canvas.read_with(cx, |c, _| c.diagram().links[0].clone());
         assert_eq!(Relation::of(&first), Some(Relation::Generalization));
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&ac).unwrap();
     }
     // Containers: a package of five classes moves as one, a class dragged out leaves it, a class dragged in
@@ -530,7 +532,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_keystrokes("secondary-a delete");
         assert_eq!(drawn(cx).shapes.len(), 0);
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&hold).unwrap();
     }
     // A package diagram and an object diagram, made of what the engine already has: containers, notation, relationships.
@@ -614,7 +616,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let underlined = svg.matches("text-decoration=\"underline\"").count();
         assert_eq!(underlined, 2, "only the two instances: {svg}");
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&pk).unwrap();
     }
     // A use case diagram: a system boundary that holds use cases, actors outside, and the relationships between them.
@@ -709,7 +711,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             "{svg}"
         );
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&uc).unwrap();
     }
     // The library: `s` opens it, typing searches it, Enter picks the first shape, a click draws it at its size
@@ -781,7 +783,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         assert_eq!((d.shapes.len(), d.links.len(), d.rich), (2, 1, true));
         assert_eq!(saved(&new), d.to_svg(diagram::COLORS[0]));
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&lib).unwrap();
         fs::remove_file(&new).unwrap();
     }
@@ -820,7 +822,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_keystrokes("secondary-z");
         assert_eq!(drawn(cx).shapes[2].y, wall.y);
         cx.simulate_keystrokes("escape escape");
-        cx.run_until_parked();
+        j.back_to_note(cx);
         fs::remove_file(&way).unwrap();
     }
     diagrams_behaviour::run(j, cx);

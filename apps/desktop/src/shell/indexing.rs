@@ -220,12 +220,14 @@ impl Shell {
                 });
                 let Ok(Some((look, made, given, listed))) = next else { return };
                 let work = index.clone();
+                // The pause this sets is counted on the same clock (`watch`), which tests move by hand.
+                let clock = cx.background_executor().clone();
                 let (found, look, took, icons) = cx
                     .background_executor()
                     .spawn(async move {
-                        let start = Instant::now();
+                        let start = clock.now();
                         let found = take_in(&work, &look, listed);
-                        let took = look.all.then(|| start.elapsed());
+                        let took = look.all.then(|| clock.now() - start);
                         // A sync or an agent may have changed them.
                         let icons = look.all.then(|| vault::load_icons(work.vault().root()).ok()).flatten();
                         (found, look, took, icons)

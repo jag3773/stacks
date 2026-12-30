@@ -116,12 +116,28 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
         click_count: 1,
     });
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Beta"]), 1));
-    // Down to one tab: its row stays where it was, and Ctrl+W on the last tab of the last pane does nothing.
+    // Down to one tab: its row stays where it was. Ctrl+W on the last tab of the last pane leaves a new empty note,
+    // which has no cross and stays when it is asked to close.
     cx.simulate_keystrokes("secondary-w");
     cx.run_until_parked();
     assert_eq!(cx.debug_bounds("tabs-0"), Some(bar));
-    cx.simulate_keystrokes("secondary-w");
+    for _ in 0..2 {
+        cx.simulate_keystrokes("secondary-w");
+        settle(cx);
+        assert_eq!(tabs(&shell, cx, 0), (vec![None], 0));
+        assert!(cx.debug_bounds("tab-close-0").is_none(), "nothing to close");
+    }
+    cx.simulate_keystrokes("secondary-alt-t");
+    settle(cx);
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha"]), 0));
+    // So does its cross.
+    let at = cx.debug_bounds("tab-close-0").unwrap().center();
+    cx.simulate_click(at, gpui::Modifiers::none());
+    settle(cx);
+    assert_eq!(tabs(&shell, cx, 0), (vec![None], 0));
+    cx.simulate_keystrokes("secondary-alt-t");
+    assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha"]), 0));
+    assert!(cx.debug_bounds("tabs-more-0").is_none(), "one tab: the bar holds them all");
 
     // Two notes of the same name in two folders: each tab says its folder.
     fs::create_dir(root.join("Ici")).unwrap();
@@ -159,6 +175,15 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
             "tab {which} {shown:?} out of {bar:?}"
         );
     }
+    // A button at the end of the bar lists them all: the way to those out of sight.
+    let more = cx.debug_bounds("tabs-more-0").expect("a button for the tabs the bar has no room for");
+    assert!(more.right() <= bar.right() && more.left() >= cx.debug_bounds("tabs-row-0").unwrap().right());
+    cx.simulate_click(more.center(), gpui::Modifiers::none());
+    cx.simulate_input("alpha");
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    assert_eq!(tabs(&shell, cx, 0).1, 0);
+    cx.simulate_keystrokes("ctrl-shift-tab");
 
     // The tabs come back at the next start, in their order, the shown one shown; a file gone
     // since is dropped without a word.

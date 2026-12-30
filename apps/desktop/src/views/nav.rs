@@ -89,6 +89,8 @@ pub struct Menu {
     tab: Option<usize>,
     /// Share/export menu, pinned to the document tab that opened it.
     share: Option<usize>,
+    /// `at` is its bottom left corner, not its top one: it opens over what is under it.
+    above: bool,
     /// The entry the arrow keys are on.
     chosen: Option<usize>,
     /// What had the focus before it opened, to give it back.
@@ -121,6 +123,11 @@ impl Menu {
         Menu { at, share: Some(pane), ..Default::default() }
     }
 
+    /// Opens upwards from its place.
+    pub fn above(self) -> Self {
+        Menu { above: true, ..self }
+    }
+
     /// Opened from the keyboard: the arrows start on the first entry.
     pub fn by_keys(self) -> Self {
         Menu { chosen: Some(0), ..self }
@@ -133,6 +140,11 @@ impl Menu {
 
     pub fn at(&self) -> Point<Pixels> {
         self.at
+    }
+
+    /// The corner of the menu that is at its place.
+    pub fn corner(&self) -> gpui::Anchor {
+        if self.above { gpui::Anchor::BottomLeft } else { gpui::Anchor::TopLeft }
     }
 
     pub fn target(&self) -> Option<&PathBuf> {
@@ -231,6 +243,7 @@ pub enum Do {
     CloseTab,
     CloseOtherTabs,
     CloseTabsInPane,
+    ReopenTab,
 }
 
 /// Formats available from the current document's sharing menu.
@@ -291,6 +304,7 @@ impl Do {
             Do::CloseTab => of(cx, &crate::actions::ClosePane),
             Do::CloseOtherTabs => of(cx, &crate::actions::CloseOtherTabs),
             Do::CloseTabsInPane => of(cx, &crate::actions::CloseTabsInPane),
+            Do::ReopenTab => of(cx, &crate::actions::ReopenTab),
             Do::Cut => of(cx, &editor::Cut),
             Do::Copy => of(cx, &editor::Copy),
             Do::Paste => of(cx, &editor::Paste),
@@ -396,6 +410,8 @@ pub struct Nav {
     right_dragging: bool,
     /// Tools stacked in a dock and folded down to their header.
     folded: HashSet<Mode>,
+    /// The size of the window, written beside the panel in its file (`shell/window_size.rs`).
+    window: Option<(f32, f32)>,
 }
 
 impl Nav {
@@ -407,9 +423,9 @@ impl Nav {
     /// The panel another vault had (`line`, as `line()` writes it): its views, docks and widths come back;
     /// what pointed into the vault left (selection, open folders) is reset.
     pub fn restore(&mut self, line: &str) {
-        let native_bar = self.native_bar;
+        let (native_bar, window) = (self.native_bar, self.window);
         *self = Self::from_line(self.focus.clone(), line);
-        self.native_bar = native_bar;
+        (self.native_bar, self.window) = (native_bar, window);
         self.save();
     }
 
@@ -426,6 +442,7 @@ impl Nav {
             right_shown: saved.right_shown,
             right_dragging: false,
             folded: saved.folded,
+            window: saved.window,
             panel: saved.panel,
             list_w: px(saved.list_w),
             graph_w: px(saved.graph_w),
@@ -451,12 +468,23 @@ impl Nav {
     }
 
     pub fn save(&self) {
-        config::keep(config::File::Layout, &format!("{}\n", self.line()));
+        config::keep(config::File::Layout, &format!("{}\n", dock::write(&self.layout())));
     }
 
-    /// The panel on one line: the left view, the panel's state and widths, then the docks.
+    /// The window has a new size: it is written with the panel.
+    pub fn keep_window(&mut self, size: (f32, f32)) {
+        self.window = Some(size);
+        self.save();
+    }
+
+    /// The panel on one line: the left view, the panel's state and widths, then the docks. A vault or a named
+    /// layout keeps this line: the size of the window is not in it.
     pub fn line(&self) -> String {
-        let layout = dock::Layout {
+        dock::write(&dock::Layout { window: None, ..self.layout() })
+    }
+
+    fn layout(&self) -> dock::Layout {
+        dock::Layout {
             mode: self.left_mode(),
             panel: self.panel,
             list_w: f32::from(self.list_w),
@@ -466,8 +494,8 @@ impl Nav {
             right_shown: self.right_shown.clone(),
             right_w: f32::from(self.right_w),
             folded: self.folded.clone(),
-        };
-        dock::write(&layout)
+            window: self.window,
+        }
     }
 
     pub fn focus(&self) -> &FocusHandle {

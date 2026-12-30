@@ -69,31 +69,67 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let made = cx.background_executor().spawn(async move { shortcut::capture_shortcut(&exe) }).await;
             this.update(cx, |this, cx| {
-                let told = match made {
-                    shortcut::Shortcut::Bound(keys) => logic::lang::colon(
-                        tr("Quick capture, from anywhere", "Capture rapide, depuis n'importe où"),
-                        keys,
-                    ),
-                    shortcut::Shortcut::Unbound(keys) => format!(
-                        "{keys} {}",
-                        tr(
-                            "is taken: choose the keys of “Stacks: capture” in Settings › Keyboard",
-                            "est pris : choisir les touches de « Stacks : capture » dans Réglages › Clavier"
-                        )
-                    ),
-                    shortcut::Shortcut::Manual(command) => {
-                        cx.write_to_clipboard(ClipboardItem::new_string(command));
-                        tr(
-                            "Capture command copied: paste it into a new shortcut of your system settings",
-                            "Commande de capture copiée : la coller dans un nouveau raccourci des réglages du système",
-                        )
-                        .to_string()
-                    }
-                };
-                this.say(Tone::Done, told, cx);
+                let (tone, told) = told(&made);
+                if let shortcut::Shortcut::Manual(command) = made {
+                    cx.write_to_clipboard(ClipboardItem::new_string(command));
+                }
+                this.say(tone, told, cx);
             })
             .ok();
         })
         .detach();
+    }
+}
+
+/// What the person is told of the shortcut asked for: done, or what is left to do, where it can be done.
+fn told(made: &shortcut::Shortcut) -> (Tone, String) {
+    match made {
+        shortcut::Shortcut::Bound(keys) => (
+            Tone::Done,
+            logic::lang::colon(tr("Quick capture, from anywhere", "Capture rapide, depuis n'importe où"), keys),
+        ),
+        shortcut::Shortcut::Unbound(keys) => (
+            Tone::Info,
+            format!(
+                "{keys} {}",
+                tr(
+                    "is taken: choose the keys of “Stacks: capture” in Settings › Keyboard",
+                    "est pris : choisir les touches de « Stacks : capture » dans Réglages › Clavier"
+                )
+            ),
+        ),
+        // The settings of macOS give keys to menus and to its own services, not to a command: Shortcuts does.
+        shortcut::Shortcut::Manual(_) if cfg!(target_os = "macos") => (
+            Tone::Info,
+            tr(
+                "Command copied. In the Shortcuts app, make a shortcut with the action Run Shell Script, paste the command there, then give the shortcut its keys",
+                "Commande copiée. Dans l'app Raccourcis, créer un raccourci avec l'action Exécuter un script Shell, y coller la commande, puis lui donner des touches",
+            )
+            .to_string(),
+        ),
+        shortcut::Shortcut::Manual(_) => (
+            Tone::Info,
+            tr(
+                "Capture command copied: paste it into a new shortcut of your system settings",
+                "Commande de capture copiée : la coller dans un nouveau raccourci des réglages du système",
+            )
+            .to_string(),
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A step left to the person is not said as a thing done, and on a Mac it is one that macOS allows.
+    #[test]
+    fn what_is_left_to_do_is_said_where_it_can_be_done() {
+        assert_eq!(told(&shortcut::Shortcut::Bound("Super+N".into())).0, Tone::Done);
+        assert_eq!(told(&shortcut::Shortcut::Unbound("Super+N".into())).0, Tone::Info);
+        let (tone, text) = told(&shortcut::Shortcut::Manual("stacks --capture".into()));
+        assert_eq!(tone, Tone::Info);
+        assert_eq!(text.contains("Raccourcis"), cfg!(target_os = "macos"), "{text}");
+        assert_eq!(text.contains("réglages du système"), !cfg!(target_os = "macos"), "{text}");
     }
 }

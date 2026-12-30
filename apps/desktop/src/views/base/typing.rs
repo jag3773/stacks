@@ -13,16 +13,17 @@ pub(super) struct Typing {
 }
 
 impl ListView {
-    /// The cell that has the keys is typed in; a box is checked.
+    /// The cell that has the keys is typed in; a box is checked, and so is an empty cell among boxes.
     pub(super) fn edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(cx);
         let (line, column) = self.at;
         let Some(row) = self.row_at(line) else { return };
         let Some(property) = self.shown.rows.columns.get(column).and_then(|column| column.property()) else { return };
         let (note, property, old) = (row.path.clone(), property.to_string(), self.value(row, column).clone());
+        let boxes = self.shown.columns.get(column).is_some_and(|look| look.boxes);
         match &old {
-            PropertyValue::Bool(on) => {
-                let value = PropertyValue::Bool(!on);
+            value if matches!(value, PropertyValue::Bool(_)) || (boxes && value.is_empty()) => {
+                let value = PropertyValue::Bool(*value != PropertyValue::Bool(true));
                 self.wrote(&note, &property, value.clone());
                 cx.emit(ListEvent::Edit(CellEdit { note, property, was: old, change: Change::Set(value) }));
                 return cx.notify();

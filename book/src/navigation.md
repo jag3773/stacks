@@ -7,8 +7,8 @@ The [palette](first-steps.md#find-anything-the-palette) (`Ctrl + P`) finds and c
 On the first launch a panel is open on the left. From top to bottom:
 
 - the logo, back and forward, and the button that folds the panel;
-- **Find or run anything**, which opens the command palette (`F10`);
-- the places: **Library** and **Inbox** (see [The library](library.md)), **Notes** (with their number), **Calendar** and **Graph**. The place shown is on a tint;
+- **Find or run anything**, which opens [the palette](first-steps.md#find-anything-the-palette) (`Ctrl + P`): the notes, and the commands;
+- the places: **Library** and **Inbox** (see [The library](library.md)), **Notes** (with their number), **Calendar** and **Graph**. The place shown is on a tint. From the library or the graph, **Notes** goes back to the note you read last;
 - what the place holds: for the notes, the tree of the vault. Point at its title, or press `Tab`, for the buttons that sort and create;
 - a strip of small buttons: new note, recent notes, tags, links, search, trash, sync and settings.
 
@@ -28,7 +28,7 @@ The rail holds, at the top: the command palette, back and forward, the views, se
 
 - **Fold**: press the key of the view on display, or click its icon. The panel folds back to the rail.
 - **Resize**: drag the line between the panel and the note. Dragged all the way left, the panel folds to its rail. All the way right, it takes the whole window. Double-click the line for the default width.
-- **Whole window**: `Ctrl + M`, or the arrows button at the top of the panel, puts the panel on the whole window, and back.
+- **Whole window**: `Ctrl + M` (`Control + Cmd + B` on macOS), or the arrows button at the top of the panel, puts the panel on the whole window, and back.
 
 Views can also sit on the right of the window, or stack. See [Docks](tabs-and-panes.md#docks).
 
@@ -43,7 +43,7 @@ The same keys work in every view. The calendar has its own arrows.
 | `←` `→` | tree and tags: fold or unfold a folder or a tag. Graph: move to the nearest note on that side. |
 | `Tab` | graph: walk through the notes linked to the selected one |
 | `Tab`, `Shift + Tab` | tree, recent and tags: go along the buttons of the panel and of the rail. A ring shows which one has the keys; `Enter` or `Space` presses it. |
-| `F2`, `Delete` | tree, recent and tags: rename the selected note or folder, move it to the trash |
+| `F2`, `Delete` (`Cmd + Delete` on macOS) | tree, recent and tags: rename the selected note or folder, move it to the trash. For the open file, from anywhere: **Rename the file…** and **Delete the file (to the trash)** in the palette |
 | `Ctrl + Shift + N` | new folder, next to the selected line of the tree |
 | `Esc` | back to the note |
 
@@ -91,7 +91,7 @@ One dot per note, bigger with its links.
 - Names show for the open note, its neighbours and the most linked notes. Pointing at any dot shows its name, and lights up the notes it is linked to. A dot without links leaves the others as they are.
 - Drag the background to move around. Scroll to zoom. The target button glides back to the whole graph.
 - Drag a note to move it: the notes linked to it follow, the closest ones the most.
-- With the graph on the whole window, a click only selects. `Enter` or a double click brings the note back.
+- With the graph as a tab or on the whole window, a click only selects. `Enter` or a double click brings the note back.
 
 Links to notes that do not exist yet are left out.
 

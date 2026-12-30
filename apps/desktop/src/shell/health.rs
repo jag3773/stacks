@@ -114,6 +114,7 @@ impl Shell {
         if self.vault.is_none() {
             return;
         }
+        self.nav.give_note_room();
         // What is being typed counts: it is saved before the scan reads the index.
         self.flush(cx);
         match self.panes.iter().position(|pane| pane.health().is_some_and(HealthPage::is_of_vault)) {
@@ -234,10 +235,12 @@ impl Shell {
     /// and is saved; any other is written on disk. False if nothing changed.
     fn fix_note(&mut self, path: &Path, change: impl Fn(&str) -> Option<String>, cx: &mut Context<Self>) -> bool {
         if let Some(tab) = self.panes.iter().position(|pane| pane.path.as_deref() == Some(path)) {
-            let editor = self.panes[tab].editor.clone();
-            let Some(text) = change(editor.read(cx).text()) else { return false };
-            editor.update(cx, |e, cx| e.rewrite(&text, cx));
             return self.in_pane(tab, |this| {
+                // What is being typed in it comes first: written after, it would undo the change.
+                this.keep_card(cx);
+                let editor = this.pane().editor.clone();
+                let Some(text) = change(editor.read(cx).text()) else { return false };
+                editor.update(cx, |e, cx| e.rewrite(&text, cx));
                 this.pane_mut().dirty = true;
                 this.flush_one(cx)
             });
@@ -305,6 +308,7 @@ impl Shell {
                     match vault::rename(&copy, &original) {
                         Ok(()) => {
                             self.relocate(&copy, &original, true, cx);
+                            self.nav.reveal(&original);
                             let name = original.file_name().unwrap_or_default().to_string_lossy().into_owned();
                             let said = tr(
                                 "Copy kept; the original is in the trash, to restore under another name if needed:",

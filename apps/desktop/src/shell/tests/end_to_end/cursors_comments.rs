@@ -84,7 +84,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(!closed && shell.read_with(cx, |s, _| s.comments_shut));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("commentaires");
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("enter");
     cx.simulate_input("revoir");
     cx.simulate_keystrokes("enter");
     assert!(
@@ -206,7 +206,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     j.load(cx, "rien", 0);
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("commentaires");
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("enter");
     assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Info, "commentaires")));
     shell.update(cx, |s, _| s.toasts.clear());
 }

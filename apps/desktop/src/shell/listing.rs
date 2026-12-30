@@ -25,6 +25,7 @@ pub(super) fn lists(of: &Path, note: &Note) -> bool {
 impl Shell {
     /// Opens the list page of a folder, or of a tag (`#tag`); typing goes to its filter.
     pub(super) fn open_listing(&mut self, of: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.nav.give_note_room();
         let theme = self.theme;
         let filter = cx.new(|cx| Field::new("", theme, cx));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
@@ -39,6 +40,14 @@ impl Shell {
         self.pane_mut().peek = false;
         self.pane_mut().set_cover(Cover::Listing(Listing::new(of, filter)));
         cx.notify();
+    }
+
+    /// The page that had the keys went, and a list or a table is under it: the keys go there. Given to the note, which
+    /// is under both, they would close it (`settle_pane`).
+    pub(super) fn uncover_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.focused(cx).is_none() && self.pane().file().is_some() && !self.pane().listed() {
+            self.focus_pane(self.active, window, cx);
+        }
     }
 
     /// List page: the columns ("Note", then the front-matter keys) and, sorted, the notes of the

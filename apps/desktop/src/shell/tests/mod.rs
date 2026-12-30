@@ -2,14 +2,20 @@
 //! shell, the views and the vault on disk are checked. Pure functions are tested in their own
 //! modules instead.
 
+mod base_rows;
 mod bases;
 mod benches;
 mod beside;
+mod board_field;
 mod board_header;
+mod board_outside;
 mod calendar_head;
 mod canvas_nesting;
 mod canvas_text;
+mod clipboard;
+mod command_gaps;
 mod current_file;
+mod diagram_ways;
 mod docks;
 mod drops;
 mod editing;
@@ -33,29 +39,45 @@ mod layout;
 mod layouts;
 mod library;
 mod linked;
+#[cfg(target_os = "macos")]
+mod mac_keys;
+#[cfg(target_os = "macos")]
+mod mac_menus;
 mod meanwhile;
+mod messages_lift;
+mod messages_stay;
 mod missing;
 mod motion;
+mod offered;
+mod on_selection;
+mod page_over;
 mod palette_commands;
+mod pane_buttons;
 mod panel_rows;
+mod panel_ways;
 mod panes;
 #[cfg(unix)]
 mod paste_failure;
 mod picture_size;
+mod pictures_outside;
 mod places;
 mod properties;
 mod properties_yaml;
 mod render_pure;
 mod safety;
 mod save_close;
+mod select_all;
 mod settings_page;
+mod share_buttons;
 mod shared_index;
 mod sharing;
 mod sheet_header;
+mod sheet_typing;
 mod sheet_widths;
 mod shortcuts_page;
 mod table_open;
 mod tabs;
+mod tabs_in_view;
 mod two_editors;
 mod vault_find;
 mod vault_health;
@@ -63,7 +85,11 @@ mod vault_switch;
 mod vim;
 mod vim_page;
 mod vim_rc;
+mod welcome_says;
 mod window;
+mod window_size;
+mod window_title;
+mod writing_keys;
 
 use super::*;
 use crate::{ui::theme::contrast, views::editor::grid};

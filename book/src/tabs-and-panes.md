@@ -7,12 +7,14 @@ A pane holds as many files as you like, as in a code editor.
 - **Opening**: a click on a file in the tree, a note chosen in the palette, a link followed, a new note: each opens in a tab of its own, right of the one shown. If the file is already open, its tab comes to the front instead. A note is open only once.
 - **Previewing**: browsing the tree with the arrows previews notes in a single tab, in italics. The next note browsed replaces it. Opening it for good keeps it.
 - **The row of tabs** is the top of the page. An orange line runs under the tab shown (a grey one in the panes the keys are not in). A click shows a tab. Its cross, or the middle button, closes it. A dot in place of the cross says it is not saved yet.
+- **More tabs than the row holds**: a small arrow at its right end lists them all. The mouse wheel scrolls the row. The tab shown comes wholly into view when it changes, when its name does, and when the row gets wider or narrower.
+- **The title of the window** is the name of the tab shown: a note, a list, the library, the settings, the graph. It is what the system shows where it lists the windows.
 
 | Key | Action |
 |---|---|
 | `Ctrl + Tab`, `Ctrl + Shift + Tab` | next, previous tab |
 | `Ctrl + Shift + Page Up`, `Page Down` | move the tab along the bar |
-| `Ctrl + W` | close the tab, saving what it holds first. The pane goes with its last tab. |
+| `Ctrl + W` | close the tab, saving what it holds first. The pane goes with its last tab; the last tab of the window gives way to a new empty note. |
 | `Ctrl + Alt + T` | reopen the last tab closed |
 
 A right click on a tab opens its menu, which the arrows, `Enter` and `Escape` also work:
@@ -20,6 +22,7 @@ A right click on a tab opens its menu, which the arrows, `Enter` and `Escape` al
 - **Close**: that tab, as `Ctrl + W` does.
 - **Close other tabs**: every tab of its pane but the one clicked, even if it was not the one shown. It stays, shown, with the focus.
 - **Close all tabs in this pane**: the pane goes, the other panes keep their tabs.
+- **Reopen closed tab**, once one was closed: the last one comes back, as `Ctrl + Alt + T` does.
 
 **Close all files**, in the palette, closes every tab of every pane, the graph and the calendar included (they go back to their dock). The window is left with one pane on a new empty note, and comes back that way at the next start. These three also have a line in the palette and can be given a shortcut. Closing never deletes a file: each tab is saved first, a new note with text is kept as a note, and only a new note left empty leaves nothing behind. A tab that cannot be saved stays open with its edits while the others close; the first one gets the focus. `Ctrl + Alt + T` reopens the closed files one by one, the last first.
 
@@ -48,9 +51,9 @@ Tabs come back at the next start. A tab out of sight keeps its text, cursor and 
 
 - A new pane opens on the palette, to choose what goes there. Each pane shows anything Stacks can show.
 - A pane is split only if both halves keep room to write: 300 px wide, 200 px high. Otherwise a message says so. The very first split folds the panel onto its rail when that is enough.
-- The pane with the focus is marked by a line at its top, and a thin accent ring. The palette, the tree and the shortcuts act on it.
+- The pane with the focus is marked by a line at its top, and a thin accent ring. The palette, the tree and the shortcuts act on it. A button of the status line, of a board, of a table or of a diagram acts on the pane it is in, which then has the focus.
 - A note already shown in one pane is not opened twice: the focus moves to it.
-- The layout comes back at the next launch.
+- The layout comes back at the next launch, and the window opens at the size it had, in the middle of the screen. If the screen is smaller now, the window fits in it. Full screen, a maximized window and the place of the window are not remembered.
 
 | Key | Action |
 |---|---|
@@ -61,7 +64,7 @@ Tabs come back at the next start. A tab out of sight keeps its text, cursor and 
 | `Ctrl + Enter` in the palette | open the chosen note in the pane beside |
 | `Ctrl + Shift + click` on a `[[link]]` | open it in the pane beside |
 
-**Open to the side** in the menu of the tree does the same. The palette also has **Move the tab to the pane on the left** (right, above, below; a pane is split off when there is none on that side) and **Even out the panes**.
+**Open to the side** in the menu of the tree does the same, but for an attachment such as a PDF, which another app opens. The palette also has **Move the tab to the pane on the left** (right, above, below; a pane is split off when there is none on that side) and **Even out the panes**.
 
 **Sizes**: every border between panes can be dragged, down to the smallest size of a pane. A double click shares that split evenly. A window too small for every pane shows the one with the focus alone, and all of them again once it is big enough.
 
@@ -97,4 +100,4 @@ Each view of the panel can live on either side of the notes. So the tree and the
 - **Drag** a view by its title to put it elsewhere. A line shows where it lands in a dock. While it is dragged, a strip on the right edge of the window opens the right dock. `Esc` lets go without moving anything.
 - **As a tab**: the graph and the calendar also open as a tab of a pane, to get room: the button next to the arrow, or **Open the graph or the calendar as a tab**. Closing the tab gives the view back to its dock.
 
-The right dock hides when the window leaves the notes too little room. Where everything is comes back at the next launch.
+The right dock hides when the window leaves the notes too little room. A view asked for then opens on the left, under the others, and lives there from then on. Where everything is comes back at the next launch.

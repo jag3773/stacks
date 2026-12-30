@@ -77,6 +77,7 @@ impl Editor {
         self.copied = None;
         self.grid = None;
         self.ac_index = 0;
+        self.typing = false;
         self.goal_x = None;
         self.reveal = true;
         cx.emit(EditorEvent::Changed);
@@ -249,6 +250,7 @@ impl Editor {
         self.edit(range, "", cx);
         self.renumber(cx);
         self.realign(cx);
+        self.typing = true;
     }
 
     pub(super) fn newline(&mut self, cx: &mut Context<Self>) {
@@ -381,11 +383,11 @@ impl Editor {
             return;
         }
         self.push_undo(true);
-        let held = std::mem::replace(&mut self.held, true);
+        let (held, typing) = (std::mem::replace(&mut self.held, true), self.typing);
         for (range, text) in edits.iter().rev() {
             self.splice(range.clone(), text, cx);
         }
-        self.held = held;
+        (self.held, self.typing) = (held, typing);
     }
 
     /// Lines put at the start of line `at` (or after the last), typed or dropped:

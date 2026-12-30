@@ -97,6 +97,7 @@ actions!(
         Delete,
         DeleteWordLeft,
         DeleteWordRight,
+        DeleteToStart,
         Left,
         Right,
         Up,
@@ -287,6 +288,10 @@ pub enum EditorEvent {
     OpenAt(logic::embed::Target, bool),
     /// Something the user asked for did not happen (a pasted picture that could not be saved): the shell tells them.
     Failed(String),
+    /// A command has nothing to do where the cursor is: why, told without alarm.
+    Hint(&'static str),
+    /// Files copied in the system's file manager, pasted: filed and linked as dropped ones are, at that byte.
+    PasteFiles(Vec<PathBuf>, usize),
     /// A source chosen to be cited, once the page is asked for.
     Locate(Citable),
     /// `:w`, `:q` or `:wq` in Vim mode: save the note, close its tab.
@@ -363,6 +368,9 @@ pub struct Editor {
     cells: grid::Cache,
     ac_index: usize,
     ac_dismissed: Option<usize>,
+    /// The last gesture wrote text: only then does the completion list show. A click or an arrow in a finished
+    /// link, or on a `/`, opens nothing.
+    typing: bool,
     /// The sources found for what is typed after `[@`.
     cited: Option<Cited>,
     /// Table picker open under the cursor: chosen columns and rows.
@@ -448,6 +456,8 @@ pub struct Editor {
     #[cfg(test)]
     counts: (usize, usize, usize),
     laid_out: Option<LayoutKey>,
+    /// The changes of the pictures on disk that this layout knows of (`ui::pictures`).
+    pictures: u64,
     /// An image or a diagram is still loading: the layout will be redone.
     loading: bool,
     /// Total height of the lines, and indices of the lines that carry a copy button.
@@ -527,6 +537,7 @@ impl Editor {
             cells: grid::Cache::default(),
             ac_index: 0,
             ac_dismissed: None,
+            typing: false,
             cited: None,
             grid: None,
             grid_typed: String::new(),
@@ -571,6 +582,7 @@ impl Editor {
             #[cfg(test)]
             counts: (0, 0, 0),
             laid_out: None,
+            pictures: 0,
             loading: false,
             total_y: px(0.),
             opening: Vec::new(),
@@ -608,6 +620,7 @@ impl Editor {
         self.undo = Snapshots::default();
         self.redo = Snapshots::default();
         self.last_edit = None;
+        self.typing = false;
         self.edited_at = usize::MAX;
         self.scroll_y = px(0.);
         self.table_x.clear();
@@ -616,6 +629,23 @@ impl Editor {
         self.vim_loaded(false);
         self.reveal = true;
         cx.notify();
+    }
+
+    /// The same note as the disk has it now, changed by another program or another view: what could be undone
+    /// still can, the change itself first.
+    pub fn reread(&mut self, text: String, cursor: usize, cx: &mut Context<Self>) {
+        let (mut undo, mut redo) = (std::mem::take(&mut self.undo), std::mem::take(&mut self.redo));
+        if text != self.content {
+            undo.push(self.content.clone(), self.sel.clone());
+            redo = Snapshots::default();
+        }
+        self.load(text, cursor, cx);
+        (self.undo, self.redo) = (undo, redo);
+    }
+
+    /// Something is selected, in the text or by a table's handle: there is something to copy.
+    pub fn has_selection(&self) -> bool {
+        !self.sel.is_empty() || self.more.iter().any(|(sel, _)| !sel.is_empty()) || self.pick_cells().is_some()
     }
 
     pub fn set_theme(&mut self, theme: Theme, cx: &mut Context<Self>) {

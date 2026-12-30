@@ -12,7 +12,10 @@ mod prepare;
 mod report;
 mod undo;
 
-use logic::{lang::tr, path::VaultPath};
+use logic::{
+    lang::{quoted, tr},
+    path::VaultPath,
+};
 
 pub use apply::{Imported, Run, apply};
 pub use prepare::Left;
@@ -21,7 +24,7 @@ pub use undo::{Undone, undo};
 
 use crate::{
     importers::{
-        detect::Format,
+        detect::{Format, format_of},
         plan::{ImportOptions, ImportPlan, VaultNote, plan_import},
     },
     js::trim,
@@ -43,18 +46,49 @@ pub struct Preview {
 
 /// Reads the Better BibTeX JSON export of `choices.export_path` and decides everything. Nothing is written.
 pub fn plan(library: &Library, choices: &ImportChoices) -> Result<Preview, LibraryError> {
-    let hint = tr(
-        "Put the Better BibTeX JSON export in your vault and choose it.",
-        "Mettez l'export Better BibTeX JSON dans le coffre et choisissez-le.",
-    );
-    let (file, bytes) = read_file(library, &choices.export_path, hint)?;
-    // Zotero's paths are those of the computer it ran on: only the names can be found in the vault.
-    plan_file(library, Format::Zotero, &file, &bytes, choices, &|files, path| files.named(file_name(path)))
+    let (file, bytes) = read_file(library, &choices.export_path)?;
+    plan_outside(library, file.as_str(), &bytes, choices)
 }
 
-/// The file at a path the user gave, and what it holds.
-pub(crate) fn read_file(library: &Library, path: &str, hint: &str) -> Result<(VaultPath, Vec<u8>), LibraryError> {
-    let none = || LibraryError::Invalid(format!("{} {path}. {hint}", tr("No file at", "Aucun fichier à")));
+/// The same for an export that is not in the vault, read by the caller.
+pub fn plan_outside(
+    library: &Library,
+    name: &str,
+    bytes: &[u8],
+    choices: &ImportChoices,
+) -> Result<Preview, LibraryError> {
+    let refused = |next: &str| {
+        let what = tr("isn't a Better BibTeX JSON export.", "n'est pas un export Better BibTeX JSON.");
+        Err(LibraryError::Invalid(format!("{name} {what} {next}")))
+    };
+    match format_of(bytes, name) {
+        Some(Format::Bibtex | Format::Ris) => refused(tr(
+            "Use Import bibliography file, which reads it.",
+            "Utilisez l'import d'un fichier de bibliographie, qui le lit.",
+        )),
+        None => refused(tr(
+            "In Zotero, choose that format when you export.",
+            "Dans Zotero, choisissez ce format à l'export.",
+        )),
+        // Zotero's paths are those of the computer it ran on: only the names can be found in the vault.
+        Some(Format::Zotero | Format::CslJson) => {
+            plan_file(library, Format::Zotero, name, bytes, choices, &|files, path| files.named(file_name(path)))
+        }
+    }
+}
+
+/// The file of the vault at a path the user gave, and what it holds. Without one, the button of the window that takes
+/// a file from anywhere is named.
+pub(crate) fn read_file(library: &Library, path: &str) -> Result<(VaultPath, Vec<u8>), LibraryError> {
+    let none = || {
+        LibraryError::Invalid(format!(
+            "{} {path} {}. {} {}",
+            tr("No file at", "Aucun fichier à"),
+            tr("in your vault", "dans votre coffre"),
+            quoted(tr("Choose a file…", "Choisir un fichier…")),
+            tr("takes one from any folder.", "en prend un dans n'importe quel dossier.")
+        ))
+    };
     let file = VaultPath::new(trim(path)).ok().filter(|file| !file.is_root()).ok_or_else(none)?;
     match library.vault().read_bytes(&file) {
         Err(LibraryError::NotFound(_)) => Err(none()),
@@ -66,7 +100,7 @@ pub(crate) fn read_file(library: &Library, path: &str, hint: &str) -> Result<(Va
 pub(crate) fn plan_file(
     library: &Library,
     format: Format,
-    file: &VaultPath,
+    file: &str,
     bytes: &[u8],
     choices: &ImportChoices,
     find: &dyn Fn(&Files, &str) -> Option<VaultPath>,

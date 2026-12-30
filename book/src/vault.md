@@ -66,7 +66,7 @@ What other programs change in the vault (a sync tool, a script, another editor) 
 
 ## Backup
 
-Click the arrow into a tray at the bottom of the rail, or type `back up` in the palette, and choose a folder. Stacks writes there one archive of the whole vault, trash included, named after the vault and the date: `Notes 2026-10-09.tar.gz`. It is numbered if that name is taken. A vault opened through a symbolic link is saved whole; a link inside the vault is saved as a link, without what it leads to.
+Open the settings, **Sync & backup**, or type `back up` in the palette, and choose a folder. Stacks writes there one archive of the whole vault, trash included, named after the vault and the date: `Notes 2026-10-09.tar.gz`. It is numbered if that name is taken. A vault opened through a symbolic link is saved whole; a link inside the vault is saved as a link, without what it leads to.
 
 A folder inside the vault is refused. So is a backup when the vault is your home folder or holds it: your private keys and passwords would go with it.
 
@@ -82,8 +82,8 @@ Stacks has no terminal of its own.
 
 ## Messages
 
-- **Status**: the outcome of an operation (a backup saved, a note restored, a failure) shows at the bottom right, with a spinner while it runs. A message goes away after four seconds (a long one stays a little longer), or as soon as you click it.
-- **Failures** stay twelve seconds, until you click them or press `Esc`. They name the file and say why in words (`permission denied`, `not found`, `the disk is full`), never the raw system error.
+- **Status**: the outcome of an operation (a backup saved, a note restored, a failure) shows at the bottom right, with a spinner while it runs. A message goes away after four seconds (a long one stays a little longer), or as soon as you click it. One with a button, **Undo** for instance, stays twelve seconds or more. While the pointer is over the messages, none of them leaves or moves; the time left runs again when the pointer goes away.
+- **Failures** stay twelve seconds, until you click them or press `Esc`. One that happens again keeps its place among the messages, and its twelve seconds start again. They name the file and say why in words (`permission denied`, `not found`, `the disk is full`), never the raw system error.
 - **Unreadable things say so**: a Mermaid diagram or a `$$` formula that cannot be drawn, and a picture that cannot be read (a corrupt file, one of 0 bytes), show « Unreadable figure », « Unreadable formula » or « Unreadable image » under their source. A picture opened alone says « Loading… » while a big one is read.
 - **A missing or unreadable vault**: a vault that is no longer where the config left it is reported on the welcome page. A vault that cannot be read (no permission) says so in the panel, with the reason and the folder, instead of looking empty, and offers another vault. A folder inside it that cannot be read is marked « unreadable: » with the reason; the rest of the vault opens.
 - **Empty lists say so**: an empty tree, tag list or recent list, a note nothing links to, a palette search with no result (or with one letter, too little for the text search), a list page with no row, and a board with no column each show one soft line instead of a blank page.
@@ -141,7 +141,7 @@ Stacks keeps its own state in a configuration folder, outside the vault:
 | `vaults` | the [vaults you opened](#several-vaults), their names and colours, in your order |
 | `session-1`, `session-2`… | what each vault had on screen when you left it: its panel, recent notes, panes and tabs |
 | `layouts-1`, `layouts-2`… | the [layouts](tabs-and-panes.md#layouts) you named, for each vault |
-| `layout` | the navigation panel and its docks |
+| `layout` | the navigation panel and its docks, and the size of the window |
 | `commands` | the commands of your vaults' settings that you allowed on this computer |
 | `panes` | the panes and their tabs |
 | `settings` | the [appearance and other choices](settings.md#the-settings-file) |

@@ -38,19 +38,15 @@ impl Shell {
     }
 
     /// Rest of the check: the banner if `latest` is newer, otherwise a word.
-    pub(super) fn checked(&mut self, latest: Option<update::Release>, cx: &mut Context<Self>) {
+    pub(super) fn checked(&mut self, latest: Result<update::Release, update::Silence>, cx: &mut Context<Self>) {
         match latest {
-            None => self.say(
-                Tone::Failed,
-                tr("No answer from GitHub: check the connection", "GitHub ne répond pas : vérifier la connexion"),
-                cx,
-            ),
-            Some(release) if update::is_new(&release) => {
+            Err(why) => self.say(Tone::Failed, why.text(), cx),
+            Ok(release) if update::is_new(&release) => {
                 self.toasts.retain(|t| t.tone != Tone::Busy);
                 self.update = Some(release);
                 cx.notify();
             }
-            Some(_) => self.say(
+            Ok(_) => self.say(
                 Tone::Done,
                 format!("{} ({})", tr("Stacks is up to date", "Stacks est à jour"), env!("CARGO_PKG_VERSION")),
                 cx,
@@ -60,29 +56,41 @@ impl Shell {
 
     /// Downloads and installs the version found, then quits: the new program
     /// restarts by itself. A failure leaves the app as it is, with its message.
-    pub(super) fn install_update(&mut self, cx: &mut Context<Self>) {
+    /// A note that cannot be saved stops it, as it stops closing the window.
+    pub(super) fn install_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((url, sha256)) = self.update.as_ref().and_then(|r| Some((r.asset.clone()?, r.sha256.clone()))) else {
             return;
         };
-        if self.updating {
+        if self.updating || !self.may_close_window(window, cx) {
             return;
         }
         self.updating = true;
         self.calm();
         cx.notify();
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let result = cx.background_executor().spawn(async move { update::install(&url, sha256.as_deref()) }).await;
-            this.update(cx, |this, cx| match result {
-                // Quitting saves the current note (`on_app_quit`).
-                Ok(()) => cx.quit(),
-                Err(e) => {
-                    this.updating = false;
-                    this.say(Tone::Failed, logic::lang::colon(tr("Update failed", "Mise à jour impossible"), e), cx);
-                }
-            })
-            .ok();
+            this.update_in(cx, |this, window, cx| this.installed(result, window, cx)).ok();
         })
         .detach();
+    }
+
+    /// End of the installation: quits, once every note is saved.
+    pub(super) fn installed(&mut self, result: Result<(), String>, window: &mut Window, cx: &mut Context<Self>) {
+        self.updating = false;
+        match result {
+            Err(e) => self.say(Tone::Failed, logic::lang::colon(tr("Update failed", "Mise à jour impossible"), e), cx),
+            Ok(()) if self.may_close_window(window, cx) => cx.quit(),
+            // Something was typed during the download, and cannot be saved: the window stays with it. The new
+            // version is in place, and starts when this one quits.
+            Ok(()) => {
+                self.update = None;
+                let wait = tr(
+                    "Update installed: save the note, then quit to start the new version",
+                    "Mise à jour installée : enregistrez la note, puis quittez pour lancer la nouvelle version",
+                );
+                self.say(Tone::Info, wait, cx);
+            }
+        }
     }
 
     /// Turns the new-version check on or off, and remembers the choice.
@@ -122,8 +130,8 @@ impl Shell {
                 .child(
                     div().cursor_pointer().text_color(t.accent).hover(|s| s.underline()).child(action).on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(move |this, _, _, cx| {
-                            if install { this.install_update(cx) } else { cx.open_url(&update::releases_url()) }
+                        cx.listener(move |this, _, window, cx| {
+                            if install { this.install_update(window, cx) } else { cx.open_url(&update::releases_url()) }
                         }),
                     ),
                 )

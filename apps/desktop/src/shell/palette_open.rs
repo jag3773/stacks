@@ -3,16 +3,24 @@
 use super::*;
 
 impl Shell {
-    /// Asks for a line of free text (a URL) in the palette, then passes it to `then`.
+    /// Asks for a line of free text (a URL) in the palette, then passes it to `then`. `why` says under the field
+    /// what it is for, when its label is not enough.
     pub(super) fn ask_text(
         &mut self,
         label: &'static str,
+        why: Option<&'static str>,
         window: &mut Window,
         cx: &mut Context<Self>,
         then: fn(&mut Self, String, &mut Window, &mut Context<Self>),
     ) {
         let theme = self.theme;
-        let palette = cx.new(|cx| Palette::prompt(label, "", theme, cx));
+        let palette = cx.new(|cx| {
+            let prompt = Palette::prompt(label, "", theme, cx);
+            match why {
+                Some(why) => prompt.saying(why),
+                None => prompt,
+            }
+        });
         cx.subscribe_in(&palette, window, move |this, _, event, window, cx| {
             this.palette = None;
             match this.vault {
@@ -74,8 +82,11 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.vault.is_none() || self.pane().file().is_some() {
+        if self.vault.is_none() {
             return;
+        }
+        if !self.pane().shows_note() {
+            return self.say(Tone::Info, tr("Open a note first", "Ouvrez d'abord une note"), cx);
         }
         let before = self.pane().editor.read(cx).position();
         if heads.is_empty() {
@@ -136,7 +147,7 @@ impl Shell {
         let updates = self.prefs.updates;
         let installable = self.update.as_ref().filter(|r| r.asset.is_some()).map(|r| r.version.clone());
         let lists = self.pane().shows_note() && !self.board_shown(cx);
-        let swap = !self.swapped.is_empty();
+        let swap = self.swapped_here() && self.indexing.index.is_some();
         let (commands, here) = self.palette_commands(window, cx);
         let context = self.here_group(cx).1;
         let dot = self.health_dot(cx).then(<crate::actions::VaultHealth as gpui::Action>::name_for_type);
@@ -158,8 +169,12 @@ impl Shell {
             this.palette = None;
             window.focus(&this.pane().editor.focus_handle(cx), cx);
             let aside = palette.read(cx).aside;
+            if matches!(event, PaletteEvent::Open(_) | PaletteEvent::Create(_)) {
+                this.nav.give_note_room();
+            }
             match event {
-                PaletteEvent::Open(path) if aside => this.open_aside(path, window, cx),
+                // An attachment opens in another app: no pane is made for it.
+                PaletteEvent::Open(path) if aside && !vault::is_attachment(path) => this.open_aside(path, window, cx),
                 PaletteEvent::Open(path) => this.open(path, window, cx),
                 PaletteEvent::Create(name) => this.open_wiki(name, window, cx),
                 PaletteEvent::Setting(setting) => this.choose_setting(*setting, window, cx),
@@ -181,7 +196,7 @@ impl Shell {
                     this.pane().editor.update(cx, |e, cx| e.restyle(*style, cx));
                 }
                 PaletteEvent::UndoSwap => this.undo_swap(cx),
-                PaletteEvent::InstallUpdate => this.install_update(cx),
+                PaletteEvent::InstallUpdate => this.install_update(window, cx),
                 // Closed without a choice: we get back what the pane showed, table or diagram included.
                 PaletteEvent::Dismiss => this.focus_pane(this.active, window, cx),
                 PaletteEvent::Search(_)
@@ -214,7 +229,7 @@ impl Shell {
         let here = self.here_group(cx).0;
         let list = command_table::specs()
             .into_iter()
-            .filter(|spec| available.contains(spec.action))
+            .filter(|spec| available.contains(spec.action) && !self.idle(spec.action))
             // Gestures of a block, a table or a diagram only count there: elsewhere, they would do nothing.
             .filter(|spec| {
                 !matches!(spec.group, Some(Group::Block | Group::Table | Group::Diagram)) || spec.group == here
@@ -233,6 +248,39 @@ impl Shell {
             })
             .collect();
         commands::arrange(list, here)
+    }
+
+    /// The command would do nothing here: it acts on the file shown and there is none, or on a note and the pane
+    /// shows something else.
+    fn idle(&self, action: &str) -> bool {
+        use crate::actions::*;
+        use gpui::Action as _;
+        let is = |names: &[&str]| names.contains(&action);
+        let pane = self.pane();
+        self.file_shown().is_none()
+            && is(&[
+                RenameFile::name_for_type(),
+                TrashFile::name_for_type(),
+                nav::OpenAside::name_for_type(),
+                nav::SetIcon::name_for_type(),
+                nav::ShowFolder::name_for_type(),
+                nav::CopyLink::name_for_type(),
+                nav::CopyPath::name_for_type(),
+                nav::CopyRelative::name_for_type(),
+                nav::Reveal::name_for_type(),
+                nav::MoveTo::name_for_type(),
+            ])
+            || !pane.shows_note()
+                && is(&[
+                    Outline::name_for_type(),
+                    ShowComments::name_for_type(),
+                    AddProperty::name_for_type(),
+                    ToggleProperties::name_for_type(),
+                    SplitNote::name_for_type(),
+                    MergeNote::name_for_type(),
+                    CopyAll::name_for_type(),
+                    ExportPdf::name_for_type(),
+                ])
     }
 
     /// The command palette (F10, or the rail's first button): the palette, only the commands.

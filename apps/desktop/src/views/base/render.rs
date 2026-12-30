@@ -1,7 +1,7 @@
 //! The view drawn: what `head.rs` puts at the top, the table, the bar of the selected notes and the line at the bottom.
 
 use super::*;
-use gpui::{AnyElement, Div, div, svg, uniform_list};
+use gpui::{AnyElement, Bounds, Div, canvas, div, svg, uniform_list};
 use logic::lang::{number, plural, tr};
 
 use crate::{
@@ -42,7 +42,6 @@ impl Render for ListView {
         div()
             .debug_selector(|| "base".into())
             .size_full()
-            .relative()
             .flex()
             .flex_col()
             .text_size(t.font_body())
@@ -69,9 +68,7 @@ impl ListView {
         let rows = cx.processor(move |this: &mut Self, range: std::ops::Range<usize>, _, cx| {
             range.map(|line| this.render_line(line, held, cx)).collect()
         });
-        // Room under the last rows for the bar, which would lie over them.
-        let spare = if self.selected.is_empty() { 0 } else { 2 };
-        let list = uniform_list("base-rows", count + spare, rows).track_scroll(&self.list).flex_1().min_h_0().w_full();
+        let list = uniform_list("base-rows", count, rows).track_scroll(&self.list).flex_1().min_h_0().w_full();
         let least = self.wide_before(self.shown.rows.columns.len());
         let table =
             div().min_w(least).w_full().h_full().flex_none().flex().flex_col().child(self.render_titles(cx)).child(
@@ -97,7 +94,6 @@ impl ListView {
 
     fn render_titles(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
-        let all = self.shown.count > 0 && self.selected.len() == self.shown.count;
         let titles = self.shown.rows.columns.iter().enumerate().map(|(c, column)| {
             let sorted = self.sorted(c);
             self.frame(c)
@@ -142,13 +138,14 @@ impl ListView {
                     .items_center()
                     .cursor_pointer()
                     .tooltip(tip(tr("Select all", "Tout sélectionner"), keys::of(cx, &SelectAll), t))
-                    .child(check_box(all, t))
+                    .child(check_box(self.all, t))
                     .on_click(cx.listener(|this, _, _, cx| this.select_all(cx))),
             )
             .children(titles)
     }
 
-    /// What there is to do with the selected notes, over the bottom of the table.
+    /// What there is to do with the selected notes, under the rows: over them, it would hide the last ones, which are
+    /// often the next to tick.
     fn render_bar(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let count = self.selected.len();
@@ -158,22 +155,24 @@ impl ListView {
         let own = own.filter(|((is, _), note)| is(note)).map(|((_, actions), _)| actions);
         let actions = own.unwrap_or(&self.actions).iter().map(|action| {
             let id = action.id;
-            text_button(id, action.label.clone(), t)
+            let button = text_button(id, action.label.clone(), t)
                 .debug_selector(move || format!("base-act-{id}"))
                 .h(t.px(30.))
-                .gap(t.px(6.))
-                .tab_index(0)
-                .focus(|s| s.border_color(t.accent))
-                .key_context(keys::context::BUTTON)
-                .on_click(cx.listener(move |this, _, window, cx| {
+                .gap(t.px(6.));
+            if count < action.least {
+                let more = tr("Select two notes or more", "Sélectionnez au moins deux notes");
+                return button.opacity(0.45).cursor_default().tooltip(tip(more, String::new(), t));
+            }
+            button.tab_index(0).focus(|s| s.border_color(t.accent)).key_context(keys::context::BUTTON).on_click(
+                cx.listener(move |this, _, window, cx| {
                     window.focus(&this.focus, cx);
                     let notes = this.selected();
                     cx.emit(ListEvent::Act(id, notes));
-                }))
+                }),
+            )
         });
         let bar = floating(t)
             .debug_selector(|| "base-bar".into())
-            .occlude()
             .max_w_full()
             .p(t.px(8.))
             .pl(t.px(16.))
@@ -193,7 +192,17 @@ impl ListView {
                         this.let_go(cx);
                     })),
             );
-        div().absolute().left_0().right_0().px(t.px(8.)).bottom(t.px(52.)).flex().justify_center().child(bar)
+        // What floats over the page stays above the bar (`bar_reach`): it hears of another place.
+        let (kept, view) = (self.bar.clone(), cx.entity().downgrade());
+        let measure = move |bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
+            let reach = window.viewport_size().height - bounds.top();
+            if kept.replace(reach) != reach {
+                let view = view.clone();
+                cx.defer(move |cx| view.update(cx, |_, cx| cx.notify()).unwrap_or_default());
+            }
+        };
+        let measure = canvas(measure, |_, _, _, _| ()).absolute().inset_0();
+        div().relative().flex_none().px(t.px(8.)).py(t.px(8.)).flex().justify_center().child(bar).child(measure)
     }
 
     fn render_foot(&self) -> Div {

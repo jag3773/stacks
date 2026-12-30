@@ -73,12 +73,12 @@ impl Editor {
     }
 
     /// Writes a total in the cell the cursor is in: the sum of the cells above, or of those on its
-    /// left when only they hold numbers. A cell with something else in it is not overwritten.
-    pub(super) fn auto_sum(&mut self, cx: &mut Context<Self>) {
-        let Some((range, mut rows, (r, c))) = self.table_at(self.cursor()) else { return };
+    /// left when only they hold numbers. A cell with something else in it is not overwritten. False: nothing done.
+    pub(super) fn auto_sum(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some((range, mut rows, (r, c))) = self.table_at(self.cursor()) else { return false };
         // The header has nothing above it, and the dash line is not a cell.
         if r < 2 || c >= rows[r].len() || !(rows[r][c].trim().is_empty() || formula::is_formula(&rows[r][c])) {
-            return;
+            return false;
         }
         let number = |text: &String| formula::read_number(text).is_some();
         let above = rows[2..r].iter().any(|row| row.get(c).is_some_and(number));
@@ -91,6 +91,7 @@ impl Editor {
         if let Some((table, old)) = guard {
             self.rename_scopes(table, old, cx);
         }
+        true
     }
 
     /// The results of the taken cells (the selected ones, or the whole table), as spreadsheet cells:

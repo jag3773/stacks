@@ -18,16 +18,24 @@ use crate::{
     network::NetworkTracker,
     properties::{PropertyKey, PropertyNames},
     settings::Settings,
-    text::as_text,
+    text::{as_text, web_address},
     traits::LibraryError,
 };
 
-/// The page a clip is of: the first of the settings' properties that holds a web address.
+/// The page a clip is of: the first web address the settings' properties hold, alone or in a list.
 fn clip_url(p: &Properties, settings: &Settings) -> Option<String> {
-    settings.url_properties.iter().find_map(|name| match p.get(name) {
-        PropertyValue::Text(url) if re!("(?i)^https?://").is_match(url) => Some(url.clone()),
-        _ => None,
-    })
+    settings.url_properties.iter().find_map(|name| web_address(p.get(name))).map(String::from)
+}
+
+/// An address can be typed in the place of this value: there is none, or it shows that it was meant as an address and is
+/// not a whole one, by a broken scheme or a `www.` (`htp://quiet.example`, `www.quiet.example`). A dot shows nothing,
+/// whatever follows: `slides.pptx`, `jane.doe`, `livre.pdf#page=3` and `notes.old/page.md` look like a site too, and
+/// nobody may type over them unaware.
+fn awaits_address(v: &PropertyValue) -> bool {
+    let PropertyValue::Text(text) = v else { return *v == PropertyValue::Null };
+    let scheme = re!(r"^(?i:h+t+p+s?)(?::/*|//)\S+$");
+    let www = re!(r"^(?i:www)\.\S+$");
+    text.is_empty() || scheme.is_match(text) || www.is_match(text)
 }
 
 /// The DOI a clipper read from the page (`citation_doi`).
@@ -40,6 +48,20 @@ fn clip_doi(p: &Properties, settings: &Settings) -> Option<String> {
 }
 
 impl Inbox {
+    /// The property where the address of a note goes, when the note has none: one of the settings' that waits for it,
+    /// otherwise the first that the note does not have. `None` for a note that has an address, whose properties cannot
+    /// be read, or where each of these properties holds something else.
+    pub fn address_property(&self, note: &VaultPath) -> Option<String> {
+        let settings = self.library.settings();
+        let clipped = self.library.read_properties(note).ok()?;
+        if clip_url(&clipped, &settings).is_some() {
+            return None;
+        }
+        let names = &settings.url_properties;
+        let there = names.iter().find(|name| clipped.contains(name) && awaits_address(clipped.get(name)));
+        there.or_else(|| names.iter().find(|name| !clipped.contains(name))).cloned()
+    }
+
     pub(super) async fn process_note(&self, note: &VaultPath, mode: Mode) -> Result<Outcome, LibraryError> {
         let (library, settings) = (&self.library, self.library.settings());
         let clipped = library.read_properties(note)?;

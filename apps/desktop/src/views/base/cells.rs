@@ -10,7 +10,7 @@ use render::{BOXES, ROW};
 impl ListView {
     /// The least width of a column, in pixels: they share what the window has beyond.
     pub(super) fn wide(&self, column: usize) -> gpui::Pixels {
-        let em = self.shown.columns.get(column).map_or(4., |(em, _)| *em);
+        let em = self.shown.columns.get(column).map_or(4., |look| look.wide);
         px(em * f32::from(self.theme.font_body())) + self.theme.px(2. * PAD)
     }
 
@@ -105,7 +105,8 @@ impl ListView {
             .children(cells)
     }
 
-    /// A click opens the note from its name, rewrites a property, and only takes the keys to the others.
+    /// A click opens the note from its name, rewrites a property, and only takes the keys to the others. With Shift or
+    /// the secondary key it is for the row; with both, the note opens to the side, as a link does in the text.
     fn render_cell(&self, line: usize, c: usize, row: &Row, here: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let column = &self.shown.rows.columns[c];
@@ -116,7 +117,7 @@ impl ListView {
             .typing
             .as_ref()
             .filter(|typing| typing.note == row.path && Some(typing.property.as_str()) == column.property());
-        let (value, codes) = (self.value(row, c), self.shown.columns[c].1);
+        let (value, look) = (self.value(row, c), &self.shown.columns[c]);
         let frame = self
             .frame(c)
             .id(ElementId::NamedInteger("base-cell".into(), (line * 1000 + c) as u64))
@@ -133,11 +134,12 @@ impl ListView {
             .text_color(if opens { t.text } else { t.soft })
             .when(opens, |d| d.font_weight(FontWeight::MEDIUM).cursor_pointer().hover(|s| s.text_color(t.accent)))
             .when(edits, |d| d.cursor_text())
-            .when(codes, |d| d.font_family(t.mono).text_size(t.font_small()))
+            .when(look.codes, |d| d.font_family(t.mono).text_size(t.font_small()))
             .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                 let held = e.modifiers();
                 this.at.1 = c;
-                if held.secondary(cx) || (held.shift && !opens) || !(opens || edits) {
+                let aside = opens && held.shift && held.secondary(cx);
+                if !aside && (held.secondary(cx) || held.shift || !(opens || edits)) {
                     // The row takes it: it is selected, or has the keys.
                     return;
                 }
@@ -150,10 +152,15 @@ impl ListView {
                 }
                 if let Some(row) = this.row_at(line) {
                     let note = row.path.clone();
-                    cx.emit(ListEvent::Open(note, held.shift));
+                    cx.emit(ListEvent::Open(note, aside));
                 }
             }))
-            .child(self.render_value((line, c), value, opens, cx))
+            .child(if edits && look.boxes && value.is_empty() {
+                // Neither yes nor no yet: paler than a box that says no.
+                div().child(check_box(false, t).opacity(0.5))
+            } else {
+                self.render_value((line, c), value, opens, cx)
+            })
     }
 
     fn render_value(&self, at: (usize, usize), value: &PropertyValue, plain: bool, cx: &mut Context<Self>) -> Div {
@@ -183,9 +190,14 @@ impl ListView {
                 // Quiet until it is pointed at: a column of links is a column of names first.
                 .hover(|s| s.text_color(t.accent).underline())
                 .on_click(cx.listener(move |_, e: &ClickEvent, _, cx| {
+                    let held = e.modifiers();
+                    if held.shift && !held.secondary(cx) {
+                        // A range of rows: the row takes it.
+                        return;
+                    }
                     // The link opens; its cell is not typed in.
                     cx.stop_propagation();
-                    cx.emit(ListEvent::Follow(link.clone(), e.modifiers().shift));
+                    cx.emit(ListEvent::Follow(link.clone(), held.shift));
                 }))
                 .child(shown)
                 .into_any_element()

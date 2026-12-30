@@ -24,6 +24,53 @@ use super::*;
 use crate::ui::assets::ICON_SET;
 use crate::views::nav::*;
 
+/// What an icon of `ICON_SET` is called, by the name it is kept under.
+fn icon_said(name: &str) -> &'static str {
+    match name {
+        "star" => tr("Star", "Étoile"),
+        "heart" => tr("Heart", "Cœur"),
+        "bookmark" => tr("Bookmark", "Marque-page"),
+        "flag" => tr("Flag", "Drapeau"),
+        "pin" => tr("Pin", "Repère"),
+        "target" => tr("Target", "Cible"),
+        "done" => tr("Done", "Fait"),
+        "bolt" => tr("Lightning", "Éclair"),
+        "home" => tr("House", "Maison"),
+        "book" => tr("Book", "Livre"),
+        "work" => tr("Briefcase", "Mallette"),
+        "school" => tr("School", "École"),
+        "calendar" => tr("Calendar", "Calendrier"),
+        "clock" => tr("Clock", "Horloge"),
+        "inbox" => tr("Inbox", "Boîte"),
+        "archive" => tr("Archive", "Archives"),
+        "idea" => tr("Idea", "Idée"),
+        "rocket" => tr("Rocket", "Fusée"),
+        "person" => tr("Person", "Personne"),
+        "chat" => tr("Conversation", "Conversation"),
+        "mail" => tr("Mail", "Courrier"),
+        "globe" => tr("Globe", "Globe"),
+        "plane" => tr("Plane", "Avion"),
+        "cart" => tr("Cart", "Chariot"),
+        "money" => tr("Money", "Argent"),
+        "chart" => tr("Chart", "Graphique"),
+        "code" => tr("Code", "Code"),
+        "terminal" => tr("Terminal", "Terminal"),
+        "data" => tr("Data", "Données"),
+        "tool" => tr("Tool", "Outil"),
+        "lock" => tr("Lock", "Cadenas"),
+        "key" => tr("Key", "Clé"),
+        "music" => tr("Music", "Musique"),
+        "camera" => tr("Camera", "Appareil photo"),
+        "gift" => tr("Gift", "Cadeau"),
+        "cup" => tr("Cup", "Tasse"),
+        "health" => tr("Health", "Santé"),
+        "leaf" => tr("Leaf", "Feuille"),
+        "sun" => tr("Sun", "Soleil"),
+        "moon" => tr("Moon", "Lune"),
+        _ => tr("Icon", "Icône"),
+    }
+}
+
 impl Shell {
     /// Shows the tool where it lives (its dock, alone unless it is stacked there already, or its
     /// tab) and gives it the keys. Asking again for a tool in sight hides it (from the keyboard:
@@ -37,6 +84,7 @@ impl Shell {
             return self.hide_tool(mode, window, cx);
         }
         self.put_tool(mode);
+        self.seat_tool(mode);
         self.nav.set_needs_reveal(true);
         window.focus(self.nav.focus(), cx);
         self.refresh_graph(cx);
@@ -46,7 +94,9 @@ impl Shell {
     /// Updates the graph if it is shown and the notes or their links changed.
     pub(super) fn refresh_graph(&mut self, cx: &mut Context<Self>) {
         self.refresh_health(cx);
-        if self.graph_stale && self.tool_shown(Mode::Graph) {
+        // Read ahead in a dock that waits for a wider window: nothing asks again when it gets one.
+        let tabs = self.tabbed();
+        if self.graph_stale && (tabs.contains(&Mode::Graph) || self.nav.docked(Mode::Graph, &tabs)) {
             self.graph_stale = false;
             let notes: Vec<Note> =
                 self.notes.iter().filter(|n| !self.is_template(n) && !self.excluded(&n.path)).cloned().collect();
@@ -54,9 +104,10 @@ impl Shell {
         }
     }
 
-    /// A graph node is selected: preview of the note if it has room.
+    /// A graph node is selected: preview of the note if it has room. A graph that is the page itself stays:
+    /// its dots are dragged and opened by a double click.
     pub(super) fn select_from_graph(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
-        if self.nav.panel() == Panel::Split {
+        if self.nav.panel() == Panel::Split && self.pane().tool() != Some(Mode::Graph) {
             self.preview_note(path, window, cx);
         }
         self.nav.set_sel(Some(path.to_path_buf()));
@@ -72,10 +123,10 @@ impl Shell {
     /// shown, and the layout is saved.
     pub(super) fn settle_nav(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.nav.stop_dragging();
-        let editor = self.pane().editor.focus_handle(cx);
         match self.nav.panel() {
-            Panel::Rail if self.nav.focus().contains_focused(window, cx) => window.focus(&editor, cx),
-            Panel::Full if editor.is_focused(window) => window.focus(self.nav.focus(), cx),
+            // To what the page shows: the keys given to the note under a table or a picture would close it.
+            Panel::Rail if self.nav.focus().contains_focused(window, cx) => self.focus_pane(self.active, window, cx),
+            Panel::Full if self.tab_has_focus(self.active, window, cx) => window.focus(self.nav.focus(), cx),
             _ => {}
         }
         self.nav.save();
@@ -237,15 +288,25 @@ impl Shell {
             shown.map(|path| if by_path { path.display().to_string() } else { vault::stem(path) }),
         );
         let (en, fr) = logic::dates::MONTHS[month as usize - 1];
-        let step = |id: &'static str, icon: &'static str, by: i32, cx: &mut Context<Self>| {
-            button(id, icon, false, t).on_click(cx.listener(move |this, _, _, cx| this.day_step(0, by, cx)))
+        let step = |id: &'static str, icon: &'static str, said: &'static str, by: i32, cx: &mut Context<Self>| {
+            button(id, icon, false, t)
+                .debug_selector(move || id.into())
+                .tooltip(tip(said, String::new(), t))
+                .on_click(cx.listener(move |this, _, _, cx| this.day_step(0, by, cx)))
         };
         let head = div()
             .flex()
             .items_center()
             .child(
                 div()
+                    .id("month-title")
                     .debug_selector(|| "month-title".into())
+                    .cursor_pointer()
+                    .tooltip(tip(tr("Back to today", "Revenir à aujourd'hui"), String::new(), t))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.nav.set_day(platform::clock::today());
+                        cx.notify();
+                    }))
                     .flex_1()
                     .min_w_0()
                     .truncate()
@@ -253,8 +314,8 @@ impl Shell {
                     .map(|d| crate::ui::widgets::title_text(d, t, 15.))
                     .child(format!("{} {year}", tr(en, fr))),
             )
-            .child(step("month-prev", "chevron-left.svg", -1, cx))
-            .child(step("month-next", "chevron-right.svg", 1, cx));
+            .child(step("month-prev", "chevron-left.svg", tr("Previous month", "Mois précédent"), -1, cx))
+            .child(step("month-next", "chevron-right.svg", tr("Next month", "Mois suivant"), 1, cx));
         // Seven equal columns, which shrink with the panel instead of going under the note.
         let cell = || div().h(t.px(32.)).relative().flex().items_center().justify_center();
         let initials = if monday { tr("MTWTFSS", "LMMJVSD") } else { tr("SMTWTFS", "DLMMJVS") };
@@ -492,6 +553,7 @@ impl Shell {
         let pick = |i: usize, file: &'static str, name: Option<&'static str>, cx: &mut Context<Self>| {
             button(("icon", i), file, name.is_some() && name == mine.as_deref(), t)
                 .when(i == chosen, |d| d.border_2().border_color(t.accent))
+                .tooltip(tip(name.map_or(tr("No icon", "Sans icône"), icon_said), String::new(), t))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, window, cx| {
@@ -938,7 +1000,7 @@ impl Shell {
     }
 
     /// The tool is drawn in a dock this frame.
-    fn docked_now(&self, mode: Mode) -> bool {
+    pub(super) fn docked_now(&self, mode: Mode) -> bool {
         self.left_open() && self.dock_tools(false).contains(&mode)
             || self.right_open() && self.right_width() > px(0.) && self.dock_tools(true).contains(&mode)
     }
@@ -1401,7 +1463,7 @@ impl Shell {
                     return this.close_icons(window, cx);
                 }
                 this.nav.give_note_room();
-                window.focus(&this.pane().editor.focus_handle(cx), cx);
+                this.focus_pane(this.active, window, cx);
                 this.settle_nav(window, cx);
             }))
             .child(header.child(tools))
@@ -1413,5 +1475,18 @@ impl Shell {
                 Mode::Links if nothing.is_none() => d.child(self.render_links(window, cx)),
                 _ => d.child(div().flex_1().min_h_0().relative().flex().flex_col().child(list).children(nothing)),
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A new icon is given a name for its tooltip.
+    #[test]
+    fn every_icon_has_a_name() {
+        for (file, _) in ICON_SET {
+            assert_ne!(icon_said(&file[2..file.len() - 4]), icon_said(""), "{file}");
+        }
     }
 }

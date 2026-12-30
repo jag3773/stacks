@@ -124,6 +124,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | the tree, recent notes, calendar | `views/nav.rs` (state), `shell/sidebar.rs` (drawing) |
 | the command palette | `views/palette.rs`, `shell/palette_open.rs` |
 | what the vault health page finds (broken links, orphans, conflict copies…) and its fixes | `logic/health.rs` (pure, unit-tested); the page: `shell/health.rs` |
+| the size of the window | `logic/dock.rs` (`window=` in the `layout` file), `shell/window_size.rs` (when it is written, what the next window opens at) |
 | the layouts named in a vault | `logic/layouts.rs` (format), `platform/config.rs` (`File::Layouts`), `shell/layouts.rs` |
 | the links of the open note, both ways | `shell/linked.rs` (rows and drawing), `shell/lookups.rs` (read off the UI thread) |
 | the preview of a link | `views/editor/aim.rs` (which link is pointed at), `shell/glance.rs` (when it shows, what it reads, the card) |

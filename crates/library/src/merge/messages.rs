@@ -83,14 +83,17 @@ impl MergeOutcome {
             "en" => format!("{merged} {}", notes(self.merged)),
             _ => format!("{} {merged}", notes(self.merged)),
         };
+        let done = format!("{merged} {} {}", tr("into", "dans"), keep.stem());
+        if self.links_changed == 0 {
+            return format!("{done}.");
+        }
         let lead = plural(
             self.links_changed,
-            ("now point to it", "y mène désormais"),
+            ("now points to it", "y mène désormais"),
             ("now point to it", "y mènent désormais"),
         );
-        let (into, inside) = (tr("into", "dans"), tr("in", "dans"));
         let (links, files) = (links(self.links_changed), notes(self.files_changed));
-        format!("{merged} {into} {}{} {links} {inside} {files} {lead}.", keep.stem(), tr(";", " ;"))
+        format!("{done}{} {links} {} {files} {lead}.", tr(";", " ;"), tr("in", "dans"))
     }
 }
 

@@ -81,6 +81,24 @@ fn a_file_is_previewed_imported_and_undone(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "pas d'import à annuler")));
 }
 
+/// A vault with no file to import says so, lists one as soon as it is saved there, and the two imports lead to each other.
+#[gpui::test]
+fn a_vault_without_a_file_to_import_says_so(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "import-none");
+    act(ImportFile, cx);
+    shows("import-none", cx);
+    let zotero = |cx: &mut Cx| shell.read_with(cx, |s, cx| s.dialog_of::<Import>().unwrap().read(cx).zotero);
+    assert!(!zotero(cx));
+    click("import-other", cx);
+    assert!(zotero(cx));
+    shows("import-none", cx);
+    click("import-other", cx);
+    assert!(!zotero(cx));
+    write(&root, "refs.bib", "@book{ong1982, title={Orality}, year={1982}}\n");
+    by_itself("listed", cx, |cx| cx.debug_bounds("import-file-0").is_some());
+    assert!(cx.debug_bounds("import-none").is_none());
+}
+
 #[gpui::test]
 fn a_file_that_cannot_be_read_says_why(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "import-wrong");
@@ -91,7 +109,8 @@ fn a_file_that_cannot_be_read_says_why(cx: &mut TestAppContext) {
         |cx: &mut Cx| shell.read_with(cx, |s, cx| format!("{:?}", s.dialog_of::<Import>().unwrap().read(cx).step));
     cx.simulate_input("absent.bib");
     cx.simulate_keystrokes("enter");
-    until("no such file", cx, |cx| step(cx).contains("Aucun fichier à absent.bib"));
+    until("no such file", cx, |cx| step(cx).contains("Aucun fichier à absent.bib dans votre coffre"));
+    assert!(step(cx).contains("« Choisir un fichier… »"), "{}", step(cx));
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("refs.txt");
     cx.simulate_keystrokes("enter");

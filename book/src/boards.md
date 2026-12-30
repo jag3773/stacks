@@ -9,6 +9,7 @@ Type `kanban` in the palette and choose **New kanban board**. A note opens as a 
 - **+ Add a card** opens a card to type in. `Enter` adds it and opens the next one; `Esc` stops.
 - A double click rewrites a card or a column title in place. A card emptied this way is removed, with its details.
 - The `+` on the right adds a column.
+- The bin at the right of a column's title removes the column with its cards. `Ctrl + Z` brings them back.
 - Pick a card up and it follows the pointer, while a dashed slot opens where it would land: between two cards, or at the bottom of a column. Held near the edge of the window, it scrolls the board.
 - Click a card's box to tick it.
 
@@ -23,11 +24,11 @@ Type `kanban` in the palette and choose **New kanban board**. A note opens as a 
 | `Delete` | remove the card; on a title, the column with its cards |
 | `Ctrl + Z` | undo the last gesture, right on the board |
 
-A card being written is a real line of text: arrows, word by word with `Ctrl`, selection with `Shift`, `Ctrl + Backspace`, copy and paste, a click to place the cursor. The same goes for the palette and a cell of a CSV table.
+A card being written is a real line of text: arrows, word by word with `Ctrl`, selection with `Shift`, `Ctrl + Backspace`, copy and paste, a click to place the cursor. The same goes for the palette and a cell of a CSV table. Only `Esc` drops what is typed: a click elsewhere, the **Text** button, another note or closing the window add it to the note.
 
 Columns narrow to fit the window.
 
-**In the file**, the note stays plain Markdown, in a common Markdown kanban layout: one `## heading` per column, and one task per card. The key `kanban: true` in its front matter is what makes it open as a board. Typing that key into a note leaves you in the text.
+**In the file**, the note stays plain Markdown, in a common Markdown kanban layout: one `## heading` per column, and one task per card. The key `kanban: true` in its front matter is what makes it open as a board. Typing that key into a note leaves you in the text. The settings that Obsidian's Kanban plugin keeps at the bottom of its boards stay there, whatever you do to the columns.
 
 The indented lines right under a card, such as subtasks or a description, are its details. They follow it when it moves, and go with it when it is removed.
 

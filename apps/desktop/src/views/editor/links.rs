@@ -21,7 +21,19 @@ impl Editor {
             && !self.in_code(self.line_range(self.sel.start).start)
     }
 
-    /// Makes a link `[text](address)`. On an existing link, its address is selected,
+    /// The selection without the marker of its line (`#`, `-`, `>`) nor the spaces at its edges, when it is on one line:
+    /// a sign put before a marker would make it plain text.
+    pub(super) fn past_marker(&self) -> Range<usize> {
+        let sel = self.sel.clone();
+        let lr = self.line_range(sel.start);
+        if sel.is_empty() || sel.end > lr.end {
+            return sel;
+        }
+        let from = lr.start + md::classify(&self.content[lr.clone()], self.in_code(lr.start)).1;
+        self.trimmed(sel.start.max(from), sel.end).unwrap_or(sel)
+    }
+
+    /// Makes a link `[text](address)`. On an existing link, its address (the note of a `[[link]]`) is selected,
     /// ready to be replaced. Otherwise the selection becomes the link text, to the clipboard's
     /// address if it holds one; the cursor waits for what is missing, the address between the
     /// parentheses or the text between the brackets.
@@ -36,15 +48,27 @@ impl Editor {
             self.move_to(at + url.start, cx);
             return self.select_to(at + url.end, cx);
         }
+        if let Some((r, md::Link::Wiki(_))) = &on {
+            let inside = &line[r.start + 2..r.end - 2];
+            let target = inside.find('|').map_or(inside, |bar| inside[..bar].trim_end_matches('\\'));
+            let at = lr.start + r.start + 2;
+            let end = at + target.len();
+            self.move_to(at, cx);
+            return self.select_to(end, cx);
+        }
         // On a bare address: it becomes the link.
         if let Some((r, md::Link::Url(_))) = on.filter(|_| self.sel.is_empty()) {
             self.sel = lr.start + r.start..lr.start + r.end;
         }
-        let sel = self.sel.clone();
+        let sel = self.past_marker();
         // A selected address keeps its place: it lacks its text.
         let picked = self.content[sel.clone()].to_string();
         if !md::is_url(picked.trim()) && !self.linkable() {
-            return;
+            let why = match self.in_code(self.line_range(self.sel.start).start) {
+                true => tr("No link in a code block", "Pas de lien dans un bloc de code"),
+                false => tr("A link holds on a single line", "Un lien tient sur une seule ligne"),
+            };
+            return cx.emit(EditorEvent::Hint(why));
         }
         let (text, url) = match md::is_url(picked.trim()) {
             true => (String::new(), picked.trim().to_string()),
@@ -77,9 +101,10 @@ impl Editor {
     }
 
     /// Comments the selection, or the line without one: `{==text==}{>>…<<}`, the cursor in the
-    /// comment to write. On a comment, resolves it: the markup goes, the text stays. In a table,
-    /// a comment is on the text of a cell, and one per cell the selection covers; handles that took
-    /// a row, a column or the table comment it on a line under the table.
+    /// comment to write. A comment holds on one line: over several, it goes on the first that has text.
+    /// On a comment, resolves it: the markup goes, the text stays. In a table, a comment is on the text of
+    /// a cell, and one per cell the selection covers; handles that took a row, a column or the table comment
+    /// it on a line under the table.
     pub(super) fn comment(&mut self, cx: &mut Context<Self>) {
         self.aligned(cx, |this, cx| this.comment_here(cx));
     }
@@ -87,9 +112,9 @@ impl Editor {
     fn comment_here(&mut self, cx: &mut Context<Self>) {
         let lr = self.line_range(self.sel.start);
         let (line, col) = (self.content[lr.clone()].to_string(), self.sel.start - lr.start);
-        if let Some((whole, noted, _)) =
-            md::comments(&line).into_iter().find(|(whole, ..)| (whole.start..=whole.end).contains(&col))
-        {
+        // A selection that starts right after a comment is on something else.
+        let on = |whole: &Range<usize>| whole.contains(&col) || (self.sel.is_empty() && whole.end == col);
+        if let Some((whole, noted, _)) = md::comments(&line).into_iter().find(|(whole, ..)| on(whole)) {
             self.push_undo(true);
             // A comment alone on its line takes the line with it.
             if noted.start == whole.start && line.trim() == &line[whole.clone()] {
@@ -98,8 +123,8 @@ impl Editor {
             let kept = line[noted].to_string();
             return self.edit(lr.start + whole.start..lr.start + whole.end, &kept, cx);
         }
-        if self.in_code(lr.start) {
-            return;
+        if self.sel.is_empty() && self.in_code(lr.start) {
+            return self.no_comment(false, cx);
         }
         if self.pick_cells().is_some_and(|cells| cells.len() > 1) {
             return self.comment_scope(cx);
@@ -107,7 +132,7 @@ impl Editor {
         // ponytail: a comment on an empty cell is refused, there is nothing to highlight. Allow it
         // (`{====}{>>…<<}`) if the corner mark of the issue gets drawn.
         if let Some(cells) = self.comment_cells(&lr) {
-            let Some(first) = cells.first().map(|c| c.start) else { return };
+            let Some(first) = cells.first().map(|c| c.start) else { return self.no_comment(false, cx) };
             let len = cells[0].len();
             self.push_undo(true);
             for cell in cells.iter().rev() {
@@ -116,15 +141,43 @@ impl Editor {
             }
             return self.move_to(first + len + 9, cx);
         }
-        let marker = md::classify(&line, false).1;
-        let sel = if self.sel.is_empty() { lr.start + marker..lr.end } else { self.sel.clone() };
-        if sel.is_empty() || sel.end > lr.end {
-            return;
-        }
+        let parts = match self.sel.is_empty() {
+            true => self.trimmed(lr.start + md::classify(&line, false).1, lr.end).into_iter().collect(),
+            false => self.mark_parts(),
+        };
+        // Not the properties, nor the `[!NOTE]` that opens a panel: written over, they would no longer be read.
+        let meta = md::front_matter(&self.content);
+        let plain = |part: Range<usize>| {
+            let lr = self.line_range(part.start);
+            let title =
+                md::callout_parts(&self.content[lr.clone()]).map_or(0, |callout| lr.start + callout.title.start);
+            (part.start >= meta && title < part.end).then(|| part.start.max(title)..part.end)
+        };
+        let free = |part: &Range<usize>| {
+            let lr = self.line_range(part.start);
+            let (from, to) = (part.start - lr.start, part.end - lr.start);
+            md::comments(&self.content[lr]).iter().all(|(whole, ..)| whole.end <= from || to <= whole.start)
+        };
+        let parts: Vec<_> = parts.into_iter().filter_map(plain).collect();
+        let Some(sel) = parts.iter().find(|part| free(part)).cloned() else {
+            return self.no_comment(!parts.is_empty(), cx);
+        };
         let text = self.content[sel.clone()].to_string();
         self.push_undo(true);
         self.edit(sel.clone(), &md::comment_on(&text, ""), cx);
         self.move_to(sel.start + text.len() + 9, cx);
+    }
+
+    /// Why nothing was commented: `taken`, the text already has a comment.
+    fn no_comment(&self, taken: bool, cx: &mut Context<Self>) {
+        let lr = self.line_range(self.sel.start);
+        cx.emit(EditorEvent::Hint(if taken {
+            tr("This text already has a comment", "Ce texte a déjà un commentaire")
+        } else if self.in_code(lr.start) || md::is_fence(&self.content[lr]) {
+            tr("No comment in a code block", "Pas de commentaire dans un bloc de code")
+        } else {
+            tr("Nothing to comment here", "Rien à commenter ici")
+        }));
     }
 
     /// Byte `at` is in the comment of a table cell: a `|` typed there is written `\|`, or it would split the cell.

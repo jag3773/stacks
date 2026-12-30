@@ -16,7 +16,7 @@ Put the vault in a folder synced by iCloud, Dropbox, Google Drive or Syncthing. 
 
 ![The git sync: commit, then fetch, merge and push, again while the server rejects the push, three times at most](img/git-sync.svg)
 
-A message says what was sent and received, or why it failed. The sync button of the rail turns while it runs; a red dot says the last sync failed.
+A message says what was sent and received, or why it failed. The sync button of the rail turns while it runs; a red dot says the last sync of this vault failed.
 
 ### Conflicts
 
@@ -29,19 +29,19 @@ A message says what was sent and received, or why it failed. The sync button of 
 
 ### A vault not in git yet
 
-The same command asks for the address of an *empty* repository. Create one on GitHub, GitLab or Codeberg, or on any server you reach by SSH with `git init --bare notes.git`. Stacks then connects the vault and sends its notes.
+The same command says what the sync does, and asks for the address of an *empty* repository. `Esc` leaves everything as it is. Create one on GitHub, GitLab or Codeberg, or on any server you reach by SSH with `git init --bare notes.git`. Stacks then connects the vault and sends its notes.
 
 The trash (`.trash`) is left out of the repository, through a `.gitignore`. A repository that already has a history is not overwritten.
 
 ### On another computer
 
-**Clone a vault from a git address…**, in the palette or on the welcome screen, asks for the address and a folder, then opens the clone as the vault. The vault's folder is named after the last part of the address, without `.git`, and must not exist yet.
+**Clone a vault from a git address…**, in the palette or on the welcome screen, asks for the address and a folder, then opens the clone as the vault. The vault's folder is named after the last part of the address, without `.git`, and must not exist yet. Vaults are cloned one at a time. If the open vault cannot be left when the clone is ready (it is syncing, or a note cannot be saved), Stacks says where the clone is, and **Switch vault** lists it.
 
 ### Requirements
 
 - `git` must be installed, and able to reach the repository without asking anything: an SSH key, or a credential helper for HTTPS.
 - Stacks never shows a password prompt: ssh runs in batch mode, unless you set `GIT_SSH_COMMAND` yourself. A refused sign-in is reported.
-- Without `git`, the sync says so.
+- Without `git`, the sync says so. On macOS, git comes with Apple's developer tools: run `xcode-select --install` in the Terminal.
 - When the server stops answering, the sync gives up after about a minute, says so, and you can try again.
 - Without a name and an email in the git configuration, the commits are signed `Stacks`.
 

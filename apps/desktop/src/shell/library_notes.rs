@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::views::library::report::Report;
+use ::library::traits::LibraryError;
 use library_jobs::Finished;
 use store::VaultPath;
 
@@ -82,19 +83,27 @@ impl Shell {
     /// « Undo » of the last import.
     pub(super) fn undo_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.ready_for_library(None, cx) {
-            return;
+            let still = tr("Save that note, then undo", "Enregistrez cette note, puis annulez");
+            return self.offer_import_undo(still, cx);
         }
         let label = tr("Undoing the import", "Annulation de l'import");
-        self.start_job(
+        let still = tr("Not undone yet", "Pas encore annulé");
+        let began = self.start_whole_job(
             label,
             window,
             cx,
-            |shelf, _| Box::pin(async move { shelf.undo_import().await }),
-            |this, done, window, cx| {
+            |shelf| Box::pin(async move { shelf.undo_import().await }),
+            move |this, done, window, cx| {
                 let done = match done {
                     Ok(done) => done,
+                    // Not begun: the way back is still there.
+                    Err(LibraryError::Cancelled) => {
+                        this.offer_import_undo(still, cx);
+                        return None;
+                    }
                     Err(why) => return Some(Finished::said(Tone::Failed, why.to_string())),
                 };
+                this.forget_import();
                 let number = logic::lang::number;
                 let said = format!(
                     "{} {} {} · {} {}",
@@ -113,5 +122,14 @@ impl Shell {
                 Some(Finished::said(Tone::Done, said))
             },
         );
+        if !began {
+            self.offer_import_undo(still, cx);
+        }
+    }
+
+    /// The import is not undone yet: `why`, with the way back again, on one message only.
+    fn offer_import_undo(&mut self, why: &str, cx: &mut Context<Self>) {
+        self.forget_import();
+        self.say_with(Tone::Info, why, Some(Undo::Import), cx);
     }
 }

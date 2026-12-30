@@ -2,7 +2,7 @@
 //! it is and stops it.
 
 use std::{
-    collections::VecDeque,
+    collections::{BTreeSet, VecDeque},
     sync::atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
@@ -65,12 +65,13 @@ pub(super) struct Finished {
     pub(super) tone: Tone,
     pub(super) text: String,
     pub(super) undo: Option<Undo>,
+    pub(super) offer: Option<Offer>,
     pub(super) open: Option<VaultPath>,
 }
 
 impl Finished {
     pub(super) fn said(tone: Tone, text: impl Into<String>) -> Finished {
-        Finished { tone, text: text.into(), undo: None, open: None }
+        Finished { tone, text: text.into(), undo: None, offer: None, open: None }
     }
 
     /// With the way back, when the library kept one.
@@ -88,6 +89,15 @@ type Start = Box<dyn FnOnce(&mut Shell, bool, &mut Window, &mut Context<Shell>)>
 pub(super) struct Jobs {
     waiting: VecDeque<(usize, Start)>,
     running: Option<(usize, String, Ticker)>,
+    /// Those that go to their end once they began: `start_whole_job`.
+    whole: BTreeSet<usize>,
+}
+
+impl Jobs {
+    /// « Stop » does something: the job looks at its ticker, or still waits for its turn.
+    pub(super) fn can_stop(&self, id: usize) -> bool {
+        !self.whole.contains(&id) || self.running.as_ref().is_none_or(|job| job.0 != id)
+    }
 }
 
 impl Drop for Jobs {
@@ -122,10 +132,30 @@ impl Shell {
         self.toasted += 1;
         let (id, label) = (self.toasted, label.into());
         let text = logic::lang::colon(&label, tr("waiting for its turn", "attend son tour"));
-        self.toasts.push(Toast { id, tone: Tone::Busy, text, undo: None, offer: None, job: Some(id) });
+        self.push_toast(Toast { job: Some(id), ..Toast::new(id, Tone::Busy, text) }, None, cx);
         self.queue_job(id, label, shelf, work, end, window, cx);
-        cx.notify();
         true
+    }
+
+    /// `start_job` for work that cannot be left half done, or that ends at once: its message offers to stop it only
+    /// while it waits for its turn.
+    pub(super) fn start_whole_job<T: Send + 'static>(
+        &mut self,
+        label: impl Into<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        work: impl FnOnce(Arc<Shelf>) -> BoxFuture<'static, Result<T, LibraryError>> + Send + 'static,
+        end: impl FnOnce(&mut Shell, Result<T, LibraryError>, &mut Window, &mut Context<Shell>) -> Option<Finished>
+        + 'static,
+    ) -> bool {
+        // The number `start_job` gives it.
+        let id = self.toasted + 1;
+        self.library.jobs.whole.insert(id);
+        let began = self.start_job(label, window, cx, |shelf, _| work(shelf), end);
+        if !began {
+            self.library.jobs.whole.remove(&id);
+        }
+        began
     }
 
     /// `start_job` for what the app does by itself: nothing says that it runs, and it is never refused. The caller
@@ -248,6 +278,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.toasts.retain(|toast| toast.job != Some(id));
+        self.library.jobs.whole.remove(&id);
         cx.notify();
         // Another vault was opened: it is not told what became of this one.
         if !self.is_library(shelf) {
@@ -261,7 +292,7 @@ impl Shell {
             if let Some(note) = &finished.open {
                 self.open(&shelf.index().vault().absolute(note), window, cx);
             }
-            self.say_with(finished.tone, finished.text, finished.undo, cx);
+            self.say_all(finished.tone, finished.text, finished.undo, finished.offer, cx);
         }
         self.next_job(window, cx);
     }

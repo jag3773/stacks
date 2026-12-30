@@ -48,7 +48,7 @@ fn clean_up_on(root: &Path, age: Duration, disk: impl Fn(&fs::Metadata, &VaultPa
             // Links are not followed: what they lead to is cleaned where it is.
             if kind.is_dir() {
                 let Ok(path) = folder.join(name) else { continue };
-                let enters = |other_device| match OURS.contains(&name) {
+                let enters = |other_device: bool| match OURS.contains(&name) {
                     true => policy.cross_devices || !other_device,
                     false => {
                         let info = EntryInfo { path: &path, folder: true, size: 0, outside_root: false, other_device };

@@ -21,14 +21,23 @@ pub(super) struct Stale {
     pub(super) lines: bool,
 }
 
+/// How the values of a column make it look and behave.
+pub(super) struct Look {
+    /// Its width, in em.
+    pub(super) wide: f32,
+    /// It holds only identifiers.
+    pub(super) codes: bool,
+    /// It holds only yes and no, and at least one of them: a note without the property has a box to check too.
+    pub(super) boxes: bool,
+}
+
 /// The rows as they are drawn. All that grows with them is made off the UI thread, and dropped there.
 #[derive(Default)]
 pub(super) struct Shown {
     pub(super) rows: Arc<RowSet>,
     /// Where each note is among the rows.
     pub(super) places: Arc<HashMap<VaultPath, usize>>,
-    /// Width of each column, in em, and whether it holds only identifiers.
-    pub(super) columns: Arc<Vec<(f32, bool)>>,
+    pub(super) columns: Arc<Vec<Look>>,
     pub(super) lines: Vec<Line>,
     /// How many notes the lines show.
     pub(super) count: usize,
@@ -116,7 +125,7 @@ fn shown(text: &str) -> String {
     pieces(text).into_iter().map(|(shown, _)| shown).collect()
 }
 
-fn columns(rows: &RowSet) -> Vec<(f32, bool)> {
+fn columns(rows: &RowSet) -> Vec<Look> {
     // From one end to the other: the first rows of a sorted list are all alike.
     let sample: Vec<_> = rows.rows.iter().step_by(rows.rows.len() / SAMPLE + 1).collect();
     let column = |(c, column): (usize, &query::Column)| {
@@ -129,7 +138,11 @@ fn columns(rows: &RowSet) -> Vec<(f32, bool)> {
         let wide = |text: &String| ems(text, codes, LONGEST) + if is_date(text) { 1.6 } else { 0.4 };
         let longest = texts.iter().map(wide).fold(0., f32::max);
         // The arrow of the sort has its place beside the title.
-        (longest.max(ems(&column.title, false, LONGEST) + 1.2).clamp(4., 26.), codes)
+        let wide = longest.max(ems(&column.title, false, LONGEST) + 1.2).clamp(4., 26.);
+        // Every row, not the sample: one that is no box makes it a column to type in.
+        let mut said = rows.rows.iter().map(|row| &row.cells[c]).filter(|value| !value.is_empty()).peekable();
+        let boxes = said.peek().is_some() && said.all(|value| matches!(value, PropertyValue::Bool(_)));
+        Look { wide, codes, boxes }
     };
     rows.columns.iter().enumerate().map(column).collect()
 }
@@ -210,6 +223,7 @@ impl ListView {
         self.anchor = None;
         let places = self.shown.places.clone();
         self.selected.retain(|note| places.contains_key(note));
+        self.weigh();
         if self.typing.as_ref().is_some_and(|typing| self.shown.line_of(&typing.note).is_none()) {
             self.commit(cx);
         }

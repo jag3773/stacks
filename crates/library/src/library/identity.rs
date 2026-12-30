@@ -10,7 +10,7 @@ use crate::{
     metadata::{pubmed::pubmed_url, types::ReferenceData},
     properties::PropertyKey,
     settings::Settings,
-    text::as_text,
+    text::{as_text, web_address},
     traits::LibraryError,
 };
 
@@ -60,10 +60,12 @@ impl Identity {
         let names =
             std::iter::once(settings.prop(PropertyKey::Url)).chain(settings.url_properties.iter().map(|n| &**n));
         let urls: Vec<&str> = names
-            .filter_map(|name| match p.get(name) {
-                PropertyValue::Text(url) => Some(url.as_str()),
-                _ => None,
+            .flat_map(|name| match p.get(name) {
+                PropertyValue::Text(url) => std::slice::from_ref(url),
+                PropertyValue::List(urls) => urls,
+                _ => &[],
             })
+            .map(String::as_str)
             .collect();
         Identity::new(&Sought { doi: Some(&doi), isbn: Some(&isbn), url: None }, &urls)
     }
@@ -149,8 +151,7 @@ impl Library {
         if let Some(isbn) = normalize_isbn(&field(PropertyKey::Isbn)) {
             return Some(Identifier::new(IdentifierKind::Isbn, &isbn));
         }
-        let url = field(PropertyKey::Url);
-        re!("(?i)^https?://").is_match(trim(&url)).then(|| Identifier::new(IdentifierKind::Url, trim(&url)))
+        web_address(p.get(settings.prop(PropertyKey::Url))).map(|url| Identifier::new(IdentifierKind::Url, url))
     }
 
     /// The reference with the same DOI, ISBN (either form) or any of its URLs.

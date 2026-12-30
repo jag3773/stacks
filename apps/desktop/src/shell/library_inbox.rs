@@ -18,6 +18,14 @@ use library_jobs::Finished;
 /// What filing came to: each item with its outcome.
 type Filed = Vec<(VaultPath, Result<Outcome, LibraryError>)>;
 
+/// What the message about an item that stayed offers.
+pub(super) fn next_for(outcome: &Outcome, item: &VaultPath) -> Offer {
+    match outcome {
+        Outcome::NoUrl => Offer::AddAddress(item.clone()),
+        _ => Offer::ShowInbox,
+    }
+}
+
 impl Shell {
     pub(super) fn show_inbox(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(shelf) = self.shelf_or_say(cx) else { return };
@@ -28,6 +36,10 @@ impl Shell {
             InboxEvent::ByHand(item) => this.file_by_hand(item, window, cx),
             InboxEvent::Open(item) => {
                 this.close_dialog(window, cx);
+                // One that was tried and stayed is opened to put right what it lacks.
+                if item.is_note() && this.library.stayed.contains_key(item) {
+                    return this.add_address(item, window, cx);
+                }
                 if let Some(shelf) = this.library.shelf.clone() {
                     this.open(&shelf.index().vault().absolute(item), window, cx);
                 }
@@ -74,6 +86,21 @@ impl Shell {
             .ok();
         })
         .detach();
+    }
+
+    /// Opens a clip, its web address to type if it has none.
+    pub(super) fn add_address(&mut self, clip: &VaultPath, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(shelf) = self.shelf_or_say(cx) else { return };
+        if self.dialog_of::<InboxList>().is_some() {
+            self.close_dialog(window, cx);
+        }
+        let path = shelf.index().vault().absolute(clip);
+        self.open(&path, window, cx);
+        let lacks = shelf.inbox.address_property(clip);
+        // The note may be gone, or what was open refuse to be left.
+        if let Some(name) = lacks.filter(|_| self.pane().path.as_ref() == Some(&path)) {
+            self.pane().editor.update(cx, |editor, cx| editor.ask_property(name, cx));
+        }
     }
 
     /// What became of an item, for the page.
@@ -130,6 +157,7 @@ impl Shell {
                 }
                 let (filed, total) = match filed {
                     Ok(filed) => filed,
+                    Err(LibraryError::Cancelled) => return None,
                     Err(why) => return Some(Finished::said(Tone::Failed, why.to_string())),
                 };
                 Some(this.items_filed(filed, total, one, cx))
@@ -145,8 +173,10 @@ impl Shell {
 
     fn items_filed(&mut self, filed: Filed, total: usize, one: bool, cx: &mut Context<Self>) -> Finished {
         let mut tally = Tally { done: 0, total };
-        let mut last = None;
+        let (mut last, mut offer) = (None, None);
         for (item, done) in filed {
+            // The inbox is in sight, or was asked for: only what is done elsewhere is offered.
+            offer = done.as_ref().ok().map(|done| next_for(done, &item)).filter(|next| *next != Offer::ShowInbox);
             let (went, said) = match done {
                 Ok(done) => (done.note().is_some(), done.message(&item)),
                 Err(why) => (false, Some(why.to_string())),
@@ -160,7 +190,8 @@ impl Shell {
         }
         self.reread_inbox(cx);
         let tone = if tally.done == total { Tone::Done } else { Tone::Info };
-        Finished::said(tone, last.filter(|_| one).unwrap_or_else(|| tally.message()))
+        let text = last.filter(|_| one).unwrap_or_else(|| tally.message());
+        Finished { offer: offer.filter(|_| one), ..Finished::said(tone, text) }
     }
 
     /// A file no service knows: the source is described by hand, and the file goes with it.

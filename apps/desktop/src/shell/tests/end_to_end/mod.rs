@@ -47,9 +47,21 @@ pub(super) struct Journey {
 }
 
 impl Journey {
+    /// Leaves what is shown over the note, for the note.
+    fn back_to_note(&self, cx: &mut gpui::VisualTestContext) {
+        self.shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
+        settle(cx);
+    }
+
     /// Text of the note in the active pane.
     pub fn text(&self, cx: &mut gpui::VisualTestContext) -> String {
         self.shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string())
+    }
+
+    /// The note is `text`, the letter before byte `at` just typed: only typing opens the completion list.
+    pub fn typed(&self, cx: &mut gpui::VisualTestContext, text: &str, at: usize) {
+        self.load(cx, &format!("{}{}", &text[..at - 1], &text[at..]), at - 1);
+        cx.simulate_input(&text[at - 1..at]);
     }
 
     /// Loads `text` in the active editor, the cursor at byte `cursor`.

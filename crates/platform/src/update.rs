@@ -31,6 +31,55 @@ pub struct Release {
     pub sha256: Option<String>,
 }
 
+/// Why there is no answer about the latest version.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Silence {
+    /// GitHub cannot be reached.
+    Offline,
+    /// It has no published version.
+    None,
+    /// It answered with an error: too many requests from this address, most often.
+    Refused,
+    /// Its answer makes no sense here.
+    Unreadable,
+    /// The `curl` program is not installed.
+    NoCurl,
+}
+
+impl Silence {
+    /// What `curl` says of a request that failed: its exit code, and its message for an HTTP error (22).
+    fn of(code: Option<i32>, stderr: &str) -> Self {
+        match code {
+            Some(22) if stderr.contains("404") => Silence::None,
+            Some(22) => Silence::Refused,
+            _ => Silence::Offline,
+        }
+    }
+
+    pub fn text(self) -> &'static str {
+        match self {
+            Silence::Offline => {
+                tr("No answer from GitHub: check the connection", "GitHub ne répond pas : vérifiez la connexion")
+            }
+            Silence::None => {
+                tr("No version of Stacks is published yet", "Aucune version de Stacks n'est encore publiée")
+            }
+            Silence::Refused => tr(
+                "GitHub refused the request: try again in an hour",
+                "GitHub a refusé la demande : réessayez dans une heure",
+            ),
+            Silence::Unreadable => tr(
+                "GitHub's answer could not be read: try again later",
+                "La réponse de GitHub est illisible : réessayez plus tard",
+            ),
+            Silence::NoCurl => tr(
+                "Updates cannot be checked: the curl program is not installed",
+                "Impossible de chercher les mises à jour : le programme curl n'est pas installé",
+            ),
+        }
+    }
+}
+
 /// Page to download the latest version from.
 pub fn releases_url() -> String {
     format!("{}/releases/latest", env!("CARGO_PKG_REPOSITORY"))
@@ -79,7 +128,7 @@ pub fn check() -> Option<Release> {
     let waiting_for_files = !known.version.is_empty() && known.asset.is_none() && installable;
     let latest = if at <= now && now - at < if waiting_for_files { HOUR } else { DAY } {
         known
-    } else if let Some(found) = fetch() {
+    } else if let Ok(found) = fetch() {
         config::keep(config::File::Update, &state_text(now, &found));
         found
     } else {
@@ -89,13 +138,13 @@ pub fn check() -> Option<Release> {
     is_new(&latest).then(|| only_if_installable(latest, installable))
 }
 
-/// Check asked by hand: the latest published version, without waiting for the 24 h (`None`:
-/// GitHub did not answer). It is recorded like an ordinary check. Blocking: run
+/// Check asked by hand: the latest published version, without waiting for the 24 h, or why
+/// there is none. It is recorded like an ordinary check. Blocking: run
 /// off the UI thread.
-pub fn check_now() -> Option<Release> {
+pub fn check_now() -> Result<Release, Silence> {
     let found = fetch()?;
     config::keep(config::File::Update, &state_text(now(), &found));
-    Some(found)
+    Ok(found)
 }
 
 /// This published version is newer than the one running.
@@ -182,17 +231,18 @@ fn verify(file: &Path, expected: &str) -> Result<(), String> {
 // HTTP and TLS library as a dependency; without it, the app simply reports nothing.
 // The file is checked against the SHA-256 sum GitHub publishes with the release: it protects
 // the download, not the GitHub account itself. Sign the versions (minisign key) if the app grows.
-fn fetch() -> Option<Release> {
+fn fetch() -> Result<Release, Silence> {
     let url = api_url();
     let out = curl(&url)
         .args(["-fsSL", "--max-time", "10", "-A", "stacks", "-H", "Accept: application/vnd.github+json"])
         .arg(&url)
         .stdin(Stdio::null())
-        .stderr(Stdio::null())
         .output()
-        .ok()
-        .filter(|o| o.status.success())?;
-    release_of(&String::from_utf8_lossy(&out.stdout), asset_name())
+        .map_err(|_| Silence::NoCurl)?;
+    if !out.status.success() {
+        return Err(Silence::of(out.status.code(), &String::from_utf8_lossy(&out.stderr)));
+    }
+    release_of(&String::from_utf8_lossy(&out.stdout), asset_name()).ok_or(Silence::Unreadable)
 }
 
 /// Runs the command and waits; on failure, the last line of its error message.
@@ -369,6 +419,16 @@ mod tests {
         assert!(!trusted("http://evil/releases/download/x") && !trusted("https://evil/stacks.exe"));
         // Without the override, `file://` is not trusted.
         assert!(!trusted("file:///tmp/stacks.exe") || std::env::var("STACKS_RELEASES_API").is_ok());
+    }
+
+    #[test]
+    fn tells_why_there_is_no_answer() {
+        let of = |code, status: &str| Silence::of(Some(code), &format!("curl: ({code}) {status}"));
+        assert_eq!(of(22, "The requested URL returned error: 404"), Silence::None);
+        assert_eq!(of(22, "The requested URL returned error: 403"), Silence::Refused);
+        assert_eq!(of(6, "Could not resolve host: api.github.com"), Silence::Offline);
+        assert_eq!(of(28, "Connection timed out after 10404 milliseconds"), Silence::Offline);
+        assert_eq!(Silence::of(None, ""), Silence::Offline);
     }
 
     #[test]

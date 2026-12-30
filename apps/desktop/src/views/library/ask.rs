@@ -42,6 +42,12 @@ impl Ask {
         }
     }
 
+    /// What it asks, for a test.
+    #[cfg(test)]
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
     fn confirm(&mut self, cx: &mut Context<Self>) {
         if !matches!(self.step, Step::Running(_)) {
             cx.emit(DialogEvent::Confirm);

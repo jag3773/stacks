@@ -1,7 +1,7 @@
 use super::*;
 use crate::views::sheet::summary;
 
-fn window<'a>(
+pub(super) fn window<'a>(
     cx: &'a mut TestAppContext,
     tag: &str,
     files: &[(&str, &[u8])],
@@ -24,14 +24,14 @@ fn window<'a>(
     (root, shell, cx, config)
 }
 
-fn frames(cx: &mut gpui::VisualTestContext) {
+pub(super) fn frames(cx: &mut gpui::VisualTestContext) {
     for _ in 0..4 {
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
     }
 }
 
-fn open(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, root: &Path, name: &str) {
+pub(super) fn open(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, root: &Path, name: &str) {
     let (notes, dirs, images) = vault::rescan(root, &[]);
     shell.update(cx, |s, cx| {
         s.sync(notes, dirs, images, cx);

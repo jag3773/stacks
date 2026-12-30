@@ -108,9 +108,8 @@ fn duplicates_are_compared_merged_and_taken_back(cx: &mut TestAppContext) {
     }
     assert!(!root.join("References/deux.md").exists());
     assert_eq!(read(&root, "Climat.md"), "[[un]]\n");
-    // The list comes back, and says there is no other.
-    until("no other", cx, |cx| cx.debug_bounds("duplicates-none").is_some());
-    cx.simulate_keystrokes("escape");
+    // They were the last: no empty list comes back over the message.
+    until("no dialog", cx, |cx| shell.read_with(cx, |s, _| s.dialog.is_none()));
     undo(cx);
     message(&shell, Tone::Done, "Annulé", cx);
     assert_eq!(read(&root, "References/un.md"), before);

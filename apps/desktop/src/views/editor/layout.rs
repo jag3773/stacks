@@ -300,8 +300,9 @@ impl Editor {
     /// Each frame: the heavy layout is only redone if the text, the width, the theme
     /// or the cursor changed; otherwise, only what depends on scrolling is recomputed.
     pub(super) fn layout(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        // A note shown in an embed changed on disk: every line is laid out again.
-        if self.embeds.poll() {
+        // A note shown in an embed, or a picture, changed on disk: every line is laid out again.
+        let pictures = std::mem::replace(&mut self.pictures, crate::ui::pictures::changes(cx));
+        if self.embeds.poll() || pictures != self.pictures {
             self.epoch += 1;
             self.laid_out = None;
         }
@@ -893,6 +894,7 @@ impl Editor {
                 // pictures (http) are not loaded.
                 let file = made.picture.as_ref().and_then(|p| find_picture(&self.dirs, &self.vault.images, &p.path));
                 let has_file = file.is_some();
+                file.iter().for_each(|file| crate::ui::pictures::seen(file, cx));
                 let asked = made.picture.as_ref().filter(|_| has_file).and_then(|p| p.size);
                 let drawn_at = |w: f32, h: f32| {
                     let (w, h) = md::Size::drawn(asked, (w, h), width.into());

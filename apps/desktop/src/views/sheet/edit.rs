@@ -60,6 +60,7 @@ impl Sheet {
         let (r, c) = self.cursor;
         let text = text.map_or_else(|| self.table.cell(r, c).into_owned(), str::to_string);
         self.edit = Some(Line::new(text));
+        self.edit_scroll.set(px(0.));
         cx.notify();
     }
 
@@ -143,14 +144,16 @@ impl Sheet {
         }
     }
 
-    /// Applies gestures together: a single "undo" reverts them.
-    pub(super) fn commit(&mut self, changes: Vec<Change>, cx: &mut Context<Self>) {
+    /// Applies gestures together: a single "undo" reverts them. False when the table refuses them: the rows and the
+    /// columns they would have made are not there to be selected.
+    pub(super) fn commit(&mut self, changes: Vec<Change>, cx: &mut Context<Self>) -> bool {
         if self.refuses(cx) {
-            return;
+            return false;
         }
         let back = self.invert(changes);
         self.history.record(back);
         self.settle(cx);
+        true
     }
 
     pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
@@ -213,22 +216,25 @@ impl Sheet {
         // Whole columns: as many empty columns, to their right or left, selected in turn.
         if self.whole_cols() {
             let at = if below { cols.end } else { cols.start };
-            self.commit(vec![Change::InsertCols(at, cols.len(), Vec::new(), Vec::new())], cx);
+            if !self.commit(vec![Change::InsertCols(at, cols.len(), Vec::new(), Vec::new())], cx) {
+                return;
+            }
             (self.anchor, self.cursor) = ((self.last_row(), at + cols.len() - 1), (0, at));
             return cx.notify();
         }
         let at = if below { rows.end } else { rows.start };
-        self.commit(vec![Change::Insert(at, vec![Vec::new()])], cx);
-        self.select_to((at, self.cursor.1), false, cx);
+        if self.commit(vec![Change::Insert(at, vec![Vec::new()])], cx) {
+            self.select_to((at, self.cursor.1), false, cx);
+        }
     }
 
-    /// All selections take columns top to bottom, without taking the whole table:
-    /// insert and delete then act on columns, not rows.
+    /// All selections take columns top to bottom, without taking the whole table unless it was taken by its
+    /// headers: insert and delete then act on columns, not rows.
     pub(super) fn whole_cols(&self) -> bool {
         let (tall, wide) = (self.table.rows(), self.cols());
         let all = self.selections();
         all.iter().all(|(rows, _)| rows.start == 0 && rows.end >= tall)
-            && !all.iter().any(|(_, cols)| cols.start == 0 && cols.end >= wide)
+            && (self.by_col || !all.iter().any(|(_, cols)| cols.start == 0 && cols.end >= wide))
     }
 
     /// The whole rows or columns of the selection: Shift+Space and Ctrl+Space, as in a spreadsheet.
@@ -240,6 +246,7 @@ impl Sheet {
             true => ((rs.end - 1, self.cols() - 1), (rs.start, 0)),
             false => ((self.last_row(), cs.end - 1), (0, cs.start)),
         };
+        self.by_col = !rows;
         cx.notify();
     }
 
@@ -251,6 +258,9 @@ impl Sheet {
         self.finish(cx);
         let cols: std::collections::BTreeSet<usize> =
             self.selections().into_iter().flat_map(|(_, cols)| cols).collect();
+        if cols.len() >= self.cols() {
+            return self.keeps_a_column(cx);
+        }
         let mut ranges: Vec<Range<usize>> = Vec::new();
         for c in cols {
             match ranges.last_mut() {
@@ -261,10 +271,20 @@ impl Sheet {
         let first = ranges[0].start;
         self.more.clear();
         // Right to left: each removal leaves in place the columns still to remove.
-        self.commit(ranges.into_iter().rev().map(Change::RemoveCols).collect(), cx);
+        if !self.commit(ranges.into_iter().rev().map(Change::RemoveCols).collect(), cx) {
+            return;
+        }
         let c = first.min(self.cols() - 1);
         (self.anchor, self.cursor) = ((self.last_row(), c), (0, c));
         cx.notify();
+    }
+
+    /// Removing all the columns would leave no table.
+    fn keeps_a_column(&mut self, cx: &mut Context<Self>) {
+        cx.emit(SheetEvent::Said(tr(
+            "The last column cannot be deleted",
+            "La dernière colonne ne peut pas être supprimée",
+        )));
     }
 
     /// A table gesture, as in a note: on the rows and columns of the selection. Columns
@@ -281,47 +301,56 @@ impl Sheet {
             TableOp::DeleteRow => self.delete_rows(cx),
             TableOp::ColLeft | TableOp::ColRight => {
                 let at = if op == TableOp::ColLeft { cols.start } else { cols.end };
-                self.commit(vec![Change::InsertCols(at, 1, Vec::new(), Vec::new())], cx);
-                (self.anchor, self.cursor) = ((r, at), (r, at));
+                if self.commit(vec![Change::InsertCols(at, 1, Vec::new(), Vec::new())], cx) {
+                    (self.anchor, self.cursor) = ((r, at), (r, at));
+                }
             }
             TableOp::DuplicateRow => {
                 let copies =
                     rows.clone().map(|r| self.table.row(r).into_iter().map(|c| c.into_owned()).collect()).collect();
-                self.commit(vec![Change::Insert(rows.end, copies)], cx);
-                self.select_to((rows.end, c), false, cx);
+                if self.commit(vec![Change::Insert(rows.end, copies)], cx) {
+                    self.select_to((rows.end, c), false, cx);
+                }
             }
             TableOp::DuplicateCol => {
                 let saved = (0..tall)
                     .map(|r| self.table.cells(r, cols.clone()).into_iter().map(|c| c.into_owned()).collect())
                     .collect();
-                self.commit(vec![Change::InsertCols(cols.end, cols.len(), saved, Vec::new())], cx);
-                (self.anchor, self.cursor) = ((r, cols.end), (r, cols.end));
+                if self.commit(vec![Change::InsertCols(cols.end, cols.len(), saved, Vec::new())], cx) {
+                    (self.anchor, self.cursor) = ((r, cols.end), (r, cols.end));
+                }
             }
             // Only the body moves: the header stays at the top, and nothing leaves the table.
             TableOp::MoveRowUp if rows.start > first => {
                 let perm: Vec<usize> = (1..=rows.len()).chain([0]).collect();
-                self.commit(vec![Change::Reorder(rows.start - 1, perm)], cx);
-                (self.anchor, self.cursor) = ((self.anchor.0 - 1, self.anchor.1), (r - 1, c));
-                self.settle(cx);
+                if self.commit(vec![Change::Reorder(rows.start - 1, perm)], cx) {
+                    (self.anchor, self.cursor) = ((self.anchor.0 - 1, self.anchor.1), (r - 1, c));
+                    self.settle(cx);
+                }
             }
             TableOp::MoveRowDown if rows.end < tall => {
                 let perm: Vec<usize> = [rows.len()].into_iter().chain(0..rows.len()).collect();
-                self.commit(vec![Change::Reorder(rows.start, perm)], cx);
-                (self.anchor, self.cursor) = ((self.anchor.0 + 1, self.anchor.1), (r + 1, c));
-                self.settle(cx);
+                if self.commit(vec![Change::Reorder(rows.start, perm)], cx) {
+                    (self.anchor, self.cursor) = ((self.anchor.0 + 1, self.anchor.1), (r + 1, c));
+                    self.settle(cx);
+                }
             }
             TableOp::MoveColLeft if cols.start > 0 => {
-                self.commit(vec![Change::MoveCols(cols.clone(), cols.start - 1)], cx);
-                (self.anchor, self.cursor) = ((self.anchor.0, self.anchor.1 - 1), (r, c - 1));
-                self.settle(cx);
+                if self.commit(vec![Change::MoveCols(cols.clone(), cols.start - 1)], cx) {
+                    (self.anchor, self.cursor) = ((self.anchor.0, self.anchor.1 - 1), (r, c - 1));
+                    self.settle(cx);
+                }
             }
             TableOp::MoveColRight if cols.end < wide => {
-                self.commit(vec![Change::MoveCols(cols.clone(), cols.start + 1)], cx);
-                (self.anchor, self.cursor) = ((self.anchor.0, self.anchor.1 + 1), (r, c + 1));
-                self.settle(cx);
+                if self.commit(vec![Change::MoveCols(cols.clone(), cols.start + 1)], cx) {
+                    (self.anchor, self.cursor) = ((self.anchor.0, self.anchor.1 + 1), (r, c + 1));
+                    self.settle(cx);
+                }
             }
-            // Removing all columns would leave no table.
-            TableOp::DeleteCol if cols.len() < wide => self.commit(vec![Change::RemoveCols(cols)], cx),
+            TableOp::DeleteCol if cols.len() < wide => {
+                self.commit(vec![Change::RemoveCols(cols)], cx);
+            }
+            TableOp::DeleteCol => self.keeps_a_column(cx),
             TableOp::SortAsc | TableOp::SortDesc => self.sort(c, op == TableOp::SortAsc, cx),
             _ => {}
         }

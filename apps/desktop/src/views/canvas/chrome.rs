@@ -426,7 +426,7 @@ impl Canvas {
     }
 
     /// The bar at the bottom: select, shapes, arrows, text, and the library.
-    fn dock(&self, cx: &mut Context<Self>) -> Div {
+    fn dock(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let menu = |id: &'static str, icon: &'static str, lit: bool, open: bool| {
             div()
@@ -461,6 +461,10 @@ impl Canvas {
         };
         let divider = || div().w(px(1.)).h(px(16.)).mx_1().bg(t.border);
         div()
+            .id("d-dock")
+            // What is typed after a click there (a search in the library, a letter of a menu) is for the diagram: the
+            // keys leave the other pane.
+            .on_click(cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)))
             .p(px(3.))
             .flex()
             .items_center()
@@ -551,6 +555,7 @@ impl Canvas {
     pub(super) fn cluster(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let (undo, redo) = (crate::ui::keys::of(cx, &Undo), crate::ui::keys::of(cx, &Redo));
+        let export_at = self.export_at.clone();
         div()
             .absolute()
             .top_3()
@@ -599,12 +604,23 @@ impl Canvas {
             .child(div().w(px(1.)).h(px(16.)).mx_1().bg(t.border))
             .child(
                 button("d-export", if self.exported { "check.svg" } else { "export.svg" }, false, t)
+                    .debug_selector(|| "d-export".into())
                     .tooltip(tip(
                         tr("Share / Export", "Partager / Exporter"),
                         crate::ui::keys::of(cx, &crate::actions::ShareDocument),
                         t,
                     ))
-                    .on_click(|_, window, cx| window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)),
+                    .child(
+                        gpui::canvas(move |bounds, _, _| export_at.set(Some(bounds)), |_, _, _, _| {})
+                            .absolute()
+                            .size_full(),
+                    )
+                    // The keys come to the diagram first: the menu is for the document that has them, and the button
+                    // does not take them from another pane by itself.
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        window.focus(&this.focus, cx);
+                        window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)
+                    })),
             )
     }
 
@@ -735,6 +751,7 @@ impl Canvas {
                     focus == Some(Lib::Start(i)),
                     t,
                 )
+                .debug_selector(move || format!("d-start-{i}"))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.library = None;
                     cx.emit(CanvasEvent::Template(i));

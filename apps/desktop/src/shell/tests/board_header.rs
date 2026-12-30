@@ -80,3 +80,25 @@ fn a_board_grows_with_the_text(cx: &mut TestAppContext) {
         assert!(large > small * grown, "{what}: {small:?} at 16, {large:?} at 24");
     }
 }
+
+/// A column goes with a click on its button, with its cards; Ctrl+Z brings it back.
+#[gpui::test]
+fn a_column_is_removed_with_the_mouse(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "board-remove");
+    let board = root.join("Projet.md");
+    let text = "---\nkanban: true\n---\n# Projet\n\n## Un\n\n- [ ] a\n\n## Deux\n\n- [ ] b\n\n## Trois\n";
+    fs::write(&board, text).unwrap();
+    shell.update(cx, |s, cx| s.rescan(cx));
+    cx.simulate_resize(size(px(1360.), px(860.)));
+    shell.update_in(cx, |s, window, cx| s.open_from_nav(&board, window, cx));
+    settle(cx);
+    let now =
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
+    let remove = cx.debug_bounds("column-remove-1").expect("the button of the column").center();
+    cx.simulate_click(remove, gpui::Modifiers::none());
+    settle(cx);
+    assert_eq!(now(cx), text.replace("## Deux\n\n- [ ] b\n\n", ""));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Colonne supprimée")));
+    cx.simulate_keystrokes("secondary-z");
+    assert_eq!(now(cx), text);
+}

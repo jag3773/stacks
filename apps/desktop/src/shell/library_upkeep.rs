@@ -99,11 +99,11 @@ impl Shell {
             return;
         }
         let (name, count) = (note.stem().to_string(), changes.len());
-        self.start_job(
+        self.start_whole_job(
             tr("Refreshing the reference", "Actualisation de la référence"),
             window,
             cx,
-            move |shelf, _| {
+            move |shelf| {
                 Box::pin(async move {
                     let series = shelf.series();
                     series.library.exclusive().await?.apply_changes(&note, &changes)?;
@@ -137,11 +137,11 @@ impl Shell {
         if !self.ready_for_library(None, cx) {
             return;
         }
-        self.start_job(
+        self.start_whole_job(
             tr("Making the citekey", "Création de la clé"),
             window,
             cx,
-            move |shelf, _| {
+            move |shelf| {
                 Box::pin(async move {
                     let series = shelf.series();
                     let named = series.library.exclusive().await?.regenerate_citekey(&note)?;
@@ -168,11 +168,11 @@ impl Shell {
         if !self.ready_for_library(None, cx) {
             return;
         }
-        self.start_job(
+        self.start_whole_job(
             tr("Renaming the reference", "Renommage de la référence"),
             window,
             cx,
-            move |shelf, _| {
+            move |shelf| {
                 Box::pin(async move {
                     let series = shelf.series();
                     let to = series.library.exclusive().await?.move_to(&note, &note.parent(), &name)?;
