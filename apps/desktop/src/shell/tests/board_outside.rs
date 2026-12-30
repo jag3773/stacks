@@ -145,3 +145,29 @@ fn the_merge_of_a_save_does_not_move_the_field_to_another_card(cx: &mut TestAppC
     w.keys("enter");
     assert_eq!(w.text(), merged.replace("- [ ] b\n", "- [ ] bien\n"));
 }
+
+/// The first of two that say the same goes: the other, with its own details, is not the one that was being written.
+#[gpui::test]
+fn the_twin_that_is_left_is_never_written_over(cx: &mut TestAppContext) {
+    let board = |columns: &str| format!("---\nkanban: true\n---\n# Projet\n\n{columns}");
+    let cards = ("## Un\n\n- [ ] a\n    - détail 1\n", "- [ ] a\n    - détail 2\n- [ ] b\n");
+    let titles = ("## A\n\n- [ ] x\n\n", "## A\n\n- [ ] y\n");
+    for (name, slot, before, after, added) in [
+        (
+            "out-twin-card",
+            Slot::Card(0, 0),
+            cards.0.to_string() + cards.1,
+            format!("## Un\n\n{}", cards.1),
+            "- [ ] ah\n",
+        ),
+        ("out-twin-title", Slot::Column(0), titles.0.to_string() + titles.1, titles.1.to_string(), "\n## Ah\n"),
+    ] {
+        let mut w = open(cx, name, &board(&before));
+        w.shell.update_in(w.cx, |s, window, cx| s.board_write(slot, window, cx));
+        w.settle();
+        w.typed("h");
+        outside(&mut w, &board(&after));
+        w.keys("enter");
+        assert_eq!(w.text(), board(&after) + added);
+    }
+}

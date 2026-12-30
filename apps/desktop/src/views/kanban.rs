@@ -173,6 +173,10 @@ impl Slot {
             lines(note).into_iter().filter(|(slot, _)| slot.text(note).as_ref() == Some(&said)).collect()
         };
         let (was, now) = (same(old), same(new));
+        // One of those that say the same went: nothing tells which.
+        if was.len() > 1 && now.len() < was.len() {
+            return None;
+        }
         let start = was.iter().find(|(slot, _)| *slot == from)?.1;
         // From inside the line: what is put right before it stays before.
         let there = logic::merge::follow(old, new, start + 1).checked_sub(1);
