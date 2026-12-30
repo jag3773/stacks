@@ -37,15 +37,7 @@ impl Shell {
     /// column. The one that was open is confirmed first.
     pub(super) fn board_write(&mut self, slot: Slot, window: &mut Window, cx: &mut Context<Self>) {
         self.board_commit(false, window, cx);
-        let text = {
-            let all = columns(self.pane().editor.read(cx).text());
-            match slot {
-                Slot::Card(c, i) => all.get(c).and_then(|column| column.cards.get(i)).map(|card| card.text.to_string()),
-                Slot::Column(c) => all.get(c).map(|column| column.title.to_string()),
-                Slot::New(_) | Slot::NewColumn => Some(String::new()),
-            }
-        };
-        let Some(text) = text else {
+        let Some(text) = slot.text(self.pane().editor.read(cx).text()) else {
             return;
         };
         let theme = self.theme;
@@ -99,7 +91,25 @@ impl Shell {
         Some((slot, written))
     }
 
-    /// The same for the boards in sight a moment ago, where a page or a picture now is.
+    /// The note, which said `old`, was changed by another program: the field that was open stays, on its own card or
+    /// column. That one gone, what is typed becomes a new one, and with nothing typed the field closes.
+    pub(super) fn follow_field(&mut self, open: Option<(Slot, Entity<Field>)>, old: &str, cx: &mut Context<Self>) {
+        let Some((was, field)) = open else { return };
+        let new = self.pane().editor.read(cx).text();
+        let typed = was.text(old).as_deref() != Some(field.read(cx).text());
+        let slot = was.follow(old, new).or_else(|| typed.then(|| was.instead(old, new)));
+        let board = &mut self.pane_mut().board;
+        if slot != Some(was) {
+            // The spot the keys were on may be another card now.
+            board.set_at(None);
+        }
+        if let Some(slot) = slot {
+            board.open_field(slot, field);
+        }
+        cx.notify();
+    }
+
+    /// `keep_field` for the boards in sight a moment ago, where a page or a picture now is.
     pub(super) fn keep_hidden_fields(&mut self, cx: &mut Context<Self>) {
         for tab in self.groups.iter().map(|group| group.shown).collect::<Vec<_>>() {
             self.in_pane(tab, |this| {

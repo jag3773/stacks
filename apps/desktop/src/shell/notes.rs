@@ -302,12 +302,15 @@ impl Shell {
             let (preview, page) = (self.pane_mut().preview, self.pane_mut().take_page());
             let old = self.pane().editor.read(cx).text().to_string();
             let (at, scroll) = self.pane().editor.read(cx).view();
+            // What is being typed in its board is not confirmed for that.
+            let field = self.pane_mut().board.take_field();
             if self.load_note(&path, cx) {
                 self.pane().editor.update(cx, |e, cx| {
                     let at = logic::merge::follow(&old, e.text(), at);
                     e.set_view(at, scroll, cx);
                 });
             }
+            self.follow_field(field, &old, cx);
             self.pane_mut().preview = preview;
             if let Some(page) = page {
                 self.pane_mut().set_cover(page);

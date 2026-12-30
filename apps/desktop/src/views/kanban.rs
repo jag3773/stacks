@@ -132,6 +132,66 @@ pub enum Slot {
     NewColumn,
 }
 
+impl Slot {
+    /// What the field opened there starts from; `None`: `note` has no such card or column.
+    pub fn text(self, note: &str) -> Option<String> {
+        let all = columns(note);
+        match self {
+            Slot::Card(c, i) => all.get(c)?.cards.get(i).map(|card| card.text.to_string()),
+            Slot::Column(c) => all.get(c).map(|column| column.title.to_string()),
+            Slot::New(_) | Slot::NewColumn => Some(String::new()),
+        }
+    }
+
+    /// The same card or column in `new`, what another program made of `old`; `None`: it is gone, or says something
+    /// else. In doubt it is gone: what is typed must not be written over another.
+    pub fn follow(self, old: &str, new: &str) -> Option<Slot> {
+        // The line of each card, or of each heading.
+        let lines = |note: &str| -> Vec<(Slot, usize)> {
+            let column = |(c, column): (usize, &Column)| match self {
+                Slot::Card(..) => {
+                    column.cards.iter().enumerate().map(|(i, card)| (Slot::Card(c, i), card.line.start)).collect()
+                }
+                _ => vec![(Slot::Column(c), column.line.start)],
+            };
+            columns(note).iter().enumerate().flat_map(column).collect()
+        };
+        let from = match self {
+            Slot::NewColumn => return Some(self),
+            Slot::New(c) => {
+                // A card is only added: a column with another title, at the same rank, will do.
+                let kept = columns(old).len() == columns(new).len();
+                return match Slot::Column(c).follow(old, new) {
+                    Some(Slot::Column(c)) => Some(Slot::New(c)),
+                    _ => kept.then_some(self),
+                };
+            }
+            from => from,
+        };
+        let said = from.text(old)?;
+        let same = |note: &str| -> Vec<(Slot, usize)> {
+            lines(note).into_iter().filter(|(slot, _)| slot.text(note).as_ref() == Some(&said)).collect()
+        };
+        let (was, now) = (same(old), same(new));
+        let start = was.iter().find(|(slot, _)| *slot == from)?.1;
+        // From inside the line: what is put right before it stays before.
+        let there = logic::merge::follow(old, new, start + 1).checked_sub(1);
+        let moved = || now.first().filter(|_| was.len() == 1 && now.len() == 1);
+        now.iter().find(|(_, at)| Some(*at) == there).or_else(moved).map(|(slot, _)| *slot)
+    }
+
+    /// Where what is typed goes once its place is gone: a new card in the same column, or in the first; for a title,
+    /// a new column.
+    pub fn instead(self, old: &str, new: &str) -> Slot {
+        match self {
+            Slot::Card(c, _) | Slot::New(c) if !columns(new).is_empty() => {
+                Slot::New(c).follow(old, new).unwrap_or(Slot::New(0))
+            }
+            _ => Slot::NewColumn,
+        }
+    }
+}
+
 /// Width of a column at scale 1 when the window has room; they shrink down to `NARROW` to
 /// fit side by side, then the board scrolls.
 pub const COLUMN: f32 = 250.;

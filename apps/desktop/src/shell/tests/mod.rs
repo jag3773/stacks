@@ -8,6 +8,7 @@ mod benches;
 mod beside;
 mod board_field;
 mod board_header;
+mod board_outside;
 mod calendar_head;
 mod canvas_nesting;
 mod canvas_text;
