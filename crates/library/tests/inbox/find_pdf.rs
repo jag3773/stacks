@@ -110,7 +110,7 @@ fn a_missing_email_is_explained_and_the_page_is_still_tried() {
     let why = refusal(find(&s, NOTE));
     assert!(why.contains("Unpaywall needs a DOI"), "{why}");
     for none in ["title: T", "url: The Economist"] {
-        s.vault.disk.put(NOTE, &format!("---\n{none}\n---\n"));
+        s.vault.disk.put(NOTE, format!("---\n{none}\n---\n"));
         assert!(refusal(find(&s, NOTE)).contains("has no DOI or URL"), "{none}");
     }
 }
