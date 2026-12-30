@@ -534,6 +534,10 @@ impl Shell {
                     let board = kanban::is_board(text);
                     this.pane_mut().board.typed(board);
                     if saved {
+                        // Opened by that save, it counts in the history; one browsed since still does not.
+                        if !this.pane().preview {
+                            this.pane_mut().peek = false;
+                        }
                         return true;
                     }
                     this.keep_preview();

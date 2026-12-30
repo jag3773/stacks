@@ -212,6 +212,7 @@ fn the_note_previewed_after_a_board_stays_a_preview(cx: &mut TestAppContext) {
     let shown =
         o.shell.read_with(o.cx, |s, _| (s.panes.len(), s.pane().path.clone(), s.pane().preview, s.pane().dirty));
     assert_eq!(shown, (1, Some(other.clone()), true, false));
+    assert!(o.shell.read_with(o.cx, |s, _| s.pane().peek), "nor is it in the history");
     o.cx.executor().advance_clock(notes::SAVE_DELAY * 2);
     settle(o.cx);
     assert_eq!(fs::metadata(&other).unwrap().modified().unwrap(), old);
@@ -244,4 +245,31 @@ fn a_change_saved_before_it_is_told_of_counts(cx: &mut TestAppContext) {
     o.cx.executor().advance_clock(notes::SAVE_DELAY * 2);
     settle(o.cx);
     assert_eq!(o.disk(), BOARD);
+}
+
+/// Written and saved in one go, as from a cell of a list beside it, a board only looked at has been opened: Back finds it.
+#[gpui::test]
+fn back_returns_to_a_previewed_board_that_was_written(cx: &mut TestAppContext) {
+    let o = board(cx, "field-back");
+    let (second, other) = (o.root.join("Second.md"), o.root.join("Autre.md"));
+    fs::write(&second, BOARD).unwrap();
+    o.shell.update(o.cx, |s, cx| s.rescan(cx));
+    o.shell.update_in(o.cx, |s, window, cx| {
+        window.focus(s.nav.focus(), cx);
+        s.preview_note(&second, window, cx);
+    });
+    settle(o.cx);
+    assert!(o.shell.read_with(o.cx, |s, _| s.pane().preview && s.pane().peek));
+    o.shell.update(o.cx, |s, cx| {
+        s.board_edit(|text| crate::views::kanban::tick(text, (0, 0)), cx);
+        s.flush(cx);
+    });
+    settle(o.cx);
+    o.shell.update_in(o.cx, |s, window, cx| window.focus(s.pane().board.focus(), cx));
+    settle(o.cx);
+    o.shell.update_in(o.cx, |s, window, cx| s.open(&other, window, cx));
+    settle(o.cx);
+    o.shell.update_in(o.cx, |s, window, cx| s.travel(false, window, cx));
+    settle(o.cx);
+    assert_eq!(o.shell.read_with(o.cx, |s, _| s.pane().path.clone()), Some(second));
 }
