@@ -212,6 +212,17 @@ pub(super) fn rows() -> Vec<CommandSpec> {
                 "Écrire dans la référence ouverte les surlignages de son PDF",
             ))
             .edit(),
+        s::<ExpandHighlights>()
+            .does(|this, window, cx| this.expand_note(window, cx))
+            .label(tr("Expand highlights to whole paragraphs", "Étendre les surlignages aux paragraphes entiers"))
+            .icon("c-highlight.svg")
+            .group(Library)
+            .also("parabloom pdf")
+            .help(tr(
+                "Have Parabloom expand each highlight of the open reference's PDF to its paragraph, then write them in the note",
+                "Faire étendre par Parabloom chaque surlignage du PDF de la référence ouverte à son paragraphe, puis les écrire dans la note",
+            ))
+            .edit(),
         s::<SendToTablet>()
             .does(|this, window, cx| this.send_to_tablet(window, cx))
             .label(tr("Send PDF to tablet folder", "Envoyer le PDF sur la tablette"))

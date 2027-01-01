@@ -39,6 +39,7 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 |  | File everything that waits in the inbox |
 |  | Find an open copy of the PDF of the open reference |
 |  | Write the highlights of its PDF in the open reference |
+|  | Have Parabloom expand each highlight of the open reference's PDF to its paragraph, then write them in the note |
 |  | Send the PDF of the open reference to the tablet folder |
 |  | Bring back the PDFs that changed on the tablet |
 |  | The PDFs sent to the tablet, and those that came back |

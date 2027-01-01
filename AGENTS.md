@@ -97,6 +97,7 @@ A durable value is anything that outlives a function call: a vault file, an inde
 |---|---|
 | Any file in the vault | `crates/store`, through `Vault::write` |
 | Index tables | the indexer in `crates/store` |
+| `documents.sqlite`, the text of the vault's documents | `crates/store/src/index/documents/`, told what to keep by `crates/host/src/documents.rs` |
 | Reference-note properties and the annotations section | `crates/library`, calling `crates/store` |
 | `.stacks/library.json` | `crates/library/src/settings.rs` |
 | App settings and window layout | the config module in `crates/platform` |

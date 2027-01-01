@@ -16,12 +16,17 @@ use crate::{
     policy::{EntryInfo, Verdict},
 };
 
-/// The tables and what the parser puts in them. Raise it when either changes: every index is rebuilt.
-const VERSION: i32 = 2;
+/// What is in a database file.
+pub(super) struct Tables {
+    /// Of the tables and of what the code puts in them. Raise it when either changes: every file is made again.
+    pub version: i32,
+    pub made_by: &'static str,
+}
+
+/// The index of the notes.
+pub(super) const INDEX: Tables = Tables { version: 2, made_by: include_str!("../../migrations/0001_init.sql") };
 
 const BUILT: i32 = 0x5374_6b73;
-
-const TABLES: &str = include_str!("../../migrations/0001_init.sql");
 
 /// The database of `vault`: `cache_dir/<vault>/index.sqlite`, where `<vault>` comes from the folder's real
 /// place, the same for every way to it. A cache inside the notes is refused.
@@ -49,18 +54,18 @@ pub(super) fn place(vault: &Vault, cache_dir: &Path) -> Result<PathBuf, StoreErr
 
 /// Opens the database, or makes a new one if there is none, if it cannot be read, or if an older version
 /// of the app wrote it.
-pub(super) fn open(file: &Path) -> Result<Connection, StoreError> {
-    match connect(file) {
+pub(super) fn open(file: &Path, tables: &Tables) -> Result<Connection, StoreError> {
+    match connect(file, tables) {
         Ok(Some(db)) => Ok(db),
-        Ok(None) => renew(file),
-        Err(e) if is_corrupt(&e) => renew(file),
+        Ok(None) => renew(file, tables),
+        Err(e) if is_corrupt(&e) => renew(file, tables),
         Err(e) => Err(e.into()),
     }
 }
 
 /// Deletes the database and makes an empty one. A process that still has the old one open keeps reading
 /// it until it opens the index again.
-pub(super) fn renew(file: &Path) -> Result<Connection, StoreError> {
+pub(super) fn renew(file: &Path, tables: &Tables) -> Result<Connection, StoreError> {
     for end in ["", "-wal", "-shm"] {
         let mut name = file.as_os_str().to_owned();
         name.push(end);
@@ -71,11 +76,11 @@ pub(super) fn renew(file: &Path) -> Result<Connection, StoreError> {
     }
     // The folder may have gone with it.
     file.parent().map(fs::create_dir_all).transpose().map_err(|e| StoreError::Index(e.to_string()))?;
-    connect(file)?.ok_or_else(|| StoreError::Index("the new database has another version".into()))
+    connect(file, tables)?.ok_or_else(|| StoreError::Index("the new database has another version".into()))
 }
 
 /// The database at `file`, its tables created if it is empty; `None` if its version is another.
-fn connect(file: &Path) -> rusqlite::Result<Option<Connection>> {
+fn connect(file: &Path, of: &Tables) -> rusqlite::Result<Option<Connection>> {
     let mut db = Connection::open(file)?;
     // The app and the agent server may write at the same moment: one waits for the other.
     db.busy_timeout(Duration::from_secs(10))?;
@@ -89,9 +94,9 @@ fn connect(file: &Path) -> rusqlite::Result<Option<Connection>> {
     let version: i32 = write.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let tables: i64 = write.query_row("SELECT count(*) FROM sqlite_master", [], |row| row.get(0))?;
     if version == 0 && tables == 0 {
-        write.execute_batch(TABLES)?;
-        write.pragma_update(None, "user_version", VERSION)?;
-    } else if version != VERSION {
+        write.execute_batch(of.made_by)?;
+        write.pragma_update(None, "user_version", of.version)?;
+    } else if version != of.version {
         return Ok(None);
     }
     write.commit()?;

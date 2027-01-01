@@ -8,9 +8,9 @@ use std::{
 use logic::{lang::tr, path::VaultPath};
 
 use super::{Exclusive, Library};
-use crate::traits::LibraryError;
+use crate::{roundtrip::sha256, traits::LibraryError};
 
-/// Text kept for one series. Past that nothing is kept, and there is no way back.
+/// What is kept for one series, in bytes. Past that nothing is kept, and there is no way back.
 // ponytail: in memory, so it goes with the program. A backup in the vault, as an import has, if that is missed.
 const LIMIT: usize = 64 << 20;
 
@@ -29,6 +29,12 @@ enum Step {
     Trashed {
         note: VaultPath,
         text: String,
+    },
+    /// A file that is no note. What it became is known by its hash.
+    Replaced {
+        file: VaultPath,
+        before: Vec<u8>,
+        after: String,
     },
 }
 
@@ -59,7 +65,7 @@ impl std::fmt::Debug for Kept {
 /// What taking edits back came to.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TakenBack {
-    /// The notes that are as they were.
+    /// The notes and files that are as they were.
     pub restored: Vec<VaultPath>,
     /// Those left as they are, and why.
     pub left: Vec<(VaultPath, String)>,
@@ -75,6 +81,7 @@ impl Kept {
         record.bytes += match &step {
             Step::Rewrote { before, after, .. } => before.len() + after.len(),
             Step::Moved { text, .. } | Step::Trashed { text, .. } => text.len(),
+            Step::Replaced { before, .. } => before.len(),
         };
         if record.over || record.bytes > LIMIT {
             (record.over, record.steps) = (true, Vec::new());
@@ -112,6 +119,7 @@ impl Kept {
             let (was, now) = match &step {
                 Step::Rewrote { note, .. } | Step::Trashed { note, .. } => (note, note),
                 Step::Moved { from, to, .. } => (from, to),
+                Step::Replaced { file, .. } => (file, file),
             };
             if stuck.contains(now) {
                 stuck.insert(was.clone());
@@ -148,6 +156,13 @@ fn undo(library: &Exclusive, step: &Step) -> Result<(), LibraryError> {
             }
             Err(changed())
         }
+        Step::Replaced { file, before, after } => {
+            let now = vault.read_bytes(file)?;
+            if sha256(&now) != *after {
+                return Err(changed());
+            }
+            vault.replace(file, &now, before)
+        }
         Step::Trashed { note, text } => vault.create(note, text.as_bytes()),
         Step::Moved { from, to, text } => {
             if vault.read(to)? != *text {
@@ -157,6 +172,23 @@ fn undo(library: &Exclusive, step: &Step) -> Result<(), LibraryError> {
             library.follow(to, from);
             Ok(())
         }
+    }
+}
+
+impl Exclusive<'_> {
+    /// Writes a file that is no note, a PDF, over the content that was read. The way back is kept in `kept`.
+    pub fn replace_file(
+        &self,
+        file: &VaultPath,
+        was: &[u8],
+        bytes: &[u8],
+        kept: Option<&Kept>,
+    ) -> Result<(), LibraryError> {
+        self.vault().replace(file, was, bytes)?;
+        if let Some(kept) = kept {
+            kept.add(Step::Replaced { file: file.clone(), before: was.to_vec(), after: sha256(bytes) });
+        }
+        Ok(())
     }
 }
 

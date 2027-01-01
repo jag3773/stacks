@@ -1,0 +1,157 @@
+//! The text of the documents, kept beside the index: what is searched is what was read, whatever became of the files.
+
+#![allow(clippy::disallowed_methods)]
+
+mod common;
+
+use std::fs;
+
+use common::{Draw, path, setup};
+use logic::{
+    documents::{Page, Wanted},
+    search::FindOptions,
+};
+use store::index::{
+    FileRow,
+    documents::{Content, Documents, Reading},
+};
+
+fn pages(texts: &[&str]) -> Vec<Page> {
+    texts.iter().enumerate().map(|(i, text)| Page { number: Some(i + 1), text: text.to_string() }).collect()
+}
+
+fn file(name: &str) -> FileRow {
+    FileRow { path: path(name), disk_name: name.to_string(), size: 7, mtime_ns: 9 }
+}
+
+/// A document read in parts of `part` pages.
+fn read(documents: &mut Documents, name: &str, hash: &str, texts: &[&str], part: usize) -> Content {
+    let content = documents.place(&file(name), hash).unwrap();
+    for some in pages(texts).chunks(part) {
+        documents.begin(content.id).unwrap();
+        documents.add(content.id, some).unwrap();
+    }
+    documents.finish(content.id, Reading::Read).unwrap();
+    content
+}
+
+/// The file and the page of each place.
+fn search(documents: &mut Documents, query: &str) -> Vec<(String, usize)> {
+    let wanted = Wanted::new(query, FindOptions::default()).unwrap();
+    let pages = documents.pages_with(wanted.grams()).unwrap();
+    let mut out = Vec::new();
+    for (path, content) in documents.files().unwrap() {
+        for ord in pages.get(&content.id).into_iter().flatten() {
+            let (page, next) = documents.page(content.id, *ord).unwrap().unwrap();
+            out.extend(wanted.find(&page, &next, 0).0.iter().map(|p| (path.to_string(), p.page.unwrap())));
+        }
+    }
+    out
+}
+
+fn at(found: &[(&str, usize)]) -> Vec<(String, usize)> {
+    found.iter().map(|(name, page)| (name.to_string(), *page)).collect()
+}
+
+#[test]
+fn a_phrase_is_found_over_the_pages_however_they_were_added() {
+    let s = setup("documents-parts");
+    let index = s.index();
+    assert!(Documents::existing(index.file()).unwrap().is_none(), "none is made to be asked");
+    let mut documents = Documents::open(index.file()).unwrap();
+    let texts = ["of the cov-\n", "", " \n", "enant of\n", "grace, \"quoted\" and more\n", "λόγος"];
+    for part in 1..=texts.len() {
+        read(&mut documents, &format!("{part}.pdf"), &format!("h{part}"), &texts, part);
+    }
+    let every = |page: usize| (1..=texts.len()).map(|part| (format!("{part}.pdf"), page)).collect::<Vec<_>>();
+    assert_eq!(search(&mut documents, "covenant of grace"), every(1));
+    assert_eq!(search(&mut documents, "grace, \"quoted\""), every(5));
+    assert_eq!(search(&mut documents, "ΛΌΓΟΣ"), every(6));
+    assert_eq!(
+        search(&mut documents, "of"),
+        every(1).into_iter().flat_map(|(f, _)| [(f.clone(), 1), (f, 4)]).collect::<Vec<_>>()
+    );
+    assert_eq!(search(&mut documents, "covenant of wrath"), []);
+}
+
+#[test]
+fn a_content_is_kept_while_a_file_holds_it() {
+    let s = setup("documents-moved");
+    let index = s.index();
+    let mut documents = Documents::open(index.file()).unwrap();
+    let first = read(&mut documents, "a.pdf", "one", &["the keeper"], 1);
+    // Copied, then the first goes: nothing to read again.
+    let copy = documents.place(&file("b.pdf"), "one").unwrap();
+    assert_eq!((copy.id, copy.reading, copy.done), (first.id, Reading::Read, 1));
+    documents.forget(&[path("a.pdf")]).unwrap();
+    assert_eq!(search(&mut documents, "keeper"), at(&[("b.pdf", 1)]));
+    // Another content at the same place.
+    read(&mut documents, "b.pdf", "two", &["the sailor"], 1);
+    assert_eq!(search(&mut documents, "keeper"), []);
+    assert_eq!(search(&mut documents, "sailor"), at(&[("b.pdf", 1)]));
+    assert_eq!(documents.known().unwrap()[&path("b.pdf")], (7, 9));
+    documents.forget(&[path("b.pdf")]).unwrap();
+    assert!(documents.pages_with(&[]).unwrap().is_empty() && documents.pages_with(&["sai".into()]).unwrap().is_empty());
+    // A content that went while it was read.
+    documents.add(first.id, &pages(&["late"])).unwrap();
+    assert!(documents.pages_with(&[]).unwrap().is_empty());
+}
+
+#[test]
+fn a_reading_cut_short_is_known() {
+    let s = setup("documents-cut");
+    let index = s.index();
+    let place = |documents: &mut Documents| documents.place(&file("a.pdf"), "one").unwrap();
+    let mut documents = Documents::open(index.file()).unwrap();
+    let content = place(&mut documents);
+    documents.begin(content.id).unwrap();
+    documents.add(content.id, &pages(&["the keeper"])).unwrap();
+    for _ in 0..2 {
+        documents.begin(content.id).unwrap();
+    }
+    drop(documents);
+    let mut documents = Documents::open(index.file()).unwrap();
+    let now = place(&mut documents);
+    assert_eq!((now.reading, now.tries, now.done), (Reading::Under, 2, 1));
+    assert_eq!(search(&mut documents, "keeper").len(), 1, "what was read is searched already");
+    documents.finish(content.id, Reading::Damaged).unwrap();
+    assert_eq!((place(&mut documents).reading, search(&mut documents, "keeper").len()), (Reading::Damaged, 0));
+}
+
+#[test]
+fn one_process_reads() {
+    let s = setup("documents-alone");
+    let index = s.index();
+    let (one, two) = (Documents::open(index.file()).unwrap(), Documents::open(index.file()).unwrap());
+    let place = one.alone();
+    assert!(place.is_some() && two.alone().is_none());
+    drop(place);
+    assert!(two.alone().is_some());
+}
+
+#[test]
+fn a_damaged_file_is_made_again_and_the_index_is_left_alone() {
+    let s = setup("documents-damaged");
+    let index = s.index();
+    let dump = index.dump();
+    let mut documents = Documents::open(index.file()).unwrap();
+    let long = "the keeper counts the ships. ".repeat(300);
+    read(&mut documents, "a.pdf", "one", &[long.as_str(); 20], 5);
+    let place = documents.file().to_path_buf();
+    drop(documents);
+    let mut draw = Draw(5);
+    let mut bytes = fs::read(&place).unwrap();
+    // Past its header: seen by who reads it, and by the next write.
+    bytes[4096..].iter_mut().for_each(|byte| *byte = draw.below(256) as u8);
+    fs::write(&place, bytes).unwrap();
+    if let Ok(mut documents) = Documents::open(index.file()) {
+        assert!(documents.files().is_err() || documents.pages_with(&["kee".into()]).is_err());
+        assert!(documents.files().unwrap().is_empty(), "made again at once");
+    }
+    fs::write(&place, "not a database at all, and long enough to be looked at").unwrap();
+    let mut documents = Documents::open(index.file()).unwrap();
+    assert!(documents.files().unwrap().is_empty());
+    read(&mut documents, "a.pdf", "one", &["the keeper"], 1);
+    assert_eq!(search(&mut documents, "keeper").len(), 1);
+    assert_eq!(s.index().dump(), dump);
+}

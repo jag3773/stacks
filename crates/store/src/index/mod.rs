@@ -6,6 +6,7 @@
 //!
 //! This module owns `index.sqlite` and its tables (AGENTS.md, rule 3); `scan` is their only writer.
 
+pub mod documents;
 mod dump;
 mod facts;
 mod library;
@@ -121,7 +122,7 @@ impl Index {
     /// `refresh_with`.
     pub fn attach(vault: &Vault, cache_dir: &Path) -> Result<Index, StoreError> {
         let file = schema::place(vault, cache_dir)?;
-        let db = schema::open(&file)?;
+        let db = schema::open(&file, &schema::INDEX)?;
         Ok(Index {
             vault: vault.clone(),
             file,
