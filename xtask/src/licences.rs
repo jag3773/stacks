@@ -10,9 +10,8 @@ use std::{env, fs};
 use serde_json::Value;
 
 /// The files of this repository, under the name they get.
-const OURS: [(&str, &str); 10] = [
+const OURS: [(&str, &str); 9] = [
     ("LICENSE", "Stacks.txt"),
-    ("LICENSE-BREF", "Bref.txt"),
     ("NOTICE.md", "NOTICE.md"),
     ("packaging/parabloom/licences.txt", "Parabloom.txt"),
     ("crates/platform/fonts/OFL-Inter.txt", "Inter.txt"),

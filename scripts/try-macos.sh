@@ -28,7 +28,7 @@ for part in "$app/MacOS/stacks" "$app/Frameworks/libpdfium.dylib" "$app/Helpers/
     [ "$(printf '%s\n%s\n' "$asks" "$least" | sort -V | tail -1)" = "$least" ] || fail "it asks for more than $least"
 done
 
-for file in Stacks.txt Bref.txt NOTICE.md "Rust crates.txt" Parabloom.txt PDFium/LICENSE; do
+for file in Stacks.txt NOTICE.md "Rust crates.txt" Parabloom.txt PDFium/LICENSE; do
     [ -s "$app/Resources/Licences/$file" ] || fail "no $file"
 done
 
