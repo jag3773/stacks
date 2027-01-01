@@ -1,6 +1,6 @@
 use std::io::{Cursor, Write};
 
-use library::formats::{DocumentFormat, document_format, read_pages};
+use library::formats::{DocumentFormat, MAX_ENTRY_BYTES, document_format, read_pages};
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 fn fixture(name: &str) -> Vec<u8> {
@@ -17,7 +17,11 @@ fn archive(entries: &[(&str, &str)]) -> Vec<u8> {
 }
 
 fn pages(format: DocumentFormat, bytes: &[u8]) -> Vec<(Option<usize>, String)> {
-    read_pages(format, bytes).unwrap().into_iter().map(|page| (page.number, page.text)).collect()
+    read_pages(format, bytes).unwrap().pages.into_iter().map(|page| (page.number, page.text)).collect()
+}
+
+fn whole(format: DocumentFormat, entries: &[(&str, &str)]) -> bool {
+    read_pages(format, &archive(entries)).unwrap().whole
 }
 
 fn relations(targets: &[(&str, &str)]) -> String {
@@ -32,7 +36,7 @@ fn files_made_by_real_tools_are_read() {
         let Some(format) = name.rsplit_once('.').and_then(|(_, end)| document_format(end)) else { continue };
         if let Ok(read) = read_pages(format, &fixture(&name)) {
             eprintln!("{name}: {read:?}");
-            assert!(read.iter().any(|page| page.text.contains(' ')), "{name}: {read:?}");
+            assert!(read.whole && read.pages.iter().any(|page| page.text.contains(' ')), "{name}: {read:?}");
         }
     }
 }
@@ -169,8 +173,9 @@ fn a_small_file_does_not_fill_the_memory() {
         ("xl/sharedStrings.xml", &long),
         ("xl/worksheets/sheet1.xml", &rows),
     ]);
-    let read = pages(DocumentFormat::Xlsx, &file);
-    assert!(read.iter().map(|page| page.1.len()).sum::<usize>() <= library::formats::MAX_DOCUMENT_TEXT);
+    let read = read_pages(DocumentFormat::Xlsx, &file).unwrap();
+    assert!(read.pages.iter().map(|page| page.text.len()).sum::<usize>() <= library::formats::MAX_DOCUMENT_TEXT);
+    assert!(!read.whole, "what is left out is said");
 }
 
 #[test]
@@ -185,4 +190,84 @@ fn a_large_workbook_is_read_in_pieces() {
     let read = pages(DocumentFormat::Xlsx, &file);
     assert!(start.elapsed() < std::time::Duration::from_secs(20), "{:?}", start.elapsed());
     assert!(read.len() > 10 && read.iter().all(|(number, text)| *number == Some(1) && text.len() < 20_000));
+}
+
+const TWO_SHEETS: &str =
+    r#"<workbook><sheets><sheet name="A" r:id="r1"/><sheet name="B" r:id="r2"/></sheets></workbook>"#;
+const SHEET: &str = r#"<worksheet><row><c t="inlineStr"><is><t>Found here</t></is></c></row></worksheet>"#;
+
+fn workbook<'a>(relations: &'a str, rest: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
+    [&[("xl/workbook.xml", TWO_SHEETS), ("xl/_rels/workbook.xml.rels", relations)], rest].concat()
+}
+
+#[test]
+fn a_workbook_without_one_of_its_sheets_is_read_in_part() {
+    let both = relations(&[("r1", "worksheets/sheet1.xml"), ("r2", "worksheets/sheet2.xml")]);
+    let (first, second) = (("xl/worksheets/sheet1.xml", SHEET), ("xl/worksheets/sheet2.xml", SHEET));
+    assert!(whole(DocumentFormat::Xlsx, &workbook(&both, &[first, second])), "no shared strings and none asked for");
+    assert!(!whole(DocumentFormat::Xlsx, &workbook(&both, &[first])), "missing");
+    let large = format!("{SHEET}{}", " ".repeat(MAX_ENTRY_BYTES));
+    let too_large = workbook(&both, &[first, ("xl/worksheets/sheet2.xml", &large)]);
+    assert!(!whole(DocumentFormat::Xlsx, &too_large), "too large");
+    let one = relations(&[("r2", "worksheets/sheet2.xml")]);
+    let unnamed = workbook(&one, &[second]);
+    assert!(!whole(DocumentFormat::Xlsx, &unnamed), "no place is given for it");
+    assert_eq!(pages(DocumentFormat::Xlsx, &archive(&unnamed))[0].0, Some(2), "the others keep their number");
+}
+
+#[test]
+fn a_workbook_without_its_shared_strings_is_read_in_part() {
+    let both = relations(&[("r1", "worksheets/sheet1.xml"), ("r2", "worksheets/sheet2.xml")]);
+    let sheet = r#"<worksheet><row><c t="s"><v>0</v></c><c t="s"/></row></worksheet>"#;
+    let sheets = [("xl/worksheets/sheet1.xml", SHEET), ("xl/worksheets/sheet2.xml", sheet)];
+    let with = |strings| [&sheets[..], &[("xl/sharedStrings.xml", strings)]].concat();
+    assert!(whole(DocumentFormat::Xlsx, &workbook(&both, &with("<sst><si><t>Said</t></si></sst>"))));
+    assert!(!whole(DocumentFormat::Xlsx, &workbook(&both, &sheets)), "missing");
+    let large = " ".repeat(MAX_ENTRY_BYTES + 1);
+    assert!(!whole(DocumentFormat::Xlsx, &workbook(&both, &with(&large))), "too large");
+}
+
+#[test]
+fn slides_without_one_of_them_or_its_notes_are_read_in_part() {
+    let show = r#"<p:presentation><p:sldIdLst><p:sldId id="256" r:id="r1"/><p:sldId id="257" r:id="r2"/></p:sldIdLst>
+        <p:extLst><p14:sectionLst><p14:sldIdLst><p14:sldId id="256"/></p14:sldIdLst></p14:sectionLst></p:extLst></p:presentation>"#;
+    let both = relations(&[("r1", "slides/slide1.xml"), ("r2", "slides/slide2.xml")]);
+    let slide = "<p:sld><a:p><a:t>Found here</a:t></a:p></p:sld>";
+    let noted = relations(&[("r1", "../notesSlides/notesSlide1.xml")]);
+    let (first, second) = (("ppt/slides/slide1.xml", slide), ("ppt/slides/slide2.xml", slide));
+    let notes = ("ppt/slides/_rels/slide2.xml.rels", noted.as_str());
+    let whole = |rest: &[(&str, &str)]| {
+        let start = [("ppt/presentation.xml", show), ("ppt/_rels/presentation.xml.rels", both.as_str())];
+        whole(DocumentFormat::Pptx, &[&start, rest].concat())
+    };
+    assert!(whole(&[first, second]) && whole(&[first, second, notes, ("ppt/notesSlides/notesSlide1.xml", slide)]));
+    assert!(!whole(&[first]), "a slide");
+    assert!(!whole(&[first, second, notes]), "the notes of a slide");
+    let large = " ".repeat(MAX_ENTRY_BYTES + 1);
+    assert!(!whole(&[first, ("ppt/slides/slide2.xml", &large)]), "a slide too large");
+}
+
+#[test]
+fn a_book_without_one_of_its_pages_is_read_in_part() {
+    let package = r#"<package><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>
+        <item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest>
+        <spine><itemref idref="a"/><itemref idref="b"/></spine></package>"#;
+    let container = r#"<container><rootfile full-path="b.opf"/></container>"#;
+    let start = [("META-INF/container.xml", container), ("b.opf", package), ("a.xhtml", "<p>Found here</p>")];
+    assert!(!whole(DocumentFormat::Epub, &start));
+    assert!(whole(DocumentFormat::Epub, &[&start[..], &[("b.xhtml", "<p>And here</p>")]].concat()));
+}
+
+#[test]
+fn notes_of_a_word_document_that_cannot_be_read_are_missed() {
+    let body = ("word/document.xml", "<w:p><w:t>Found here</w:t></w:p>");
+    let large = " ".repeat(MAX_ENTRY_BYTES + 1);
+    assert!(whole(DocumentFormat::Docx, &[body]));
+    assert!(!whole(DocumentFormat::Docx, &[body, ("word/footnotes.xml", &large)]));
+}
+
+#[test]
+fn a_document_of_which_nothing_can_be_read_is_refused() {
+    let both = relations(&[("r1", "worksheets/sheet1.xml"), ("r2", "worksheets/sheet2.xml")]);
+    assert!(read_pages(DocumentFormat::Xlsx, &archive(&workbook(&both, &[]))).is_err());
 }

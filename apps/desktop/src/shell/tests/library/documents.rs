@@ -162,6 +162,22 @@ fn what_cannot_be_searched_is_said(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn what_is_searched_in_part_is_said(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "documents-partly");
+    let book = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/library/tests/fixtures/partial/sheet-missing.xlsx");
+    fs::copy(book, root.join("accounts.xlsx")).unwrap();
+    watch(cx);
+    cx.simulate_keystrokes("secondary-shift-f");
+    cx.simulate_input("lamp");
+    assert_eq!(listed(&shell, cx), (1, 1));
+    click("vault-documents", cx);
+    let report = shell.read_with(cx, |s, _| s.dialog_of::<ReportView>()).expect("the list of them");
+    let said = report.read_with(cx, |view, _| view.text());
+    assert!(said.contains("accounts.xlsx") && said.contains("Read only in part"), "{said}");
+    assert!(said.contains("only part of the text") && !said.contains("does not see"), "{said}");
+}
+
+#[gpui::test]
 fn highlights_are_expanded_and_taken_back(cx: &mut TestAppContext) {
     if !made::pdfium() {
         return;

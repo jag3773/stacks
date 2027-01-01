@@ -215,3 +215,22 @@ fn the_index_never_hides_a_page() {
     }
     assert!(found > 1_500, "{found}");
 }
+
+#[test]
+fn a_ligature_pasted_from_a_document_finds_what_it_came_from() {
+    for (page, pasted, letters) in [
+        ("the o\u{fb03}ce door", "o\u{fb03}ce", "office"),
+        ("a \u{fb01}rst \u{fb02}ood", "\u{fb01}rst \u{fb02}ood", "first flood"),
+        ("co\u{fb00}ee, ba\u{fb04}ed", "co\u{fb00}ee, ba\u{fb04}ed", "coffee, baffled"),
+        ("the la\u{fb06} and la\u{fb05}", "la\u{fb06} and la\u{fb05}", "last and last"),
+    ] {
+        let page = clean(page);
+        assert!(has(&page, letters), "{letters}");
+        assert!(has(&page, pasted), "{pasted:?} in {page:?}");
+        let grams = |query| Wanted::new(query, any()).unwrap().grams().to_vec();
+        assert_eq!(grams(pasted), grams(letters), "{pasted:?}");
+    }
+    assert!(has("the of-\nfice", "o\u{fb03}ce"), "cut at the end of a line");
+    let word = FindOptions { word: true, case: true, ..any() };
+    assert_eq!(search(&[&clean("o\u{fb03}ce")], "o\u{fb03}ce", word).len(), 1);
+}

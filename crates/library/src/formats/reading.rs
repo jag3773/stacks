@@ -23,6 +23,12 @@ pub enum DocumentFormat {
     Xlsx,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DocumentText {
+    pub pages: Vec<Page>,
+    pub whole: bool,
+}
+
 pub fn document_format(extension: &str) -> Option<DocumentFormat> {
     Some(match extension.to_lowercase().as_str() {
         "pdf" => DocumentFormat::Pdf,
@@ -35,16 +41,15 @@ pub fn document_format(extension: &str) -> Option<DocumentFormat> {
     })
 }
 
-pub fn read_pages(format: DocumentFormat, bytes: &[u8]) -> Result<Vec<Page>, LibraryError> {
+pub fn read_pages(format: DocumentFormat, bytes: &[u8]) -> Result<DocumentText, LibraryError> {
     let mut archive = Archive::open(bytes)?;
     let mut out = Pages::default();
     match format {
         DocumentFormat::Pdf => return Err(refused("a PDF is read elsewhere", "un PDF se lit ailleurs")),
         DocumentFormat::Epub => {
             for page in epub::reading_order(&mut archive)? {
-                if let Ok(Some(html)) = archive.text(&page) {
-                    out.pieces(&markup_text(&spelled_out(&html)));
-                }
+                let html = out.required(archive.text(&page));
+                out.pieces(&markup_text(&spelled_out(&html)));
             }
         }
         DocumentFormat::Docx => {
@@ -52,7 +57,8 @@ pub fn read_pages(format: DocumentFormat, bytes: &[u8]) -> Result<Vec<Page>, Lib
             let body = body.ok_or_else(|| refused("not a Word document", "ce n'est pas un document Word"))?;
             out.pieces(&office_text(&body));
             for notes in ["word/footnotes.xml", "word/endnotes.xml"] {
-                out.pieces(&office_text(&archive.text(notes).ok().flatten().unwrap_or_default()));
+                let notes = out.optional(archive.text(notes));
+                out.pieces(&office_text(&notes));
             }
         }
         DocumentFormat::Odt => {
@@ -67,15 +73,31 @@ pub fn read_pages(format: DocumentFormat, bytes: &[u8]) -> Result<Vec<Page>, Lib
         DocumentFormat::Pptx => slides(&mut archive, &mut out)?,
         DocumentFormat::Xlsx => sheets(&mut archive, &mut out)?,
     }
-    Ok(out.0)
+    if out.missed && out.pages.iter().all(|page| page.text.trim().is_empty()) {
+        return Err(refused("nothing in the file can be read", "rien dans le fichier n'est lisible"));
+    }
+    Ok(DocumentText { pages: out.pages, whole: !out.missed })
 }
 
 #[derive(Default)]
-struct Pages(Vec<Page>);
+struct Pages {
+    pages: Vec<Page>,
+    missed: bool,
+}
 
 impl Pages {
     fn room(&self) -> usize {
-        MAX_DOCUMENT_TEXT.saturating_sub(self.0.iter().map(|page| page.text.len()).sum())
+        MAX_DOCUMENT_TEXT.saturating_sub(self.pages.iter().map(|page| page.text.len()).sum())
+    }
+
+    fn optional(&mut self, part: Result<Option<String>, LibraryError>) -> String {
+        self.missed |= part.is_err();
+        part.ok().flatten().unwrap_or_default()
+    }
+
+    fn required(&mut self, part: Result<Option<String>, LibraryError>) -> String {
+        self.missed |= matches!(part, Ok(None));
+        self.optional(part)
     }
 
     fn pieces(&mut self, text: &str) {
@@ -87,17 +109,18 @@ impl Pages {
         let mut piece = String::new();
         for line in clean(text).lines() {
             if line.len() >= room {
+                self.missed = true;
                 break;
             }
             room -= line.len() + 1;
             piece.push_str(line);
             piece.push('\n');
             if piece.len() >= PIECE {
-                self.0.push(Page { number, text: std::mem::take(&mut piece) });
+                self.pages.push(Page { number, text: std::mem::take(&mut piece) });
             }
         }
         if !piece.trim().is_empty() {
-            self.0.push(Page { number, text: piece });
+            self.pages.push(Page { number, text: piece });
         }
     }
 }
@@ -129,31 +152,40 @@ fn office_text(xml: &str) -> String {
     markup_text(&re!(r"<w:softHyphen\b[^>]*/>").replace_all(&xml, "\u{ad}"))
 }
 
-fn relations(archive: &mut Archive, part: &str) -> HashMap<String, String> {
-    let (folder, name) = part.rsplit_once('/').unwrap_or(("", part));
-    let xml = archive.text(&format!("{folder}/_rels/{name}.rels")).ok().flatten().unwrap_or_default();
+fn relations(xml: &str, part: &str) -> HashMap<String, String> {
+    let folder = part.rsplit_once('/').map_or("", |(folder, _)| folder);
     let relation = |attributes| {
         let target = attribute(attributes, "Target")?;
         let place = if target.starts_with('/') { epub::resolve("", &target) } else { epub::resolve(folder, &target) };
         Some((attribute(attributes, "Id")?, place))
     };
-    elements(&xml, "Relationship").iter().filter_map(|e| relation(e.attributes)).collect()
+    elements(xml, "Relationship").iter().filter_map(|e| relation(e.attributes)).collect()
 }
 
-fn listed(archive: &mut Archive, part: &str, name: &str) -> Result<Vec<String>, LibraryError> {
+fn relations_part(part: &str) -> String {
+    let (folder, name) = part.rsplit_once('/').unwrap_or(("", part));
+    format!("{folder}/_rels/{name}.rels")
+}
+
+fn listed(archive: &mut Archive, part: &str, name: &str) -> Result<Vec<Option<String>>, LibraryError> {
     let not_office = || refused("not an Office document", "ce n'est pas un document Office");
     let xml = archive.text(part)?.ok_or_else(not_office)?;
-    let places = relations(archive, part);
+    let places = relations(&archive.text(&relations_part(part))?.unwrap_or_default(), part);
     let id = |attributes: &str| Some(re!(r#"\s[\w-]+:id\s*=\s*["']([^"']*)["']"#).captures(attributes)?[1].to_string());
-    Ok(elements(&xml, name).iter().filter_map(|e| places.get(&id(e.attributes)?).cloned()).collect())
+    Ok(elements(&xml, name).iter().filter_map(|e| Some(places.get(&id(e.attributes)?).cloned())).collect())
 }
 
 fn slides(archive: &mut Archive, out: &mut Pages) -> Result<(), LibraryError> {
     for (i, slide) in listed(archive, "ppt/presentation.xml", "sldId")?.iter().enumerate() {
-        let mut text = office_text(&archive.text(slide).ok().flatten().unwrap_or_default());
-        if let Some(notes) = relations(archive, slide).values().find(|place| place.contains("/notesSlides/")) {
+        let Some(slide) = slide else {
+            out.missed = true;
+            continue;
+        };
+        let mut text = office_text(&out.required(archive.text(slide)));
+        let beside = out.optional(archive.text(&relations_part(slide)));
+        if let Some(notes) = relations(&beside, slide).values().find(|place| place.contains("/notesSlides/")) {
             text.push('\n');
-            text += &office_text(&archive.text(notes).ok().flatten().unwrap_or_default());
+            text += &office_text(&out.required(archive.text(notes)));
         }
         out.cut(Some(i + 1), &text);
     }
@@ -166,17 +198,27 @@ fn sheets(archive: &mut Archive, out: &mut Pages) -> Result<(), LibraryError> {
     let texts = |xml: &str| elements(xml, "t").iter().map(|t| decode_xml(t.content)).collect::<String>();
     let shared: Vec<String> = elements(&shared, "si").iter().map(|si| texts(si.content)).collect();
     for (i, sheet) in sheets.iter().enumerate() {
-        let xml = archive.text(sheet).ok().flatten().unwrap_or_default();
+        let Some(sheet) = sheet else {
+            out.missed = true;
+            continue;
+        };
+        let xml = out.required(archive.text(sheet));
         let (mut text, room) = (String::new(), out.room());
         for row in elements(&xml, "row") {
             for cell in elements(row.content, "c") {
                 let value = || decode_xml(elements(cell.content, "v").first().map_or("", |v| v.content));
                 let value = match attribute(cell.attributes, "t").as_deref() {
-                    Some("s") => value().parse().ok().and_then(|n: usize| shared.get(n)).map_or("".into(), Cow::from),
+                    Some("s") => {
+                        let place = value();
+                        let text = place.trim().parse().ok().and_then(|n: usize| shared.get(n));
+                        out.missed |= text.is_none() && !place.trim().is_empty();
+                        text.map_or("".into(), Cow::from)
+                    }
                     Some("inlineStr") => Cow::from(texts(cell.content)),
                     _ => Cow::from(value()),
                 };
                 if text.len() + value.len() >= room {
+                    out.missed = true;
                     out.cut(Some(i + 1), &text);
                     return Ok(());
                 }

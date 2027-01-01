@@ -188,6 +188,25 @@ fn what_cannot_be_read_is_said() {
 }
 
 #[test]
+fn a_document_read_in_part_is_searched_and_said() {
+    let d = disk(&[]);
+    for name in ["sheet-missing.xlsx", "slide-missing.pptx"] {
+        let from = concat!(env!("CARGO_MANIFEST_DIR"), "/../library/tests/fixtures/partial/");
+        put(&d.root, name, fs::read(format!("{from}{name}")).unwrap());
+    }
+    catch_up(&d);
+    let found: Vec<(String, Option<usize>)> =
+        search(&d, "keeper of the lamp").into_iter().map(|(file, page, _)| (file, page)).collect();
+    assert_eq!(found, [("sheet-missing.xlsx".to_string(), Some(1)), ("slide-missing.pptx".to_string(), Some(2))]);
+    let left = left_out(&d);
+    assert_eq!(left.partly, [path("sheet-missing.xlsx"), path("slide-missing.pptx")]);
+    assert_eq!((left.waiting, left.refused()), (0, 0), "they are searched");
+    assert_eq!(catch_up(&d), 0, "they are not tried again");
+    let under = |p: &VaultPath| p.name() == "slide-missing.pptx";
+    assert_eq!(unsearched(&d.index, &under).unwrap().partly.len(), 1, "only where one looks");
+}
+
+#[test]
 fn a_wrong_extension_does_not_hide_the_right_one() {
     if !made::pdfium() {
         return;

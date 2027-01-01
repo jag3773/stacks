@@ -36,16 +36,37 @@ pub struct Wanted {
     grams: Vec<String>,
 }
 
+fn ligature(c: char) -> Option<&'static str> {
+    Some(match c {
+        'ﬀ' => "ff",
+        'ﬁ' => "fi",
+        'ﬂ' => "fl",
+        'ﬃ' => "ffi",
+        'ﬄ' => "ffl",
+        'ﬅ' | 'ﬆ' => "st",
+        _ => return None,
+    })
+}
+
+fn spelled_out(query: &str) -> String {
+    let mut out = String::with_capacity(query.len());
+    for c in query.chars() {
+        match ligature(c) {
+            Some(letters) => out.push_str(letters),
+            None => out.push(c),
+        }
+    }
+    out
+}
+
 pub fn clean(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.nfc() {
+        if let Some(letters) = ligature(c) {
+            out.push_str(letters);
+            continue;
+        }
         match c {
-            'ﬀ' => out.push_str("ff"),
-            'ﬁ' => out.push_str("fi"),
-            'ﬂ' => out.push_str("fl"),
-            'ﬃ' => out.push_str("ffi"),
-            'ﬄ' => out.push_str("ffl"),
-            'ﬅ' | 'ﬆ' => out.push_str("st"),
             '\r' | '\u{feff}' => {}
             '\n' | '\t' => out.push(c),
             c if c.is_control() => out.push(' '),
@@ -58,6 +79,7 @@ pub fn clean(text: &str) -> String {
 impl Wanted {
     pub fn new(query: &str, options: FindOptions) -> Option<Wanted> {
         let query: String = query.nfc().map(|c| if c.is_control() { ' ' } else { c }).collect();
+        let query = if options.regex { query } else { spelled_out(&query) };
         if query.trim().is_empty() || broken(&query, options) {
             return None;
         }

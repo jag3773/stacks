@@ -23,12 +23,23 @@ impl Shell {
             return Some((said.to_string(), true));
         }
         let left = reading.left.refused() + if reading.running { 0 } else { reading.left.waiting };
-        let said = plural(
+        let not_searched = plural(
             left,
             ("{} document cannot be searched", "{} document ne peut pas être cherché"),
             ("{} documents cannot be searched", "{} documents ne peuvent pas être cherchés"),
         );
-        (left > 0).then(|| (said.replace("{}", &number(left)), true))
+        let partly = reading.left.partly.len();
+        let in_part = plural(
+            partly,
+            ("{} document is searched only in part", "{} document n'est cherché qu'en partie"),
+            ("{} documents are searched only in part", "{} documents ne sont cherchés qu'en partie"),
+        );
+        let said: Vec<String> = [(left, not_searched), (partly, in_part)]
+            .into_iter()
+            .filter(|(count, _)| *count > 0)
+            .map(|(count, said)| said.replace("{}", &number(count)))
+            .collect();
+        (!said.is_empty()).then(|| (said.join(" · "), true))
     }
 
     pub(in crate::shell) fn render_documents_line(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
@@ -66,12 +77,32 @@ impl Shell {
             ),
             section(tr("Protected by a password", "Protégés par un mot de passe"), &left.locked),
             section(
-                tr("Damaged, or not what their name says", "Abîmés, ou autre chose que ce que dit leur nom"),
+                tr(
+                    "Damaged, with a part too large to read, or not what their name says",
+                    "Abîmés, avec une partie trop grande pour être lue, ou autre chose que ce que dit leur nom",
+                ),
                 &left.damaged,
             ),
             section(tr("Larger than 512 MB", "De plus de 512 Mo"), &left.too_large),
+            section(
+                tr(
+                    "Read only in part: the rest is missing, damaged or too large",
+                    "Lus en partie seulement : le reste manque, est abîmé ou trop grand",
+                ),
+                &left.partly,
+            ),
         ];
         let line = match left.waiting {
+            0 if left.refused() == 0 => tr(
+                "The vault search sees only part of the text of these documents.",
+                "La recherche du coffre ne voit qu'une partie du texte de ces documents.",
+            )
+            .to_string(),
+            0 if !left.partly.is_empty() => tr(
+                "The vault search does not see these documents, or sees only part of their text.",
+                "La recherche du coffre ne voit pas ces documents, ou ne voit qu'une partie de leur texte.",
+            )
+            .to_string(),
             0 => tr(
                 "The vault search does not see these documents.",
                 "La recherche du coffre ne voit pas ces documents.",

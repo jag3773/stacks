@@ -49,6 +49,7 @@ pub struct Unsearched {
     pub locked: Vec<VaultPath>,
     pub damaged: Vec<VaultPath>,
     pub too_large: Vec<VaultPath>,
+    pub partly: Vec<VaultPath>,
 }
 
 impl Unsearched {
@@ -129,14 +130,14 @@ fn read(
     if format != DocumentFormat::Pdf {
         store.begin(id)?;
         let end = match read_pages(format, bytes) {
-            Ok(pages) => {
-                for part in pages.get(content.done..).unwrap_or_default().chunks(PART) {
+            Ok(text) => {
+                for part in text.pages.get(content.done..).unwrap_or_default().chunks(PART) {
                     store.add(id, part)?;
                     if !going() {
                         return Ok(false);
                     }
                 }
-                Reading::Read
+                if text.whole { Reading::Read } else { Reading::Partly }
             }
             Err(_) => Reading::Damaged,
         };
@@ -156,8 +157,11 @@ fn read(
         store.add(id, &pages)?;
         done += pages.len();
         length += pages.iter().map(|page| page.text.len()).sum::<usize>();
-        if pages.is_empty() || done >= part.page_count || length > MAX_DOCUMENT_TEXT {
+        if pages.is_empty() || done >= part.page_count {
             break Reading::Read;
+        }
+        if length > MAX_DOCUMENT_TEXT {
+            break Reading::Partly;
         }
         if !going() {
             return Ok(false);
@@ -222,6 +226,7 @@ pub fn unsearched(index: &VaultIndex, keep: &dyn Fn(&VaultPath) -> bool) -> Resu
                 pdfs_wait |= format == DocumentFormat::Pdf;
             }
             Some(Reading::Read) => {}
+            Some(Reading::Partly) => out.partly.push(file.path),
             Some(Reading::NoText) => out.no_text.push(file.path),
             Some(Reading::Locked) => out.locked.push(file.path),
             Some(Reading::Damaged) => out.damaged.push(file.path),

@@ -21,6 +21,7 @@ const TABLES: schema::Tables =
 pub enum Reading {
     Under,
     Read,
+    Partly,
     NoText,
     Locked,
     Damaged,
@@ -155,6 +156,7 @@ fn code(reading: Reading) -> i64 {
         Reading::NoText => 2,
         Reading::Locked => 3,
         Reading::Damaged => 4,
+        Reading::Partly => 5,
     }
 }
 
@@ -164,6 +166,7 @@ fn reading(code: i64) -> Reading {
         1 => Reading::Read,
         2 => Reading::NoText,
         3 => Reading::Locked,
+        5 => Reading::Partly,
         _ => Reading::Damaged,
     }
 }
