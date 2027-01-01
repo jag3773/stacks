@@ -41,4 +41,4 @@ You need [rustup](https://rustup.rs/), which installs the right Rust by itself, 
 
 ## Licence
 
-Our code is MIT. See [LICENSE](LICENSE). Stacks builds on Bref, which is also MIT, and uses other open-source work under licences compatible with MIT; see [NOTICE.md](NOTICE.md).
+MIT, see [LICENSE](LICENSE).
