@@ -107,7 +107,7 @@ Parabloom comes with the app as a separate program. The app runs it on the PDF o
 
 ### Search inside documents
 
-The text of each PDF, EPUB and Office document is read once, page by page, into `documents.sqlite`, keyed by the hash of its content, so a file that is moved or copied is not read again. A search finds phrases across line breaks, words hyphenated at a line end, and straight quotes for curly ones. It finds a part of a word: `view` is found in `interview`. A document that stops the app five times at the same part is marked damaged, and what was read before that part is still searched.
+The text of each PDF, EPUB and Office document is read once, page by page, into `documents.sqlite`, keyed by the hash of its content, so a file that is moved or copied is not read again. A search finds phrases across line breaks, words hyphenated at a line end, and straight quotes for curly ones. It finds a part of a word: `view` is found in `interview`. A document that stops the app five times at the same part is marked damaged, and what was read before that part is still searched. A file that changed is not searched until its new content is read: when it cannot be, because it cannot be opened or PDFium is missing, it counts as not read yet. A search lists at most 200 passages of a document and 5,000 in all, and a passage shows no more than 500 bytes of the match and of its line on each side.
 
 ## The library format
 
@@ -354,7 +354,7 @@ One Cargo workspace. A crate cannot import what its `Cargo.toml` does not grant,
 ### The index
 
 - `index.sqlite` holds links, tags, properties, words and file fingerprints, in the system's cache folder. It is thrown away and made again when its version moves. Raise `version` in `INDEX` (`crates/store/src/index/schema.rs`) when the tables or what the parser keeps change.
-- `documents.sqlite` is separate, with its own version, because reading a library of PDFs again takes minutes.
+- `documents.sqlite` is separate, with its own version, because reading a library of PDFs again takes minutes. Raise the version in `TABLES` (`crates/store/src/index/documents/mod.rs`) when its tables or what is kept of a page change.
 - A file's key is `logic::path::VaultPath`: relative, `/` separators, NFC accents. The index also keeps the name as the disk spells it, and files are opened by that name.
 - What can be opened is separate from what is indexed. One pure function, `ScanPolicy::judge`, answers for the scan, the watcher and search.
 

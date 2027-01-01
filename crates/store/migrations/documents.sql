@@ -10,7 +10,8 @@ CREATE TABLE files (
     path TEXT PRIMARY KEY,
     size INTEGER NOT NULL,
     mtime INTEGER NOT NULL,
-    content INTEGER NOT NULL REFERENCES contents(id)
+    content INTEGER NOT NULL REFERENCES contents(id),
+    stale INTEGER NOT NULL DEFAULT 0
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX files_content ON files(content);
 

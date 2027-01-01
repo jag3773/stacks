@@ -48,7 +48,7 @@ The same search finds text inside the documents of the vault: PDF, EPUB, Word (`
 - **Replace** never touches a document.
 - A very common word lists the first 200 passages of each document, and 5,000 in all.
 
-Stacks reads each document once, in the background, when you open the vault or add a file. The panel says how far it is, and you can already search what was read. A large library takes some minutes the first time. After that only new and changed files are read, and a file you rename or move is not read again. The text is kept in the cache folder of your system, never in the vault.
+Stacks reads each document once, in the background, when you open the vault or add a file. The panel says how far it is, and you can already search what was read. A large library takes some minutes the first time. After that only new and changed files are read, and a file you rename or move is not read again. A file that changed is found again once its new text is read. The text is kept in the cache folder of your system, never in the vault.
 
 If some documents cannot be searched, a line under the count says how many. Click it to see which, and why: a scan without text (put it through a text recognition program first), a password, a damaged file, or one larger than 512 MB. If it says that PDFium is missing, this copy of Stacks was built without the part that reads PDFs: see [how to build it](https://github.com/jag3773/stacks#build-it).
 

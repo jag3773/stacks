@@ -9,7 +9,7 @@ fn search(pages: &[&str], query: &str, options: FindOptions) -> Vec<(usize, Stri
     let (mut out, mut from) = (Vec::new(), 0);
     for (i, text) in pages.iter().enumerate() {
         let next = beyond(pages[i + 1..].iter().copied());
-        let (found, over) = wanted.find(&Page { number: Some(i + 1), text: text.to_string() }, &next, from);
+        let (found, over) = wanted.find(&Page { number: Some(i + 1), text: text.to_string() }, &next, from, usize::MAX);
         let index = indexed(text, &next);
         let listed = wanted.grams().iter().all(|gram| index.contains(gram.as_str()));
         assert!(listed || found.is_empty(), "{query:?} is in {text:?}, which the index leaves out: {index:?}");
@@ -125,6 +125,44 @@ fn enough_is_read_of_the_next_pages() {
     for page in ["漢".repeat(600), format!("1{}", "漢".repeat(600)), format!("12{}", "ב".repeat(900))] {
         assert!(is_full(&beyond([page.as_str()])), "{}", page.len());
     }
+}
+
+#[test]
+fn what_follows_is_the_same_from_either_end() {
+    let long = "漢".repeat(700);
+    let blank = " \n".repeat(2_000);
+    for pages in [
+        &["of", " \n", "", "\n grace"][..],
+        &["of", " \n", &long, "grace"],
+        &["a", &blank, "grace", &blank, &long],
+        &["", "", " "],
+    ] {
+        let mut after = String::new();
+        for (i, page) in pages.iter().enumerate().rev() {
+            let forward = beyond(pages[i + 1..].iter().copied());
+            assert!(after.trim_start().starts_with(&forward), "{i}");
+            assert_eq!(is_full(after.trim_start()), is_full(&forward), "{i}");
+            after = carried(page, &after);
+            assert!(after.len() <= 2 * BEYOND);
+        }
+    }
+}
+
+#[test]
+fn a_passage_shows_a_part_of_a_long_line() {
+    let line = format!("{} keeper {}", "é ".repeat(5_000), "漢".repeat(5_000));
+    let found = search(&[&line], "keeper", any());
+    assert!(found[0].1 == "keeper" && found[0].2.len() <= 2 * AROUND + 6, "{}", found[0].2.len());
+    let regex = FindOptions { regex: true, ..any() };
+    let found = search(&[&line], "k.*", regex);
+    assert!(found[0].1.starts_with("keeper 漢") && found[0].2.len() <= 3 * AROUND);
+}
+
+#[test]
+fn no_more_is_found_than_asked() {
+    let wanted = Wanted::new("a", any()).unwrap();
+    let page = Page { number: None, text: "a".repeat(50) };
+    assert_eq!([0, 7, 90].map(|most| wanted.find(&page, "", 0, most).0.len()), [0, 7, 50]);
 }
 
 #[test]

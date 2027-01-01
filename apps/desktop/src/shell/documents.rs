@@ -169,9 +169,10 @@ impl Shell {
         };
         let habits = (*habits).clone();
         let work = cx.background_executor().spawn(async move {
-            let root = index.vault().root().to_path_buf();
             let found = find_in_documents(&index, &wanted, &|path| kept(&habits, path), &stop)?;
-            Ok::<_, StoreError>(found.into_iter().map(|found| group(&root, found)).collect::<Vec<_>>())
+            Ok::<_, StoreError>(
+                found.into_iter().map(|found| group(index.vault().absolute(&found.path), found)).collect::<Vec<_>>(),
+            )
         });
         find.documents.busy = Some(cx.spawn(async move |this, cx| {
             let found = work.await;
@@ -192,7 +193,7 @@ impl Shell {
     }
 }
 
-fn group(root: &Path, found: FoundDocument) -> Group {
+fn group(path: PathBuf, found: FoundDocument) -> Group {
     let mut lines = String::new();
     let mut hits = Vec::new();
     for passage in found.passages {
@@ -205,5 +206,5 @@ fn group(root: &Path, found: FoundDocument) -> Group {
         });
         lines.push_str(&passage.text);
     }
-    Group::of_document(root.join(found.path.as_str()), found.path.name().to_string(), lines, hits)
+    Group::of_document(path, found.path.name().to_string(), lines, hits)
 }

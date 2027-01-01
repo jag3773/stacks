@@ -16,6 +16,7 @@ const SOFT: char = '\u{ad}';
 const HYPHENS: [char; 3] = ['-', '\u{2010}', SOFT];
 pub const BEYOND: usize = 1500;
 const NARROWING: usize = 200;
+const AROUND: usize = 500;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Page {
@@ -71,14 +72,16 @@ impl Wanted {
         &self.grams
     }
 
-    pub fn find(&self, page: &Page, next: &str, from: usize) -> (Vec<Passage>, usize) {
+    pub fn find(&self, page: &Page, next: &str, from: usize, most: usize) -> (Vec<Passage>, usize) {
         let whole = format!("{}{next}", page.text);
         let mut found = Vec::new();
         let (mut at, mut last) = (from.min(whole.len()), from);
         while !whole.is_char_boundary(at) {
             at += 1;
         }
-        while let Some(hit) = self.pattern.find_at(&whole, at) {
+        while found.len() < most
+            && let Some(hit) = self.pattern.find_at(&whole, at)
+        {
             if hit.start() >= page.text.len() {
                 break;
             }
@@ -101,17 +104,25 @@ pub fn is_full(after: &str) -> bool {
 pub fn beyond<'a>(pages: impl IntoIterator<Item = &'a str>) -> String {
     let mut out = String::new();
     for text in pages {
-        let text = if out.trim().is_empty() { text.trim_start() } else { text };
-        let mut end = text.len().min(BEYOND - out.len());
-        while !text.is_char_boundary(end) {
-            end -= 1;
-        }
-        out.push_str(&text[..end]);
-        if end < text.len() || is_full(&out) {
+        if lengthen(&mut out, text) {
             break;
         }
     }
     out
+}
+
+pub fn lengthen(after: &mut String, text: &str) -> bool {
+    let text = if after.trim().is_empty() { text.trim_start() } else { text };
+    let end = text.floor_char_boundary(BEYOND - after.len());
+    after.push_str(&text[..end]);
+    end < text.len() || is_full(after)
+}
+
+pub fn carried(text: &str, after: &str) -> String {
+    let whole = format!("{text}{after}");
+    let (blank, rest) = whole.split_at(whole.len() - whole.trim_start().len());
+    let some = |text: &str| text[..text.floor_char_boundary(BEYOND)].to_string();
+    some(blank) + &some(rest)
 }
 
 fn phrase(query: &str) -> String {
@@ -154,9 +165,12 @@ fn is_unspaced(c: char) -> bool {
 }
 
 fn passage(whole: &str, hit: Range<usize>, page: Option<usize>) -> Passage {
-    let start = whole[..hit.start].rfind('\n').map_or(0, |at| at + 1);
+    let hit = hit.start..whole.floor_char_boundary(hit.end.min(hit.start + AROUND));
+    let first = whole.ceil_char_boundary(hit.start.saturating_sub(AROUND));
+    let furthest = whole.floor_char_boundary(hit.end + AROUND);
+    let start = whole[first..hit.start].rfind('\n').map_or(first, |at| first + at + 1);
     let last = hit.end - whole[..hit.end].chars().next_back().map_or(0, char::len_utf8);
-    let end = whole[last.max(hit.start)..].find('\n').map_or(whole.len(), |at| last.max(hit.start) + at);
+    let end = whole[last.max(hit.start)..furthest].find('\n').map_or(furthest, |at| last.max(hit.start) + at);
     let mut text = String::new();
     let (mut from, mut to) = (0, 0);
     let mut at = start;

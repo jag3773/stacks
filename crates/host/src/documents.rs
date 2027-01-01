@@ -16,7 +16,7 @@ use store::{
     Index, StoreError,
     index::{
         FileRow,
-        documents::{Content, Documents, Reading},
+        documents::{Content, Documents, Following, Reading},
     },
 };
 
@@ -84,14 +84,18 @@ pub fn catch_up_documents(
     let there: HashSet<&VaultPath> = files.iter().map(|(file, _)| &file.path).collect();
     let gone: Vec<VaultPath> = known.keys().filter(|path| !there.contains(path)).cloned().collect();
     store.forget(&gone)?;
+    let same = |file: &FileRow| known.get(&file.path) == Some(&Some((file.size, file.mtime_ns)));
+    let was_read = |file: &FileRow| known.get(&file.path).is_some_and(Option::is_some);
+    let changed = files.iter().filter(|(file, _)| was_read(file) && !same(file));
+    let changed: Vec<VaultPath> = changed.map(|(file, _)| file.path.clone()).collect();
+    store.set_stale(&changed)?;
     let under: HashSet<VaultPath> = store
         .files()?
         .into_iter()
         .filter_map(|(path, content)| (content.reading == Reading::Under).then_some(path))
         .collect();
     files.retain(|(file, format)| {
-        let same = known.get(&file.path) == Some(&(file.size, file.mtime_ns));
-        (!same || under.contains(&file.path)) && !(no_pdfium && *format == DocumentFormat::Pdf)
+        (!same(file) || under.contains(&file.path)) && !(no_pdfium && *format == DocumentFormat::Pdf)
     });
     files.sort_by_key(|(file, _)| std::cmp::Reverse(file.mtime_ns));
     let total = files.len();
@@ -107,7 +111,7 @@ pub fn catch_up_documents(
     }
     store.sweep(no_pdfium.then_some("Pdf "))?;
     going(total, total);
-    Ok(CaughtUp::Whole { changed: total > 0 || !gone.is_empty() })
+    Ok(CaughtUp::Whole { changed: total > 0 || !gone.is_empty() || !changed.is_empty() })
 }
 
 fn read(
@@ -177,18 +181,21 @@ pub fn find_in_documents(
     files.sort_by_cached_key(|(path, _)| (path.name().to_lowercase(), path.clone()));
     let (mut out, mut total) = (Vec::new(), 0);
     for (path, content) in files {
-        let mut passages = Vec::new();
+        let most = MOST_IN_ONE.min(MOST - total);
+        if stop.load(Ordering::Relaxed) || most == 0 {
+            break;
+        }
+        let (mut passages, mut following) = (Vec::new(), Following::default());
         let (mut after, mut taken) = (0, 0);
         for &at in &pages[&content.id] {
-            if stop.load(Ordering::Relaxed) || passages.len() >= MOST_IN_ONE || total + passages.len() >= MOST {
+            if stop.load(Ordering::Relaxed) || passages.len() >= most {
                 break;
             }
-            let Some((page, next)) = store.page(content.id, at)? else { continue };
-            let (found, over) = wanted.find(&page, &next, if at == after { taken } else { 0 });
+            let Some((page, next)) = store.page(content.id, at, &mut following)? else { continue };
+            let (found, over) = wanted.find(&page, &next, if at == after { taken } else { 0 }, most - passages.len());
             (after, taken) = (at + 1, over);
             passages.extend(found);
         }
-        passages.truncate(MOST_IN_ONE);
         total += passages.len();
         if !passages.is_empty() {
             out.push(FoundDocument { path, passages });

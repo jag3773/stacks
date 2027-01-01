@@ -4,8 +4,14 @@ use std::{
 };
 
 use host::{CaughtUp, Unsearched, catch_up_documents, find_in_documents, unsearched};
-use logic::{documents::Wanted, search::FindOptions};
-use store::index::documents::{Documents, Reading};
+use logic::{
+    documents::{Page, Wanted},
+    search::FindOptions,
+};
+use store::index::{
+    FileRow,
+    documents::{Documents, Reading},
+};
 
 use super::{
     made::{Options, PageOf, build_pdf, text},
@@ -91,6 +97,72 @@ fn a_phrase_in_a_pdf_of_the_vault_is_found_with_its_page() {
     assert_eq!(gone, CaughtUp::Whole { changed: true }, "a search is to be done again");
     assert!(search(&d, "another text").is_empty());
     assert_eq!(d.names(), ["Note.md"], "nothing is written in the vault");
+}
+
+fn store_of(d: &Disk) -> Documents {
+    Documents::open(&d.index.read(|index| index.file().to_path_buf())).unwrap()
+}
+
+fn kept(d: &Disk, name: &str, text: &str) {
+    let file = FileRow { path: path(name), disk_name: name.to_string(), size: 1, mtime_ns: 1 };
+    let mut store = store_of(d);
+    let content = store.place(&file, name).unwrap();
+    store.add(content.id, &[Page { number: Some(1), text: text.to_string() }]).unwrap();
+    store.finish(content.id, Reading::Read).unwrap();
+}
+
+#[test]
+fn a_search_lists_no_more_than_it_says() {
+    let d = disk(&[]);
+    for n in 0..24 {
+        kept(&d, &format!("{n:02}.pdf"), &"a\n".repeat(300));
+    }
+    kept(&d, "30.pdf", &"a\n".repeat(199));
+    assert_eq!(search(&d, "a").len(), 4_999);
+    kept(&d, "40.pdf", &"a\n".repeat(300));
+    kept(&d, "50.pdf", "a\n");
+    let found = search(&d, "a");
+    assert_eq!((found.len(), found[4_999].0.as_str()), (5_000, "40.pdf"));
+}
+
+#[test]
+fn a_line_without_end_is_not_copied_for_each_place() {
+    let d = disk(&[]);
+    kept(&d, "a.pdf", &"a".repeat(8 * 1024));
+    let found = search(&d, "a");
+    assert_eq!(found.len(), 200);
+    let copied: usize = found.iter().map(|(_, _, text)| text.len()).sum();
+    assert!(copied <= 200 * 1_500, "{copied}");
+    let regex = FindOptions { regex: true, ..Default::default() };
+    assert!(search_with(&d, "a+", regex)[0].2.len() <= 1_500);
+}
+
+#[test]
+fn a_document_changed_and_not_read_is_not_searched() {
+    let d = disk(&[("a.epub", "not a book")]);
+    d.index.write(|index| index.refresh()).unwrap();
+    let file = d.index.read(|index| index.files()).remove(0);
+    let hash = format!("Epub {}", library::roundtrip::sha256(b"not a book"));
+    let content = store_of(&d).place(&file, &hash).unwrap();
+    store_of(&d).add(content.id, &[Page { number: None, text: "the keeper".into() }]).unwrap();
+    store_of(&d).finish(content.id, Reading::Read).unwrap();
+    assert_eq!((search(&d, "keeper").len(), left_out(&d).waiting), (1, 0));
+    put(&d.root, "a.epub", "another book");
+    d.index.write(|index| index.refresh()).unwrap();
+    fs::remove_file(d.root.join("a.epub")).unwrap();
+    for _ in 0..2 {
+        let done = catch_up_documents(&d.index, &mut |_, _| true).unwrap();
+        assert_eq!(done, CaughtUp::Whole { changed: true });
+        assert!(search(&d, "keeper").is_empty());
+        assert_eq!(left_out(&d).waiting, 1);
+    }
+    put(&d.root, "a.epub", "not a book");
+    catch_up(&d);
+    assert_eq!((search(&d, "keeper").len(), left_out(&d).waiting), (1, 0), "the same content is not read again");
+    put(&d.root, "a.epub", "another book");
+    d.index.write(|index| index.refresh()).unwrap();
+    assert_eq!(catch_up_documents(&d.index, &mut |_, _| false).unwrap(), CaughtUp::Stopped);
+    assert!(search(&d, "keeper").is_empty(), "nor while it waits");
 }
 
 #[test]

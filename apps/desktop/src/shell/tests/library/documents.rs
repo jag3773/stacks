@@ -48,6 +48,24 @@ fn a_document_is_found_under_the_notes(cx: &mut TestAppContext) {
     assert_eq!(listed(&shell, cx), (0, 0));
 }
 
+#[cfg(target_os = "linux")]
+#[gpui::test]
+fn a_document_is_opened_by_its_name_on_the_disk(cx: &mut TestAppContext) {
+    if !made::pdfium() {
+        return;
+    }
+    let (root, shell, cx, _config) = start(cx, "documents-spelling");
+    let folder = root.join("Re\u{301}sume\u{301}s");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("Cafe\u{301}.pdf"), pdf(&["One lamp"])).unwrap();
+    watch(cx);
+    cx.simulate_keystrokes("secondary-shift-f");
+    cx.simulate_input("lamp");
+    assert_eq!(listed(&shell, cx), (1, 1));
+    cx.simulate_keystrokes("down enter");
+    assert_eq!(shell.read_with(cx, |s, _| s.opened.clone()), [folder.join("Cafe\u{301}.pdf")]);
+}
+
 #[gpui::test]
 fn the_documents_found_follow_the_vault(cx: &mut TestAppContext) {
     if !made::pdfium() {

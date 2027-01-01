@@ -4,6 +4,7 @@ mod write;
 use std::{
     collections::HashMap,
     fs,
+    ops::Range,
     path::{Path, PathBuf},
 };
 
@@ -14,7 +15,7 @@ use super::{FileRow, schema};
 use crate::error::StoreError;
 
 const TABLES: schema::Tables =
-    schema::Tables { version: 2, made_by: include_str!("../../../migrations/documents.sql") };
+    schema::Tables { version: 3, made_by: include_str!("../../../migrations/documents.sql") };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Reading {
@@ -36,6 +37,12 @@ pub struct Content {
 pub struct Documents {
     file: PathBuf,
     db: Connection,
+}
+
+#[derive(Default)]
+pub struct Following {
+    of: Option<(i64, Range<usize>)>,
+    text: String,
 }
 
 pub struct Alone {
@@ -67,7 +74,7 @@ impl Documents {
         }
     }
 
-    pub fn known(&mut self) -> Result<HashMap<VaultPath, (u64, i64)>, StoreError> {
+    pub fn known(&mut self) -> Result<HashMap<VaultPath, Option<(u64, i64)>>, StoreError> {
         let known = read::known(&self.db);
         self.answer(known)
     }
@@ -82,8 +89,13 @@ impl Documents {
         self.answer(pages)
     }
 
-    pub fn page(&mut self, content: i64, ord: usize) -> Result<Option<(Page, String)>, StoreError> {
-        let page = read::page(&self.db, content, ord);
+    pub fn page(
+        &mut self,
+        content: i64,
+        ord: usize,
+        following: &mut Following,
+    ) -> Result<Option<(Page, String)>, StoreError> {
+        let page = read::page(&self.db, content, ord, following);
         self.answer(page)
     }
 
@@ -95,6 +107,11 @@ impl Documents {
     pub fn forget(&mut self, files: &[VaultPath]) -> Result<(), StoreError> {
         let forgotten = write::forget(&mut self.db, files);
         self.answer(forgotten)
+    }
+
+    pub fn set_stale(&mut self, files: &[VaultPath]) -> Result<(), StoreError> {
+        let set = write::set_stale(&mut self.db, files);
+        self.answer(set)
     }
 
     pub fn sweep(&mut self, spared: Option<&str>) -> Result<(), StoreError> {
