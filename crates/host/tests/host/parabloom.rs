@@ -67,6 +67,22 @@ fn undo_gives_the_pdf_and_the_note_back() {
 }
 
 #[test]
+fn a_note_too_large_for_undo_is_left_and_the_pdf_comes_back() {
+    let Some((d, shelf)) = source() else { return };
+    let large = d.text(NOTE) + &"A line of a very long note.\n".repeat((33 << 20) / 28);
+    put(&d.root, NOTE, &large);
+    d.index.catch_up().unwrap();
+    let series = shelf.series();
+    let done = block_on(shelf.expand_highlights(&path(NOTE), &series));
+    assert!(fs::read(d.root.join(PDF)).unwrap() != marked(), "the PDF was expanded");
+    assert!(series.kept.is_whole(), "it can be taken back");
+    assert!(done.unwrap_err().to_string().contains("too large to be taken back"));
+    assert!(d.text(NOTE) == large);
+    let back = block_on(shelf.take_back(&series.kept)).unwrap();
+    assert!(back.left.is_empty() && fs::read(d.root.join(PDF)).unwrap() == marked(), "{back:?}");
+}
+
+#[test]
 fn a_note_that_cannot_be_written_leaves_the_pdf_alone() {
     let Some((d, shelf)) = source() else { return };
     put(&d.root, NOTE, "---\na: &x 1\nb: *x\nattachments: [\"[[it's a b.pdf]]\"]\n---\nMine.\n");

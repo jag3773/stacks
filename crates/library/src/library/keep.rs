@@ -66,6 +66,15 @@ impl Kept {
         }
     }
 
+    pub(super) fn may_rewrite(&self, note: &VaultPath, before: &str, after: &str) -> Result<(), LibraryError> {
+        let record = self.record();
+        let holds_a_file = record.steps.iter().any(|step| matches!(step, Step::Replaced { .. }));
+        if holds_a_file && record.bytes + before.len() + after.len() > LIMIT {
+            return Err(too_large(note));
+        }
+        Ok(())
+    }
+
     pub(super) fn rewrote(&self, note: &VaultPath, before: &str, after: &str) {
         self.add(Step::Rewrote { note: note.clone(), before: before.into(), after: after.into() });
     }
@@ -122,6 +131,14 @@ impl Kept {
     }
 }
 
+fn too_large(file: &VaultPath) -> LibraryError {
+    let why = tr(
+        "too large to be taken back, so it is left as it is",
+        "trop gros pour pouvoir être rétabli, il est laissé tel quel",
+    );
+    LibraryError::Invalid(logic::lang::colon(file.name(), why))
+}
+
 fn changed() -> LibraryError {
     LibraryError::Invalid(tr("it changed since", "elle a changé depuis").into())
 }
@@ -166,11 +183,7 @@ impl Exclusive<'_> {
         if let Some(kept) = kept {
             let mut record = kept.record();
             if record.over || record.files + was.len() > FILES_LIMIT {
-                let why = tr(
-                    "too large to be taken back, so it is left as it is",
-                    "trop gros pour pouvoir être rétabli, il est laissé tel quel",
-                );
-                return Err(LibraryError::Invalid(logic::lang::colon(file.name(), why)));
+                return Err(too_large(file));
             }
             record.files += was.len();
         }

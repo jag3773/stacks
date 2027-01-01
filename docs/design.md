@@ -101,6 +101,10 @@ A filter of a `.base` file is read into a tree by `crates/logic/src/base/expr.rs
 
 Parabloom comes with the app as a separate program. The app runs it on the PDF of a source with **Expand highlights to whole paragraphs**, or as the optional command before extraction.
 
+- The note is read again before the PDF is replaced, and at each try to write the note. If its PDF is another one by then, the work stops with a message. What was already replaced can still be undone.
+- Undo keeps the PDF (256 MB at most) and the text of the note before and after (64 MiB together). What would go over is refused before it is written, so that a replaced PDF never loses its undo.
+- The vault cannot be switched while a library job that cannot be stopped runs: its undo would go with the vault.
+
 ### Search inside documents
 
 The text of each PDF, EPUB and Office document is read once, page by page, into `documents.sqlite`, keyed by the hash of its content, so a file that is moved or copied is not read again. A search finds phrases across line breaks, words hyphenated at a line end, and straight quotes for curly ones. It finds a part of a word: `view` is found in `interview`. A document that stops the app five times at the same part is marked damaged, and what was read before that part is still searched.

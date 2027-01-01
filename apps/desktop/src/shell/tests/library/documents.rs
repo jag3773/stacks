@@ -168,6 +168,39 @@ fn highlights_are_expanded_and_taken_back(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_vault_stays_until_the_highlights_are_expanded(cx: &mut TestAppContext) {
+    if !made::pdfium() {
+        return;
+    }
+    let (root, shell, cx, _config) = start(cx, "documents-expand-switch");
+    let other = TempDir::new("documents-expand-other");
+    let note = "---\ncitekey: a\nattachments: [\"[[a.pdf]]\"]\n---\nMine.\n";
+    write(&root, "References/a.md", note);
+    fs::write(root.join("a.pdf"), paper(true)).unwrap();
+    watch(cx);
+    ask(&shell, &server::empty(), cx);
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("References/a.md"), window, cx));
+    settle(cx);
+    let shelf = shell.read_with(cx, |s, _| s.library.shelf.clone().unwrap());
+    let turn = futures::executor::block_on(shelf.library.exclusive()).unwrap();
+    shell.update_in(cx, |s, window, cx| s.expand_note(window, cx));
+    settle(cx);
+    shell.update_in(cx, |s, window, cx| s.switch_to(other.to_path_buf(), window, cx));
+    settle(cx);
+    drop(turn);
+    until("expanded", cx, |_| fs::read(root.join("a.pdf")).unwrap() != paper(true));
+    until("the way back", cx, |cx| cx.debug_bounds("toast-undo").is_some());
+    assert_eq!(shell.read_with(cx, |s, _| s.vault.clone()), Some(root.to_path_buf()));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "switch once it is done")));
+    click("toast-undo", cx);
+    message(&shell, Tone::Done, "Undone", cx);
+    assert!(fs::read(root.join("a.pdf")).unwrap() == paper(true));
+    shell.update_in(cx, |s, window, cx| s.switch_to(other.to_path_buf(), window, cx));
+    settle(cx);
+    assert_eq!(shell.read_with(cx, |s, _| s.vault.clone()), Some(other.to_path_buf()));
+}
+
+#[gpui::test]
 fn a_second_failure_leaves_the_first_way_back(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "documents-twice");
     shell.update(cx, |s, cx| {

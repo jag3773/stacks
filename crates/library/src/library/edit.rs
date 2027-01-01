@@ -38,6 +38,9 @@ impl Library {
     pub(super) fn replace(&self, note: &VaultPath, before: &str, after: &str) -> Result<bool, LibraryError> {
         let _turn = self.writing();
         self.assert_active()?;
+        if let Some(kept) = &self.kept {
+            kept.may_rewrite(note, before, after)?;
+        }
         match self.vault().replace(note, before.as_bytes(), after.as_bytes()) {
             Err(LibraryError::Changed(_)) => Ok(false),
             done => {

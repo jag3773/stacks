@@ -41,21 +41,47 @@ pub fn extract(
     note: &VaultPath,
     bytes: Option<&[u8]>,
 ) -> Result<ExtractSummary, LibraryError> {
-    let settings = library.settings();
     let Some(pdf) = library.pdf_of(note) else {
         let why = tr("{} has no PDF in its {p} property.", "{} n'a pas de PDF dans sa propriété {p}.");
-        let why = why.replace("{p}", settings.prop(Attachments)).replace("{}", note.stem());
+        let why = why.replace("{p}", library.settings().prop(Attachments)).replace("{}", note.stem());
         return Err(LibraryError::Invalid(why));
     };
-    let read = match bytes {
-        Some(bytes) => reader.annotations(bytes),
-        None => reader.annotations(&library.vault().read_bytes(&pdf)?),
-    };
+    match bytes {
+        Some(bytes) => extract_from(library, reader, note, &pdf, bytes),
+        None => extract_from(library, reader, note, &pdf, &library.vault().read_bytes(&pdf)?),
+    }
+}
+
+pub fn still_the_pdf(
+    library: &Library,
+    properties: &Properties,
+    note: &VaultPath,
+    pdf: &VaultPath,
+) -> Result<(), LibraryError> {
+    if library.pdf_among(properties, note).as_ref() == Some(pdf) {
+        return Ok(());
+    }
+    let why = tr(
+        "The PDF of {} is another one since: the highlights of {pdf} were not written in the note",
+        "Le PDF de {} a changé depuis : les surlignages de {pdf} n'ont pas été écrits dans la note",
+    );
+    Err(LibraryError::Invalid(why.replace("{pdf}", pdf.name()).replace("{}", note.stem())))
+}
+
+pub fn extract_from(
+    library: &Library,
+    reader: &dyn PdfReader,
+    note: &VaultPath,
+    pdf: &VaultPath,
+    bytes: &[u8],
+) -> Result<ExtractSummary, LibraryError> {
+    let settings = library.settings();
+    let read = reader.annotations(bytes);
     let found = collect_annotations(&read.map_err(|e| e.into_library_error(pdf.name()))?);
     let block = render_annotations(
         &found.annotations,
         &RenderOptions {
-            linktext: &library.link_path(&pdf, note, true),
+            linktext: &library.link_path(pdf, note, true),
             colors: &parse_color_map(&settings.color_map).0,
             page_heading_level: heading_level(&settings.annotations_heading).max(1) + 1,
         },
@@ -68,6 +94,7 @@ pub fn extract(
             None => !block.is_empty(),
         };
         let old = Properties::of(text)?;
+        still_the_pdf(library, &old, note, pdf)?;
         let mut new = old.clone();
         if !same_count(old.get(settings.prop(Highlights)), count) || changed {
             new.set(settings.prop(Highlights), PropertyValue::Number(count as f64));
@@ -84,7 +111,7 @@ pub fn extract(
         new.write(&old, &apply_annotation_block(text, &block, &settings.annotations_heading))
     })?;
     let (skipped, pages_without_text) = (found.skipped, found.pages_without_text);
-    Ok(ExtractSummary { note: note.clone(), pdf, count, changed, skipped, pages_without_text })
+    Ok(ExtractSummary { note: note.clone(), pdf: pdf.clone(), count, changed, skipped, pages_without_text })
 }
 
 fn same_count(now: &PropertyValue, count: usize) -> bool {

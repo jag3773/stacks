@@ -48,6 +48,28 @@ fn a_command_that_fails_is_told_and_leaves_the_pdf() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn a_pdf_the_note_no_longer_has_is_not_replaced() {
+    let other = TempDir::new("switched");
+    fs::write(other.join("marked.pdf"), paper(true)).unwrap();
+    let Some((d, shelf)) = with("true") else { return };
+    let second = "References/attachments/second.pdf";
+    put(&d.root, second, paper(false));
+    d.index.catch_up().unwrap();
+    let switched = d.text(NOTE).replace("a b.pdf", "second.pdf");
+    fs::write(other.join("note.md"), &switched).unwrap();
+    let (marked, note) = (other.join("marked.pdf"), other.join("note.md"));
+    let now = d.root.join(NOTE);
+    let command = format!("cp '{}' {{out}} && cp '{}' '{}'", marked.display(), note.display(), now.display());
+    set(&shelf, |s| s.pre_extraction_command = command.clone());
+    let done = block_on(shelf.extract_asked(&path(NOTE), true));
+    assert!(fs::read(d.root.join(PDF)).unwrap() == paper(false), "the first PDF is not replaced");
+    assert_eq!(d.text(NOTE), switched);
+    assert!(done.unwrap_err().to_string().starts_with("The PDF of a is another one since"));
+    assert!(!shelf.is_ours(&path(PDF)));
+}
+
 #[test]
 fn the_tablet_folder_gives_its_pdfs() {
     let (d, tablet) = (disk(&[]), TempDir::new("tablet-files"));

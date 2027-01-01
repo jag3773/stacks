@@ -84,6 +84,10 @@ impl Jobs {
     pub(super) fn can_stop(&self, id: usize) -> bool {
         !self.whole.contains(&id) || self.running.as_ref().is_none_or(|job| job.0 != id)
     }
+
+    pub(super) fn must_end_first(&self) -> bool {
+        self.running.as_ref().is_some_and(|job| !self.can_stop(job.0))
+    }
 }
 
 impl Drop for Jobs {

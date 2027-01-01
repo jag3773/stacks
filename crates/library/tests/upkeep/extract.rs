@@ -184,6 +184,57 @@ fn what_the_user_saves_meanwhile_is_kept() {
     assert!(text.contains("My newer thoughts.") && text.contains("A sentence worth keeping."), "{text}");
 }
 
+fn other_pdf() -> String {
+    TEXT.replace("smith2020.pdf", "other.pdf")
+}
+
+const TOLD: &str =
+    "The PDF of smith2020 is another one since: the highlights of smith2020.pdf were not written in the note";
+
+struct Switching<'a>(&'a Setup, Reader);
+
+impl PdfReader for Switching<'_> {
+    fn opening(&self, pdf: &[u8], pages: usize) -> Result<Opening, PdfReadError> {
+        self.1.opening(pdf, pages)
+    }
+    fn annotations(&self, pdf: &[u8]) -> Reading {
+        self.0.vault.disk.put(NOTE, other_pdf());
+        self.1.annotations(pdf)
+    }
+}
+
+#[test]
+fn the_highlights_of_one_pdf_are_not_written_as_those_of_another() {
+    let s = with(&[(NOTE, TEXT), (PDF, "%PDF"), ("References/attachments/other.pdf", "%PDF other")]);
+    for bytes in [None, Some(&b"newer"[..])] {
+        s.vault.disk.put(NOTE, TEXT);
+        let done = extract(&s.library, &Switching(&s, Reader::new(two())), &path(NOTE), bytes);
+        assert_eq!(s.text(NOTE), other_pdf());
+        assert_eq!(done.unwrap_err().to_string(), TOLD);
+    }
+}
+
+#[test]
+fn a_second_try_looks_at_the_pdf_again_and_the_replaced_file_still_comes_back() {
+    let s = with(&[(NOTE, TEXT), (PDF, "%PDF"), ("References/attachments/other.pdf", "%PDF other")]);
+    let (library, kept) = s.library.keeping();
+    let turn = run(library.exclusive()).unwrap();
+    turn.replace_file(&path(PDF), b"%PDF", b"newer", Some(&kept)).unwrap();
+    drop(turn);
+    let once = Mutex::new(true);
+    s.vault.after_read(move |disk, p| {
+        if p.as_str() == NOTE && std::mem::take(&mut *once.lock().unwrap()) {
+            disk.put(NOTE, other_pdf());
+        }
+    });
+    let done = extract(&library, &Reader::new(two()), &path(NOTE), Some(b"newer"));
+    assert_eq!(s.text(NOTE), other_pdf());
+    assert_eq!(done.unwrap_err().to_string(), TOLD);
+    let back = run(async { kept.take_back(&s.library.exclusive().await.unwrap()) });
+    assert_eq!((back.restored, back.left), (vec![path(PDF)], vec![]));
+    assert_eq!(s.text(PDF), "%PDF");
+}
+
 #[test]
 fn a_failure_leaves_the_note_as_it_was() {
     let s = reference();

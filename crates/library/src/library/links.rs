@@ -85,8 +85,12 @@ impl Library {
     }
 
     pub fn attachment_files(&self, note: &VaultPath) -> Vec<VaultPath> {
+        self.attached(&self.properties(note), note)
+    }
+
+    fn attached(&self, properties: &Properties, note: &VaultPath) -> Vec<VaultPath> {
         let mut out = Vec::new();
-        for value in self.attachment_values(&self.properties(note)) {
+        for value in self.attachment_values(properties) {
             if let Some(file) = self.resolve_link(&value, note).filter(|f| !out.contains(f)) {
                 out.push(file);
             }
@@ -99,7 +103,11 @@ impl Library {
     }
 
     pub fn pdf_of(&self, note: &VaultPath) -> Option<VaultPath> {
-        self.attachment_files(note).into_iter().find(|f| f.extension() == "pdf")
+        self.pdf_among(&self.properties(note), note)
+    }
+
+    pub fn pdf_among(&self, properties: &Properties, note: &VaultPath) -> Option<VaultPath> {
+        self.attached(properties, note).into_iter().find(|f| f.extension() == "pdf")
     }
 
     pub fn link_path(&self, target: &VaultPath, from: &VaultPath, extension: bool) -> String {

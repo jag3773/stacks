@@ -54,6 +54,16 @@ impl Shell {
                 cx,
             );
         }
+        if self.library.jobs.must_end_first() {
+            return self.say(
+                Tone::Info,
+                tr(
+                    "The library is changing files of this vault: switch once it is done",
+                    "La bibliothèque modifie des fichiers de ce coffre : changez une fois terminé",
+                ),
+                cx,
+            );
+        }
         if !self.may_close_window(window, cx) {
             return;
         }

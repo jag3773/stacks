@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, sync::PoisonError};
 
 use library::{
-    extract::{ExtractSummary, extract},
+    extract::{ExtractSummary, extract, extract_from, still_the_pdf},
     library::{Kept, Library},
     pdf::PdfReader,
     roundtrip::{FileStat, TabletHost, run_pre_extraction, sha256},
@@ -48,10 +48,11 @@ impl Shelf {
         };
         if made != ours {
             let turn = self.library.exclusive().await?;
+            still_the_pdf(library, &library.read_properties(note)?, note, pdf)?;
             self.made.lock().unwrap_or_else(PoisonError::into_inner).insert(pdf.clone(), sha256(&made));
             turn.replace_file(pdf, &ours, &made, kept)?;
         }
-        Ok(Extracted { summary: extract(library, &Pdfium, note, Some(&made))?, trouble: None })
+        Ok(Extracted { summary: extract_from(library, &Pdfium, note, pdf, &made)?, trouble: None })
     }
 
     pub fn is_ours(&self, pdf: &VaultPath) -> bool {

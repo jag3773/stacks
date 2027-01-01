@@ -96,7 +96,7 @@ Work and personal notes, a shared vault and a private one, one vault per client:
 - Each row shows how many notes the vault had and when you last used it. Type to filter.
 - `Enter` switches. The last row, **Open another folder…**, adds a vault with the folder dialog.
 - Each vault gets back what it had on screen: its tabs and panes, its panel, its recent notes, and back and forward.
-- Unsaved work stops the switch, as it stops closing the window. A git sync in progress must end first.
+- Unsaved work stops the switch, as it stops closing the window. A git sync in progress must end first. So must library work that cannot be stopped halfway, such as expanding highlights, so that you can still undo it.
 
 In the list:
 

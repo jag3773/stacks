@@ -144,7 +144,8 @@ The settings can take the highlights each time a PDF is saved by another program
 
 [Parabloom](https://github.com/jag3773/parabloom) does this work. It comes with Stacks: there is nothing to install.
 
-- It changes the highlights **in the PDF itself**. **Undo**, in the message that follows, gives back the PDF and the note. A PDF over 256 MB could not be given back, so it is left as it is, and the message says so.
+- It changes the highlights **in the PDF itself**. **Undo**, in the message that follows, gives back the PDF and the note. A PDF over 256 MB could not be given back, so it is left as it is, and the message says so. A note over about 32 MB is left as it is for the same reason; its PDF is expanded, and **Undo** still gives it back.
+- If you give the source another PDF while Parabloom works, the highlights of the first one are not written in the note, and the message says so.
 - A link you made to one highlight in the note may stop working: the highlight has another size, so the note names it anew.
 - On a page with images, Parabloom turns highlights blue.
 - To do it each time highlights are taken, set **Command to run on a PDF first** to `parabloom {in} {out}`. This is also the way to give it options: `parabloom --indent-x 45 {in} {out}` suits small pages.
