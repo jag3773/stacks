@@ -1144,7 +1144,8 @@ impl Editor {
             let big = self.big.iter().any(|b| b.rows.start == meta.rows.start);
             if let Some(grid) = first.grid.as_ref().filter(|_| !big) {
                 let xs = grid.xs().iter().map(|x| frame.left() - dx + *x).collect();
-                let lines = self.rows[meta.rows.clone()].iter().filter(|r| !r.hidden()).map(|r| self.origin.y + r.y);
+                let drawn = |r: &&Row| !r.hidden() && !self.is_dash_row(&self.line_range(r.start));
+                let lines = self.rows[meta.rows.clone()].iter().filter(drawn).map(|r| self.origin.y + r.y);
                 let mut ys: Vec<Pixels> = std::iter::once(frame.top()).chain(lines.skip(1)).collect();
                 ys.push(frame.bottom());
                 self.geos.push(Geo { start, frame, xs, ys, notes: marks.get(&start).cloned().unwrap_or_default() });
