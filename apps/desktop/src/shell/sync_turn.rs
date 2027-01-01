@@ -40,7 +40,7 @@ fn desk() -> MutexGuard<'static, Desk> {
 
 /// One name for a folder, whatever way leads to it.
 pub(super) fn real(root: &Path) -> PathBuf {
-    fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf())
+    platform::real::real(root)
 }
 
 /// The right to work on a folder.

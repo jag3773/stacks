@@ -160,7 +160,7 @@ fn new_here(wish: &Wish) -> Result<File, SyncError> {
 fn settle(wish: &Wish, place: Place, secrets: &Secrets) -> Result<Settings, SyncError> {
     // What another vault left for this folder says nothing of this one.
     forget_state(&wish.root)?;
-    let root = std::fs::canonicalize(&wish.root).unwrap_or_else(|_| wish.root.clone());
+    let root = platform::real::real(&wish.root);
     let Wish { name, rules, classical, keys, .. } = wish.clone();
     let settings = Settings { root, vault: secrets.vault, place, name, rules, classical, keys, on: true };
     settings.save()?;

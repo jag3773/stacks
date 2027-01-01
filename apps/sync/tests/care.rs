@@ -7,7 +7,7 @@ mod common;
 
 use std::fs;
 
-use common::{Device, join, pair, start, until};
+use common::{Device, OWN, join, pair, start, until};
 use platform::scratch::TempDir;
 
 /// The keys and the settings of one device must not reach another, and a bucket must not be synced into itself.
@@ -19,7 +19,7 @@ fn a_folder_that_holds_what_sync_needs_is_refused() {
     fs::create_dir_all(&inside).unwrap();
     let why = desk.fails("init", &["--folder-bucket", inside.to_str().unwrap(), "--key-file"]);
     assert!(why.contains("inside the vault"), "{why}");
-    for folder in [".config", ".cache"] {
+    for folder in OWN {
         desk.notes = desk.home.join(folder);
         fs::create_dir_all(&desk.notes).unwrap();
         let why = desk.fails("init", &["--folder-bucket", dir.to_str().unwrap(), "--key-file"]);
@@ -71,14 +71,19 @@ fn a_code_on_the_command_line_is_refused() {
 #[test]
 fn run_waits_for_the_folder_and_for_the_bucket() {
     let dir = TempDir::new("sync-care-late");
-    let (desk, server) = pair(&dir);
+    let (desk, _) = pair(&dir);
     let (bucket, away) = (dir.join("bucket"), dir.join("away"));
-    let notes = server.home.join("unplugged");
-    fs::rename(&server.notes, &notes).unwrap();
+    // The folder is given by a link to another disk, as `~/Notes` may be.
+    let server = Device::new(&dir, "late");
+    let (disk, notes) = (server.home.join("disk"), server.home.join("unplugged"));
+    fs::rename(&server.notes, &disk).unwrap();
+    std::os::unix::fs::symlink(&disk, &server.notes).unwrap();
+    join(&desk, &server, "late");
+    fs::rename(&disk, &notes).unwrap();
     fs::rename(&bucket, &away).unwrap();
     let (_one, _two) = (start(&desk), start(&server));
     std::thread::sleep(std::time::Duration::from_secs(2));
-    fs::rename(&notes, &server.notes).unwrap();
+    fs::rename(&notes, &disk).unwrap();
     fs::rename(&away, &bucket).unwrap();
     until("the note arrives", || server.read("Daily/today.md").is_some());
 }
@@ -92,7 +97,7 @@ fn a_disk_unplugged_inside_the_folder_deletes_nothing() {
     desk.write("Media/a.png", "picture");
     desk.ok("once", &[]);
     server.ok("once", &[]);
-    let places = fs::read_dir(desk.home.join(".cache/stacks")).unwrap().flatten().map(|entry| entry.path());
+    let places = fs::read_dir(desk.home.join(OWN[1]).join("stacks")).unwrap().flatten().map(|entry| entry.path());
     let place = places.into_iter().find(|place| place.join("sync.sqlite").exists()).unwrap();
     fs::write(place.join("sync.disks"), "Media\n").unwrap();
     fs::remove_file(desk.notes.join("Media/a.png")).unwrap();

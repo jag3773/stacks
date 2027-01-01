@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use logic::lang::tr;
-use platform::config;
+use platform::{config, real::real};
 use sync::{FolderError, SyncError, bucket::s3::Place};
 
 use super::FOLDER;
@@ -28,11 +28,9 @@ pub(super) fn state_place(root: &Path) -> Result<PathBuf, SyncError> {
     SavedState::place(root).map_err(SyncError::State)
 }
 
-/// Through links too. What is not there yet is judged by the closest folder that is.
+/// Through links too.
 fn is_inside(place: &Path, folder: &Path) -> bool {
-    let real =
-        |path: &Path| path.ancestors().find_map(|at| Some(at.canonicalize().ok()?.join(path.strip_prefix(at).ok()?)));
-    real(place).zip(real(folder)).is_some_and(|(place, folder)| place.starts_with(folder))
+    real(place).starts_with(real(folder))
 }
 
 /// A bucket in the vault would be synced into itself, without end.

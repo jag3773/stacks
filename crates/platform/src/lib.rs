@@ -19,6 +19,7 @@ pub mod lock;
 pub mod obsidian;
 pub mod pdf;
 pub mod prompt;
+pub mod real;
 #[cfg(any(test, feature = "testing"))]
 pub mod scratch;
 pub mod secrets;

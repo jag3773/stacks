@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use common::{Device, join, pair, start, until};
+use common::{Device, OWN, join, pair, start, until};
 use platform::scratch::TempDir;
 
 #[test]
@@ -141,7 +141,7 @@ fn nothing_readable_is_in_the_bucket_and_no_key_in_the_settings() {
     // Only the key file holds keys, and only its user can read it.
     use std::os::unix::fs::PermissionsExt;
     let mut files = Vec::new();
-    for folder in [".config", ".local", ".cache"].map(|name| desk.home.join(name)) {
+    for folder in OWN.map(|name| desk.home.join(name)) {
         if folder.exists() {
             all(&folder, &mut files);
         }

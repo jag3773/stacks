@@ -205,10 +205,10 @@ pub fn load(file: File) -> String {
 }
 
 /// The name of a vault's folder in the cache and in `File::Sync`, from its real place: the same for every way to it, and
-/// after a restart. Same rule as the index of `store` (`{:016x}` of this is the name of its folder).
+/// after a restart, its disk there or not. Same rule as the index of `store` (`{:016x}` of this is the name of its folder).
 pub fn folder_id(root: &Path) -> u64 {
     use sha2::{Digest, Sha256};
-    let real = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let real = super::real::real(root);
     let digest = Sha256::digest(real.as_os_str().as_encoded_bytes());
     digest[..8].iter().fold(0, |id, b| id << 8 | u64::from(*b))
 }

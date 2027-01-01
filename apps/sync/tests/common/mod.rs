@@ -17,6 +17,10 @@ pub struct Device {
     pub notes: PathBuf,
 }
 
+/// Where the program keeps what is its own, in a home: its settings, and what it can make again.
+pub const OWN: [&str; 2] =
+    if cfg!(target_os = "macos") { ["Library/Application Support", "Library/Caches"] } else { [".config", ".cache"] };
+
 impl Device {
     pub fn new(dir: &Path, name: &str) -> Device {
         let (home, notes) = (dir.join(name), dir.join(name).join("My Notes"));
