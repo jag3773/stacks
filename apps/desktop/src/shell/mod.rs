@@ -70,6 +70,15 @@ mod shelf;
 mod sidebar;
 mod status;
 mod sync;
+mod sync_access;
+mod sync_hand;
+mod sync_lists;
+mod sync_live;
+mod sync_page;
+mod sync_pairing;
+mod sync_setup;
+mod sync_state;
+mod sync_turn;
 mod tables;
 mod tabs;
 mod templates;
@@ -194,6 +203,8 @@ struct Shell {
     syncing: bool,
     /// The last sync failed: the rail's sync button says so until one succeeds.
     sync_broken: bool,
+    /// Stacks Sync of the open vault (`sync_live.rs`); the two above are of git.
+    stacks: sync_live::StacksSync,
 
     /// The pane arrangement as saved (file `panes`).
     panes_saved: String,
@@ -356,6 +367,7 @@ impl Shell {
                 this.settle_title(true, cx);
                 this.leave(cx);
             });
+            this.stacks = Default::default();
             async {}
         })
         .detach();
@@ -395,6 +407,7 @@ impl Shell {
             panes_saved: String::new(),
             syncing: false,
             sync_broken: false,
+            stacks: Default::default(),
 
             focus: cx.focus_handle(),
             menu_focus: cx.focus_handle(),

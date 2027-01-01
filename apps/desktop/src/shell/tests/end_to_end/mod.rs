@@ -30,6 +30,7 @@ mod media;
 mod outline;
 mod panel;
 mod settings;
+mod sync;
 mod table_formulas;
 mod table_handles;
 mod table_styles;
@@ -177,6 +178,7 @@ fn end_to_end(cx: &mut TestAppContext) {
     chapter(&mut failed, "library_library_base", || library_library_base::run(&j, cx));
     chapter(&mut failed, "history_panes", || history_panes::run(&j, cx));
     chapter(&mut failed, "git_sync", || git_sync::run(&j, cx));
+    chapter(&mut failed, "sync", || sync::run(&j, cx));
     chapter(&mut failed, "vim", || vim::run(&j, cx));
     if let Some(report) = report(&failed) {
         panic!("{report}");

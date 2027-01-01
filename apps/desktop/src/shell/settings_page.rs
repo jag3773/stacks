@@ -4,6 +4,7 @@
 
 use super::*;
 use library_settings::LibraryRow;
+use sync_page::SyncRow;
 
 use crate::ui::widgets::{self, card, choice, switch, text_button};
 
@@ -87,6 +88,8 @@ pub(super) enum Row {
     Daily,
     Trash,
     Config,
+    /// Stacks Sync, of the open vault.
+    Sync(SyncRow),
     Git,
     Backup,
     Server,
@@ -121,7 +124,7 @@ impl Row {
     const BEFORE: usize = 15;
 
     /// The app's own rows.
-    const OWN: [Row; 25] = [
+    const OWN: [Row; 30] = [
         Row::Theme,
         Row::Font,
         Row::Mono,
@@ -137,6 +140,11 @@ impl Row {
         Row::Daily,
         Row::Trash,
         Row::Config,
+        Row::Sync(SyncRow::State),
+        Row::Sync(SyncRow::Devices),
+        Row::Sync(SyncRow::Rules),
+        Row::Sync(SyncRow::Files),
+        Row::Sync(SyncRow::Leave),
         Row::Git,
         Row::Backup,
         Row::Server,
@@ -155,7 +163,7 @@ impl Row {
             Row::Page | Row::Wide | Row::Bar | Row::Rename | Row::Vim => Section::Editor,
             Row::Vault | Row::NewNotes | Row::Daily | Row::Trash | Row::Config => Section::Files,
             Row::Library(_) => Section::Library,
-            Row::Git | Row::Backup => Section::Sync,
+            Row::Sync(_) | Row::Git | Row::Backup => Section::Sync,
             Row::Server | Row::Access | Row::Client | Row::Claude => Section::Agents,
             Row::Keys => Section::Shortcuts,
             Row::Version | Row::Updates | Row::Links => Section::About,
@@ -180,6 +188,7 @@ impl Row {
             Row::Trash => tr("Trash", "Corbeille"),
             Row::Config => tr("Configuration folder", "Dossier de configuration"),
             Row::Library(row) => row.name(),
+            Row::Sync(row) => row.name(),
             Row::Git => tr("Git", "Git"),
             Row::Backup => tr("Backup", "Sauvegarde"),
             Row::Server => tr("Agents' server", "Serveur des agents"),
@@ -243,6 +252,7 @@ impl Row {
                 "Où sont gardés ces réglages, les raccourcis et la disposition, un fichier chacun.",
             ),
             Row::Library(row) => return row.line(),
+            Row::Sync(row) => row.line(),
             Row::Git => tr(
                 "Commit, receive, merge and send in one step; a conflict keeps both versions.",
                 "Commiter, recevoir, fusionner et envoyer en une fois ; un conflit garde les deux versions.",
@@ -296,6 +306,7 @@ impl Row {
             Row::Trash => "trash",
             Row::Config => "config",
             Row::Library(row) => row.key(),
+            Row::Sync(row) => row.key(),
             Row::Git => "git",
             Row::Backup => "backup",
             Row::Server => "server",
@@ -437,6 +448,7 @@ impl Shell {
     /// What the page needs before it is shown, opened or restored: its search field, and the address the vault syncs with.
     pub(super) fn prepare_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.read_remote();
+        self.read_devices(cx);
         if self.settings.find.is_none() {
             let find = cx.new(|cx| field::Field::new("", self.theme, cx).scrolling());
             cx.observe(&find, |_, _, cx| cx.notify()).detach();
@@ -480,14 +492,22 @@ impl Shell {
         let query = self.settings_query(cx);
         Row::ALL
             .into_iter()
+            .filter(|row| self.has_row(*row))
             .filter(|row| if query.is_empty() { row.section() == self.settings.section } else { row.matches(&query) })
             .collect()
+    }
+
+    fn has_row(&self, row: Row) -> bool {
+        !matches!(row, Row::Sync(row) if !self.has_sync_row(row))
     }
 
     /// Up and Down: the next row, into the next section at the end of one; while searching, among those found.
     pub(super) fn settings_step(&mut self, down: bool, cx: &mut Context<Self>) {
         let searching = !self.settings_query(cx).is_empty();
-        let rows = if searching { self.settings_rows(cx) } else { Row::ALL.to_vec() };
+        let rows = match searching {
+            true => self.settings_rows(cx),
+            false => Row::ALL.into_iter().filter(|row| self.has_row(*row)).collect(),
+        };
         let at = self.settings.sel.and_then(|sel| rows.iter().position(|row| *row == sel));
         let first = rows.iter().position(|row| searching || row.section() == self.settings.section).unwrap_or(0);
         let next = match (at, down) {
@@ -613,6 +633,7 @@ impl Shell {
         };
         match row {
             Row::Library(row) => self.library_press(row, window, cx),
+            Row::Sync(row) => self.sync_press(row, window, cx),
             Row::Theme => {
                 let theme = next(&theme_keys(), &self.prefs.theme);
                 self.set_prefs(|p| p.theme = theme, window, cx);
@@ -932,6 +953,7 @@ impl Shell {
             }));
         let (control, below) = match row {
             Row::Library(row) => self.render_library_control(row, window, cx),
+            Row::Sync(row) => self.render_sync_control(row, cx),
             _ => self.render_control(row, cx),
         };
         let control = control.map(|c| div().debug_selector(move || format!("settings-control-{key}")).flex().child(c));
@@ -1199,7 +1221,7 @@ impl Shell {
                         .into_any_element(),
                 )
             }
-            Row::NewNotes | Row::Daily | Row::Server | Row::Library(_) => None,
+            Row::NewNotes | Row::Daily | Row::Server | Row::Library(_) | Row::Sync(_) => None,
             Row::Config => None,
         };
         let block = |text: String| {

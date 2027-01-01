@@ -13,4 +13,5 @@ pub mod nav;
 pub mod palette;
 pub mod properties;
 pub mod sheet;
+pub mod sync;
 pub mod viewer;

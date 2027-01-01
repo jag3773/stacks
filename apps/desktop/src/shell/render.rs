@@ -620,6 +620,19 @@ impl Shell {
                         .child(tr("Clone a vault from a git address…", "Cloner un coffre depuis une adresse git…"))
                         .on_click(cx.listener(|this, _, window, cx| this.ask_clone(window, cx))),
                 )
+                .child(
+                    div()
+                        .id("welcome-join")
+                        .debug_selector(|| "welcome-join".into())
+                        .px_3()
+                        .py_1()
+                        .rounded(t.small())
+                        .cursor_pointer()
+                        .text_color(t.accent)
+                        .hover(|s| s.bg(t.hover))
+                        .child(tr("Join a vault of another device…", "Rejoindre le coffre d'un autre appareil…"))
+                        .on_click(cx.listener(|this, _, window, cx| this.join_stacks(window, cx))),
+                )
                 .child(div().text_size(t.font_small()).text_color(t.soft).child(format!(
                     "{} · {}",
                     keys::of(cx, &OpenVault),
@@ -628,8 +641,9 @@ impl Shell {
                         "un dossier de notes Markdown existant fonctionne tel quel",
                     )
                 )))
-                // The address to clone is asked here too, without a vault.
+                // The address to clone is asked here too, without a vault, and so is the code to join one.
                 .children(self.palette.clone())
+                .children(self.render_dialog().map(|d| d.text_left()))
     }
 
     /// The notes the empty page brings back. Drawn again only when the day, the lists or the settings of the vault

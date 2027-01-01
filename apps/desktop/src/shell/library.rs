@@ -158,6 +158,7 @@ impl Shell {
         config::save_config(&root, &[]);
         window.focus(&self.pane().editor.focus_handle(cx), cx);
         self.open_index(root, cx);
+        self.open_stacks(window, cx);
     }
 
     /// The lists as the index had them at the last launch, with what was written here since the vault opened.

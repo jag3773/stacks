@@ -61,19 +61,42 @@ pub struct Line {
     marked: Option<Range<usize>>,
     /// The text keeps its newlines (the label of a diagram); otherwise they become spaces.
     multiline: bool,
+    /// A key being typed: drawn as dots, given neither to the clipboard nor to an input method.
+    secret: bool,
 }
+
+/// What is drawn for each letter of a secret.
+const DOT: &str = "•";
 
 impl Line {
     /// The text, cursor at the end.
     pub fn new(text: impl Into<String>) -> Self {
         let text = text.into();
-        Self { at: text.len(), anchor: text.len(), text, marked: None, multiline: false }
+        Self { at: text.len(), anchor: text.len(), text, marked: None, multiline: false, secret: false }
     }
 
     /// A text of several lines, cursor at the end: Enter and pasting keep their newlines,
     /// Home and End stop at the line's ends.
     pub fn multiline(text: impl Into<String>) -> Self {
         Self { multiline: true, ..Self::new(text) }
+    }
+
+    /// A line for a key. Its room is taken at once: a text that grows leaves copies of itself in memory.
+    pub fn secret() -> Self {
+        Self { text: String::with_capacity(4096), secret: true, ..Self::new("") }
+    }
+
+    /// The byte of what is drawn where byte `at` of the text is.
+    pub fn drawn(&self, at: usize) -> usize {
+        if self.secret { self.text[..at].chars().count() * DOT.len() } else { at }
+    }
+
+    /// The byte of the text under byte `at` of what is drawn.
+    pub fn meant(&self, at: usize) -> usize {
+        if !self.secret {
+            return at.min(self.text.len());
+        }
+        self.text.char_indices().nth(at / DOT.len()).map_or(self.text.len(), |(i, _)| i)
     }
 
     /// The byte at `units` UTF-16 units from the start (the system counts in them).
@@ -111,6 +134,9 @@ impl Line {
 
     /// The text of a UTF-16 range, as an input method asks for it.
     pub fn text_utf16(&self, range: Range<usize>) -> String {
+        if self.secret {
+            return DOT.repeat(range.end.min(self.units(self.text.len())).saturating_sub(range.start));
+        }
         self.text[self.byte(range.start)..self.byte(range.end)].to_string()
     }
 
@@ -154,6 +180,9 @@ impl Line {
     fn target(&self, to: To) -> usize {
         let at = self.at;
         match to {
+            // Where its words end is not shown.
+            To::WordLeft if self.secret => 0,
+            To::WordRight if self.secret => self.text.len(),
             To::Left => self.text[..at].grapheme_indices(true).next_back().map_or(0, |(i, _)| i),
             To::Right => self.text[at..].graphemes(true).next().map_or(at, |g| at + g.len()),
             To::WordLeft => self.text[..at]
@@ -246,10 +275,16 @@ impl Line {
     /// The text, its selection and its cursor; the layout is used to place the cursor on click.
     pub fn shown(&self, t: Theme) -> (gpui::Div, TextLayout) {
         // An empty line keeps its height, and something to place the cursor.
-        let text = if self.text.is_empty() { " ".to_string() } else { self.text.clone() };
-        let chosen = Some(self.selection()).filter(|chosen| !chosen.is_empty());
+        let text = match (self.text.is_empty(), self.secret) {
+            (true, _) => " ".to_string(),
+            (false, true) => DOT.repeat(self.text.chars().count()),
+            (false, false) => self.text.clone(),
+        };
+        let seen = |r: Range<usize>| self.drawn(r.start)..self.drawn(r.end);
+        let marked = self.marked.clone().map(seen);
+        let chosen = Some(seen(self.selection())).filter(|chosen| !chosen.is_empty());
         // What is being composed is underlined; the selection, if any, beside it.
-        let composing = self.marked.clone().map(|r| {
+        let composing = marked.clone().map(|r| {
             (
                 r,
                 HighlightStyle {
@@ -259,12 +294,12 @@ impl Line {
             )
         });
         let picked = chosen
-            .filter(|c| self.marked.as_ref().is_none_or(|m| c.end <= m.start || c.start >= m.end))
+            .filter(|c| marked.as_ref().is_none_or(|m| c.end <= m.start || c.start >= m.end))
             .map(|c| (c, HighlightStyle { background_color: Some(t.selection), ..Default::default() }));
         let mut highlights: Vec<_> = composing.into_iter().chain(picked).collect();
         highlights.sort_by_key(|(r, _)| r.start);
         let styled = StyledText::new(text).with_highlights(highlights);
-        let (layout, at) = (styled.layout().clone(), self.at);
+        let (layout, at) = (styled.layout().clone(), self.drawn(self.at));
         let caret = canvas(|_, _, _| (), {
             let layout = layout.clone();
             move |_, _, window, _| {
@@ -365,9 +400,15 @@ pub fn keys<E: InteractiveElement, V: 'static>(
         (on::<DeleteWordRight, E, V>, |l, _| (l.delete(To::WordRight), true).1),
         (on::<DeleteToStart, E, V>, |l, _| (l.delete(To::Start), true).1),
         (on::<Copy, E, V>, |l, cx| {
+            if l.secret {
+                return false;
+            }
             (cx.write_to_clipboard(ClipboardItem::new_string(l.selected().to_string())), false).1
         }),
         (on::<Cut, E, V>, |l, cx| {
+            if l.secret {
+                return false;
+            }
             (cx.write_to_clipboard(ClipboardItem::new_string(l.selected().to_string())), l.insert(""), true).2
         }),
         (on::<Paste, E, V>, |l, cx| {
@@ -532,6 +573,22 @@ mod tests {
 
     /// A text of several lines (a diagram's label): newlines stay, Home and End keep to the line,
     /// a click with Shift extends the selection, a double click takes a word.
+    #[test]
+    fn a_secret_is_drawn_as_dots_and_edited_as_any_line() {
+        let mut line = Line::secret();
+        line.insert("clé à 2");
+        assert_eq!(line.text_utf16(0..3), "•••");
+        assert_eq!(line.text_utf16(0..99), "•".repeat(7));
+        // A click on the third dot is the third letter, whatever its bytes.
+        assert_eq!((line.drawn(line.text.len()), line.meant(6)), (21, 2));
+        line.place(line.meant(9));
+        assert_eq!(line.cursor(), "clé".len());
+        line.go(To::WordLeft, false);
+        assert_eq!(line.cursor(), 0, "where its words are is not shown");
+        line.delete(To::WordRight);
+        assert!(line.text.is_empty());
+    }
+
     #[test]
     fn edits_several_lines() {
         let mut label = Line::multiline("Alpha\nBeta");

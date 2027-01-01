@@ -8,6 +8,7 @@ use gpui::{
     App, Bounds, Context, ElementInputHandler, EntityInputHandler, EventEmitter, FocusHandle, Focusable, Pixels, Point,
     TextLayout, UTF16Selection, Window, canvas, div, prelude::*,
 };
+use zeroize::Zeroize;
 
 use crate::{
     ui::line::{self, Line},
@@ -33,6 +34,14 @@ pub struct Field {
     scrolls: bool,
     /// How far it has scrolled, set after drawing.
     scroll: Rc<Cell<Pixels>>,
+    /// A key is typed in it: drawn as dots, and wiped from memory once the field is empty or gone.
+    secret: bool,
+}
+
+impl Drop for Field {
+    fn drop(&mut self) {
+        self.wipe();
+    }
 }
 
 impl EventEmitter<FieldEvent> for Field {}
@@ -46,7 +55,22 @@ impl Field {
             layout: None,
             scrolls: false,
             scroll: Rc::default(),
+            secret: false,
         }
+    }
+
+    /// A field for a key: nobody reads it over a shoulder, nor copies it.
+    pub fn secret(theme: Theme, cx: &mut Context<Self>) -> Self {
+        let mut field = Self::new("", theme, cx).scrolling();
+        (field.line, field.secret) = (Line::secret(), true);
+        field
+    }
+
+    fn wipe(&mut self) -> bool {
+        if self.secret {
+            self.line.text.zeroize();
+        }
+        self.secret
     }
 
     /// One line that scrolls to keep the cursor in sight: a long search never makes its bar grow.
@@ -57,7 +81,7 @@ impl Field {
 
     /// Tab reaches it, as it does a button: a field of a form.
     pub fn in_form(mut self) -> Self {
-        self.focus = self.focus.tab_index(0).tab_stop(true);
+        self.focus = self.focus.clone().tab_index(0).tab_stop(true);
         self
     }
 
@@ -68,7 +92,7 @@ impl Field {
 
     /// Nothing typed.
     pub fn clear(&mut self, cx: &mut Context<Self>) {
-        self.line = Line::default();
+        self.line = if self.wipe() { Line::secret() } else { Line::default() };
         cx.notify();
     }
 
@@ -113,7 +137,7 @@ impl Field {
     /// Where the cursor was last drawn, for a test.
     #[cfg(test)]
     pub fn caret(&self) -> Option<Point<Pixels>> {
-        self.layout.as_ref()?.position_for_index(self.line.cursor())
+        self.layout.as_ref()?.position_for_index(self.line.drawn(self.line.cursor()))
     }
 
     fn changed(&mut self, cx: &mut Context<Self>) {
@@ -194,7 +218,7 @@ impl EntityInputHandler for Field {
         _: &mut Context<Self>,
     ) -> Option<usize> {
         let (Ok(at) | Err(at)) = self.layout.as_ref()?.index_for_position(point);
-        Some(self.line.text[..at.min(self.line.text.len())].encode_utf16().count())
+        Some(self.line.text[..self.line.meant(at)].encode_utf16().count())
     }
 }
 
@@ -225,7 +249,7 @@ impl Render for Field {
                     cx.stop_propagation();
                     window.focus(&this.focus, cx);
                     let (Ok(at) | Err(at)) = placed.index_for_position(e.position);
-                    this.line.place(at);
+                    this.line.place(this.line.meant(at));
                     cx.notify();
                 }),
             );
@@ -238,7 +262,8 @@ impl Render for Field {
             return field.child(shown);
         }
         // The cursor kept in sight: after drawing, the line moves by what it went out of the frame.
-        let (scroll, at, len, room) = (self.scroll.clone(), self.line.cursor(), self.text().len(), t.px(6.));
+        let (at, len) = (self.line.drawn(self.line.cursor()), self.line.drawn(self.text().len()));
+        let (scroll, room) = (self.scroll.clone(), t.px(6.));
         let this = cx.entity_id();
         let follow = canvas(
             |_, _, _| (),

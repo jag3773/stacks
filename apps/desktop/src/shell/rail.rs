@@ -4,7 +4,7 @@
 use gpui::{Action, AnyElement, ClickEvent, Context, Div, Stateful, Window, div, prelude::*, svg};
 use logic::lang::tr;
 
-use super::*;
+use super::{sync_state::Mood, *};
 use crate::ui::widgets::{button, tip, title_text};
 use crate::views::nav::*;
 
@@ -129,8 +129,9 @@ impl Shell {
             .on_click(cx.listener(|this, _, window, cx| this.new_note_here(window, cx)))
     }
 
-    /// The vault's trash (what it holds, to take it back), its sync if it is kept in git (turning
-    /// while it runs, with a mark when the last one failed), and the settings.
+    /// The vault's trash (what it holds, to take it back), its sync (turning while files move,
+    /// with a mark when it needs the user), and the settings. The sync is Stacks Sync if it is on, else git if the
+    /// vault is kept in it.
     fn vault_buttons(&self, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
         let t = self.theme;
         let mut buttons = vec![
@@ -139,35 +140,25 @@ impl Shell {
                 .tooltip(tip(tr("Trash: restore a note", "Corbeille : restaurer une note"), String::new(), t))
                 .on_click(cx.listener(|this, _, window, cx| this.open_trash(window, cx))),
         ];
-        if self.vault.as_ref().is_some_and(|root| root.join(".git").exists()) {
+        if let Some(said) = self.stacks_said().filter(|said| said.mood != Mood::Off) {
+            let (busy, stopped) = (said.mood == Mood::Busy, said.mood == Mood::Stopped);
+            let keys = crate::ui::keys::of(cx, &crate::actions::SyncNow);
+            let said = logic::lang::colon("Stacks Sync", said.text);
+            let act = cx.listener(|this, _: &ClickEvent, window, cx| this.stacks_now(window, cx));
+            buttons.push(self.sync_button(busy, stopped, tip(said, keys, t)).on_click(act));
+        } else if self.vault.as_ref().is_some_and(|root| root.join(".git").exists()) {
             let (busy, broken) = (self.syncing, self.sync_broken);
             let said = if broken {
                 tr(
-                    "Sync the vault (the last sync failed)",
-                    "Synchroniser le coffre (la dernière synchronisation a échoué)",
+                    "Sync with git (the last sync failed)",
+                    "Synchroniser avec git (la dernière synchronisation a échoué)",
                 )
             } else {
-                tr("Sync the vault with git", "Synchroniser le coffre par git")
+                tr("Sync with git", "Synchroniser avec git")
             };
-            buttons.push(
-                button("nav-sync", if busy { "spinner.svg" } else { "sync.svg" }, busy, t)
-                    .debug_selector(|| "nav-sync".into())
-                    .relative()
-                    .tooltip(tip(said, crate::ui::keys::of(cx, &crate::actions::SyncVault), t))
-                    .on_click(cx.listener(|this, _, window, cx| this.git_sync(window, cx)))
-                    .when(broken && !busy, |d| {
-                        d.child(
-                            div()
-                                .debug_selector(|| "nav-sync-broken".into())
-                                .absolute()
-                                .top(t.px(3.))
-                                .right(t.px(3.))
-                                .size(t.px(7.))
-                                .rounded_full()
-                                .bg(t.hue(crate::ui::theme::RED, t.panel)),
-                        )
-                    }),
-            );
+            let tip = tip(said, crate::ui::keys::of(cx, &crate::actions::SyncVault), t);
+            let act = cx.listener(|this, _: &ClickEvent, window, cx| this.git_sync(window, cx));
+            buttons.push(self.sync_button(busy, broken, tip).on_click(act));
         }
         buttons.push(
             button("nav-settings", "gear.svg", self.pane().settings(), t)

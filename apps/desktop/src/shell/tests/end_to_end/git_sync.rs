@@ -23,7 +23,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     shell.update_in(cx, |s, window, cx| s.set_vault(here.clone(), window, cx));
     cx.run_until_parked();
     shell.update(cx, |s, cx| s.open_note(&here.join("Carnet.md"), cx));
-    // A vault without git: « Synchroniser » asks for the repository address, then links it.
+    // A vault without git: « Synchroniser avec git » asks for the repository address, then links it.
     cx.simulate_keystrokes("secondary-shift-s");
     assert!(shell.read_with(cx, |s, _| s.palette.is_some()), "the address is asked for");
     cx.simulate_keystrokes("escape");

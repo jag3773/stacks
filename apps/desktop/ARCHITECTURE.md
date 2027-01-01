@@ -18,6 +18,8 @@ apps/desktop      the window
 crates/mcp        `stacks mcp`: JSON-RPC over stdio for an agent. Its texts stay in English
 crates/host       the library's doors to the real computer, and the index of a vault as a program shares it
 crates/query      list views: the notes a .base file asks for, as rows
+crates/replica    a vault of this computer kept in sync: the folder, the bucket, the keychain, the loop (`live::Live`)
+crates/sync       the sync engine: log, encryption, S3, pairing. No disk, no network of its own
 crates/library    the research library: lookups, citekeys, inbox, importers, citations
 crates/store      the vault on disk and its index: the only crate that writes the user's files
 crates/platform   the outside world: processes, network, the OS, the app's own files, fonts, drawings
@@ -60,6 +62,9 @@ each, all `impl Shell`:
 | `lookups.rs` | what the panels ask the index off the UI thread: backlinks, the palette's text search, the front matter of list pages |
 | `replacing.rs` | replacing in the whole vault, and undoing it |
 | `sync.rs` | git sync and cloning |
+| `sync_live.rs`, `sync_hand.rs`, `sync_turn.rs` | Stacks Sync of the open vault (`Shell::stacks`): started by `open_stacks` when a vault opens, followed, paused, ended. `replica::live::Live` is started and dropped on other threads only (`Running`), one at a time for a folder (`Turn`), and never while the folder is being set up, left or given another key (`Claimed`). `Hand` asks the engine about the devices: the one that runs, or one beside it when that one is off or busy |
+| `sync_state.rs`, `sync_page.rs`, `sync_lists.rs` | what sync is doing in words (`Said`, for the settings, the rail and the status line), the question about missing files; its rows in the settings; the same as lists for the keyboard |
+| `sync_setup.rs`, `sync_access.rs`, `sync_pairing.rs` | its dialogs: the bucket and keys, the rules, leaving, taking a device off; another access key; adding a device and joining a vault, each side asking the bucket while its dialog is shown. The views are in `views/sync/` |
 | `sidebar.rs`, `files.rs`, `menu.rs`, `listing.rs` | the side panel, file operations, the context menu, list pages |
 | `docks.rs` | the shell side of the panel's tools: where each view lives is `Nav`'s (`dock_tools`, `put_tool`, `stack_tool`, `hide_tool`, `place_tool`, `toggle_fold`, which take the tools open as tabs, `Shown::Tool`); this file gathers those tabs (`Pane::tool`), moves focus and refreshes after each, and holds `ToolDragged`. Each dock stacks its shown views (`Nav::left_shown`, `Nav::right_shown`, `Nav::folded`); each view has its own rows and scroll: the active one is in `Nav`, the others wait in `Nav::parked` (`Nav::activate`) |
 | `palette_open.rs` | every way the palette opens: notes, commands, outline, questions |
@@ -136,6 +141,9 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | the list views: the table, its keys, its selection | `views/base/` (`load.rs` reads off the UI thread, `select.rs`, `typing.rs`, `cells.rs`, `render.rs`); opening them and writing the cells: `shell/bases.rs` |
 | the CSV/TSV grid | `views/sheet/` (`disk.rs` loading and saving, `edit.rs`, `clipboard.rs`, `mouse.rs`, `render.rs`) |
 | a shortcut | `shell/command_table.rs`, or `shell/command_table/library.rs` for the library (one `CommandSpec`: action, label, icon, group, help, editable, keys, handler), `shell/keymap.rs` (`help_sections` layout), `ui/keys.rs` (how keys are read and shown; `keys::context`: the key-context names) |
+| Stacks Sync | the engine in `crates/sync`, this computer's side in `crates/replica` (the command line `apps/sync` uses it too); the window only shows it: `shell/sync_*.rs`, `views/sync/`. What sync writes reaches open notes as any change made elsewhere (`take_outside`) |
+| a key typed in a field (dots, no copy, wiped) | `Field::secret` in `views/field.rs`, `Line::secret` in `ui/line.rs` |
+| a QR code | `ui/qr.rs` |
 | the test of a feature | `shell/tests/` (`end_to_end/` is one session, one file per chapter) |
 | the user guide | `book/src/` (an mdBook); `shortcuts.md` is written from `help_sections` by the test `shortcuts_page_is_current` |
 | the MCP server (`stacks mcp`) | `crates/mcp/src/` (`lib.rs` the protocol, `notes.rs`, `draw.rs`, `guide.rs`, `tools/library.rs` for the library, through `crates/host`); `main` routes `mcp` before the window. A session over pipes is `tests/mcp.rs` |
