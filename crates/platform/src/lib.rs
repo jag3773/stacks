@@ -14,16 +14,20 @@ pub mod git;
 pub mod http;
 pub mod link;
 pub mod locale;
+pub mod lock;
 pub mod obsidian;
 pub mod pdf;
+pub mod prompt;
 #[cfg(any(test, feature = "testing"))]
 pub mod scratch;
+pub mod secrets;
 pub mod shell;
 pub mod shortcut;
 pub mod signal;
 pub mod svg;
 pub mod temp;
 pub mod terminal;
+pub mod transfer;
 pub mod update;
 
 use std::{ffi::OsStr, process::Command};

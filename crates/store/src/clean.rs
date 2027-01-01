@@ -21,7 +21,7 @@ use crate::{
 /// Hidden folders of the vault the app writes in.
 const OURS: [&str; 2] = [".trash", ".stacks"];
 
-const AGE: Duration = Duration::from_secs(60);
+pub(crate) const AGE: Duration = Duration::from_secs(60);
 
 /// Removes our staged files whose process is gone, wherever a scan of `root` goes, and says how many. One
 /// younger than a minute stays: another computer that shares the folder may be writing it. To run at
@@ -61,7 +61,7 @@ fn clean_up_on(root: &Path, age: Duration, disk: impl Fn(&fs::Metadata, &VaultPa
                 if enters(false) && enters(elsewhere()) {
                     folders.push((entry.path(), path));
                 }
-            } else if settle(&entry, age) {
+            } else if settle(&entry.path(), age) {
                 removed += 1;
             }
         }
@@ -76,24 +76,24 @@ pub fn clean_folder(dir: &Path) {
 
 pub(crate) fn clean_folder_older(dir: &Path, age: Duration) {
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-        settle(&entry, age);
+        settle(&entry.path(), age);
     }
 }
 
 /// Removes a file that one of our processes staged at least `age` ago and did not live to put in its place, and says
 /// whether it did. What another program saved gets its name back.
-fn settle(entry: &fs::DirEntry, age: Duration) -> bool {
-    let name = entry.file_name();
-    let Some(name) = name.to_str() else { return false };
+pub(crate) fn settle(path: &Path, age: Duration) -> bool {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else { return false };
     let held = Held::read(name);
     let process = held.as_ref().map(|held| held.process).or_else(|| staged_by(name));
     let old = |modified| SystemTime::now().duration_since(modified).is_ok_and(|gone| gone >= age);
-    if process.is_none_or(running) || !entry.metadata().is_ok_and(|m| !m.is_dir() && m.modified().is_ok_and(old)) {
+    if process.is_none_or(running) || !path.symlink_metadata().is_ok_and(|m| !m.is_dir() && m.modified().is_ok_and(old))
+    {
         return false;
     }
     match held {
-        Some(held) => held.settle(&entry.path()).unwrap_or(false),
-        None => entry.metadata().is_ok_and(|m| m.is_file()) && fs::remove_file(entry.path()).is_ok(),
+        Some(held) => held.settle(path).unwrap_or(false),
+        None => path.symlink_metadata().is_ok_and(|m| m.is_file()) && fs::remove_file(path).is_ok(),
     }
 }
 

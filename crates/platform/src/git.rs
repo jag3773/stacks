@@ -132,21 +132,11 @@ fn unmerged(out: &str) -> Vec<(String, [bool; 3])> {
     files
 }
 
-/// The longest name of a copy, in bytes: disks take 255, and a number may follow.
-const LONGEST: usize = 245;
-
 /// Where to write the other side's version of a conflicting note: next to it, as Dropbox
-/// and Syncthing do. The end of a name too long for the disk is left out.
+/// and Syncthing do, under the name sync gives to such a copy.
 fn conflict_path(path: &Path, date: &str, host: &str) -> PathBuf {
-    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    let mark = if host.is_empty() { format!("conflict {date}") } else { format!("conflict {date} {host}") };
-    let end = match path.extension() {
-        Some(extension) => format!(" ({mark}).{}", extension.to_string_lossy()),
-        None => format!(" ({mark})"),
-    };
-    let room = LONGEST.saturating_sub(end.len());
-    let cut = stem[..stem.floor_char_boundary(room)].trim_end();
-    path.with_file_name(format!("{cut}{end}"))
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    path.with_file_name(logic::sync::conflict::file_name(&name, date, host))
 }
 
 /// `conflict_path`, numbered when that name is taken: nothing is overwritten.

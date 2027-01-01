@@ -1,0 +1,9 @@
+# Written from the documentation, not recorded: https://developers.cloudflare.com/r2/api/error-codes/
+HTTP/1.1 429 Too Many Requests
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>TooManyRequests</Code>
+  <Message>Rate limit exceeded. Often caused by multiple concurrent requests to the same object key (limit: 1 write/second per key).</Message>
+</Error>

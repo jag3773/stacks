@@ -3,7 +3,10 @@
 
 use std::path::Path;
 
-use logic::path::VaultPath;
+use logic::{
+    path::VaultPath,
+    sync::filter::{self, Rules},
+};
 
 /// The kind of folder a vault is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +42,7 @@ pub enum Verdict {
     Skip,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ScanPolicy {
     pub profile: Profile,
     /// Folders left out by name, wherever they are.
@@ -54,6 +57,9 @@ pub struct ScanPolicy {
     pub cross_devices: bool,
     /// Notes larger than this are listed and not read.
     pub max_indexed_bytes: u64,
+    /// The vault is open for sync: these rules take the place of all of the above. Hidden files are seen, `.obsidian` may
+    /// be written, and no link is followed. Set by `ScanPolicy::for_sync` alone.
+    pub(crate) sync: Option<Rules>,
 }
 
 /// Folders that hold what programs made, not what the user wrote.
@@ -71,7 +77,13 @@ impl ScanPolicy {
             follow_outside_root: notes,
             cross_devices: notes,
             max_indexed_bytes: 5_000_000,
+            sync: None,
         }
+    }
+
+    /// What sync sees: whatever `rules` let through.
+    pub fn for_sync(rules: Rules) -> ScanPolicy {
+        ScanPolicy { sync: Some(rules), follow_outside_root: false, ..ScanPolicy::new(Profile::Notes) }
     }
 
     /// The policy of the vault at `root`: `Folders` for the home folder and what holds it.
@@ -81,6 +93,14 @@ impl ScanPolicy {
 
     pub fn judge(&self, entry: &EntryInfo) -> Verdict {
         let path = entry.path;
+        if let Some(rules) = &self.sync {
+            return match () {
+                () if pruned(rules, &if entry.folder { path.clone() } else { path.parent() }) => Verdict::Skip,
+                () if entry.folder => Verdict::Index,
+                () if may_sync(rules, path) => Verdict::ListOnly,
+                () => Verdict::Skip,
+            };
+        }
         if self.exclude.iter().any(|out| path.is_in(out)) {
             return Verdict::Skip;
         }
@@ -108,6 +128,23 @@ impl ScanPolicy {
             || (!self.skip_names.is_empty()
                 && folders.as_str().split('/').any(|part| self.skip_names.iter().any(|name| name == part)))
     }
+}
+
+/// The rules leave out everything in `folder`, by its own name or that of a folder it is in.
+pub(crate) fn pruned(rules: &Rules, folder: &VaultPath) -> bool {
+    let mut at = folder.clone();
+    while !at.is_root() {
+        if rules.prunes(&at) {
+            return true;
+        }
+        at = at.parent();
+    }
+    false
+}
+
+/// The rules let the file through, or would if it had another size: a change to it may matter.
+pub(crate) fn may_sync(rules: &Rules, file: &VaultPath) -> bool {
+    [0, u64::MAX].iter().any(|size| rules.judge(file, *size) == filter::Verdict::Synced)
 }
 
 #[cfg(test)]
@@ -162,6 +199,25 @@ mod tests {
         assert_eq!(judge(&home, "Library/Notes/a.md", false), Verdict::Index);
         assert_eq!(judge(&home, "Library/Notes/old", true), Verdict::Skip);
         assert_eq!(judge(&home, "Music", true), Verdict::Skip);
+    }
+
+    #[test]
+    fn a_vault_open_for_sync_follows_the_rules_and_nothing_else() {
+        let sync = |lines: &[&str]| ScanPolicy::for_sync(Rules::parse(lines).unwrap());
+        let usual = sync(&[".git", ".obsidian/", "*.tmp", "larger:1KB"]);
+        assert_eq!(judge(&usual, "a/.hidden", true), Verdict::Index);
+        assert_eq!(judge(&usual, "a/.hidden/x.bin", false), Verdict::ListOnly);
+        for folder in [".git", ".git/objects/ab", ".obsidian/plugins"] {
+            assert_eq!(judge(&usual, folder, true), Verdict::Skip, "{folder}");
+        }
+        assert_eq!(judge(&usual, ".git/objects/ab/cdef", false), Verdict::Skip);
+        assert_eq!(judge(&usual, "a/x.tmp", false), Verdict::Skip);
+        // No rule, no exception.
+        for folder in [".git", ".trash", ".obsidian", "node_modules"] {
+            assert_eq!(judge(&sync(&[]), folder, true), Verdict::Index, "{folder}");
+        }
+        // One file of it comes back: the folder is gone into.
+        assert_eq!(judge(&sync(&[".obsidian/", "!/.obsidian/app.json"]), ".obsidian", true), Verdict::Index);
     }
 
     #[test]

@@ -43,6 +43,11 @@ impl StoreError {
 }
 
 impl StoreError {
+    /// The disk cannot give a file this name, whatever is done: too long, or with a character it refuses.
+    pub fn is_unholdable(&self) -> bool {
+        matches!(self, StoreError::Io(_, e) if crate::fs::refuses_name(e))
+    }
+
     /// What it is about, if it is about a file or a folder.
     pub fn path(&self) -> Option<&VaultPath> {
         match self {

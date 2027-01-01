@@ -87,6 +87,65 @@ pub(crate) fn unsupported(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::Unsupported
 }
 
+/// The disk cannot hold a file of this name. An invalid argument means that only where a name was given to the disk.
+pub(crate) fn refuses_name(e: &io::Error) -> bool {
+    #[cfg(unix)]
+    if e.raw_os_error().is_some_and(|e| [libc::ENAMETOOLONG, libc::EINVAL, libc::EILSEQ].contains(&e)) {
+        return true;
+    }
+    e.kind() == io::ErrorKind::InvalidFilename
+}
+
+/// Gives `staged` the name `to`, and says whether it did: of two at once, on one computer or on several that share the
+/// disk, one wins and the other is told. An error where the disk can promise no such thing: `rename_new` leaves a small
+/// gap there.
+pub fn rename_once(staged: &Path, to: &Path) -> io::Result<bool> {
+    let new = match rename_exclusive(staged, to) {
+        Ok(()) => true,
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => false,
+        Err(e) if unsupported(&e) => link_once(staged, to)?,
+        Err(e) => return Err(e),
+    };
+    sync_dir(to);
+    Ok(new)
+}
+
+/// The same for a network share, which knows no such rename, and makes a link only if the name is free.
+fn link_once(staged: &Path, to: &Path) -> io::Result<bool> {
+    match fs::hard_link(staged, to) {
+        Ok(()) => {}
+        // If it is ours, the answer to a first try was lost, and this is the second.
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            if !same_file(staged, to) {
+                return Ok(false);
+            }
+        }
+        // What a disk without links answers.
+        Err(e) if unsupported(&e) || e.kind() == io::ErrorKind::PermissionDenied => {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
+        Err(e) => return Err(e),
+    }
+    // Both names are the file: if this one stays, it is cleaned later.
+    fs::remove_file(staged).ok();
+    Ok(true)
+}
+
+/// Opens the plain file at `path` to read it. `InvalidInput` for anything else: a link is not followed, and a pipe does
+/// not keep its reader waiting.
+pub(crate) fn open_plain(path: &Path) -> io::Result<fs::File> {
+    if !path.symlink_metadata()?.is_file() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    // Something else may take the name between the look and the opening.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    let file = options.open(path)?;
+    if file.metadata()?.is_file() { Ok(file) } else { Err(io::ErrorKind::InvalidInput.into()) }
+}
+
 /// Both paths lead to one file: two spellings of its name on a disk that ignores case or accents, or two
 /// hard links. A symbolic link is not what it points to.
 pub fn same_file(a: &Path, b: &Path) -> bool {
@@ -179,6 +238,24 @@ mod tests {
         rename_new(&a, &c).unwrap();
         assert!(!a.exists() && fs::read_to_string(&c).unwrap() == "a");
         assert_eq!(rename_new(&a, &root.join("d.md")).unwrap_err().kind(), io::ErrorKind::NotFound);
+    }
+
+    #[test]
+    fn a_name_is_given_once_by_a_rename_or_by_a_link() {
+        let root = TempDir::new("rename-once");
+        for (n, give) in [rename_once, link_once].into_iter().enumerate() {
+            let (a, b, to) = (root.join("a"), root.join("b"), root.join(format!("to{n}")));
+            fs::write(&a, "a").unwrap();
+            fs::write(&b, "b").unwrap();
+            assert!(give(&a, &to).unwrap() && !a.exists());
+            assert!(!give(&b, &to).unwrap() && b.exists());
+            assert_eq!(fs::read_to_string(&to).unwrap(), "a");
+        }
+        // The link was made, and the server asked again because its answer was lost.
+        let (a, to) = (root.join("a"), root.join("again"));
+        fs::write(&a, "a").unwrap();
+        fs::hard_link(&a, &to).unwrap();
+        assert!(link_once(&a, &to).unwrap() && !a.exists() && to.exists());
     }
 
     #[cfg(unix)]

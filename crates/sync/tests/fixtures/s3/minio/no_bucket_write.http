@@ -1,0 +1,20 @@
+# Recorded from MinIO on 127.0.0.1. The server's own id is masked.
+HTTP/1.1 404 Not Found
+Accept-Ranges: bytes
+Content-Length: 346
+Content-Type: application/xml
+Server: MinIO
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+Vary: Origin
+Vary: Accept-Encoding
+X-Amz-Id-2: masked
+X-Amz-Request-Id: 18F6B10BF5A287B6
+X-Content-Type-Options: nosniff
+X-Ratelimit-Limit: 4181
+X-Ratelimit-Remaining: 4181
+X-Xss-Protection: 1; mode=block
+Date: Fri, 01 Jan 2027 16:09:26 GMT
+Connection: close
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message><Key>stacks/a</Key><BucketName>none-such</BucketName><Resource>/none-such/stacks/a</Resource><RequestId>18F6B10BF5A287B6</RequestId><HostId>masked</HostId></Error>

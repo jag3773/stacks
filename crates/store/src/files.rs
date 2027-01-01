@@ -1,5 +1,6 @@
 //! `Vault`: every read and write of the user's files, by their place in the vault. Every write is atomic,
-//! says what it expects to replace, and a taken name is refused. Nothing is written under `.obsidian`.
+//! says what it expects to replace, and a taken name is refused. Nothing is written under `.obsidian`, but by a vault
+//! open for sync (`synced`).
 
 use std::{
     fs, io,
@@ -203,12 +204,12 @@ impl Vault {
         Err(StoreError::ChangedOnDisk(p.clone()))
     }
 
-    /// Where `p` is on the disk, if it may be written. Refused: the vault's folder itself, anything under
-    /// `.obsidian`, and what a link takes out of the vault, unless the scan follows such links
-    /// (`ScanPolicy::follow_outside_root`): what is shown as a note of the vault can be edited as one.
-    fn writable(&self, p: &VaultPath) -> Result<PathBuf> {
+    /// Where `p` is on the disk, if it may be written. Refused: the vault's folder itself, anything under `.obsidian`
+    /// (but for sync, whose user decides of it by a rule), and what a link takes out of the vault, unless the scan
+    /// follows such links (`ScanPolicy::follow_outside_root`): what is shown as a note of the vault can be edited as one.
+    pub(crate) fn writable(&self, p: &VaultPath) -> Result<PathBuf> {
         let outside = || Err(StoreError::Outside(p.clone()));
-        let settings = |part: &str| name_key(part) == ".obsidian";
+        let settings = |part: &str| self.policy.sync.is_none() && name_key(part) == ".obsidian";
         if p.is_root() || p.as_str().split('/').any(settings) {
             return outside();
         }
@@ -231,7 +232,7 @@ impl Vault {
         fs::create_dir_all(dir).map_err(|e| StoreError::from_io(&p.parent(), e))
     }
 
-    fn refuse_taken(&self, p: &VaultPath, path: &Path) -> Result<()> {
+    pub(crate) fn refuse_taken(&self, p: &VaultPath, path: &Path) -> Result<()> {
         let taken = path.parent().and_then(|dir| name_taken(dir, p.name()));
         if taken.is_some() { Err(StoreError::NameTaken(p.clone())) } else { Ok(()) }
     }

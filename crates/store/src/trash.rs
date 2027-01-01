@@ -20,12 +20,22 @@ const ORIGINS: &str = ".origins";
 
 /// Moves the note or folder to the vault's trash, and keeps where it was.
 pub fn trash(root: &Path, path: &Path) -> io::Result<PathBuf> {
-    let bin = root.join(TRASH);
-    fs::create_dir_all(&bin)?;
-    let gone = move_as(path, &bin, path.file_name().unwrap_or_default())?;
+    trash_as(root, path, path)
+}
+
+/// The same for `item`, which is what was at `path`, or a copy of it.
+pub(crate) fn trash_as(root: &Path, item: &Path, path: &Path) -> io::Result<PathBuf> {
+    let gone = move_as(item, &bin(root)?, path.file_name().unwrap_or_default())?;
     // The item is safe in the trash: without its line, it only comes back at the top of the vault.
     keep_origin(root, path, &gone).ok();
     Ok(gone)
+}
+
+/// The folder of the trash, made if there is none.
+pub(crate) fn bin(root: &Path) -> io::Result<PathBuf> {
+    let bin = root.join(TRASH);
+    fs::create_dir_all(&bin)?;
+    Ok(bin)
 }
 
 fn keep_origin(root: &Path, path: &Path, gone: &Path) -> io::Result<()> {

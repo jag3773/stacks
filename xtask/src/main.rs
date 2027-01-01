@@ -8,9 +8,12 @@ mod licences;
 mod make_vault;
 mod pdfium;
 
+use licences::Of;
+
 const USAGE: &str = "usage: cargo xtask make-vault [--notes 21000] [--refs 3000] [--seed 1] <empty folder>
        cargo xtask pdfium
-       cargo xtask licences <folder>   (after `cargo xtask pdfium`)";
+       cargo xtask licences <folder>          of the app and stacks-sync, after `cargo xtask pdfium`
+       cargo xtask licences --sync <folder>   of stacks-sync alone";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -24,7 +27,8 @@ fn run(args: &[String]) -> Result<(), String> {
     match args.split_first().map(|(name, rest)| (name.as_str(), rest)) {
         Some(("make-vault", rest)) => make_vault(rest),
         Some(("pdfium", [])) => pdfium::fetch(),
-        Some(("licences", [to])) => licences::write(to.as_ref(), &pdfium::folder()?),
+        Some(("licences", [only, to])) if only == "--sync" => licences::write(to.as_ref(), Of::Sync, "".as_ref()),
+        Some(("licences", [to])) if !to.starts_with("--") => licences::write(to.as_ref(), Of::App, &pdfium::folder()?),
         _ => Err(USAGE.into()),
     }
 }

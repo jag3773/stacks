@@ -98,7 +98,7 @@ static AGENT: LazyLock<Agent> = LazyLock::new(|| {
 });
 
 /// A proxy cannot reach this computer's own addresses.
-fn is_loopback(url: &str) -> bool {
+pub(crate) fn is_loopback(url: &str) -> bool {
     let uri = url.parse::<Uri>().ok();
     let host = uri.as_ref().and_then(Uri::host).unwrap_or_default().trim_matches(['[', ']']);
     host == "localhost" || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())

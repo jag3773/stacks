@@ -11,6 +11,9 @@ use logic::lang::tr;
 /// Name of the app's folder under the configuration folder.
 const FOLDER: &str = "stacks";
 
+/// What the names of the files of synced vaults start with.
+const SYNC: &str = "sync-";
+
 /// The files kept in the configuration folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum File {
@@ -41,6 +44,8 @@ pub enum File {
     Session(u32),
     /// The layouts named in vault `id` (`logic::layouts::read`).
     Layouts(u32),
+    /// How the vault whose folder has this `folder_id` is synced. Its keys are not there (`secrets`).
+    Sync(u64),
 }
 
 impl File {
@@ -59,6 +64,7 @@ impl File {
             File::Vaults => "vaults",
             File::Session(id) => return format!("session-{id}"),
             File::Layouts(id) => return format!("layouts-{id}"),
+            File::Sync(id) => return format!("{SYNC}{id:016x}"),
         };
         name.to_string()
     }
@@ -198,6 +204,75 @@ pub fn load(file: File) -> String {
     fs::read_to_string(path(file)).unwrap_or_default()
 }
 
+/// The name of a vault's folder in the cache and in `File::Sync`, from its real place: the same for every way to it, and
+/// after a restart. Same rule as the index of `store` (`{:016x}` of this is the name of its folder).
+pub fn folder_id(root: &Path) -> u64 {
+    use sha2::{Digest, Sha256};
+    let real = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let digest = Sha256::digest(real.as_os_str().as_encoded_bytes());
+    digest[..8].iter().fold(0, |id, b| id << 8 | u64::from(*b))
+}
+
+/// Every vault this computer syncs: the files themselves are the list, so none can be on it and have no settings.
+pub fn synced() -> Vec<File> {
+    let entries = fs::read_dir(config_dir().join(FOLDER)).into_iter().flatten().flatten();
+    let id = |entry: fs::DirEntry| {
+        let name = entry.file_name();
+        let file = File::Sync(u64::from_str_radix(name.to_str()?.strip_prefix(SYNC)?, 16).ok()?);
+        // Not a file of another name that reads the same.
+        (*file.name() == *name.to_str()?).then_some(file)
+    };
+    let mut files: Vec<File> = entries.filter_map(id).collect();
+    files.sort_by_key(|file| file.name());
+    files
+}
+
+/// The files of an SQLite database, those it keeps beside it first: an old log beside a new database would be taken for
+/// its own.
+fn of_database(database: &Path) -> [PathBuf; 3] {
+    ["-wal", "-shm", ""].map(|end| {
+        let mut name = database.as_os_str().to_owned();
+        name.push(end);
+        PathBuf::from(name)
+    })
+}
+
+/// Puts a damaged database of the cache aside, as `<name>.damaged`. One is kept, the last: to look at, and no more.
+pub fn set_aside(database: &Path) -> io::Result<()> {
+    let aside = aside(database);
+    remove(&aside)?;
+    for (from, to) in of_database(database).iter().zip(of_database(&aside)) {
+        absent_is_fine(fs::rename(from, to))?;
+    }
+    atomic::sync_dir(database);
+    Ok(())
+}
+
+/// Removes a database of the cache, and the one put aside. Fine if there is none.
+pub fn remove_database(database: &Path) -> io::Result<()> {
+    remove(database)?;
+    remove(&aside(database))
+}
+
+fn aside(database: &Path) -> PathBuf {
+    let mut name = database.as_os_str().to_owned();
+    name.push(".damaged");
+    PathBuf::from(name)
+}
+
+fn remove(database: &Path) -> io::Result<()> {
+    of_database(database).iter().try_for_each(|file| absent_is_fine(fs::remove_file(file)))
+}
+
+fn absent_is_fine(done: io::Result<()>) -> io::Result<()> {
+    done.or_else(|e| if e.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+}
+
+/// Where `secrets` keeps its files. No other module goes there.
+pub fn secrets_dir() -> PathBuf {
+    config_dir().join(FOLDER).join("secrets")
+}
+
 /// Writes `file` (atomically, its folder created if needed).
 pub fn save(file: File, text: &str) -> io::Result<()> {
     let path = path(file);
@@ -245,6 +320,28 @@ mod tests {
             assert_eq!(path(File::Keys), root.join(".config").join(FOLDER).join("keys"));
             assert_ne!(config_dir(), from_environment(), "never the user's folder");
         }
+    }
+
+    #[test]
+    fn a_synced_vault_has_a_file_of_its_own_and_is_found_by_it() {
+        let root = crate::scratch::TempDir::new("synced");
+        let _guard = isolate(&root);
+        assert_eq!(synced(), []);
+        let (one, two) = (root.join("one"), root.join("two"));
+        fs::create_dir_all(&one).unwrap();
+        fs::create_dir_all(&two).unwrap();
+        assert_ne!(folder_id(&one), folder_id(&two));
+        assert_eq!(folder_id(&one), folder_id(&two.join("../one")), "the same folder by another way");
+        let mut files = [File::Sync(folder_id(&one)), File::Sync(7)];
+        for file in files {
+            save(file, "x").unwrap();
+        }
+        for other in ["sync-7", "sync-+000000000000007", "sync-000000000000000G", "sync-00000000000000000"] {
+            fs::write(path(File::Config).with_file_name(other), "").unwrap();
+        }
+        files.sort_by_key(|file| file.name());
+        assert_eq!(synced(), files);
+        assert_eq!(path(File::Sync(7)).file_name().unwrap(), "sync-0000000000000007");
     }
 
     #[test]

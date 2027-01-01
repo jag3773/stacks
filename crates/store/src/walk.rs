@@ -48,6 +48,8 @@ pub struct WalkReport {
     pub links: Vec<VaultPath>,
     /// Files whose name is not Unicode, or holds a character no path of a vault may hold.
     pub unnamed: Vec<PathBuf>,
+    /// Folders of which the disk could not tell everything: something may be there that the walk does not say.
+    pub partly: Vec<VaultPath>,
 }
 
 /// A folder the walk has still to list.
@@ -112,6 +114,10 @@ pub fn walk_from(
         };
         let mut inside = Vec::new();
         for (path, disk, kind) in children {
+            // Sync follows no link: what it leads to is not in the vault, or is there already.
+            if kind.is_symlink() && policy.sync.is_some() {
+                continue;
+            }
             let info =
                 EntryInfo { path: &path, folder: kind.is_dir(), size: 0, outside_root: outside, other_device: false };
             // A first look, which asks the disk nothing.
@@ -164,8 +170,17 @@ pub(crate) fn children(
     report: &mut WalkReport,
 ) -> io::Result<Vec<(VaultPath, PathBuf, fs::FileType)>> {
     let mut named = Vec::new();
-    for entry in fs::read_dir(dir)?.flatten() {
-        let (disk, name, Ok(kind)) = (entry.path(), entry.file_name(), entry.file_type()) else { continue };
+    for entry in fs::read_dir(dir)? {
+        let entry = entry.and_then(|entry| Ok((entry.path(), entry.file_name(), entry.file_type()?)));
+        let (disk, name, kind) = match entry {
+            Ok(entry) => entry,
+            Err(e) => {
+                if e.kind() != io::ErrorKind::NotFound {
+                    report.partly.push(folder.clone());
+                }
+                continue;
+            }
+        };
         // A `\` in a name would read as a separator.
         let path = name.to_str().filter(|name| !name.contains('\\')).and_then(|name| folder.join(name).ok());
         match path {

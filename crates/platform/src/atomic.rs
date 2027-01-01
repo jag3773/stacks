@@ -90,7 +90,7 @@ pub fn place<T, E: From<io::Error>>(
 
 /// Gives `file` what the file at `real` carries besides its content: owner, extended attributes (the tags
 /// of the Finder), creation date. As far as the disk and the user's rights allow: a save matters more.
-fn keep_attributes(real: &Path, meta: &fs::Metadata, file: &fs::File) {
+pub fn keep_attributes(real: &Path, meta: &fs::Metadata, file: &fs::File) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt, fchown};

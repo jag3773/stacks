@@ -394,7 +394,7 @@ fn same_names(live: &[&Note]) -> Vec<Finding> {
 }
 
 /// What a sync conflict copy is named after: the stem before ` (conflict DATE[ HOST])`, which
-/// `platform::git::conflict_path` writes, then numbers (` 2`) when that name is taken.
+/// `sync::conflict` writes, then numbers (` 2`) when that name is taken.
 pub fn conflict_of(stem: &str) -> Option<&str> {
     let open = stem.rfind(" (conflict ")?;
     let rest = &stem[open + " (conflict ".len()..];

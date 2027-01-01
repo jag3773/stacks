@@ -1,0 +1,9 @@
+# Written from the documentation, not recorded: https://docs.aws.amazon.com/AmazonS3/latest/API/API_Error.html
+HTTP/1.1 403 Forbidden
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>RequestTimeTooSkewed</Code>
+  <Message>The difference between the request time and the server's time is too large.</Message>
+</Error>

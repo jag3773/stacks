@@ -3,11 +3,14 @@
 
 use std::{
     fs,
+    io::Write,
     path::{Path, PathBuf},
 };
 
+use logic::sync::filter::Rules;
 use platform::scratch::TempDir;
-use store::{Index, Vault, VaultPath};
+use sha2::{Digest, Sha256};
+use store::{Index, StoreError, Vault, VaultPath};
 
 pub fn path(s: &str) -> VaultPath {
     VaultPath::new(s).unwrap()
@@ -135,4 +138,27 @@ impl Draw {
     pub fn pick<'a, T>(&mut self, from: &'a [T]) -> &'a T {
         &from[self.below(from.len())]
     }
+}
+
+/// A vault open for sync.
+pub fn synced(name: &str, files: &[(&str, &str)]) -> (TempDir, Vault) {
+    let root = TempDir::new(name);
+    files.iter().for_each(|(file, text)| write(&root, file, text));
+    let vault = Vault::for_sync(&root, Rules::parse([""; 0]).unwrap()).unwrap();
+    (root, vault)
+}
+
+pub fn sum(bytes: impl AsRef<[u8]>) -> [u8; 32] {
+    Sha256::digest(bytes).into()
+}
+
+/// A text received from another device.
+pub fn receive(vault: &Vault, at: &str, text: &str, over: Option<&str>, ms: i64) -> Result<store::Stamp, StoreError> {
+    let mut file = vault.stage(&path(at))?;
+    file.write_all(text.as_bytes()).unwrap();
+    file.place(over.map(sum).as_ref(), ms)
+}
+
+pub fn text(at: &Path) -> String {
+    fs::read_to_string(at).unwrap()
 }
