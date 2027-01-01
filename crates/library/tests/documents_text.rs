@@ -78,6 +78,39 @@ fn a_word_document_gives_its_notes_and_not_what_was_deleted() {
 }
 
 #[test]
+fn a_hyphen_of_word_is_one_and_the_place_of_a_picture_is_no_text() {
+    let body = r#"<w:document><w:p><w:r><w:drawing><wp:anchor><wp:positionH><wp:posOffset>1143000</wp:posOffset></wp:positionH>
+        <wp:positionV><wp:align>top</wp:align></wp:positionV></wp:anchor></w:drawing><w:t>A well</w:t><w:noBreakHyphen/><w:t>known</w:t></w:r></w:p></w:document>"#;
+    let read = pages(DocumentFormat::Docx, &archive(&[("word/document.xml", body)]));
+    assert_eq!(read[0].1.trim(), "A well\u{2011}known");
+}
+
+#[test]
+fn a_note_of_an_opendocument_text_does_not_cut_its_sentence() {
+    let body = r#"<office:text><text:tracked-changes text:track-changes="true"><text:changed-region><text:deletion>
+        <text:p>gone words</text:p></text:deletion></text:changed-region></text:tracked-changes>
+        <text:p>the covenant<text:note text:id="1"><text:note-citation>1</text:note-citation><text:note-body><text:p>See below.</text:p></text:note-body></text:note> of grace</text:p></office:text>"#;
+    let text: String =
+        pages(DocumentFormat::Odt, &archive(&[("content.xml", body)])).into_iter().map(|(_, text)| text).collect();
+    assert!(text.contains("the covenant of grace\n") && text.contains("See below."), "{text}");
+    assert!(!text.contains("gone"), "{text}");
+}
+
+#[test]
+fn the_cells_of_a_table_are_not_glued() {
+    let book = archive(&[
+        ("META-INF/container.xml", r#"<container><rootfile full-path="b.opf"/></container>"#),
+        (
+            "b.opf",
+            r#"<package><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>"#,
+        ),
+        ("a.xhtml", "<body><tr><td>one</td><td>two</td></tr><dt>Term</dt><dd>Meaning</dd></body>"),
+    ]);
+    let text = pages(DocumentFormat::Epub, &book).remove(0).1;
+    assert_eq!(text.split_whitespace().collect::<Vec<_>>(), ["one", "two", "Term", "Meaning"]);
+}
+
+#[test]
 fn slides_have_their_number_and_what_the_speaker_says() {
     let slide = |text: &str| {
         format!("<p:sld><a:p><a:r><a:t>{text}</a:t></a:r></a:p><a:p><a:r><a:t>more</a:t></a:r></a:p></p:sld>")
@@ -133,7 +166,8 @@ fn what_is_not_what_its_name_says_is_refused() {
 #[test]
 fn a_small_file_does_not_fill_the_memory() {
     let long = format!("<sst><si><t>{}</t></si></sst>", "x".repeat(1_000_000));
-    let rows = r#"<row><c t="s"><v>0</v></c></row>"#.repeat(2_000);
+    // In one row: the bound holds in the middle of it.
+    let rows = format!("<row>{}</row>", r#"<c t="s"><v>0</v></c>"#.repeat(2_000));
     let file = archive(&[
         ("xl/workbook.xml", r#"<workbook><sheets><sheet r:id="r1"/></sheets></workbook>"#),
         ("xl/_rels/workbook.xml.rels", &relations(&[("r1", "worksheets/sheet1.xml")])),
@@ -142,4 +176,20 @@ fn a_small_file_does_not_fill_the_memory() {
     ]);
     let read = pages(DocumentFormat::Xlsx, &file);
     assert!(read.iter().map(|page| page.1.len()).sum::<usize>() <= library::formats::MAX_DOCUMENT_TEXT);
+}
+
+/// A sheet of 200,000 cells. It is given in pieces, so that a search does not read it whole.
+#[test]
+fn a_large_workbook_is_read_in_pieces() {
+    let rows = format!("<row>{}</row>", r#"<c r="A1"><v>12.5</v></c>"#.repeat(10)).repeat(20_000);
+    let file = archive(&[
+        ("xl/workbook.xml", r#"<workbook><sheets><sheet r:id="r1"/></sheets></workbook>"#),
+        ("xl/_rels/workbook.xml.rels", &relations(&[("r1", "worksheets/sheet1.xml")])),
+        ("xl/worksheets/sheet1.xml", &rows),
+    ]);
+    let start = std::time::Instant::now();
+    let read = pages(DocumentFormat::Xlsx, &file);
+    // Minutes when an expression was compiled for each cell.
+    assert!(start.elapsed() < std::time::Duration::from_secs(20), "{:?}", start.elapsed());
+    assert!(read.len() > 10 && read.iter().all(|(number, text)| *number == Some(1) && text.len() < 20_000));
 }

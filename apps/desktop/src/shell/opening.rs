@@ -30,6 +30,9 @@ impl Shell {
         self.load_vimrc(&root, cx);
         self.load_habits(&root, cx);
         self.indexing = Indexing::default();
+        if let Some(find) = &mut self.vault_find {
+            find.forget_documents();
+        }
         self.library = Default::default();
         // What a message or a dialog would do is about the files of the vault that was left.
         self.toasts.retain(|toast| toast.job.is_none() && toast.undo.is_none() && toast.offer.is_none());

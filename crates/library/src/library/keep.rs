@@ -13,6 +13,8 @@ use crate::{roundtrip::sha256, traits::LibraryError};
 /// What is kept for one series, in bytes. Past that nothing is kept, and there is no way back.
 // ponytail: in memory, so it goes with the program. A backup in the vault, as an import has, if that is missed.
 const LIMIT: usize = 64 << 20;
+/// Files that are no notes, PDFs, kept for one series. One that goes past it is not written over.
+const FILES_LIMIT: usize = 256 << 20;
 
 enum Step {
     Rewrote {
@@ -40,6 +42,8 @@ enum Step {
 
 #[derive(Default)]
 struct Record {
+    /// Bytes of the files that are no notes.
+    files: usize,
     steps: Vec<Step>,
     bytes: usize,
     over: bool,
@@ -81,7 +85,8 @@ impl Kept {
         record.bytes += match &step {
             Step::Rewrote { before, after, .. } => before.len() + after.len(),
             Step::Moved { text, .. } | Step::Trashed { text, .. } => text.len(),
-            Step::Replaced { before, .. } => before.len(),
+            // `replace_file` counted it.
+            Step::Replaced { .. } => 0,
         };
         if record.over || record.bytes > LIMIT {
             (record.over, record.steps) = (true, Vec::new());
@@ -100,6 +105,15 @@ impl Kept {
 
     pub(super) fn moved(&self, from: &VaultPath, to: &VaultPath, text: String) {
         self.add(Step::Moved { from: from.clone(), to: to.clone(), text });
+    }
+
+    /// The files that are no notes, and the hash each has once it is taken back.
+    pub fn files(&self) -> Vec<(VaultPath, String)> {
+        let file = |step: &Step| match step {
+            Step::Replaced { file, before, .. } => Some((file.clone(), sha256(before))),
+            _ => None,
+        };
+        self.record().steps.iter().filter_map(file).collect()
     }
 
     /// There is something to take back, and all of it was kept.
@@ -176,7 +190,8 @@ fn undo(library: &Exclusive, step: &Step) -> Result<(), LibraryError> {
 }
 
 impl Exclusive<'_> {
-    /// Writes a file that is no note, a PDF, over the content that was read. The way back is kept in `kept`.
+    /// Writes a file that is no note, a PDF, over the content that was read. The way back is kept in `kept`: a file
+    /// too large for that is refused.
     pub fn replace_file(
         &self,
         file: &VaultPath,
@@ -184,6 +199,17 @@ impl Exclusive<'_> {
         bytes: &[u8],
         kept: Option<&Kept>,
     ) -> Result<(), LibraryError> {
+        if let Some(kept) = kept {
+            let mut record = kept.record();
+            if record.over || record.files + was.len() > FILES_LIMIT {
+                let why = tr(
+                    "too large to be taken back, so it is left as it is",
+                    "trop gros pour pouvoir être rétabli, il est laissé tel quel",
+                );
+                return Err(LibraryError::Invalid(logic::lang::colon(file.name(), why)));
+            }
+            record.files += was.len();
+        }
         self.vault().replace(file, was, bytes)?;
         if let Some(kept) = kept {
             kept.add(Step::Replaced { file: file.clone(), before: was.to_vec(), after: sha256(bytes) });

@@ -101,6 +101,40 @@ fn greek_and_hebrew_are_found() {
     assert!(has("בְּרֵאשִׁית בָּרָא אֱלֹהִים".nfc().collect::<String>().as_str(), "בָּרָא"));
 }
 
+/// Chinese, Japanese and Thai lines end between any two letters.
+#[test]
+fn a_phrase_of_a_script_without_spaces_is_found_across_lines() {
+    for (pages, query) in [
+        (&["起初神创\n造天地\n"][..], "神创造天地"),
+        (&["起初神创\n", "造天地\n"], "神创造天地"),
+        (&["はじめに神は天\nと地とを創造\n"], "神は天と地"),
+        (&["ในปฐมกาล\nพระเจ้า"], "ปฐมกาลพระเจ้า"),
+        (&["神创 \n造天地"], "神创 造天地"),
+    ] {
+        assert_eq!(search(pages, query, any()).len(), 1, "{query}");
+    }
+    let found = search(&["起初神创\n造天地\n"], "神创造天地", any());
+    assert_eq!((found[0].1.as_str(), found[0].2.as_str()), ("神创造天地", "起初神创造天地"));
+    assert!(!has("well\nknown", "wellknown") && !has("神 创", "神创"), "a space is one elsewhere");
+}
+
+/// A column of hyphens, as sheets have: what is indexed stays the size of the text.
+#[test]
+fn many_lines_that_end_with_a_hyphen_cost_no_more() {
+    for line in ["- \n", "a-\n", "漢-\n", "\u{ad}\n"] {
+        let text = line.repeat(50_000);
+        assert!(indexed(&text, "").len() <= text.len() * 3, "{line:?}");
+    }
+}
+
+/// The pages that follow are read until there is enough of them, whatever the size of their letters.
+#[test]
+fn enough_is_read_of_the_next_pages() {
+    for page in ["漢".repeat(600), format!("1{}", "漢".repeat(600)), format!("12{}", "ב".repeat(900))] {
+        assert!(is_full(&beyond([page.as_str()])), "{}", page.len());
+    }
+}
+
 #[test]
 fn the_settings_of_the_search_hold() {
     let case = FindOptions { case: true, ..any() };
@@ -125,7 +159,8 @@ fn a_text_is_cleaned_before_it_is_kept() {
 fn the_index_never_hides_a_page() {
     let bits = [
         "a", "b", "é", "É", "ς", "Σ", "ß", "ſ", "K", "İ", "'", "’", "\"", "“", "-", "‐", "\u{2011}", "\u{ad}", "–",
-        " ", " ", "\n", "-\n", "\u{ad}\n", "‐ \n ", ".", "(", "ב", "ּ", "漢", "1", "\u{a0}", "ŉ", "µ",
+        " ", " ", "\n", "-\n", "\u{ad}\n", "‐ \n ", ".", "(", "ב", "ּ", "漢", "字", "字\n", "漢-\n", "か", "ก", "。",
+        "1", "\u{a0}", "ŉ", "µ",
     ];
     let mut seed = 7u64;
     let mut next = |n: usize| {
@@ -133,7 +168,7 @@ fn the_index_never_hides_a_page() {
         (seed >> 33) as usize % n
     };
     let mut found = 0;
-    for _ in 0..5_000 {
+    for _ in 0..8_000 {
         let mut made = |longest: usize| -> String { (0..1 + next(longest)).map(|_| bits[next(bits.len())]).collect() };
         let pages = [made(14), made(6), made(14)];
         // A piece of the text itself, as read: it is often there.

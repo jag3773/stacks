@@ -37,3 +37,11 @@ Two of the three projects Stacks grows out of ([design](../design.md), section 1
 ## Rules affected
 
 Rule 4 (shared roots): `crates/store` (a module, a migration, and a parameter in `index/schema.rs`: which tables a database holds) and `apps/desktop/src/shell/mod.rs` (a module). Rule 3 gains a row: `documents.sqlite` is written by `crates/store/src/index/documents/`, and only `crates/host/src/documents.rs` asks it to. No rule is relaxed and no dependency is added.
+
+## Known limits
+
+- The system's reader opens the document at its start: it cannot be told the page. The built-in viewer of the later phase can.
+- A file that iCloud or another sync keeps in the cloud only is downloaded when it is read. Not tested.
+- Stopping the app five times during the same part of a document marks it damaged, as a crash would. What was read before that part is still searched.
+- Keynote and Pages files are not read, nor is a scan without text.
+- The MCP server does not search documents yet.

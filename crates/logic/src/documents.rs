@@ -112,6 +112,11 @@ impl Wanted {
     }
 }
 
+/// Nothing more is wanted from the pages that follow. Less than a letter of room is none.
+pub fn is_full(after: &str) -> bool {
+    after.len() + 4 > BEYOND
+}
+
 /// The start of the pages after one, as far as a phrase that begins there may go.
 pub fn beyond<'a>(pages: impl IntoIterator<Item = &'a str>) -> String {
     let mut out = String::new();
@@ -123,8 +128,7 @@ pub fn beyond<'a>(pages: impl IntoIterator<Item = &'a str>) -> String {
             end -= 1;
         }
         out.push_str(&text[..end]);
-        // Less than a letter of room is none.
-        if end < text.len() || out.len() >= BEYOND {
+        if end < text.len() || is_full(&out) {
             break;
         }
     }
@@ -135,6 +139,7 @@ pub fn beyond<'a>(pages: impl IntoIterator<Item = &'a str>) -> String {
 /// whole or cut by a hyphen at the end of a line.
 fn phrase(query: &str) -> String {
     let in_word = format!(r"(?:\x{{AD}}(?:{LINE_BREAK})?|[-\x{{2010}}]{LINE_BREAK})?");
+    let between = format!("(?:{LINE_BREAK})?");
     let hyphen = format!(r"[-\x{{2010}}\x{{2011}}\x{{AD}}](?:{LINE_BREAK})?");
     let word = |word: &str| {
         let mut out = String::new();
@@ -146,8 +151,12 @@ fn phrase(query: &str) -> String {
                 c if is_hyphen(c) => out.push_str(&hyphen),
                 c => out.push_str(&regex::escape(&c.to_string())),
             }
-            if c.is_alphanumeric() && letters.peek().is_some_and(|next| next.is_alphanumeric()) {
+            let Some(&next) = letters.peek() else { continue };
+            if c.is_alphanumeric() && next.is_alphanumeric() {
                 out.push_str(&in_word);
+            }
+            if is_unspaced(c) && is_unspaced(next) {
+                out.push_str(&between);
             }
         }
         out
@@ -157,6 +166,16 @@ fn phrase(query: &str) -> String {
 
 fn is_hyphen(c: char) -> bool {
     HYPHENS.contains(&c) || c == '\u{2011}'
+}
+
+/// A letter of a script written without spaces: its lines end anywhere, with no hyphen.
+fn is_unspaced(c: char) -> bool {
+    matches!(c,
+        // Thai, Lao, Myanmar, Khmer; the signs and letters of Chinese and Japanese, and their rare ones.
+        '\u{e00}'..='\u{eff}' | '\u{1000}'..='\u{109f}' | '\u{1780}'..='\u{17ff}'
+        | '\u{3000}'..='\u{30ff}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{f900}'..='\u{faff}'
+        | '\u{ff00}'..='\u{ffef}' | '\u{20000}'..='\u{3ffff}')
+        && !c.is_whitespace()
 }
 
 /// A letter whatever its case, the same for all those an expression that ignores case takes for one: `ς`, `σ` and `Σ`.
@@ -174,44 +193,45 @@ fn plain(c: char) -> impl Iterator<Item = char> {
     c.to_lowercase()
 }
 
-/// What the index cuts in groups of three letters for a page and what follows it. Spaces are one, and a word cut by a
-/// hyphen at the end of a line is there whole, then in two.
+/// What the index cuts in groups of three letters for a page and what follows it. Spaces are one, and none where a line
+/// ends in a script written without. A hyphen that cuts a word is followed by the two next letters, then the second part
+/// starts again: a group of three letters reaches no further.
 pub fn indexed(page: &str, next: &str) -> String {
     let whole: Vec<char> = page.chars().chain(next.chars()).collect();
     let mut out = String::with_capacity(whole.len() + whole.len() / 16);
-    let space = |out: &mut String| {
-        if !out.ends_with(' ') {
-            out.push(' ');
-        }
-    };
     let mut i = 0;
     while let Some(&c) = whole.get(i) {
         i += 1;
         if c.is_whitespace() {
-            space(&mut out);
+            let start = i - 1;
+            i += whole[i..].iter().take_while(|c| c.is_whitespace()).count();
+            if !goes_on(&whole, start, i) {
+                out.push(' ');
+            }
             continue;
         }
         if !HYPHENS.contains(&c) {
             out.extend(plain(c));
             continue;
         }
-        let Some(start) = line_after(&whole, i) else {
-            // One that does not show is no part of its word.
-            if c != SOFT {
-                out.push(c);
+        match line_after(&whole, i) {
+            Some(start) => {
+                i = start;
+                out.push_str(&next_letters(&whole, i));
+                out.push(' ');
             }
-            continue;
-        };
-        i = start;
-        let before = out[out.rfind(' ').map_or(0, |at| at + 1)..].to_string();
-        let after = rest_of_word(&whole, i);
-        // Whole, then in two: the end of the second is what comes next in the page.
-        out.push_str(&after);
-        space(&mut out);
-        out.push_str(&before);
-        space(&mut out);
+            // One that does not show is no part of its word.
+            None if c == SOFT => {}
+            None => out.push(c),
+        }
     }
     out
+}
+
+/// The space from `start` to `end` is the end of a line between two letters of a script written without spaces.
+fn goes_on(whole: &[char], start: usize, end: usize) -> bool {
+    let is = |at: Option<usize>| at.and_then(|at| whole.get(at)).is_some_and(|c| is_unspaced(*c));
+    whole[start..end].contains(&'\n') && is(start.checked_sub(1)) && is(Some(end))
 }
 
 /// Where the next line starts, if the one at `i` holds nothing more.
@@ -221,13 +241,25 @@ fn line_after(whole: &[char], i: usize) -> Option<usize> {
     (whole.get(end) == Some(&'\n')).then(|| end + blank())
 }
 
-/// The end of the word that goes on at `i`, which may be cut again.
-fn rest_of_word(whole: &[char], mut i: usize) -> String {
+/// The two letters a word goes on with at `i`, the start of a line. It may be cut again after the first.
+fn next_letters(whole: &[char], mut i: usize) -> String {
     let mut out = String::new();
-    while let Some(&c) = whole.get(i).filter(|c| !c.is_whitespace()) {
+    while out.chars().count() < 2
+        && let Some(&c) = whole.get(i)
+    {
         i += 1;
+        if c.is_whitespace() {
+            let start = i - 1;
+            i += whole[i..].iter().take_while(|c| c.is_whitespace()).count();
+            if out.is_empty() || !goes_on(whole, start, i) {
+                break;
+            }
+            continue;
+        }
         match HYPHENS.contains(&c).then(|| line_after(whole, i)) {
             None => out.extend(plain(c)),
+            // Nothing was between the two cuts: no word is cut so.
+            Some(Some(_)) if out.is_empty() => break,
             Some(Some(next)) => i = next,
             Some(None) if c == SOFT => {}
             Some(None) => break,
@@ -236,12 +268,15 @@ fn rest_of_word(whole: &[char], mut i: usize) -> String {
     out
 }
 
-/// The groups of three letters of a search. None holds a hyphen: a page may have another there, or none.
+/// The groups of three letters of a search. None holds a hyphen: a page may have another there, or none. Nor a space
+/// beside a letter of a script without them: the page may have a line end there.
 fn query_grams(query: &str) -> Vec<String> {
     let words: Vec<&str> = query.split_whitespace().collect();
     let text: Vec<char> = words.join(" ").chars().take(NARROWING).flat_map(plain).collect();
-    let grams: BTreeSet<String> =
-        text.windows(3).filter(|gram| !gram.iter().any(|c| is_hyphen(*c))).map(|gram| gram.iter().collect()).collect();
+    let says = |gram: &&[char]| {
+        !gram.iter().any(|c| is_hyphen(*c)) && !(gram.contains(&' ') && gram.iter().any(|c| is_unspaced(*c)))
+    };
+    let grams: BTreeSet<String> = text.windows(3).filter(says).map(|gram| gram.iter().collect()).collect();
     grams.into_iter().collect()
 }
 
@@ -257,7 +292,8 @@ fn passage(whole: &str, hit: Range<usize>, page: Option<usize>) -> Passage {
     for line in whole[start..end].split('\n') {
         let shown = line.trim();
         if !shown.is_empty() {
-            if !text.is_empty() && !text.ends_with(HYPHENS) {
+            let apart = !(text.ends_with(is_unspaced) && shown.starts_with(is_unspaced));
+            if !text.is_empty() && !text.ends_with(HYPHENS) && apart {
                 text.push(' ');
             }
             let lead = at + line.len() - line.trim_start().len();

@@ -2,7 +2,7 @@
 
 use std::{
     sync::atomic::{AtomicBool, Ordering},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use host::{CaughtUp, Unsearched, catch_up_documents, find_in_documents, unsearched};
@@ -34,7 +34,7 @@ fn catch_up(d: &Disk) -> usize {
         asked = total;
         true
     });
-    assert_eq!(done.unwrap(), CaughtUp::Whole);
+    assert!(matches!(done.unwrap(), CaughtUp::Whole { .. }));
     asked
 }
 
@@ -81,15 +81,20 @@ fn a_phrase_in_a_pdf_of_the_vault_is_found_with_its_page() {
     assert_eq!(search_with(&d, r"bo+k\.", regex).len(), 1);
     // Nothing to read again; moved, neither.
     assert_eq!(catch_up(&d), 0);
+    let content = || Documents::open(&d.index.read(|index| index.file().to_path_buf())).unwrap().files().unwrap()[0].1;
+    let was = content();
     fs::rename(d.root.join("papers/b paper.PDF"), d.root.join("moved.pdf")).unwrap();
     catch_up(&d);
+    assert_eq!((content(), was.reading, was.done), (was, Reading::Read, 3));
     assert_eq!(search(&d, "weather in")[0].0, "moved.pdf");
     // Replaced, then gone.
     put(&d.root, "moved.pdf", pdf(&[&["Another text entirely"]]));
     catch_up(&d);
     assert!(search(&d, "weather").is_empty() && search(&d, "another text").len() == 1);
     fs::remove_file(d.root.join("moved.pdf")).unwrap();
-    catch_up(&d);
+    d.index.write(|index| index.refresh()).unwrap();
+    let gone = catch_up_documents(&d.index, &mut |_, _| true).unwrap();
+    assert_eq!(gone, CaughtUp::Whole { changed: true }, "a search is to be done again");
     assert!(search(&d, "another text").is_empty());
     assert_eq!(d.names(), ["Note.md"], "nothing is written in the vault");
 }
@@ -114,6 +119,20 @@ fn what_cannot_be_read_is_said() {
     let wanted = Wanted::new("found", FindOptions::default()).unwrap();
     let keep = |keep: bool| find_in_documents(&d.index, &wanted, &|_| keep, &AtomicBool::new(false)).unwrap().len();
     assert_eq!((keep(true), keep(false)), (1, 0));
+}
+
+/// The same bytes, once under the extension of another kind of file.
+#[test]
+fn a_wrong_extension_does_not_hide_the_right_one() {
+    if !made::pdfium() {
+        return;
+    }
+    let d = disk(&[]);
+    for name in ["a.epub", "b.pdf"] {
+        put(&d.root, name, pdf(&[&["Found here"]]));
+    }
+    catch_up(&d);
+    assert_eq!((left_out(&d).damaged, search(&d, "found here").len()), (vec![path("a.epub")], 1));
 }
 
 #[test]
@@ -155,8 +174,8 @@ fn a_file_that_ends_the_program_is_not_read_for_ever() {
     d.index.write(|index| index.refresh()).unwrap();
     let file = d.index.read(|index| index.files()).remove(0);
     let mut store = Documents::open(&d.index.read(|index| index.file().to_path_buf())).unwrap();
-    let content = store.place(&file, &library::roundtrip::sha256(&bytes)).unwrap();
-    (0..3).for_each(|_| store.begin(content.id).unwrap());
+    let content = store.place(&file, &format!("Pdf {}", library::roundtrip::sha256(&bytes))).unwrap();
+    (0..5).for_each(|_| store.begin(content.id).unwrap());
     catch_up(&d);
     assert_eq!(store.files().unwrap()[0].1.reading, Reading::Damaged);
     assert_eq!(catch_up(&d), 0);
@@ -169,7 +188,7 @@ fn another_program_that_reads_is_left_to_it() {
     let held = store.alone();
     assert_eq!(catch_up_documents(&d.index, &mut |_, _| true).unwrap(), CaughtUp::Elsewhere);
     drop(held);
-    assert_eq!(catch_up_documents(&d.index, &mut |_, _| true).unwrap(), CaughtUp::Whole);
+    assert_eq!(catch_up_documents(&d.index, &mut |_, _| true).unwrap(), CaughtUp::Whole { changed: true });
 }
 
 #[test]
@@ -217,5 +236,6 @@ fn a_large_library_is_searched_at_once() {
         let start = Instant::now();
         let found = search(&d, query).len();
         eprintln!("{query:?}: {found} in {:?}", start.elapsed());
+        assert!(start.elapsed() < Duration::from_secs(2), "{query}");
     }
 }

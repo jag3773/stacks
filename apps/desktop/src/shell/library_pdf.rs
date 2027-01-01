@@ -167,12 +167,13 @@ impl Shell {
             move |shelf| {
                 Box::pin(async move {
                     let series = shelf.series();
-                    let done = shelf.expand_highlights(&note, &series).await?;
+                    let done = shelf.expand_highlights(&note, &series).await;
+                    // Whatever came after, a PDF that was written over can be given back.
                     Ok((done, series.kept.clone()))
                 })
             },
             |_, done, _, _| match done {
-                Ok((done, kept)) => {
+                Ok((Ok(done), kept)) => {
                     let read = describe_extraction(&done.summary);
                     let (tone, said) = match done.trouble {
                         Some(why) => (Tone::Failed, format!("{why} · {read}")),
@@ -181,6 +182,7 @@ impl Shell {
                     };
                     Some(Finished::undoable(tone, said, kept))
                 }
+                Ok((Err(why), kept)) => Some(Finished::undoable(Tone::Failed, why.to_string(), kept)),
                 Err(LibraryError::Cancelled) => None,
                 Err(why) => Some(Finished::said(Tone::Failed, why.to_string())),
             },

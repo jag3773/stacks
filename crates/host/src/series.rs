@@ -52,6 +52,8 @@ impl Shelf {
     /// undone.
     pub async fn take_back(&self, kept: &Kept) -> Result<TakenBack, LibraryError> {
         let turn = self.library.exclusive().await?;
+        // Before the write, as for an expansion: the PDF given back is no news to take highlights from.
+        self.made.lock().unwrap_or_else(std::sync::PoisonError::into_inner).extend(kept.files());
         let done = kept.take_back(&turn);
         self.completer.leave(&done.restored);
         Ok(done)

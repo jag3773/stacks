@@ -1,7 +1,7 @@
 //! The rows of the documents. Only `Documents` calls this.
 
 use logic::{
-    documents::{BEYOND, Page, beyond, indexed},
+    documents::{Page, beyond, indexed, is_full},
     path::VaultPath,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior::Immediate, params};
@@ -18,7 +18,6 @@ pub(super) fn place(db: &mut Connection, file: &FileRow, hash: &str) -> rusqlite
         "INSERT OR REPLACE INTO files VALUES (?1, ?2, ?3, ?4)",
         params![file.path.as_str(), file.size as i64, file.mtime_ns, content.id],
     )?;
-    sweep(&write)?;
     write.commit()?;
     Ok(content)
 }
@@ -28,21 +27,20 @@ pub(super) fn forget(db: &mut Connection, files: &[VaultPath]) -> rusqlite::Resu
     for file in files {
         write.prepare_cached("DELETE FROM files WHERE path = ?1")?.execute([file.as_str()])?;
     }
-    sweep(&write)?;
     write.commit()
 }
 
-/// Removes the contents no file holds.
-fn sweep(write: &Transaction) -> rusqlite::Result<()> {
+pub(super) fn sweep(db: &mut Connection) -> rusqlite::Result<()> {
+    let write = db.transaction_with_behavior(Immediate)?;
     let left: Vec<i64> = write
         .prepare_cached("SELECT id FROM contents WHERE id NOT IN (SELECT content FROM files)")?
         .query_map([], |row| row.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     for content in left {
-        clear(write, content)?;
+        clear(&write, content)?;
         write.execute("DELETE FROM contents WHERE id = ?1", [content])?;
     }
-    Ok(())
+    write.commit()
 }
 
 fn clear(write: &Transaction, content: i64) -> rusqlite::Result<()> {
@@ -68,7 +66,7 @@ pub(super) fn add(db: &mut Connection, content: i64, pages: &[Page]) -> rusqlite
     let mut next: Vec<String> = Vec::new();
     for ord in (0..done + pages.len() as i64).rev() {
         let after = beyond(next.iter().map(String::as_str));
-        if ord < done && after.len() >= BEYOND {
+        if ord < done && is_full(&after) {
             break;
         }
         let page = "SELECT id, text FROM pages WHERE content = ?1 AND ord = ?2";
@@ -81,8 +79,8 @@ pub(super) fn add(db: &mut Connection, content: i64, pages: &[Page]) -> rusqlite
             .prepare_cached("INSERT INTO grams(rowid, text) VALUES (?1, ?2)")?
             .execute(params![id, indexed(&text, &after)])?;
         next.insert(0, text);
-        // What is further than `BEYOND` is not read: a page that fills it is enough.
-        while next.len() > 1 && beyond(next[..next.len() - 1].iter().map(String::as_str)).len() >= BEYOND {
+        // What is further is not read: a page that fills the room is enough.
+        while next.len() > 1 && is_full(&beyond(next[..next.len() - 1].iter().map(String::as_str))) {
             next.pop();
         }
     }
@@ -100,7 +98,7 @@ pub(super) fn finish(db: &mut Connection, content: i64, reading: Reading) -> rus
         Reading::Read if !write.query_row(text, [content], |row| row.get(0))? => Reading::NoText,
         reading => reading,
     };
-    if reading != Reading::Read {
+    if matches!(reading, Reading::NoText | Reading::Locked) {
         clear(&write, content)?;
     }
     write.execute("UPDATE contents SET state = ?2, tries = 0 WHERE id = ?1", [content, code(reading)])?;

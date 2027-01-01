@@ -30,7 +30,8 @@ pub const MAX_DOCUMENT_BYTES: u64 = 512 * 1024 * 1024;
 /// from there.
 const PART: usize = 50;
 /// Readings of the same part that start and never end, the program gone each time, before the file is left alone.
-const TRIES: usize = 3;
+// ponytail: an app quit during a part counts as a crash. A part takes a second or so; more tries if that is not enough.
+const TRIES: usize = 5;
 /// Passages given of one document, and of all.
 pub const MOST_IN_ONE: usize = 200;
 const MOST: usize = 5_000;
@@ -46,8 +47,8 @@ pub struct FoundDocument {
 /// What a comparison of the vault with what was read came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CaughtUp {
-    /// All that can be read is.
-    Whole,
+    /// All that can be read is. `changed`: a search may find something else than before.
+    Whole { changed: bool },
     /// `going` said to stop.
     Stopped,
     /// Another program of this computer is doing it.
@@ -100,7 +101,7 @@ pub fn catch_up_documents(
     let mut files = documents_of(index);
     // No document, no database.
     let store = if files.is_empty() { Documents::existing(&place)? } else { Some(Documents::open(&place)?) };
-    let Some(mut store) = store else { return Ok(CaughtUp::Whole) };
+    let Some(mut store) = store else { return Ok(CaughtUp::Whole { changed: false }) };
     let Some(_alone) = store.alone() else { return Ok(CaughtUp::Elsewhere) };
     // PDFium is missing: no PDF is to blame, and it may be there at the next launch.
     let no_pdfium = files.iter().any(|(_, format)| *format == DocumentFormat::Pdf) && no_pdfium();
@@ -128,13 +129,18 @@ pub fn catch_up_documents(
         }
         // Gone or refused since it was listed: the next comparison sees it.
         let Ok(bytes) = index.vault().read(&file.path) else { continue };
-        let content = store.place(&file, &sha256(&bytes))?;
+        // The same bytes under another extension are read in another way.
+        let content = store.place(&file, &format!("{format:?} {}", sha256(&bytes)))?;
         if content.reading == Reading::Under && !read(&mut store, content, format, &bytes, &mut || going(at, total))? {
             return Ok(CaughtUp::Stopped);
         }
     }
+    // Every file has its content by now, those that moved too. Without PDFium, the PDFs that moved do not.
+    if !no_pdfium {
+        store.sweep()?;
+    }
     going(total, total);
-    Ok(CaughtUp::Whole)
+    Ok(CaughtUp::Whole { changed: total > 0 || !gone.is_empty() })
 }
 
 /// Reads a content from where it was left. Says whether it came to its end.
@@ -154,7 +160,12 @@ fn read(
         store.begin(id)?;
         let end = match read_pages(format, bytes) {
             Ok(pages) => {
-                store.add(id, pages.get(content.done..).unwrap_or_default())?;
+                for part in pages.get(content.done..).unwrap_or_default().chunks(PART) {
+                    store.add(id, part)?;
+                    if !going() {
+                        return Ok(false);
+                    }
+                }
                 Reading::Read
             }
             Err(_) => Reading::Damaged,

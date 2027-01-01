@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use logic::{
-    documents::{BEYOND, Page, beyond},
+    documents::{Page, beyond, is_full},
     path::VaultPath,
 };
 use rusqlite::{Connection, Row, params};
@@ -57,7 +57,7 @@ pub(super) fn page(db: &Connection, content: i64, ord: usize) -> rusqlite::Resul
     };
     let page = Page { number: first.get::<_, Option<i64>>(1)?.map(|n| n as usize), text: first.get(2)? };
     let mut next: Vec<String> = Vec::new();
-    while beyond(next.iter().map(String::as_str)).len() < BEYOND
+    while !is_full(&beyond(next.iter().map(String::as_str)))
         && let Some(row) = rows.next()?
     {
         next.push(row.get(2)?);

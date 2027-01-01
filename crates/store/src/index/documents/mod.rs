@@ -32,7 +32,7 @@ pub enum Reading {
     NoText,
     /// It asks for a password.
     Locked,
-    /// It is not what its name says, or the program crashed each time it read it.
+    /// It is not what its name says, or the program crashed each time it read it. What was read before that is kept.
     Damaged,
 }
 
@@ -112,16 +112,22 @@ impl Documents {
         self.answer(page)
     }
 
-    /// The file holds the content of this hash: as it is known, or to be read.
+    /// The file holds the content of this hash: as it is known, or to be read. What it held before waits for `sweep`.
     pub fn place(&mut self, file: &FileRow, hash: &str) -> Result<Content, StoreError> {
         let placed = write::place(&mut self.db, file, hash);
         self.answer(placed)
     }
 
-    /// These files are no longer documents of the vault. A content no file holds goes with them.
+    /// These files are no longer documents of the vault. What they held waits for `sweep`: it may have another name now.
     pub fn forget(&mut self, files: &[VaultPath]) -> Result<(), StoreError> {
         let forgotten = write::forget(&mut self.db, files);
         self.answer(forgotten)
+    }
+
+    /// Removes the contents that no file holds.
+    pub fn sweep(&mut self) -> Result<(), StoreError> {
+        let swept = write::sweep(&mut self.db);
+        self.answer(swept)
     }
 
     /// A reading of this content starts: `add` or `finish` say that it did not crash.
@@ -136,7 +142,7 @@ impl Documents {
         self.answer(added)
     }
 
-    /// The reading ended, and how: `Read` becomes `NoText` if no page has any. Otherwise what was read of it goes.
+    /// The reading ended, and how: `Read` becomes `NoText` if no page has any.
     pub fn finish(&mut self, content: i64, reading: Reading) -> Result<(), StoreError> {
         let finished = write::finish(&mut self.db, content, reading);
         self.answer(finished)

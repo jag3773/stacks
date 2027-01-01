@@ -1,7 +1,7 @@
 //! The whole text of a file, to search in: books, Word, OpenDocument and PowerPoint files, workbooks. PDFs are read
 //! by `crates/pdf`.
 
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
 
 use logic::documents::{Page, clean};
 
@@ -68,7 +68,13 @@ pub fn read_pages(format: DocumentFormat, bytes: &[u8]) -> Result<Vec<Page>, Lib
         DocumentFormat::Odt => {
             let body = archive.text("content.xml")?;
             let body = body.ok_or_else(|| refused("not an OpenDocument text", "ce n'est pas un texte OpenDocument"))?;
-            out.pieces(&office_text(&body));
+            // A note is written in the middle of its sentence: it comes after the text. What was deleted while changes
+            // are tracked is not in the text.
+            let body = re!(r"<text:tracked-changes(?:\s[^>]*)?>[\s\S]*?</text:tracked-changes>").replace_all(&body, "");
+            let note = re!(r"<text:note(?:\s[^>]*)?>[\s\S]*?</text:note>");
+            out.pieces(&office_text(&note.replace_all(&body, "")));
+            let notes: Vec<&str> = note.find_iter(&body).map(|note| note.as_str()).collect();
+            out.pieces(&office_text(&notes.join("\n")));
         }
         DocumentFormat::Pptx => slides(&mut archive, &mut out)?,
         DocumentFormat::Xlsx => sheets(&mut archive, &mut out)?,
@@ -84,18 +90,13 @@ impl Pages {
         MAX_DOCUMENT_TEXT.saturating_sub(self.0.iter().map(|page| page.text.len()).sum())
     }
 
-    fn numbered(&mut self, number: usize, text: &str) {
-        let mut text = clean(text);
-        if !text.is_empty() && !text.ends_with('\n') {
-            text.push('\n');
-        }
-        if text.len() <= self.room() {
-            self.0.push(Page { number: Some(number), text });
-        }
+    /// A text without pages.
+    fn pieces(&mut self, text: &str) {
+        self.cut(None, text);
     }
 
-    /// A text without pages, cut at the ends of its lines.
-    fn pieces(&mut self, text: &str) {
+    /// Cuts a text at the ends of its lines. A large sheet is several pieces of the same number.
+    fn cut(&mut self, number: Option<usize>, text: &str) {
         let mut room = self.room();
         let mut piece = String::new();
         for line in clean(text).lines() {
@@ -106,11 +107,11 @@ impl Pages {
             piece.push_str(line);
             piece.push('\n');
             if piece.len() >= PIECE {
-                self.0.push(Page { number: None, text: std::mem::take(&mut piece) });
+                self.0.push(Page { number, text: std::mem::take(&mut piece) });
             }
         }
         if !piece.trim().is_empty() {
-            self.0.push(Page { number: None, text: piece });
+            self.0.push(Page { number, text: piece });
         }
     }
 }
@@ -130,6 +131,9 @@ fn spelled_out(html: &str) -> String {
         latin.or_else(sign).map_or_else(|| found[0].to_string(), String::from)
     };
     let body = re!(r"(?i)^[\s\S]*?</head\s*>").replace(html, "");
+    // The blocks `markup_text` does not know: their words are not glued to the next.
+    let body =
+        re!(r"(?i)</(?:td|th|dt|dd|blockquote|figcaption|caption|section|article|pre)\s*>").replace_all(&body, "\n");
     re!("&([A-Za-z]{2,6});").replace_all(&body, named).into_owned()
 }
 
@@ -139,6 +143,9 @@ fn office_text(xml: &str) -> String {
     let xml = re!(r"<(?:a:br|text:line-break)\b[^>]*/>|</a:p>").replace_all(&xml, "\n");
     // What was deleted while changes are tracked is not in the text, nor the code of a field.
     let xml = re!(r"<w:(?:delText|instrText)\b[^>]*>[\s\S]*?</w:(?:delText|instrText)>").replace_all(&xml, "");
+    // Nor the place of a picture.
+    let xml = re!(r"<wp(?:14)?:(?:posOffset|align|pct\w+)\b[^>]*>[^<]*</wp(?:14)?:\w+>").replace_all(&xml, "");
+    let xml = re!(r"<w:noBreakHyphen\b[^>]*/>").replace_all(&xml, "\u{2011}");
     markup_text(&re!(r"<w:softHyphen\b[^>]*/>").replace_all(&xml, "\u{ad}"))
 }
 
@@ -168,12 +175,12 @@ fn listed(archive: &mut Archive, part: &str, name: &str) -> Result<Vec<String>, 
 fn slides(archive: &mut Archive, out: &mut Pages) -> Result<(), LibraryError> {
     for (i, slide) in listed(archive, "ppt/presentation.xml", "sldId")?.iter().enumerate() {
         let mut text = office_text(&archive.text(slide).ok().flatten().unwrap_or_default());
-        // What the speaker reads.
-        for (_, notes) in relations(archive, slide).iter().filter(|(_, place)| place.contains("/notesSlides/")) {
+        // What the speaker reads: one file at most.
+        if let Some(notes) = relations(archive, slide).values().find(|place| place.contains("/notesSlides/")) {
             text.push('\n');
             text += &office_text(&archive.text(notes).ok().flatten().unwrap_or_default());
         }
-        out.numbered(i + 1, &text);
+        out.cut(Some(i + 1), &text);
     }
     Ok(())
 }
@@ -191,22 +198,23 @@ fn sheets(archive: &mut Archive, out: &mut Pages) -> Result<(), LibraryError> {
             for cell in elements(row.content, "c") {
                 let value = || decode_xml(elements(cell.content, "v").first().map_or("", |v| v.content));
                 let value = match attribute(cell.attributes, "t").as_deref() {
-                    Some("s") => value().parse().ok().and_then(|n: usize| shared.get(n).cloned()).unwrap_or_default(),
-                    Some("inlineStr") => texts(cell.content),
-                    _ => value(),
+                    Some("s") => value().parse().ok().and_then(|n: usize| shared.get(n)).map_or("".into(), Cow::from),
+                    Some("inlineStr") => Cow::from(texts(cell.content)),
+                    _ => Cow::from(value()),
                 };
+                // A short list of texts can be told a million times.
+                if text.len() + value.len() >= room {
+                    out.cut(Some(i + 1), &text);
+                    return Ok(());
+                }
                 if !value.is_empty() {
                     text.push_str(&value);
                     text.push(' ');
                 }
             }
             text.push('\n');
-            // A short list of texts can be told a million times.
-            if text.len() > room {
-                return Ok(());
-            }
         }
-        out.numbered(i + 1, &text);
+        out.cut(Some(i + 1), &text);
     }
     Ok(())
 }

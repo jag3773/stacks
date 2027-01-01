@@ -91,6 +91,10 @@ fn a_content_is_kept_while_a_file_holds_it() {
     assert_eq!(search(&mut documents, "sailor"), at(&[("b.pdf", 1)]));
     assert_eq!(documents.known().unwrap()[&path("b.pdf")], (7, 9));
     documents.forget(&[path("b.pdf")]).unwrap();
+    // Under another name, it is not read again. Then no file holds either.
+    assert_eq!(documents.place(&file("c.pdf"), "two").unwrap().reading, Reading::Read);
+    documents.forget(&[path("c.pdf")]).unwrap();
+    documents.sweep().unwrap();
     assert!(documents.pages_with(&[]).unwrap().is_empty() && documents.pages_with(&["sai".into()]).unwrap().is_empty());
     // A content that went while it was read.
     documents.add(first.id, &pages(&["late"])).unwrap();
@@ -115,7 +119,21 @@ fn a_reading_cut_short_is_known() {
     assert_eq!((now.reading, now.tries, now.done), (Reading::Under, 2, 1));
     assert_eq!(search(&mut documents, "keeper").len(), 1, "what was read is searched already");
     documents.finish(content.id, Reading::Damaged).unwrap();
-    assert_eq!((place(&mut documents).reading, search(&mut documents, "keeper").len()), (Reading::Damaged, 0));
+    assert_eq!((place(&mut documents).reading, search(&mut documents, "keeper").len()), (Reading::Damaged, 1));
+}
+
+/// A search does not wait for the end of a long write, in this process or another.
+#[test]
+fn a_search_does_not_wait_for_a_write() {
+    let s = setup("documents-busy");
+    let index = s.index();
+    let mut documents = Documents::open(index.file()).unwrap();
+    read(&mut documents, "a.pdf", "one", &["the keeper"], 1);
+    let other = rusqlite::Connection::open(documents.file()).unwrap();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let start = std::time::Instant::now();
+    assert_eq!(search(&mut Documents::open(index.file()).unwrap(), "keeper").len(), 1);
+    assert!(start.elapsed() < std::time::Duration::from_secs(5));
 }
 
 #[test]

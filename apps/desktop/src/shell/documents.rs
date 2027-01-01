@@ -35,6 +35,8 @@ pub(super) struct DocumentReading {
     pub(super) state: u64,
     pub(super) left: Unsearched,
     trouble: Option<String>,
+    /// Asks again once another program may be done.
+    retry: Option<Task<()>>,
 }
 
 impl Drop for DocumentReading {
@@ -88,20 +90,26 @@ impl Shell {
                     !stop.load(Ordering::Relaxed)
                 })?;
                 let left = unsearched(&work, &|path| kept(&habits, path))?;
-                Ok::<_, StoreError>((done, told[1].load(Ordering::Relaxed) > 0, left))
+                Ok::<_, StoreError>((done, left))
             });
             let done = done.await;
-            let elsewhere = matches!(done, Ok((CaughtUp::Elsewhere, ..)));
-            let current = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if !this.reads_for(&index) {
-                    return false;
+                    return;
                 }
                 let reading = &mut this.indexing.documents;
                 (reading.running, reading.progress) = (false, None);
                 match done {
-                    Ok((_, read, left)) => {
-                        // Another program may have read any of them.
-                        if read || left != reading.left || elsewhere {
+                    Ok((done, left)) => {
+                        // Another program may have read any of them. After a trouble, nothing is listed.
+                        let changed = !matches!(done, CaughtUp::Whole { changed: false });
+                        if done == CaughtUp::Elsewhere {
+                            reading.retry = Some(cx.spawn(async move |this, cx| {
+                                cx.background_executor().timer(ELSEWHERE).await;
+                                this.update(cx, |this, cx| this.read_documents(cx)).ok();
+                            }));
+                        }
+                        if changed || left != reading.left || reading.trouble.is_some() {
                             reading.state += 1;
                             cx.notify();
                         }
@@ -115,17 +123,8 @@ impl Shell {
                 if this.indexing.documents.again {
                     this.read_documents(cx);
                 }
-                true
-            });
-            if elsewhere && current.unwrap_or(false) {
-                cx.background_executor().timer(ELSEWHERE).await;
-                this.update(cx, |this, cx| {
-                    if this.reads_for(&index) {
-                        this.read_documents(cx);
-                    }
-                })
-                .ok();
-            }
+            })
+            .ok();
         })
         .detach();
     }
@@ -165,7 +164,8 @@ impl Shell {
     /// Searches the documents in the background, if the search or what was read of them changed.
     pub(super) fn search_documents(&mut self, query: &str, options: FindOptions, cx: &mut Context<Self>) {
         let (state, habits) = (self.indexing.documents.state, self.habits.clone());
-        let Some(find) = &mut self.vault_find else { return };
+        // None yet: the search is done once it is open.
+        let (Some(index), Some(find)) = (self.indexing.index.clone(), &mut self.vault_find) else { return };
         let asked = Some((query.to_string(), options));
         let same = find.documents.asked == asked;
         // While more of them are read, a search under way goes to its end: the next one sees the rest.
@@ -181,7 +181,7 @@ impl Shell {
             shown: find.documents.shown.take(),
             busy: None,
         };
-        let (Some(index), Some(wanted)) = (self.indexing.index.clone(), Wanted::new(query, options)) else {
+        let Some(wanted) = Wanted::new(query, options) else {
             find.documents.shown = asked;
             return find.list_documents(Vec::new());
         };

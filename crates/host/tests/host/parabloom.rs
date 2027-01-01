@@ -73,6 +73,18 @@ fn undo_gives_the_pdf_and_the_note_back() {
     let back = block_on(shelf.take_back(&series.kept)).unwrap();
     assert!(back.left.is_empty(), "{back:?}");
     assert!(d.text(NOTE) == before && fs::read(d.root.join(PDF)).unwrap() == marked());
+    assert!(shelf.is_ours(&path(PDF)), "what the app does by itself does not take it for a save of another program");
+}
+
+/// A note whose properties cannot be edited: the PDF is not written over either.
+#[test]
+fn a_note_that_cannot_be_written_leaves_the_pdf_alone() {
+    let Some((d, shelf)) = source() else { return };
+    put(&d.root, NOTE, "---\na: &x 1\nb: *x\nattachments: [\"[[it's a b.pdf]]\"]\n---\nMine.\n");
+    d.index.catch_up().unwrap();
+    let series = shelf.series();
+    assert!(block_on(shelf.expand_highlights(&path(NOTE), &series)).is_err());
+    assert!(!series.kept.is_whole() && fs::read(d.root.join(PDF)).unwrap() == marked());
 }
 
 /// The program is not taken from the vault.

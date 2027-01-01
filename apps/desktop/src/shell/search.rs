@@ -164,18 +164,45 @@ impl VaultFind {
         })
     }
 
+    /// The vault they are in is left.
+    pub(super) fn forget_documents(&mut self) {
+        self.documents = Default::default();
+        self.list_documents(Vec::new());
+    }
+
+    /// What a row shows: the lists change under the selection.
+    fn shown(&self, row: &Row) -> (PathBuf, Option<usize>) {
+        match *row {
+            Row::Note(g) => (self.groups[g].path.clone(), None),
+            Row::Hit(g, hit) => (self.groups[g].path.clone(), Some(self.groups[g].starts[hit])),
+        }
+    }
+
+    /// The row the arrows chose. The first is where they start from: it is the first of any list.
+    fn chosen(&self) -> Option<(PathBuf, Option<usize>)> {
+        self.rows().get(self.sel).filter(|_| self.sel > 0).map(|row| self.shown(row))
+    }
+
+    fn choose(&mut self, chosen: Option<(PathBuf, Option<usize>)>) {
+        let rows = self.rows();
+        let at = chosen.and_then(|chosen| rows.iter().position(|row| self.shown(row) == chosen));
+        self.sel = at.unwrap_or(self.sel).min(rows.len().saturating_sub(1));
+    }
+
     fn list_notes(&mut self, notes: Vec<Group>) {
+        let chosen = self.chosen();
         // Those of another search go at once.
         let behind = self.documents.is_behind();
         let listed = std::mem::replace(&mut self.groups, notes);
         self.groups.extend(listed.into_iter().filter(|group| group.document && !behind));
-        self.sel = self.sel.min(self.rows().len().saturating_sub(1));
+        self.choose(chosen);
     }
 
     pub(super) fn list_documents(&mut self, documents: Vec<Group>) {
+        let chosen = self.chosen();
         self.groups.retain(|group| !group.document);
         self.groups.extend(documents);
-        self.sel = self.sel.min(self.rows().len().saturating_sub(1));
+        self.choose(chosen);
     }
 
     /// The bytes of the dismissed matches of a note: they stay as they are.

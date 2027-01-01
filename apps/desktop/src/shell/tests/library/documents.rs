@@ -72,6 +72,13 @@ fn the_documents_found_follow_the_vault(cx: &mut TestAppContext) {
     fs::write(root.join("a.pdf"), pdf(&["Un phare", "Deux phares, et un phare"])).unwrap();
     watch(cx);
     assert_eq!(listed(&shell, cx), (3, 1));
+    // Gone.
+    fs::rename(root.join("a.pdf"), root.join("a.bin")).unwrap();
+    watch(cx);
+    assert_eq!(listed(&shell, cx), (0, 0), "without a key");
+    fs::rename(root.join("a.bin"), root.join("a.pdf")).unwrap();
+    watch(cx);
+    assert_eq!(listed(&shell, cx), (3, 1));
     // Left out by Obsidian's settings, as the notes are.
     write(&root, ".obsidian/app.json", r#"{"userIgnoreFilters": ["Cache/"]}"#);
     fs::create_dir(root.join("Cache")).unwrap();
@@ -82,6 +89,55 @@ fn the_documents_found_follow_the_vault(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("phares");
     assert_eq!(listed(&shell, cx), (0, 0));
+}
+
+/// What is selected stays so when notes and documents come above it.
+#[gpui::test]
+fn the_row_selected_is_kept(cx: &mut TestAppContext) {
+    if !made::pdfium() {
+        return;
+    }
+    let (root, shell, cx, _config) = start(cx, "documents-row");
+    fs::write(root.join("b.pdf"), pdf(&["Un phare"])).unwrap();
+    watch(cx);
+    cx.simulate_keystrokes("secondary-shift-f");
+    cx.simulate_input("phare");
+    assert_eq!(listed(&shell, cx), (1, 1));
+    cx.simulate_keystrokes("down");
+    fs::write(root.join("a.pdf"), pdf(&["Un phare"])).unwrap();
+    write(&root, "Note.md", "le phare\n");
+    watch(cx);
+    assert_eq!(listed(&shell, cx), (3, 3));
+    cx.simulate_keystrokes("enter");
+    assert_eq!(shell.read_with(cx, |s, _| s.opened.clone()), [root.join("b.pdf")]);
+}
+
+/// Both vaults were read before, so that nothing else tells the search to start again.
+#[gpui::test]
+fn another_vault_has_its_own_documents(cx: &mut TestAppContext) {
+    if !made::pdfium() {
+        return;
+    }
+    let (root, shell, cx, _config) = start(cx, "documents-vaults");
+    let other = TempDir::new("documents-vaults-other");
+    fs::write(root.join("a.pdf"), pdf(&["Un phare"])).unwrap();
+    fs::write(other.join("b.pdf"), pdf(&["Un phare", "Un phare"])).unwrap();
+    watch(cx);
+    let go = |to: &Path, cx: &mut Cx| {
+        shell.update_in(cx, |s, window, cx| s.switch_to(to.to_path_buf(), window, cx));
+        cx.run_until_parked();
+        watch(cx);
+        // Each vault has the panel it was left with; the search keeps what was typed.
+        cx.simulate_keystrokes("secondary-shift-f");
+    };
+    go(&other, cx);
+    go(&root, cx);
+    cx.simulate_input("phare");
+    assert_eq!(listed(&shell, cx), (1, 1));
+    go(&other, cx);
+    assert_eq!(listed(&shell, cx), (2, 1));
+    go(&root, cx);
+    assert_eq!(listed(&shell, cx), (1, 1));
 }
 
 #[gpui::test]

@@ -1,5 +1,7 @@
 //! A computer without PDFium. Alone in its program: PDFium is loaded once for a whole process.
 
+#![allow(clippy::disallowed_methods)]
+
 use host::{CaughtUp, Pdfium, VaultIndex, catch_up_documents, unsearched};
 use library::pdf::{PdfReadError, PdfReader};
 use platform::scratch::TempDir;
@@ -23,7 +25,7 @@ fn a_missing_pdfium_is_said_and_nothing_stops() {
     std::fs::write(root.join("a.pdf"), "%PDF-1.7").unwrap();
     let index = VaultIndex::open_in(&root, &cache).unwrap();
     index.catch_up().unwrap();
-    assert_eq!(catch_up_documents(&index, &mut |_, _| true).unwrap(), CaughtUp::Whole);
+    assert_eq!(catch_up_documents(&index, &mut |_, _| true).unwrap(), CaughtUp::Whole { changed: false });
     let left = unsearched(&index, &|_| true).unwrap();
     assert!(left.no_pdfium && left.waiting == 1 && left.refused() == 0, "{left:?}");
 }

@@ -34,10 +34,10 @@ fn folders() -> Vec<PathBuf> {
     all
 }
 
-/// The program of this name, as the commands of `run` would find it.
-pub fn program(name: &str) -> Option<PathBuf> {
+/// The programs of this name, the one the commands of `run` would find first.
+pub fn programs(name: &str) -> impl Iterator<Item = PathBuf> {
     let name = format!("{name}{}", env::consts::EXE_SUFFIX);
-    folders().into_iter().map(|folder| folder.join(&name)).find(|file| is_program(file))
+    folders().into_iter().map(move |folder| folder.join(&name)).filter(|file| is_program(file))
 }
 
 #[cfg(unix)]
@@ -178,7 +178,10 @@ mod tests {
         assert!(folders.iter().all(|folder| folder.is_absolute()));
         let seen = here("printf %s \"$PATH\"").1;
         assert_eq!(env::split_paths(&seen).collect::<Vec<_>>(), folders);
-        assert!(program("sh").is_some_and(|sh| sh.is_absolute()) && program("no-such-program-here").is_none());
+        assert!(
+            programs("sh").next().is_some_and(|sh| sh.is_absolute())
+                && programs("no-such-program-here").next().is_none()
+        );
     }
 
     #[test]

@@ -90,6 +90,10 @@ fn connect(file: &Path, of: &Tables) -> rusqlite::Result<Option<Connection>> {
     db.pragma_update(None, "foreign_keys", true)?;
     db.pragma_update(None, "cache_size", -32_000)?;
     db.set_prepared_statement_cache_capacity(64);
+    // Nothing to make: whoever only reads does not wait for a long write.
+    if db.query_row("PRAGMA user_version", [], |row| row.get::<_, i32>(0))? == of.version {
+        return Ok(Some(db));
+    }
     let write = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let version: i32 = write.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let tables: i64 = write.query_row("SELECT count(*) FROM sqlite_master", [], |row| row.get(0))?;
