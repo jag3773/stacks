@@ -153,6 +153,42 @@ impl Shell {
         );
     }
 
+    /// Has Parabloom expand the highlights of the PDF of the source shown to whole paragraphs, in the PDF and in the
+    /// note. « Undo » gives both back.
+    pub(super) fn expand_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(note) = self.source_or_say(cx) else { return };
+        if !self.ready_for_library(Some(std::slice::from_ref(&note)), cx) {
+            return;
+        }
+        self.start_whole_job(
+            tr("Expanding the highlights", "Extension des surlignages"),
+            window,
+            cx,
+            move |shelf| {
+                Box::pin(async move {
+                    let series = shelf.series();
+                    let done = shelf.expand_highlights(&note, &series).await;
+                    // Whatever came after, a PDF that was written over can be given back.
+                    Ok((done, series.kept.clone()))
+                })
+            },
+            |_, done, _, _| match done {
+                Ok((Ok(done), kept)) => {
+                    let read = describe_extraction(&done.summary);
+                    let (tone, said) = match done.trouble {
+                        Some(why) => (Tone::Failed, format!("{why} · {read}")),
+                        None if done.summary.count == 0 => (Tone::Info, read),
+                        None => (Tone::Done, read),
+                    };
+                    Some(Finished::undoable(tone, said, kept))
+                }
+                Ok((Err(why), kept)) => Some(Finished::undoable(Tone::Failed, why.to_string(), kept)),
+                Err(LibraryError::Cancelled) => None,
+                Err(why) => Some(Finished::said(Tone::Failed, why.to_string())),
+            },
+        );
+    }
+
     /// Looks for an open copy of the PDF of the source shown, for the user to choose.
     pub(super) fn find_pdf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(note) = self.source_or_say(cx) {

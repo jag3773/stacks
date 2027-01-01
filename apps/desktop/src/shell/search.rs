@@ -1,5 +1,5 @@
 //! The vault search of the side panel (Ctrl+Shift+F): the matches of a search, note by note, found in the
-//! background by reading the files; the replacing is in `replacing.rs`.
+//! background by reading the files; the replacing is in `replacing.rs`. The documents under them: `documents.rs`.
 
 use std::{
     collections::HashSet,
@@ -21,20 +21,23 @@ const MOST: usize = 20_000;
 const HIT_TEXT: f32 = 12.5;
 const AROUND_HIT: f32 = 80.;
 
-/// The notes where the search was found, each with its matches.
+/// A note where the search was found, with its matches, or a document.
 pub(super) struct Group {
     path: PathBuf,
     name: String,
     /// The lines that hold a match, and no other: the matches are places in it.
     lines: String,
     hits: Vec<Hit>,
-    /// Where each match starts in the note itself.
+    /// Where each match starts in the note itself. In a document, its rank.
     starts: Vec<usize>,
+    /// A PDF, a book: the lines are its passages, their number is a page, and nothing is replaced in it.
+    document: bool,
 }
 
 impl Group {
     fn new(path: PathBuf, name: String, text: &str, found: Vec<Hit>) -> Group {
-        let mut group = Group { path, name, lines: String::new(), hits: Vec::new(), starts: Vec::new() };
+        let mut group =
+            Group { path, name, lines: String::new(), hits: Vec::new(), starts: Vec::new(), document: false };
         // Where the last line kept was in the note, and where it is now.
         let mut last: Option<(Range<usize>, usize)> = None;
         for hit in found {
@@ -56,6 +59,19 @@ impl Group {
             });
         }
         group
+    }
+
+    pub(super) fn of_document(path: PathBuf, name: String, lines: String, hits: Vec<Hit>) -> Group {
+        Group { path, name, lines, starts: (0..hits.len()).collect(), hits, document: true }
+    }
+
+    /// What a row says of where a match is: its line, or its page if there is one.
+    fn place(&self, hit: &Hit) -> String {
+        match (self.document, hit.line) {
+            (false, line) => line.to_string(),
+            (true, 0) => String::new(),
+            (true, page) => format!("p. {page}"),
+        }
     }
 }
 
@@ -93,6 +109,7 @@ pub(super) struct VaultFind {
     /// The replace line shows.
     replace: bool,
     options: logic::search::FindOptions,
+    /// The notes, then the documents.
     groups: Vec<Group>,
     /// Notes whose matches are hidden under their header.
     folded: HashSet<PathBuf>,
@@ -108,6 +125,7 @@ pub(super) struct VaultFind {
     /// The search, and the notes (`seen`), the results were computed for.
     asked: Option<Swap>,
     seen: u64,
+    pub(super) documents: documents::DocumentFind,
     _fields: [gpui::Subscription; 2],
 }
 
@@ -138,10 +156,53 @@ impl VaultFind {
         rows
     }
 
-    /// Matches and notes listed.
-    fn counts(&self) -> (usize, usize) {
-        let each = self.groups.iter().map(|group| self.kept(group).count()).filter(|&n| n > 0);
-        each.fold((0, 0), |(hits, notes), n| (hits + n, notes + 1))
+    /// Matches, notes and documents listed.
+    fn counts(&self) -> (usize, usize, usize) {
+        let each = self.groups.iter().map(|group| (group.document, self.kept(group).count())).filter(|(_, n)| *n > 0);
+        each.fold((0, 0, 0), |(hits, notes, documents), (document, n)| {
+            (hits + n, notes + usize::from(!document), documents + usize::from(document))
+        })
+    }
+
+    /// The vault they are in is left.
+    pub(super) fn forget_documents(&mut self) {
+        self.documents = Default::default();
+        self.list_documents(Vec::new());
+    }
+
+    /// What a row shows: the lists change under the selection.
+    fn shown(&self, row: &Row) -> (PathBuf, Option<usize>) {
+        match *row {
+            Row::Note(g) => (self.groups[g].path.clone(), None),
+            Row::Hit(g, hit) => (self.groups[g].path.clone(), Some(self.groups[g].starts[hit])),
+        }
+    }
+
+    /// The row the arrows chose. The first is where they start from: it is the first of any list.
+    fn chosen(&self) -> Option<(PathBuf, Option<usize>)> {
+        self.rows().get(self.sel).filter(|_| self.sel > 0).map(|row| self.shown(row))
+    }
+
+    fn choose(&mut self, chosen: Option<(PathBuf, Option<usize>)>) {
+        let rows = self.rows();
+        let at = chosen.and_then(|chosen| rows.iter().position(|row| self.shown(row) == chosen));
+        self.sel = at.unwrap_or(self.sel).min(rows.len().saturating_sub(1));
+    }
+
+    fn list_notes(&mut self, notes: Vec<Group>) {
+        let chosen = self.chosen();
+        // Those of another search go at once.
+        let behind = self.documents.is_behind();
+        let listed = std::mem::replace(&mut self.groups, notes);
+        self.groups.extend(listed.into_iter().filter(|group| group.document && !behind));
+        self.choose(chosen);
+    }
+
+    pub(super) fn list_documents(&mut self, documents: Vec<Group>) {
+        let chosen = self.chosen();
+        self.groups.retain(|group| !group.document);
+        self.groups.extend(documents);
+        self.choose(chosen);
     }
 
     /// The bytes of the dismissed matches of a note: they stay as they are.
@@ -210,6 +271,7 @@ impl Shell {
             stop: Default::default(),
             asked: None,
             seen: 0,
+            documents: Default::default(),
             _fields: fields,
         }
     }
@@ -227,8 +289,10 @@ impl Shell {
     /// search stay until then.
     pub(super) fn vault_search(&mut self, cx: &mut Context<Self>) {
         let seen = self.notes_seen();
-        let Some(find) = &mut self.vault_find else { return };
+        let Some(find) = &self.vault_find else { return };
         let swap = find.swap(cx);
+        self.search_documents(&swap.query, swap.options, cx);
+        let Some(find) = &mut self.vault_find else { return };
         let same =
             find.asked.as_ref().is_some_and(|asked| (&asked.query, asked.options) == (&swap.query, swap.options));
         if same && find.seen == seen {
@@ -242,7 +306,8 @@ impl Shell {
         find.stop.store(true, Ordering::Relaxed);
         find.stop = Arc::default();
         if swap.query.is_empty() || logic::search::broken(&swap.query, swap.options) {
-            (find.groups, find.busy) = (Vec::new(), None);
+            find.busy = None;
+            find.list_notes(Vec::new());
             return cx.notify();
         }
         let mut notes: Vec<_> = self.notes.iter().map(|note| (note.path.clone(), note.name.clone())).collect();
@@ -258,9 +323,8 @@ impl Shell {
             let groups = work.await;
             this.update(cx, |this, cx| {
                 if let Some(find) = &mut this.vault_find {
-                    find.groups = groups;
                     find.busy = None;
-                    find.sel = find.sel.min(find.rows().len().saturating_sub(1));
+                    find.list_notes(groups);
                 }
                 cx.notify();
             })
@@ -278,7 +342,7 @@ impl Shell {
         cx.notify();
     }
 
-    /// Enter: a match opens its note on it; a note's header folds or unfolds it.
+    /// Enter: a match opens its note on it, or its document; a header folds or unfolds.
     fn vault_open_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(row) = self.vault_find.as_ref().and_then(|find| find.rows().get(find.sel).copied()) else { return };
         self.vault_open(row, window, cx);
@@ -296,18 +360,19 @@ impl Shell {
             }
             Row::Hit(g, h) => {
                 let (path, at, swap) = (find.groups[g].path.clone(), find.groups[g].starts[h], find.swap(cx));
+                let document = find.groups[g].document;
                 if !path.is_file() {
-                    return self.say(
-                        Tone::Failed,
-                        format!(
-                            "{} {}",
-                            tr("This note is no longer there:", "Cette note n'est plus là :"),
-                            vault::shown(&path)
-                        ),
-                        cx,
-                    );
+                    let gone = match document {
+                        true => tr("This document is no longer there:", "Ce document n'est plus là :"),
+                        false => tr("This note is no longer there:", "Cette note n'est plus là :"),
+                    };
+                    return self.say(Tone::Failed, format!("{gone} {}", vault::shown(&path)), cx);
                 }
                 self.open(&path, window, cx);
+                // The system's reader shows it, and cannot be told the page.
+                if document {
+                    return;
+                }
                 self.pane().editor.clone().update(cx, |editor, cx| editor.show_match(&swap, at, window, cx));
             }
         }
@@ -351,8 +416,16 @@ impl Shell {
     #[cfg(test)]
     pub(super) fn vault_state(&self, cx: &App) -> Option<(String, usize, usize, usize, usize)> {
         let find = self.vault_find.as_ref()?;
-        let (hits, notes) = find.counts();
+        let (hits, notes, documents) = find.counts();
+        let notes = notes + documents;
         Some((find.query.read(cx).text().to_string(), hits, notes, find.rows().len(), find.sel))
+    }
+
+    /// Where each match is, as its row says it, for a test.
+    #[cfg(test)]
+    pub(super) fn vault_places(&self) -> Vec<String> {
+        let groups = self.vault_find.iter().flat_map(|find| &find.groups);
+        groups.flat_map(|group| group.hits.iter().map(|hit| group.place(hit))).collect()
     }
 
     /// The match `i` of the first note as its row shows it, where it is, and the width up to its end, for a test.
@@ -407,19 +480,28 @@ impl Shell {
         };
         let flip = |option| cx.listener(move |this, _: &gpui::ClickEvent, _, cx| this.vault_flip(option, cx));
         let swap = find.swap(cx);
-        let (hits, notes) = find.counts();
+        let (hits, notes, documents) = find.counts();
         let said = if swap.query.is_empty() {
-            tr("Search the text of every note", "Chercher dans le texte de toutes les notes").to_string()
+            tr(
+                "Search the text of every note and document",
+                "Chercher dans le texte de toutes les notes et de tous les documents",
+            )
+            .to_string()
         } else if logic::search::broken(&swap.query, swap.options) {
             tr("Invalid expression", "Expression invalide").to_string()
-        } else if find.busy.is_some() && find.groups.is_empty() {
+        } else if (find.busy.is_some() || find.documents.busy.is_some()) && hits == 0 {
             tr("Searching…", "Recherche…").to_string()
         } else if hits == 0 {
             tr("No results", "Aucun résultat").to_string()
         } else {
             let matches = logic::lang::plural(hits, ("match", "passage"), ("matches", "passages"));
             let in_notes = logic::lang::plural(notes, ("note", "note"), ("notes", "notes"));
-            format!("{hits} {matches} · {notes} {in_notes}")
+            let in_documents = logic::lang::plural(documents, ("document", "document"), ("documents", "documents"));
+            let mut said = format!("{hits} {matches}");
+            for (count, of) in [(notes, in_notes), (documents, in_documents)].iter().filter(|(count, _)| *count > 0) {
+                said += &format!(" · {count} {of}");
+            }
+            said
         };
         let chevron = ui::widgets::button(
             "vault-chevron",
@@ -485,7 +567,8 @@ impl Shell {
                     .text_size(t.font_small())
                     .text_color(t.soft)
                     .child(said),
-            );
+            )
+            .children(self.render_documents_line(cx));
         let rows = find.rows().len();
         let list = uniform_list("vault-rows", rows, cx.processor(Self::render_vault_rows))
             .track_scroll(&find.scroll)
@@ -533,7 +616,7 @@ impl Shell {
     fn vault_excerpt(&self, group: &Group, hit: &Hit, window: &Window) -> (String, Range<usize>) {
         let t = self.theme;
         // Around the text: the margins, the line number (a digit is about 6.6 px), the button, the gaps between them.
-        let number = (hit.line.to_string().len() as f32 * 6.7).max(22.);
+        let number = (group.place(hit).len() as f32 * 6.7).max(22.);
         let room = self.split_width() - t.px(AROUND_HIT + number);
         // A match longer than any row is not measured: it starts as far left as it can.
         let mut before = if hit.at.len() > 400 { 3 } else { 40 };
@@ -576,7 +659,19 @@ impl Shell {
                     )
                     .debug_selector(move || format!("vault-row-{i}"))
                     .when(chosen, |d| d.bg(t.code_bg))
-                    .when(find.replace, |d| {
+                    .when(group.document, |d| {
+                        let document = path.clone();
+                        d.child(
+                            ui::widgets::button(("vault-document-note", i), "i-book.svg", false, t)
+                                .debug_selector(move || format!("vault-document-note-{i}"))
+                                .tooltip(ui::widgets::tip(tr("Open its note", "Ouvrir sa note"), String::new(), t))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.open_note_of(&document, window, cx);
+                                })),
+                        )
+                    })
+                    .when(find.replace && !group.document, |d| {
                         d.child(
                             ui::widgets::button(("vault-note-replace", i), "replace-all.svg", false, t)
                                 .debug_selector(move || format!("vault-note-replace-{i}"))
@@ -625,7 +720,7 @@ impl Shell {
                                 .font_family(t.mono)
                                 .text_size(t.px(11.))
                                 .text_color(t.soft)
-                                .child(hit.line.to_string()),
+                                .child(group.place(hit)),
                         )
                         .child(
                             div()

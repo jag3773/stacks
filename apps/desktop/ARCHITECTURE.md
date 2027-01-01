@@ -50,7 +50,7 @@ each, all `impl Shell`:
 | `library_notes.rs` | open notes the library is about to change or has renamed: `ready_for_library` before, `follow_library_moves` after |
 | `library_places.rs`, `library_add.rs` | the Library and Inbox rows with their counts; adding a source, by lookup or by hand |
 | `library_auto.rs`, `library_watch.rs`, `library_work.rs` | what the library does by itself while `app.automations` is on: the loop and its messages; what changed and what to do about it, off the UI thread; doing one thing |
-| `library_inbox.rs`, `library_pdf.rs`, `library_tablet.rs` | the inbox page; finding a PDF, its highlights, completing a source; the tablet folder and the question about two copies |
+| `library_inbox.rs`, `library_pdf.rs`, `library_tablet.rs` | the inbox page; finding a PDF, its highlights, expanding them with Parabloom, completing a source; the tablet folder and the question about two copies |
 | `library_batch.rs`, `library_merge.rs`, `library_upkeep.rs`, `library_repair.rs` | many sources changed at once, and the undo they all share (`take_back`, `Undo::Library`); duplicates and their merge; a lookup again and a new citekey; attachments repaired |
 | `library_health.rs`, `library_health_rows.rs` | the page of the library's health, a `HealthPage` whose `library` is set: checked while it is open; its lines and their buttons |
 | `library_menu.rs` | what the library adds to the menu of files |
@@ -65,6 +65,7 @@ each, all `impl Shell`:
 | `palette_open.rs` | every way the palette opens: notes, commands, outline, questions |
 | `help.rs`, `keymap.rs` | the help panel; `keymap.rs`: the help's layout (sections, text rows) and the installation of the shortcuts; `command_table.rs`: the command table, one `CommandSpec` per action (typed: label, icon, group, help line, editable flag, default keys, and what the window does on the action), from which the palette's commands, `defaults`, the help's lines, the context menu's labels and the window's action handlers derive |
 | `travel.rs` | back and forward |
+| `documents.rs` | the documents of the vault in its search: read in the background (`host::catch_up_documents`), found under the notes, and those that cannot be searched |
 | `bases.rs`, `search.rs`, `templates.rs`, `tables.rs`, `diagrams.rs`, `board.rs`, `drops.rs`, `capture.rs`, `print.rs` | one feature each |
 | `health.rs` | the vault health page (`Cover::Health`), shown in place of the note like a list page, opened by `VaultHealth` in the command table; scans off the UI thread with `logic/health.rs`, only while shown |
 | `sharing.rs` | the document-aware Share / Export menu, clipboard formats and save-copy dialog; pure text conversion in `logic/sharing.rs`, atomic no-replace copies in `platform/export.rs` |

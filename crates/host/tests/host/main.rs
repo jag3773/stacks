@@ -9,6 +9,7 @@ mod made;
 #[path = "../../../../xtask/src/make_vault.rs"]
 mod make_vault;
 
+mod documents;
 mod doors;
 mod editor;
 mod hostile;
@@ -17,6 +18,7 @@ mod journeys;
 mod killed;
 mod large;
 mod names;
+mod parabloom;
 mod reading;
 mod series;
 mod server;

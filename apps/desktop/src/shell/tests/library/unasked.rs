@@ -89,7 +89,8 @@ fn what_waits_its_turn_stops_with_the_setting(cx: &mut TestAppContext) {
     for _ in 0..5 {
         pass(1000, cx);
     }
-    // The settings are read once the library is free: here the switch of the page is what turns them off.
+    // The switch of the page turns them off, in the file too: it may be read again before the work that waits.
+    write(&root, ".stacks/library.json", r#"{"app": {"automations": false}, "extractOnPdfSave": true}"#);
     shell.update(cx, |s, _| {
         let library = &s.library.shelf.as_ref().unwrap().library;
         let mut settings = ::library::settings::Settings::clone(&library.settings());

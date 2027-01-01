@@ -235,7 +235,7 @@ pub(super) const TABLE: &[Spec] = &[
         ("Only forward in the list of statuses.", "Seulement vers l'avant dans la liste des états."), Choice(statuses_or_none), any, status_after_extraction),
     spec!("extract-on-save" HIGHLIGHTS ("Take the highlights when a PDF is saved", "Prendre les surlignages quand un PDF est enregistré"), ("", ""), Automatic, on extract_on_pdf_save),
     spec!("pre-extraction-command" HIGHLIGHTS ("Command to run on a PDF first", "Commande à lancer d'abord sur un PDF"),
-        ("A program of this computer, run for each PDF: {in} and {out} are its files. Empty: none.", "Un programme de cet ordinateur, lancé pour chaque PDF : {in} et {out} sont ses fichiers. Vide : aucun."), Text, any, pre_extraction_command),
+        ("A program of this computer, run for each PDF: {in} and {out} are its files. To expand every highlight to its paragraph: parabloom {in} {out}. Empty: none.", "Un programme de cet ordinateur, lancé pour chaque PDF : {in} et {out} sont ses fichiers. Pour étendre chaque surlignage à son paragraphe : parabloom {in} {out}. Vide : aucun."), Text, any, pre_extraction_command),
     spec!("tablet-folder" TABLET ("Tablet folder", "Dossier de la tablette"),
         ("A folder outside the vault, that a reading app syncs. Empty: none.", "Un dossier hors du coffre, qu'une app de lecture synchronise. Vide : aucun."), Folder, outside_folder, tablet_folder),
     spec!("send-status" TABLET ("Status that sends a PDF there", "État qui y envoie un PDF"), ("", ""), Choice(statuses_or_none), any, send_status),

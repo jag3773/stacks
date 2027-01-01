@@ -6,6 +6,7 @@
 pub mod atomic;
 pub mod backup;
 pub mod clock;
+pub mod companion;
 pub mod config;
 pub mod export;
 pub mod figure;

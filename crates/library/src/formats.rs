@@ -15,12 +15,14 @@ mod epub;
 mod markup;
 mod mobi;
 mod office;
+mod reading;
 
 pub use archive::{MAX_ENTRY_BYTES, zip_complete};
 pub use epub::read_epub;
 pub use markup::{decode_xml, markup_text};
 pub use mobi::{mobi_complete, read_mobi};
 pub use office::{read_docx, read_odt};
+pub use reading::{DocumentFormat, MAX_DOCUMENT_TEXT, document_format, read_pages};
 
 use logic::lang::tr;
 

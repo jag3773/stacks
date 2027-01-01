@@ -85,6 +85,7 @@ actions!(
         ProcessInbox,
         FindPdf,
         ExtractHighlights,
+        ExpandHighlights,
         SendToTablet,
         CheckTablet,
         ShowTablet,

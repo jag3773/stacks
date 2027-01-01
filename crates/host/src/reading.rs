@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, sync::PoisonError};
 
 use library::{
     extract::{ExtractSummary, extract},
+    library::{Kept, Library},
     pdf::PdfReader,
     roundtrip::{FileStat, TabletHost, run_pre_extraction, sha256},
     traits::LibraryError,
@@ -30,7 +31,21 @@ impl Shelf {
         let Some(pdf) = self.library.pdf_of(note).filter(|_| run_command && !command.is_empty()) else {
             return Ok(Extracted { summary: self.extract(note)?, trouble: None });
         };
-        let ours = self.library.vault().read_bytes(&pdf)?;
+        self.extract_through(command, note, &pdf, &self.library, None).await
+    }
+
+    /// Runs `command` on the PDF of a note, puts what it gives in its place, and writes its annotations in the note.
+    /// The note is edited through `library`, and the way back for the PDF is kept in `kept`.
+    pub(crate) async fn extract_through(
+        &self,
+        command: &str,
+        note: &VaultPath,
+        pdf: &VaultPath,
+        library: &Library,
+        kept: Option<&Kept>,
+    ) -> Result<Extracted, LibraryError> {
+        let extract_as_is = || extract(library, &Pdfium, note, None);
+        let ours = self.library.vault().read_bytes(pdf)?;
         let made = run_pre_extraction(&self.computer, command, &ours, pdf.name()).await.and_then(|made| {
             let read = Pdfium.annotations(&made).map_err(|e| e.into_library_error(pdf.name()));
             read.map(|_| made)
@@ -38,15 +53,15 @@ impl Shelf {
         let made = match made {
             Ok(made) => made,
             Err(LibraryError::Cancelled) => return Err(LibraryError::Cancelled),
-            Err(e) => return Ok(Extracted { summary: self.extract(note)?, trouble: Some(e.to_string()) }),
+            Err(e) => return Ok(Extracted { summary: extract_as_is()?, trouble: Some(e.to_string()) }),
         };
         if made != ours {
             let turn = self.library.exclusive().await?;
             // Before the write: a watcher may see it at once.
             self.made.lock().unwrap_or_else(PoisonError::into_inner).insert(pdf.clone(), sha256(&made));
-            turn.vault().replace(&pdf, &ours, &made)?;
+            turn.replace_file(pdf, &ours, &made, kept)?;
         }
-        Ok(Extracted { summary: extract(&self.library, &Pdfium, note, Some(&made))?, trouble: None })
+        Ok(Extracted { summary: extract(library, &Pdfium, note, Some(&made))?, trouble: None })
     }
 
     /// The PDF is as the library left it, after a command or a return from the tablet: its annotations are in the

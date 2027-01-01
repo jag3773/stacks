@@ -1,6 +1,6 @@
 # Notices
 
-Our code is MIT, see [`LICENSE`](LICENSE). It builds on the work below, used and not rewritten. Each part keeps its own licence, and every one of them is compatible with MIT.
+Our code is MIT, see [`LICENSE`](LICENSE). It builds on the work below, used and not rewritten. Each part keeps its own licence, and every one of them is compatible with MIT, save Parabloom's: it is under the AGPL, and comes with Stacks as a program of its own, not as a part of ours.
 
 | Component | Use | Licence |
 |---|---|---|
@@ -12,6 +12,7 @@ Our code is MIT, see [`LICENSE`](LICENSE). It builds on the work below, used and
 | [Space Grotesk](https://github.com/floriankarsten/space-grotesk) | The font of titles | SIL Open Font License 1.1, text in `crates/platform/fonts/OFL-SpaceGrotesk.txt` |
 | [PDFium](https://pdfium.googlesource.com/pdfium/) by Google and Foxit | Reading PDFs, as a separate library | BSD-3-Clause and Apache-2.0; its own licence and those of the parts it holds are in the archive below, in `LICENSE` and `licenses/`, and go with every package that ships the library |
 | [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) by Benoît Blanchon | The build of PDFium, release `chromium/8179` | MIT |
+| [Parabloom](https://github.com/jag3773/parabloom) 0.3.0, with [MuPDF](https://mupdf.com/) by Artifex Software | Expanding highlights to whole paragraphs, as a separate program that Stacks runs, unmodified | Its own code is MIT. MuPDF is [AGPL 3.0](https://www.gnu.org/licenses/agpl-3.0.html), so the program as a whole is too. The texts are in [`packaging/parabloom/licences.txt`](packaging/parabloom/licences.txt) and go with every package. [Its whole source, MuPDF's included](https://github.com/jag3773/parabloom/releases/download/v0.3.0/parabloom-v0.3.0-source.tar.gz), is also beside each [release of Stacks](https://github.com/jag3773/stacks/releases) that has it |
 | [citeproc-js](https://github.com/Juris-M/citeproc-js) 2.4.63, copyright (c) 2009-2019 Frank Bennett | Citations and bibliographies in a CSL style, as obsidian-stacks uses it: the unmodified file of the npm package [`citeproc`](https://www.npmjs.com/package/citeproc/v/2.4.63), in `crates/library/src/csl/citeproc/citeproc.js`, built into the app | [CPAL 1.0](https://opensource.org/license/cpal_1-0), for that file alone. Its author also offers the AGPL; Stacks uses it under the CPAL. The text is beside the file, in `CPAL-1.0.txt`. The source is this repository and the npm package |
 | [QuickJS](https://github.com/quickjs-ng/quickjs), through [rquickjs](https://github.com/DelSkayn/rquickjs) | Runs citeproc-js | MIT |
 | [Chicago author-date style](https://github.com/citation-style-language/styles) by the Citation Style Language project and the authors named in the file | The citation style used until the user picks one, as obsidian-stacks bundles it, in `crates/library/src/csl/chicago-author-date.csl` | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), for that file alone |
