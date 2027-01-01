@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use library::{
     annotations::{END_MARKER, START_MARKER},
-    extract::{ExtractSummary, describe_extraction, extract, notes_for},
+    extract::{ExtractSummary, describe_extraction, extract, extract_from, notes_for},
     pdf::{AnnotatedPage, AnnotatedPdf, Opening, PdfReadError, PdfReader, RawAnnotation, TextItem},
     traits::LibraryError,
 };
@@ -73,7 +73,7 @@ fn reference() -> Setup {
 }
 
 fn go(s: &Setup, found: Reading) -> Result<ExtractSummary, LibraryError> {
-    extract(&s.library, &Reader::new(found), &path(NOTE), None)
+    extract(&s.library, &Reader::new(found), &path(NOTE))
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn a_pdf_without_annotations_leaves_a_note_without_a_section_untouched() {
 fn a_note_without_a_pdf_and_a_pdf_that_cannot_be_read_say_so() {
     let s = reference();
     s.vault.disk.put("References/bare.md", "---\ncitekey: bare\n---\n");
-    let bare = extract(&s.library, &Reader::new(two()), &path("References/bare.md"), None);
+    let bare = extract(&s.library, &Reader::new(two()), &path("References/bare.md"));
     assert_eq!(bare, Err(LibraryError::Invalid("bare has no PDF in its attachments property.".into())));
     let why = go(&s, Err(PdfReadError::Encrypted)).unwrap_err().to_string();
     assert_eq!(why, "smith2020.pdf is password-protected; remove the password to extract annotations.");
@@ -164,9 +164,9 @@ fn a_note_of_windows_keeps_its_bytes_and_its_mark() {
 fn a_copy_just_brought_back_is_read_in_place_of_the_file() {
     let s = reference();
     let reader = Reader::new(two());
-    extract(&s.library, &reader, &path(NOTE), Some(b"newer")).unwrap();
+    extract_from(&s.library, &reader, &path(NOTE), &path(PDF), b"newer").unwrap();
     assert_eq!(*reader.1.lock().unwrap(), b"newer");
-    extract(&s.library, &reader, &path(NOTE), None).unwrap();
+    extract(&s.library, &reader, &path(NOTE)).unwrap();
     assert_eq!(*reader.1.lock().unwrap(), b"%PDF");
 }
 
@@ -206,9 +206,14 @@ impl PdfReader for Switching<'_> {
 #[test]
 fn the_highlights_of_one_pdf_are_not_written_as_those_of_another() {
     let s = with(&[(NOTE, TEXT), (PDF, "%PDF"), ("References/attachments/other.pdf", "%PDF other")]);
-    for bytes in [None, Some(&b"newer"[..])] {
+    for given in [false, true] {
         s.vault.disk.put(NOTE, TEXT);
-        let done = extract(&s.library, &Switching(&s, Reader::new(two())), &path(NOTE), bytes);
+        let reader = Switching(&s, Reader::new(two()));
+        let done = if given {
+            extract_from(&s.library, &reader, &path(NOTE), &path(PDF), b"newer")
+        } else {
+            extract(&s.library, &reader, &path(NOTE))
+        };
         assert_eq!(s.text(NOTE), other_pdf());
         assert_eq!(done.unwrap_err().to_string(), TOLD);
     }
@@ -227,7 +232,7 @@ fn a_second_try_looks_at_the_pdf_again_and_the_replaced_file_still_comes_back() 
             disk.put(NOTE, other_pdf());
         }
     });
-    let done = extract(&library, &Reader::new(two()), &path(NOTE), Some(b"newer"));
+    let done = extract_from(&library, &Reader::new(two()), &path(NOTE), &path(PDF), b"newer");
     assert_eq!(s.text(NOTE), other_pdf());
     assert_eq!(done.unwrap_err().to_string(), TOLD);
     let back = run(async { kept.take_back(&s.library.exclusive().await.unwrap()) });

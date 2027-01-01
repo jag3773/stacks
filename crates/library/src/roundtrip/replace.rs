@@ -124,7 +124,7 @@ impl RoundTrip<'_> {
             "est revenu de la tablette ; extraction des annotations…",
         );
         self.ui.notice(&format!("{name} {coming}"));
-        let done = self.extraction.extract(&target.note, bytes).await;
+        let done = self.extraction.extract(&target.note, &target.pdf, bytes).await;
         let failed = tr("came back, but extraction failed", "est revenu, mais l'extraction a échoué");
         if let Some(summary) = self.told(done, name, failed)? {
             self.ui.notice(&summary);

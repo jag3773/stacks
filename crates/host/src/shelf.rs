@@ -9,7 +9,7 @@ use library::{
     automatic::Mode,
     batch_actions::{BatchActions, CompleteKindle},
     completion::Completer,
-    extract::{ExtractSummary, describe_extraction, extract},
+    extract::{ExtractSummary, describe_extraction, extract, extract_from},
     fulltext::FullText,
     identifiers::Identifier,
     importers::plan::ImportPlan,
@@ -151,7 +151,7 @@ impl Shelf {
     }
 
     pub fn extract(&self, note: &VaultPath) -> Result<ExtractSummary, LibraryError> {
-        extract(&self.library, &Pdfium, note, None)
+        extract(&self.library, &Pdfium, note)
     }
 
     pub fn complete<'a>(&'a self, note: &VaultPath) -> BoxFuture<'a, Result<bool, LibraryError>> {
@@ -176,7 +176,12 @@ impl Shelf {
 struct Annotations(Library);
 
 impl Extraction for Annotations {
-    fn extract<'a>(&'a self, note: &'a VaultPath, pdf: &'a [u8]) -> BoxFuture<'a, Result<String, LibraryError>> {
-        async move { extract(&self.0, &Pdfium, note, Some(pdf)).map(|done| describe_extraction(&done)) }.boxed()
+    fn extract<'a>(
+        &'a self,
+        note: &'a VaultPath,
+        pdf: &'a VaultPath,
+        bytes: &'a [u8],
+    ) -> BoxFuture<'a, Result<String, LibraryError>> {
+        async move { extract_from(&self.0, &Pdfium, note, pdf, bytes).map(|done| describe_extraction(&done)) }.boxed()
     }
 }

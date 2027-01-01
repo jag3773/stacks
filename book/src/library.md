@@ -156,7 +156,7 @@ Choose the **Tablet folder** in the settings: a folder that your reading app syn
 
 1. Give a source the status that sends it (`reading` at first), or use **Send PDF to tablet folder**. A copy of its PDF goes there.
 2. Read and highlight on the tablet.
-3. When the file comes back, Stacks brings it into the vault, writes its highlights in the note and changes its status, if the settings name one. **Check tablet folder for returned PDFs** does it at once, and lists what it did.
+3. When the file comes back, Stacks brings it into the vault, writes its highlights in the note and changes its status, if the settings name one. **Check tablet folder for returned PDFs** does it at once, and lists what it did. If you gave the source another PDF meanwhile, the PDF still comes back, but its highlights are not written in the note, and a message says so.
 
 If the PDF changed in both places, Stacks changes nothing by itself. A message offers to **Review**: you see both copies, with their date, their size and how many highlights they have, and choose the one to go on with. The other is kept beside it. `Esc` decides later: the PDF is then named as waiting for your choice, and the next check asks again.
 

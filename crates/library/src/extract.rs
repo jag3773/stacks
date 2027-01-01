@@ -35,21 +35,13 @@ pub fn notes_for(library: &Library, pdf: &VaultPath) -> Result<Vec<VaultPath>, L
     Ok(notes)
 }
 
-pub fn extract(
-    library: &Library,
-    reader: &dyn PdfReader,
-    note: &VaultPath,
-    bytes: Option<&[u8]>,
-) -> Result<ExtractSummary, LibraryError> {
+pub fn extract(library: &Library, reader: &dyn PdfReader, note: &VaultPath) -> Result<ExtractSummary, LibraryError> {
     let Some(pdf) = library.pdf_of(note) else {
         let why = tr("{} has no PDF in its {p} property.", "{} n'a pas de PDF dans sa propriété {p}.");
         let why = why.replace("{p}", library.settings().prop(Attachments)).replace("{}", note.stem());
         return Err(LibraryError::Invalid(why));
     };
-    match bytes {
-        Some(bytes) => extract_from(library, reader, note, &pdf, bytes),
-        None => extract_from(library, reader, note, &pdf, &library.vault().read_bytes(&pdf)?),
-    }
+    extract_from(library, reader, note, &pdf, &library.vault().read_bytes(&pdf)?)
 }
 
 pub fn still_the_pdf(

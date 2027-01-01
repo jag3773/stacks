@@ -35,7 +35,7 @@ impl Shelf {
         library: &Library,
         kept: Option<&Kept>,
     ) -> Result<Extracted, LibraryError> {
-        let extract_as_is = || extract(library, &Pdfium, note, None);
+        let extract_as_is = || extract(library, &Pdfium, note);
         let ours = self.library.vault().read_bytes(pdf)?;
         let made = run_pre_extraction(&self.computer, command, &ours, pdf.name()).await.and_then(|made| {
             let read = Pdfium.annotations(&made).map_err(|e| e.into_library_error(pdf.name()));

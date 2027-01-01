@@ -4,7 +4,7 @@ use futures::{FutureExt, future::BoxFuture, lock::Mutex};
 use host::{Computer, Pdfium};
 use library::{
     automatic::Mode,
-    extract::extract,
+    extract::extract_from,
     file_import,
     maintenance::{apply_repair, check, duplicate_groups},
     merge::{merge, plan_merge},
@@ -60,8 +60,13 @@ impl TabletHost for Quick {
 struct Extract<'a>(&'a Shelf);
 
 impl Extraction for Extract<'_> {
-    fn extract<'a>(&'a self, note: &'a VaultPath, pdf: &'a [u8]) -> BoxFuture<'a, Result<String, LibraryError>> {
-        async move { extract(&self.0.library, &Pdfium, note, Some(pdf)).map(|done| format!("{done:?}")) }.boxed()
+    fn extract<'a>(
+        &'a self,
+        note: &'a VaultPath,
+        pdf: &'a VaultPath,
+        bytes: &'a [u8],
+    ) -> BoxFuture<'a, Result<String, LibraryError>> {
+        async move { extract_from(&self.0.library, &Pdfium, note, pdf, bytes).map(|done| format!("{done:?}")) }.boxed()
     }
 }
 

@@ -101,7 +101,7 @@ A filter of a `.base` file is read into a tree by `crates/logic/src/base/expr.rs
 
 Parabloom comes with the app as a separate program. The app runs it on the PDF of a source with **Expand highlights to whole paragraphs**, or as the optional command before extraction.
 
-- The note is read again before the PDF is replaced, and at each try to write the note. If its PDF is another one by then, the work stops with a message. What was already replaced can still be undone.
+- The note is read again before the PDF is replaced, and at each try to write the note. If its PDF is another one by then, the work stops with a message. After **Expand highlights to whole paragraphs**, what was already replaced can still be undone; the optional command offers no undo. A PDF back from the tablet is checked the same way: it comes home, and its highlights are written only if it is still the PDF of the note.
 - Undo keeps the PDF (256 MB at most) and the text of the note before and after (64 MiB together). What would go over is refused before it is written, so that a replaced PDF never loses its undo.
 - The vault cannot be switched while a library job that cannot be stopped runs: its undo would go with the vault.
 

@@ -123,12 +123,17 @@ pub struct FakeExtraction {
 }
 
 impl Extraction for FakeExtraction {
-    fn extract<'a>(&'a self, note: &'a VaultPath, pdf: &'a [u8]) -> BoxFuture<'a, Result<String, LibraryError>> {
+    fn extract<'a>(
+        &'a self,
+        note: &'a VaultPath,
+        _: &'a VaultPath,
+        bytes: &'a [u8],
+    ) -> BoxFuture<'a, Result<String, LibraryError>> {
         async move {
             if self.fails {
                 return Err(LibraryError::Io("no room".into()));
             }
-            let count = FakeReader.annotations(pdf).map_or(0, |read| read.pages[0].annotations.len());
+            let count = FakeReader.annotations(bytes).map_or(0, |read| read.pages[0].annotations.len());
             let set = self.library.edit_properties(note, |p| {
                 p.set("highlights", count.to_string().as_str().into());
                 Ok(())

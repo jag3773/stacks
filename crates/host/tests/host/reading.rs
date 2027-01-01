@@ -1,6 +1,9 @@
 use library::settings::Settings;
 
-use super::{journeys::paper, *};
+use super::{
+    journeys::{Ui, paper},
+    *,
+};
 
 const NOTE: &str = "References/a.md";
 const PDF: &str = "References/attachments/a b.pdf";
@@ -68,6 +71,44 @@ fn a_pdf_the_note_no_longer_has_is_not_replaced() {
     assert_eq!(d.text(NOTE), switched);
     assert!(done.unwrap_err().to_string().starts_with("The PDF of a is another one since"));
     assert!(!shelf.is_ours(&path(PDF)));
+}
+
+#[cfg(unix)]
+#[test]
+fn the_highlights_of_a_returned_pdf_are_not_written_as_those_of_another() {
+    if !made::pdfium() {
+        return;
+    }
+    let second = "References/attachments/second.pdf";
+    let note = "---\nattachments: [\"[[a b.pdf]]\"]\n---\nMine.\n";
+    let switched = note.replace("a b.pdf", "second.pdf");
+    let (d, other) = (disk(&[(NOTE, note)]), TempDir::new("tablet-switched"));
+    put(&d.root, PDF, paper(false));
+    put(&d.root, second, paper(false));
+    put(&other, "note.md", &switched);
+    d.index.catch_up().unwrap();
+    let shelf = d.shelf(&server::empty());
+    let (next, now) = (other.join("note.md"), d.root.join(NOTE));
+    let command = format!("cp {{in}} {{out}} && cp '{}' '{}'", next.display(), now.display());
+    let tablet = other.join("tablet");
+    fs::create_dir(&tablet).unwrap();
+    block_on(async {
+        shelf.library.exclusive().await?.change_settings(|s| {
+            s.tablet_folder = tablet.to_str().unwrap().into();
+            s.pre_extraction_command = command.clone();
+            s.return_status = String::new();
+        })
+    })
+    .unwrap();
+    let ui = Ui::default();
+    let trip = shelf.round_trip(&ui);
+    block_on(trip.send(&path(NOTE))).unwrap();
+    fs::write(tablet.join("a b.pdf"), paper(true)).unwrap();
+    assert_eq!(block_on(trip.check_all(true)), Ok(1));
+    assert!(fs::read(d.root.join(PDF)).unwrap() == paper(true), "what was read on the tablet is home");
+    assert_eq!(d.text(NOTE), switched);
+    let told = ui.0.lock().unwrap().join("\n");
+    assert!(told.contains("extraction failed: The PDF of a is another one since"), "{told}");
 }
 
 #[test]

@@ -27,7 +27,7 @@ fn a_pdf_of_the_vault_is_extracted_into_its_note_and_nothing_new_changes_nothing
     let vault = Arc::new(vault);
     let links = Arc::new(VaultLinks::new(vault.clone()));
     let library = Library::new(vault.clone(), links, Arc::new(FixedClock::at(2026, 1, 31)), Settings::default());
-    let go = || extract(&library, &Pdfium, &path(NOTE), None).unwrap();
+    let go = || extract(&library, &Pdfium, &path(NOTE)).unwrap();
     let first = go();
     assert_eq!((first.count, first.changed), (1, true));
     let note = vault.text(NOTE).unwrap();

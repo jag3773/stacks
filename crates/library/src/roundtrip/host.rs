@@ -54,5 +54,10 @@ pub trait RoundTripUi: Send + Sync {
 }
 
 pub trait Extraction: Send + Sync {
-    fn extract<'a>(&'a self, note: &'a VaultPath, pdf: &'a [u8]) -> BoxFuture<'a, Result<String, LibraryError>>;
+    fn extract<'a>(
+        &'a self,
+        note: &'a VaultPath,
+        pdf: &'a VaultPath,
+        bytes: &'a [u8],
+    ) -> BoxFuture<'a, Result<String, LibraryError>>;
 }

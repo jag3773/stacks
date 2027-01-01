@@ -166,7 +166,7 @@ fn a_merge_points_every_link_to_the_note_kept() {
 }
 
 #[derive(Default)]
-pub struct Ui(Mutex<Vec<String>>);
+pub struct Ui(pub Mutex<Vec<String>>);
 
 impl RoundTripUi for Ui {
     fn notice(&self, message: &str) {
