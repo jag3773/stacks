@@ -143,7 +143,12 @@ fn a_yes_is_for_the_files_that_were_missing_then(cx: &mut TestAppContext) {
     // The bucket goes away, then comes the yes, then other files disappear.
     fs::rename(&bucket, &away).unwrap();
     click(cx, "dialog-confirm");
-    assert!(until(cx, |cx| said(&shell, cx).contains("En attente")), "{}", said(&shell, cx));
+    let started = std::time::Instant::now();
+    assert!(until(cx, |cx| !said(&shell, cx).contains("50 fichiers")), "{}", said(&shell, cx));
+    assert!(started.elapsed() < std::time::Duration::from_secs(10), "the yes is seen at once");
+    // The bucket is tried for half a minute before it is said to be away: about as long as one `until`.
+    let waits = |cx: &mut Cx| said(&shell, cx).contains("En attente");
+    assert!(until(cx, waits) || until(cx, waits), "{}", said(&shell, cx));
     lose(50, 89);
     fs::rename(&away, &bucket).unwrap();
     assert!(until(cx, |cx| shown(cx, "dialog-confirm")), "{}", said(&shell, cx));

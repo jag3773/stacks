@@ -15,7 +15,7 @@ use store::watch::{Seen, Watch, watch};
 use sync::{
     BucketError, FolderError, SyncError,
     doors::Clock,
-    engine::{Ask, Engine, Report},
+    engine::{Ask, Engine, Report, Step},
 };
 
 use super::{Board, Message, Phase};
@@ -123,6 +123,7 @@ impl Loop {
                     self.rules = rules;
                     watched = self.watch();
                     (times.whole, stopped) = (Instant::now(), false);
+                    self.begin();
                 }
                 Ok(Message::Now { deletions: sure }) => {
                     if sure {
@@ -130,6 +131,7 @@ impl Loop {
                     }
                     self.wait = AGAIN;
                     (times.whole, stopped) = (Instant::now(), false);
+                    self.begin();
                 }
                 Err(RecvTimeoutError::Timeout) => {}
             }
@@ -198,6 +200,11 @@ impl Loop {
                 }
             }
         }
+    }
+
+    /// The user asked: that is seen at once. The bucket may take half a minute to say that it is away.
+    fn begin(&self) {
+        self.board.set(|s| s.phase = Phase::Working(Step::Looking));
     }
 
     /// The time to wait now, and twice as long the next time.
