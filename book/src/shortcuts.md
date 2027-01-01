@@ -76,7 +76,13 @@ Every line of the help panel (`F1`), with the default keys of Linux and Windows.
 | `Ctrl+P › name this vault` | Name this vault: a short name for the switcher |
 | `Ctrl+P › colour` | Colour of this vault: a band at the top of the rail, to see at a glance where you write |
 | `Ctrl+P › terminal` | Open a terminal in the vault |
-| `Ctrl+Shift+S` | Sync the vault with git: commit, receive, merge, send; a conflict keeps both versions as two notes |
+|  | Set up Stacks Sync: this vault kept the same on your devices, encrypted, through a bucket of your own |
+|  | Join a vault of another device, with the code it shows (also on the welcome screen) |
+|  | Stacks Sync: let another device in this vault, with a code good for ten minutes |
+|  | Stacks Sync: look at every file now, without waiting |
+|  | Stacks Sync: pause it for this vault, or take it up again |
+|  | Stacks Sync: its state, the devices, what this device leaves out |
+| `Ctrl+Shift+S` | Sync with git: commit, receive, merge, send; a conflict keeps both versions as two notes |
 | `Ctrl+P › clone` | Clone a vault from a git address (also on the welcome screen) |
 | `Ctrl+P › health` | Vault health: broken links, orphans, unused pictures, empty notes, conflict copies, fixed in one click (nothing is deleted) |
 | A cloud folder | iCloud, Dropbox, Google Drive, Syncthing: put the vault there, nothing else; never a git repository inside one |

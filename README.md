@@ -13,7 +13,7 @@ Stacks is a fast desktop app for a vault of Markdown notes and a research librar
 - **Fast on a large vault**: a persistent index, nothing heavy on the interface thread, lists that draw only what shows.
 - **Safe with your files**: files stay the source of truth, writes are atomic, and a note you did not edit keeps every byte.
 
-Later phases add a PDF viewer, search inside documents, sync, and a light phone app.
+It syncs a vault between devices through a bucket of your own, encrypted before it leaves the computer; `stacks-sync` does the same on a machine with no window. Later phases add a PDF viewer, search inside documents, and a light phone app.
 
 ## Build it
 

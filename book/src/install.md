@@ -35,7 +35,7 @@ The licences of everything in the app are in `Stacks.app/Contents/Resources/Lice
 ```bash
 git clone https://github.com/jag3773/stacks.git
 cd stacks
-cargo build --release --locked -p stacks
+cargo build --release --locked -p stacks -p stacks-sync
 cargo xtask pdfium
 scripts/bundle-macos.sh target/release/stacks 0.1.0 dist/stacks-macos.dmg target/pdfium
 ```
@@ -90,7 +90,15 @@ make                    # compiles, fetches PDFium, gathers the licences
 sudo make install       # PREFIX=/usr/local by default, PREFIX=/usr for a system-wide install
 ```
 
-`make install` adds the `stacks` command, the library that reads PDFs, an entry in your application menu, and its icon. `sudo make uninstall` removes them.
+`make install` adds the `stacks` and `stacks-sync` commands, the service that runs `stacks-sync`, the library that reads PDFs, an entry in your application menu, and its icon. `sudo make uninstall` removes them.
+
+## stacks-sync
+
+The program that [syncs a vault](sync.md#without-a-window-stacks-sync) on a computer without a window.
+
+- **Linux**: once there is a release, take `stacks-sync-linux-x86_64.tar.gz` or `stacks-sync-linux-aarch64.tar.gz`. It needs nothing else installed, and works on any distribution. The archive's README says where to put its two files.
+- **macOS**: it comes with the app, at `/Applications/Stacks.app/Contents/MacOS/stacks-sync`.
+- **From source**: `make install` adds it. For it alone, without what the window needs: `cargo build --release --locked -p stacks-sync`.
 
 ## Upgrading
 

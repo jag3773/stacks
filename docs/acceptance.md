@@ -18,7 +18,7 @@ git commit -m "before the trial"
 
 If the vault is not in git, run `git init` in place of the `git remote` line.
 
-- **Remove the remote.** Otherwise **Sync the vault** would send the trial to your real repository.
+- **Remove the remote.** Otherwise **Sync with git** would send the trial to your real repository.
 - **Mind the tablet folder.** It is outside the vault, so the copy still names the real one. In the library's settings, point **Tablet folder** at a trial folder before you test it.
 - **Leave Obsidian's vault alone.** Open only the copy in Stacks. Do not turn on **File, complete and export by itself** yet, except where a line says so.
 
@@ -82,7 +82,54 @@ Drop each in the inbox folder, then run **Process inbox now**.
 - [ ] `git status` and `git diff` show only what you meant to change. Look for properties put in another order, changed quotes, and changed line endings.
 - [ ] `git status --short .obsidian` prints nothing, if git follows that folder. If it does not, compare it with the real vault: `diff -r ~/Vault/.obsidian ~/Vault-trial/.obsidian`, with Obsidian closed since the copy.
 
-## 10. Speed
+## 10. Sync
+
+Needs a Mac with the app, a Linux computer with `stacks-sync`, and a Cloudflare account. Use the copy, never the vault you live in. The [sync page](../book/src/sync.md) says how each step is done, and [the report](sync-spike-report.md) what was tried without you.
+
+**The bucket**
+
+- [ ] Make a private R2 bucket for the trial, and a token with **Object Read & Write** for that bucket only.
+- [ ] On the Mac, start sync for the copy. Stacks accepts the bucket **without** being told to allow a classical key exchange. This is the one thing nobody could check before you: if it says "the server offers no post-quantum key exchange", stop and report it.
+- [ ] The first upload ends. Note the time it took, and the size of the vault.
+- [ ] Look at the bucket in the dashboard: names of numbers and letters under `stacks/`, and nothing you can read.
+- [ ] macOS asks for your keychain password once at most, and not again after a restart. `Stacks.app/Contents/MacOS/stacks-sync` is another program to macOS: note what it asks.
+
+**The second device**
+
+- [ ] On the Linux computer, unpack `stacks-sync-linux-….tar.gz`: it starts with nothing else installed.
+- [ ] Pair it from the Mac with a code. Both show the same number.
+- [ ] Use the same code again: it is refused. Let another one wait eleven minutes: it is refused.
+- [ ] The files are all there. Compare the two folders, leaving out what the rules leave out.
+- [ ] Start the service, in a folder whose name has a space and an accent. Restart the computer without logging in: it syncs.
+- [ ] Type in a note on the Mac: it reaches the Linux computer in a few seconds. Try the other way.
+
+**Rules**
+
+- [ ] On the Linux computer, leave out PDFs. Nothing is deleted on either side.
+- [ ] Take the rule away: they are synced again.
+- [ ] On both, take away the rule for `.obsidian/`: the settings of Obsidian arrive. Put it back.
+
+**Beside git**
+
+- [ ] With a repository on the Mac only, `git status` shows what the other device wrote as changes not committed.
+- [ ] Start a merge that conflicts. Sync says that it waits, and no `<<<<<<<` reaches the other device. Finish the merge: it goes on.
+
+**When it goes wrong**
+
+- [ ] Cut the network on both. Change different lines of one note: they are merged when it is back.
+- [ ] The same with the same line: both versions are there, one as a conflict copy, and [vault health](../book/src/health.md) lists it.
+- [ ] Put both computers to sleep for a night: they catch up by themselves.
+- [ ] Move most of the folder away while sync is stopped, then start it: it deletes nothing elsewhere, and asks. Put the files back.
+- [ ] Take the Linux computer off from the Mac, as if it was lost. It says so and stops; what you write next does not reach it. Its token is the Mac's too if it joined with a code of the Mac: make a new one, give it to the Mac with **Change the access key…**, delete the old one, and check that the Mac still syncs.
+
+**A week**
+
+- [ ] Keep both running for a week of work on the copy, with git beside. Note each message you did not understand, each file that did not arrive, and what Cloudflare counts: storage, writes (class A) and reads (class B).
+- [ ] At the end, compare the two folders again.
+
+Only then sync the real vault, with a backup made the same day.
+
+## 11. Speed
 
 The targets are for an Apple silicon Mac and a vault of 21,000 notes ([design, section 5](design.md#5-speed)). None has been measured on a Mac yet. What was measured on Linux is on [the performance page](../book/src/performance.md), and is not a substitute. On that machine, shared and with four cores:
 
@@ -106,7 +153,7 @@ STACKS_VAULT=~/Vault-trial cargo nextest run -p stacks --release --run-ignored o
 | Look for what changed since the last launch | 1 s | |
 | One scroll frame of the library's list, 3,000 sources | 8 ms | |
 
-## 11. The switch
+## 12. The switch
 
 When all of the above holds:
 

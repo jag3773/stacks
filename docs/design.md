@@ -35,7 +35,7 @@ Forking Bref gives the project a working GPUI note app on day one.
 |---|---|
 | Documents | Built-in PDF viewer, in-app highlighting, search inside documents with page numbers, a Parabloom command |
 | Plugin parity | Weekly, quarterly and yearly notes; calendar week rows; task queries; Obsidian Kanban format; Excalidraw and canvas viewing |
-| Sync | Sync service and desktop client |
+| Sync | An encrypted log in a bucket of the owner's, the desktop client and `stacks-sync` (started 2027-01-01, [proposal](proposals/2027-01-01-sync.md)) |
 | Mobile | A light app: search, read, capture, add a source, tasks |
 | Cutover | The owner retires Obsidian |
 
@@ -62,7 +62,7 @@ Bref's own calendar (daily notes) and kanban ship in the first build as Bref has
 - A change to any file Obsidian reads or writes under `.obsidian/`.
 - A changed byte in a note the user did not edit.
 - Two owners for one automation. On a vault where the Stacks plugin is active, the app's inbox filing, tablet watcher and extract-on-return stay off until the owner switches them on.
-- Two sync systems writing one vault copy.
+- Two real-time syncs writing one vault copy. Git beside sync, for history and backup, is supported.
 - Copyleft code linked into the binary. All code here is MIT.
 
 ## 3. Constraints
@@ -188,7 +188,7 @@ crates/logic      pure functions: Markdown, wikilinks, front matter, dates, merg
 
 A crate uses only crates in a tier below it. `logic` touches no disk, network or window.
 
-**Kept open for mobile.** `logic` and `library` compile for `wasm32-unknown-unknown` with default features off; CI checks this from phase 1. `library` reaches the outside world through three traits: `Vault` (notes and files), `Http` (lookups) and `Host` (folders outside the vault, external commands). It reaches `pdf` behind a Cargo feature. Later phases add `crates/search`, `crates/sync`, `apps/mobile` and a sync server.
+**Kept open for mobile.** `logic` and `library` compile for `wasm32-unknown-unknown` with default features off; CI checks this from phase 1. `library` reaches the outside world through three traits: `Vault` (notes and files), `Http` (lookups) and `Host` (folders outside the vault, external commands). It reaches `pdf` behind a Cargo feature. `crates/sync` follows the same pattern, with `crates/replica` for a computer's side of it: a phone will have doors of its own and the same engine. Later phases add `crates/search` and `apps/mobile`.
 
 **One host for two programs.** `crates/host` implements those traits on a real computer, and its `Shelf` opens a vault folder and gives the library ready to use. The app and the agent server both use it, so neither has its own way of writing a note or of asking a server. It has no GPUI. The index of an open vault, `host::VaultIndex`, is made to be shared: the app's lists and the library ask the same one, and each write of the library is in it when the call returns.
 
@@ -212,7 +212,7 @@ Every write to the vault goes through `store`, which writes a temporary file and
 These are decisions already made, recorded so the first build does not block them.
 
 - **Document search.** At index time the app extracts each PDF's text by page into a full-text index keyed by content hash. RGA Search's tests define the behaviour: phrases across line breaks, words hyphenated at a line end, straight quotes matching curly ones.
-- **Sync.** A small service holding an ordered change log and content-addressed file storage. Clients encrypt contents and paths before upload. Desktops hold everything; a phone holds notes and fetches attachments on demand. Desktops upload each document's extracted text as its own item so a phone can search inside PDFs it does not hold. Conflicts follow the rule in section 9. The old sync stays the only writer of the live vault until cutover.
+- **Sync.** A bucket of the user's own (Cloudflare R2, or any S3-compatible service) holding an ordered change log and the files' contents; there is no service of ours. Clients encrypt contents and paths before upload, against a quantum computer too. Desktops hold everything; a phone holds notes and fetches attachments on demand. Desktops upload each document's extracted text as its own item so a phone can search inside PDFs it does not hold. Conflicts follow the rule in section 9. The old sync stays the only writer of the live vault until cutover.
 - **Mobile.** Five screens: search, read with light edits, capture, add a source, tasks. GPUI has no Android backend, so a spike tests GPUI's browser build on a phone; if it fails, mobile is a small app in another toolkit over the same `logic` and `library` crates.
 
 ## 11. Phases of the first build
@@ -247,7 +247,7 @@ These are decisions already made, recorded so the first build does not block the
 2. The plugin stays maintained beside the app, sharing the format contract and nothing else.
 3. The owner's other Obsidian plugins (maps, charts, slides, text to speech, mind map, timeline) are not carried over.
 4. All his computers are Macs.
-5. Sync encrypts on the client.
+5. Sync encrypts on the client. Confirmed on 2027-01-01.
 
 ## 14. Left to the builder
 
