@@ -36,11 +36,15 @@ fn obsidian_settings_are_written_only_by_a_vault_open_for_sync() {
     let (own, other) = (path(".obsidian/app.json"), path(".Obsidian/new.json"));
     let refused = |done: Result<(), StoreError>| assert!(matches!(done, Err(StoreError::Outside(_))), "{done:?}");
     refused(app.stage(&own).map(drop));
-    refused(app.stage(&other).map(drop));
+    // A disk that ignores capitals has that folder already, under its own letters.
+    let other_refused = |done: Result<(), StoreError>| {
+        assert!(matches!(done, Err(StoreError::Outside(_) | StoreError::NameTaken(_))), "{done:?}");
+    };
+    other_refused(app.stage(&other).map(drop));
     refused(app.write(&own, b"x"));
     refused(app.trash_holding(&own, &sum("{}")));
     refused(app.rename_holding(&own, &path("b.json"), &sum("{}")).map(drop));
-    refused(app.rename_holding(&path("a.md"), &other, &sum("{}")).map(drop));
+    other_refused(app.rename_holding(&path("a.md"), &other, &sum("{}")).map(drop));
     assert_eq!(text(&root.join(".obsidian/app.json")), "{}");
     receive(&sync, ".obsidian/app.json", "{ }", Some("{}"), 0).unwrap();
     assert_eq!(text(&root.join(".obsidian/app.json")), "{ }");
@@ -68,7 +72,7 @@ fn hidden_files_are_seen_and_what_the_rules_leave_out_is_not_entered() {
     assert_eq!(names(&found), [".hidden/b.bin", "a.md"]);
     assert!(found.skipped.is_empty() && found.blind.is_empty(), "{found:?}");
     let all = vault.find_files(&rules(&[]));
-    assert_eq!(all.files.len(), 7 + usize::from(cfg!(target_os = "macos")));
+    assert_eq!(all.files.len(), 7);
     // Too large for the rules, and there all the same.
     assert_eq!(vault.look(&path("sub/big.pdf")).unwrap().unwrap().size, 10);
     let at = |list: &[&str]| {

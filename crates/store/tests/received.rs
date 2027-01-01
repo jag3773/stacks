@@ -7,13 +7,12 @@ mod common;
 
 use std::{
     fs,
-    io::{Read, Write},
+    io::Write,
     time::{Duration, UNIX_EPOCH},
 };
 
 use common::{path, receive, sum, synced, text};
 use logic::sync::filter::Rules;
-use sha2::{Digest, Sha256};
 use store::StoreError;
 
 #[test]
@@ -80,7 +79,8 @@ fn a_received_file_keeps_the_permissions_of_the_one_it_replaces() {
 #[test]
 fn a_name_the_disk_cannot_hold_is_told_before_anything_is_received() {
     let (root, vault) = synced("sync-long", &[("a.md", "a")]);
-    let long = "é".repeat(150);
+    // Linux counts bytes, and a Mac letters.
+    let long = "é".repeat(260);
     for at in [format!("{long}.md"), format!("new/{long}.md"), format!("new/{long}/a.md")] {
         assert!(vault.stage(&path(&at)).is_err_and(|e| e.is_unholdable()), "{at}");
         assert!(vault.rename_holding(&path("a.md"), &path(&at), &sum("a")).is_err_and(|e| e.is_unholdable()));
@@ -101,6 +101,9 @@ fn peak() -> usize {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_large_file_is_received_and_compared_without_being_held_in_memory() {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+
     const MB: usize = 1 << 20;
     let (root, vault) = synced("sync-large", &[]);
     let piece: Vec<u8> = (0..MB).map(|i| (i * 31 % 251) as u8).collect();
