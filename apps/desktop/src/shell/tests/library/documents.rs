@@ -185,3 +185,40 @@ fn highlights_are_expanded_and_taken_back(cx: &mut TestAppContext) {
     assert_eq!(text(), note);
     assert!(fs::read(root.join("a.pdf")).unwrap() == paper(true));
 }
+
+/// The same failure twice: the message that holds the only copy of a PDF stays, whatever the second one has.
+#[gpui::test]
+fn a_second_failure_leaves_the_first_way_back(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "documents-twice");
+    shell.update(cx, |s, cx| {
+        let kept = Some(Undo::Library(Default::default()));
+        s.say_all(Tone::Failed, "Refusé".into(), kept, None, cx);
+        s.say(Tone::Failed, "Refusé", cx);
+        s.say(Tone::Failed, "Refusé", cx);
+        let held: Vec<bool> = s.toasts.iter().map(|toast| toast.undo.is_some()).collect();
+        assert_eq!(held, [true, false]);
+    });
+}
+
+/// A search that always fails is said, and not done again and again.
+#[gpui::test]
+fn a_search_that_fails_is_done_once(cx: &mut TestAppContext) {
+    let (root, shell, cx, _config) = start(cx, "documents-fails");
+    fs::write(root.join("a.epub"), "no book").unwrap();
+    watch(cx);
+    // The table a search asks has another name: what is read stays as it was, and every search fails.
+    let index = shell.read_with(cx, |s, _| s.indexing.index.clone().unwrap());
+    let base = index.read(|index| index.file().with_file_name("documents.sqlite"));
+    let mut bytes = fs::read(&base).unwrap();
+    let names: Vec<usize> = (0..bytes.len() - 5).filter(|at| bytes[*at..].starts_with(b"grams")).collect();
+    assert!(!names.is_empty());
+    names.iter().for_each(|at| bytes[at + 4] = b'z');
+    fs::write(&base, bytes).unwrap();
+    cx.simulate_keystrokes("secondary-shift-f");
+    cx.simulate_input("phare");
+    // For ever, if each failure started the next search.
+    settle(cx);
+    let state = shell.read_with(cx, |s, _| s.indexing.documents.state);
+    settle(cx);
+    assert_eq!(shell.read_with(cx, |s, _| s.indexing.documents.state), state);
+}

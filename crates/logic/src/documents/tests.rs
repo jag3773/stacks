@@ -150,6 +150,13 @@ fn the_settings_of_the_search_hold() {
 }
 
 #[test]
+fn a_search_pasted_with_control_characters_is_one() {
+    let wanted = Wanted::new("the\0covenant", any()).unwrap();
+    assert!(wanted.grams().iter().all(|gram| !gram.contains(char::is_control)));
+    assert!(has("the covenant", "the\0covenant"));
+}
+
+#[test]
 fn a_text_is_cleaned_before_it_is_kept() {
     assert_eq!(clean("o\u{fb03}ce\r\nﬁn\u{0}e\u{301}"), "office\nfin é");
 }

@@ -13,7 +13,8 @@ impl Shell {
             let said = tr("Reading the documents: {} of {total}", "Lecture des documents : {} sur {total}");
             return Some((said.replace("{}", &number(at)).replace("{total}", &number(total)), false));
         }
-        if let Some(why) = &reading.trouble {
+        let search = self.vault_find.as_ref().and_then(|find| find.documents.trouble.as_ref());
+        if let Some(why) = reading.trouble.as_ref().or(search) {
             let what = tr("The documents could not be searched", "Les documents n'ont pas pu être cherchés");
             return Some((logic::lang::colon(what, why), false));
         }

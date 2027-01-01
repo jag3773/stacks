@@ -94,7 +94,9 @@ fn a_content_is_kept_while_a_file_holds_it() {
     // Under another name, it is not read again. Then no file holds either.
     assert_eq!(documents.place(&file("c.pdf"), "two").unwrap().reading, Reading::Read);
     documents.forget(&[path("c.pdf")]).unwrap();
-    documents.sweep().unwrap();
+    documents.sweep(Some("tw")).unwrap();
+    assert_eq!(documents.pages_with(&[]).unwrap().len(), 1, "spared");
+    documents.sweep(None).unwrap();
     assert!(documents.pages_with(&[]).unwrap().is_empty() && documents.pages_with(&["sai".into()]).unwrap().is_empty());
     // A content that went while it was read.
     documents.add(first.id, &pages(&["late"])).unwrap();

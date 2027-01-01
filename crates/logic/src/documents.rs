@@ -75,7 +75,8 @@ pub fn clean(text: &str) -> String {
 impl Wanted {
     /// `None` when there is nothing to look for, or an expression that does not compile.
     pub fn new(query: &str, options: FindOptions) -> Option<Wanted> {
-        let query: String = query.nfc().collect();
+        // Pasted from a PDF, it may hold what `clean` takes out of the pages.
+        let query: String = query.nfc().map(|c| if c.is_control() { ' ' } else { c }).collect();
         if query.trim().is_empty() || broken(&query, options) {
             return None;
         }

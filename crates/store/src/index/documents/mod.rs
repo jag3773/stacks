@@ -20,7 +20,7 @@ use super::{FileRow, schema};
 use crate::error::StoreError;
 
 const TABLES: schema::Tables =
-    schema::Tables { version: 1, made_by: include_str!("../../../migrations/documents.sql") };
+    schema::Tables { version: 2, made_by: include_str!("../../../migrations/documents.sql") };
 
 /// How far the reading of a content is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -124,9 +124,9 @@ impl Documents {
         self.answer(forgotten)
     }
 
-    /// Removes the contents that no file holds.
-    pub fn sweep(&mut self) -> Result<(), StoreError> {
-        let swept = write::sweep(&mut self.db);
+    /// Removes the contents that no file holds, but those whose hash starts with `spared`.
+    pub fn sweep(&mut self, spared: Option<&str>) -> Result<(), StoreError> {
+        let swept = write::sweep(&mut self.db, spared);
         self.answer(swept)
     }
 

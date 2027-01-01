@@ -30,12 +30,12 @@ pub(super) fn forget(db: &mut Connection, files: &[VaultPath]) -> rusqlite::Resu
     write.commit()
 }
 
-pub(super) fn sweep(db: &mut Connection) -> rusqlite::Result<()> {
+pub(super) fn sweep(db: &mut Connection, spared: Option<&str>) -> rusqlite::Result<()> {
     let write = db.transaction_with_behavior(Immediate)?;
-    let left: Vec<i64> = write
-        .prepare_cached("SELECT id FROM contents WHERE id NOT IN (SELECT content FROM files)")?
-        .query_map([], |row| row.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
+    let sql = "SELECT id FROM contents WHERE id NOT IN (SELECT content FROM files)
+               AND (?1 IS NULL OR substr(hash, 1, length(?1)) <> ?1)";
+    let left: Vec<i64> =
+        write.prepare_cached(sql)?.query_map([spared], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
     for content in left {
         clear(&write, content)?;
         write.execute("DELETE FROM contents WHERE id = ?1", [content])?;

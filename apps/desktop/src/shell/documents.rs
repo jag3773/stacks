@@ -53,6 +53,8 @@ pub(super) struct DocumentFind {
     shown: Option<(String, FindOptions)>,
     seen: u64,
     pub(super) busy: Option<Task<()>>,
+    /// Why the last search failed. It is done again once what was read changes, or another is typed.
+    trouble: Option<String>,
     stop: Arc<AtomicBool>,
 }
 
@@ -101,7 +103,7 @@ impl Shell {
                 (reading.running, reading.progress) = (false, None);
                 match done {
                     Ok((done, left)) => {
-                        // Another program may have read any of them. After a trouble, nothing is listed.
+                        // Another program may have read any of them.
                         let changed = !matches!(done, CaughtUp::Whole { changed: false });
                         if done == CaughtUp::Elsewhere {
                             reading.retry = Some(cx.spawn(async move |this, cx| {
@@ -109,10 +111,10 @@ impl Shell {
                                 this.update(cx, |this, cx| this.read_documents(cx)).ok();
                             }));
                         }
-                        if changed || left != reading.left || reading.trouble.is_some() {
+                        if changed || left != reading.left {
                             reading.state += 1;
-                            cx.notify();
                         }
+                        cx.notify();
                         (reading.left, reading.trouble) = (left, None);
                     }
                     Err(e) => {
@@ -173,6 +175,7 @@ impl Shell {
             return;
         }
         find.documents.stop.store(true, Ordering::Relaxed);
+        let failed = same && find.documents.trouble.is_some();
         let stop = Arc::new(AtomicBool::new(false));
         find.documents = DocumentFind {
             asked: asked.clone(),
@@ -180,6 +183,7 @@ impl Shell {
             stop: stop.clone(),
             shown: find.documents.shown.take(),
             busy: None,
+            trouble: None,
         };
         let Some(wanted) = Wanted::new(query, options) else {
             find.documents.shown = asked;
@@ -194,12 +198,13 @@ impl Shell {
         find.documents.busy = Some(cx.spawn(async move |this, cx| {
             let found = work.await;
             this.update(cx, |this, cx| {
-                // The database was damaged, and is made again: the documents are read again.
-                if let Err(e) = &found {
-                    this.indexing.documents.trouble = Some(e.why());
+                // The database was damaged, and is made again: the documents are read again. Once: a search that
+                // still fails would go round for ever.
+                if found.is_err() && !failed {
                     this.read_documents(cx);
                 }
                 if let Some(find) = &mut this.vault_find {
+                    find.documents.trouble = found.as_ref().err().map(StoreError::why);
                     (find.documents.shown, find.documents.busy) = (asked, None);
                     find.list_documents(found.unwrap_or_default());
                 }

@@ -136,9 +136,7 @@ pub fn catch_up_documents(
         }
     }
     // Every file has its content by now, those that moved too. Without PDFium, the PDFs that moved do not.
-    if !no_pdfium {
-        store.sweep()?;
-    }
+    store.sweep(no_pdfium.then_some("Pdf "))?;
     going(total, total);
     Ok(CaughtUp::Whole { changed: total > 0 || !gone.is_empty() })
 }
