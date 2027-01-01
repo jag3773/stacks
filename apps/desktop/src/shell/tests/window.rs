@@ -5,8 +5,10 @@ use platform::config;
 fn badge_is_drawn_up_to_nine(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "badge-drawn");
     let width = |cx: &mut gpui::VisualTestContext, n: usize| {
-        let note =
-            format!("# T\n\n{}\n", (0..n).map(|i| format!("mot{{=={i}==}}{{>>c{i}<<}}")).collect::<Vec<_>>().join(" "));
+        let note = format!(
+            "# T\n\n{}\n",
+            (0..n).map(|i| format!("word{{=={i}==}}{{>>c{i}<<}}")).collect::<Vec<_>>().join(" ")
+        );
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(note, 0, cx)));
         cx.run_until_parked();
         cx.debug_bounds("comments-badge").map(|b| b.size.width)
@@ -66,9 +68,9 @@ fn keys_survive_a_restart(cx: &mut TestAppContext) {
 fn panes_come_back(cx: &mut TestAppContext) {
     let root = TempDir::new("panes");
     let _config = isolated_config(&root);
-    let (left, right) = (root.join("Gauche.md"), root.join("Droite.md"));
-    fs::write(&left, "# Gauche\n").unwrap();
-    fs::write(&right, "# Droite\n").unwrap();
+    let (left, right) = (root.join("Left.md"), root.join("Right.md"));
+    fs::write(&left, "# Left\n").unwrap();
+    fs::write(&right, "# Right\n").unwrap();
     config::keep(config::File::Panes, &format!("0.4\n{}\n", right.display()));
     cx.update(bind_keys);
     cx.update(init_fonts);
@@ -80,7 +82,7 @@ fn panes_come_back(cx: &mut TestAppContext) {
     });
     assert_eq!(open, (0, "row(0.4 0, 0.6 1)".to_string(), vec![Some(left.clone()), Some(right.clone())]));
     cx.simulate_input("x");
-    assert_eq!(shell.read_with(cx, |s, cx| s.panes[0].editor.read(cx).text().to_string()), "# Gauche\nx");
+    assert_eq!(shell.read_with(cx, |s, cx| s.panes[0].editor.read(cx).text().to_string()), "# Left\nx");
 }
 
 #[gpui::test]
@@ -107,8 +109,8 @@ fn opens_on_the_body(cx: &mut TestAppContext) {
     let root = TempDir::new("body");
     let _config = isolated_config(&root);
     let plan = root.join("Plan.md");
-    fs::write(&plan, "---\ntags: [a]\n---\n# Plan\n\nÉtapes\n").unwrap();
-    fs::write(root.join("Accueil.md"), "# Accueil\n\n[[Plan]]\n").unwrap();
+    fs::write(&plan, "---\ntags: [a]\n---\n# Plan\n\nSteps\n").unwrap();
+    fs::write(root.join("Front.md"), "# Front\n\n[[Plan]]\n").unwrap();
     cx.update(bind_keys);
     cx.update(init_fonts);
     let (_shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), vec![plan.clone()], window, cx));
@@ -116,14 +118,14 @@ fn opens_on_the_body(cx: &mut TestAppContext) {
     cx.simulate_input("x");
     cx.executor().advance_clock(SAVED);
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(&plan).unwrap(), "---\ntags: [a]\n---\n# Plan\n\nxÉtapes\n");
-    assert_eq!(fs::read_to_string(root.join("Accueil.md")).unwrap(), "# Accueil\n\n[[Plan]]\n");
+    assert_eq!(fs::read_to_string(&plan).unwrap(), "---\ntags: [a]\n---\n# Plan\n\nxSteps\n");
+    assert_eq!(fs::read_to_string(root.join("Front.md")).unwrap(), "# Front\n\n[[Plan]]\n");
 
     cx.simulate_keystrokes("secondary-n");
-    cx.simulate_input("Brouillon");
+    cx.simulate_input("Draft");
     cx.executor().advance_clock(SAVED);
     cx.run_until_parked();
-    assert!(root.join("Brouillon.md").is_file());
+    assert!(root.join("Draft.md").is_file());
     cx.simulate_keystrokes("secondary-a backspace");
     cx.executor().advance_clock(SAVED);
     cx.run_until_parked();
@@ -136,7 +138,7 @@ fn opens_on_the_body(cx: &mut TestAppContext) {
         .filter(|n| n.to_string_lossy().ends_with(".md"))
         .collect();
     notes.sort();
-    assert_eq!(notes, ["Accueil.md", "Plan.md"]);
+    assert_eq!(notes, ["Front.md", "Plan.md"]);
 }
 
 #[gpui::test]
@@ -155,22 +157,22 @@ fn capture_window(cx: &mut TestAppContext) {
         let (capture, cx) = cx.add_window_view(|window, cx| Capture::new(root.clone(), window, cx));
         cx.run_until_parked();
         assert_eq!(capture.read_with(cx, |c, cx| c.field.read(cx).listed()), 0);
-        cx.simulate_input("rappeler le plombier");
+        cx.simulate_input("call the plumber");
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
     }
-    assert_eq!(fs::read_to_string(&note).unwrap(), format!("# {}\n\n- rappeler le plombier\n", date_name(today())));
+    assert_eq!(fs::read_to_string(&note).unwrap(), format!("# {}\n\n- call the plumber\n", date_name(today())));
     assert_eq!(closed.get(), 1);
     {
         let (_, cx) = cx.add_window_view(|window, cx| Capture::new(root.clone(), window, cx));
         cx.run_until_parked();
-        cx.simulate_input("à oublier");
+        cx.simulate_input("to forget");
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
     }
-    assert!(!fs::read_to_string(&note).unwrap().contains("oublier"));
+    assert!(!fs::read_to_string(&note).unwrap().contains("forget"));
     assert_eq!(closed.get(), 2);
-    let long = "mot ".repeat(250);
+    let long = "word ".repeat(250);
     {
         let (capture, cx) = cx.add_window_view(|window, cx| Capture::new(root.clone(), window, cx));
         cx.run_until_parked();
@@ -194,9 +196,9 @@ fn empty_page(cx: &mut TestAppContext) {
     let root = TempDir::new("empty");
     let _config = isolated_config(&root);
     let week = date_name(logic::dates::day_of(logic::dates::day_number(today()) - 7));
-    let (daily, old) = (root.join(format!("{week}.md")), root.join("Ancienne.md"));
+    let (daily, old) = (root.join(format!("{week}.md")), root.join("Older.md"));
     fs::write(&daily, format!("# {week}\n")).unwrap();
-    fs::write(&old, "# Ancienne\n").unwrap();
+    fs::write(&old, "# Older\n").unwrap();
     let long_ago = std::time::SystemTime::now() - Duration::from_secs(100 * 86_400);
     fs::File::options().write(true).open(&old).unwrap().set_modified(long_ago).unwrap();
     cx.update(bind_keys);
@@ -211,7 +213,7 @@ fn empty_page(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("rail-logo").is_some());
     assert_eq!(
         shell.read_with(cx, |s, _| s.recalled().iter().map(|r| r.name.clone()).collect::<Vec<_>>()),
-        [week.clone(), "Ancienne".to_string()]
+        [week.clone(), "Older".to_string()]
     );
     fold_panel(&shell, cx);
     cx.simulate_resize(size(px(360.), px(640.)));
@@ -263,9 +265,9 @@ fn empty_page(cx: &mut TestAppContext) {
 fn bottom_band_keeps_the_text_clear(cx: &mut TestAppContext) {
     let root = TempDir::new("band");
     let _config = isolated_config(&root);
-    let lines: String = (0..200).map(|i| format!("Ligne {i} du texte\n")).collect();
-    let note = root.join("Longue.md");
-    fs::write(&note, format!("# Longue\n\n{lines}")).unwrap();
+    let lines: String = (0..200).map(|i| format!("Line {i} of a text\n")).collect();
+    let note = root.join("Longer.md");
+    fs::write(&note, format!("# Longer\n\n{lines}")).unwrap();
     cx.update(bind_keys);
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), vec![note.clone()], window, cx));
@@ -308,7 +310,7 @@ fn update_banner_stays_clear_of_the_formatting_bar(cx: &mut TestAppContext) {
     let root = TempDir::new("banner");
     let _config = isolated_config(&root);
     let note = root.join("Note.md");
-    fs::write(&note, "un mot ici\n").unwrap();
+    fs::write(&note, "a word now\n").unwrap();
     cx.update(bind_keys);
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), vec![note.clone()], window, cx));
@@ -423,8 +425,8 @@ fn update_banner_stays_clear_of_the_formatting_bar(cx: &mut TestAppContext) {
 fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) {
     let root = TempDir::new("pill");
     let _config = isolated_config(&root);
-    let note = root.join("Titre.md");
-    fs::write(&note, "# Un titre très très très long qui passe à la ligne dans une fenêtre étroite\n\nTexte\n")
+    let note = root.join("Title.md");
+    fs::write(&note, "# A title so very very very long that it wraps onto new lines in a narrow window\n\nText\n")
         .unwrap();
     cx.update(bind_keys);
     cx.update(init_fonts);
@@ -496,9 +498,10 @@ fn window_buttons_have_the_top_row_to_themselves(cx: &mut TestAppContext) {
     let _config = isolated_config(&root);
     cx.update(bind_keys);
     cx.update(init_fonts);
-    let notes: Vec<_> = (0..8).map(|i| root.join(format!("Une note au titre très très long numéro {i}.md"))).collect();
+    let notes: Vec<_> =
+        (0..8).map(|i| root.join(format!("A note with a very very long title number {i}.md"))).collect();
     for note in &notes {
-        fs::write(note, "# Titre\n\nUn {==mot==}{>>remarque<<} et du texte.\n").unwrap();
+        fs::write(note, "# Title\n\nA {==word==}{>>remark<<} and some text.\n").unwrap();
     }
     let (shell, cx) = cx.add_window_view(|window, cx| {
         let mut shell = Shell::new(Some(root.clone()), vec![notes[0].clone()], window, cx);
@@ -540,9 +543,9 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
     let _config = isolated_config(&root);
     cx.update(bind_keys);
     cx.update(init_fonts);
-    let (one, two) = (root.join("Une.md"), root.join("Deux.md"));
-    fs::write(&one, "# Titre\n\nUn {==mot==}{>>remarque<<} et du texte.\n").unwrap();
-    fs::write(&two, "# Autre\n\nTexte\n").unwrap();
+    let (one, two) = (root.join("One.md"), root.join("Two.md"));
+    fs::write(&one, "# Title\n\nA {==word==}{>>remark<<} and some text.\n").unwrap();
+    fs::write(&two, "# Other\n\nText\n").unwrap();
     let (shell, cx) = cx.add_window_view(|window, cx| {
         let mut shell = Shell::new(Some(root.clone()), vec![one.clone()], window, cx);
         shell.client = true;
@@ -617,9 +620,9 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
 #[gpui::test]
 fn sheets_lie_on_the_ground_with_ten_pixels_between(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "ground");
-    let (one, two) = (root.join("Une.md"), root.join("Deux.md"));
-    fs::write(&one, "# Titre\n\nTexte\n").unwrap();
-    fs::write(&two, "# Autre\n\nTexte\n").unwrap();
+    let (one, two) = (root.join("One.md"), root.join("Two.md"));
+    fs::write(&one, "# Title\n\nText\n").unwrap();
+    fs::write(&two, "# Other\n\nText\n").unwrap();
     shell.update(cx, |s, cx| {
         s.rescan(cx);
         s.open_note(&one, cx);
@@ -691,7 +694,7 @@ fn interface_follows_the_zoom(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "scale");
     fs::write(
         root.join("Alpha.md"),
-        "# Alpha\n\nUn {==mot==}{>>remarque<<} et beaucoup de mots pour un long compteur.\n",
+        "# Alpha\n\nA {==word==}{>>remark<<} and a great many words for a long counter.\n",
     )
     .unwrap();
     shell.update(cx, |s, cx| {
@@ -708,7 +711,7 @@ fn interface_follows_the_zoom(cx: &mut TestAppContext) {
         cx.run_until_parked();
         let menu = cx.debug_bounds("menu").unwrap().size;
         cx.simulate_keystrokes("escape f10");
-        cx.simulate_input("note du jour");
+        cx.simulate_input("today's note");
         cx.run_until_parked();
         let command = cx.debug_bounds("command-app::Today").unwrap().size.height;
         cx.simulate_keystrokes("escape secondary-e");
@@ -844,7 +847,7 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         shell.read_with(cx, |s, cx| s.palette.as_ref().and_then(|p| p.read(cx).choice_at(0))),
-        Some("Par défaut : Stacks, clair ou sombre comme le système".to_string())
+        Some("Default: Stacks, light or dark like the system".to_string())
     );
     cx.simulate_keystrokes("escape");
 
@@ -867,6 +870,7 @@ fn rail_groups_keep_their_order_and_room(cx: &mut TestAppContext) {
     fold_panel(&shell, cx);
     let order = [
         "nav-commands",
+        "nav-hide",
         "nav-back",
         "nav-forward",
         "nav-tree",
@@ -896,7 +900,7 @@ fn rail_groups_keep_their_order_and_room(cx: &mut TestAppContext) {
             let at = |id: &str| b[order.iter().position(|o| *o == id).unwrap()];
             at(to).top() - at(from).bottom()
         };
-        for (from, to) in [("nav-commands", "nav-back"), ("nav-forward", "nav-tree"), ("nav-find", "nav-search")] {
+        for (from, to) in [("nav-hide", "nav-back"), ("nav-forward", "nav-tree"), ("nav-find", "nav-search")] {
             assert!(gap(from, to) >= px(24.), "{from} and {to} are not set apart at {height}");
         }
         assert!(gap("nav-tree", "nav-recent") < px(8.), "views stay one list at {height}");

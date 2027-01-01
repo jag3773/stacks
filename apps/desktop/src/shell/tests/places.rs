@@ -82,6 +82,34 @@ fn the_panel_folds_and_comes_back(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_same_button_folds_and_unfolds_the_panel_under_a_logo_that_stays(cx: &mut TestAppContext) {
+    let (_root, shell, cx, _config) = start(cx, "places-toggle");
+    for (width, height) in [(1360., 860.), (860., 480.), (360., 240.)] {
+        cx.simulate_resize(size(px(width), px(height)));
+        settle(cx);
+        let what = format!("{width}x{height}");
+        let open = cx.debug_bounds("rail-logo").unwrap();
+        click(cx, "nav-hide");
+        assert_eq!(shell.read_with(cx, |s, _| s.nav.panel()), Panel::Rail, "{what}");
+        let folded = cx.debug_bounds("rail-logo").unwrap();
+        assert_eq!((folded.top(), folded.bottom()), (open.top(), open.bottom()), "{what}: the logo keeps its height");
+        let (logo, toggle, next) = (
+            cx.debug_bounds("nav-commands").unwrap(),
+            cx.debug_bounds("nav-hide").unwrap(),
+            cx.debug_bounds("nav-back").unwrap(),
+        );
+        assert!(
+            toggle.top() >= logo.bottom() && toggle.top() - logo.bottom() <= px(12.),
+            "{what}: {logo:?} {toggle:?}"
+        );
+        assert!(toggle.bottom() <= next.top() && toggle.bottom() <= px(height), "{what}: {toggle:?} {next:?}");
+        assert_eq!(toggle.center().x, logo.center().x, "{what}");
+        click(cx, "nav-hide");
+        assert_eq!(shell.read_with(cx, |s, _| s.nav.panel()), Panel::Split, "{what}");
+    }
+}
+
+#[gpui::test]
 fn the_column_fits_a_small_window(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "places-small");
     fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
@@ -97,6 +125,8 @@ fn the_column_fits_a_small_window(cx: &mut TestAppContext) {
             assert!(column.right() <= pane.left() && pane.size.width >= px(199.), "{what}: {column:?} {pane:?}");
             assert!(tools.size.height >= px(80.) && tools.bottom() <= strip.top(), "{what}: {tools:?} {strip:?}");
             assert!(strip.bottom() <= px(height), "{what}: {strip:?}");
+            let hide = cx.debug_bounds("nav-hide").unwrap();
+            assert!(hide.left() >= column.left() && hide.right() <= column.right(), "{what}: {hide:?} {column:?}");
         }
     }
 }
@@ -107,8 +137,8 @@ fn the_sheet_holds_its_tabs_and_its_status_line(cx: &mut TestAppContext) {
     let _config = isolated_config(&root);
     cx.update(bind_keys);
     cx.update(init_fonts);
-    let note = root.join("Une.md");
-    fs::write(&note, "# Une\n\nDeux mots\n").unwrap();
+    let note = root.join("One.md");
+    fs::write(&note, "# One\n\nTwo words\n").unwrap();
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), vec![note.clone()], window, cx));
     cx.run_until_parked();
     fold_panel(&shell, cx);
@@ -139,13 +169,13 @@ fn the_sheet_holds_its_tabs_and_its_status_line(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_graph_fades_only_around_a_note_that_has_links(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "places-graph");
-    for (name, text) in [("Seule", "# Seule\n"), ("Une", "[[Deux]]\n"), ("Deux", "# Deux\n")] {
+    for (name, text) in [("Alone", "# Alone\n"), ("One", "[[Two]]\n"), ("Two", "# Two\n")] {
         fs::write(root.join(format!("{name}.md")), text).unwrap();
     }
     cx.simulate_resize(size(px(1360.), px(860.)));
     shell.update(cx, |s, cx| s.rescan(cx));
     settle(cx);
-    for (name, fades) in [("Seule", false), ("Une", true)] {
+    for (name, fades) in [("Alone", false), ("One", true)] {
         shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join(format!("{name}.md")), window, cx));
         settle(cx);
         click(cx, "nav-graph");

@@ -31,6 +31,19 @@ impl Shell {
             .on_click(cx.listener(|this, _, window, cx| this.open_commands(window, cx)))
     }
 
+    pub(super) fn panel_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let t = self.theme;
+        let label = if self.left_open() {
+            tr("Hide the panel", "Masquer le panneau")
+        } else {
+            tr("Show the panel", "Afficher le panneau")
+        };
+        button("nav-hide", "panel.svg", false, t)
+            .debug_selector(|| "nav-hide".into())
+            .tooltip(tip(label, crate::ui::keys::of(cx, &crate::actions::TogglePanel), t))
+            .on_click(cx.listener(|this, _, window, cx| this.toggle_panel(window, cx)))
+    }
+
     pub(super) fn travel_button(&self, forward: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let (id, icon, on, label, keys) = match forward {
@@ -181,19 +194,27 @@ impl Shell {
     fn render_rail(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let group = || div().mt(t.px(28.)).flex().flex_col().items_center();
-        div()
-            .id("rail")
+        let head = div()
+            .relative()
             .flex_none()
-            .w(t.px(RAIL))
-            .h_full()
+            .w_full()
+            .h(t.px(places::HEAD))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(div().absolute().top(t.px(2.)).left_0().w_full().flex().justify_center().child(self.vault_band(cx)))
+            .child(self.commands_button(false, cx));
+        let tools = div()
+            .id("rail-tools")
+            .flex_1()
+            .min_h_0()
+            .w_full()
             .overflow_y_scroll()
-            .py_2()
+            .pb_2()
             .flex()
             .flex_col()
             .items_center()
             .gap_1()
-            .child(self.vault_band(cx))
-            .child(self.commands_button(false, cx))
             .child(group().child(self.travel_button(false, cx)).child(self.travel_button(true, cx)))
             .child(
                 group()
@@ -224,7 +245,18 @@ impl Shell {
                     .w_full()
                     .when(!self.nav.native_bar(), |d| d.map(crate::ui::widgets::drag_window)),
             )
-            .children(self.vault_buttons(cx))
+            .children(self.vault_buttons(cx));
+        div()
+            .id("rail")
+            .flex_none()
+            .w(t.px(RAIL))
+            .h_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .child(head)
+            .child(self.panel_button(cx))
+            .child(tools)
     }
 
     pub(super) fn render_nav(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

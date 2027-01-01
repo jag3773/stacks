@@ -7,7 +7,7 @@ use crate::ui::widgets::tip;
 use crate::views::nav::*;
 
 const PLACE: f32 = 32.;
-const HEAD: f32 = 44.;
+pub(super) const HEAD: f32 = 44.;
 
 struct PlaceRow {
     id: &'static str,
@@ -191,6 +191,7 @@ impl Shell {
     pub(super) fn render_column(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let palette = crate::ui::keys::of(cx, &crate::actions::OpenPalette);
+        let width = self.split_width();
         let head = div()
             .flex_none()
             .h(t.px(HEAD))
@@ -199,7 +200,7 @@ impl Shell {
             .flex()
             .items_center()
             .overflow_hidden()
-            .child(self.commands_button(true, cx))
+            .child(self.commands_button(width >= t.px(210.), cx))
             .child(
                 div()
                     .debug_selector(|| "rail-free".into())
@@ -212,18 +213,8 @@ impl Shell {
                     .when(!self.nav.native_bar(), |d| d.map(crate::ui::widgets::drag_window))
                     .child(self.vault_band(cx)),
             )
-            .child(self.travel_button(false, cx))
-            .child(self.travel_button(true, cx))
-            .child(
-                crate::ui::widgets::button("nav-hide", "panel.svg", false, t)
-                    .debug_selector(|| "nav-hide".into())
-                    .tooltip(tip(
-                        tr("Hide the panel", "Masquer le panneau"),
-                        crate::ui::keys::of(cx, &crate::actions::TogglePanel),
-                        t,
-                    ))
-                    .on_click(cx.listener(|this, _, window, cx| this.toggle_panel(window, cx))),
-            );
+            .when(width >= t.px(130.), |d| d.child(self.travel_button(false, cx)).child(self.travel_button(true, cx)))
+            .child(self.panel_button(cx));
         let field = div()
             .id("nav-search")
             .debug_selector(|| "nav-search".into())

@@ -57,7 +57,7 @@ impl Shell {
         };
         let right = area.left() + area.size.width * (rect.x + rect.w);
         let bottom = area.top() + area.size.height * (rect.y + rect.h);
-        let at = point((right - self.theme.px(290.)).max(px(8.)), (bottom - self.theme.px(190.)).max(px(8.)));
+        let at = point((right - self.theme.px(240.)).max(px(8.)), (bottom - self.theme.px(190.)).max(px(8.)));
         self.show_menu(Menu::share(at, self.active).by_keys(), window, cx);
     }
 
