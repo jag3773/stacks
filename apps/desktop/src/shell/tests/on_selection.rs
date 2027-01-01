@@ -1,10 +1,7 @@
-//! Links and comments put on a selection: whatever was selected, the line keeps its marker, and a refusal is told.
-
 use super::properties::{Window, open};
 use super::*;
 
 impl Window<'_> {
-    /// The note is `text`, `picked` (its first occurrence) selected.
     pub(super) fn pick(&mut self, text: &str, picked: &str) {
         let at = text.find(picked).unwrap();
         self.shell.update(self.cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(text.into(), at, cx)));
@@ -37,7 +34,6 @@ fn a_comment_leaves_the_marker_of_its_line(cx: &mut TestAppContext) {
         ("> [!TIP]- Titre\n> corps", "> [!TIP]- Titre", "> [!TIP]- {==Titre==}{>>vu<<}\n> corps"),
         ("un\ndeux\ntrois", "un\ndeux", "{==un==}{>>vu<<}\ndeux\ntrois"),
         ("a {==b==}{>>c<<}\nd", "a {==b==}{>>c<<}\nd", "a {==b==}{>>c<<}\n{==d==}{>>vu<<}"),
-        // Right after a comment, another text: that comment is not what is meant.
         ("{==b==}{>>c<<}mot", "mot", "{==b==}{>>c<<}{==mot==}{>>vu<<}"),
     ] {
         w.pick(text, picked);
@@ -75,12 +71,10 @@ fn a_link_leaves_the_marker_of_its_line(cx: &mut TestAppContext) {
         w.keys("secondary-k");
         assert_eq!(w.text(), with);
     }
-    // An address pasted over the whole line, the same.
     w.cx.write_to_clipboard(gpui::ClipboardItem::new_string("https://exemple.org".into()));
     w.pick("# Titre", "# Titre");
     w.keys("secondary-v");
     assert_eq!(w.text(), "# [Titre](https://exemple.org)");
-    // Over several lines, or in code, there is no link to make: it is told.
     for (text, picked, why) in
         [("un\ndeux", "un\ndeux", "une seule ligne"), ("```\ncode\n```\n", "code", "bloc de code")]
     {
@@ -105,7 +99,6 @@ fn a_link_to_a_note_is_edited_in_place(cx: &mut TestAppContext) {
         w.keys("left secondary-k");
         assert_eq!((w.text().as_str(), w.selected().as_str()), (text, target));
     }
-    // Another note chosen in the list: the name shown stays.
     w.pick("voir [[Autre|elle]] ici", "Autre");
     w.keys("left secondary-k");
     w.typed("andy");

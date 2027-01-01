@@ -1,5 +1,3 @@
-//! Sending a PDF, and its plain return.
-
 use super::*;
 
 #[test]
@@ -30,7 +28,6 @@ fn a_send_never_overwrites_reading_that_has_not_come_back() {
     s.tablet(HIGHLIGHTED);
     assert!(s.send().unwrap_err().to_string().contains("has changes that aren't in the vault yet"));
     assert_eq!(s.host.text(NAME).unwrap(), HIGHLIGHTED);
-    // Nor a file Stacks never sent.
     let other = setup();
     other.tablet(HIGHLIGHTED);
     assert!(other.send().unwrap_err().to_string().contains("has changes"));
@@ -102,7 +99,6 @@ fn the_record_stays_under_the_tablet_name_through_several_returns() {
     assert_eq!(s.check().unwrap(), 1, "the second return is a plain one");
     assert_eq!(s.ui.asked(), 0);
     assert_eq!(s.text(new), ONE);
-    // Sending again keeps that name.
     s.vault.disk.put(new, CLEAN);
     s.tablet(ONE);
     assert!(s.send().unwrap().contains(NAME));
@@ -164,7 +160,6 @@ fn a_check_the_user_asked_for_says_what_it_found() {
     assert!(s.ui.told("No changed PDFs in the tablet folder"));
 }
 
-/// A changed PDF left undecided, or that could not be brought back, is not « No changed PDFs ».
 #[test]
 fn a_check_that_left_something_does_not_say_nothing_changed() {
     let waiting = "Still waiting for your choice: smith2020.pdf";

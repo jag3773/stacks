@@ -1,6 +1,3 @@
-//! Citations and bibliographies in the style of the settings: copied, or written in the note. The style is read and
-//! run off the UI thread, as a job: a long list takes seconds.
-
 use ::library::{
     bibliography::{build_bibliography, render},
     citations::{Citations, Copied, Kind, scope_of_all, write_bibliography},
@@ -14,28 +11,21 @@ use store::VaultPath;
 use super::*;
 use library_jobs::{Finished, Ticker};
 
-/// The text a copy or a note takes.
 #[derive(Clone, Copy)]
 pub(super) enum Form {
-    /// Without marks, for any program.
-    // ponytail: no HTML beside it, so the italics are lost in a word processor: the clipboard of GPUI 0.3 holds
-    // texts, pictures and files only. The library has the HTML ready (`Formatted::html`).
     Text,
     Markdown,
 }
 
-/// `copied citation (…)`, as the library says it, for the start of a message.
 fn sentence(said: &str) -> String {
     let mut chars = said.chars();
     chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
-/// A failure, or nothing for what the user stopped.
 fn failed(why: &LibraryError) -> Option<Finished> {
     (!matches!(why, LibraryError::Cancelled)).then(|| Finished::said(Tone::Failed, sentence(&why.to_string())))
 }
 
-/// Formats what these files stand for. The engine cannot be stopped half-way: its answer is then dropped.
 async fn format(
     shelf: Arc<Shelf>,
     ticker: Ticker,
@@ -49,10 +39,8 @@ async fn format(
 }
 
 impl Shell {
-    /// What a citation or a bibliography is asked for: the note, or the list, of the active tab.
     fn cited_here(&mut self, cx: &mut Context<Self>) -> Option<VaultPath> {
         let shelf = self.shelf_or_say(cx)?;
-        // A new note gets its name when it is saved.
         self.flush(cx);
         let pane = self.pane();
         let shown = if pane.shows_note() { pane.path.as_ref() } else { pane.file_path() };
@@ -77,7 +65,6 @@ impl Shell {
         }
     }
 
-    /// Copies the citation or the bibliography of what these files stand for.
     pub(super) fn copy_formatted(
         &mut self,
         of: Vec<VaultPath>,
@@ -100,7 +87,6 @@ impl Shell {
                         Form::Markdown => copied.formatted.markdown,
                     };
                     cx.write_to_clipboard(ClipboardItem::new_string(text));
-                    // What is not in the library has to be read.
                     let tone = if copied.missing.is_empty() { Tone::Done } else { Tone::Info };
                     Some(Finished::said(tone, said))
                 }
@@ -109,7 +95,6 @@ impl Shell {
         );
     }
 
-    /// Writes the bibliography of the note at its end, or again where it is, as one step to undo.
     pub(super) fn insert_bibliography(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(here) = self.cited_here(cx) else { return };
         if !here.is_note() || self.source_here().is_some() {
@@ -134,7 +119,6 @@ impl Shell {
                         tr("The note was closed: nothing was written", "La note a été fermée : rien n'a été écrit");
                     return Some(Finished::said(Tone::Info, gone));
                 };
-                // Over the text as it is now: one may have typed meanwhile.
                 this.panes[pane].editor.clone().update(cx, |editor, cx| {
                     let new = write_bibliography(editor.text(), &copied.formatted.markdown);
                     if new != editor.text() {
@@ -160,7 +144,6 @@ impl Shell {
         );
     }
 
-    /// `[@citekey]` of the source shown.
     pub(super) fn copy_pandoc(&mut self, cx: &mut Context<Self>) {
         let Some(note) = self.source_or_say(cx) else { return };
         let Some(shelf) = self.library.shelf.clone() else { return };
@@ -174,7 +157,6 @@ impl Shell {
         self.say(Tone::Done, format!("{} {cited}", tr("Copied", "Copié :")), cx);
     }
 
-    /// The entry of the source shown, in the format of the bibliography file.
     pub(super) fn copy_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(note) = self.source_or_say(cx) else { return };
         let Some(shelf) = self.library.shelf.clone() else { return };
@@ -204,8 +186,6 @@ impl Shell {
         .detach();
     }
 
-    /// The files of a menu, or of a selection, that have a bibliography: a folder, a list, a note. Of several files,
-    /// the sources only.
     pub(super) fn with_bibliography(&self, files: &[PathBuf]) -> Vec<VaultPath> {
         let Some(shelf) = &self.library.shelf else { return Vec::new() };
         let paths = files.iter().filter_map(|path| shelf.index().vault().relative(path));

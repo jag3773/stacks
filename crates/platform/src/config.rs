@@ -1,5 +1,3 @@
-//! The app's own files, in the user's configuration folder (one folder, `stacks`).
-
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
@@ -8,38 +6,22 @@ use std::{
 use super::atomic;
 use logic::lang::tr;
 
-/// Name of the app's folder under the configuration folder.
 const FOLDER: &str = "stacks";
 
-/// The files kept in the configuration folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum File {
-    /// The vault (first line) and the recent notes: one path per line.
     Config,
-    /// Layout of the navigation panel, and size of the window, on one line.
     Layout,
-    /// Chosen appearance (theme, fonts, size): one `key=value` line per setting.
     Settings,
-    /// Result of the last new-version check.
     Update,
-    /// What is kept for each table (format, column widths).
     Tables,
-    /// Changed shortcuts.
     Keys,
-    /// Commands of the vaults' settings that the user let this computer run: one per line. Those of a git folder: `git` and
-    /// their fingerprint.
     Commands,
-    /// Panes of the window.
     Panes,
-    /// The last panic.
     Crash,
-    /// Door of the agent (port and secret).
     Agent,
-    /// The vaults opened so far, to switch between them (`logic::vaults::read`).
     Vaults,
-    /// What vault `id` had on screen when it was left (`logic::vaults::read_session`).
     Session(u32),
-    /// The layouts named in vault `id` (`logic::layouts::read`).
     Layouts(u32),
 }
 
@@ -76,8 +58,6 @@ fn from_environment() -> PathBuf {
     dir.unwrap_or_default()
 }
 
-/// The user's configuration folder, per platform. Read from the environment once; tests
-/// move it under a temporary folder (`isolate`).
 fn config_dir() -> PathBuf {
     #[cfg(any(test, feature = "testing"))]
     return match isolated_root() {
@@ -91,7 +71,6 @@ fn config_dir() -> PathBuf {
     }
 }
 
-/// The folder of what can be deleted at any time and is made again: the index of each vault.
 pub fn cache_dir() -> PathBuf {
     #[cfg(any(test, feature = "testing"))]
     if let Some(root) = isolated_root() {
@@ -103,13 +82,11 @@ pub fn cache_dir() -> PathBuf {
     } else if cfg!(target_os = "macos") {
         var("HOME").map(|home| home.join("Library/Caches"))
     } else {
-        // The specification leaves out a path that is not absolute.
         var("XDG_CACHE_HOME").filter(|dir| dir.is_absolute()).or_else(|| var("HOME").map(|home| home.join(".cache")))
     };
     dir.unwrap_or_else(env::temp_dir).join(FOLDER)
 }
 
-/// The user's home folder (`USERPROFILE` on Windows, `HOME` elsewhere).
 pub fn home() -> Option<PathBuf> {
     #[cfg(any(test, feature = "testing"))]
     if let Some(root) = isolated_root() {
@@ -118,10 +95,7 @@ pub fn home() -> Option<PathBuf> {
     env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
 }
 
-/// Whether `root` is the user's home folder or holds it. Such a folder has keys, mail and passwords in
-/// it: it is never sent to a server nor packed whole, and what programs made in it is not scanned.
 pub fn holds_home(root: &Path) -> bool {
-    // A test's vault holds the stand-in for the home folder (`isolate`): only the stand-in counts.
     #[cfg(any(test, feature = "testing"))]
     if isolated_root().is_some_and(|isolated| isolated == root) {
         return false;
@@ -131,11 +105,9 @@ pub fn holds_home(root: &Path) -> bool {
 
 fn holds(root: &Path, home: &Path) -> bool {
     let real = |path: &Path| fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    // A home that is not set would be held by every folder.
     !home.as_os_str().is_empty() && real(home).starts_with(real(root))
 }
 
-/// Why git and the backup refuse such a vault.
 pub fn home_refusal() -> &'static str {
     tr(
         "this vault is your home folder, or holds it: your private keys and passwords would go with it. Open a folder of notes as the vault first.",
@@ -143,22 +115,11 @@ pub fn home_refusal() -> &'static str {
     )
 }
 
-/// Where tests put the home and config folders (both `<root>/.config`, as the environment variables
-/// they replaced did), if one does.
 #[cfg(any(test, feature = "testing"))]
 static ISOLATED: std::sync::Mutex<Option<(PathBuf, std::thread::ThreadId)>> = std::sync::Mutex::new(None);
-/// One test at a time moves the folders: the others wait for the guard to drop.
 #[cfg(any(test, feature = "testing"))]
 static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// Tests never touch the user's real folders: the last isolated root stays in force after its guard
-/// drops (a window torn down later still writes its files there), and before any test isolated one,
-/// a throwaway folder stands in. Another test thread (the runner names them `module::test`) never
-/// sees the root of the isolated test: it would write its files there while the test reads them;
-/// it gets the throwaway folder. The threads a test starts (unnamed) see its root.
-///
-/// The `stacks` binary that an integration test starts is built with `testing` too, and is given
-/// folders of its own through the environment: `STACKS_TEST_ENV_FOLDERS` makes it read them.
 #[cfg(any(test, feature = "testing"))]
 fn isolated_root() -> Option<PathBuf> {
     let throwaway = || env::temp_dir().join(format!("stacks-test-home-{}", std::process::id()));
@@ -174,9 +135,6 @@ fn isolated_root() -> Option<PathBuf> {
     })
 }
 
-/// Test: the config and home folders live under `root`, and no other test moves them until the guard
-/// drops. No environment variable is touched (changing it while other threads read it is unsound);
-/// the override is process-wide, not per thread, so that threads a test starts see it too.
 #[cfg(any(test, feature = "testing"))]
 pub fn isolate(root: &Path) -> Isolated {
     let turn = TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -188,36 +146,30 @@ pub fn isolate(root: &Path) -> Isolated {
 #[cfg(any(test, feature = "testing"))]
 pub struct Isolated(#[allow(dead_code)] std::sync::MutexGuard<'static, ()>);
 
-/// Where `file` lives.
 pub fn path(file: File) -> PathBuf {
     config_dir().join(FOLDER).join(file.name())
 }
 
-/// The content of `file`; empty if absent.
 pub fn load(file: File) -> String {
     fs::read_to_string(path(file)).unwrap_or_default()
 }
 
-/// Writes `file` (atomically, its folder created if needed).
 pub fn save(file: File, text: &str) -> io::Result<()> {
     let path = path(file);
     path.parent().map_or(Ok(()), fs::create_dir_all)?;
     atomic::write(&path, text)
 }
 
-/// `save` for those who have no window to tell: a failure goes to the error output.
 pub fn keep(file: File, text: &str) {
     if let Err(e) = save(file, text) {
         eprintln!("stacks: {} ({}): {e}", tr("config not saved", "config non enregistrée"), path(file).display());
     }
 }
 
-/// Removes `file`: a vault taken off the list leaves no session behind.
 pub fn forget(file: File) {
     let _ = fs::remove_file(path(file));
 }
 
-/// (vault, open notes from most recent to oldest): one line each.
 pub fn load_config() -> (Option<PathBuf>, Vec<PathBuf>) {
     let text = load(File::Config);
     let mut lines = text.lines().filter(|l| !l.is_empty()).map(PathBuf::from);

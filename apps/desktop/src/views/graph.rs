@@ -1,7 +1,3 @@
-//! Vault graph: one node per note, one edge per `[[link]]` to an existing
-//! note. You move around with the mouse (drag, wheel) or the keyboard, and
-//! a node moves by dragging it: its neighbors follow. The maths is in `logic/graph.rs`.
-
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -26,13 +22,10 @@ use store::vault;
 
 actions!(graph, [Cycle]);
 
-/// Pixels per layout unit below which names are hidden.
 const LABEL_ZOOM: f32 = 30.;
-/// How far the graph zooms out and in (pixels per unit of the layout).
 const ZOOM: zoom::Limits = zoom::Limits::new(4., 240.);
 
 pub enum GraphEvent {
-    /// A node is selected: the note can show as a preview.
     Select(PathBuf),
     Open(PathBuf),
 }
@@ -45,26 +38,17 @@ pub struct Graph {
     near: Vec<Vec<usize>>,
     pos: Vec<(f32, f32)>,
     generation: usize,
-    /// Offset (px) of the graph center from the view center.
     pan: (f32, f32),
-    /// Pixels per layout unit.
     zoom: f32,
-    /// Refit to the whole graph on the next frame.
     fit: bool,
     hover: Option<usize>,
     selected: Option<usize>,
     current: Option<usize>,
-    /// Last pointer position during a background drag.
     grab: Option<Point<Pixels>>,
-    /// Node held with the mouse.
     drag: Option<usize>,
-    /// Drag in progress or settling: (dragged node, frames left), and the
-    /// place of the nodes before it started.
     pull: Option<(usize, u32)>,
     rest: Vec<(f32, f32)>,
-    /// Framing (offset, zoom) the view glides toward.
     aim: Option<((f32, f32), f32)>,
-    /// Walking neighbors with Tab: (starting node, neighbor index).
     cycle: Option<(usize, usize)>,
     bounds: Bounds<Pixels>,
 }
@@ -103,9 +87,6 @@ impl Graph {
         }
     }
 
-    /// Rebuilds the graph; notes already placed keep their starting
-    /// position, and the layout is computed off the UI thread.
-    /// The graph nodes: notes, then images that notes show.
     pub fn set_notes(&mut self, notes: &[Note], images: &[PathBuf], cx: &mut Context<Self>) {
         let nodes: Vec<(PathBuf, SharedString)> = notes
             .iter()
@@ -143,33 +124,28 @@ impl Graph {
         cx.notify();
     }
 
-    /// Theme, displayed document and selected node, as the window knows them.
     pub fn sync(&mut self, theme: Theme, current: Option<&Path>, selected: Option<&Path>) {
         let find = |path: Option<&Path>| self.nodes.iter().position(|(p, _)| Some(p.as_path()) == path);
         (self.current, self.selected) = (find(current), find(selected));
         self.theme = theme;
     }
 
-    /// Number of nodes and edges.
     #[cfg(test)]
     pub fn size(&self) -> (usize, usize) {
         (self.nodes.len(), self.edges.len())
     }
 
-    /// The current document and the separately selected node.
     #[cfg(test)]
     pub fn indicated(&self) -> (Option<&Path>, Option<&Path>) {
         let path = |index: Option<usize>| index.map(|i| self.nodes[i].0.as_path());
         (path(self.current), path(self.selected))
     }
 
-    /// The view glides until it frames the whole graph.
     pub fn recenter(&mut self, cx: &mut Context<Self>) {
         self.aim = self.framing();
         cx.notify();
     }
 
-    /// On-screen position of this note's node.
     #[cfg(test)]
     pub fn spot(&self, path: &Path) -> Point<Pixels> {
         self.screen(self.nodes.iter().position(|(p, _)| p == path).unwrap())
@@ -185,7 +161,6 @@ impl Graph {
         node_size(self.near[i].len()) * (self.zoom / 40.).clamp(0.6, 1.5) + grown
     }
 
-    /// Offset and zoom that show the whole graph.
     fn framing(&self) -> Option<((f32, f32), f32)> {
         let (w, h) = (f32::from(self.bounds.size.width), f32::from(self.bounds.size.height));
         if self.pos.is_empty() || w <= 0. || h <= 0. {
@@ -196,12 +171,10 @@ impl Graph {
             min = (min.0.min(p.0), min.1.min(p.1));
             max = (max.0.max(p.0), max.1.max(p.1));
         }
-        // One unit of margin on each side, for names.
         let zoom = (w / (max.0 - min.0 + 2.)).min(h / (max.1 - min.1 + 2.)).clamp(6., 80.);
         Some(((-(min.0 + max.0) / 2. * zoom, -(min.1 + max.1) / 2. * zoom), zoom))
     }
 
-    /// Advances the animations by one frame: view glide, dragged-along nodes.
     fn animate(&mut self, window: &mut Window) {
         if let Some((pan, zoom)) = self.aim {
             let toward = |from: f32, to: f32| from + (to - from) * 0.2;
@@ -235,7 +208,6 @@ impl Graph {
 
     fn select(&mut self, i: usize, cx: &mut Context<Self>) {
         self.selected = Some(i);
-        // The node chosen with the keyboard can be off view: bring it back to the center.
         if !self.bounds.inset(px(24.)).contains(&self.screen(i)) {
             self.pan = (-self.pos[i].0 * self.zoom, -self.pos[i].1 * self.zoom);
         }
@@ -243,11 +215,9 @@ impl Graph {
         cx.notify();
     }
 
-    /// Arrows: the nearest node in that direction.
     fn step(&mut self, dx: f32, dy: f32, cx: &mut Context<Self>) {
         self.cycle = None;
         let Some(from) = self.selected.or(self.current) else {
-            // Nothing selected: start from the node nearest the view center.
             let c = self.bounds.center();
             let far = |i: usize| {
                 let p = self.screen(i);
@@ -270,7 +240,6 @@ impl Graph {
         }
     }
 
-    /// Tab: walks the notes linked to the one we started from.
     fn cycle(&mut self, cx: &mut Context<Self>) {
         let Some(selected) = self.selected.or(self.current) else {
             return;
@@ -306,7 +275,6 @@ impl Graph {
             self.grab = Some(e.position);
             return cx.notify();
         }
-        // The held node follows the pointer; its neighbors are dragged along each frame.
         if let Some(i) = self.drag
             && e.pressed_button == Some(MouseButton::Left)
         {
@@ -330,7 +298,6 @@ impl Graph {
         }
     }
 
-    /// The wheel zooms around the pointer.
     fn scroll(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let c = self.bounds.center();
         let at = (f32::from(e.position.x - c.x), f32::from(e.position.y - c.y));
@@ -340,8 +307,6 @@ impl Graph {
         cx.notify();
     }
 
-    /// The dot whose neighbours are lit while the rest fades: the one pointed at, else the one selected. One without
-    /// neighbours fades nothing, or the whole graph would look disabled.
     pub fn lit_from(&self) -> Option<usize> {
         self.hover.or(self.selected).filter(|&dot| self.near.get(dot).is_some_and(|near| !near.is_empty()))
     }
@@ -359,7 +324,6 @@ impl Graph {
         let lit = |i: usize| focus.is_none_or(|f| f == i || self.near[f].contains(&i));
         let fade = |color: Hsla, on: bool| if on { color } else { t.bg.blend(color.opacity(0.4)) };
 
-        // The open note and its neighbors stand out; everything else stays quiet.
         let open = self.current;
         let near_open = |i: usize| open.is_some_and(|c| c == i || self.near[c].contains(&i));
         let mut plain = PathBuilder::stroke(px(1.));
@@ -380,7 +344,6 @@ impl Graph {
             line.move_to(a);
             line.line_to(b);
         }
-        // Away from the focused note, the edges step back.
         let edge_color = if focus.is_none() { t.border } else { t.border.opacity(0.4) };
         if any_plain && let Ok(path) = plain.build() {
             window.paint_path(path, edge_color);
@@ -408,7 +371,6 @@ impl Graph {
                 let ring = disc(c, r + 4.);
                 window.paint_quad(quad(ring, px(r + 4.), t.selection, px(1.5), t.accent, BorderStyle::default()));
             }
-            // An image: a rounded square, to tell it from a note (the hovered name says so).
             let image = vault::is_image(&self.nodes[i].0);
             let corner = if image { r * 0.3 } else { r };
             window.paint_quad(quad(disc(c, r), px(corner), fade(color, on), px(0.), t.bg, BorderStyle::default()));

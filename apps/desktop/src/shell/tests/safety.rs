@@ -1,6 +1,3 @@
-//! What must never happen to the user's files: a write in `.obsidian`, a text lost to another program's, a file
-//! renamed or rewritten that nobody asked for (docs/parity.md, the « D » findings).
-
 use super::*;
 use gpui::Entity;
 use logic::search::Swap;
@@ -12,7 +9,6 @@ fn save(cx: &mut Cx) {
     cx.run_until_parked();
 }
 
-/// A vault with these files, listed.
 fn list(shell: &Entity<Shell>, root: &Path, files: &[(&str, &str)], cx: &mut Cx) {
     for (name, text) in files {
         let path = root.join(name);
@@ -28,7 +24,6 @@ fn open(shell: &Entity<Shell>, path: &Path, cx: &mut Cx) {
     cx.run_until_parked();
 }
 
-/// Types `typed` right after `needle` in the open note.
 fn type_after(shell: &Entity<Shell>, needle: &str, typed: &str, cx: &mut Cx) {
     shell.update(cx, |s, cx| {
         s.pane().editor.update(cx, |e, cx| {
@@ -43,7 +38,6 @@ fn read(root: &Path, name: &str) -> String {
     fs::read_to_string(root.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
-/// Every file under `dir` with its bytes and its date.
 fn state(dir: &Path) -> Vec<(PathBuf, Vec<u8>, SystemTime)> {
     let mut all = Vec::new();
     for entry in fs::read_dir(dir).unwrap().flatten() {
@@ -71,7 +65,6 @@ fn session_writes_nothing_under_dot_obsidian(cx: &mut TestAppContext) {
     ];
     list(&shell, &root, &files, cx);
     let (hidden, alone) = (state(&root.join(".obsidian")), fs::read(root.join("Seule.md")).unwrap());
-    // Typed, saved, renamed with its links, moved to a folder.
     open(&shell, &root.join("Plan.md"), cx);
     type_after(&shell, "un zèbre", " tapé", cx);
     save(cx);
@@ -83,7 +76,6 @@ fn session_writes_nothing_under_dot_obsidian(cx: &mut TestAppContext) {
     fs::create_dir(root.join("Rangé")).unwrap();
     shell.update(cx, |s, cx| s.move_into(&root.join("Projet.md"), &root.join("Rangé"), cx));
     cx.run_until_parked();
-    // A note opened and left, a cell of a list, a replacement in the whole vault, its undoing, the trash, an icon.
     open(&shell, &root.join("Seule.md"), cx);
     shell.update_in(cx, |s, window, cx| {
         s.open_listing(root.join("Rangé"), window, cx);
@@ -115,12 +107,10 @@ fn outside_change_merges_or_keeps_both(cx: &mut TestAppContext) {
     list(&shell, &root, &[("Plan.md", "# Plan\n\nune\n\ndeux\n")], cx);
     let path = root.join("Plan.md");
     open(&shell, &path, cx);
-    // Two places: both changes are kept.
     type_after(&shell, "une", " ici", cx);
     fs::write(&path, "# Plan\n\nune\n\ndeux là\n").unwrap();
     save(cx);
     assert_eq!(read(&root, "Plan.md"), "# Plan\n\nune ici\n\ndeux là\n");
-    // The same line: what was typed stays, the other version is beside it.
     type_after(&shell, "une ici", " !", cx);
     fs::write(&path, "# Plan\n\nune ailleurs\n\ndeux là\n").unwrap();
     save(cx);
@@ -129,7 +119,6 @@ fn outside_change_merges_or_keeps_both(cx: &mut TestAppContext) {
     assert_eq!(read(&root, &copy), "# Plan\n\nune ailleurs\n\ndeux là\n");
 }
 
-/// D4.
 #[gpui::test]
 fn an_outside_change_that_cannot_be_read_is_not_overwritten(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "outside-unreadable");
@@ -142,18 +131,15 @@ fn an_outside_change_that_cannot_be_read_is_not_overwritten(cx: &mut TestAppCont
     save(cx);
     assert_eq!(fs::read(&path).unwrap(), latin);
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "n'est plus lisible")));
-    // The text is still there, waiting; the window does not close on it.
     let waiting = |s: &Shell, cx: &App| (s.pane().dirty, s.pane().editor.read(cx).text().to_string());
     assert_eq!(shell.read_with(cx, |s, cx| waiting(s, cx)), (true, "# Plan\n\nune ici\n".into()));
     assert!(!shell.update_in(cx, |s, window, cx| s.may_close_window(window, cx)));
-    // The other file moved away: the note is saved again.
     fs::rename(&path, root.join("Ailleurs.md")).unwrap();
     shell.update(cx, |s, cx| s.flush(cx));
     assert_eq!(read(&root, "Plan.md"), "# Plan\n\nune ici\n");
     assert_eq!(fs::read(root.join("Ailleurs.md")).unwrap(), latin);
 }
 
-/// A note that is not UTF-8 is listed with the reason, opens as nothing, and stays as it is.
 #[gpui::test]
 fn a_note_that_is_not_text_is_said_and_left_alone(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "not-text");
@@ -168,18 +154,15 @@ fn a_note_that_is_not_text_is_said_and_left_alone(cx: &mut TestAppContext) {
     save(cx);
     watch(cx);
     assert_eq!(fs::read(root.join("Latin.md")).unwrap(), latin);
-    // Not an empty note for the health page either.
     shell.update_in(cx, |s, window, cx| s.open_health(window, cx));
     cx.run_until_parked();
     let empty = |f: &logic::health::Finding| matches!(f, logic::health::Finding::Empty { .. });
     assert!(!shell.read_with(cx, |s, _| s.health_found().unwrap().iter().any(empty)));
-    // Written again as text: it is a note like another.
     fs::write(root.join("Latin.md"), "# été\n").unwrap();
     watch(cx);
     assert!(shell.read_with(cx, |s, _| s.unreadable.is_empty()));
 }
 
-/// D3.
 #[gpui::test]
 fn a_file_follows_its_title_only_when_asked_and_if_it_did(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "titles");
@@ -200,27 +183,23 @@ fn a_file_follows_its_title_only_when_asked_and_if_it_did(cx: &mut TestAppContex
         cx.simulate_keystrokes("down");
         cx.run_until_parked();
     };
-    // Off by default.
     retitle("# Plan", "Plan.md", cx);
     retitle("# Autre", "2031.md", cx);
     assert_eq!(names(&root), ["2031.md", "Lié.md", "Plan.md"]);
     fs::write(root.join("Plan.md"), "# Plan\n\ntexte\n").unwrap();
     watch(cx);
-    // On: only the file that had its title for a name, and the links follow.
     shell.update(cx, |s, _| s.prefs.rename = "on".into());
     retitle("# Autre B", "2031.md", cx);
     retitle("# Plan", "Plan.md", cx);
     assert_eq!(names(&root), ["2031.md", "Lié.md", "Plan B.md"]);
     assert_eq!(read(&root, "Lié.md"), "[[Plan B]] [[2031]]\n");
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("Plan B.md")));
-    // Typing goes on in the renamed file.
     type_after(&shell, "texte", " encore", cx);
     save(cx);
     assert_eq!(read(&root, "Plan B.md"), "# Plan B\n\ntexte encore\n");
     assert!(!root.join("Plan.md").exists());
 }
 
-/// D7.
 #[gpui::test]
 fn a_heading_half_typed_rewrites_no_note(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "headings");
@@ -239,7 +218,6 @@ fn a_heading_half_typed_rewrites_no_note(cx: &mut TestAppContext) {
     assert_eq!(read(&root, "Lié.md"), format!("[[Plan#{heading}]]\n"));
 }
 
-/// D5.
 #[gpui::test]
 fn a_note_changed_since_the_count_is_not_replaced(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "replace");
@@ -253,7 +231,6 @@ fn a_note_changed_since_the_count_is_not_replaced(cx: &mut TestAppContext) {
     assert_eq!(read(&root, "Un.md"), "un zèbre, écrit ailleurs entre-temps\n");
     assert_eq!(read(&root, "Deux.md"), "deux okapis\n");
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "modifiées depuis, laissées telles quelles : 1")));
-    // The undoing leaves alone what was written since, too.
     fs::write(root.join("Deux.md"), "deux okapis de plus\n").unwrap();
     shell.update(cx, |s, cx| s.undo_swap(cx));
     cx.run_until_parked();
@@ -279,7 +256,6 @@ fn the_home_folder_is_neither_synced_nor_packed(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "dossier personnel")));
 }
 
-/// A vault received with its `.git` folder may name any command: none runs before the user lets it.
 #[cfg(unix)]
 #[gpui::test]
 fn the_commands_of_a_git_folder_wait_for_the_user(cx: &mut TestAppContext) {
@@ -309,7 +285,6 @@ fn the_commands_of_a_git_folder_wait_for_the_user(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(!asked(cx) && !ran.exists());
-    // Refused, it is asked again; allowed, the sync goes on and the next one asks nothing.
     sync(cx);
     assert!(asked(cx));
     super::library::press_button(2, cx);
@@ -317,13 +292,11 @@ fn the_commands_of_a_git_folder_wait_for_the_user(cx: &mut TestAppContext) {
     assert!(ran.exists() && shell.read_with(cx, |s, _| s.told(Tone::Done, "Synchronisé")));
     sync(cx);
     assert!(!asked(cx) && shell.read_with(cx, |s, _| s.told(Tone::Done, "Déjà à jour")));
-    // Another command is another question.
     git(&vault, &["config", "core.sshCommand", "autre"]);
     sync(cx);
     assert!(asked(cx));
 }
 
-/// A cell whose key cannot be written without damaging the front matter says so.
 #[gpui::test]
 fn a_refused_cell_says_why(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "cell");

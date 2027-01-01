@@ -1,14 +1,8 @@
-//! What a `[[link]]` means in a vault: which note it names, which notes point back at one,
-//! and when a rename must leave the links alone. Pure: the shell does the writing.
-
 use std::{collections::HashMap, path::Path};
 
 use super::markdown::{self, Link};
 use super::note::{Note, NoteKey};
 
-/// The note a link points to, `Note`, `Folder/Note` or `Note.md`: by its name or the end of its path first,
-/// otherwise by an alias. When several answer, the one nearest the top of the vault (`Note::rank`).
-/// A template answers no link (`template` says which notes are templates).
 pub fn resolve<'a>(notes: &'a [Note], name: &str, template: impl Fn(&Note) -> bool) -> Option<&'a Note> {
     let wanted = NoteKey::of(name);
     let first = |answers: &dyn Fn(&Note) -> bool| {
@@ -17,7 +11,6 @@ pub fn resolve<'a>(notes: &'a [Note], name: &str, template: impl Fn(&Note) -> bo
     first(&|n| n.named(&wanted)).or_else(|| first(&|n| n.answers(&wanted)))
 }
 
-/// `resolve` for a link in the note at `from`: `./` and `../` start from its folder.
 pub fn resolve_from<'a>(
     notes: &'a [Note],
     name: &str,
@@ -38,8 +31,6 @@ pub fn resolve_from<'a>(
     notes.iter().find(|note| NoteKey::of(&note.path.to_string_lossy()) == wanted)
 }
 
-/// Every key a `[[link]]` can use (lowercase name or alias) with the position of the note it
-/// reaches, in the order of `resolve`: a name before an alias, the first by `Note::rank` on a tie.
 pub fn by_key<'a>(notes: impl Iterator<Item = &'a Note> + Clone) -> HashMap<NoteKey, usize> {
     let mut ranked: Vec<(usize, &Note)> = notes.enumerate().collect();
     ranked.sort_by_cached_key(|(_, note)| note.rank());
@@ -55,8 +46,6 @@ pub fn by_key<'a>(notes: impl Iterator<Item = &'a Note> + Clone) -> HashMap<Note
     keys
 }
 
-/// Backlinks: the notes with a link to note `target`, by name order. When two notes have the same name, its plain
-/// name targets the first (`Note::rank`), and the other is only reached by a path.
 pub fn backlinks<'a>(notes: &'a [Note], target: &Path) -> Vec<&'a Note> {
     let Some(aimed) = notes.iter().find(|note| note.path == target) else {
         return Vec::new();
@@ -69,21 +58,15 @@ pub fn backlinks<'a>(notes: &'a [Note], target: &Path) -> Vec<&'a Note> {
     found
 }
 
-/// First line of `body` with a link to note `aimed` (its name, its path or an alias).
 pub fn link_line<'a>(body: &'a str, aimed: &Note) -> Option<&'a str> {
     let hit = |link: &Link| match link {
         Link::Wiki(name) => aimed.answers(&NoteKey::of(name)),
-        // As the index keeps it: by its file.
         Link::File(path) => aimed.answers(&NoteKey::of(path.split('#').next().unwrap_or_default()).name()),
         _ => false,
     };
     body.lines().find(|line| line.contains('[') && markdown::links(line).iter().any(|(_, link)| hit(link)))
 }
 
-/// The notes whose links must be rewritten when `old` is renamed `new`.
-/// `None` when the links stay as they are: the two names match ignoring case, or another
-/// note is still called `old` (the links may be meant for it). The renamed note itself must
-/// already bear `new` in `notes`.
 pub fn relink_set<'a>(notes: &'a [Note], old: &str, new: &str) -> Option<Vec<&'a Note>> {
     let key = NoteKey::of(old);
     if key == NoteKey::of(new) || notes.iter().any(|n| NoteKey::of(&n.name) == key) {
@@ -92,8 +75,6 @@ pub fn relink_set<'a>(notes: &'a [Note], old: &str, new: &str) -> Option<Vec<&'a
     Some(notes.iter().filter(|n| n.links.iter().any(|link| link.may_mean(&key))).collect())
 }
 
-/// Where the note that `link` names would be created, from a note of the folder `from`: its folder, from the top of the
-/// vault (`None` when the link gives none), and its name. `None` if the link leads out of the vault or names nothing.
 pub fn birthplace(link: &str, from: &str) -> Option<(Option<String>, String)> {
     let link = if link.to_lowercase().ends_with(".md") { &link[..link.len() - ".md".len()] } else { link };
     let (folder, name) = match link.rsplit_once('/') {
@@ -146,13 +127,11 @@ mod tests {
             |target: &str| backlinks(&notes, Path::new(target)).iter().map(|n| n.name.clone()).collect::<Vec<_>>();
         assert_eq!(names("/v/Cible.md"), ["A", "b", "Cible"]);
         assert_eq!(names("/v/b.md"), ["A"]);
-        // A second note with the same name: links target the first.
         assert!(names("/v/sous/Cible.md").is_empty() && names("/v/absente.md").is_empty());
         let body = "# A\n[[autre]] et [[Cible]]x\n| t | [[cible|alias]] |\n";
         assert_eq!(link_line(body, &notes[0]), Some("[[autre]] et [[Cible]]x"));
         assert_eq!(link_line("un [[Cible|alias]] là", &notes[0]), Some("un [[Cible|alias]] là"));
         assert_eq!(link_line(body, &notes[1]), None);
-        // A front matter alias counts as the name.
         let mut notes = vec![note("Appli", &[]), note("Journal", &["stacks app"])];
         notes[0].aliases = vec!["Stacks App".into()].into();
         assert_eq!(backlinks(&notes, Path::new("/v/Appli.md")).len(), 1);
@@ -165,9 +144,7 @@ mod tests {
         notes[0].aliases = vec!["Cible".into(), "Pseudo".into()].into();
         notes[1].aliases = vec!["pseudo".into()].into();
         let keys = by_key(notes.iter());
-        // The name of a note beats the alias of another, whatever their order; the first of two names wins.
         assert_eq!(keys[&NoteKey::of("cible")], 1);
-        // Two aliases alike: the first note.
         assert_eq!(keys[&NoteKey::of("pseudo")], 0);
         for key in ["cible", "pseudo", "autre"] {
             assert_eq!(
@@ -186,17 +163,14 @@ mod tests {
         notes[2].name = "Réunion".into();
         notes[2].aliases = vec!["modele".into()].into();
         let template = |n: &Note| n.path.starts_with("/v/Templates");
-        // The note wins over a template of the same name. An alias of the template answers nothing.
         assert_eq!(resolve(&notes, "réunion", template).map(|n| n.path.clone()), Some(PathBuf::from("/v/Réunion.md")));
         assert!(resolve(&notes, "modele", template).is_none());
         notes[1].aliases = vec!["carnet".into()].into();
         assert_eq!(resolve(&notes, "carnet", template).unwrap().name, "Journal");
-        // The name wins over an alias of another note.
         notes[0].aliases = vec!["autre".into()].into();
         assert_eq!(resolve(&notes, "Réunion", template).unwrap().name, "Réunion");
         assert_eq!(resolve(&notes, "autre", |_| false).unwrap().name, "Réunion");
         assert!(resolve(&notes, "absente", template).is_none());
-        // Alone, a template of that name answers no link.
         let only = vec![notes.pop().unwrap()];
         assert!(resolve(&only, "Réunion", template).is_none());
     }
@@ -212,7 +186,6 @@ mod tests {
         notes[0].path = PathBuf::from("/v/deep/b/Cible.md");
         notes[1].path = PathBuf::from("/v/a/Cible.md");
         let to = |name: &str| resolve(&notes, name, |_| false).map(|n| n.path.to_string_lossy().to_string());
-        // The nearest to the top, whatever the order of the notes.
         assert_eq!(to("Cible").as_deref(), Some("/v/a/Cible.md"));
         assert_eq!(by_key(notes.iter())[&NoteKey::of("cible")], 1);
         for path in ["b/Cible", "deep/b/cible.md", "/deep/b/Cible"] {

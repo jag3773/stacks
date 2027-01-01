@@ -1,5 +1,3 @@
-//! What the app does with the library by itself.
-
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use super::*;
@@ -14,7 +12,6 @@ const CLIP: &str = "---\nurl: https://quiet.example/page\ndoi: 10.5555/quiet\n--
 const ON: &str = r#"{"app": {"automations": true}}"#;
 const OFF: &str = r#"{"app": {"automations": false}}"#;
 
-/// A clip dropped in the inbox is filed once, asked about once, and told once.
 #[gpui::test]
 fn a_dropped_clip_is_filed_by_itself(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "auto-clip");
@@ -31,14 +28,12 @@ fn a_dropped_clip_is_filed_by_itself(cx: &mut TestAppContext) {
     assert!(!root.join("Inbox/clip.md").exists());
     assert_eq!(fs::read_dir(root.join("References")).unwrap().count(), 1);
     assert_eq!(server.asked().iter().filter(|path| path.contains("crossref")).count(), 1);
-    // Turned off, the next one stays.
     settings(&root, OFF, cx);
     write(&root, "Inbox/autre.md", CLIP);
     for _ in 0..10 {
         pass(1000, cx);
     }
     assert!(root.join("Inbox/autre.md").exists());
-    // Turned on again, it is looked at: the library has that page, so it stays, and that is told with a way there.
     settings(&root, ON, cx);
     by_itself("told that it is there", cx, |cx| cx.debug_bounds("toast-offer").is_some());
     click("toast-offer", cx);
@@ -48,7 +43,6 @@ fn a_dropped_clip_is_filed_by_itself(cx: &mut TestAppContext) {
     assert_eq!(fs::read_dir(root.join("References")).unwrap().count(), 1);
 }
 
-/// A network that may be unplugged.
 struct Cable {
     network: Arc<dyn Http>,
     up: Arc<AtomicBool>,
@@ -65,7 +59,6 @@ impl Http for Cable {
     }
 }
 
-/// What waited while the app was closed is filed. Without the network the page says why, and the item is tried again.
 #[gpui::test]
 fn without_the_network_it_waits_and_says_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "auto-offline");
@@ -84,11 +77,9 @@ fn without_the_network_it_waits_and_says_so(cx: &mut TestAppContext) {
     by_itself("tried", cx, |cx| shell.read_with(cx, |s, _| !s.library.stayed.is_empty()));
     assert!(other.join("Inbox/clip.md").exists());
     by_itself("said", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Info, "Réseau injoignable")));
-    // Tried again, in silence: it was said once.
     let before = refused.load(Ordering::SeqCst);
     shell.update(cx, |s, _| s.toasts.clear());
     by_itself("tried again", cx, |_| refused.load(Ordering::SeqCst) > before);
-    // What there is to say is said a little later, and leaves by itself.
     for _ in 0..20 {
         cx.executor().advance_clock(Duration::from_millis(500));
         settle(cx);
@@ -98,7 +89,6 @@ fn without_the_network_it_waits_and_says_so(cx: &mut TestAppContext) {
     settle(cx);
     let list = shell.read_with(cx, |s, _| s.dialog_of::<InboxList>()).unwrap();
     assert!(list.read_with(cx, |list, _| list.items()[0].1.is_some()) && cx.debug_bounds("inbox-why-0").is_some());
-    // « File it now », and it still does not go: the page says so again.
     cx.simulate_keystrokes("enter");
     until("tried by hand", cx, |cx| {
         list.read_with(cx, |list, _| list.step == crate::views::library::dialog::Step::Ready)
@@ -113,11 +103,9 @@ fn without_the_network_it_waits_and_says_so(cx: &mut TestAppContext) {
     by_itself("forgotten", cx, |cx| shell.read_with(cx, |s, _| s.library.stayed.is_empty()));
 }
 
-/// Two copies of the app on one vault: the second does nothing by itself until the first is gone.
 #[gpui::test]
 fn one_copy_of_the_app_works_by_itself(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "auto-two");
-    // Another copy has the place first.
     settings(&root, OFF, cx);
     let server = crossref();
     ask(&shell, &server, cx);
@@ -136,7 +124,6 @@ fn one_copy_of_the_app_works_by_itself(cx: &mut TestAppContext) {
     assert!(other.automating().is_none());
 }
 
-/// An identifier added to the properties completes the source, once its cell is left and the note is saved.
 #[gpui::test]
 fn a_property_that_is_being_typed_waits(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "auto-complete");
@@ -154,7 +141,6 @@ fn a_property_that_is_being_typed_waits(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.simulate_input("10.5555/quiet");
     cx.simulate_keystrokes("enter");
-    // Another one at once: whoever types there is not done.
     cx.simulate_keystrokes("secondary-;");
     settle(cx);
     cx.simulate_input("lieu");

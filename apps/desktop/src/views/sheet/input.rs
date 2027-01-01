@@ -1,5 +1,3 @@
-//! Text input from the system (IME) into the cell being edited.
-
 use super::*;
 
 impl crate::ui::line::LineInput for Sheet {
@@ -15,7 +13,6 @@ impl crate::ui::line::LineInput for Sheet {
         cx.notify();
     }
 
-    /// Typing on a cell replaces its content, as in a spreadsheet.
     fn start(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
         if text.chars().all(char::is_control) {
             return false;

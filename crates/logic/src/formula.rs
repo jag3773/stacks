@@ -1,45 +1,27 @@
-//! Formulas of table cells: a cell that starts with `=` is computed from the others, and the
-//! file keeps the formula. Tokenizer, parser, evaluator, references and cycle detection (pure).
-//!
-//! Columns are letters and rows are numbers counted from the first row under the header, as in a
-//! spreadsheet (`C2`, `B1:B10`); `B` alone is column B of the row the formula is in. `above`,
-//! `left` and `column` are ranges by position (`column` leaves the cell itself out).
-
 use crate::lang::tr;
 
-/// What a cell computes to.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Num(f64),
     Text(String),
 }
 
-/// Why a formula has no result.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Error {
-    /// Something the formula does not say right: what was met, empty if it is the end.
     Syntax(String),
-    /// A function or a name that does not exist.
     Unknown(String),
-    /// A function given the wrong number of arguments.
     Arguments(String),
-    /// A reference past the rows or the columns of the table.
     OutOfTable(String),
-    /// The cell depends on itself, directly or not.
     Cycle,
     DivideByZero,
-    /// A text where a number is needed.
     NotANumber(String),
-    /// A function with no number to work on.
     NoNumbers(String),
-    /// A range where a single value is needed.
     Range,
 }
 
 pub type Outcome = Result<Value, Error>;
 
 impl Error {
-    /// The reason, in the language of the interface.
     pub fn reason(&self) -> String {
         match self {
             Error::Syntax(met) if met.is_empty() => {
@@ -62,15 +44,10 @@ impl Error {
     }
 }
 
-/// A cell is a formula when its text starts with `=` and says something after it. `==` is never a formula:
-/// it opens a highlight (`==text==`).
 pub fn is_formula(cell: &str) -> bool {
     cell.trim_start().strip_prefix('=').is_some_and(|body| !body.trim().is_empty() && !body.starts_with('='))
 }
 
-/// The number a cell's text writes, as a person writes it: `1 234,5`, `1,234.5`, `12.50 €`, `$3`, `15%`
-/// (a hundredth). With a single separator, it is the decimal one (`1,234` is 1.234; write `1 234` or
-/// `1,234.00` for a thousand), as in the sort of a table.
 pub fn read_number(text: &str) -> Option<f64> {
     let mut s: String = text
         .chars()
@@ -91,7 +68,6 @@ pub fn read_number(text: &str) -> Option<f64> {
         return None;
     }
     let (dots, commas) = (digits.matches('.').count(), digits.matches(',').count());
-    // The last separator of two kinds is the decimal one; a single one is; a repeated one groups thousands.
     let decimal = match (dots, commas) {
         (d, c) if d > 0 && c > 0 => Some(if digits.rfind('.') > digits.rfind(',') { '.' } else { ',' }),
         (1, 0) => Some('.'),
@@ -102,7 +78,6 @@ pub fn read_number(text: &str) -> Option<f64> {
         Some(i) => (&digits[..i], &digits[i + 1..]),
         None => (digits, ""),
     };
-    // Groups of three digits after the first, all with the same separator.
     if let Some(group) = int.chars().find(|c| matches!(c, '.' | ',')) {
         let parts: Vec<&str> = int.split(group).collect();
         let ok = (1..=3).contains(&parts[0].len())
@@ -120,7 +95,6 @@ pub fn read_number(text: &str) -> Option<f64> {
     Some(if negative { -value } else { value })
 }
 
-/// A value as it is shown: no trailing zeros, no more than nine decimals, `decimal` for the point.
 pub fn show(value: &Value, decimal: char) -> String {
     match value {
         Value::Text(text) => text.clone(),
@@ -134,8 +108,6 @@ pub fn show(value: &Value, decimal: char) -> String {
         }
     }
 }
-
-// ───────────────────────── Tokens ─────────────────────────
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Cmp {
@@ -217,9 +189,6 @@ fn tokens(body: &str) -> Result<Vec<Tok>, Error> {
     Ok(toks)
 }
 
-// ───────────────────────── Syntax tree ─────────────────────────
-
-/// A cell by its column and its row: the one of the formula, or a row number (0 is the header).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Ref {
     col: usize,
@@ -247,7 +216,6 @@ enum Expr {
     Call(String, Vec<Expr>),
 }
 
-/// Column `A`, `Z`, `AA`… of a word of one to three letters.
 fn column_of(word: &str) -> Option<usize> {
     (1..=3).contains(&word.len()).then_some(())?;
     word.bytes()
@@ -255,7 +223,6 @@ fn column_of(word: &str) -> Option<usize> {
         .map(|n| n - 1)
 }
 
-/// `C2`: a column and a row number.
 fn cell_of(word: &str) -> Option<Ref> {
     let split = word.find(|c: char| c.is_ascii_digit())?;
     let (letters, digits) = word.split_at(split);
@@ -319,7 +286,6 @@ impl Parser {
         Ok(left)
     }
 
-    /// `-x` and `+x`; the power binds tighter: `-2^2` is -4.
     fn unary(&mut self) -> Result<Expr, Error> {
         if self.eat('-') {
             return Ok(Expr::Neg(Box::new(self.unary()?)));
@@ -331,7 +297,6 @@ impl Parser {
         Ok(if self.eat('^') { Expr::Bin('^', Box::new(base), Box::new(self.unary()?)) } else { base })
     }
 
-    /// `15%` is a hundredth; a `%` followed by an operand is the remainder (`7 % 3`).
     fn postfix(&mut self) -> Result<Expr, Error> {
         let mut expr = self.primary()?;
         while self.peek() == Some(&Tok::Op('%')) {
@@ -419,9 +384,6 @@ fn parse(formula: &str) -> Result<Expr, Error> {
     Ok(expr)
 }
 
-// ───────────────────────── Evaluation ─────────────────────────
-
-/// What a cell holds when something reads it.
 #[derive(Clone, Debug, PartialEq)]
 enum Held {
     Num(f64),
@@ -429,7 +391,6 @@ enum Held {
     Empty,
 }
 
-/// What an expression gives: one value, or the cells of a range.
 enum Item {
     One(Held),
     Many(Vec<Held>),
@@ -444,7 +405,6 @@ enum State {
 struct Sheet<'a> {
     rows: &'a [Vec<String>],
     state: Vec<Vec<State>>,
-    /// What the cells that are not formulas hold, read once: a running total reads each of them many times.
     plain: Vec<Vec<Option<Held>>>,
 }
 
@@ -457,7 +417,6 @@ impl Sheet<'_> {
         self.rows.iter().map(Vec::len).max().unwrap_or(0)
     }
 
-    /// What cell (`r`, `c`) holds: its number, its text, or its formula's result.
     fn held(&mut self, r: usize, c: usize) -> Result<Held, Error> {
         let text = self.rows.get(r).and_then(|row| row.get(c)).map(String::as_str).unwrap_or_default();
         if is_formula(text) {
@@ -481,8 +440,6 @@ impl Sheet<'_> {
         Ok(held)
     }
 
-    /// The result of the formula in (`r`, `c`), computed once; a cell that is reached again
-    /// while it is being computed depends on itself.
     fn formula(&mut self, r: usize, c: usize) -> Outcome {
         match std::mem::replace(&mut self.state[r][c], State::Busy) {
             State::Busy => return Err(Error::Cycle),
@@ -596,7 +553,6 @@ impl Sheet<'_> {
         })
     }
 
-    /// A single value: a range of one cell is that cell.
     fn one(&mut self, item: Item) -> Result<Held, Error> {
         match item {
             Item::One(held) => Ok(held),
@@ -613,8 +569,6 @@ impl Sheet<'_> {
         }
     }
 
-    /// The numbers of the arguments: those of the ranges, the value of the others; text and empty cells of a
-    /// range are left out.
     fn numbers(&mut self, args: &[Expr], here: (usize, usize)) -> Result<Vec<f64>, Error> {
         let mut found = Vec::new();
         for arg in args {
@@ -666,7 +620,6 @@ impl Sheet<'_> {
                 let scale = 10f64.powi(digits as i32);
                 num((x * scale).round() / scale)
             }
-            // Only the branch taken is computed: the other may be an error, or a cycle.
             "if" => {
                 arity(matches!(args.len(), 2 | 3))?;
                 let item = self.eval(&args[0], here)?;
@@ -687,13 +640,10 @@ impl Sheet<'_> {
     }
 }
 
-/// Whether some cell of `rows` is a formula: only then is a table worth evaluating.
 pub fn any(rows: &[Vec<String>]) -> bool {
     rows.iter().flatten().any(|cell| is_formula(cell))
 }
 
-/// The result of each formula of a table (`rows`: the header, then the body, without the dash line),
-/// `None` for the cells that are not one.
 pub fn evaluate(rows: &[Vec<String>]) -> Vec<Vec<Option<Outcome>>> {
     let mut sheet = Sheet {
         rows,
@@ -705,8 +655,6 @@ pub fn evaluate(rows: &[Vec<String>]) -> Vec<Vec<Option<Outcome>>> {
         .collect()
 }
 
-/// What each cell of a table shows, as text for a spreadsheet: a formula gives its result (`#ERR` if it has none),
-/// the others their text with `\|` written `|`. `rows`: the header, then the body, without the dash line.
 pub fn display(rows: &[Vec<String>], decimal: char) -> Vec<Vec<String>> {
     let results = if any(rows) { evaluate(rows) } else { Vec::new() };
     rows.iter()
@@ -729,7 +677,6 @@ mod tests {
     use super::column_of;
     use crate::markdown::column_letters;
 
-    /// `column_of` reads back what `column_letters` writes, up to the three letters a formula allows.
     #[test]
     fn column_letters_and_column_of_agree() {
         for c in (0..800).chain([18_276]) {
@@ -744,7 +691,6 @@ mod tests {
         rows.iter().map(|r| r.iter().map(|c| c.to_string()).collect()).collect()
     }
 
-    /// The result of the formula in the last cell of the last row, shown with a point.
     fn calc(rows: &[&[&str]]) -> String {
         let rows = grid(rows);
         let results = evaluate(&rows);
@@ -781,7 +727,6 @@ mod tests {
             assert!(is_formula(text), "{text:?}");
         }
         assert_eq!(calc(&[&["h"], &["= =1"]]), "#ERR Syntax(\"=\")");
-        // Highlighted cells are text: the total ignores them and nothing in them is evaluated.
         let rows = grid(&[&["h"], &["==x=="], &["=2*3"], &["=sum(above)"]]);
         let out = evaluate(&rows);
         assert_eq!(out[1][0], None);
@@ -942,10 +887,8 @@ mod tests {
         };
         assert_eq!(show_all(0), "- - -");
         assert_eq!(show_all(1), "3 2 -");
-        // A1 = B1+1, B1 = C1+1: no cycle; A2 = B2 = A2 is one, and so is C2.
         assert_eq!(show_all(2), "# # #");
         assert_eq!(out[2][0], Some(Err(Error::Cycle)));
-        // Only the branch taken is computed.
         assert_eq!(out[3][2], Some(Ok(Value::Num(5.))));
         assert!(any(&rows) && !any(&grid(&[&["=", "a=b", "x"]])));
     }

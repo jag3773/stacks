@@ -1,6 +1,3 @@
-//! The health page: what is wrong, a repair after a preview, and the report as a note, which never takes the place
-//! of a note of the user.
-
 use super::super::library::{Cx, click, command, message, settings, until};
 use super::*;
 
@@ -24,7 +21,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     until("the check", cx, |cx| cx.debug_bounds("library-health-no-citekey").is_some());
     assert!(cx.debug_bounds("library-health-legacy").is_some());
 
-    // The report as a note: the user's own is left alone, and the next one goes over the last.
     for _ in 0..2 {
         command("vérifier la santé de la bibliothèque", cx);
         until("the page", cx, |cx| cx.debug_bounds("library-health-save").is_some());
@@ -37,7 +33,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     assert!(!root.join("Stacks health check 2.md").exists());
     assert!(j.text(cx).contains("sans"), "it is open: {}", j.text(cx));
 
-    // Nothing is written before the repairs are seen.
     let before = read("References/hopper1952.md");
     command("réparer les liens vers les pièces jointes", cx);
     until("the repairs", cx, |cx| cx.debug_bounds("choose-1").is_some());

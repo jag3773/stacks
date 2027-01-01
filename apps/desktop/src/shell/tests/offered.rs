@@ -1,5 +1,3 @@
-//! The completion list: typing opens it, moving through a finished text does not.
-
 use super::properties::{Window, open};
 use super::*;
 
@@ -22,7 +20,6 @@ fn only_typing_opens_the_list(cx: &mut TestAppContext) {
     assert_eq!((w.caret(), offered(&mut w)), (inside, vec![]), "a click in a finished link");
     w.keys("right");
     assert_eq!(offered(&mut w), Vec::<String>::new(), "nor the arrows");
-    // Down is a move, not a choice in a list that does not show.
     w.keys("down");
     assert!(w.caret() > text.find('\n').unwrap());
     w.keys("enter");
@@ -32,11 +29,9 @@ fn only_typing_opens_the_list(cx: &mut TestAppContext) {
     assert_eq!(offered(&mut w), ["Autre"], "typing in it does");
     w.keys("left");
     assert_eq!(offered(&mut w), Vec::<String>::new());
-    // A `/` or an `@` left in the text, the same.
     w.pick("dire /h1", "dire");
     w.keys("end");
     assert_eq!(offered(&mut w), Vec::<String>::new());
-    // A command that starts a link goes on with its list.
     w.pick("mot", "mot");
     w.typed("/link");
     w.keys("enter");

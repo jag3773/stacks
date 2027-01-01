@@ -1,32 +1,21 @@
-//! How the links of a vault are written.
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Form {
-    /// The name alone when no other file has it, the whole path otherwise.
     Shortest,
-    /// From the folder of the note.
     Relative,
-    /// From the top of the vault.
     Absolute,
 }
 
-/// How new links are written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Links {
-    /// `[text](path)` rather than `[[path]]`, if the vault says it.
     pub markdown: Option<bool>,
     pub form: Option<Form>,
 }
 
 impl Links {
-    /// The vault says how links are written.
     pub fn said(&self) -> bool {
         self.markdown == Some(true) || self.form.is_some()
     }
 
-    /// The link to the file `to` written in a note of the folder `folder`, both from the top of the vault. `alone`: no
-    /// other file has its name. `text`: what is read instead of the name. `shown`: a picture or an embed.
-    /// `markdown`: what to do if the vault does not say.
     pub fn write(
         &self,
         to: &str,
@@ -49,7 +38,6 @@ impl Links {
             return format!("{mark}[{text}]({})", encoded(&path));
         }
         let (path, name) = (bare(&path), bare(name));
-        // A path is long to read: the name shows in its place.
         let text = text.map(str::to_string).or_else(|| (path != name && !shown).then(|| name.clone()));
         match text.filter(|text| *text != path) {
             Some(text) => format!("{mark}[[{path}|{text}]]"),
@@ -58,7 +46,6 @@ impl Links {
     }
 }
 
-/// The way from a folder to a file.
 fn way(folder: &str, to: &str) -> String {
     let folder: Vec<&str> = folder.split('/').filter(|part| !part.is_empty()).collect();
     let to: Vec<&str> = to.split('/').collect();
@@ -68,7 +55,6 @@ fn way(folder: &str, to: &str) -> String {
     parts.join("/")
 }
 
-/// A path in the brackets of a Markdown link: what would end it is written `%20`, `%28`…
 pub fn encoded(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for c in path.chars() {

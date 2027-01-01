@@ -1,6 +1,3 @@
-//! Extraction into a note. The annotations are given by hand, so that these run without PDFium;
-//! `pdf_extraction.rs` reads them from real PDFs.
-
 use std::sync::Mutex;
 
 use library::{
@@ -19,7 +16,6 @@ const TEXT: &str = "---\ncitekey: smith2020\nstatus: reading # soon\npdf: \"[[sm
 
 type Reading = Result<AnnotatedPdf, PdfReadError>;
 
-/// A reader that finds what the test says, and keeps the bytes it was given.
 struct Reader(Mutex<Reading>, Mutex<Vec<u8>>);
 
 impl Reader {
@@ -38,7 +34,6 @@ impl PdfReader for Reader {
     }
 }
 
-/// A line of text at a height, with a mark over the whole of it.
 fn marked(index: usize, y: f64, text: &str, color: [u8; 3], contents: &str) -> (TextItem, RawAnnotation) {
     let item = TextItem {
         text: text.into(),
@@ -99,12 +94,10 @@ fn the_section_goes_under_the_heading_with_the_count_and_the_day_and_the_users_t
     let tip = "> [!tip] Follow up · [[smith2020.pdf#page=1|p. 1]]\n> Another one for later.\n";
     assert!(section.contains(tip), "{section}");
 
-    // Again with nothing new: nothing is written.
     let writes = s.vault.disk.log().len();
     assert!(!go(&s, two()).unwrap().changed);
     assert_eq!((s.text(NOTE), s.vault.disk.log().len()), (text, writes));
 
-    // Fewer in the PDF: the others go, the user's text stays.
     let fewer = go(&s, pdf(vec![marked(0, 600., "Another one for later.", [255, 0, 0], "")])).unwrap();
     assert_eq!(fewer.count, 1);
     let text = s.text(NOTE);

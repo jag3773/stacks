@@ -1,5 +1,3 @@
-//! Removing and renaming a property, and keys that are not a plain word.
-
 use logic::front::{get_property, properties, remove_property, rename_property, set_property};
 
 #[test]
@@ -16,7 +14,6 @@ fn the_block_goes_with_its_last_key() {
     assert_eq!(remove_property("\u{feff}---\nk: 1\n\n---\n# T\n", "k"), "\u{feff}# T\n");
     assert_eq!(remove_property("---\nk: 1\n---", "k"), "");
     assert_eq!(remove_property("---\n# c\nk: 1\n---\n", "k"), "---\n# c\n---\n");
-    // What follows would be read as properties, or as an unclosed block.
     assert_eq!(remove_property("---\nk: 1\n---\n---\na: 1\n---\n", "k"), "---\n---\n---\na: 1\n---\n");
     assert_eq!(remove_property("---\nk: 1\n---\n---\ntext\n", "k"), "---\n---\n---\ntext\n");
 }
@@ -26,7 +23,6 @@ fn renaming_changes_the_key_alone() {
     let note = "---\na: 1\n\"k\" : # c\n  - x\n\nb: 2\n---\nk: body\n";
     assert_eq!(rename_property(note, "k", "Read on"), note.replace("\"k\"", "Read on"));
     assert_eq!(rename_property(note, "k", "a: b"), note.replace("\"k\"", "\"a: b\""));
-    // Taken, missing, empty or the same: nothing to do.
     for (from, to) in [("k", "b"), ("x", "y"), ("k", ""), ("k", "k")] {
         assert_eq!(rename_property(note, from, to), note);
     }

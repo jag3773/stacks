@@ -1,5 +1,3 @@
-//! Two copies that both changed: nothing is lost, whatever the user chooses and whatever happens meanwhile.
-
 use super::*;
 
 fn diverged() -> Setup {
@@ -70,7 +68,7 @@ fn a_tablet_copy_saved_without_a_change_leaves_the_edit_of_the_vault_an_edit() {
     s.send().unwrap();
     let sent = s.record();
     s.vault.disk.put(PDF, VAULT_EDIT);
-    s.tablet(CLEAN); // the sync saves the same content again
+    s.tablet(CLEAN);
     assert_eq!(s.check().unwrap(), 0);
     assert_eq!(s.record().vault_hash, sent.vault_hash, "the baseline stays");
     s.tablet(HIGHLIGHTED);

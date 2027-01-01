@@ -1,5 +1,3 @@
-//! Two notes of one source are found, compared and merged, with the links; cancelled first, then undone.
-
 use super::super::library::{Cx, click, command, message, settings, until};
 use super::*;
 
@@ -19,7 +17,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     j.settle(cx);
     let read = |file: &str| fs::read_to_string(root.join(file)).unwrap_or_default();
     let as_before = || files.iter().all(|(file, text)| read(file) == *text);
-    // Typed in a note that links to the one that goes, and not saved yet.
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Voyage.md"), window, cx));
     settle(cx);
 

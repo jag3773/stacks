@@ -1,5 +1,3 @@
-//! The user, or another program, writes while an import runs or before it is undone.
-
 use super::*;
 
 #[test]
@@ -7,7 +5,6 @@ fn a_note_edited_while_the_import_runs_keeps_the_edit_and_is_named() {
     let s = zotero_setup(&[]);
     let edited = "---\ntitle: mine\n---\nAn hour of work.\n";
     s.vault.before(move |disk, op, p| {
-        // Right after the backup, before any note is written.
         if op != "read" && p.as_str() == SETTINGS_PATH {
             for note in ["doeExampleBook2006", "smithOldKey2020"] {
                 disk.put(&format!("References/{note}.md"), edited);
@@ -23,7 +20,6 @@ fn a_note_edited_while_the_import_runs_keeps_the_edit_and_is_named() {
     }
     let report = s.text(done.report.as_str());
     assert!(report.contains("## Notes left as they were (2)") && report.contains("| Notes updated | 2 |"), "{report}");
-    // The undo has nothing to say of them.
     s.vault.before(|_, _, _| {});
     assert!(s.undo_last().unwrap().skipped.is_empty());
     assert_eq!(s.text("References/smithOldKey2020.md"), edited);
@@ -73,7 +69,6 @@ fn a_library_that_stops_leaves_an_import_that_can_be_undone() {
     let settings = library::settings::load(&s.vault.disk).unwrap();
     let files: Vec<(String, String)> = s.vault.disk.paths().into_iter().map(|p| (p.clone(), s.text(&p))).collect();
     let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
-    // The next launch.
     let next = setup(&files, s.choices.clone());
     next.undo(&path(&settings.last_import_backup)).unwrap();
     assert_eq!(next.files(), before);

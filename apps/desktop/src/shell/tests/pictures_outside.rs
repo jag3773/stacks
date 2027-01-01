@@ -1,6 +1,3 @@
-//! Pictures and drawings: another program rewrites one, one is shared from where it is enlarged, a diagram of a note goes
-//! beside the note, and what a diagram that is not saved says stays said.
-
 use super::enlarge::png;
 use super::*;
 use crate::views::viewer::{Source, Viewer};
@@ -14,7 +11,6 @@ fn wide(path: &Path, cx: &mut Cx) -> Option<i32> {
     read.and_then(Result::ok).map(|image| image.size(0).width.0)
 }
 
-/// The system says that a file changed when it wants to: this waits for it.
 fn until(what: &str, cx: &mut Cx, mut done: impl FnMut(&mut Cx) -> bool) {
     let start = std::time::Instant::now();
     loop {
@@ -42,7 +38,6 @@ fn a_picture_rewritten_elsewhere_is_shown_as_it_is_now(cx: &mut TestAppContext) 
     until("the picture in the note", cx, |cx| shown(300., cx));
     fs::write(root.join("Vue.png"), png(120, 80)).unwrap();
     until("the new picture in the note", cx, |cx| shown(120., cx));
-    // A drawing too.
     let svg = |wide: u32| format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="{wide}" height="50"/>"#);
     fs::write(root.join("Plan.svg"), svg(200)).unwrap();
     fs::write(root.join("Autre.md"), "![](Plan.svg)\n\nfin").unwrap();
@@ -51,7 +46,6 @@ fn a_picture_rewritten_elsewhere_is_shown_as_it_is_now(cx: &mut TestAppContext) 
     until("the drawing in the note", cx, |cx| shown(200., cx));
     fs::write(root.join("Plan.svg"), svg(100)).unwrap();
     until("the new drawing in the note", cx, |cx| shown(100., cx));
-    // Alone in its tab, and unreadable for a while.
     let picture = root.join("Vue.png");
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&picture, window, cx));
     settle(cx);
@@ -62,7 +56,6 @@ fn a_picture_rewritten_elsewhere_is_shown_as_it_is_now(cx: &mut TestAppContext) 
     until("the new picture in its tab", cx, |cx| wide(&picture, cx) == Some(90));
 }
 
-/// The looks at the files are aside, one at a time, and those of a vault that was left are forgotten.
 #[gpui::test]
 fn pictures_are_looked_at_aside_and_forgotten_with_their_vault(cx: &mut TestAppContext) {
     use crate::ui::pictures::{changes, follow, followed, seen};
@@ -79,12 +72,10 @@ fn pictures_are_looked_at_aside_and_forgotten_with_their_vault(cx: &mut TestAppC
     });
     settle(cx);
     assert_eq!(cx.update(|_, cx| changes(cx)), before + 1);
-    // The next change starts a look again.
     fs::write(&picture, png(200, 80)).unwrap();
     cx.update(|_, cx| follow(cx));
     settle(cx);
     assert_eq!(cx.update(|_, cx| changes(cx)), before + 2);
-    // Another vault, then this one again: the picture is read as it is by now.
     assert_eq!(wide(&picture, cx), None);
     settle(cx);
     assert_eq!(wide(&picture, cx), Some(200));
@@ -98,8 +89,6 @@ fn pictures_are_looked_at_aside_and_forgotten_with_their_vault(cx: &mut TestAppC
     assert_eq!(wide(&picture, cx), Some(90));
 }
 
-/// The list has an end, and what leaves it leaves the memory of gpui too: however many were shown, a picture is never
-/// one that its file no longer holds.
 #[gpui::test]
 fn past_the_most_pictures_followed_the_oldest_are_let_go(cx: &mut TestAppContext) {
     use crate::ui::pictures::{MOST, changes, follow, followed, seen};
@@ -121,7 +110,6 @@ fn past_the_most_pictures_followed_the_oldest_are_let_go(cx: &mut TestAppContext
     assert_eq!(show(&old, cx), Some(30));
     many(0, MOST, cx);
     assert_eq!(cx.update(|_, cx| followed(cx)), MOST);
-    // Past the most, a picture is followed like any other.
     assert_eq!(show(&new, cx), Some(30));
     assert_eq!(cx.update(|_, cx| followed(cx)), MOST);
     fs::write(&new, png(120, 80)).unwrap();
@@ -130,10 +118,8 @@ fn past_the_most_pictures_followed_the_oldest_are_let_go(cx: &mut TestAppContext
     settle(cx);
     assert_eq!(cx.update(|_, cx| changes(cx)), before + 1);
     assert_eq!(show(&new, cx), Some(120));
-    // The one that left the list is read again when it is shown again.
     fs::write(&old, png(200, 80)).unwrap();
     assert_eq!(show(&old, cx), Some(200));
-    // One still shown is not the one that goes.
     many(MOST, MOST - 1, cx);
     cx.update(|_, cx| seen(&old, cx));
     many(2 * MOST, 10, cx);
@@ -141,14 +127,12 @@ fn past_the_most_pictures_followed_the_oldest_are_let_go(cx: &mut TestAppContext
     cx.update(|_, cx| follow(cx));
     settle(cx);
     assert_eq!(cx.update(|_, cx| changes(cx)), before + 2);
-    // A page that shows more than the most by itself keeps them all: they would push each other out without end.
     many(4 * MOST, MOST + 10, cx);
     assert_eq!(cx.update(|_, cx| followed(cx)), MOST + 10);
     many(0, 1, cx);
     assert_eq!(cx.update(|_, cx| followed(cx)), MOST);
 }
 
-/// A picture alone in its tab is asked for once, however long it is looked at: it is not one of those that go.
 #[gpui::test]
 fn a_picture_alone_in_its_tab_stays_followed(cx: &mut TestAppContext) {
     use crate::ui::pictures::{MOST, followed, seen};
@@ -167,7 +151,6 @@ fn a_picture_alone_in_its_tab_stays_followed(cx: &mut TestAppContext) {
     until("the new picture in its tab", cx, |cx| wide(&picture, cx) == Some(120));
 }
 
-/// Renamed while it is open, it is read under its new name: it is followed there.
 #[gpui::test]
 fn a_picture_renamed_in_its_tab_stays_followed(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "picture-renamed");
@@ -183,7 +166,6 @@ fn a_picture_renamed_in_its_tab_stays_followed(cx: &mut TestAppContext) {
     until("the new picture in its tab", cx, |cx| wide(&now, cx) == Some(120));
 }
 
-/// Enlarged from a note, a picture is a picture, not a drawing.
 #[gpui::test]
 fn an_enlarged_picture_is_not_called_a_drawing(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "picture-said");
@@ -203,7 +185,6 @@ fn an_enlarged_picture_is_not_called_a_drawing(cx: &mut TestAppContext) {
     assert_eq!(drawing.read_with(cx, |v, _| v.status()), Some("Ce dessin ne peut pas être lu"));
 }
 
-/// The button of an SVG enlarged from a note offers that file, not the note under it.
 #[gpui::test]
 fn an_enlarged_svg_is_shared_from_its_button(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "picture-share");
@@ -233,7 +214,6 @@ fn an_enlarged_svg_is_shared_from_its_button(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(root.join("Plan copie.svg")).unwrap(), svg);
 }
 
-/// "Edit on the canvas" puts the diagram beside its note, whatever folder the tree has chosen.
 #[gpui::test]
 fn a_diagram_made_from_a_note_goes_beside_it(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "picture-beside");
@@ -254,7 +234,6 @@ fn a_diagram_made_from_a_note_goes_beside_it(cx: &mut TestAppContext) {
     assert_eq!(made.parent(), Some(root.join("Ici").as_path()), "{made:?}");
 }
 
-/// A diagram that cannot be saved keeps its place, and its message, when a table or a list is asked for.
 #[cfg(unix)]
 #[gpui::test]
 fn a_diagram_not_saved_says_so_until_it_is(cx: &mut TestAppContext) {

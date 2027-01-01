@@ -1,21 +1,15 @@
-//! The window layouts the user named, one file for each vault (`layouts-{id}` of the config folder): the panel, and
-//! the panes with their tabs. Pure: the shell reads and writes the file.
-
 use std::path::Path;
 
 use crate::vaults::{Session, read_session, relocate, write_session};
 
-/// A layout and its name. The recent notes of the session are left empty.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Named {
     pub name: String,
     pub session: Session,
 }
 
-/// Starts each layout, its name after it. A line of a session starts with another word, a path or a tab mark.
 const HEAD: &str = "layout ";
 
-/// The layouts in the user's order; one without a name, or with the name of another, is dropped.
 pub fn read(text: &str) -> Vec<Named> {
     let mut list: Vec<Named> = Vec::new();
     let mut parts: Vec<(&str, String)> = Vec::new();
@@ -43,7 +37,6 @@ pub fn write(list: &[Named]) -> String {
     list.iter().map(text).collect()
 }
 
-/// Keeps `session` under `name`, in place of the layout that had it, whatever its case; true if there was one.
 pub fn keep(list: &mut Vec<Named>, name: &str, session: Session) -> bool {
     let named = Named { name: name.to_string(), session };
     match list.iter_mut().find(|known| known.name.to_lowercase() == name.to_lowercase()) {
@@ -58,12 +51,10 @@ pub fn keep(list: &mut Vec<Named>, name: &str, session: Session) -> bool {
     }
 }
 
-/// The same layouts once the file or folder `old` is called `new`.
 pub fn moved(list: Vec<Named>, old: &Path, new: &Path) -> Vec<Named> {
     list.into_iter().map(|named| Named { session: relocate(named.session, old, new), ..named }).collect()
 }
 
-/// How many panes and how many tabs a layout has.
 pub fn size(session: &Session) -> (usize, usize) {
     let panes: Vec<&str> = session.panes.lines().skip(1).collect();
     (panes.len(), panes.iter().flat_map(|pane| pane.split('\t')).filter(|tab| !tab.is_empty()).count())
@@ -84,7 +75,6 @@ mod tests {
         assert!(!keep(&mut list, "Écrire", session("v3 0\n\n")));
         assert_eq!(read(&write(&list)), list);
         assert_eq!((size(&list[0].session), size(&list[1].session)), ((2, 3), (1, 0)));
-        // The same name again, in other letters: the layout is replaced where it is.
         assert!(keep(&mut list, "lecture", session("v3 0\n*/v/a.md\n")));
         assert_eq!(list.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["lecture", "Écrire"]);
         let list = moved(list, Path::new("/v/a.md"), Path::new("/v/d/b.md"));

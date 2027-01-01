@@ -1,5 +1,3 @@
-//! The note's find bar: one bar, two modes, its fields (cursor, selection, input method), its measures.
-
 use super::*;
 use gpui::{Bounds, Entity, EntityInputHandler, Pixels};
 
@@ -9,12 +7,10 @@ fn finding(shell: &Entity<Shell>, cx: &mut Cx) -> Option<(String, usize, usize)>
     shell.read_with(cx, |s, cx| s.pane().editor.read(cx).finding(cx))
 }
 
-/// The replace line shows.
 fn replacing(shell: &Entity<Shell>, cx: &mut Cx) -> Option<bool> {
     shell.update_in(cx, |s, window, cx| s.pane().editor.read(cx).find_mode(window, cx).map(|(replace, _)| replace))
 }
 
-/// What has the keys: the search, the replacement, the note.
 fn keys_in(shell: &Entity<Shell>, cx: &mut Cx) -> &'static str {
     shell.update_in(cx, |s, window, cx| {
         let editor = s.pane().editor.read(cx);
@@ -67,9 +63,6 @@ fn opened<'a>(
     (root, shell, cx, config)
 }
 
-/// Ctrl+F and Ctrl+R switch the bar's mode without closing it: the search, its settings and the current match
-/// stay, and the keys go to the field of the mode. The chevron does the same with the mouse. Escape in the
-/// middle of typing closes it, the search kept for next time; Replace all is one undo step, redone whole.
 #[gpui::test]
 fn one_bar_two_modes(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = opened(cx, "find-modes", "Été été ÉTÉ été\n");
@@ -92,14 +85,11 @@ fn one_bar_two_modes(cx: &mut TestAppContext) {
             "{key}"
         );
     }
-    // Twice quickly: still open, on the same search.
     cx.simulate_keystrokes("secondary-f secondary-f");
     assert_eq!(finding(&shell, cx), kept);
-    // Typed text lands in the field that has the keys.
     cx.simulate_keystrokes("secondary-r");
     cx.simulate_input("hiver");
     assert_eq!(texts(&shell, cx), ("été".into(), "hiver".into()));
-    // The chevron: the replace line hides, the keys go to the search; shown again, to the replacement.
     for (replace, field) in [(false, "query"), (true, "with")] {
         let at = cx.debug_bounds("find-chevron").unwrap().center();
         cx.simulate_click(at, gpui::Modifiers::none());
@@ -108,7 +98,6 @@ fn one_bar_two_modes(cx: &mut TestAppContext) {
             (Some(replace), field, kept.clone())
         );
     }
-    // Replace all: one undo step, redone whole.
     cx.simulate_keystrokes("secondary-enter");
     assert_eq!(note_text(&shell, cx), "Été hiver ÉTÉ hiver\n");
     cx.simulate_keystrokes("escape");
@@ -118,8 +107,6 @@ fn one_bar_two_modes(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-shift-z");
     assert_eq!(note_text(&shell, cx), "Été hiver ÉTÉ hiver\n");
     cx.simulate_keystrokes("secondary-z");
-    // Escape in the middle of typing: closed, the note has the keys; reopened, the search is back, all
-    // selected, and the first keystroke replaces it.
     cx.simulate_keystrokes("secondary-f");
     cx.simulate_input("ÉT");
     cx.simulate_keystrokes("escape");
@@ -130,21 +117,17 @@ fn one_bar_two_modes(cx: &mut TestAppContext) {
     assert_eq!(finding(&shell, cx), Some(("ÉTÉ".into(), 1, 1)));
 }
 
-/// The search field takes an input method: composed text shows as typed and searches once committed; a dead
-/// key followed by a letter gives one accented letter.
 #[gpui::test]
 fn the_search_takes_an_input_method(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = opened(cx, "find-ime", "café 東京 tôt\n");
     cx.simulate_keystrokes("secondary-f");
     let query = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).find_fields().unwrap().0);
-    // Japanese: « とうきょう » composed, then committed as « 東京 ».
     cx.update(|window, cx| {
         query.update(cx, |field, cx| field.replace_and_mark_text_in_range(None, "とうきょう", Some(5..5), window, cx))
     });
     assert_eq!(cx.update(|window, cx| query.update(cx, |field, cx| field.marked_text_range(window, cx))), Some(0..5));
     cx.update(|window, cx| query.update(cx, |field, cx| field.replace_text_in_range(None, "東京", window, cx)));
     assert_eq!(finding(&shell, cx), Some(("東京".into(), 1, 1)));
-    // A dead key: « ^ » marked, then « ô » in its place.
     cx.simulate_keystrokes("secondary-a backspace");
     cx.update(|window, cx| {
         query.update(cx, |field, cx| field.replace_and_mark_text_in_range(None, "^", None, window, cx))
@@ -152,14 +135,11 @@ fn the_search_takes_an_input_method(cx: &mut TestAppContext) {
     cx.update(|window, cx| query.update(cx, |field, cx| field.replace_text_in_range(None, "ô", window, cx)));
     cx.simulate_input("t");
     assert_eq!(finding(&shell, cx), Some(("ôt".into(), 1, 1)));
-    // The cursor moves in the field: Home, then a letter at the start.
     cx.simulate_keystrokes("home");
     cx.simulate_input("t");
     assert_eq!(finding(&shell, cx), Some(("tôt".into(), 1, 1)));
 }
 
-/// The bar stays in its pane at every width, the count never overlaps the toggles (none to 10 000 matches,
-/// and the longest message), and a long search scrolls in its field instead of widening the bar.
 #[gpui::test]
 fn the_bar_holds_its_place(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = opened(cx, "find-measures", "a\n");
@@ -204,7 +184,6 @@ fn the_bar_holds_its_place(cx: &mut TestAppContext) {
         let zoomed = shell.read_with(cx, |s, _| s.theme.size);
         for width in [420., 860., 1600.] {
             cx.simulate_resize(size(px(width), px(720.)));
-            // Every count in the first geometry; in the others « Invalid expression » is the widest text anyway.
             let counts: &[usize] = if i == 0 { &[0, 1, 9, 10, 99, 100, 1_000, 10_000] } else { &[0, 1_000] };
             for &n in counts {
                 load(&shell, cx, &if n == 0 { "b".to_string() } else { "a ".repeat(n) });
@@ -215,7 +194,6 @@ fn the_bar_holds_its_place(cx: &mut TestAppContext) {
                 }
                 check(cx, &format!("{panel:?} {list_w} zoom {zoomed}, {width} px, {n}"));
             }
-            // The longest message: a regular expression that does not compile.
             cx.simulate_keystrokes("secondary-f");
             cx.simulate_input("(");
             cx.simulate_keystrokes("alt-r secondary-r");
@@ -228,7 +206,6 @@ fn the_bar_holds_its_place(cx: &mut TestAppContext) {
         s.nav.set_panel(nav::Panel::Rail);
         cx.notify();
     });
-    // A search of 300 characters with no space: the bar keeps its width, the field scrolls.
     cx.simulate_resize(size(px(860.), px(720.)));
     load(&shell, cx, "a\n");
     cx.simulate_keystrokes("secondary-f");
@@ -239,7 +216,6 @@ fn the_bar_holds_its_place(cx: &mut TestAppContext) {
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     assert_eq!(cx.debug_bounds("find-bar").unwrap().size, short);
-    // The field follows the cursor to the end, then back to the start.
     let query = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).find_fields().unwrap().0);
     let scrolled = |cx: &mut Cx| query.read_with(cx, |field, _| field.scrolled());
     let field = cx.debug_bounds("find-query").unwrap();
@@ -250,7 +226,6 @@ fn the_bar_holds_its_place(cx: &mut TestAppContext) {
     assert_eq!(scrolled(cx), px(0.));
 }
 
-/// The cursor of a long search is in sight in the frame that follows each key, with nothing else to draw it again.
 #[gpui::test]
 fn a_long_search_slides_with_each_key(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "find-slide");
@@ -269,22 +244,17 @@ fn a_long_search_slides_with_each_key(cx: &mut TestAppContext) {
     inside("at the end", cx);
 }
 
-/// Replacing at the edges: an empty replacement, one that holds the search, `$1` with no group, the last
-/// match (it goes round to the first), regular expressions that match nothing wide (`^`, `a*`).
 #[gpui::test]
 fn replace_at_the_edges(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = opened(cx, "find-edges", "a b a\n");
-    // `a` → `aa`: each one once, no endless loop.
     cx.simulate_keystrokes("secondary-r");
     cx.simulate_input("a");
     cx.simulate_keystrokes("secondary-r");
     cx.simulate_input("aa");
     cx.simulate_keystrokes("secondary-enter");
     assert_eq!(note_text(&shell, cx), "aa b aa\n");
-    // Empty replacement: removed.
     cx.simulate_keystrokes("secondary-a backspace secondary-enter");
     assert_eq!(note_text(&shell, cx), " b \n");
-    // The last match replaced, the next is the first.
     load(&shell, cx, "a b a\n");
     cx.simulate_keystrokes("secondary-f shift-enter");
     assert_eq!(finding(&shell, cx), Some(("a".into(), 2, 2)));
@@ -292,14 +262,12 @@ fn replace_at_the_edges(cx: &mut TestAppContext) {
     cx.simulate_input("c");
     cx.simulate_keystrokes("enter");
     assert_eq!((note_text(&shell, cx), finding(&shell, cx)), ("a b c\n".into(), Some(("a".into(), 1, 1))));
-    // `$1` with no group: nothing in its place.
     cx.simulate_keystrokes("secondary-f secondary-a backspace");
     cx.simulate_input("b");
     cx.simulate_keystrokes("alt-r secondary-r secondary-a backspace");
     cx.simulate_input("[$1]");
     cx.simulate_keystrokes("secondary-enter");
     assert_eq!(note_text(&shell, cx), "a [] c\n");
-    // Regular expressions that can match empty: an empty match is no match, nothing hangs.
     for (query, n) in [("^", 0), ("a*", 1)] {
         cx.simulate_keystrokes("secondary-f secondary-a backspace");
         cx.simulate_input(query);
@@ -307,8 +275,6 @@ fn replace_at_the_edges(cx: &mut TestAppContext) {
     }
 }
 
-/// Ctrl+R replaces in the note and nowhere else; the recent notes moved to Ctrl+Shift+T, from the note as from
-/// the palette; someone who gave Ctrl+R to something else keeps it.
 #[gpui::test]
 fn the_keys_of_the_bar(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = opened(cx, "find-keys", "a\n");
@@ -317,19 +283,16 @@ fn the_keys_of_the_bar(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-shift-t");
     assert_eq!(mode(cx), nav::Mode::Recent);
     cx.simulate_keystrokes("secondary-e");
-    // In the palette, Ctrl+R does nothing; Ctrl+Shift+T still shows the recent notes.
     cx.simulate_keystrokes("secondary-p secondary-r");
     assert!(shell.read_with(cx, |s, cx| s.palette.is_some() && s.pane().editor.read(cx).finding(cx).is_none()));
     assert_ne!(mode(cx), nav::Mode::Recent);
     cx.simulate_keystrokes("secondary-shift-t");
     assert_eq!(mode(cx), nav::Mode::Recent);
     cx.simulate_keystrokes("escape secondary-e");
-    // In a table view: nothing either.
     shell.update(cx, |s, cx| s.open_note(&root.join("Table.csv"), cx));
     cx.run_until_parked();
     cx.simulate_keystrokes("secondary-r");
     assert_ne!(mode(cx), nav::Mode::Recent);
-    // Ctrl+R given to the recent notes in the keys file: it is theirs, in the note too.
     shell.update(cx, |s, cx| {
         s.open_note(&root.join("Note.md"), cx);
         s.key_set("nav::ShowRecent", "secondary-r".into(), &[], cx);
@@ -340,7 +303,6 @@ fn the_keys_of_the_bar(cx: &mut TestAppContext) {
     assert_eq!(finding(&shell, cx), None);
 }
 
-/// Two panes: the bar belongs to the pane where it was opened.
 #[gpui::test]
 fn the_bar_belongs_to_its_pane(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = opened(cx, "find-panes", "a\n");
@@ -359,7 +321,6 @@ fn the_bar_belongs_to_its_pane(cx: &mut TestAppContext) {
     assert!(inside(bar, right) && apart(bar, left), "{bar:?} in {right:?}");
 }
 
-/// Replace opened on a match keeps the search that found it: the match is what is shown, not what was asked for.
 #[gpui::test]
 fn replace_keeps_a_search_by_pattern(cx: &mut TestAppContext) {
     let mut w = super::properties::open(cx, "find-pattern", "a 12 b 345");
@@ -373,10 +334,8 @@ fn replace_keeps_a_search_by_pattern(cx: &mut TestAppContext) {
     assert_eq!(finding(&mut w), found);
     w.keys("secondary-r");
     assert_eq!(finding(&mut w), found);
-    // Closed on a match and opened again, the same search is there, whole.
     w.keys("escape secondary-f");
     assert_eq!(finding(&mut w), found);
-    // Another selection is a new search.
     w.keys("escape secondary-home shift-right secondary-f");
     assert_eq!(finding(&mut w).map(|(query, _)| query).as_deref(), Some("a"));
 }

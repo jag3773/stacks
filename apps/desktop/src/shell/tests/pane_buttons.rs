@@ -1,5 +1,3 @@
-//! In a split, a button acts on the pane it is drawn in, whatever pane has the keys.
-
 use super::*;
 use crate::views::viewer::Source;
 
@@ -8,7 +6,6 @@ type Cx = gpui::VisualTestContext;
 const BOARD: &str = "---\nkanban: true\n---\n# Projet\n\n## Un\n\n- [ ] a\n\n## Deux\n\n- [ ] b\n\n## Trois\n";
 const OTHER: &str = "# Autre\n\ntexte\n";
 
-/// Two panes: `left`, with `text`, and at its right the note `Autre`, which has the keys.
 fn beside<'a>(
     cx: &'a mut TestAppContext,
     name: &str,
@@ -27,7 +24,6 @@ fn beside<'a>(
     (root, shell, cx, config)
 }
 
-/// The note `Autre` in a pane at the right, with the keys.
 fn split(root: &Path, shell: &Entity<Shell>, cx: &mut Cx) {
     shell.update_in(cx, |s, window, cx| {
         assert!(s.add_pane(Side::Right, window, cx));
@@ -44,12 +40,10 @@ fn click(name: &'static str, cx: &mut Cx) {
     settle(cx);
 }
 
-/// What the tab shown in each pane is called.
 fn shown(shell: &Entity<Shell>, cx: &mut Cx) -> Vec<String> {
     shell.read_with(cx, |s, cx| s.groups.iter().map(|group| s.tab_name(group.shown, cx)).collect())
 }
 
-/// The text of the note shown in pane `group`.
 fn text(shell: &Entity<Shell>, group: usize, cx: &mut Cx) -> String {
     shell.read_with(cx, |s, cx| s.panes[s.groups[group].shown].editor.read(cx).text().to_string())
 }
@@ -58,7 +52,6 @@ fn text(shell: &Entity<Shell>, group: usize, cx: &mut Cx) -> String {
 fn the_board_button_turns_its_own_board(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = beside(cx, "own-board", "Projet.md", BOARD);
     for board in [false, true] {
-        // The other note has the keys each time.
         shell.update_in(cx, |s, window, cx| s.focus_group(1, window, cx));
         settle(cx);
         click("board-toggle", cx);
@@ -74,10 +67,8 @@ fn the_comments_button_shows_those_of_its_note(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("comments").is_none(), "the note with the keys has no comment");
     click("comments-toggle", cx);
     assert!(cx.debug_bounds("comments").is_some());
-    // There, it closes them.
     click("comments-toggle", cx);
     assert!(cx.debug_bounds("comments").is_none());
-    // Closed, and the keys elsewhere: it opens them.
     shell.update_in(cx, |s, window, cx| s.focus_group(1, window, cx));
     settle(cx);
     click("comments-toggle", cx);
@@ -87,7 +78,6 @@ fn the_comments_button_shows_those_of_its_note(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_column_goes_from_its_own_board(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = beside(cx, "own-column", "Projet.md", BOARD);
-    // The other pane has a board too, which must keep its columns.
     shell.update_in(cx, |s, _, cx| {
         s.pane().editor.update(cx, |e, cx| e.rewrite("---\nkanban: true\n---\n## A\n\n## B\n", cx))
     });
@@ -146,7 +136,6 @@ fn the_library_of_a_diagram_works_in_its_own_pane(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = beside(cx, "own-library", "Plan.svg", &svg);
     let canvas = shell.read_with(cx, |s, _| s.panes[s.groups[0].shown].drawing().cloned().unwrap());
     click("d-library", cx);
-    // What is typed next is sought in the library: it is not written in the other note.
     cx.simulate_input("cla");
     assert_eq!(text(&shell, 1, cx), OTHER);
     assert_eq!(canvas.read_with(cx, |c, _| c.library_query().map(str::to_string)).as_deref(), Some("cla"));
@@ -164,7 +153,6 @@ fn a_starting_point_opens_in_the_pane_of_its_library(cx: &mut TestAppContext) {
     assert!(now[0] != "Plan" && now[1] == "Autre", "{now:?}");
 }
 
-/// The rows of the vault's health and of a folder's page open their note where they are.
 #[gpui::test]
 fn the_rows_of_a_page_open_in_its_own_pane(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "own-rows");

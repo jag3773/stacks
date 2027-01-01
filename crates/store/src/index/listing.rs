@@ -1,6 +1,3 @@
-//! The vault as the app lists it: light notes, folders and files, with their places on the disk. Read from
-//! the index in one go, so a launch does not wait for the files.
-
 use std::{
     collections::HashMap,
     io,
@@ -16,21 +13,14 @@ use logic::{
 use super::{Index, NoteRow, State};
 use crate::vault::{is_file_shown, is_image};
 
-/// Everything the lists show.
 #[derive(Default)]
 pub struct Listing {
-    /// From the most recently written to the oldest, without their text.
     pub notes: Vec<Note>,
     pub folders: Vec<PathBuf>,
-    /// The files the app shows that are not notes.
     pub files: Vec<PathBuf>,
-    /// The notes that could not be read (they are in `notes` too, by name), and the folders the last refresh
-    /// could not list, with why. `InvalidData`: not text.
     pub unread: Vec<(PathBuf, io::ErrorKind)>,
 }
 
-/// A state of the index, as one connection sees it: the same twice, and nothing changed in between, neither
-/// here nor through another connection, of this process or of another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Version {
     renewed: usize,
@@ -39,13 +29,11 @@ pub struct Version {
 }
 
 impl Version {
-    /// What changed since `before`, if anything did, was written by this connection.
     pub fn is_ours_since(&self, before: &Version) -> bool {
         (self.renewed, self.others) == (before.renewed, before.others)
     }
 }
 
-/// Why a note in this state has no text; `None` for one that can be opened.
 fn why(state: State) -> Option<io::ErrorKind> {
     match state {
         State::Readable | State::TooLarge => None,
@@ -57,7 +45,6 @@ fn why(state: State) -> Option<io::ErrorKind> {
 impl Index {
     pub fn listing(&self) -> Listing {
         let root = self.vault().root();
-        // Folders come before what they hold: each finds its parent as the disk spells it.
         let mut places: HashMap<String, PathBuf> = HashMap::new();
         let named = self.list("SELECT path, disk_name FROM folders ORDER BY path", [], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
@@ -93,7 +80,6 @@ impl Index {
         Listing { notes, folders, files, unread }
     }
 
-    /// One note as `listing` gives it, and why it could not be read, if so.
     pub fn listed_note(&self, path: &VaultPath) -> Option<(Note, Option<io::ErrorKind>)> {
         let row = self.note(path)?;
         let sql =
@@ -103,7 +89,6 @@ impl Index {
         Some((self.light(row, at, &written), why))
     }
 
-    /// The state the index is in now.
     pub fn version(&self) -> Version {
         let others = self.db.prepare_cached("PRAGMA data_version").and_then(|mut asked| {
             let mut rows = asked.query([])?;
@@ -115,7 +100,6 @@ impl Index {
     fn light(&self, row: NoteRow, at: PathBuf, written: &[(String, bool)]) -> Note {
         let mut links: Vec<NoteKey> = Vec::new();
         for (target, embed) in written.iter().filter(|(target, _)| !target.is_empty()) {
-            // A link with folders counts for the file it reaches, a picture for its name.
             let reached = if target.contains('/') { self.resolve(target, &row.path) } else { None };
             let key = match &reached {
                 Some(file) if file.is_note() => NoteKey::of(file.stem()),

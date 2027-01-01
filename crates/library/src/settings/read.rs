@@ -1,5 +1,3 @@
-//! Reads a settings file that may be old, from a newer version, or edited by hand.
-
 use logic::lang::tr;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
@@ -9,7 +7,6 @@ use crate::{attachments::parse_format_list, js::trim, traits::LibraryError};
 
 type Object = Map<String, Value>;
 
-/// The settings of a file; `automations` is what `app.automations` is when the file does not say.
 pub fn settings(text: &str, automations: bool) -> Result<Settings, LibraryError> {
     let invalid = |why: String| {
         let what = tr("these settings cannot be read", "ces réglages ne peuvent pas être lus");
@@ -43,16 +40,12 @@ pub fn settings(text: &str, automations: bool) -> Result<Settings, LibraryError>
     if s.health_stale_days < 0. {
         s.health_stale_days = defaults.health_stale_days;
     }
-    // With no folder of its own, every note of the vault would be a source that automations could rename
-    // and move.
     if matches!(trim(&s.references_folder), "" | "/") {
         s.references_folder = defaults.references_folder;
     }
     Ok(s)
 }
 
-/// The field `pdf` is gone: its files are among the attachments. A file from before then says which
-/// property held it, so that notes which still have it are read.
 fn legacy_pdf_property(saved: &mut Object) -> Option<String> {
     let old_field = match saved.get_mut("propertyNames") {
         Some(Value::Object(names)) => names.shift_remove("pdf"),
@@ -69,14 +62,11 @@ fn object(v: &impl Serialize) -> Object {
     }
 }
 
-/// `saved` over `defaults`: a value whose type is not the default's is dropped for it, at any depth. Keys
-/// that have no default stay.
 fn merge(mut saved: Object, defaults: &Object) -> Object {
     let mut out = Object::new();
     for (key, default) in defaults {
         let value = match (saved.shift_remove(key), default) {
             (Some(Value::Object(inner)), Value::Object(inner_defaults)) => Value::Object(merge(inner, inner_defaults)),
-            // Every list of the settings is a list of texts.
             (Some(Value::Array(items)), Value::Array(_)) => {
                 Value::Array(items.into_iter().filter(Value::is_string).collect())
             }
@@ -91,7 +81,6 @@ fn merge(mut saved: Object, defaults: &Object) -> Object {
     out
 }
 
-/// Puts back the default of a choice that is not one of `T`'s.
 fn known_or_default<T: DeserializeOwned + Serialize>(settings: &mut Object, key: &str, default: &T) {
     if let Some(value) = settings.get_mut(key)
         && serde_json::from_value::<T>(value.clone()).is_err()
@@ -101,7 +90,6 @@ fn known_or_default<T: DeserializeOwned + Serialize>(settings: &mut Object, key:
     }
 }
 
-/// Passes each entry of the object at `key` through `keep`, which may drop it.
 fn keep_entries(settings: &mut Object, key: &str, keep: impl Fn(Value) -> Option<Value>) {
     if let Some(Value::Object(entries)) = settings.get_mut(key) {
         let all = std::mem::take(entries);

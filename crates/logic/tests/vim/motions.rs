@@ -1,5 +1,3 @@
-//! `h j k l w b e 0 ^ $ gg G f F t T ; , % { }` and their counts.
-
 use super::editor::{N, Row, V, check};
 
 pub const ROWS: &[Row] = &[
@@ -40,7 +38,6 @@ pub const ROWS: &[Row] = &[
     ("f(a, (b)|)", "%", "f|(a, (b))", N),
     ("|{ [ ] }", "%", "{ [ ] |}", N),
     ("x |[", "%", "x |[", N),
-    // Outside of ASCII.
     ("|été déjà", "w", "été |déjà", N),
     ("été déj|à", "b", "été |déjà", N),
     ("|été déjà", "e", "ét|é déjà", N),
@@ -58,7 +55,6 @@ pub const ACROSS_LINES: &[Row] = &[
     ("|a\nb\nc\nd", "2j", "a\nb\n|c\nd", N),
     ("a|b", "j", "a|b", N),
     ("a|b", "k", "a|b", N),
-    // The column is remembered over a short line; $ keeps to the ends.
     ("abc|d\na\nefgh", "jj", "abcd\na\nefg|h", N),
     ("abc|d\n\nefgh", "jj", "abcd\n\nefg|h", N),
     ("|ab\na\nefgh", "$jj", "ab\na\nefg|h", N),
@@ -67,7 +63,6 @@ pub const ACROSS_LINES: &[Row] = &[
     ("u|n\ndeux", "w", "un\n|deux", N),
     ("un\n|deux", "b", "|un\ndeux", N),
     ("u|n\ndeux", "e", "un\ndeu|x", N),
-    // An empty line is a word.
     ("|un\n\ndeux", "w", "un\n|\ndeux", N),
     ("un\n\n|deux", "b", "un\n|\ndeux", N),
     ("|ab\ncd", "2$", "ab\nc|d", N),
@@ -97,7 +92,6 @@ fn motions_across_lines() {
     check(ACROSS_LINES);
 }
 
-/// Here a character is what the reader sees. Vim counts the parts of an emoji, and the columns of the screen.
 #[test]
 fn a_character_is_a_whole_grapheme_and_a_column() {
     check(&[
@@ -105,7 +99,6 @@ fn a_character_is_a_whole_grapheme_and_a_column() {
         ("👨‍👩‍👧|b", "h", "|👨‍👩‍👧b", N),
         ("|👨‍👩‍👧b", "x", "|b", N),
         ("a|e\u{301}b", "x", "a|b", N),
-        // The accent typed as one character finds the one written as two.
         ("|abe\u{301}", "fé", "ab|e\u{301}", N),
         ("漢字|か\nabcd", "j", "漢字か\nab|cd", N),
         ("|👨‍👩‍👧🇫🇷x", "vl", "👨‍👩‍👧|🇫🇷x", V),
@@ -113,7 +106,6 @@ fn a_character_is_a_whole_grapheme_and_a_column() {
     ]);
 }
 
-/// Notes from Windows keep their line ends: the cursor never lands on one, and a line goes with the whole of it.
 #[test]
 fn windows_line_ends() {
     check(&[

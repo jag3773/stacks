@@ -1,5 +1,3 @@
-//! Deciding what a PDF of the tablet folder is: nothing new, one that comes back, or a conflict.
-
 use logic::{lang::tr, path::VaultPath};
 
 use super::{
@@ -15,40 +13,29 @@ use crate::{
 const SETTLE_MS: u64 = 1500;
 const SETTLE_TRIES: usize = 20;
 
-/// What became of one file of the tablet folder.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Looked {
-    /// The vault has it now.
     Back,
-    /// Nothing new in it, or not a file of ours.
     Unchanged,
-    /// It changed and stays where it is, which was told.
     Told,
-    /// It changed, and the user chose to decide later.
     Waiting,
-    /// It was still being written.
     Moving,
 }
 
-/// The tablet's copy.
 pub(super) struct Theirs {
-    /// As the records name it.
     pub name: String,
     pub bytes: Vec<u8>,
     pub hash: String,
     pub stat: FileStat,
 }
 
-/// What a PDF holds, to tell whether another one has as much.
 pub(super) struct Contents {
     pages: usize,
     annotations: Vec<Annotation>,
-    /// Drawings, stamps and the like, which only count.
     others: usize,
 }
 
 impl Contents {
-    /// This one has the pages of `old` and every one of its annotations, so nothing goes with `old`.
     fn has_all_of(&self, old: &Contents) -> bool {
         let same = |a: &Annotation, b: &Annotation| a.id == b.id && b.comments.iter().all(|c| a.comments.contains(c));
         self.pages == old.pages
@@ -58,8 +45,6 @@ impl Contents {
 }
 
 impl RoundTrip<'_> {
-    /// Waits until a file stops changing: a sync may still be writing it. `None` when it goes away or never
-    /// stops: the watch or the next check looks again.
     async fn settled(&self, path: &str) -> Option<FileStat> {
         let mut before = self.host.stat(path)?;
         for _ in 0..SETTLE_TRIES {
@@ -79,7 +64,6 @@ impl RoundTrip<'_> {
         Ok(Contents { pages: read.page_count, annotations: all.annotations, others: all.skipped })
     }
 
-    /// A copy that cannot be opened never replaces one that may be.
     pub(super) fn readable(&self, bytes: &[u8], name: &str) -> Result<Contents, LibraryError> {
         self.contents(bytes, name).map_err(|e| {
             let why = tr("the copy isn't a readable PDF yet", "la copie n'est pas encore un PDF lisible");
@@ -87,7 +71,6 @@ impl RoundTrip<'_> {
         })
     }
 
-    /// The PDF of the vault is still what it was when the decision was made.
     pub(super) fn vault_still(&self, pdf: &VaultPath, hash: &str) -> Result<bool, LibraryError> {
         match self.library.vault().read_bytes(pdf) {
             Err(LibraryError::NotFound(_)) => Ok(false),
@@ -95,11 +78,9 @@ impl RoundTrip<'_> {
         }
     }
 
-    /// Brings one file back if it changed. It says what became of it.
     pub(super) async fn handle(&self, folder: &str, name: &str) -> Result<Looked, LibraryError> {
         let path = self.host.join(folder, name);
         let settings = self.library.settings();
-        // A disk may spell the accents of a name in another way than the vault.
         let key = VaultPath::new(name).map_or_else(|_| name.to_string(), |name| name.to_string());
         let rec = settings.tablet_sent.get(name).or_else(|| settings.tablet_sent.get(&key));
         let Some(quick) = self.host.stat(&path) else { return Ok(Looked::Unchanged) };
@@ -109,7 +90,6 @@ impl RoundTrip<'_> {
             return Ok(Looked::Unchanged);
         }
         let Some(stat) = self.settled(&path).await else {
-            // It went away, or it never stopped changing.
             return Ok(if self.host.stat(&path).is_some() { Looked::Moving } else { Looked::Unchanged });
         };
         self.library.assert_active()?;
@@ -153,7 +133,6 @@ impl RoundTrip<'_> {
         ours: &[u8],
     ) -> Result<Looked, LibraryError> {
         let (our_hash, their_hash) = (sha256(ours), theirs.hash.clone());
-        // Without a record, the copy of the vault is what was synced.
         let unknown =
             SentRecord { vault_hash: our_hash.clone(), external_hash: our_hash.clone(), ..SentRecord::default() };
         let synced = |vault: &str, external: &str| Synced {
@@ -164,15 +143,12 @@ impl RoundTrip<'_> {
         let state = classify_return(rec.unwrap_or(&unknown), &their_hash, &our_hash);
         if state == ReturnState::Unchanged {
             if their_hash != our_hash {
-                // The copy of the vault was edited and never sent. The baseline stays, so that a later return
-                // is seen as a conflict and does not replace that edit.
                 let rec = rec.unwrap_or(&unknown);
                 let still = synced(&rec.vault_hash, &rec.external_hash);
                 self.record(&theirs.name, target, still, Event::Checked).await?;
                 return Ok(Looked::Unchanged);
             }
             let same = synced(&our_hash, &their_hash);
-            // The same new content on both sides: it was being brought back when the program was killed.
             if rec.is_some_and(|rec| rec.external_hash != their_hash) {
                 self.after_return(target, ours).await?;
                 self.record(&theirs.name, target, same, Event::Returned).await?;
@@ -184,7 +160,6 @@ impl RoundTrip<'_> {
         let new = self.readable(&theirs.bytes, &theirs.name)?;
         let old = self.contents(ours, target.pdf.name()).ok();
         let nothing_lost = old.as_ref().is_some_and(|old| new.has_all_of(old));
-        // Of a file Stacks did not send, only the name says it is this source: it must also hold as much.
         if state == ReturnState::Returned && (rec.is_some() || nothing_lost) {
             let to_trash = if !nothing_lost {
                 Some(tr(
@@ -219,7 +194,6 @@ impl RoundTrip<'_> {
         }
         {
             let turn = self.library.exclusive().await?;
-            // The question may have stayed open for long.
             if !self.vault_still(&target.pdf, &our_hash)? {
                 let why = tr(
                     "changed in the vault while you were deciding; nothing was replaced, and you'll be asked again.",

@@ -1,21 +1,15 @@
-//! Quick copy, the help panel, editable shortcuts, themes, fonts and text size.
-
 use super::*;
 use platform::config;
 
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let shell = &j.shell;
     let text = |cx: &mut gpui::VisualTestContext| j.text(cx);
-    // Quick copy of the whole note.
     cx.simulate_keystrokes("secondary-shift-c");
     let clipboard = cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(clipboard.as_deref(), Some("# Idées\n\n"));
 
-    // Help panel: F1 opens it, Escape closes it and gives control back to the editor.
     cx.simulate_keystrokes("f1");
     assert!(shell.read_with(cx, |s, _| s.help.open));
-    // Typing goes to the search field, which filters the lines: keys or effect, ignoring
-    // accents.
     let rows = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, cx| s.help_rows(cx).into_iter().flat_map(|(_, rows)| rows).collect::<Vec<_>>())
     };
@@ -31,7 +25,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_input("zzz");
     assert!(rows(cx).is_empty());
     assert_eq!(text(cx), "# Idées\n\n", "nothing is typed in the note");
-    // Escape first clears the field, then closes the panel.
     cx.simulate_keystrokes("escape");
     assert!(shell.read_with(cx, |s, _| s.help.open));
     assert_eq!(rows(cx).len(), all);
@@ -40,8 +33,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_input("ok");
     assert_eq!(text(cx), "# Idées\n\nok");
 
-    // Editable shortcuts: Enter on a help line waits for keys, the
-    // following ones become the shortcut, right away and in the `keys` file.
     let (mode, panel) = shell.read_with(cx, |s, _| s.panel_view());
     let keys_of = |cx: &mut gpui::VisualTestContext, action: &str| {
         let row = rows(cx).into_iter().find(|row| row.action == Some(action)).unwrap();
@@ -56,7 +47,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(keys_of(cx, "nav::ShowGraph"), (graph.clone(), false));
     cx.simulate_keystrokes("down enter");
     assert_eq!(editing(cx), Some(("nav::ShowGraph", None)));
-    // Refused, with the reason: a single key that types, a key reserved for text.
     cx.simulate_keystrokes("a");
     assert!(matches!(editing(cx), Some((_, Some(KeyIssue::Refused(_))))));
     assert_eq!(
@@ -72,21 +62,18 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(config::load(config::File::Keys), "nav::ShowGraph=secondary-shift-u\n");
     cx.simulate_keystrokes("escape escape");
     assert!(!shell.read_with(cx, |s, _| s.help.open));
-    // Without restarting: the old keys do nothing anymore, the new ones act.
     cx.simulate_keystrokes("secondary-e");
     assert_eq!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tree);
     cx.simulate_keystrokes("secondary-g");
     assert_eq!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tree);
     cx.simulate_keystrokes("secondary-shift-u");
     assert_eq!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Graph);
-    // Keys already taken: the line says by what, and nothing is taken without « remplacer ».
     cx.simulate_keystrokes("f1");
     cx.simulate_input("graphe des notes");
     cx.simulate_keystrokes("down enter secondary-p");
     assert_eq!(editing(cx), Some(("nav::ShowGraph", Some(KeyIssue::Taken(vec!["app::OpenPalette"])))));
     assert!(shell.read_with(cx, |s, _| s.palette.is_none()));
     assert_eq!(keys_of(cx, "nav::ShowGraph").0, keys::show("secondary-shift-u"));
-    // Enter replaces: the other action loses its shortcut, and the list shows it.
     cx.simulate_keystrokes("enter");
     assert_eq!(editing(cx), None);
     assert_eq!(keys_of(cx, "nav::ShowGraph"), (keys::show("secondary-p"), true));
@@ -95,7 +82,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(keys_of(cx, "app::OpenPalette"), (String::new(), true));
     cx.simulate_keystrokes("escape escape secondary-e secondary-p");
     assert_eq!(shell.read_with(cx, |s, _| (s.nav.mode(), s.palette.is_none())), (nav::Mode::Graph, true));
-    // Backspace: no shortcut. Escape during capture cancels only it.
     cx.simulate_keystrokes("f1");
     cx.simulate_input("graphe des notes");
     cx.simulate_keystrokes("down enter backspace");
@@ -103,7 +89,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("enter escape");
     assert_eq!((editing(cx), shell.read_with(cx, |s, _| s.help.open)), (None, true));
     assert_eq!(rows(cx).len(), 1, "the search did not move");
-    // A click on the keys waits too; « défaut » restores the original ones.
     let at = cx.debug_bounds("key-nav::ShowGraph").unwrap().center();
     cx.simulate_click(at, gpui::Modifiers::none());
     assert_eq!(editing(cx), Some(("nav::ShowGraph", None)));
@@ -112,7 +97,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_click(at, gpui::Modifiers::none());
     assert_eq!(keys_of(cx, "nav::ShowGraph"), (graph, false));
     assert_eq!(config::load(config::File::Keys), "app::OpenPalette=\n");
-    // « Tout rétablir »: nothing changed anymore.
     let at = cx.debug_bounds("keys-reset").unwrap().center();
     cx.simulate_click(at, gpui::Modifiers::none());
     assert!(shell.read_with(cx, |s, _| s.changes.is_empty()));
@@ -127,8 +111,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.run_until_parked();
     assert_eq!(text(cx), "# Idées\n\nok");
 
-    // Theme: the theme list (rail icon, palette), the one being browsed applies as a
-    // preview; Escape goes back to the previous one, Enter keeps the choice and remembers it.
     let look = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| (s.prefs.theme.clone(), s.theme.bg));
     let system = look(cx);
     cx.dispatch_action(ChooseTheme);
@@ -139,7 +121,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.dispatch_action(ChooseTheme);
     cx.simulate_keystrokes("down down enter");
     assert_eq!(look(cx), ("Stacks Light".to_string(), Hsla::from(gpui::rgb(0xffffff))));
-    // Code font, from the palette; text size from the keyboard.
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("police du");
     cx.simulate_keystrokes("enter");

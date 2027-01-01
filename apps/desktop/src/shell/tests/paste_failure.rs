@@ -1,5 +1,3 @@
-//! A pasted picture that cannot be saved says so instead of vanishing.
-
 use super::*;
 use gpui::{ClipboardItem, Image, ImageFormat};
 
@@ -16,7 +14,6 @@ fn a_picture_that_cannot_be_saved_is_told(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let locked = fs::File::create_new(root.join("probe")).is_err();
     fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
-    // Running as root nothing is refused: the picture is then saved and nothing to tell.
     if locked {
         assert!(shell.read_with(cx, |s, _| {
             s.toasts.iter().any(|t| t.tone == Tone::Failed && t.text.contains("Image non collée"))

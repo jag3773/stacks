@@ -1,6 +1,3 @@
-//! The notes of one source become one: which note stays, which value it keeps where they disagree
-//! (`merge_table.rs`), and all the merge will change. The dialog stays while it is done, so that nobody types in them.
-
 use std::collections::BTreeMap;
 
 use ::library::{
@@ -21,11 +18,9 @@ use crate::{
 };
 
 pub enum MergeEvent {
-    /// Say what merging the other notes into this one would do.
     Plan(VaultPath, Ticket),
     Merge(Vec<MergePlan>),
     Cancel,
-    /// Left once the merge is asked for: it is given up if it waits for its turn, else it ends first.
     GiveUp,
 }
 
@@ -33,10 +28,8 @@ pub struct Merge {
     pub(super) focus: FocusHandle,
     group: DuplicateGroup,
     choice: MergeChoice<Vec<MergePlan>>,
-    /// The properties where another note's value was chosen, and the plan of that note.
     pub(super) taken: BTreeMap<String, usize>,
     pub step: Step,
-    /// The preview under way: another choice drops it.
     pub asking: Option<Task<()>>,
     pub(super) theme: Theme,
 }
@@ -97,7 +90,6 @@ impl Merge {
         self.choice.kept()
     }
 
-    /// The plans, with the values chosen.
     pub fn chosen(&self) -> Vec<MergePlan> {
         let mut plans = self.plans().to_vec();
         for (at, plan) in plans.iter_mut().enumerate() {

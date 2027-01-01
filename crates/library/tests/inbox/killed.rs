@@ -1,6 +1,3 @@
-//! The program is killed: from one operation on, nothing more is done, not even what would put things
-//! back. Started again, the work ends as if it had not been.
-
 use std::{
     collections::BTreeMap,
     sync::atomic::{AtomicUsize, Ordering::SeqCst},
@@ -23,7 +20,6 @@ fn started(files: &BTreeMap<String, String>) -> Setup {
     s
 }
 
-/// What the program does by itself: files the inbox, completes the Kindle note.
 fn work(s: &Setup) -> Result<(), LibraryError> {
     for file in s.inbox.items()? {
         run(s.inbox.process(&file, Mode::Automatic))?;
@@ -38,8 +34,6 @@ fn all(s: &Setup) -> BTreeMap<String, String> {
     s.paths().into_iter().map(|p| (p.clone(), s.text(&p))).collect()
 }
 
-/// Kills the program at each operation in turn. The work, done again, ends as usual; it says how often the
-/// health check had to link a file that was moved but not linked yet.
 fn repairs_after_each_kill(files: &[(&str, &str)]) -> usize {
     let files = files.iter().map(|(p, text)| (p.to_string(), text.to_string())).collect();
     let whole = started(&files);
@@ -68,8 +62,6 @@ fn repairs_after_each_kill(files: &[(&str, &str)]) -> usize {
     unreachable!()
 }
 
-/// Between the move of a file and its link, nothing is left in the inbox to begin again from: the health
-/// check finds the file by the name it was given, and offers the link.
 #[test]
 fn a_file_moved_but_not_linked_is_linked_by_the_repair_the_health_check_offers() {
     let pdf = pdf_file("a");
@@ -82,7 +74,6 @@ fn a_kindle_note_half_taken_into_its_reference_is_taken_whole_the_next_time() {
     assert_eq!(repairs_after_each_kill(&[(SYNCED, KINDLE), ("References/k.md", PRINT)]), 0);
 }
 
-/// The Kindle note stays until the reference is where the Kindle plugin looks: the work can be done again.
 #[test]
 fn a_reference_that_cannot_move_keeps_the_kindle_note_out_of_the_trash() {
     let s = with(&[(SYNCED, KINDLE), ("References/k.md", PRINT)]);
@@ -97,7 +88,6 @@ fn a_reference_that_cannot_move_keeps_the_kindle_note_out_of_the_trash() {
     assert_eq!(s.text("References/K/k.md").matches("A thing.").count(), 1);
 }
 
-/// The file the Kindle plugin wrote has the very name the reference takes.
 #[test]
 fn a_reference_takes_the_name_of_the_kindle_note_it_replaces() {
     let s = with(&[("References/K/k.md", KINDLE), ("References/k.md", PRINT)]);

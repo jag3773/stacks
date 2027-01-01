@@ -1,5 +1,3 @@
-//! Backup of a vault as a `.tar.gz` archive.
-
 use std::{
     fs,
     io::{self, Write},
@@ -10,11 +8,6 @@ use std::{
 use super::atomic::create_free;
 use logic::lang::tr;
 
-/// Backup: the whole vault (trash included) in a `<vault> <date>.tar.gz` archive
-/// in folder `dir`, numbered if the name is taken. Blocking: run off the UI thread.
-// The archive is written here rather than by the system's `tar`: on Windows, both the one
-// Windows ships and Git for Windows' crash (access violation) on a name outside the ANSI
-// code page, such as `中文.md`. flate2 compresses; the tar format is a few headers.
 pub fn backup(root: &Path, dir: &Path, date: &str) -> io::Result<PathBuf> {
     let Some(name) = root.file_name() else {
         return Err(io::Error::other(tr("this vault has no parent folder", "ce coffre n'a pas de dossier parent")));
@@ -22,8 +15,6 @@ pub fn backup(root: &Path, dir: &Path, date: &str) -> io::Result<PathBuf> {
     if crate::config::holds_home(root) {
         return Err(io::Error::other(crate::config::home_refusal()));
     }
-    // Inside the vault, the archive would contain itself.
-    // The vault may be opened through a link: what it leads to is saved, not the link.
     let real = fs::canonicalize(root)?;
     if dir.starts_with(root) || fs::canonicalize(dir).is_ok_and(|dir| dir.starts_with(&real)) {
         return Err(io::Error::other(tr("choose a folder outside the vault", "choisir un dossier hors du coffre")));
@@ -32,19 +23,16 @@ pub fn backup(root: &Path, dir: &Path, date: &str) -> io::Result<PathBuf> {
     let written = (|| {
         let mut gz = flate2::write::GzEncoder::new(io::BufWriter::new(file), flate2::Compression::default());
         tar_entry(&mut gz, &real, &name.to_string_lossy())?;
-        // The end of a tar: two empty blocks.
         gz.write_all(&[0; 1024])?;
         gz.finish()?.into_inner().map_err(|e| e.into_error())?.sync_all()
     })();
     if let Err(e) = written {
-        // An incomplete archive must not pass for a backup.
         let _ = fs::remove_file(&to);
         return Err(e);
     }
     Ok(to)
 }
 
-/// Writes `path` into the tar under `name`, and a folder's contents after it, by name.
 fn tar_entry(out: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
     let meta = fs::symlink_metadata(path)?;
     let mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
@@ -68,14 +56,11 @@ fn tar_entry(out: &mut impl Write, path: &Path, name: &str) -> io::Result<()> {
     let mut file = fs::File::open(path)?;
     let size = file.metadata()?.len();
     tar_header(out, name, b'0', mode, size, mtime, "")?;
-    // Exactly `size` bytes, even if the file changes meanwhile: the header has already said how many.
     let copied = io::copy(&mut io::Read::take(&mut file, size), out)?;
     io::copy(&mut io::Read::take(io::repeat(0), size - copied), out)?;
     out.write_all(&vec![0; (512 - size % 512) as usize % 512])
 }
 
-/// A ustar header; preceded by a pax one (UTF-8 by definition) when the name, the link
-/// or the size does not fit in its field.
 fn tar_header(
     out: &mut impl Write,
     name: &str,
@@ -93,7 +78,6 @@ fn tar_header(
         ("size", &size.to_string(), size >= 1 << 33),
     ] {
         if needed {
-            // Each record starts with its own length, digits included.
             let body = format!(" {key}={value}\n");
             let mut len = body.len() + 1;
             while (len.to_string().len() + body.len()) != len {
@@ -112,7 +96,6 @@ fn tar_header(
         let n = bytes.len().min(len);
         block[at..at + n].copy_from_slice(&bytes[..n]);
     };
-    // Past the field: the pax header above has the whole of it.
     let ascii = |s: &str| s.chars().map(|c| if c.is_ascii() { c } else { '_' }).collect::<String>();
     put(0, 100, ascii(name).as_bytes());
     put(100, 8, format!("{:07o}\0", mode).as_bytes());
@@ -145,7 +128,6 @@ mod tests {
         fs::write(root.join("abz文cd.md"), "# abz文cd\n").unwrap();
         let first = backup(&root, &out, "2026-10-09").unwrap();
         assert_eq!(first, out.join("Mon coffre 2026-10-09.tar.gz"));
-        // Same day: a second archive, the first one stays.
         assert_eq!(backup(&root, &out, "2026-10-09").unwrap(), out.join("Mon coffre 2026-10-09 2.tar.gz"));
         let mut listed = Vec::new();
         io::Read::read_to_end(&mut flate2::read::GzDecoder::new(fs::File::open(&first).unwrap()), &mut listed).unwrap();
@@ -156,9 +138,7 @@ mod tests {
                 && listed.contains("jeté"),
             "{listed}"
         );
-        // A name outside the ANSI code page goes in a pax header: Windows' `tar` crashed on it.
         assert!(listed.contains("path=Mon coffre/abz文cd.md\n"), "{listed}");
-        // Inside the vault, the archive would contain itself: refused, nothing is written.
         assert!(backup(&root, &root.join(".trash"), "2026-10-09").is_err());
         assert_eq!(fs::read_dir(root.join(".trash")).unwrap().count(), 1);
     }
@@ -169,7 +149,6 @@ mod linked {
     use super::*;
     use crate::scratch::TempDir;
 
-    /// A vault opened through a symbolic link: the archive holds its notes, and is never put among them.
     #[test]
     fn a_vault_behind_a_link_is_saved() {
         let base = TempDir::new("backup-linked");

@@ -1,6 +1,3 @@
-//! The commands of the palette that act on the file shown, those of the tabs, and what the help panel
-//! does with a shortcut: it stays in sight, and a command without keys can be given some.
-
 use super::*;
 
 type Cx = gpui::VisualTestContext;
@@ -9,7 +6,6 @@ fn shows(cx: &mut Cx, action: &str) -> bool {
     cx.debug_bounds(leak(format!("command-{action}"))).is_some()
 }
 
-/// Types in the command palette, then runs the first command offered.
 fn run(cx: &mut Cx, typed: &str) {
     cx.simulate_keystrokes("secondary-shift-p");
     cx.simulate_input(typed);
@@ -39,7 +35,6 @@ fn the_palette_renames_and_trashes_the_file_shown(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     settle(cx);
     assert!(root.join("Gamma.md").exists() && !root.join("Alpha.md").exists());
-    // A table is a file too, and keeps its extension.
     open(&shell, cx, &root.join("t.csv"));
     run(cx, "renommer");
     cx.simulate_keystrokes("secondary-a");
@@ -47,8 +42,6 @@ fn the_palette_renames_and_trashes_the_file_shown(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     settle(cx);
     assert!(root.join("u.csv").exists());
-    // The trash takes the file shown and no other, even if it is among the rows marked in the tree; it
-    // says so, with the same way back as from the tree.
     open(&shell, cx, &root.join("Beta.md"));
     cx.simulate_keystrokes("secondary-e");
     settle(cx);
@@ -64,7 +57,6 @@ fn the_palette_renames_and_trashes_the_file_shown(cx: &mut TestAppContext) {
     assert!(!root.join("Beta.md").exists() && root.join("Gamma.md").exists());
     let undo = shell.read_with(cx, |s, _| s.toasts.iter().any(|t| t.text.contains("Mis à la corbeille")));
     assert!(undo);
-    // A new note is no file yet: the menus and a chosen shortcut say so rather than do nothing.
     shell.update_in(cx, |s, window, cx| s.new_note_in(None, window, cx));
     settle(cx);
     cx.dispatch_action(crate::actions::RenameFile);
@@ -92,7 +84,6 @@ fn the_palette_lists_the_commands_of_the_tabs(cx: &mut TestAppContext) {
         settle(cx);
         assert!(shows(cx, action), "{typed:?} does not offer {action}");
     }
-    // Its former name still finds it.
     cx.simulate_keystrokes("escape secondary-p");
     cx.simulate_input("référence");
     settle(cx);
@@ -109,7 +100,6 @@ fn the_palette_lists_the_commands_of_the_tabs(cx: &mut TestAppContext) {
     assert_eq!(command_table::label::<crate::actions::AddSource>(), "Ajouter une source");
 }
 
-/// Down in the help: the row picked is always in sight, whatever the section.
 #[gpui::test]
 fn the_help_follows_the_row_picked(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "help-follows");
@@ -128,7 +118,6 @@ fn the_help_follows_the_row_picked(cx: &mut TestAppContext) {
                 "{width}, step {step}, {sel}: {row:?} out of {view:?}"
             );
         }
-        // Up from there, and the wheel stays free: a picked row does not hold the list.
         cx.simulate_keystrokes("up");
         settle(cx);
         shell.update(cx, |s, cx| {
@@ -142,7 +131,6 @@ fn the_help_follows_the_row_picked(cx: &mut TestAppContext) {
     }
 }
 
-/// "A line without keys has no default shortcut. Any line that names an action can be given keys."
 #[gpui::test]
 fn a_command_without_keys_can_be_given_some(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "keyless");
@@ -151,17 +139,14 @@ fn a_command_without_keys_can_be_given_some(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-shift-u");
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.palette.is_some()), "the keys do nothing");
-    // They are kept: the file is read back whole at the next launch.
     let written = platform::config::load(platform::config::File::Keys);
     let open = editable();
     let (changes, faults) = keys::read(&written, &defaults(), &|action| open.contains(action));
     assert_eq!((changes.len(), faults), (1, Vec::<String>::new()));
-    // Taken, they are said to be.
     let bound = shell.read_with(cx, |s, _| s.bound.clone());
     assert_eq!(keys::clashes(&bound, &defaults(), "app::Today", "secondary-shift-u"), ["app::SaveLayout"]);
 }
 
-/// A page of its own hides the note: what acts on the file shown leaves that note alone, says why, and is not offered.
 #[gpui::test]
 fn a_note_under_a_list_or_health_page_is_not_the_file_shown(cx: &mut TestAppContext) {
     use crate::actions::{RenameFile, TrashFile};
@@ -198,7 +183,6 @@ fn a_note_under_a_list_or_health_page_is_not_the_file_shown(cx: &mut TestAppCont
     }
 }
 
-/// Enter runs the first command found: the words of a harmless one do not lead to one that takes files or tabs away.
 #[gpui::test]
 fn enter_runs_what_the_words_say(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "palette-first");

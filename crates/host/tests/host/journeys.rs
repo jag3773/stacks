@@ -1,5 +1,3 @@
-//! Whole journeys of a source, through the library as the app opens it.
-
 use std::sync::Mutex;
 
 use futures::{FutureExt, future::BoxFuture};
@@ -34,7 +32,6 @@ pub fn crossref() -> Server {
     })
 }
 
-/// A page of a paper, with its DOI, and a highlight if `marked`.
 pub fn paper(marked: bool) -> Vec<u8> {
     let mark =
         made::Annot { quads: made::line_quad(96., 160., 650.), ..made::annot("Highlight", [96., 645., 160., 662.]) };
@@ -70,7 +67,6 @@ fn a_source_is_added_by_its_doi_once() {
     d.index_is_current();
 }
 
-/// A reference that a sync brought and the index has not seen is found on the disk.
 #[test]
 fn a_source_already_there_is_found_before_the_index_knows_it() {
     let (d, server) = (disk(&[]), crossref());
@@ -191,7 +187,6 @@ fn a_pdf_goes_to_the_tablet_and_comes_back_with_its_highlights() {
     put(&d.root, "References/attachments/a b.pdf", paper(false));
     d.index.catch_up().unwrap();
     let shelf = d.shelf(&server::empty());
-    // A command of the user's, run on a copy of what comes back.
     let command = if cfg!(windows) { "copy {in} {out}" } else { "cp {in} {out} && echo done" };
     block_on(async {
         shelf.library.exclusive().await?.change_settings(|s| {
@@ -204,7 +199,6 @@ fn a_pdf_goes_to_the_tablet_and_comes_back_with_its_highlights() {
     let trip = shelf.round_trip(&ui);
     block_on(trip.send(&path("References/a.md"))).unwrap();
     assert_eq!(fs::read(tablet.join("a b.pdf")).unwrap(), paper(false));
-    // The tablet's reader saves it.
     fs::write(tablet.join("a b.pdf"), paper(true)).unwrap();
     assert_eq!(block_on(trip.check_all(true)), Ok(1), "{:?}", ui.0.lock().unwrap());
     assert_eq!(fs::read(d.root.join("References/attachments/a b.pdf")).unwrap(), paper(true));
@@ -256,7 +250,6 @@ fn a_batch_completes_a_note_by_its_doi() {
     assert!(d.visible().into_values().any(|text| String::from_utf8_lossy(&text).contains("title: Quiet Harbours")));
 }
 
-/// `Shelf::open` makes an index of its own, and ends what a killed program left.
 #[test]
 fn a_vault_opens_by_its_folder() {
     let (root, home) = (TempDir::new("open"), TempDir::new("open-home"));
@@ -266,11 +259,9 @@ fn a_vault_opens_by_its_folder() {
     assert_eq!(shelf.library.reference_files(), Ok(vec![path("References/a.md")]));
     let index = shelf.index().read(|index| index.file().parent().unwrap().to_path_buf());
     drop(shelf);
-    // It is in the user's own cache folder: the test leaves nothing there.
     fs::remove_dir_all(index).unwrap();
 }
 
-/// The app has notes open while the library gives them another name: it asks where they went.
 #[test]
 fn the_files_the_library_renames_are_told_once_in_order() {
     let (d, server) = (disk(&[("References/one.md", "[[two]]\n"), ("References/two.md", "Two.\n")]), crossref());
@@ -288,7 +279,6 @@ fn the_files_the_library_renames_are_told_once_in_order() {
     assert_eq!(shelf.moves(), []);
 }
 
-/// Open Library gives an ISBN for a title and its author; the book is then looked up as any other.
 #[test]
 fn a_book_is_looked_up_by_its_title_and_author() {
     let server = serve(|path| match path {

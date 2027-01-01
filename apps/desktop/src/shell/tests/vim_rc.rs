@@ -1,10 +1,7 @@
-//! The vault's `.obsidian.vimrc`: read, never written; its mappings, and the keys they hold.
-
 use super::properties::{Window, open};
 use super::vim::{mode, place, status, switch};
 use super::*;
 
-/// A window whose vault holds this vimrc.
 fn with_vimrc<'a>(cx: &'a mut TestAppContext, name: &str, text: &str, rc: &str) -> Window<'a> {
     let mut w = open(cx, name, text);
     fs::write(w.root.join(".obsidian.vimrc"), rc).unwrap();
@@ -40,7 +37,6 @@ fn the_vimrc_is_read_and_never_written(cx: &mut TestAppContext) {
     w.typed(" w");
     w.settle();
     assert_eq!(fs::read_to_string(&w.note).unwrap(), "un deux\nxtrois\n");
-    // The unnamed register is the clipboard.
     w.typed("ggyw");
     assert_eq!(w.cx.read_from_clipboard().and_then(|item| item.text()).as_deref(), Some("un "));
     w.cx.write_to_clipboard(ClipboardItem::new_string("a\r\nb".into()));
@@ -64,7 +60,6 @@ fn a_held_key_is_let_go_after_a_second(cx: &mut TestAppContext) {
     assert_eq!((w.text().as_str(), mode(&mut w)), ("jun\n", "Insertion"));
     w.typed("k");
     assert_eq!(w.text(), "jkun\n", "too late for the mapping");
-    // A key held when another tab opens lands in its note; one held when the tab closes, too.
     w.typed("j");
     let other = w.root.join("Autre.md");
     w.shell.update_in(w.cx, |s, window, cx| s.open(&other, window, cx));

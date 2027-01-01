@@ -1,9 +1,3 @@
-//! Writing properties: the lines of one key change, every other byte of the note stays.
-//!
-//! A block that cannot be edited safely comes back unchanged, and `front_matter_problem` says why. Each edit
-//! is also read back before it is returned: in the rare case where it would not give exactly what was asked,
-//! the note comes back unchanged with no problem to report.
-
 use super::{
     PropertyValue, block, list,
     locate::{Entry, Shape, entries, line_end},
@@ -13,7 +7,6 @@ use super::{
 };
 use crate::lang::tr;
 
-/// Why the note's properties cannot be edited safely; `None` when they can, or when there are none yet.
 pub fn front_matter_problem(note: &str) -> Option<String> {
     let Some(at) = block(note) else {
         let first = after_mark(note).lines().next().unwrap_or_default();
@@ -25,8 +18,6 @@ pub fn front_matter_problem(note: &str) -> Option<String> {
     Some(format!("{} {why}", tr("The properties cannot be edited:", "Les propriétés ne peuvent pas être modifiées :")))
 }
 
-/// The note once `key` has this value. Its line keeps its place, its comment and the style of its list; a new
-/// key goes at the end of the block, which is created if the note has none. Empty items of a list are left out.
 pub fn set_property(note: &str, key: &str, value: &PropertyValue) -> String {
     let value = &match value {
         PropertyValue::List(items) => {
@@ -71,7 +62,6 @@ pub fn set_property(note: &str, key: &str, value: &PropertyValue) -> String {
     }
 }
 
-/// The note without `key`. The block goes with its last key, unless a comment is left in it.
 pub fn remove_property(note: &str, key: &str) -> String {
     let Some((at, entry)) = find(note, key) else { return note.to_string() };
     let mut wanted = properties(note);
@@ -80,7 +70,6 @@ pub fn remove_property(note: &str, key: &str) -> String {
     let end = at.start + entry.lines.end;
     let left = without(end);
     let Some(rest) = block(&left).filter(|rest| left[rest.clone()].trim().is_empty()) else {
-        // Below a text under `|+`, the empty lines and the indented comments left behind would join it: they go too.
         let inner = format!("{} ", entry.indent(&note[at.clone()]));
         let own = |line: &&str| line.trim().is_empty() || line.starts_with(&inner) && line.trim().starts_with('#');
         let own: usize = note[end..at.end].split_inclusive('\n').take_while(own).map(str::len).sum();
@@ -88,11 +77,9 @@ pub fn remove_property(note: &str, key: &str) -> String {
     };
     let start = left.len() - after_mark(&left).len();
     let bare = format!("{}{}", &left[..start], &left[line_end(&left, rest.end)..]);
-    // A body that starts with `---` would become a block itself: the empty one then stays.
     first_that_holds(note, [bare, left], &wanted)
 }
 
-/// The note once the key `from` is named `to`, its value untouched. Unchanged when `to` is already a key.
 pub fn rename_property(note: &str, from: &str, to: &str) -> String {
     let Some((at, entry)) = find(note, from) else { return note.to_string() };
     let mut wanted = properties(note);
@@ -108,7 +95,6 @@ pub fn rename_property(note: &str, from: &str, to: &str) -> String {
     first_that_holds(note, tries, &wanted)
 }
 
-/// Where the block is and where `key` is in it; `None` when it is missing or the block cannot be edited.
 pub(super) fn find(note: &str, key: &str) -> Option<(std::ops::Range<usize>, Entry)> {
     if front_matter_problem(note).is_some() {
         return None;
@@ -118,12 +104,10 @@ pub(super) fn find(note: &str, key: &str) -> Option<(std::ops::Range<usize>, Ent
     Some((at, entry))
 }
 
-/// The text without the byte-order mark some editors put first.
 pub(super) fn after_mark(text: &str) -> &str {
     text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 
-/// The line ending of the note's first line.
 pub(super) fn line_ending(note: &str) -> &'static str {
     if note[..line_end(note, 0)].ends_with("\r\n") { "\r\n" } else { "\n" }
 }
@@ -132,7 +116,6 @@ fn same(a: &PropertyValue, b: &PropertyValue) -> bool {
     a == b || matches!((a, b), (PropertyValue::Number(a), PropertyValue::Number(b)) if a.is_nan() && b.is_nan())
 }
 
-/// The first try whose properties are `wanted` and whose body is the note's; the note itself if none is.
 pub(super) fn first_that_holds(
     note: &str,
     tries: impl IntoIterator<Item = String>,
@@ -149,16 +132,13 @@ pub(super) fn first_that_holds(
     tries.into_iter().find(holds).unwrap_or_else(|| note.to_string())
 }
 
-/// The ways to write a value, tried in this order until one reads back.
 #[derive(Clone, Copy, PartialEq)]
 enum Style {
-    /// A text of several lines goes under `|`.
     Usual,
     OneLine,
     Quoted,
 }
 
-/// The lines of a key the block does not have yet.
 fn new_entry(key: &str, value: &PropertyValue, indent: &str, end: &str) -> [String; 3] {
     [Style::Usual, Style::OneLine, Style::Quoted].map(|style| {
         let key = format!("{indent}{}:", write::text(key, false, style == Style::Quoted));
@@ -166,7 +146,6 @@ fn new_entry(key: &str, value: &PropertyValue, indent: &str, end: &str) -> [Stri
     })
 }
 
-/// What follows the colon, whatever was there: the value, the comment of the line, and the lines below.
 fn fresh_value(value: &PropertyValue, indent: &str, gap: &str, comment: &str, end: &str, style: Style) -> String {
     let inner = format!("{indent}  ");
     match value {
@@ -186,7 +165,6 @@ fn fresh_value(value: &PropertyValue, indent: &str, gap: &str, comment: &str, en
     }
 }
 
-/// The lines of a key once it has another value. `old` is what its list held.
 fn rewrite(yaml: &str, entry: &Entry, old: Option<&[String]>, value: &PropertyValue, style: Style) -> String {
     let key_line = &yaml[entry.colon..line_end(yaml, entry.colon)];
     let end = if key_line.ends_with("\r\n") { "\r\n" } else { "\n" };
@@ -198,7 +176,6 @@ fn rewrite(yaml: &str, entry: &Entry, old: Option<&[String]>, value: &PropertyVa
     let below = matches!(entry.shape, Shape::Block | Shape::List { flow: false, .. } | Shape::Map { flow: false });
     let after = yaml[entry.value.end..entry.lines.end].trim_end_matches(['\r', '\n']);
     let comment = if entry.shape == Shape::Empty || !on_key_line || below {
-        // The value may still have one of its own, on a line below the key.
         comment_of(key_line).or_else(|| comment_of(after).filter(|_| !below)).unwrap_or_default()
     } else {
         after
@@ -210,7 +187,6 @@ fn rewrite(yaml: &str, entry: &Entry, old: Option<&[String]>, value: &PropertyVa
 
     if let (PropertyValue::List(new), Shape::List { flow, items }, Some(old)) = (value, &entry.shape, old) {
         if *flow {
-            // Left where it is, even when it starts below its key.
             let before = &yaml[entry.lines.start..entry.value.start];
             let after = &yaml[entry.value.end..entry.lines.end];
             return format!("{before}{}{after}", list::flow(yaml, entry, items, old, new, quote));
@@ -225,7 +201,6 @@ fn rewrite(yaml: &str, entry: &Entry, old: Option<&[String]>, value: &PropertyVa
     format!("{head}{}", fresh_value(value, entry.indent(yaml), gap, comment, end, style))
 }
 
-/// The comment of a line that holds no text in quotes, with the spaces before it.
 fn comment_of(line: &str) -> Option<&str> {
     let at = line.char_indices().find(|&(i, c)| c == '#' && line[..i].ends_with([' ', '\t']))?.0;
     Some(&line[line[..at].trim_end().len()..])

@@ -1,6 +1,3 @@
-//! Files dropped in the inbox, one of each kind: they are filed by themselves with their source, and what no service
-//! knows is entered by hand.
-
 use super::super::library::{Cx, WORK, ask, by_itself, made, paper, press_button, server, settings, until};
 use super::*;
 use crate::views::library::{inbox::InboxList, new_reference::NewReference};
@@ -10,7 +7,6 @@ fn fixture(name: &str) -> Vec<u8> {
     fs::read(folder.join(name)).unwrap()
 }
 
-/// The names in a folder of the vault, in order.
 fn names(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> =
         fs::read_dir(folder).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
@@ -38,7 +34,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
             server::not_found()
         }
     });
-    // The notes other chapters made do not count.
     fs::remove_dir_all(root.join("References")).ok();
     j.settle(cx);
     ask(shell, &server, cx);
@@ -57,14 +52,12 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     let (notes, files) = (names(&root.join("References")), names(&attached));
     for (name, bytes, source) in &dropped {
         assert!(notes.iter().any(|note| note.contains(source) && note.ends_with(".md")), "{name}: {notes:?}");
-        // The file itself is untouched, beside the others.
         assert!(files.iter().any(|file| fs::read(attached.join(file)).unwrap() == *bytes), "{name}: {files:?}");
     }
     assert_eq!((notes.len(), files.len()), (5, 4), "{notes:?} {files:?}");
     let quiet = fs::read_to_string(root.join("References/quistQuietHarbours2020.md")).unwrap();
     assert!(quiet.contains("[[quistQuietHarbours2020.pdf]]") && quiet.contains("doi: 10.5555/quiet"), "{quiet}");
 
-    // Left to the user by the settings: the file waits.
     settings(root, r#"{"processInboxAutomatically": false}"#, cx);
     fs::write(inbox.join("scan.pdf"), made::build_pdf(&[made::PageOf::default()], &made::Options::default())).unwrap();
     for _ in 0..5 {
@@ -75,8 +68,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     settle(cx);
     let list = shell.read_with(cx, |s, _| s.dialog_of::<InboxList>()).unwrap();
     assert!(list.read_with(cx, |list, _| list.items().len() == 1));
-    // By hand: the title begins with the name of the file, and the file goes with the source.
-    // The third button, after « Fermer » and « Ouvrir ».
     press_button(3, cx);
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<NewReference>().is_some()));
     cx.simulate_keystrokes("secondary-a");
@@ -90,7 +81,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     until("shown", cx, |cx| shell.read_with(cx, |s, _| s.pane().path == Some(root.join("References").join(&note))));
 
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Courses.md"), window, cx));
-    // The next chapters find the vault as it was.
     fs::remove_dir_all(root.join("References")).unwrap();
     fs::remove_file(root.join(::library::settings::SETTINGS_PATH)).unwrap();
     j.settle(cx);

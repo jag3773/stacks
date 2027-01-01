@@ -1,5 +1,3 @@
-//! `iw aw i" a" i' a' i( a( i[ a[ i{ a{ ip ap` after an operator.
-
 use super::editor::{I, N, Row, check};
 
 pub const ROWS: &[Row] = &[
@@ -46,7 +44,6 @@ pub const PARAGRAPHS: &[Row] = &[
     ("a\nb|c\n\nd", "dip", "|\nd", N),
     ("a\n|bc\n\nd", "dap", "|d", N),
     ("a\n\n|b\n\nc", "dip", "a\n\n|\nc", N),
-    // At the end of the note, the blank lines before go.
     ("a\n\nb\n|c", "dap", "|a", N),
     ("a\n|\n\nb", "dip", "a\n|b", N),
     ("a\n|\n\nb\nc\n\nd", "dap", "a\n|\nd", N),

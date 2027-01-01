@@ -1,5 +1,3 @@
-//! The text of the documents, kept beside the index: what is searched is what was read, whatever became of the files.
-
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -24,7 +22,6 @@ fn file(name: &str) -> FileRow {
     FileRow { path: path(name), disk_name: name.to_string(), size: 7, mtime_ns: 9 }
 }
 
-/// A document read in parts of `part` pages.
 fn read(documents: &mut Documents, name: &str, hash: &str, texts: &[&str], part: usize) -> Content {
     let content = documents.place(&file(name), hash).unwrap();
     for some in pages(texts).chunks(part) {
@@ -35,7 +32,6 @@ fn read(documents: &mut Documents, name: &str, hash: &str, texts: &[&str], part:
     content
 }
 
-/// The file and the page of each place.
 fn search(documents: &mut Documents, query: &str) -> Vec<(String, usize)> {
     let wanted = Wanted::new(query, FindOptions::default()).unwrap();
     let pages = documents.pages_with(wanted.grams()).unwrap();
@@ -80,25 +76,21 @@ fn a_content_is_kept_while_a_file_holds_it() {
     let index = s.index();
     let mut documents = Documents::open(index.file()).unwrap();
     let first = read(&mut documents, "a.pdf", "one", &["the keeper"], 1);
-    // Copied, then the first goes: nothing to read again.
     let copy = documents.place(&file("b.pdf"), "one").unwrap();
     assert_eq!((copy.id, copy.reading, copy.done), (first.id, Reading::Read, 1));
     documents.forget(&[path("a.pdf")]).unwrap();
     assert_eq!(search(&mut documents, "keeper"), at(&[("b.pdf", 1)]));
-    // Another content at the same place.
     read(&mut documents, "b.pdf", "two", &["the sailor"], 1);
     assert_eq!(search(&mut documents, "keeper"), []);
     assert_eq!(search(&mut documents, "sailor"), at(&[("b.pdf", 1)]));
     assert_eq!(documents.known().unwrap()[&path("b.pdf")], (7, 9));
     documents.forget(&[path("b.pdf")]).unwrap();
-    // Under another name, it is not read again. Then no file holds either.
     assert_eq!(documents.place(&file("c.pdf"), "two").unwrap().reading, Reading::Read);
     documents.forget(&[path("c.pdf")]).unwrap();
     documents.sweep(Some("tw")).unwrap();
     assert_eq!(documents.pages_with(&[]).unwrap().len(), 1, "spared");
     documents.sweep(None).unwrap();
     assert!(documents.pages_with(&[]).unwrap().is_empty() && documents.pages_with(&["sai".into()]).unwrap().is_empty());
-    // A content that went while it was read.
     documents.add(first.id, &pages(&["late"])).unwrap();
     assert!(documents.pages_with(&[]).unwrap().is_empty());
 }
@@ -124,7 +116,6 @@ fn a_reading_cut_short_is_known() {
     assert_eq!((place(&mut documents).reading, search(&mut documents, "keeper").len()), (Reading::Damaged, 1));
 }
 
-/// A search does not wait for the end of a long write, in this process or another.
 #[test]
 fn a_search_does_not_wait_for_a_write() {
     let s = setup("documents-busy");
@@ -161,7 +152,6 @@ fn a_damaged_file_is_made_again_and_the_index_is_left_alone() {
     drop(documents);
     let mut draw = Draw(5);
     let mut bytes = fs::read(&place).unwrap();
-    // Past its header: seen by who reads it, and by the next write.
     bytes[4096..].iter_mut().for_each(|byte| *byte = draw.below(256) as u8);
     fs::write(&place, bytes).unwrap();
     if let Ok(mut documents) = Documents::open(index.file()) {

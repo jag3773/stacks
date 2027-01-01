@@ -1,5 +1,3 @@
-//! The rows of the documents. Only `Documents` calls this.
-
 use logic::{
     documents::{Page, beyond, indexed, is_full},
     path::VaultPath,
@@ -55,14 +53,12 @@ pub(super) fn begin(db: &Connection, content: i64) -> rusqlite::Result<()> {
 pub(super) fn add(db: &mut Connection, content: i64, pages: &[Page]) -> rusqlite::Result<()> {
     let write = db.transaction_with_behavior(Immediate)?;
     let done = "SELECT done FROM contents WHERE id = ?1";
-    // The file changed while it was read, and another process took its content away.
     let Some(done) = write.query_row(done, [content], |row| row.get::<_, i64>(0)).optional()? else { return Ok(()) };
     for (ord, page) in (done..).zip(pages) {
         write
             .prepare_cached("INSERT INTO pages(content, ord, number, text) VALUES (?1, ?2, ?3, ?4)")?
             .execute(params![content, ord, page.number.map(|n| n as i64), page.text])?;
     }
-    // A phrase may begin on a page added before, and go on in these.
     let mut next: Vec<String> = Vec::new();
     for ord in (0..done + pages.len() as i64).rev() {
         let after = beyond(next.iter().map(String::as_str));
@@ -79,7 +75,6 @@ pub(super) fn add(db: &mut Connection, content: i64, pages: &[Page]) -> rusqlite
             .prepare_cached("INSERT INTO grams(rowid, text) VALUES (?1, ?2)")?
             .execute(params![id, indexed(&text, &after)])?;
         next.insert(0, text);
-        // What is further is not read: a page that fills the room is enough.
         while next.len() > 1 && is_full(&beyond(next[..next.len() - 1].iter().map(String::as_str))) {
             next.pop();
         }

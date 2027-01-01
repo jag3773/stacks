@@ -1,5 +1,3 @@
-//! A vault in memory, on a disk that ignores case and accent encoding, as macOS's does.
-
 use std::{
     collections::BTreeMap,
     sync::{Mutex, MutexGuard},
@@ -11,8 +9,6 @@ use library::{
 };
 use logic::path::VaultPath;
 
-/// What a vault is asked to do, to make it fail there. `Write` covers texts and bytes, `Rename` both
-/// renames.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Op {
     Read,
@@ -25,7 +21,6 @@ pub enum Op {
 
 #[derive(Clone)]
 struct File {
-    /// The name as the disk spells it.
     path: VaultPath,
     bytes: Vec<u8>,
     modified_ms: u64,
@@ -33,7 +28,6 @@ struct File {
 
 struct Failure {
     op: Op,
-    /// Any path when `None`.
     path: Option<VaultPath>,
     error: LibraryError,
     once: bool,
@@ -41,7 +35,6 @@ struct Failure {
 
 #[derive(Default)]
 struct State {
-    /// By `VaultPath::fold_key`: two names that differ by case are one file.
     files: BTreeMap<String, File>,
     trash: Vec<(VaultPath, Vec<u8>)>,
     failures: Vec<Failure>,
@@ -50,7 +43,6 @@ struct State {
 }
 
 impl State {
-    /// Fails if the test asked for it; otherwise notes a change to the vault in the log.
     fn begin(&mut self, op: Op, path: &VaultPath) -> Result<(), LibraryError> {
         let fails = |f: &Failure| f.op == op && f.path.as_ref().is_none_or(|p| p.fold_key() == path.fold_key());
         if let Some(at) = self.failures.iter().position(fails) {
@@ -75,7 +67,6 @@ impl State {
         p.is_root() || self.files.range(inside.clone()..).next().is_some_and(|(key, _)| key.starts_with(&inside))
     }
 
-    /// A folder has this name, or a file stands where one of its folders must be.
     fn blocked(&self, p: &VaultPath) -> bool {
         let mut parent = p.parent();
         while !parent.is_root() {
@@ -90,7 +81,6 @@ impl State {
     fn put(&mut self, p: &VaultPath, bytes: &[u8]) {
         self.now_ms += 1;
         let (key, modified_ms) = (p.fold_key(), self.now_ms);
-        // An existing file keeps the spelling of its name.
         let path = self.files.get(&key).map_or_else(|| p.clone(), |f| f.path.clone());
         self.files.insert(key, File { path, bytes: bytes.to_vec(), modified_ms });
     }
@@ -108,8 +98,6 @@ impl State {
     }
 }
 
-/// A vault in memory. Every change moves its clock on by a millisecond, so a later write has a later
-/// time. The methods below are the test's own hand on the disk: they never fail and are not logged.
 #[derive(Default)]
 pub struct MemoryVault {
     state: Mutex<State>,
@@ -120,7 +108,6 @@ impl MemoryVault {
         MemoryVault::default()
     }
 
-    /// A vault that holds these files, hidden ones included.
     pub fn with(files: &[(&str, &str)]) -> MemoryVault {
         let vault = MemoryVault::new();
         for (path, text) in files {
@@ -133,35 +120,29 @@ impl MemoryVault {
         self.state.lock().unwrap()
     }
 
-    /// Writes a file as another program would.
     pub fn put(&self, path: &str, content: impl AsRef<[u8]>) {
         self.state().put(&VaultPath::new(path).unwrap(), content.as_ref());
     }
 
-    /// Removes a file as another program would, without the trash.
     pub fn remove(&self, path: &str) {
         self.state().files.remove(&VaultPath::new(path).unwrap().fold_key());
     }
 
-    /// The text of a file, `None` when there is no such file.
     pub fn text(&self, path: &str) -> Option<String> {
         let bytes = self.state().file(&VaultPath::new(path).unwrap()).ok()?.bytes.clone();
         Some(String::from_utf8(bytes).unwrap())
     }
 
-    /// Every file as the disk spells it, hidden ones included, in path order.
     pub fn paths(&self) -> Vec<String> {
         let mut paths: Vec<String> = self.state().files.values().map(|f| f.path.to_string()).collect();
         paths.sort();
         paths
     }
 
-    /// The files sent to the trash, in order, by the path they had.
     pub fn trashed(&self) -> Vec<String> {
         self.state().trash.iter().map(|(path, _)| path.to_string()).collect()
     }
 
-    /// Every change the library made or started, in order.
     pub fn log(&self) -> Vec<(Op, String)> {
         self.state().log.iter().map(|(op, path)| (*op, path.to_string())).collect()
     }
@@ -172,12 +153,10 @@ impl MemoryVault {
         }
     }
 
-    /// From now on `op` fails on `path`, or on every path when it is empty.
     pub fn fail(&self, op: Op, path: &str, error: LibraryError) {
         self.add_failure(op, path, error, false);
     }
 
-    /// The next `op` on `path` fails, or the next on any path when it is empty; later ones work.
     pub fn fail_once(&self, op: Op, path: &str, error: LibraryError) {
         self.add_failure(op, path, error, true);
     }
@@ -187,7 +166,6 @@ impl MemoryVault {
         self.state().failures.push(Failure { op, path, error, once });
     }
 
-    /// Nothing fails any more.
     pub fn heal(&self) {
         self.state().failures.clear();
     }
@@ -244,8 +222,6 @@ impl VaultAccess for MemoryVault {
         state.rename(from, to)
     }
 
-    /// Links are found by the file's name, with or without its folder and extension, and are written
-    /// again with its name alone.
     fn rename_and_relink(&self, from: &VaultPath, to: &VaultPath) -> Result<(), LibraryError> {
         let mut state = self.state();
         state.begin(Op::Rename, from)?;
@@ -285,7 +261,6 @@ impl VaultAccess for MemoryVault {
         Ok(paths)
     }
 
-    /// A folder exists when a file is in it.
     fn exists(&self, p: &VaultPath) -> bool {
         let state = self.state();
         state.files.contains_key(&p.fold_key()) || state.is_folder(p)

@@ -1,5 +1,3 @@
-//! A source in the library is never made again, whoever filed it.
-
 use super::*;
 
 const TWICE: &str = "---\ncitekey: lovelaceOnlinePaper1843\ndoi: 10.1000/twice\n---\n";
@@ -39,8 +37,6 @@ fn a_different_pdf_of_the_same_reference_is_still_attached() {
     assert_eq!((s.text(filed), s.text(second.as_str())), (one, two));
 }
 
-/// Two devices file one inbox. The first one's note and file arrive here before the inbox is emptied; the
-/// file names no DOI to recognise its note by.
 #[test]
 fn a_file_another_device_filed_without_identifier_is_not_filed_again() {
     let scan = pdf_file("scan");
@@ -54,7 +50,6 @@ fn a_file_another_device_filed_without_identifier_is_not_filed_again() {
     assert_eq!(here.automatic("Inbox/scan.pdf"), Outcome::AlreadyFiled(file.clone()));
     assert_eq!(here.paths(), ["Inbox/scan.pdf", note.as_str(), file.as_str()]);
 
-    // The same name with another content is another source.
     here.vault.disk.put("Inbox/scan.pdf", pdf_file("another"));
     let Outcome::Created { note: other, .. } = here.automatic("Inbox/scan.pdf") else { panic!() };
     assert_ne!(other, note);
@@ -68,7 +63,6 @@ fn a_file_no_note_links_any_more_can_be_filed_again() {
     assert_eq!(file, path("References/attachments/Scan 1.pdf"));
 }
 
-/// The other device's note is here, its file not yet: this one is filed under the name the note links.
 #[test]
 fn two_devices_give_a_file_the_same_name() {
     let paper = pdf_file("paper");
@@ -112,7 +106,6 @@ fn the_url_of_a_capture_still_matches_after_the_note_took_a_canonical_one() {
     s.answer(page("<meta property=\"og:url\" content=\"https://example.com/canonical\"><title>Item</title>"));
     let note = s.filed("Inbox/first.md");
     assert_eq!(s.prop(&note, "url"), "https://example.com/canonical");
-    // Only the note's own properties can match now.
     s.clock.advance(60_000);
     s.vault.disk.put("Inbox/second.md", "---\nsource: https://example.com/original\ntitle: Again\n---\n");
     s.answer(|_| Reply::status(503));
@@ -120,7 +113,6 @@ fn the_url_of_a_capture_still_matches_after_the_note_took_a_canonical_one() {
     assert_eq!(s.references(), [note]);
 }
 
-/// The same, right after the capture, before the index has read the note.
 #[test]
 fn the_url_of_a_capture_matches_before_the_index_knows_the_note() {
     let s = with(&[("Inbox/first.md", "---\nsource: https://example.com/original\ntitle: Clip\n---\n")]);

@@ -1,11 +1,8 @@
-//! A diagram beside its note: Escape stays in it, and its export menu opens at its own button.
-
 use super::*;
 use crate::views::canvas::Tool;
 
 type Cx = gpui::VisualTestContext;
 
-/// A window whose tab shows a diagram over the note it was opened from.
 fn over_a_note<'a>(
     cx: &'a mut TestAppContext,
     name: &str,
@@ -38,10 +35,8 @@ fn escape_stays_in_the_diagram(cx: &mut TestAppContext) {
             assert_eq!(s.pane().editor.read(cx).text(), "# Dessous\n");
         });
     };
-    // Nothing to give up, as often as it is pressed.
     cx.simulate_keystrokes("escape escape");
     stays(cx);
-    // What it gave up, one at a time, it still does: a text, a selection, a tool, a menu.
     cx.simulate_keystrokes("secondary-a enter");
     cx.simulate_input("mot");
     assert!(canvas.read_with(cx, |c, _| c.label().is_some()));
@@ -60,11 +55,9 @@ fn escape_stays_in_the_diagram(cx: &mut TestAppContext) {
     stays(cx);
     cx.simulate_keystrokes("escape");
     stays(cx);
-    // The keys are the diagram's still.
     cx.simulate_input("r");
     assert!(canvas.read_with(cx, |c, _| c.tool() != Tool::Select));
     cx.simulate_keystrokes("escape");
-    // The help beside it closes with the same key, as elsewhere.
     shell.update_in(cx, |s, window, cx| {
         s.set_help(true, window, cx);
         window.focus(&canvas.focus_handle(cx), cx);
@@ -75,7 +68,6 @@ fn escape_stays_in_the_diagram(cx: &mut TestAppContext) {
     assert!(!shell.read_with(cx, |s, _| s.help.open));
 }
 
-/// Clicks the export button of the diagram drawn, and gives its place and that of the menu.
 fn exported(shell: &Entity<Shell>, cx: &mut Cx) -> (Bounds<Pixels>, Bounds<Pixels>) {
     settle(cx);
     let button = cx.debug_bounds("d-export").unwrap();
@@ -96,7 +88,6 @@ fn the_export_menu_opens_at_the_button_of_the_diagram(cx: &mut TestAppContext) {
             menu.left() >= px(0.) && menu.right() <= px(wide) && menu.top() >= px(0.) && menu.bottom() <= px(high),
             "{wide}: {menu:?} is out of the window"
         );
-        // Under the button, or as near as the window allows.
         assert!(menu.left() <= button.right() && menu.right() >= button.left(), "{wide}: {menu:?} for {button:?}");
         let gap = menu.top() - button.bottom();
         assert!(gap >= px(0.) && gap <= px(12.), "{wide}: {menu:?} for {button:?}");
@@ -109,13 +100,11 @@ fn the_export_menu_opens_at_the_button_of_the_diagram(cx: &mut TestAppContext) {
     for wide in [1600., 860., 420., 300.] {
         cx.simulate_resize(size(px(wide), px(720.)));
         let clicked = near(cx, wide, 720.);
-        // The shortcut opens the same menu, at the same place.
         cx.simulate_keystrokes("secondary-alt-e");
         settle(cx);
         assert_eq!(cx.debug_bounds("menu"), Some(clicked));
         cx.simulate_keystrokes("escape");
     }
-    // In the pane at the right, then in the one at the left, whatever pane has the keys.
     cx.simulate_resize(size(px(1400.), px(800.)));
     fs::write(root.join("Autre.md"), "# Autre\n").unwrap();
     for side in [Side::Right, Side::Left] {

@@ -1,5 +1,3 @@
-//! The documents of a vault, read and searched as the app does: PDFs on the disk, PDFium, the database.
-
 use std::{
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
@@ -14,7 +12,6 @@ use super::{
     *,
 };
 
-/// A PDF with these pages, each a list of lines.
 fn pdf(pages: &[&[&str]]) -> Vec<u8> {
     let line = |(i, line): (usize, &&'static str)| text(72., 700. - 14. * i as f64, line);
     let pages: Vec<Vec<&'static str>> =
@@ -26,7 +23,6 @@ fn pdf(pages: &[&[&str]]) -> Vec<u8> {
     build_pdf(&pages, &Options::default())
 }
 
-/// Takes in what the vault became, its documents too. Says how many were to be read.
 fn catch_up(d: &Disk) -> usize {
     d.index.write(|index| index.refresh()).unwrap();
     let mut asked = 0;
@@ -79,7 +75,6 @@ fn a_phrase_in_a_pdf_of_the_vault_is_found_with_its_page() {
         (FindOptions { case: true, ..Default::default() }, FindOptions { regex: true, ..Default::default() });
     assert!(search_with(&d, "WEATHER", case).is_empty());
     assert_eq!(search_with(&d, r"bo+k\.", regex).len(), 1);
-    // Nothing to read again; moved, neither.
     assert_eq!(catch_up(&d), 0);
     let content = || Documents::open(&d.index.read(|index| index.file().to_path_buf())).unwrap().files().unwrap()[0].1;
     let was = content();
@@ -87,7 +82,6 @@ fn a_phrase_in_a_pdf_of_the_vault_is_found_with_its_page() {
     catch_up(&d);
     assert_eq!((content(), was.reading, was.done), (was, Reading::Read, 3));
     assert_eq!(search(&d, "weather in")[0].0, "moved.pdf");
-    // Replaced, then gone.
     put(&d.root, "moved.pdf", pdf(&[&["Another text entirely"]]));
     catch_up(&d);
     assert!(search(&d, "weather").is_empty() && search(&d, "another text").len() == 1);
@@ -121,7 +115,6 @@ fn what_cannot_be_read_is_said() {
     assert_eq!((keep(true), keep(false)), (1, 0));
 }
 
-/// The same bytes, once under the extension of another kind of file.
 #[test]
 fn a_wrong_extension_does_not_hide_the_right_one() {
     if !made::pdfium() {
@@ -146,7 +139,6 @@ fn a_reading_cut_short_goes_on_from_there() {
     let pages: Vec<&[&str]> = pages.iter().map(|page| &page[..]).collect();
     put(&d.root, "long.pdf", pdf(&pages));
     d.index.write(|index| index.refresh()).unwrap();
-    // Stopped after its first part.
     let mut asked = 0;
     let done = catch_up_documents(&d.index, &mut |_, _| {
         asked += 1;
@@ -162,7 +154,6 @@ fn a_reading_cut_short_goes_on_from_there() {
     assert_eq!(search(&d, "it this is").len(), 129, "over every page end");
 }
 
-/// The program goes each time it reads the file: after some times, it is left alone.
 #[test]
 fn a_file_that_ends_the_program_is_not_read_for_ever() {
     if !made::pdfium() {
@@ -205,7 +196,6 @@ fn a_search_stops_when_told() {
     assert_eq!(find_in_documents(&d.index, &wanted, &|_| true, &stop).unwrap().len(), 1);
 }
 
-/// By hand, with `--release`: how long a large library takes to read, and to search.
 #[test]
 #[ignore = "a measure"]
 fn a_large_library_is_searched_at_once() {

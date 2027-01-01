@@ -1,10 +1,7 @@
-//! What goes to the clipboard and comes from it, in a note: files, several cursors, and the menu that says so.
-
 use super::properties::open;
 use super::*;
 use gpui::{ClipboardEntry, ClipboardItem, ExternalPaths};
 
-/// What the system gives for files copied in its file manager: their paths, and their names as a text.
 fn copied(paths: &[PathBuf]) -> ClipboardItem {
     let names = paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\n");
     let mut item = ClipboardItem::new_string(names);
@@ -25,7 +22,6 @@ fn copied_files_are_pasted_as_dropped_ones_are(cx: &mut TestAppContext) {
     assert!(w.root.join("photo.png").is_file() && w.root.join("rapport.pdf").is_file() && photo.is_file());
     w.keys("secondary-z");
     assert_eq!(w.text(), "un\ndeux", "one step to undo");
-    // On an empty line, there; in a table, under it.
     for (text, picked, with) in [
         ("un\n\ndeux", "\n\n", "un\n![[photo 2.png]]\n\ndeux"),
         ("| a |\n| - |\n| b |\n\nfin", "b", "| a |\n| - |\n| b |\n![[photo 3.png]]\n\nfin"),

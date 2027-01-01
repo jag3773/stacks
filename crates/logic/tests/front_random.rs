@@ -1,5 +1,3 @@
-//! Notes made of random pieces of YAML: an edit never panics, and never does something else than asked.
-
 use logic::front::{PropertyValue, front_matter_problem, properties, remove_property, rename_property, set_property};
 
 const PIECES: &[&str] = &[
@@ -8,7 +6,6 @@ const PIECES: &[&str] = &[
     "1", "null", "~", "\t", "\r", "🦀", "\u{feff}", "\u{85}", "\u{2028}", "\n---\n", "\n...\n", "%", ":",
 ];
 
-/// A small generator with a fixed seed: the same notes at every run.
 struct Random(u64);
 
 impl Random {
@@ -56,6 +53,5 @@ fn random_notes_are_edited_or_left_alone() {
             assert!(renamed == note || properties(&renamed).iter().any(|(name, _)| name == "n: 1"));
         }
     }
-    // A mark in the middle of a block is the one known case that is refused without a reason.
     assert!(edited > 9_000 && refused < 20, "{edited} edited, {refused} refused");
 }

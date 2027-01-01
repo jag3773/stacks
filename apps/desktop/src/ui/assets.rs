@@ -1,5 +1,3 @@
-//! What ships inside the binary: the fonts and the icons (16 px SVG drawn as code).
-
 use std::{borrow::Cow, sync::OnceLock};
 
 use gpui::{App, AssetSource, SharedString, div, prelude::*, px};
@@ -7,24 +5,19 @@ use gpui::{App, AssetSource, SharedString, div, prelude::*, px};
 use crate::ui::theme::Theme;
 use logic::prefs::Prefs;
 
-/// Installed fonts, collected at startup.
 pub static FAMILIES: OnceLock<Vec<&'static str>> = OnceLock::new();
 
 pub use platform::fonts::*;
 
-/// The app's fonts have no CJK glyphs, and gpui draws a box for them in an italic or monospace run (the
-/// regular and bold sans find a system font): such characters take the upright sans.
 pub fn needs_system_font(c: char) -> bool {
     matches!(c, '\u{2E80}'..='\u{FFEF}' | '\u{20000}'..='\u{3FFFF}')
 }
 
 pub fn init_fonts(cx: &mut App) {
-    // The app still runs on system fonts, but the user should be able to learn why it looks different.
     if let Err(e) = cx.text_system().add_fonts(FONT_FILES.iter().map(|f| Cow::Borrowed(*f)).collect()) {
         eprintln!("stacks: bundled fonts not loaded: {e}");
     }
     FAMILIES.get_or_init(|| {
-        // The system's own interface font has no name in gpui's list.
         let mut names = cx.text_system().all_font_names();
         names.push(".SystemUIFont".into());
         names.sort();
@@ -34,7 +27,6 @@ pub fn init_fonts(cx: &mut App) {
     });
 }
 
-/// The settings' fonts (any installed font); failing that, the app's: (text, code).
 pub fn chosen_fonts(prefs: &Prefs) -> Fonts {
     let installed = FAMILIES.get().map_or(&[][..], Vec::as_slice);
     let pick = |chosen: &str, wanted: &'static str| {
@@ -44,7 +36,6 @@ pub fn chosen_fonts(prefs: &Prefs) -> Fonts {
     (pick(&prefs.font, APP_FONTS.0), pick(&prefs.mono, APP_FONTS.1))
 }
 
-/// Icons embedded in the binary (1.2 px strokes on a 16 px grid).
 pub struct Assets;
 
 impl AssetSource for Assets {
@@ -61,7 +52,6 @@ impl AssetSource for Assets {
             "board.svg" => {
                 r#"<rect x="2.5" y="3" width="3" height="10" rx="0.8"/><rect x="6.5" y="3" width="3" height="7" rx="0.8"/><rect x="10.5" y="3" width="3" height="4.5" rx="0.8"/>"#
             }
-            // Icons of the palette commands and of a table's bar.
             "c-bold.svg" => r#"<path d="M5 3.5H9A2.2 2.2 0 0 1 9 8H5ZM5 8H9.6A2.25 2.25 0 0 1 9.6 12.5H5Z"/>"#,
             "c-italic.svg" => r#"<path d="M7 3.5H12M4 12.5H9M9.5 3.5L6.5 12.5"/>"#,
             "c-underline.svg" => r#"<path d="M4.5 3V7.5A3.5 3.5 0 0 0 11.5 7.5V3M3.5 13.5H12.5"/>"#,
@@ -118,9 +108,7 @@ impl AssetSource for Assets {
             "c-zoom-out.svg" => r#"<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L13 13M5.3 7H8.7"/>"#,
             "c-zoom-reset.svg" => r#"<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L13 13M5.5 7H8.5M5.5 7.01"/>"#,
             "c-quit.svg" => r#"<path d="M9.5 3H12.5V13H9.5M6.5 5L3.5 8L6.5 11M3.5 8H10"/>"#,
-            // Three strokes: the menu of all commands.
             "menu.svg" => r#"<path d="M3 4.5H13M3 8H13M3 11.5H13"/>"#,
-            // The window and its side panel.
             "panel.svg" => r#"<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M6 3V13"/>"#,
             "info.svg" => r#"<circle cx="8" cy="8" r="5.5"/><path d="M8 7.5V11M8 5V5.2"/>"#,
             "alert.svg" => r#"<path d="M8 2.5L14 13H2ZM8 6.5V9.5M8 11.3V11.5"/>"#,
@@ -128,17 +116,14 @@ impl AssetSource for Assets {
             "tree.svg" => r#"<path d="M3 3.5H10M3 3.5V12H6M3 7.75H6M8.5 7.75H13M8.5 12H13"/>"#,
             "clock.svg" => r#"<circle cx="8" cy="8" r="5.5"/><path d="M8 5V8L10 9.5"/>"#,
             "search.svg" => r#"<circle cx="7" cy="7" r="3.5"/><path d="M9.7 9.7L12.5 12.5"/>"#,
-            // Lines of text and a magnifier: searching in the notes' text.
             "find-text.svg" => {
                 r#"<path d="M2.5 3.5H12.5M2.5 6.5H7M2.5 9.5H5.5"/><circle cx="10.5" cy="9.5" r="2.5"/><path d="M12.3 11.3L14 13"/>"#
             }
             "plus.svg" => r#"<path d="M8 3.5V12.5M3.5 8H12.5"/>"#,
-            // Six dots: a block's handle.
             "grip.svg" => {
                 r#"<path d="M6 3.5V3.6M10 3.5V3.6M6 8V8.1M10 8V8.1M6 12.5V12.6M10 12.5V12.6" stroke-width="2.2"/>"#
             }
             "help.svg" => r#"<circle cx="8" cy="8" r="5.5"/><path d="M6.4 6.6A1.6 1.6 0 1 1 8 8.4V9.2M8 11.2V11.3"/>"#,
-            // What a row of the tree is: a folder (shut, open), a note, a picture, a diagram, any other file.
             "folder.svg" => {
                 r#"<path d="M2.5 5A1 1 0 0 1 3.5 4H6.5L8 5.5H12.5A1 1 0 0 1 13.5 6.5V11.5A1 1 0 0 1 12.5 12.5H3.5A1 1 0 0 1 2.5 11.5Z"/>"#
             }
@@ -161,11 +146,9 @@ impl AssetSource for Assets {
             }
             "tag.svg" => r#"<path d="M6.5 3L5 13M11 3L9.5 13M3.5 6H13M3 10H12.5"/>"#,
             "trash.svg" => r#"<path d="M3 4.5H13M6.5 4.5V3H9.5V4.5M4.5 4.5L5 13H11L11.5 4.5M6.8 7V10.5M9.2 7V10.5"/>"#,
-            // An arrow toward a disk: a copy put somewhere safe, not an archive box.
             "backup.svg" => {
                 r#"<path d="M8 2V8M5.5 5.5L8 8L10.5 5.5"/><rect x="2.5" y="9.5" width="11" height="4" rx="1"/><path d="M11 11.5H11.2"/>"#
             }
-            // An arrow coming into a note: a curved arrow read as "undo" next to back and forward.
             "backlink.svg" => {
                 r#"<path d="M7 4.5V3.5A1 1 0 0 1 8 2.5H11L13.5 5V12.5A1 1 0 0 1 12.5 13.5H8A1 1 0 0 1 7 12.5V11.5"/><path d="M2.5 8H10M7.5 5.5L10 8L7.5 10.5"/>"#
             }
@@ -304,13 +287,10 @@ impl AssetSource for Assets {
             "sync.svg" => {
                 r#"<path d="M12.6 6.5A4.8 4.8 0 0 0 3.9 5.4M3.5 2.8V5.6H6.3M3.4 9.5A4.8 4.8 0 0 0 12.1 10.6M12.5 13.2V10.4H9.7"/>"#
             }
-            // A toothed wheel: the settings.
             "gear.svg" => {
                 r#"<circle cx="8" cy="8" r="2"/><path d="M6.9 2.5H9.1L9.5 4.1L10.9 4.9L12.5 4.4L13.6 6.3L12.4 7.4V8.6L13.6 9.7L12.5 11.6L10.9 11.1L9.5 11.9L9.1 13.5H6.9L6.5 11.9L5.1 11.1L3.5 11.6L2.4 9.7L3.6 8.6V7.4L2.4 6.3L3.5 4.4L5.1 4.9L6.5 4.1Z"/>"#
             }
             "theme.svg" => r#"<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5A5.5 5.5 0 0 1 8 13.5Z" fill="black"/>"#,
-            // The two cards of the app icon, filled; the one underneath is faded.
-            // Icons given to notes and folders.
             _ => match ICON_SET.iter().find(|(file, _)| *file == path) {
                 Some((_, shapes)) => shapes,
                 None => return Ok(None),
@@ -327,8 +307,6 @@ impl AssetSource for Assets {
     }
 }
 
-/// Icons to give a note, a file or a folder: the drawn file, and its shapes
-/// in the 16-unit square of the other icons. The kept name is the file name without `i-` or `.svg`.
 pub const ICON_SET: &[(&str, &str)] = &[
     (
         "i-star.svg",
@@ -420,10 +398,7 @@ pub const ICON_SET: &[(&str, &str)] = &[
     ("i-moon.svg", r#"<path d="M13 9.5A5.5 5.5 0 1 1 6.5 3A4.5 4.5 0 0 0 13 9.5Z"/>"#),
 ];
 
-/// The app logo: three bars, each set off from the one under it. Drawn as shapes, because an icon has
-/// one colour and the middle bar is always the signal orange.
 pub fn logo(t: Theme) -> gpui::Div {
-    // The mark is drawn on a grid of 142 by 114; its bars are 100 by 26, rounded by 7.
     let u = |n: f32| px(n * 0.15);
     let bar = |x: f32, y: f32, color| {
         div().absolute().left(u(x - 10.)).top(u(y - 10.)).w(u(100.)).h(u(26.)).rounded(u(7.)).bg(color)

@@ -32,7 +32,6 @@ fn the_library_base_has_a_view_for_each_status_then_unfiled_and_missing_file() {
     };
     assert_eq!(filter(2), r#"note["Reading status"] == "reading""#);
     assert_eq!(filter(6), r#"note["topics"].isEmpty()"#);
-    // The older PDF property is read before the attachments, as Stacks does.
     let missing = filter(7);
     assert!(missing.find("scan") < missing.find("files") && missing.contains(r#"["epub", "pdf"]"#), "{missing}");
     assert_eq!(base.views[0].order[1], "formula.file");

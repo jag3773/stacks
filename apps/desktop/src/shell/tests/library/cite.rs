@@ -1,5 +1,3 @@
-//! Citing in a note: `[@` as one writes, and « Insert citation ».
-
 use super::*;
 use crate::views::library::cite_suggest::Cite;
 
@@ -8,7 +6,6 @@ pub(in crate::shell::tests) fn source(root: &Path, key: &str, title: &str, autho
     write(root, &format!("References/{key}.md"), &text);
 }
 
-/// A vault with three sources and an open note `Brouillon`, the cursor at its end.
 fn drafting<'a>(cx: &'a mut TestAppContext, name: &str, text: &str) -> (TempDir, Entity<Shell>, &'a mut Cx, Kept) {
     let (root, shell, cx, config) = start(cx, name);
     source(&root, "quist2020", "Quiet Harbours", "Ada Quist", 2020);
@@ -44,26 +41,21 @@ fn a_source_is_cited_as_one_writes(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down enter");
     assert_eq!(text(&shell, cx), "Vu [@quist2020]");
     assert!(offered(&shell, cx).is_empty());
-    // One step to undo: what was typed is there again.
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(&shell, cx), "Vu [@harbours qui");
     cx.simulate_keystrokes("secondary-shift-z");
     assert_eq!(text(&shell, cx), "Vu [@quist2020]");
-    // A second one, in the same brackets.
     cx.simulate_keystrokes("left");
     cx.simulate_input("; @vend");
     assert_eq!(offered(&shell, cx), ["vendel1998"]);
     cx.simulate_keystrokes("tab");
     assert_eq!(text(&shell, cx), "Vu [@quist2020; @vendel1998]");
-    // Nothing answers: the list is closed, and Enter is Enter.
     cx.simulate_input(" [@zzz");
     assert!(offered(&shell, cx).is_empty());
     cx.simulate_keystrokes("enter");
     assert_eq!(text(&shell, cx), "Vu [@quist2020; @vendel1998] [@zzz\n");
-    // The days still answer `@` at the start of a word.
     cx.simulate_input("@dem");
     assert_eq!(offered(&shell, cx), ["date"]);
-    // Escape closes the list for that citation.
     cx.simulate_input(" [@qui");
     assert!(!offered(&shell, cx).is_empty());
     cx.simulate_keystrokes("escape");
@@ -73,7 +65,6 @@ fn a_source_is_cited_as_one_writes(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_settings_say_how_it_is_written(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = drafting(cx, "cite-settings", "| a | ");
-    // Two notes have the name: the link says which.
     write(&root, "Autre/quist2020.md", "autre");
     settings(&root, r#"{"citeFormat": "both"}"#, cx);
     pass(1000, cx);
@@ -82,7 +73,6 @@ fn the_settings_say_how_it_is_written(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     let cited = "[@quist2020] [[References/quist2020\\|quist2020]]";
     assert_eq!(text(&shell, cx), format!("| a | {cited}"), "in a table, the bar of the link is not one of a cell");
-    // The page is asked for first; Escape writes nothing.
     settings(&root, r#"{"citeFormat": "wikilink", "citeAskLocator": true}"#, cx);
     cx.simulate_input("\n\nVu [@vend");
     settle(cx);
@@ -149,7 +139,6 @@ fn it_works_in_the_insert_mode_of_vim(cx: &mut TestAppContext) {
     assert_eq!(w.text(), "Vu [@quist2020]\n");
     w.keys("escape u");
     assert_eq!(w.text(), "Vu\n");
-    // Not in normal mode: `[@` are commands there.
     w.typed("i[@");
     w.keys("escape");
     assert!(offered(&w.shell, w.cx).is_empty());
@@ -172,7 +161,6 @@ fn several_sources_are_cited_from_the_dialog(cx: &mut TestAppContext) {
     settle(cx);
     cx.simulate_keystrokes("down enter");
     settle(cx);
-    // The page of each, in the order they were chosen.
     cx.simulate_input("3");
     cx.simulate_keystrokes("tab");
     cx.simulate_input("chap. 2");
@@ -181,7 +169,6 @@ fn several_sources_are_cited_from_the_dialog(cx: &mut TestAppContext) {
     assert_eq!(text(&shell, cx), "Vu [@vendel1998, p. 3; @quist2020, chap. 2]");
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(&shell, cx), "Vu ");
-    // Once more inside a citation that is there: they join it.
     cx.simulate_input("[@quist2021]");
     cx.simulate_keystrokes("left secondary-alt-k");
     cx.simulate_input("vendel");
@@ -189,7 +176,6 @@ fn several_sources_are_cited_from_the_dialog(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter enter");
     settle(cx);
     assert_eq!(text(&shell, cx), "Vu [@quist2021; @vendel1998]");
-    // Nothing matches, then Escape.
     cx.simulate_keystrokes("secondary-alt-k");
     cx.simulate_input("zzz");
     settle(cx);
@@ -201,7 +187,6 @@ fn several_sources_are_cited_from_the_dialog(cx: &mut TestAppContext) {
     assert_eq!(text(&shell, cx), "Vu [@quist2021; @vendel1998]");
 }
 
-/// From the letter typed to the list, the first time and once the sources were read: 3,000 references in 21,000 notes.
 #[gpui::test]
 #[ignore = "a measure, run by hand in release"]
 fn citing_in_a_large_vault(cx: &mut TestAppContext) {

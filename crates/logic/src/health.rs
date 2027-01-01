@@ -1,8 +1,3 @@
-//! Vault health: the small problems a long-lived vault gathers without anyone seeing them
-//! (links to notes never written, pictures nothing shows, empty notes, sync conflict copies,
-//! two notes a link cannot tell apart…), found from the index already in memory.
-//! Pure: the shell lists the findings and applies the fixes, through `.trash` and rename.
-
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
@@ -13,22 +8,15 @@ use super::markdown::{self, Link, LinkStyle, Reference, WikiLink};
 use super::note::{Note, NoteKey, md_stem};
 use crate::lang::fold;
 
-/// A picture heavier than this is worth a look: 5 MB.
 pub const HEAVY: u64 = 5 * 1024 * 1024;
 
-/// What a file of the vault other than a note is, for the checks that care.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FileKind {
-    /// A picture: unused when no note shows or links it, heavy over `HEAVY`.
     Picture,
-    /// A PDF, a video, an archive…: unused when no note links it.
     Attachment,
-    /// A CSV or TSV table, or a Stacks diagram (an SVG with its source): a document of its own,
-    /// opened from the tree, never reported as unused.
     Document,
 }
 
-/// A file of the vault other than a note, with its size on disk.
 #[derive(Clone, Debug)]
 pub struct File {
     pub path: PathBuf,
@@ -36,16 +24,13 @@ pub struct File {
     pub kind: FileKind,
 }
 
-/// What the scan reads: the index of the vault as the shell keeps it.
 pub struct Vault<'a> {
     pub notes: &'a [Note],
     pub files: &'a [File],
     pub dirs: &'a [PathBuf],
-    /// Which notes are templates: they answer no link and are never reported.
     pub template: &'a dyn Fn(&Note) -> bool,
 }
 
-/// The kinds of finding, in the order the page lists them.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Kind {
     BrokenLink,
@@ -59,27 +44,16 @@ pub enum Kind {
     Orphan,
 }
 
-/// One problem of the vault. A `row` is a line of the note, counted from 0.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Finding {
-    /// `[[target]]` names no note, alias, file or folder. `closest` holds the existing names
-    /// nearest to it (all at the same, smallest distance), as written.
     BrokenLink { note: PathBuf, row: usize, target: String, closest: Vec<String> },
-    /// `[[target]]` names only a template, which answers no link.
     TemplateLink { note: PathBuf, row: usize, target: String, template: PathBuf },
-    /// Several notes answer the same name or alias (`name`, lowercase): a link to it is ambiguous.
     SameName { name: String, notes: Vec<PathBuf> },
-    /// A sync conflict copy, and the note or file it is a copy of, if still there.
     Conflict { copy: PathBuf, original: Option<PathBuf> },
-    /// The front matter does not close, or a line of it is not `key: value`.
     BadFrontMatter { note: PathBuf, row: usize },
-    /// Nothing written besides the front matter and a title.
     Empty { note: PathBuf },
-    /// A picture or attachment that no note shows or links.
     Unused { path: PathBuf },
-    /// A picture over `HEAVY` bytes.
     Heavy { path: PathBuf, bytes: u64 },
-    /// A note with no link in or out (daily notes, named after their date, are left out).
     Orphan { note: PathBuf },
 }
 
@@ -98,8 +72,6 @@ impl Finding {
         }
     }
 
-    /// The fix that needs no choice: a broken link with exactly one close name is relinked to it.
-    /// It is what "Fix all" applies; every other fix waits for the user.
     pub fn safe_relink(&self) -> Option<(&Path, &str, &str)> {
         match self {
             Finding::BrokenLink { note, target, closest, .. } if closest.len() == 1 => {
@@ -110,14 +82,12 @@ impl Finding {
     }
 }
 
-/// Every finding of the vault, by kind, then by path and line.
 pub fn scan(vault: &Vault) -> Vec<Finding> {
     let live: Vec<&Note> = vault.notes.iter().filter(|n| !(vault.template)(n)).collect();
     let mut found = Vec::new();
     found.extend(links(vault, &live));
     found.extend(same_names(&live));
     found.extend(conflicts(vault));
-    // A note without its text could not be read: nothing is said of what it holds.
     for (note, text) in live.iter().filter_map(|note| Some((note, note.text()?))) {
         if let Some(row) = bad_front_matter(text) {
             found.push(Finding::BadFrontMatter { note: note.path.clone(), row });
@@ -132,9 +102,6 @@ pub fn scan(vault: &Vault) -> Vec<Finding> {
     found
 }
 
-/// How many links name nothing, from the index alone (no text read), for the dot on the health page's
-/// command. It goes through every link: about 80 ms for 21,000 notes, to spend off the interface thread. A link written twice in a
-/// note counts once, as the index keeps it.
 pub fn broken_count(vault: &Vault) -> usize {
     let known = known_names(vault);
     let templates: HashSet<String> = vault.notes.iter().filter(|n| (vault.template)(n)).map(|n| key(&n.name)).collect();
@@ -147,7 +114,6 @@ pub fn broken_count(vault: &Vault) -> usize {
         .count()
 }
 
-/// Every name a link can answer to, lowercase: notes, aliases, files and folders.
 fn known_names(vault: &Vault) -> HashSet<String> {
     let mut known: HashSet<String> = HashSet::new();
     for note in vault.notes.iter().filter(|n| !(vault.template)(n)) {
@@ -159,7 +125,6 @@ fn known_names(vault: &Vault) -> HashSet<String> {
     known
 }
 
-/// How many findings of each kind, in the page's order; kinds with none are left out.
 pub fn counts(found: &[Finding]) -> Vec<(Kind, usize)> {
     let mut counts: Vec<(Kind, usize)> = Vec::new();
     for finding in found {
@@ -171,8 +136,6 @@ pub fn counts(found: &[Finding]) -> Vec<(Kind, usize)> {
     counts
 }
 
-/// The safe relinks of `found`, grouped by note: each note is then rewritten once, as one
-/// undoable step. Pairs are `(old, new)`, in the order found.
 pub fn safe_relinks(found: &[Finding]) -> Vec<(PathBuf, Vec<(String, String)>)> {
     let mut by_note: Vec<(PathBuf, Vec<(String, String)>)> = Vec::new();
     for (note, old, new) in found.iter().filter_map(Finding::safe_relink) {
@@ -186,7 +149,6 @@ pub fn safe_relinks(found: &[Finding]) -> Vec<(PathBuf, Vec<(String, String)>)> 
     by_note
 }
 
-/// The note's text once every safe relink of it is applied; `None` if nothing changes.
 pub fn apply_relinks(text: &str, pairs: &[(String, String)]) -> Option<String> {
     let mut out: Option<String> = None;
     for (old, new) in pairs {
@@ -197,9 +159,6 @@ pub fn apply_relinks(text: &str, pairs: &[(String, String)]) -> Option<String> {
     out
 }
 
-/// The text where the `[[target]]` links of line `row` lose their brackets: `[[Name|shown]]`
-/// becomes `shown`, `[[Name#Part]]` becomes `Name#Part`, `![[file]]` is left alone (a picture
-/// without its brackets would show its name, not itself). `None` if no link of that line changes.
 pub fn unbracket(text: &str, row: usize, target: &str) -> Option<String> {
     let wanted = target.to_lowercase();
     let mut out = String::with_capacity(text.len());
@@ -236,16 +195,11 @@ pub fn unbracket(text: &str, row: usize, target: &str) -> Option<String> {
     changed.then_some(out)
 }
 
-/// The name of the file of an address, as `links` reports it.
 fn file_stem(path: &str) -> &str {
     let path = path.split('#').next().unwrap_or_default();
     md_stem(path.rsplit('/').next().unwrap_or_default())
 }
 
-/// The existing names closest to `target`, ignoring case and accents: all those at the smallest
-/// edit distance, if it is small enough for a typo or a rename made elsewhere.
-// ponytail: edit distance against every name, cut short by length; a vault of tens of thousands
-// of notes with many broken links would want an index of names by their letters.
 pub fn closest<'a>(target: &str, names: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     let wanted = fold(target);
     let size = wanted.chars().count();
@@ -272,7 +226,6 @@ pub fn closest<'a>(target: &str, names: impl IntoIterator<Item = &'a str>) -> Ve
     found
 }
 
-/// Levenshtein distance, by characters.
 fn edits(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
     let mut row: Vec<usize> = (0..=b.len()).collect();
@@ -288,7 +241,6 @@ fn edits(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-/// The path and line a finding sorts by within its kind.
 fn place(finding: &Finding) -> (&Path, usize) {
     match finding {
         Finding::BrokenLink { note, row, .. }
@@ -303,7 +255,6 @@ fn place(finding: &Finding) -> (&Path, usize) {
     }
 }
 
-/// The file name of a path, the way a link names a file.
 fn file_key(path: &Path) -> String {
     key(&path.file_name().unwrap_or_default().to_string_lossy())
 }
@@ -312,14 +263,10 @@ fn key(name: &str) -> String {
     NoteKey::of(name).as_str().to_string()
 }
 
-/// A link written `link` answers to one of the names, with its folders or without.
-// ponytail: `Folder/Note` counts as found when a note of that name is in another folder; the index of the store
-// knows better.
 fn is_known(known: &HashSet<String>, link: &NoteKey) -> bool {
     known.contains(link.as_str()) || known.contains(link.name().as_str())
 }
 
-/// Broken links and links to templates, line by line, outside code blocks and front matter.
 fn links(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
     let known = known_names(vault);
     let templates: HashMap<String, &Note> =
@@ -331,7 +278,6 @@ fn links(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
         .collect();
     let mut found = Vec::new();
     for note in live {
-        // The index already lists its links: most notes are passed over without reading their text.
         if note.links.iter().all(|link| is_known(&known, link)) {
             continue;
         }
@@ -360,7 +306,6 @@ fn links(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
     found
 }
 
-/// What a link names, as the page shows it: a wikilink as written, a Markdown link by its file.
 fn link_name<'a>(link: &'a Reference) -> &'a str {
     match link.style {
         LinkStyle::Wiki => &link.target,
@@ -368,7 +313,6 @@ fn link_name<'a>(link: &'a Reference) -> &'a str {
     }
 }
 
-/// Names and aliases answered by more than one note.
 fn same_names(live: &[&Note]) -> Vec<Finding> {
     let mut by_name: HashMap<String, Vec<PathBuf>> = HashMap::new();
     for note in live {
@@ -393,8 +337,6 @@ fn same_names(live: &[&Note]) -> Vec<Finding> {
     found
 }
 
-/// What a sync conflict copy is named after: the stem before ` (conflict DATE[ HOST])`, which
-/// `platform::git::conflict_path` writes, then numbers (` 2`) when that name is taken.
 pub fn conflict_of(stem: &str) -> Option<&str> {
     let open = stem.rfind(" (conflict ")?;
     let rest = &stem[open + " (conflict ".len()..];
@@ -408,7 +350,6 @@ pub fn conflict_of(stem: &str) -> Option<&str> {
     (open > 0 && is_date && numbered).then(|| &stem[..open])
 }
 
-/// Sync conflict copies among the notes and files, with what they copy.
 fn conflicts(vault: &Vault) -> Vec<Finding> {
     let paths: Vec<&Path> = vault
         .notes
@@ -434,10 +375,6 @@ fn conflicts(vault: &Vault) -> Vec<Finding> {
         .collect()
 }
 
-/// The first line that keeps the front matter from being read: its opening line when it never
-/// closes, otherwise a line that is neither `key: value`, a list item, a continuation, a comment
-/// nor blank.
-// ponytail: the same hand reading as `front_values`; a YAML library would catch more.
 pub fn bad_front_matter(text: &str) -> Option<usize> {
     if !text.split_inclusive('\n').next().is_some_and(|first| first.trim_end() == "---") {
         return None;
@@ -465,7 +402,6 @@ pub fn bad_front_matter(text: &str) -> Option<usize> {
         .map(|i| i + 1)
 }
 
-/// The properties that name a note or date it, and say nothing more: a note that has no others may be empty.
 const PLAIN: [&str; 13] = [
     "title",
     "titre",
@@ -482,17 +418,12 @@ const PLAIN: [&str; 13] = [
     "publish",
 ];
 
-/// The front matter holds something the trash would take away: an author, a source, a status. Properties that cannot
-/// be read may.
 fn properties_say_something(text: &str) -> bool {
     let plain = |key: &str| PLAIN.contains(&key.to_lowercase().as_str());
     front::read_problem(text).is_some()
         || front::properties(text).iter().any(|(key, value)| !plain(key) && !value.is_empty())
 }
 
-/// Nothing written besides a title line, and a front matter that only names, tags or dates the note.
-// ponytail: only truly empty bodies; "nearly empty" (a line or two) would need a threshold
-// users agree on.
 pub fn is_empty(text: &str) -> bool {
     let body = &text[markdown::front_matter(text)..];
     let mut lines = body.lines().map(str::trim).filter(|line| !line.is_empty());
@@ -504,12 +435,9 @@ pub fn is_empty(text: &str) -> bool {
     heading && lines.next().is_none() && !properties_say_something(text)
 }
 
-/// The files a note points to with a plain Markdown link, `[text](folder/file.pdf)`, by their lowercase
-/// file name. Web addresses, anchors, code and comments are left out.
 pub fn local_links(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for link in markdown::read(text).references.iter().filter(|link| link.style == LinkStyle::Markdown) {
-        // `file.pdf?raw=true`, as copied from a web page.
         let path = link.target.split('?').next().unwrap_or_default();
         let name = path.rsplit(['/', '\\']).next().unwrap_or_default().to_lowercase();
         if !name.is_empty() && !found.contains(&name) {
@@ -519,11 +447,9 @@ pub fn local_links(text: &str) -> Vec<String> {
     found
 }
 
-/// Pictures and attachments nothing links, and pictures over `HEAVY`.
 fn files(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
     let mut linked: HashSet<String> =
         live.iter().flat_map(|n| n.links.iter().map(|link| link.name().as_str().to_string())).collect();
-    // A plain Markdown link to a file uses it too: only notes that point at a file are read.
     linked.extend(
         live.iter()
             .filter_map(|n| n.text())
@@ -543,14 +469,10 @@ fn files(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
     found
 }
 
-/// The daily note is named after its day: `2026-10-09`.
 fn is_dated(name: &str) -> bool {
     name.len() == 10 && name.char_indices().all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() })
 }
 
-/// Notes no link reaches and that link to nothing in the vault.
-// ponytail: daily notes are left out, since a journal is meant to stand alone; an inbox folder
-// could be too, once a vault says which one it is.
 fn orphans(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
     let mut by_name: HashMap<String, usize> = HashMap::new();
     for (i, note) in live.iter().enumerate() {
@@ -575,7 +497,6 @@ fn orphans(vault: &Vault, live: &[&Note]) -> Vec<Finding> {
             }
         }
     }
-    // A conflict copy or an empty note is listed under its own kind already: not twice.
     let elsewhere = |note: &Note| conflict_of(&note.name).is_some() || note.text().is_some_and(is_empty);
     live.iter()
         .zip(linked)
@@ -642,7 +563,6 @@ mod tests {
                 },
             ]
         );
-        // Name, alias, file, folder and anchor all answer; code blocks are not read.
         assert!(broken.iter().all(|f| matches!(f, Finding::BrokenLink { note, .. } if note.ends_with("Recettes.md"))));
     }
 
@@ -653,7 +573,6 @@ mod tests {
         assert_eq!(closest("Projt", names), ["Projet"]);
         assert_eq!(closest("Projetz", names), ["Projet", "Projets"]);
         assert!(closest("Zèbre", names).is_empty());
-        // A short name allows a single typo, not a different word.
         assert!(closest("ab", ["xy"]).is_empty());
         assert_eq!(edits("chat", "chats"), 1);
         assert_eq!(edits("kitten", "sitting"), 3);
@@ -673,7 +592,6 @@ mod tests {
             }]
         );
         assert!(of(&found, Kind::BrokenLink).is_empty());
-        // A template is never reported for itself: not empty, not orphan.
         assert!(found.iter().all(|f| place(f).0 != Path::new("/v/Templates/Réunion.md")));
     }
 
@@ -749,7 +667,6 @@ mod tests {
         assert!(!is_empty("#tag"));
     }
 
-    /// A reference is often nothing but its properties: it is not offered to the trash.
     #[test]
     fn a_note_whose_properties_say_something_is_not_empty() {
         let text = "---\ncitekey: clark1998\ntitle: The Extended Mind\nauthors: [Andy Clark]\nyear: 1998\n---\n";
@@ -765,7 +682,6 @@ mod tests {
     fn unused_and_heavy_files() {
         let notes = [
             note("/v/Album.md", "# Album\n![](img/vue%20mer.png)\n![[plan.pdf]]\n"),
-            // A plain Markdown link uses its file too (the review's `rapport.pdf`).
             note(
                 "/v/Bilan.md",
                 "# Bilan\nVoir [le rapport](docs/Rapport.pdf \"titre\") et [le site](https://x.org/a.zip).\n",
@@ -779,11 +695,9 @@ mod tests {
             file("/v/a.zip", 1, FileKind::Attachment),
             file("/v/docs/rapport.pdf", 1, FileKind::Attachment),
             file("/v/budget.csv", 1, FileKind::Document),
-            // A Stacks diagram is a document of its own, like a table (the review's `Schéma.svg`).
             file("/v/Schéma.svg", 1, FileKind::Document),
         ];
         let found = scan_of(&notes, &files, &[]);
-        // A web address is not a file of the vault: `a.zip` stays unused.
         assert_eq!(
             of(&found, Kind::Unused),
             [
@@ -792,7 +706,6 @@ mod tests {
                 Finding::Unused { path: "/v/img/oubliée.jpg".into() }
             ]
         );
-        // Only pictures are heavy: a video or a PDF is expected to be.
         assert_eq!(of(&found, Kind::Heavy), [Finding::Heavy { path: "/v/img/vue mer.png".into(), bytes: HEAVY + 1 }]);
     }
 
@@ -806,7 +719,6 @@ mod tests {
             note("/v/D.md", "# D\n[[surnom]] [[D]] [[nulle part]]\n"),
             note("/v/Seule.md", "# Seule\n[[Seule]]\n"),
             note("/v/2026-10-09.md", "# 2026-10-09\n"),
-            // Listed as empty and as a conflict copy already: not orphans as well.
             note("/v/Vide.md", "# Vide\n"),
             note("/v/B (conflict 2026-10-09 pc).md", "# B\nautre\n"),
         ];
@@ -828,7 +740,6 @@ mod tests {
             note("/v/Templates/Modèle.md", "# {{title}}\n"),
         ];
         let files = [file("/v/photo.png", 1, FileKind::Picture)];
-        // `Absente` once (the index lowercases it), `Autre absente`; a template is not a broken link.
         let vault = Vault { notes: &notes, files: &files, dirs: &[], template: &templates };
         assert_eq!(broken_count(&vault), 2);
         assert_eq!(broken_count(&vault), of(&scan(&vault), Kind::BrokenLink).len());
@@ -850,7 +761,6 @@ mod tests {
             note("/v/Lundi.md", "# Lundi\n[[Recetes|à cuisiner]] puis [[Recetes]]\n[[Projetz]]\n[[recetes#Dessert]]\n"),
         ];
         let found = scan_of(&notes, &[], &[]);
-        // `Projetz` has two candidates: not safe. Both spellings of `Recetes` are fixed.
         let relinks = safe_relinks(&found);
         assert_eq!(
             relinks,

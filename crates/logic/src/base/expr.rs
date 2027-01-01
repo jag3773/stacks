@@ -1,46 +1,28 @@
-//! Filter expressions, read into a tree. Obsidian's language is larger than what is read here:
-//! `file.inFolder("…")`, `file.hasTag("…")`, `file.hasProperty("…")`, `file.ext` and note properties
-//! compared to a literal, `.contains(…)`, `.isEmpty()`, and `!`, `&&`, `||` with parentheses.
-//! Anything else is kept as `Unsupported`, with its text, and never guessed.
-
 use super::{
     BaseFilter,
     lex::{Kind, Tokens, tokens},
 };
 use crate::path::VaultPath;
 
-/// How deep parentheses and `!` may go. Deeper, the expression is unsupported rather than a risk for the stack.
 const DEEPEST: usize = 64;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expr {
     InFolder(VaultPath),
-    /// Any of these tags, or a tag nested in one of them.
     HasTag(Vec<String>),
     HasProperty(String),
-    Compare {
-        left: Operand,
-        cmp: Cmp,
-        right: Literal,
-    },
-    Contains {
-        property: String,
-        value: Literal,
-    },
+    Compare { left: Operand, cmp: Cmp, right: Literal },
+    Contains { property: String, value: Literal },
     IsEmpty(String),
     Not(Box<Expr>),
     And(Vec<Expr>),
     Or(Vec<Expr>),
-    /// An expression this program does not know, as written.
     Unsupported(String),
 }
 
-/// What is compared.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Operand {
-    /// `file.ext`
     Extension,
-    /// A property of the note, by name.
     Property(String),
 }
 
@@ -62,10 +44,8 @@ pub enum Literal {
     Date(Moment),
 }
 
-/// Year, month, day, hour, minute, second. What a date leaves out is its first: `2026` is January 1st.
 pub type Moment = [u32; 6];
 
-/// The filter as one expression, to run on many notes. A group that holds nothing filters nothing.
 pub fn compile(filter: &BaseFilter) -> Expr {
     let all = |list: &[BaseFilter]| list.iter().map(compile).collect::<Vec<_>>();
     match filter {
@@ -77,7 +57,6 @@ pub fn compile(filter: &BaseFilter) -> Expr {
     }
 }
 
-/// The expressions of the filter that are not supported, each once, in order.
 pub fn unsupported(filter: &BaseFilter) -> Vec<String> {
     fn collect(expr: Expr, out: &mut Vec<String>) {
         match expr {
@@ -92,7 +71,6 @@ pub fn unsupported(filter: &BaseFilter) -> Vec<String> {
     out
 }
 
-/// One expression. When only a part of it is unknown, the rest is still read.
 pub fn parse_expr(text: &str) -> Expr {
     let tokens = tokens(text);
     let read = if tokens.whole { Reader { text, tokens: &tokens }.any(0..tokens.kinds.len(), 0) } else { None };
@@ -101,7 +79,6 @@ pub fn parse_expr(text: &str) -> Expr {
 
 type Span = std::ops::Range<usize>;
 
-/// Each method reads a span of the tokens. `None` is for a text with a hole in it, such as `a == 1 &&`.
 struct Reader<'a> {
     text: &'a str,
     tokens: &'a Tokens,
@@ -124,7 +101,6 @@ impl Reader<'_> {
         let kinds = self.tokens.kinds.get(span.clone()).filter(|kinds| !kinds.is_empty())?;
         let known = match kinds {
             _ if depth >= DEEPEST => None,
-            // `!` binds tighter than a comparison: `!a == b` compares the opposite of `a`.
             [Kind::Not, ..] if !self.compares(span.clone()) => {
                 Some(Expr::Not(Box::new(self.one(span.start + 1..span.end, depth + 1)?)))
             }
@@ -139,7 +115,6 @@ impl Reader<'_> {
         }))
     }
 
-    /// The spans between the `sign`s that are outside every bracket.
     fn split(&self, span: Span, sign: &Kind) -> Vec<Span> {
         let mut parts = Vec::new();
         let mut start = span.start;
@@ -155,12 +130,10 @@ impl Reader<'_> {
         self.outside(span).any(|i| matches!(self.tokens.kinds[i], Kind::Cmp(_)))
     }
 
-    /// The bracket that opens the span is closed by its last token.
     fn closes(&self, span: Span) -> bool {
         self.outside(span.clone()).eq([span.end - 1])
     }
 
-    /// The tokens outside every bracket, and the closing brackets that come back there.
     fn outside(&self, span: Span) -> impl Iterator<Item = usize> {
         let mut depth = 0usize;
         span.filter(move |&i| {
@@ -178,9 +151,7 @@ fn is(kind: &Kind, name: &str) -> bool {
     matches!(kind, Kind::Word(w) if w == name)
 }
 
-/// The note property these tokens name: `status`, `note.status` or `note["Reading status"]`.
 pub(super) fn property(kinds: &[Kind]) -> Option<String> {
-    // Names the language keeps for itself, and `a-b`, which subtracts.
     let plain = |w: &str| !w.contains('-') && !matches!(w, "file" | "formula" | "note" | "this" | "true" | "false");
     match kinds {
         [Kind::Word(name)] if plain(name) => Some(name.clone()),
@@ -199,7 +170,6 @@ fn call(kinds: &[Kind]) -> Option<Expr> {
         && is(file, "file")
     {
         return match (name.as_str(), texts(args)?.as_slice()) {
-            // A leading `/` is the vault's root, not the disk's.
             ("inFolder", [folder]) => VaultPath::new(folder.trim_start_matches(['/', '\\'])).ok().map(Expr::InFolder),
             ("hasProperty", [property]) => Some(Expr::HasProperty(property.clone())),
             ("hasTag", tags) => Some(Expr::HasTag(tags.to_vec())),
@@ -214,7 +184,6 @@ fn call(kinds: &[Kind]) -> Option<Expr> {
     }
 }
 
-/// One or more texts between commas.
 fn texts(args: &[Kind]) -> Option<Vec<String>> {
     args.split(|k| *k == Kind::Comma)
         .map(|arg| match arg {
@@ -229,7 +198,6 @@ fn comparison(kinds: &[Kind]) -> Option<Expr> {
     let Kind::Cmp(cmp) = kinds[at] else { return None };
     let ordered = !matches!(cmp, Cmp::Eq | Cmp::Ne);
     let right = match literal(&kinds[at + 1..])? {
-        // Bases orders numbers and dates only. A text can be a date, but `2019` could be a number.
         Literal::Text(text) if ordered => Literal::Date(moment(&text).filter(|_| text.contains('-'))?),
         Literal::Bool(_) if ordered => return None,
         right => right,
@@ -253,7 +221,6 @@ fn literal(kinds: &[Kind]) -> Option<Literal> {
     }
 }
 
-/// The date written `2026`, `2026-03`, `2026-03-02`, or with a time after `T` or a space.
 pub(super) fn moment(text: &str) -> Option<Moment> {
     let number =
         |s: &str, len: usize| (s.len() == len && s.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse().ok())?;

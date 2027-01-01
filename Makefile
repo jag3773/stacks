@@ -8,35 +8,28 @@ BUILT := $(or $(CARGO_TARGET_DIR),target)
 PDFIUM := $(BUILT)/pdfium
 PARABLOOM := $(BUILT)/parabloom
 
-# Everything that must be green before a review, tests aside.
 check:
 	cargo fmt --check
 	cargo clippy --workspace --all-targets --locked -- -D warnings
+	cargo xtask comments
 	cargo deny check
 	cargo check --locked --target wasm32-unknown-unknown --no-default-features -p logic -p library
 
 test:
 	cargo nextest run --workspace --locked --no-fail-fast
 
-# The ignored benchmarks, in release mode, one at a time: two at once would slow each other. One that misses its
-# limit does not stop the others. The other ignored tests need GNOME or Vim: they measure nothing.
 bench:
 	cargo nextest run --workspace --locked --release --run-ignored ignored-only --test-threads 1 --no-capture \
 	  --no-fail-fast -E 'not (test(gnome_shortcut_is_registered) or test(against_vim::))'
 
-# With PDFium, which reads PDFs, and Parabloom, which expands highlights: the app does not look for them in the build
-# folder by itself.
 run:
 	pdfium="$$(cargo xtask pdfium)" && parabloom="$$(cargo xtask parabloom)" && \
 	  STACKS_PDFIUM="$$pdfium" STACKS_PARABLOOM="$$parabloom" cargo run --release --locked -p stacks
 
-# The user guide: the shortcuts page is written from the help panel, then the book is built into
-# book/book/ (needs mdbook: `cargo install mdbook`).
 docs:
 	STACKS_WRITE_DOCS=1 cargo nextest run --locked -p stacks shortcuts_page_is_current
 	mdbook build book
 
-# `make` as yourself, then `sudo make install`: nothing is compiled or fetched as root.
 build:
 	cargo build --release --locked -p stacks
 	cargo xtask pdfium

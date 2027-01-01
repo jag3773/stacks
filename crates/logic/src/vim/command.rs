@@ -1,5 +1,3 @@
-//! Normal and visual mode: from the characters typed to a motion, a change or a mode.
-
 use super::motions::{self, Find, From, Motion};
 use super::objects::Object;
 use super::operators::{Change, Operator, Place, Target, perform};
@@ -8,24 +6,19 @@ use super::search::{Search, word_here};
 use super::state::{MOST, Pending, Prefix, Prompt, Repeat, VimState};
 use super::{EditOp, Key, KeyCode, Mode};
 
-/// Why a key did nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Stop {
-    /// The command cannot run here: `h` at the start of a line.
     Failed,
-    /// No such command.
     Unknown,
 }
 
 pub(super) type Outcome = Result<Vec<EditOp>, Stop>;
 
 impl VimState {
-    /// A key of normal or visual mode, or of the line typed after `:`, `/` or `?`.
     pub(super) fn command_key(&mut self, key: &Key, text: &dyn TextRead) -> Outcome {
         if self.prompt.is_some() {
             return self.prompt_key(key, text);
         }
-        // The note may have changed since the last key: first of all, both ends of a selection stand on characters.
         self.place(text);
         let takes_any = matches!(self.pending.prefix, Some(Prefix::Fill | Prefix::Find { .. }));
         let c = match key.code {
@@ -44,9 +37,7 @@ impl VimState {
                 let whole = std::mem::take(&mut self.pending).prefix.is_none();
                 return Ok(if whole && self.is_visual() { self.leave_visual(self.head, text) } else { Vec::new() });
             }
-            // Typing in the text is for insert mode; moving by the arrows is the editor's.
             KeyCode::Enter | KeyCode::Tab | KeyCode::Backspace | KeyCode::Delete => return Err(Stop::Unknown),
-            // The editor would drop the selection or the operator: there the arrows are motions.
             _ if self.is_visual() || self.pending.operator.is_some() => match key.code {
                 KeyCode::Left => 'h',
                 KeyCode::Right => 'l',
@@ -146,7 +137,6 @@ impl VimState {
         self.motion(motion, text)
     }
 
-    /// The characters that change the text or the mode.
     fn act(&mut self, c: char, text: &dyn TextRead) -> Outcome {
         let operator = match c {
             'd' => Some(Operator::Delete),
@@ -220,7 +210,6 @@ impl VimState {
         Ok(vec![EditOp::MoveCursor(to)])
     }
 
-    /// `n`, `N` or a new search: the matches light up, then the cursor goes to one.
     pub(super) fn search(&mut self, search: Search, text: &dyn TextRead) -> Outcome {
         let (pattern, forward) = (search.pattern.clone(), search.forward);
         self.light_up(pattern, forward, Motion::Search(search), text)
@@ -237,13 +226,11 @@ impl VimState {
         let mut ops = vec![EditOp::Search { pattern, forward }];
         match self.motion(motion, text) {
             Ok(more) => ops.extend(more),
-            // Nothing found: the editor still learns the pattern, and can say so.
             Err(_) => self.pending = Pending::default(),
         }
         Ok(ops)
     }
 
-    /// Runs a change at the cursor and remembers it for `.`.
     pub(super) fn change(&mut self, change: Change, text: &dyn TextRead) -> Outcome {
         let at = self.place(text);
         self.change_at(change, at, text)
@@ -253,7 +240,6 @@ impl VimState {
         let pending = std::mem::take(&mut self.pending);
         let count = pending.total();
         let done = perform(&change, self.from(text, at, count), self.read_register(pending.clipboard));
-        // `.` tries again a put that had nothing to put, as in Vim.
         let counts = done.is_some() || matches!(change, Change::Put { .. });
         if counts && !matches!(change, Change::Operate(Operator::Yank, _)) {
             self.last = Some(Repeat { change, count, clipboard: pending.clipboard, inserted: String::new() });

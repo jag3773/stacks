@@ -1,6 +1,3 @@
-//! Which services a lookup asks, and how their answers complete each other. The network cases of the
-//! plugin's `web.test.ts` and `scholarly.test.ts`.
-
 mod common;
 
 use common::*;

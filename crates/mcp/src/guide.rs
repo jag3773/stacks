@@ -1,5 +1,3 @@
-//! The user guide, notes and diagrams as resources, and the prompts an agent can run.
-
 use serde_json::{Value, json};
 
 use super::{Outcome, Server, arg_opt, draw, vault};
@@ -33,7 +31,6 @@ const PAGES: &[(&str, &str)] = &[
     ("agents", include_str!("../../../book/src/agents.md")),
 ];
 
-/// Name, title, text, and arguments: name, what it is, required.
 type Prompt = (&'static str, &'static str, &'static str, &'static [(&'static str, &'static str, bool)]);
 
 const PROMPTS: &[Prompt] = &[
@@ -221,8 +218,6 @@ fn value<'a>(values: &'a [(&str, String)], key: &str) -> &'a str {
     values.iter().find(|(name, _)| *name == key).map(|(_, value)| value.as_str()).unwrap_or("")
 }
 
-/// How a UML diagram is drawn on Stacks's canvas, so that it stays a diagram the user can edit and
-/// that follows UML: shared by the prompts that draw.
 const UML: &str = "\
 Draw on the canvas with create_diagram from shapes, links and fragments, not from Mermaid: the user moves and edits \
 these shapes in Stacks. Call diagram_library first for the forms and relations. \
@@ -319,7 +314,6 @@ List every tag with list_tags. Group the tags that mean the same: a different ca
 Do not change any note: give the list, and wait for the user to agree. Then, for each note, read_note and edit_note \
 with its revision to replace the tag, and do not delete a file.";
 
-/// `%20` and the like. A `%` that is not an escape is kept.
 fn decode(uri: &str) -> String {
     let bytes = uri.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());

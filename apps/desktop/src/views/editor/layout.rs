@@ -1,8 +1,5 @@
-//! Layout: lines shaped and placed, redone only where the text changed (`Damage`, `plan`).
-
 use super::*;
 
-/// What the layout depends on, apart from the text: if nothing changed, it is kept.
 #[derive(PartialEq)]
 pub(super) struct LayoutKey {
     pub(super) version: u64,
@@ -13,8 +10,6 @@ pub(super) struct LayoutKey {
     pub(super) front: (front::Shown, u32),
 }
 
-/// What changed in the text since the last layout: its first `prefix` bytes
-/// and its last `suffix` stayed as they were.
 #[derive(Clone, Copy)]
 pub(super) struct Damage {
     pub(super) old_len: usize,
@@ -22,7 +17,6 @@ pub(super) struct Damage {
     pub(super) suffix: usize,
 }
 
-/// The last layout, to reuse what has not changed.
 pub(super) struct Laid {
     pub(super) epoch: u64,
     pub(super) width: u32,
@@ -32,36 +26,26 @@ pub(super) struct Laid {
     pub(super) cursor: usize,
     pub(super) fences: usize,
     pub(super) dollars: usize,
-    /// Length of the front matter, and what shows in its place.
     pub(super) meta: usize,
     pub(super) front: front::Shown,
 }
 
-/// A zone of the text to lay out again: the lines of the old layout `old` (indices),
-/// the text replacing them, from `start` to `stop` (bytes, `stop` included: end of the last line).
 pub(super) struct Region {
     pub(super) old: Range<usize>,
     pub(super) start: usize,
     pub(super) stop: usize,
-    /// In a very big table: its columns, the rank of the first line in the table and the byte where
-    /// the table starts.
     pub(super) big: Option<(Rc<grid::Geometry>, usize, usize)>,
-    /// The zone touches the first lines, which set the columns: they must not have changed.
     pub(super) check: bool,
 }
 
-/// What is kept from the previous layout, and what is redone.
 pub(super) struct Plan {
     pub(super) regions: Vec<Region>,
-    /// Counts of fence lines and `$$`, unchanged.
     pub(super) fences: usize,
     pub(super) dollars: usize,
-    /// Reused lines following `after` (bytes of the old text) shift by `delta`.
     pub(super) after: usize,
     pub(super) delta: isize,
 }
 
-/// Reuses `count` lines of the old layout, placed from `y`, their text shifted by `delta`.
 pub(super) fn reuse(
     old: &mut std::vec::IntoIter<Row>,
     count: usize,
@@ -79,27 +63,19 @@ pub(super) fn reuse(
     }
 }
 
-/// A very big table: its lines only get their cells near the screen.
 pub(super) struct BigBlock {
-    /// Indices of its lines.
     pub(super) rows: Range<usize>,
     pub(super) geom: Rc<grid::Geometry>,
-    /// Parts of its lines (indices in the table) that have their cells.
     pub(super) mat: Vec<Range<usize>>,
-    /// Its lines come from another layout: which ones have their cells is no longer known.
     pub(super) rescan: bool,
 }
 
 impl Editor {
-    /// Full layouts and reused layouts, since the start.
     #[cfg(test)]
     pub fn layouts(&self) -> (usize, usize, usize) {
         self.counts
     }
 
-    /// The zones to lay out again, when the rest of the last layout can be reused:
-    /// the touched text, the line where the cursor was and the one where it is, widened to blocks that
-    /// must stay whole (table, quote). `None`: redo everything.
     pub(super) fn plan(&self, width: Pixels, room: Pixels, cursor: usize) -> Option<Plan> {
         let laid = self.laid.as_ref()?;
         let (rows, len) = (&self.rows, self.content.len());
@@ -116,14 +92,10 @@ impl Editor {
         {
             return None;
         }
-        // ponytail: the front matter changes the meaning of all its lines as soon as it opens or
-        // closes; a keystroke inside it, or one that moves its end, therefore redoes the whole layout.
-        // Treat it as a separate zone if long notes with front matter make you wait.
         let meta = md::front_matter(&self.content);
         if meta != laid.meta || self.dmg.is_some_and(|d| d.prefix < meta) {
             return None;
         }
-        // Touched text, in bytes of the old layout (`p..=q`), and its shift.
         let (p, q, delta) = match self.dmg {
             Some(d) => {
                 let (prefix, suffix) = (d.prefix.min(laid.len), d.suffix.min(laid.len));
@@ -143,7 +115,6 @@ impl Editor {
             let hi = rows.partition_point(|r| r.start <= q + 1);
             dirty.push(lo.min(n - 1)..hi.max(lo + 1).min(n));
         }
-        // The cursor before and the one after: their line does not display the same.
         let now = if cursor <= p {
             cursor
         } else if (cursor as isize - delta) as usize >= q && cursor as isize - delta >= 0 {
@@ -154,8 +125,6 @@ impl Editor {
         for c in [laid.cursor.min(laid.len), now.min(laid.len)] {
             dirty.push(at(c)..at(c) + 1);
         }
-        // Blocks not to cut: a table holds in one piece (except the inside of a very big one),
-        // a quote does not lose its callout's tint.
         let block_of = |i: usize| -> Range<usize> {
             if let Some(b) = self.big.iter().find(|b| b.rows.contains(&i)) {
                 return b.rows.clone();
@@ -170,8 +139,6 @@ impl Editor {
             a..z
         };
         let big_of = |i: usize| self.big.iter().find(|b| b.rows.contains(&i));
-        // Bytes of a zone's new text: the start only moves if it is after the touched text; the
-        // end, if it is at the end of the touched text or after.
         let touched = self.dmg.is_some();
         let bounds = |r: &Range<usize>| {
             let (first, last) = (&rows[r.start], &rows[r.end - 1]);
@@ -200,19 +167,16 @@ impl Editor {
                     match rows[i].kind {
                         Kind::Code | Kind::Fence => return None,
                         Kind::Table => match big_of(i) {
-                            // Inside a very big table, a line does not depend on the others.
                             Some(b) if i + 1 < b.rows.end => {}
                             _ => whole(r, block_of(i)),
                         },
                         _ => {}
                     }
                 }
-                // A very big table is cut into independent lines, except its first ones.
                 let inside = |i: usize, j: usize| big_of(i).is_some_and(|b| b.rows.contains(&j) && i + 1 < b.rows.end);
                 if r.start > 0 && rows[r.start - 1].kind == Kind::Table && !inside(r.start, r.start - 1) {
                     whole(r, block_of(r.start - 1));
                 }
-                // The new text, too, can stick to a neighboring table or quote.
                 let (start, stop) = bounds(r);
                 if start > stop || stop > len {
                     return None;
@@ -235,8 +199,6 @@ impl Editor {
                 while r.end < n && rows[r.end - 1].kind == Kind::Quote && rows[r.end].kind == Kind::Quote {
                     r.end += 1;
                 }
-                // The line after a table gives it its margin: it is redone with it, whether it always was
-                // one or becomes one.
                 if r.end < n
                     && (rows[r.end - 1].kind == Kind::Table || md::is_table_line(last))
                     && rows[r.end].kind != Kind::Table
@@ -253,12 +215,9 @@ impl Editor {
         let mut regions = Vec::new();
         for r in dirty {
             let (start, stop) = bounds(&r);
-            // Inside a very big table.
             let block = big_of(r.start).filter(|b| r.end < b.rows.end);
             let big = block.map(|b| (b.geom.clone(), r.start - b.rows.start, rows[b.rows.start].start));
             let check = block.is_some_and(|b| r.start < b.rows.start + grid::SAMPLE);
-            // The new text must change nothing in the context of the reused lines: no fence, no `$$`,
-            // and, in a very big table, only table lines.
             if start > stop || stop > len || (stop < len && self.content.as_bytes()[stop] != b'\n') {
                 return None;
             }
@@ -269,7 +228,6 @@ impl Editor {
                     return None;
                 }
             }
-            // A table going back under the threshold is laid out like a small one: redo everything.
             if let Some(b) = block.filter(|_| big.is_some())
                 && b.rows.len() + lines <= r.len() + grid::BIG
             {
@@ -286,7 +244,6 @@ impl Editor {
         })
     }
 
-    /// What describes each laid out line, to compare two layouts.
     #[cfg(test)]
     #[allow(clippy::type_complexity)]
     pub(super) fn signature(&self) -> Vec<(usize, usize, i64, i64, i64, bool, Kind, i64, (bool, bool))> {
@@ -297,10 +254,7 @@ impl Editor {
             .collect()
     }
 
-    /// Each frame: the heavy layout is only redone if the text, the width, the theme
-    /// or the cursor changed; otherwise, only what depends on scrolling is recomputed.
     pub(super) fn layout(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        // A note shown in an embed, or a picture, changed on disk: every line is laid out again.
         let pictures = std::mem::replace(&mut self.pictures, crate::ui::pictures::changes(cx));
         if self.embeds.poll() || pictures != self.pictures {
             self.epoch += 1;
@@ -317,11 +271,9 @@ impl Editor {
         if self.laid_out.as_ref() != Some(&key) {
             self.laid_out = None;
             self.relayout(bounds, window, cx);
-            // Tests redo the whole layout on the side, to find the reused one in it.
             #[cfg(test)]
             if self.compare && !self.force_full {
                 let reused = self.signature();
-                // Every table of more than `grid::BIG` lines is recorded as very big, and only those.
                 let mut i = 0;
                 while i < self.rows.len() {
                     let n = self.rows[i..].iter().take_while(|r| r.kind == Kind::Table).count();
@@ -336,7 +288,6 @@ impl Editor {
                     }
                     i += n.max(1);
                 }
-                // The full layout starts from nothing.
                 let counts = self.counts;
                 self.laid = None;
                 self.big.clear();
@@ -345,7 +296,6 @@ impl Editor {
                 self.force_full = false;
                 self.counts = counts;
                 assert_eq!(reused.len(), self.rows.len(), "number of lines");
-                // Positions add up in floats: the order of additions changes the last digit.
                 let near = |a: i64, b: i64| (a - b).abs() <= 20;
                 for (i, (a, b)) in reused.iter().zip(self.signature()).enumerate() {
                     assert!(
@@ -362,24 +312,17 @@ impl Editor {
                     );
                 }
             }
-            // A picture still loading changes its line's height: we will come back to it.
             self.laid_out = (!self.loading).then_some(key);
         }
         self.place(bounds, window, cx);
     }
 
-    // ponytail: the layout reuses the lines that did not move (`plan`) and only redoes the touched
-    // zones. Everything is redone when the context changes (theme, another note, code block or `$$` touched, text being
-    // composed): typing in a note containing a code block or formulas stays proportional to
-    // its size. Reuse the code blocks' context, as for quotes, if it gets noticed.
     pub(super) fn relayout(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         let t = self.theme;
         let cursor = self.cursor();
         let width = frame::text_width(&t, bounds.size.width);
         let room = table_room(t.wide, bounds.size.width, width);
         let text_system = window.text_system().clone();
-        // What can be reused from the previous layout, when only a few lines changed.
-        // The first lines of a very big table set its columns: if they move, redo everything.
         let plan = self.plan(width, room, cursor).filter(|plan| {
             plan.regions.iter().filter(|r| r.check).all(|r| {
                 let Some((geom, _, start)) = &r.big else { return true };
@@ -397,12 +340,6 @@ impl Editor {
                     && grid::geometry(&mut grid::Cache::default(), &text_system, &look, room, &lines).same(geom)
             })
         });
-        // The same pairing as `markdown::walk`, with one more thing it cannot know: the fence being
-        // typed (`orphan`) is left out of the count. A ``` without a closing fence opens no block: otherwise each ``` typed would
-        // switch the whole rest of the note to code, hence restyle it. If
-        // there is one too many, it is the one being typed (the cursor is on the line of the
-        // last change), otherwise the last: a cursor merely resting on a fence of a closed
-        // block must not shift the pairing of the others.
         let (mut fences, mut dollars) = match &plan {
             Some(plan) => (plan.fences, plan.dollars),
             None => md::count_fences_and_dollars(&self.content),
@@ -416,14 +353,10 @@ impl Editor {
             && self.line_range(self.edited_at) == typed)
             .then_some(typed.start);
         fences -= orphan.is_some() as usize;
-        // A font without `≠` composes it from a `=` and a misplaced bar: might as well
-        // leave `!=`.
         let has_unequal = text_system.advance(text_system.resolve_font(&font(t.sans)), px(16.), '≠').is_ok();
         let mut lang = String::new();
-        // Mermaid diagrams and LaTeX formulas: drawn once, reused afterwards.
         let (rgb, hex) = (crate::ui::theme::rgb8, crate::ui::theme::hex);
         let look = crate::ui::theme::look(&t);
-        // A figure's key, and the key of its source alone.
         let key = |kind: u8, source: &str| {
             let (mut hasher, mut family) = (Fast::default(), Fast::default());
             (kind, source, &look.bg, &look.fill, &look.text, &look.line, &look.font, t.size.to_bits())
@@ -436,7 +369,6 @@ impl Editor {
             (key(0, "").0, hex(t.accent), t.mono, has_unequal).hash(&mut hasher);
             hasher.finish()
         };
-        // Figures are drawn at the page's largest width, for this screen.
         let job = {
             let (room, density, bg) = (f32::from(t.page.measure(t.size)), window.scale_factor(), rgb(t.bg));
             move |(key, family): (u64, u64), make: Arc<dyn Fn() -> Option<String> + Send + Sync>| Job {
@@ -457,7 +389,6 @@ impl Editor {
         let mut cells = std::mem::take(&mut self.cells);
         cells.next_frame();
         let mut embeds = std::mem::take(&mut self.embeds);
-        // Lines of a table already laid out, waiting for their turn in the loop.
         let mut pending: VecDeque<Option<Rc<TableRow>>> = VecDeque::new();
         let empty = Rc::new(Shaped { line: None, lead: None, subs: Vec::new(), formula: None, picture: None });
         let mut shaped = std::mem::take(&mut self.shaped);
@@ -466,17 +397,14 @@ impl Editor {
         let mut old = std::mem::take(&mut self.figures);
         let (mut waiting, before) = (Vec::new(), std::mem::take(&mut self.waiting));
         let mut kept = FastMap::default();
-        // Mermaid or `$$` block in progress: its start and its source.
         let mut block: Option<(usize, String)> = None;
         let marked = self.marked.clone();
         let mut rows = Vec::with_capacity(self.rows.len() + 16);
         let mut y = px(0.);
         let mut offset;
         let mut in_code = false;
-        // Front matter: its lines are written faded, monospaced, without being interpreted.
         let meta = md::front_matter(&self.content);
         let carded = self.front.shown == front::Shown::Card;
-        // Color of a `[!TYPE]` callout: its tint tells its type.
         let tint_of = |label: &str| Hsla { h: crate::ui::theme::callout_hue(label), s: 0.7, l: 0.5, a: 1. };
         let mut tint;
         let mut loading = false;
@@ -499,11 +427,9 @@ impl Editor {
             || vec![Region { old: 0..0, start: 0, stop: text_len, big: None, check: false }],
             |p| p.regions,
         );
-        // Very big tables reused as they are: their columns, and the place of their first line.
         let mut carried: Vec<(Rc<grid::Geometry>, usize)> = Vec::new();
         let mut next_old = 0;
         let mut regions = regions.into_iter();
-        // Reused lines: first those before the zone, then, at the end, those after it.
         let keep = |upto: usize,
                     next_old: &mut usize,
                     old_rows: &mut std::vec::IntoIter<Row>,
@@ -535,19 +461,16 @@ impl Editor {
             }
             next
         } {
-            // The zone replaces its old lines.
             old_rows.by_ref().take(region.old.len()).for_each(drop);
             next_old = region.old.end;
             offset = region.start;
             tint = None;
             let first_new = rows.len();
-            // Zone starting at the first line of a very big table: the table stays recorded.
             if let Some((geom, 0, _)) = &region.big {
                 carried.push((geom.clone(), first_new));
             }
             while offset <= region.stop {
                 let line = &self.content[offset..self.content[offset..].find('\n').map_or(text_len, |i| offset + i)];
-                // Inside a very big table, each line stands alone: same height, no cells.
                 if let Some((geom, rank, _)) = &region.big {
                     let (pad, height) = geom.metrics(rank + rows.len() - first_new, false, grid::line_height(&t));
                     rows.push(Row {
@@ -590,7 +513,6 @@ impl Editor {
                         lang = line.trim_start()[3..].trim().to_lowercase();
                         block = md::is_mermaid_fence(line).then(|| (offset, String::new()));
                     } else if let Some((start, source)) = block.take() {
-                        // A diagram is drawn once the cursor has left the block, in a background task.
                         let editing = (start..=offset + line.len()).contains(&cursor);
                         let (k, look) = (key(0, &source), look.clone());
                         drawing = cached(&mut old, &mut kept, k, editing, || {
@@ -606,7 +528,6 @@ impl Editor {
                     }
                 }
                 let code = matches!(kind, Kind::Code | Kind::Fence | Kind::Meta);
-                // Formula over several lines, between two `$$` lines.
                 let mut math = false;
                 if kind == Kind::Code {
                     if let Some((_, source)) = &mut block {
@@ -625,7 +546,6 @@ impl Editor {
                             broken = failed(&kept, k.0).then(|| tr("Unreadable formula", "Formule illisible"));
                             enlarge = drawing.is_some().then_some(Source::Formula(source, true));
                         }
-                        // As for ```: a `$$` without a closing one opens nothing.
                         None if dollars > 0 => block = Some((offset, String::new())),
                         None => {}
                     }
@@ -637,15 +557,12 @@ impl Editor {
                 if math {
                     (kind, marker) = (Kind::Para, 0);
                 }
-                // Callout: the `> [!TYPE]` quote and the ones that follow it.
                 let own_tint = (kind == Kind::Quote).then(|| md::callout(line)).flatten().map(|r| tint_of(&line[r]));
                 tint = own_tint.or(tint).filter(|_| kind == Kind::Quote);
                 let tinted = tint.is_some();
                 let last: Option<&mut Row> = rows.last_mut();
                 let after_table = last.as_ref().is_some_and(|r| r.kind == Kind::Table);
                 let header = kind == Kind::Table && !after_table;
-                // A table is laid out in one block, at its first line: its columns
-                // depend on all its cells.
                 if header {
                     let mut at = offset;
                     let block: Vec<(usize, &str)> = self.content[offset..]
@@ -656,7 +573,6 @@ impl Editor {
                             (at - l.len() - 1, l)
                         })
                         .collect();
-                    // A very big table: lines all of the same height, no styling yet.
                     if block.len() > grid::BIG {
                         let look = grid::Look { theme: &t, style };
                         let geom =
@@ -707,8 +623,6 @@ impl Editor {
                     last.height += TABLE_GAP;
                     y += TABLE_GAP;
                 }
-                // Titles: a scale of about 1.2, about one body line of room above the first two levels
-                // and two thirds of it above the others.
                 let (font_size, pad) = match kind {
                     Kind::Heading(1) => (px(31.), px(24.)),
                     Kind::Heading(2) => (px(23.), px(24.)),
@@ -718,12 +632,9 @@ impl Editor {
                     Kind::Code | Kind::Fence | Kind::Table | Kind::Meta => (px(14.), px(0.)),
                     _ => (px(16.), px(0.)),
                 };
-                // The sizes above hold for a 16 px body text.
                 let font_size = font_size * (t.size / 16.);
                 let pad = if offset == 0 || carded && offset == meta { px(0.) } else { pad * (t.size / 16.) };
 
-                // An unchanged line, in the same context, reuses its styling from
-                // the previous frame: typing only reprocesses the touched line.
                 let has_cursor = (offset..=offset + line.len()).contains(&cursor);
                 let composed = marked.clone().filter(|m| m.start <= offset + line.len() && m.end >= offset);
                 let id = {
@@ -747,7 +658,6 @@ impl Editor {
                         .hash(&mut hasher);
                     hasher.finish()
                 };
-                // A title's lines are closer than the body's, so that it belongs to what follows.
                 let lh = (font_size * if matches!(kind, Kind::Heading(_)) { 1.35 } else { 1.65 }).round();
                 let made = if grid_row.is_some() {
                     empty.clone()
@@ -762,13 +672,11 @@ impl Editor {
                         } else if math {
                             flags.fill(if line.trim() == "$$" { md::DIM } else { md::CODE });
                         } else if kind == Kind::Code {
-                            // With no language given, in plain text or in Mermaid, the block stays as it is.
                             if !matches!(lang.as_str(), "" | "text" | "txt" | "plain" | "mermaid") {
                                 md::code(line, &lang, &mut flags);
                             }
                         } else if !code && kind != Kind::Rule {
                             md::inline(line, marker, &mut flags);
-                            // Formula on the line: its source stays readable, like code.
                             if let Some((range, source, display)) = md::math(line)
                                 && range.start >= marker
                                 && flags[range.start] & md::CODE == 0
@@ -779,20 +687,15 @@ impl Editor {
                         }
                         if kind == Kind::Task(true) {
                             flags[marker..].iter_mut().for_each(|f| *f |= md::STRIKE | md::DIM);
-                            // Checked, its checkbox is bold, like a checkbox in the text or a table.
                             if let Some(at) = line[..marker].find('[') {
                                 flags[at..(at + 3).min(marker)].iter_mut().for_each(|f| *f |= md::BOLD);
                             }
                         }
                         if let Some(label) = md::callout(line).filter(|_| own_tint.is_some()) {
-                            // The type is tinted, its `[!` and `]` are markers like any other.
                             let (open, close) = (label.start + 2, label.end - 1);
                             flags[label.clone()].fill(md::DIM);
                             flags[open..close].fill(md::MARK);
                         }
-                        // Table: header in bold, `|` and dashes dimmed.
-                        // A line never wraps, which would break the grid: a
-                        // table wider than the page scrolls horizontally.
                         if kind == Kind::Table {
                             if header {
                                 flags.iter_mut().for_each(|f| *f |= md::BOLD);
@@ -805,8 +708,6 @@ impl Editor {
                         let picture = (!code).then(|| md::image(line)).flatten().inspect(|image| {
                             flags[image.range.clone()].iter_mut().for_each(|f| *f |= md::DIM);
                         });
-                        // Outside the cursor's line, `->`, `!=`… display as signs;
-                        // the text itself does not change.
                         let mut signs = if code || has_cursor || matches!(kind, Kind::Rule | Kind::Table) {
                             Vec::new()
                         } else {
@@ -839,7 +740,6 @@ impl Editor {
                             mono: code || kind == Kind::Table,
                             tint: own_tint,
                         };
-                        // A title's `#` marker is at the body size, `dim`, on the title's baseline.
                         let cut = if matches!(kind, Kind::Heading(_)) { marker } else { 0 };
                         let runs = text_runs(&t, &shown[cut..], &flags[cut..], |i| is_marked(i + cut), &style);
                         let shape = |text: &str, size: Pixels, runs: &[TextRun], wrap: Option<Pixels>| {
@@ -870,7 +770,6 @@ impl Editor {
                         let wrap = (kind != Kind::Table).then(|| width - lead.as_ref().map_or(px(0.), |l| l.width));
                         let line = shape(&shown[cut..], font_size, &runs, wrap);
                         if let Some(lead) = &mut lead {
-                            // An empty title has no metrics of its own: those of a letter will do.
                             let probe = if shown[cut..].is_empty() {
                                 shape("x", font_size, &text_runs(&t, "x", &[0], |_| false, &style), None)
                             } else {
@@ -889,9 +788,6 @@ impl Editor {
                         vector(figure::latex(source, *display, rgb(t.text), t.size * MATH_SCALE))
                     });
                 }
-                // ponytail: one picture per line, looked up in the note's folder, at the
-                // vault root, then by its name in the whole vault; inline
-                // pictures (http) are not loaded.
                 let file = made.picture.as_ref().and_then(|p| find_picture(&self.dirs, &self.vault.images, &p.path));
                 let has_file = file.is_some();
                 file.iter().for_each(|file| crate::ui::pictures::seen(file, cx));
@@ -901,15 +797,11 @@ impl Editor {
                     size(px(w), px(h))
                 };
                 let svg = file.as_ref().is_some_and(|f| f.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")));
-                // The picture wins over a formula on the same line: it is what is drawn.
                 enlarge = file
                     .as_ref()
                     .map(|f| if svg { Source::File(f.clone(), None) } else { Source::Raster(f.clone()) })
                     .or(enlarge)
                     .or_else(|| made.formula.clone().map(|(source, display)| Source::Formula(source, display)));
-                // An SVG is redrawn in the theme's colors, and every time its file
-                // changes: its date is part of its key. A Stacks diagram takes the ink of the
-                // text; an SVG from elsewhere is made readable (HTML text, `light-dark()`).
                 if svg
                     && let Some(file) = &file
                     && let Ok(stamp) = fs::metadata(file).and_then(|m| m.modified())
@@ -949,8 +841,6 @@ impl Editor {
                     Some((image, drawn_at(s.width.into(), s.height.into())))
                 });
                 let enlarge = enlarge.filter(|_| image.is_some());
-                // `![[Note#Heading]]` alone on a line, that is no picture and no other file: the section it points at,
-                // framed under it.
                 let embed = (!code && !has_file && made.picture.is_some())
                     .then(|| logic::embed::parse(line))
                     .flatten()
@@ -958,7 +848,6 @@ impl Editor {
                     .map(|target| Rc::new(embeds.row(&target, width, self, frame as u64, window, cx)));
 
                 let text_height = made.line.as_ref().map_or(lh, |l| l.size(lh).height);
-                // A code block and a callout have room inside their fill, above the first line and under the last.
                 let (head, foot) = match kind {
                     Kind::Fence => (!was_in_code, was_in_code || !opens),
                     Kind::Quote => {
@@ -1025,7 +914,6 @@ impl Editor {
         self.rows_revision = self.revision;
         loading |= embeds.loading(cx);
         self.embeds = embeds;
-        // Reused very big tables: their lines are no longer the ones that were styled.
         for (geom, first) in carried {
             let end = first + self.rows[first..].iter().take_while(|r| r.kind == Kind::Table).count();
             big.push(BigBlock { rows: first..end, geom, mat: Vec::new(), rescan: true });
@@ -1038,7 +926,6 @@ impl Editor {
         if incremental {
             kept.extend(old.drain());
         }
-        // A figure no longer requested (other theme, changed source) is no longer awaited.
         for job in before {
             if !waiting.iter().any(|w| w.id() == job.id()) {
                 cx.remove_asset::<Job>(&job);
@@ -1046,8 +933,6 @@ impl Editor {
         }
         self.loading = loading || !waiting.is_empty();
         self.waiting = waiting;
-        // Figures no longer in use free their image and its room on the graphics card,
-        // unless a kept figure has the same one (same source, back to the same theme).
         let used: Vec<u64> = kept.values().filter_map(|(_, d)| Some(d.as_ref()?.0.id())).collect();
         for (_, (_, drawing)) in old {
             if let Some((image, _)) = drawing.filter(|(image, _)| !used.contains(&image.id())) {
@@ -1071,7 +956,6 @@ impl Editor {
             meta,
             front: self.front.shown,
         });
-        // Lines no longer in use (deleted, changed) go when they outnumber the note.
         if shaped.len() > self.rows.len() * 2 + 256 {
             shaped.retain(|_, (_, used)| *used == frame);
         }
@@ -1096,8 +980,6 @@ impl Editor {
         }
     }
 
-    /// Gives their cells to the lines of very big tables that are near the screen or the cursor,
-    /// and removes them from those that moved away.
     pub(super) fn materialize(&mut self, bounds: Bounds<Pixels>, window: &mut Window) {
         if self.big.is_empty() {
             return;
@@ -1123,7 +1005,6 @@ impl Editor {
             }
             let wanted = |k: usize| want.iter().any(|w| w.contains(&k));
             if std::mem::take(&mut self.big[b].rescan) {
-                // Lines from another layout: which ones have their cells is no longer known.
                 for k in (0..n).filter(|&k| !wanted(k)) {
                     self.rows[range.start + k].grid = None;
                 }
@@ -1157,8 +1038,6 @@ impl Editor {
         self.cells = cells;
     }
 
-    /// What depends on scrolling and the window size, and is redone every frame:
-    /// view, table frames, clickable zones.
     pub(super) fn place(&mut self, bounds: Bounds<Pixels>, window: &mut Window, _: &mut App) {
         let reveal = std::mem::take(&mut self.reveal);
         let to_top = std::mem::take(&mut self.reveal_top);
@@ -1209,22 +1088,17 @@ impl Editor {
         self.frames(reveal, window);
     }
 
-    /// What an embedded section shows: where it is on screen, and what is visible of it.
     pub(super) fn place_embedded(&mut self, origin: Point<Pixels>, clip: Bounds<Pixels>, window: &mut Window) {
         self.origin = origin;
         self.viewport = clip;
         self.scroll_y = px(0.);
         self.pointer = point(px(-1e5), px(-1e5));
-        // Everything of it is near enough: a very big table of it has all its cells.
         self.materialize(Bounds::new(origin, size(self.width, self.total_y)), window);
         self.frames(false, window);
     }
 
-    /// The frame of each table of the layout, and the zones of its handles.
     fn frames(&mut self, reveal: bool, window: &mut Window) {
         let (cursor, width, room) = (self.cursor(), self.width, self.room);
-        // Frame of each table: its lines, at the width of the longest without
-        // going past the page; beyond that, it scrolls and follows the cursor.
         let scrolled = std::mem::take(&mut self.table_x);
         self.tables.clear();
         self.geos.clear();
@@ -1241,7 +1115,6 @@ impl Editor {
             if reveal && (start..=end).contains(&cursor) {
                 let at = self.row_at(cursor).unwrap_or(meta.rows.start).clamp(meta.rows.start, meta.rows.end - 1);
                 let row = &self.rows[at];
-                // Where the cursor would be without scrolling.
                 let x = row.pos(cursor - row.start).x + row.dx;
                 let margin = px(24.);
                 if x - dx < margin {
@@ -1268,7 +1141,6 @@ impl Editor {
                 self.thumbs.push(bar);
             }
             self.tables.push((start..end, frame));
-            // A very big table has no handles: its gestures do not rewrite it as a whole.
             let big = self.big.iter().any(|b| b.rows.start == meta.rows.start);
             if let Some(grid) = first.grid.as_ref().filter(|_| !big) {
                 let xs = grid.xs().iter().map(|x| frame.left() - dx + *x).collect();
@@ -1298,7 +1170,6 @@ mod tests {
     use gpui::WindowAppearance;
     use logic::prefs::Prefs;
 
-    /// The runs of `text` as `(piece, italic, mono)`, `flags` the same on every byte.
     fn pieces(text: &str, flag: u16, style: RunStyle) -> Vec<(String, bool, bool)> {
         let t = Theme::of(&Prefs::parse(""), WindowAppearance::Light);
         let (mut at, flags) = (0, vec![flag; text.len()]);
@@ -1318,15 +1189,12 @@ mod tests {
 
     #[test]
     fn characters_missing_from_the_app_fonts_leave_the_italic_and_the_monospace() {
-        // Italic: the CJK pieces are upright, the Latin ones keep their slant; every byte is in one run.
         let got = pieces("abc 中文 def", md::ITALIC, plain());
         assert_eq!(got, [("abc ".into(), true, false), ("中文".into(), false, false), (" def".into(), true, false)]);
-        // Monospace (inline code, then a code block): the same, the piece in the sans.
         for (flag, style) in [(md::CODE, plain()), (0, RunStyle { mono: true, ..plain() })] {
             let got = pieces("a漢b", flag, style);
             assert_eq!(got, [("a".into(), false, true), ("漢".into(), false, false), ("b".into(), false, true)]);
         }
-        // Edges: one character, only CJK, CJK at both ends, a quote (italic by its kind), Japanese, Korean, a second plane.
         assert_eq!(pieces("中", md::ITALIC, plain()), [("中".into(), false, false)]);
         assert_eq!(pieces("中a日", md::ITALIC, plain()).len(), 3);
         assert_eq!(pieces("かな한글𠀀", md::ITALIC, plain()), [("かな한글𠀀".into(), false, false)]);
@@ -1334,7 +1202,6 @@ mod tests {
             pieces("引用 中", 0, RunStyle { italic: true, ..plain() }),
             [("引用".into(), false, false), (" ".into(), true, false), ("中".into(), false, false)]
         );
-        // Nothing to cut: one run, unchanged; a plain run with CJK stays as it was.
         assert_eq!(pieces("abc", md::ITALIC, plain()), [("abc".into(), true, false)]);
         assert_eq!(pieces("中文 abc", 0, plain()), [("中文 abc".into(), false, false)]);
         assert_eq!(pieces("", md::ITALIC, plain()), []);

@@ -1,17 +1,11 @@
-//! Changing a setting while the library works.
-
 use logic::{lang::tr, path::VaultPath};
 
 use super::{SETTINGS_PATH, Settings};
 use crate::{library::Exclusive, traits::LibraryError};
 
-/// A program that writes all the time can win many turns in a row; one that always does is not waited for.
 const TRIES: usize = 1000;
 
 impl Exclusive<'_> {
-    /// Changes the settings on disk, then those in use. The file is read again first, so what a sync, another
-    /// copy of the program or a hand wrote there stays; written to in between, it is read and changed again, so
-    /// `edit` may run several times. One that is not a settings object is left as it is, and nothing changes.
     pub fn change_settings(&self, mut edit: impl FnMut(&mut Settings)) -> Result<(), LibraryError> {
         let path = VaultPath::new(SETTINGS_PATH)?;
         for _ in 0..TRIES {

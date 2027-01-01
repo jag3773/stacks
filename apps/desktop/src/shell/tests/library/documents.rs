@@ -1,6 +1,3 @@
-//! The documents of the vault in its search: found under the notes with their page, opened by the system, and what is
-//! said of those that cannot be searched. And Parabloom, which writes in them.
-
 use super::*;
 use crate::views::library::report::ReportView;
 use made::{Options, PageOf, build_pdf, text};
@@ -11,7 +8,6 @@ fn pdf(pages: &[&str]) -> Vec<u8> {
     build_pdf(&pages.iter().map(page).collect::<Vec<_>>(), &Options::default())
 }
 
-/// Matches, then notes and documents, of the panel.
 fn listed(shell: &Entity<Shell>, cx: &mut Cx) -> (usize, usize) {
     cx.run_until_parked();
     let state = shell.read_with(cx, |s, cx| s.vault_state(cx)).unwrap();
@@ -32,14 +28,11 @@ fn a_document_is_found_under_the_notes(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-shift-f");
     cx.simulate_input("phare");
     assert_eq!(listed(&shell, cx), (2, 2));
-    // The note and its match, then the document and its own.
     assert_eq!(shell.read_with(cx, |s, _| s.vault_places()), ["3", "p. 2"]);
     cx.simulate_keystrokes("down down down enter");
     assert_eq!(shell.read_with(cx, |s, _| s.opened.clone()), [root.join("Gardien.pdf")]);
-    // Its note, from its header.
     click("vault-document-note-2", cx);
     until("its note", cx, |cx| shell.read_with(cx, |s, _| s.pane().path == Some(root.join("References/a.md"))));
-    // Replaced in the notes, never in a document.
     let before = fs::read(root.join("Gardien.pdf")).unwrap();
     cx.simulate_keystrokes("secondary-shift-f secondary-r");
     cx.simulate_input("port");
@@ -48,7 +41,6 @@ fn a_document_is_found_under_the_notes(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(fs::read_to_string(root.join("Note.md")).unwrap().contains("le port"));
     assert!(fs::read(root.join("Gardien.pdf")).unwrap() == before);
-    // Another search, then none.
     cx.simulate_keystrokes("secondary-shift-f secondary-a");
     cx.simulate_input("introuvable");
     assert_eq!(listed(&shell, cx), (0, 0));
@@ -68,18 +60,15 @@ fn the_documents_found_follow_the_vault(cx: &mut TestAppContext) {
     fs::write(root.join("a.pdf"), pdf(&["Un phare"])).unwrap();
     watch(cx);
     assert_eq!(listed(&shell, cx), (1, 1), "without a key");
-    // Rewritten, its name the same.
     fs::write(root.join("a.pdf"), pdf(&["Un phare", "Deux phares, et un phare"])).unwrap();
     watch(cx);
     assert_eq!(listed(&shell, cx), (3, 1));
-    // Gone.
     fs::rename(root.join("a.pdf"), root.join("a.bin")).unwrap();
     watch(cx);
     assert_eq!(listed(&shell, cx), (0, 0), "without a key");
     fs::rename(root.join("a.bin"), root.join("a.pdf")).unwrap();
     watch(cx);
     assert_eq!(listed(&shell, cx), (3, 1));
-    // Left out by Obsidian's settings, as the notes are.
     write(&root, ".obsidian/app.json", r#"{"userIgnoreFilters": ["Cache/"]}"#);
     fs::create_dir(root.join("Cache")).unwrap();
     fs::rename(root.join("a.pdf"), root.join("Cache/a.pdf")).unwrap();
@@ -91,7 +80,6 @@ fn the_documents_found_follow_the_vault(cx: &mut TestAppContext) {
     assert_eq!(listed(&shell, cx), (0, 0));
 }
 
-/// What is selected stays so when notes and documents come above it.
 #[gpui::test]
 fn the_row_selected_is_kept(cx: &mut TestAppContext) {
     if !made::pdfium() {
@@ -112,7 +100,6 @@ fn the_row_selected_is_kept(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.opened.clone()), [root.join("b.pdf")]);
 }
 
-/// Both vaults were read before, so that nothing else tells the search to start again.
 #[gpui::test]
 fn another_vault_has_its_own_documents(cx: &mut TestAppContext) {
     if !made::pdfium() {
@@ -127,7 +114,6 @@ fn another_vault_has_its_own_documents(cx: &mut TestAppContext) {
         shell.update_in(cx, |s, window, cx| s.switch_to(to.to_path_buf(), window, cx));
         cx.run_until_parked();
         watch(cx);
-        // Each vault has the panel it was left with; the search keeps what was typed.
         cx.simulate_keystrokes("secondary-shift-f");
     };
     go(&other, cx);
@@ -157,7 +143,6 @@ fn what_cannot_be_searched_is_said(cx: &mut TestAppContext) {
     assert!(said.contains("numérisé.pdf") && said.contains("faux.epub") && said.contains("Sans texte"), "{said}");
 }
 
-/// The highlight of a source's PDF grows to its paragraph, in the PDF and in the note, and « Undo » gives both back.
 #[gpui::test]
 fn highlights_are_expanded_and_taken_back(cx: &mut TestAppContext) {
     if !made::pdfium() {
@@ -182,7 +167,6 @@ fn highlights_are_expanded_and_taken_back(cx: &mut TestAppContext) {
     assert!(fs::read(root.join("a.pdf")).unwrap() == paper(true));
 }
 
-/// The same failure twice: the message that holds the only copy of a PDF stays, whatever the second one has.
 #[gpui::test]
 fn a_second_failure_leaves_the_first_way_back(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "documents-twice");
@@ -196,13 +180,11 @@ fn a_second_failure_leaves_the_first_way_back(cx: &mut TestAppContext) {
     });
 }
 
-/// A search that always fails is said, and not done again and again.
 #[gpui::test]
 fn a_search_that_fails_is_done_once(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "documents-fails");
     fs::write(root.join("a.epub"), "no book").unwrap();
     watch(cx);
-    // The table a search asks has another name: what is read stays as it was, and every search fails.
     let index = shell.read_with(cx, |s, _| s.indexing.index.clone().unwrap());
     let base = index.read(|index| index.file().with_file_name("documents.sqlite"));
     let mut bytes = fs::read(&base).unwrap();
@@ -212,7 +194,6 @@ fn a_search_that_fails_is_done_once(cx: &mut TestAppContext) {
     fs::write(&base, bytes).unwrap();
     cx.simulate_keystrokes("secondary-shift-f");
     cx.simulate_input("phare");
-    // For ever, if each failure started the next search.
     settle(cx);
     let state = shell.read_with(cx, |s, _| s.indexing.documents.state);
     settle(cx);

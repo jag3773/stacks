@@ -1,5 +1,3 @@
-//! The pure rules of an import on notes and tags. Ported from the plugin's `zotero.test.ts`.
-
 use library::importers::plan::{Repaired, TagRule, has_annotations, parse_tag_rules, repair_properties, tag_text};
 use logic::{front::PropertyValue, lang::in_english};
 
@@ -22,12 +20,10 @@ fn a_broken_block_keeps_what_is_valid_and_says_what_is_lost() {
     assert_eq!(block, "a: 1\nb: two\naliases:\n  - Heading\n");
     assert_eq!(lost, ["aliases:", "  - \"x \"y\" z\""]);
 
-    // Lines that end as on Windows are read too.
     let crlf = repair_properties("a: 1\r\ntitle: One: two\r\ntags:\r\n  - x\r\n# why\r\na: 2\r\n", "");
     let tags = PropertyValue::List(vec!["x".into()]);
     assert_eq!(crlf.properties, [("a".into(), PropertyValue::Number(2.)), ("tags".into(), tags)]);
     assert_eq!(crlf.lost, ["title: One: two", "a: 1"]);
-    // What is kept stays as it is written, with its comments and its nested values.
     let nested = "# why\na: 1 # one\nn:\n  k: v\n";
     assert_eq!(repair_properties(&format!("{nested}bad: x: y\n"), "").block, nested);
     assert_eq!(repair_properties("aliases: Mine\nx: \"", "# Heading").properties, [("aliases".into(), "Mine".into())]);
@@ -51,7 +47,6 @@ fn a_tag_keeps_the_marks_of_its_script() {
     assert_eq!(tag_text("हिन्दी बाइबिल"), "हिन्दी-बाइबिल");
 }
 
-/// Whatever lines the block holds, the repaired one can be read, and no line disappears without being named.
 #[test]
 fn a_repaired_block_can_always_be_read() {
     let lines = [
@@ -94,7 +89,6 @@ fn a_repaired_block_can_always_be_read() {
         assert_eq!(logic::front::properties(&note), properties);
         for line in raw.lines().filter(|line| !line.trim().is_empty()) {
             let kept = block.lines().any(|l| l == line) || lost.iter().any(|l| l == line);
-            // The empty `aliases:` takes the heading, in the same place.
             assert!(kept || line == "aliases:", "{line:?} of {raw:?}\n{block}");
         }
     }

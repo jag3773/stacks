@@ -1,6 +1,3 @@
-//! Files from anywhere: broken, cut, huge, in another encoding. The good records are kept and the bad ones
-//! named with their line; nothing panics, and the time stays in proportion to the size.
-
 use std::time::{Duration, Instant};
 
 use library::importers::{
@@ -20,7 +17,6 @@ fn problems(parsed: &Parsed) -> Vec<String> {
     parsed.diagnostics.iter().map(|d| format!("{}: {}", d.record, d.problem)).collect()
 }
 
-/// Generous for a debug build on a busy machine, and far below what a quadratic reading would take.
 fn in_time<T>(work: impl FnOnce() -> T) -> T {
     let start = Instant::now();
     let out = work();
@@ -68,13 +64,11 @@ fn broken_json_keeps_the_records_that_can_be_read() {
     let list = |items: &[String]| format!("[\n{}\n]", items.join(",\n"));
     let read = |text: &str| in_english(|| parse_csl_json(text)).unwrap();
 
-    // Not JSON inside: the item ends all the same.
     let bad = item("b").replace("\"book\"", "book");
     let r = read(&list(&[item("a"), bad, item("c")]));
     assert_eq!(keys(&r), ["a", "c"]);
     assert_eq!(problems(&r), ["line 7: not valid JSON; skipped"]);
 
-    // A brace that is missing, and a quote.
     let names = "  {\n    \"id\": \"b\",\n    \"author\": [\n  {\"family\": \"Doe\"},\n  {\"family\": \"Roe\"}\n    ],";
     for open in [names.to_string(), item("b").replace("\n  }", ""), item("b").replace("T b\"", "T b")] {
         let r = read(&list(&[item("a"), open, item("c"), item("d")]));
@@ -83,7 +77,6 @@ fn broken_json_keeps_the_records_that_can_be_read() {
         assert!(problems(&r)[0].starts_with("line 7: "), "{:?}", problems(&r));
     }
 
-    // Cut short.
     let cut = list(&[item("a"), item("b")]);
     let r = read(&cut[..cut.len() - 20]);
     assert_eq!(keys(&r), ["a"]);
@@ -91,7 +84,6 @@ fn broken_json_keeps_the_records_that_can_be_read() {
         problems(&r),
         ["line 7: the record isn't closed; skipped", "line 7: nothing after this line could be read"]
     );
-    // On one line, nothing tells where the next record starts.
     let r = read(r#"[{"id": "a", "type": "book", "title": "T"}, {"id": "b", "title": {"x": 1}, {"id": "c"}]"#);
     assert_eq!(keys(&r), ["a"]);
     for junk in ["[}", "[]]", "[}}}}", "[{]", "[,,,", "[\"", "[\\"] {
@@ -154,7 +146,6 @@ fn reading_stays_linear_on_what_is_never_closed() {
     let n = 40_000;
     for text in [
         "@book{a, title = {\n".repeat(n),
-        // The escape of a line end does not hide the entry after it.
         "@book{a, title = {\\\n".repeat(n),
         "@book{a, title = \"\n".repeat(n),
         "@book{a, title =\n".repeat(n),
@@ -174,7 +165,6 @@ fn reading_stays_linear_on_what_is_never_closed() {
     let _ = in_time(|| CslJson.parse(format!("[\n{}", "{\"id\": \"a\"\n".repeat(n)).as_bytes()));
 }
 
-/// Every cut of the fixtures, and bytes changed here and there: an answer each time.
 #[test]
 fn damaged_files_never_panic() {
     let files: [(&dyn Importer, &[u8]); 5] = [

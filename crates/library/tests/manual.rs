@@ -1,6 +1,3 @@
-//! References without a lookup, and what a fresh lookup would change, ported from the plugin's
-//! `manual.test.ts`. What it does in the vault is in `vault/create.rs` and `vault/refresh.rs`.
-
 use library::{
     library::Properties,
     manual::{MANUAL_TYPES, ManualInput, compare_properties, manual_reference},
@@ -44,7 +41,6 @@ fn the_form_says_what_is_missing_or_wrong() {
     assert!(form("book", "T", "", "not one").unwrap_err().contains("« not one »"));
 }
 
-/// The plugin writes the number itself in `url`, which then leads nowhere.
 #[test]
 fn a_pubmed_number_becomes_the_address_of_its_page() {
     let url = form("article", "T", "", "PMID: 12345").unwrap().url;

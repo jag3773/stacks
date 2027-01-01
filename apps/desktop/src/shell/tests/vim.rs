@@ -1,9 +1,6 @@
-//! Vim mode, worked with the keys as a person does: every key goes in as the window gets it.
-
 use super::properties::{Window, open};
 use super::*;
 
-/// The window of `properties::open` with Vim keys on, the cursor at the start of `text`.
 pub(super) fn vim<'a>(cx: &'a mut TestAppContext, name: &str, text: &str) -> Window<'a> {
     let mut w = open(cx, name, text);
     switch(&mut w);
@@ -21,7 +18,6 @@ pub(super) fn place(w: &mut Window, at: usize) {
     w.settle();
 }
 
-/// The mode, the line being typed or what was said, and the keys under way.
 pub(super) fn status(w: &mut Window) -> (&'static str, String, String) {
     w.shell.read_with(w.cx, |s, cx| {
         let vim = s.pane().editor.read(cx).vim_status().expect("Vim mode is on");
@@ -50,7 +46,6 @@ fn commands_typing_and_undo(cx: &mut TestAppContext) {
     assert_eq!(w.text(), "n \nquatre\n");
     w.typed("u");
     assert_eq!(w.text(), "n deux trois\nquatre\n", "one command, one step");
-    // An insertion is one step, whatever the time it takes and the lines it makes.
     w.typed("cw");
     assert_eq!(mode(&mut w), "Insertion");
     w.typed("là ");
@@ -64,8 +59,6 @@ fn commands_typing_and_undo(cx: &mut TestAppContext) {
     assert_eq!(w.text(), "n deux trois\nquatre\n");
     w.keys("ctrl-r");
     assert_eq!(w.text(), "n là bas\nfin trois\nquatre\n");
-    // Capital letters and signs, as the window names them: a letter with Shift, a sign without.
-    // The empty line that ends the note is a line, as the page shows it.
     w.keys("g g shift-g k");
     assert_eq!(w.caret(), w.text().find("quatre").unwrap());
     w.typed("Azut");
@@ -84,7 +77,6 @@ fn off_nothing_is_caught(cx: &mut TestAppContext) {
     w.typed("dd:w");
     assert_eq!(w.text(), "dd:wun\n");
     assert!(w.cx.debug_bounds("vim-mode").is_none());
-    // Turned off while commands are awaited, letters are letters again.
     switch(&mut w);
     w.typed("0x2d");
     assert_eq!(w.text(), "d:wun\n");
@@ -99,20 +91,17 @@ fn the_shortcuts_of_the_app_still_work(cx: &mut TestAppContext) {
     let mut w = vim(cx, "vim-app", "un deux\n");
     w.keys("secondary-p");
     assert!(w.shell.read_with(w.cx, |s, _| s.palette.is_some()), "the palette opens from normal mode");
-    // A field of the window is not in Vim mode.
     w.typed("jj");
     let typed = w.shell.read_with(w.cx, |s, cx| s.palette.as_ref().unwrap().read(cx).typed_text().to_string());
     assert_eq!(typed, "jj");
     w.keys("escape");
     assert_eq!(w.text(), "un deux\n");
-    // Everything selected with the app's shortcut is a visual selection for Vim.
     w.keys("secondary-a");
     assert_eq!(mode(&mut w), "Visuel");
     w.typed("d");
     assert_eq!((w.text().as_str(), mode(&mut w)), ("", "Normal"));
     w.typed("u");
     assert_eq!(w.text(), "un deux\n");
-    // Alt with a letter is a shortcut, on Linux too where the window tells the letter.
     w.keys("alt-x");
     assert_eq!(w.text(), "un deux\n");
 }
@@ -132,7 +121,6 @@ fn visual_mode_selects(cx: &mut TestAppContext) {
     assert_eq!((selected(&mut w).as_str(), mode(&mut w)), ("un deux\ntrois", "Visuel, lignes"));
     w.typed("d");
     assert_eq!(w.text(), "quatre\n");
-    // A selection of the pointer, then a command.
     let from = w.shell.read_with(w.cx, |s, cx| s.pane().editor.read(cx).point_of(1)).unwrap();
     let to = w.shell.read_with(w.cx, |s, cx| s.pane().editor.read(cx).point_of(4)).unwrap();
     w.cx.simulate_mouse_down(from, gpui::MouseButton::Left, gpui::Modifiers::none());
@@ -184,7 +172,6 @@ fn w_saves_and_q_closes_the_tab(cx: &mut TestAppContext) {
     w.keys("enter");
     assert!(fs::read_to_string(&other).unwrap().ends_with("# Autre\nfin"), "{:?}", fs::read_to_string(&other));
     assert_eq!(w.shell.read_with(w.cx, |s, _| (s.panes.len(), s.pane().path.clone())), (1, Some(w.note.clone())));
-    // The last tab gives way to an empty note.
     w.typed(":q");
     w.keys("enter");
     assert_eq!(w.shell.read_with(w.cx, |s, _| (s.panes.len(), s.pane().path.clone())), (1, None));
@@ -213,7 +200,6 @@ fn escape_closes_what_is_open_first(cx: &mut TestAppContext) {
     w.keys("escape");
     assert_eq!(mode(&mut w), "Normal");
     assert!(!list(&mut w), "and not in normal mode");
-    // The search bar, from normal mode.
     w.keys("secondary-f");
     w.typed("un");
     w.keys("escape");
@@ -241,14 +227,12 @@ fn an_input_method_types_in_insert_mode_only(cx: &mut TestAppContext) {
         })
     };
     assert!(!accepts(&mut w));
-    // What is composed in normal mode writes nothing; the letters that come of it are commands.
     compose(&mut w, "´", "x");
     assert_eq!(w.text(), "n\n");
     w.typed("a");
     assert!(accepts(&mut w));
     compose(&mut w, "に", "日本");
     assert_eq!(w.text(), "n日本\n");
-    // While letters are composed, keys go to the input method.
     w.shell.clone().update_in(w.cx, |s, window, cx| {
         s.pane().editor.clone().update(cx, |e, cx| e.replace_and_mark_text_in_range(None, "´", None, window, cx))
     });

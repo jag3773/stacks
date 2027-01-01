@@ -1,6 +1,3 @@
-//! Completing a note that is in the library but not yet a reference: one whose DOI, ISBN or URL was just
-//! typed, or one the Kindle Highlights plugin wrote.
-
 use std::{
     collections::BTreeMap,
     sync::{Arc, PoisonError},
@@ -26,55 +23,30 @@ use crate::{
     traits::{Http, LibraryError},
 };
 
-/// What completing a note came to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Completed {
-    /// Filled from `source`, and named. A Kindle note may have left the only folder its plugin looks in.
-    Done {
-        note: VaultPath,
-        source: String,
-        left_kindle_folder: bool,
-    },
-    /// Named from its own properties, without a lookup.
+    Done { note: VaultPath, source: String, left_kindle_folder: bool },
     Local(VaultPath),
-    /// The highlights of a Kindle note went into this reference. It follows them into the Kindle plugin's
-    /// folder only when that is `in_library`.
-    Merged {
-        note: VaultPath,
-        title: String,
-        in_library: bool,
-    },
+    Merged { note: VaultPath, title: String, in_library: bool },
 
-    // In all of the following the note stays as it is.
-    /// The library has the source `wanted`.
-    Duplicate {
-        note: VaultPath,
-        wanted: String,
-    },
+    Duplicate { note: VaultPath, wanted: String },
     NotFound(String),
-    /// The services did not answer, or asked to come back later.
     Unreachable(String),
-    /// The note is no longer what was looked up.
     Stale,
-    /// Nothing to do for an automatic completion.
     NotWaiting,
 }
 
-/// What a note is looked up by.
 struct Asked {
     id: Option<Identifier>,
     kindle: Option<KindleBook>,
     has_citekey: bool,
 }
 
-/// Clones share the queue in which notes are looked up one at a time.
 #[derive(Clone)]
 pub struct Completer {
     library: Library,
     http: Arc<dyn Http>,
-    /// A first Kindle sync, or a folder moved into the library, asks for many notes at once.
     turn: Arc<Mutex<()>>,
-    /// The text of the notes whose completion was undone.
     left: Arc<std::sync::Mutex<BTreeMap<VaultPath, String>>>,
 }
 
@@ -83,7 +55,6 @@ impl Completer {
         Completer { library, http, turn: Arc::default(), left: Arc::default() }
     }
 
-    /// Read from the note itself: the index may not show the last edit.
     fn asked(&self, note: &VaultPath) -> Result<Asked, LibraryError> {
         let p: Properties = self.library.read_properties(note)?;
         Ok(Asked {
@@ -102,15 +73,12 @@ impl Completer {
             && (asked.id.is_some() || asked.kindle.is_some())
     }
 
-    /// The program may complete the note by itself: the option is on, and the note is in the library, has
-    /// something to be looked up by, and no citekey yet.
     pub fn awaits(&self, note: &VaultPath) -> bool {
         self.library.is_reference(note)
             && self.asked(note).is_ok_and(|asked| self.may_complete(note, &asked))
             && !self.is_left(note)
     }
 
-    /// Their completion was undone: the program does not do it again by itself while they say what they say now.
     pub fn leave(&self, notes: &[VaultPath]) {
         let read = |note: &VaultPath| Some((note.clone(), self.library.vault().read(note).ok()?));
         let mut left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
@@ -122,7 +90,6 @@ impl Completer {
         left.get(note).is_some_and(|text| self.library.vault().read(note).is_ok_and(|now| now == *text))
     }
 
-    /// Tells the queue what the watcher saw of any file of the vault.
     pub fn notice(&self, queue: &mut Settling, note: &VaultPath, event: Event, now_ms: u64) {
         if event != Event::Removed && self.awaits(note) {
             queue.changed(note, now_ms);
@@ -131,8 +98,6 @@ impl Completer {
         }
     }
 
-    /// Looks the note up and fills it. An automatic completion leaves a note whose source is in the library;
-    /// the command, `Mode::Asked`, completes it all the same.
     pub async fn complete(&self, note: &VaultPath, mode: Mode) -> Result<Completed, LibraryError> {
         if mode == Mode::Automatic && !self.awaits(note) {
             return Ok(Completed::NotWaiting);
@@ -146,7 +111,6 @@ impl Completer {
             false => None,
         };
         self.library.assert_active()?;
-        // It may have waited long for its turn.
         let asked = self.asked(note)?;
         if mode == Mode::Automatic && !self.may_complete(note, &asked) {
             return Ok(Completed::NotWaiting);
@@ -154,8 +118,6 @@ impl Completer {
         self.look_up_and_file(note, asked, mode).await
     }
 
-    /// The command as one item of a batch, automatic completion being on or not: `BatchActions::with_kindle`
-    /// takes `&|note: &VaultPath| completer.complete_in_batch(note)`.
     pub fn complete_in_batch(&self, note: &VaultPath) -> BoxFuture<'static, Result<bool, LibraryError>> {
         let (completer, note) = (self.clone(), note.clone());
         async move { completer.complete(&note, Mode::Asked).await?.into_changed() }.boxed()
@@ -175,7 +137,6 @@ impl Completer {
                 let found = lookup_book_by_title(&book.title, &authors, &net, library.clock(), &options).await.data;
                 data = found.or(data);
             }
-            // Completed now, the note would keep Amazon's title for good.
             if !is_known(&data) && net.incomplete() {
                 return Ok(Completed::Unreachable(book.title.clone()));
             }
@@ -216,7 +177,6 @@ impl Completer {
         Ok(Completed::Done { note, source: data.source, left_kindle_folder })
     }
 
-    /// Gives a note without an identifier its citekey and its name, from its own properties.
     async fn complete_locally(&self, note: &VaultPath) -> Result<Completed, LibraryError> {
         let library = self.library.exclusive().await?;
         let settings = library.settings();
@@ -241,18 +201,15 @@ impl Completer {
     }
 }
 
-/// A catalogue knows the book: it has an ISBN or a date.
 fn is_identified(data: &crate::metadata::types::ReferenceData) -> bool {
     data.isbn.is_some() || data.date.is_some()
 }
 
 impl Completed {
-    /// It may succeed later without the note changing. For `Settling::finished`.
     pub fn is_worth_retrying(&self) -> bool {
         matches!(self, Completed::Unreachable(_))
     }
 
-    /// As one item of a batch: whether the note changed, or why it could not be done.
     pub fn into_changed(self) -> Result<bool, LibraryError> {
         match self {
             Completed::Done { .. } | Completed::Local(_) | Completed::Merged { .. } => Ok(true),
@@ -261,7 +218,6 @@ impl Completed {
         }
     }
 
-    /// What to tell the user; `None` when there is nothing to say.
     pub fn message(&self, settings: &Settings) -> Option<String> {
         let folder = &settings.references_folder;
         Some(match self {

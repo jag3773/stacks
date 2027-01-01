@@ -1,8 +1,5 @@
-//! Which parts of a table carry a comment: what the marks and outlines drawn on it show.
-
 use super::*;
 
-/// What a comment is about, in a table: visible row, column, the table, a cell (row, column).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Target {
     Row(usize),
@@ -11,10 +8,8 @@ pub enum Target {
     Cell(usize, usize),
 }
 
-/// The commented parts of each table (by start), for a version of the text and a cursor.
 pub type Marks = ((u64, usize), Rc<HashMap<usize, Notes>>);
 
-/// The commented parts of a table, and the one whose comment holds the cursor.
 #[derive(Clone, Default, Debug)]
 pub struct Notes {
     pub found: Vec<Target>,
@@ -22,8 +17,6 @@ pub struct Notes {
 }
 
 impl Editor {
-    /// The commented parts of each table that starts at one of `starts`, for the text and the
-    /// cursor as they are: reread only when one of them changes.
     pub(super) fn note_marks(&mut self, starts: &[usize]) -> Rc<HashMap<usize, Notes>> {
         let key = (self.version, self.sel.start);
         if let Some((known, marks)) = &self.marks
@@ -39,8 +32,6 @@ impl Editor {
         marks
     }
 
-    /// The commented parts of the table starting at `start`: the cells whose whole text is a
-    /// comment, and the rows, columns or table named by a comment line under it.
     pub(super) fn table_notes(&self, start: usize) -> Notes {
         let Some((range, rows, _)) = self.table_at(start) else { return Notes::default() };
         let (names, cols) = md::scopes(&rows);
@@ -81,7 +72,6 @@ impl Editor {
         notes
     }
 
-    /// The commented parts of the first table, for the tests.
     #[cfg(test)]
     pub fn first_notes(&mut self) -> Notes {
         let starts: Vec<usize> = self.geos.iter().map(|g| g.start).collect();

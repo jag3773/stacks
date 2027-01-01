@@ -1,6 +1,3 @@
-//! The documents of the vault (PDF, books, slides) in the vault search: read in the background by `host`, found under
-//! the notes, and what of them cannot be searched.
-
 use std::{
     ops::Range,
     sync::atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -15,27 +12,19 @@ use store::{StoreError, VaultPath};
 
 mod said;
 
-/// Between two looks at how far the reading is.
 const TICK: Duration = Duration::from_millis(500);
-/// While the documents are read, a search is done again after so many of these looks.
 const TICKS: usize = 6;
-/// Before asking again whether another program is done reading them.
 const ELSEWHERE: Duration = Duration::from_secs(30);
 
-/// The reading of the documents of the open vault. Dropped with it, which stops it.
 #[derive(Default)]
 pub(super) struct DocumentReading {
     running: bool,
-    /// The vault changed since it started: compared again once it is over.
     again: bool,
     stop: Arc<AtomicBool>,
-    /// Documents read, of those that were new.
     pub(super) progress: Option<(usize, usize)>,
-    /// Counts what was read: what was found before is out of date.
     pub(super) state: u64,
     pub(super) left: Unsearched,
     trouble: Option<String>,
-    /// Asks again once another program may be done.
     retry: Option<Task<()>>,
 }
 
@@ -45,33 +34,27 @@ impl Drop for DocumentReading {
     }
 }
 
-/// The search in the documents, beside the one in the notes.
 #[derive(Default)]
 pub(super) struct DocumentFind {
     asked: Option<(String, FindOptions)>,
-    /// The search whose documents are listed.
     shown: Option<(String, FindOptions)>,
     seen: u64,
     pub(super) busy: Option<Task<()>>,
-    /// Why the last search failed. It is done again once what was read changes, or another is typed.
     trouble: Option<String>,
     stop: Arc<AtomicBool>,
 }
 
 impl DocumentFind {
-    /// The documents listed are not those of the last search.
     pub(super) fn is_behind(&self) -> bool {
         self.shown != self.asked
     }
 }
 
-/// What Obsidian leaves out of its searches is left out here.
 fn kept(habits: &logic::obsidian::Habits, path: &VaultPath) -> bool {
     !habits.excludes(path.as_str())
 }
 
 impl Shell {
-    /// Has the new documents read, off the UI thread, one reading at a time.
     pub(super) fn read_documents(&mut self, cx: &mut Context<Self>) {
         let Some(index) = self.indexing.index.clone() else { return };
         let reading = &mut self.indexing.documents;
@@ -103,7 +86,6 @@ impl Shell {
                 (reading.running, reading.progress) = (false, None);
                 match done {
                     Ok((done, left)) => {
-                        // Another program may have read any of them.
                         let changed = !matches!(done, CaughtUp::Whole { changed: false });
                         if done == CaughtUp::Elsewhere {
                             reading.retry = Some(cx.spawn(async move |this, cx| {
@@ -135,7 +117,6 @@ impl Shell {
         self.indexing.index.as_ref().is_some_and(|open| Arc::ptr_eq(open, index))
     }
 
-    /// The panel says how far the reading is, and finds what was read so far.
     fn follow_reading(&self, index: Arc<VaultIndex>, told: Arc<[AtomicUsize; 2]>, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             for tick in 1.. {
@@ -163,14 +144,11 @@ impl Shell {
         .detach();
     }
 
-    /// Searches the documents in the background, if the search or what was read of them changed.
     pub(super) fn search_documents(&mut self, query: &str, options: FindOptions, cx: &mut Context<Self>) {
         let (state, habits) = (self.indexing.documents.state, self.habits.clone());
-        // None yet: the search is done once it is open.
         let (Some(index), Some(find)) = (self.indexing.index.clone(), &mut self.vault_find) else { return };
         let asked = Some((query.to_string(), options));
         let same = find.documents.asked == asked;
-        // While more of them are read, a search under way goes to its end: the next one sees the rest.
         if same && (find.documents.seen == state || find.documents.busy.is_some()) {
             return;
         }
@@ -198,8 +176,6 @@ impl Shell {
         find.documents.busy = Some(cx.spawn(async move |this, cx| {
             let found = work.await;
             this.update(cx, |this, cx| {
-                // The database was damaged, and is made again: the documents are read again. Once: a search that
-                // still fails would go round for ever.
                 if found.is_err() && !failed {
                     this.read_documents(cx);
                 }
@@ -216,7 +192,6 @@ impl Shell {
     }
 }
 
-/// A document as the panel lists it: its passages are lines, and their number is their page.
 fn group(root: &Path, found: FoundDocument) -> Group {
     let mut lines = String::new();
     let mut hits = Vec::new();

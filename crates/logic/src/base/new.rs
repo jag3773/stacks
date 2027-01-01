@@ -1,10 +1,6 @@
-//! A new base: one table of the notes of a folder, with a few of the properties they have.
-
 use super::starter::{list, lit, map, text, written};
 use crate::path::VaultPath;
 
-/// The text of a base that lists the notes under `folder`, the whole vault when it is the root. `properties` are
-/// the columns after the name.
 pub fn new_base(folder: &VaultPath, view: &str, properties: &[String]) -> String {
     let columns = properties.iter().map(|name| text(format!("note.{name}")));
     let order = list([text("file.name")].into_iter().chain(columns).collect());

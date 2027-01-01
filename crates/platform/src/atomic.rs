@@ -1,6 +1,3 @@
-//! The one way bytes reach a file: beside it first, then renamed over it. The vault (`store`) and the
-//! app's own files (`config`) both write through here, so a kill leaves the old text or the new one.
-
 use std::{
     collections::HashSet,
     fs,
@@ -8,17 +5,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// The key under which two file names are the same name: whatever their case and their accent encoding.
-/// The disks of macOS and Windows ignore both, so such names are one there, and a trap elsewhere.
-/// Same rule as `logic::path::VaultPath::fold_key`.
 pub fn name_key(name: &str) -> String {
     use unicode_normalization::UnicodeNormalization;
     if name.is_ascii() { name.to_ascii_lowercase() } else { name.to_lowercase().nfc().collect() }
 }
 
-/// Free path in `dir` for `name.extension` (no dot if `extension` is empty): the name is followed
-/// by a number if taken, `name 2.extension`, `name 3.extension`… Nothing is overwritten. Case and
-/// accent encoding are ignored (see `name_key`), and a dangling link counts as taken.
 pub fn free_path(dir: &Path, name: &str, extension: &str) -> PathBuf {
     let taken: HashSet<String> =
         fs::read_dir(dir).into_iter().flatten().flatten().map(|e| name_key(&e.file_name().to_string_lossy())).collect();
@@ -30,8 +21,6 @@ pub fn free_path(dir: &Path, name: &str, extension: &str) -> PathBuf {
         .unwrap()
 }
 
-/// `free_path`, created empty in the same step (`create_new`): two writers choosing a name at once
-/// never share it, the second one gets the next number.
 pub fn create_free(dir: &Path, name: &str, extension: &str) -> io::Result<(PathBuf, fs::File)> {
     loop {
         let path = free_path(dir, name, extension);
@@ -43,23 +32,14 @@ pub fn create_free(dir: &Path, name: &str, extension: &str) -> io::Result<(PathB
     }
 }
 
-/// Atomic write: a crash never leaves a truncated note.
 pub fn write(path: &Path, content: impl AsRef<[u8]>) -> io::Result<()> {
     write_with(path, |file| file.write_all(content.as_ref()))
 }
 
-/// `write`, the content produced straight into the file. The file keeps its permissions, and a
-/// symbolic link stays one: what it points to is written.
 pub fn write_with<E: From<io::Error>>(path: &Path, fill: impl FnOnce(&mut fs::File) -> Result<(), E>) -> Result<(), E> {
     place(path, fill, |staged, real| Ok(fs::rename(staged, real)?))
 }
 
-/// The steps of every write. `fill` writes the content into a file staged beside the real one; once it is
-/// safe on disk, `swap` moves it from there (first path) to its place (second path), or refuses. After an
-/// error the real file is as it was, and nothing staged is left.
-///
-/// The new file takes the owner, permissions and attributes of the old one. A hard link does not survive:
-/// the other names of the file keep the old content.
 pub fn place<T, E: From<io::Error>>(
     path: &Path,
     fill: impl FnOnce(&mut fs::File) -> Result<(), E>,
@@ -76,7 +56,6 @@ pub fn place<T, E: From<io::Error>>(
             file.set_permissions(meta.permissions())?;
         }
         fill(&mut file)?;
-        // Without `fsync`, a power cut can leave the rename without the data.
         file.sync_all()?;
         let done = swap(&tmp, &real)?;
         sync_dir(&real);
@@ -88,8 +67,6 @@ pub fn place<T, E: From<io::Error>>(
     result
 }
 
-/// Gives `file` what the file at `real` carries besides its content: owner, extended attributes (the tags
-/// of the Finder), creation date. As far as the disk and the user's rights allow: a save matters more.
 fn keep_attributes(real: &Path, meta: &fs::Metadata, file: &fs::File) {
     #[cfg(unix)]
     {
@@ -113,8 +90,6 @@ fn keep_attributes(real: &Path, meta: &fs::Metadata, file: &fs::File) {
     let _ = (real, meta, file);
 }
 
-/// Makes a rename in the folder of `path` outlive a power cut. A disk that cannot (some network
-/// shares) still holds the old text or the new one.
 pub fn sync_dir(path: &Path) {
     #[cfg(unix)]
     if let Some(dir) = path.parent() {
@@ -124,11 +99,9 @@ pub fn sync_dir(path: &Path) {
     let _ = path;
 }
 
-/// Paths whose next writes fail, so a test can play a failed save on every platform.
 #[cfg(any(test, feature = "testing"))]
 static REFUSED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
-/// Makes every write of `path` fail (`on`), or succeed again.
 #[cfg(any(test, feature = "testing"))]
 pub fn refuse_writes(path: &Path, on: bool) {
     let mut refused = REFUSED.lock().unwrap();
@@ -138,8 +111,6 @@ pub fn refuse_writes(path: &Path, on: bool) {
     }
 }
 
-/// Whether a test refuses the writes of `path`; always fine in the app. Asked before the first step of an
-/// operation in several steps, so it is refused whole.
 pub fn allowed(path: &Path) -> io::Result<()> {
     #[cfg(any(test, feature = "testing"))]
     if REFUSED.lock().unwrap().iter().any(|p| p == path) {
@@ -149,21 +120,16 @@ pub fn allowed(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Whether `name` is one `staging` gives: the process that made it, if so.
 pub fn staged_by(name: &str) -> Option<u32> {
     let (pid, n) = name.strip_prefix(".stacks-")?.strip_suffix(".tmp")?.split_once('-')?;
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     if digits(pid) && digits(n) { pid.parse().ok() } else { None }
 }
 
-/// A new hidden file beside `path`, for an atomic write. Its name is unique to this process
-/// and this write: two files of the same stem (`Note.md`, `Note.csv`), or the app and
-/// `stacks mcp` saving the same note at once, never share it.
 pub fn staging(path: &Path) -> io::Result<(PathBuf, fs::File)> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     allowed(path)?;
     loop {
-        // Not built from the file's name: a name near the length limit would leave no room.
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let tmp = path.with_file_name(format!(".stacks-{}-{n}.tmp", std::process::id()));
         match fs::File::create_new(&tmp) {

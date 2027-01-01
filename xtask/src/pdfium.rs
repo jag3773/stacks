@@ -1,13 +1,9 @@
-//! Fetches PDFium, the library that reads PDFs, where the tests look for it: `target/pdfium/`.
-
 use std::env;
 
 use crate::download::{call, fetch as download, folder};
 
-/// One release for everyone. `crates/pdf` is built for its interface: move both together, with the sums.
 const RELEASE: &str = "chromium/8179";
 
-/// The archive of a machine, its SHA-256, and the file in it.
 fn archive(os: &str, arch: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match (os, arch) {
         ("linux", "x86_64") => {
@@ -32,8 +28,6 @@ fn archive(os: &str, arch: &str) -> Option<(&'static str, &'static str, &'static
     })
 }
 
-/// Downloads the archive unless it is there already, checks it, and unpacks the library beside it, with
-/// its licences. Nothing is unpacked from an archive with another sum.
 pub fn fetch() -> Result<(), String> {
     let (name, sum, library) = archive(env::consts::OS, env::consts::ARCH)
         .ok_or_else(|| format!("no PDFium is pinned for {} {}", env::consts::OS, env::consts::ARCH))?;

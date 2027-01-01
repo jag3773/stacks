@@ -1,5 +1,3 @@
-//! Jobs: one at a time, each with its message, stopped between two notes; and the open notes they rename.
-
 use ::library::{library::KeyInputs, traits::LibraryError};
 use futures::channel::oneshot;
 use library_jobs::{Finished, Ticker};
@@ -12,7 +10,6 @@ fn said(shell: &Entity<Shell>, cx: &mut Cx) -> Vec<String> {
     shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.clone()).collect())
 }
 
-/// A job that goes on until `end` is told, and says 40 of 214 at once. What it came to is a message.
 fn job(shell: &Entity<Shell>, label: &'static str, cx: &mut Cx) -> (bool, oneshot::Sender<()>) {
     let (send, end) = oneshot::channel::<()>();
     let began = shell.update_in(cx, |s, window, cx| {
@@ -38,7 +35,6 @@ fn job(shell: &Entity<Shell>, label: &'static str, cx: &mut Cx) -> (bool, onesho
     (began, send)
 }
 
-/// It says how far it is; other messages do not take its place; the next one waits, and a stop is asked, not forced.
 #[gpui::test]
 fn jobs_follow_each_other_and_say_how_far_they_are(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "jobs");
@@ -51,7 +47,6 @@ fn jobs_follow_each_other_and_say_how_far_they_are(cx: &mut TestAppContext) {
         s.say(Tone::Info, "trouvé", cx);
     });
     assert_eq!(said(&shell, cx), ["Import : 40 sur 214", "Export : attend son tour", "trouvé"]);
-    // Neither Escape nor time takes them away.
     cx.simulate_keystrokes("escape");
     cx.executor().advance_clock(Duration::from_secs(20));
     assert_eq!(said(&shell, cx).len(), 2);
@@ -60,7 +55,6 @@ fn jobs_follow_each_other_and_say_how_far_they_are(cx: &mut TestAppContext) {
     cx.executor().advance_clock(Duration::from_millis(150));
     let now = said(&shell, cx);
     assert!(now.contains(&"fini".to_string()) && now.contains(&"Export : 40 sur 214".to_string()), "{now:?}");
-    // « Arrêter »: said at once, over once the job has seen it.
     click("toast-stop", cx);
     assert!(said(&shell, cx).contains(&"Export : arrêt après cette note".to_string()));
     second.send(()).unwrap();
@@ -68,7 +62,6 @@ fn jobs_follow_each_other_and_say_how_far_they_are(cx: &mut TestAppContext) {
     assert!(now.iter().any(|text| text.starts_with("arrêté")) && now.len() == 2, "{now:?}");
 }
 
-/// Eight may wait; the ninth is refused and says so. One stopped before its turn never begins.
 #[gpui::test]
 fn too_many_jobs_are_refused(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "jobs-many");
@@ -88,7 +81,6 @@ fn too_many_jobs_are_refused(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.toasts.iter().all(|t| t.job.is_none())));
 }
 
-/// Another vault is opened: what the job came to is told to nobody, and its message goes.
 #[gpui::test]
 fn a_job_ends_with_its_vault(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "jobs-vault");
@@ -101,7 +93,6 @@ fn a_job_ends_with_its_vault(cx: &mut TestAppContext) {
     assert!(said(&shell, cx).iter().all(|text| text != "fini" && !text.starts_with("Import")));
 }
 
-/// A note typed in while the library gives it another name stays one note, with all that was typed.
 #[gpui::test]
 fn a_note_typed_in_while_it_is_renamed_stays_one(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "jobs-rename");
@@ -138,13 +129,11 @@ fn a_note_typed_in_while_it_is_renamed_stays_one(cx: &mut TestAppContext) {
     settle(cx);
     drop(wait);
     assert!(!note.exists());
-    // Typed after the file moved, before the window knows: the save goes to the new name.
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input("Tapé");
     cx.executor().advance_clock(SAVED);
     settle(cx);
     assert!(!note.exists(), "the old file is not made again");
-    // Unless another note took the old name: it is that one's own.
     let moved = |cx: &mut Cx| shell.read_with(cx, |s, _| s.whereabouts(&note));
     assert_ne!(moved(cx), note);
     fs::write(&note, "Autre").unwrap();
@@ -159,7 +148,6 @@ fn a_note_typed_in_while_it_is_renamed_stays_one(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(files[0].clone()));
 }
 
-/// Nothing begins on a note whose text could not be saved.
 #[cfg(unix)]
 #[gpui::test]
 fn the_library_waits_for_what_is_typed(cx: &mut TestAppContext) {
@@ -173,7 +161,6 @@ fn the_library_waits_for_what_is_typed(cx: &mut TestAppContext) {
     let own = [VaultPath::new("References/a.md").unwrap()];
     assert!(shell.update(cx, |s, cx| s.ready_for_library(Some(&own), cx)));
     assert!(fs::read_to_string(&note).unwrap().contains("Tapé"));
-    // Its place is taken by a folder: no save goes through.
     fs::remove_file(&note).unwrap();
     fs::create_dir(&note).unwrap();
     cx.simulate_input("encore ");

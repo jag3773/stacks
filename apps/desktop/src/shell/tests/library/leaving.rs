@@ -1,5 +1,3 @@
-//! Escape leaves every dialog of the library, whatever it waits for, and an answer that comes late closes no other.
-
 use super::undo::hold;
 use super::*;
 use crate::views::library::{add::Add, dialog::Step, find_pdf::FindPdf, merge::Merge, new_reference::NewReference};
@@ -11,7 +9,6 @@ fn none(shell: &Entity<Shell>, cx: &mut Cx) -> bool {
     shell.read_with(cx, |s, _| s.dialog.is_none())
 }
 
-/// An import has the library for minutes: whoever files a source meanwhile goes on with something else.
 #[gpui::test]
 fn a_source_that_waits_for_the_library_lets_go(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "leave-add");
@@ -26,7 +23,6 @@ fn a_source_that_waits_for_the_library_lets_go(cx: &mut TestAppContext) {
     assert!(form.read_with(cx, |form, _| matches!(form.step, Step::Running(_))));
     cx.simulate_keystrokes("escape");
     assert!(none(&shell, cx));
-    // Another dialog, of the same kind: the first answer leaves it alone, and the page too.
     drop(form);
     shell.update_in(cx, |s, window, cx| s.new_reference("Autre chose", "", window, cx));
     settle(cx);
@@ -57,7 +53,6 @@ fn a_source_looked_up_lets_go_too(cx: &mut TestAppContext) {
     assert!(none(&shell, cx));
 }
 
-/// A merge that waits for its turn is given up; nothing is merged later behind the user's back.
 #[gpui::test]
 fn a_merge_that_waits_is_given_up(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "leave-merge");
@@ -69,7 +64,6 @@ fn a_merge_that_waits_is_given_up(cx: &mut TestAppContext) {
     let paths = ["deux", "un"].map(|name| VaultPath::new(&format!("References/{name}.md")).unwrap()).to_vec();
     let group = DuplicateGroup { paths, pairs: Vec::new() };
     shell.update_in(cx, |s, window, cx| s.merge_group(group, false, window, cx));
-    // Neither is named after its citekey more than the other: one is chosen.
     click("merge-keep-0", cx);
     until("compared", cx, |cx| {
         shell.read_with(cx, |s, cx| s.dialog_of::<Merge>().is_some_and(|m| m.read(cx).step == Step::Ready))
@@ -84,7 +78,6 @@ fn a_merge_that_waits_is_given_up(cx: &mut TestAppContext) {
     assert_eq!(files(&root.join("References")).len(), 2);
 }
 
-/// A PDF that comes after its dialog was closed is attached, and the dialog about another source stays.
 #[gpui::test]
 fn a_late_pdf_closes_no_other_dialog(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "leave-pdf");

@@ -1,5 +1,3 @@
-//! A cell of a table typed in, with the mouse and with a long text, and what a table refuses.
-
 use super::table_open::{frames, open, window};
 use super::*;
 use crate::views::sheet::Sheet;
@@ -17,7 +15,6 @@ fn typed(sheet: &Entity<Sheet>, cx: &mut Cx) -> Option<String> {
     sheet.read_with(cx, |s, _| s.edit_text().map(str::to_string))
 }
 
-/// A click in the text being typed puts the caret there, two take a word; a click elsewhere ends it.
 #[gpui::test]
 fn a_click_in_the_cell_being_typed_places_the_caret(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = window(cx, "typing-click", &[("data.csv", b"nom,ville\nbonjour monde,X\n")]);
@@ -53,7 +50,6 @@ fn a_click_in_the_cell_being_typed_places_the_caret(cx: &mut TestAppContext) {
     click(cx, first, 1);
     cx.simulate_input("Z");
     assert_eq!(typed(&sheet, cx).as_deref(), Some("Zbonjour monde"));
-    // The word under two clicks goes for what is typed next.
     click(cx, first, 2);
     cx.simulate_input("salut");
     assert_eq!(typed(&sheet, cx).as_deref(), Some("salut monde"));
@@ -63,7 +59,6 @@ fn a_click_in_the_cell_being_typed_places_the_caret(cx: &mut TestAppContext) {
     assert_eq!(sheet.read_with(cx, |s, _| s.table().cell(1, 0).to_string()), "salut monde");
 }
 
-/// A long text stays in the grid, in a cell at the right edge too, and what is typed at its end is in sight.
 #[gpui::test]
 fn a_long_text_never_leaves_the_grid(cx: &mut TestAppContext) {
     let long = "mot ".repeat(200);
@@ -79,11 +74,9 @@ fn a_long_text_never_leaves_the_grid(cx: &mut TestAppContext) {
         frames(cx);
         let (grid, edit) = (cx.debug_bounds("sheet-body").unwrap(), cx.debug_bounds("sheet-edit").unwrap());
         assert!(edit.left() >= grid.left() && edit.right() <= grid.right() + px(0.5), "{column}: {edit:?} in {grid:?}");
-        // The caret is at the end: a click near the right edge of the box lands there, not in the middle of the text.
         cx.simulate_click(point(edit.right() - px(4.), edit.center().y), gpui::Modifiers::none());
         cx.simulate_input("FIN");
         assert!(typed(&sheet, cx).unwrap().trim_end().ends_with("FIN"), "{column}");
-        // Back at the start, the first letter is under the left edge.
         cx.simulate_keystrokes("home");
         frames(cx);
         cx.simulate_click(point(edit.left() + px(9.), edit.center().y), gpui::Modifiers::none());
@@ -94,7 +87,6 @@ fn a_long_text_never_leaves_the_grid(cx: &mut TestAppContext) {
     }
 }
 
-/// The caret is in sight in the frame that follows each key, with nothing else to draw it again.
 #[gpui::test]
 fn a_long_text_slides_with_each_key(cx: &mut TestAppContext) {
     let text = format!("a,b\n{},2\n", "mot ".repeat(200));
@@ -104,7 +96,6 @@ fn a_long_text_slides_with_each_key(cx: &mut TestAppContext) {
     let sheet = sheet(&shell, cx);
     sheet.update(cx, |s, cx| s.set_view((1, 0), (0., 0.), cx));
     frames(cx);
-    // How much of the text is past the right edge of its box: none while the caret is at its end.
     let hidden = |cx: &mut Cx| {
         let (edit, text) = (cx.debug_bounds("sheet-edit").unwrap(), cx.debug_bounds("sheet-edit-text").unwrap());
         text.right() - edit.right()
@@ -120,7 +111,6 @@ fn a_long_text_slides_with_each_key(cx: &mut TestAppContext) {
     assert!(text.left() >= edit.left(), "{text:?} in {edit:?}");
 }
 
-/// Nothing is pasted, inserted or duplicated in a table that is only shown: the cursor stays on a cell there is.
 #[gpui::test]
 fn a_table_that_only_reads_refuses_a_paste(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = window(cx, "typing-lossy", &[("data.csv", b"nom,ville\nZo\xeb,X\n")]);
@@ -145,7 +135,6 @@ fn a_table_that_only_reads_refuses_a_paste(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "ne se modifie pas")));
 }
 
-/// The only column, taken by its header or by the keys, is not deleted, and its rows are not either.
 #[gpui::test]
 fn the_only_column_is_not_deleted_with_its_rows(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) =
@@ -160,11 +149,9 @@ fn the_only_column_is_not_deleted_with_its_rows(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "dernière colonne")));
     cx.simulate_keystrokes("down ctrl-space secondary-delete");
     assert_eq!(shape(&one, cx), (3, 1));
-    // A row is a row.
     one.update(cx, |s, cx| s.pick("row", 1, cx));
     cx.simulate_keystrokes("secondary-delete");
     assert_eq!(shape(&one, cx), (2, 1));
-    // Every column of a wider table, by their headers.
     open(&shell, cx, &root, "b.csv");
     let two = sheet(&shell, cx);
     cx.simulate_keystrokes("home ctrl-space shift-right ctrl-space secondary-delete");
@@ -174,7 +161,6 @@ fn the_only_column_is_not_deleted_with_its_rows(cx: &mut TestAppContext) {
     assert_eq!(shape(&two, cx), (2, 1));
 }
 
-/// Without room for the name beside the settings, they go under it, and the name is whole.
 #[gpui::test]
 fn the_name_of_a_table_is_whole_where_it_has_room(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = window(cx, "typing-name", &[("contacts-2026.csv", b"nom,ville\nun,deux\n")]);

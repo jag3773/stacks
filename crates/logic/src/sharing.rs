@@ -1,10 +1,5 @@
-//! Readable text copies of Stacks's Markdown dialect. No linked files are expanded.
-
 use super::markdown as md;
 
-/// Strip presentation, keep code, list/task markers and destinations. Tables become
-/// tab-separated rows. Omit front matter and comments, keeping the annotated text.
-/// Unknown syntax stays literal; relative links and embeds remain references.
 pub fn plain_text(text: &str) -> String {
     let mut out = String::new();
     let mut fence: Option<(char, usize)> = None;
@@ -44,7 +39,6 @@ pub fn plain_text(text: &str) -> String {
                 }
                 cells.iter().map(|s| inline(s)).collect::<Vec<_>>().join("\t")
             }
-            // List indentation and completion state carry meaning in a text copy.
             _ => inline(&clean),
         };
         out.push_str(&visible);

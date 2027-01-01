@@ -1,5 +1,3 @@
-//! The index the lists, the library and the other copies of the app share, and the library over it.
-
 use super::*;
 use ::library::{settings::SETTINGS_PATH, traits::VaultAccess};
 use host::{IndexedVault, VaultIndex};
@@ -21,8 +19,6 @@ fn names(shell: &Entity<Shell>, cx: &mut Cx) -> Vec<String> {
     names
 }
 
-/// The database was damaged while the app was closed: the launch makes it again, and the panels, which read it by a
-/// connection of their own, have their answers.
 #[gpui::test]
 fn a_damaged_index_mends_itself(cx: &mut TestAppContext) {
     let root = TempDir::new("damaged-index");
@@ -55,7 +51,6 @@ fn a_damaged_index_mends_itself(cx: &mut TestAppContext) {
     assert_eq!(from, [root.join("n6.md")]);
 }
 
-/// What the library or another copy of the app writes, each telling the index itself, still reaches the lists.
 #[gpui::test]
 fn what_others_tell_the_index_reaches_the_lists(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "others-index");
@@ -67,14 +62,11 @@ fn what_others_tell_the_index_reaches_the_lists(cx: &mut TestAppContext) {
     IndexedVault::new(other).create(&place("Copie.md"), b"# C\n").unwrap();
     watch(cx);
     assert_eq!(names(&shell, cx), ["Bibliothèque", "Copie"]);
-    // Nothing more: the lists are not made again at each look.
     let state = shell.read_with(cx, |s, _| s.indexing.state);
     watch(cx);
     assert_eq!(shell.read_with(cx, |s, _| s.indexing.state), state);
 }
 
-/// The pause between two looks grows with what a look takes. That is told by the clock the pause is counted on: by
-/// another one, a computer that is busy would have the tests wait for minutes that never pass.
 #[gpui::test]
 fn a_look_is_timed_by_the_clock_that_waits(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "look-timed");
@@ -84,7 +76,6 @@ fn a_look_is_timed_by_the_clock_that_waits(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.indexing.took), Duration::ZERO);
 }
 
-/// Two renames at once would each miss the links the other moves.
 #[test]
 fn a_rename_waits_for_that_of_another_copy() {
     let root = TempDir::new("rename-alone");
@@ -121,14 +112,12 @@ fn the_library_opens_with_the_vault_and_follows_its_settings(cx: &mut TestAppCon
     write(r#"{"referencesFolder": "Sources"}"#);
     watch(cx);
     assert_eq!(folder(cx), "Sources");
-    // The same settings, looked at again and again: nothing is drawn for them.
     let drawn = std::rc::Rc::new(std::cell::Cell::new(0));
     let count = drawn.clone();
     let _watching = cx.update(|_, cx| cx.observe(&shell, move |_, _| count.set(count.get() + 1)));
     cx.executor().advance_clock(WATCH * 3);
     cx.run_until_parked();
     assert_eq!(drawn.get(), 0);
-    // Half written by a sync: said once, and those in use stay.
     write("{\"referencesFolder\"");
     watch(cx);
     watch(cx);
@@ -139,7 +128,6 @@ fn the_library_opens_with_the_vault_and_follows_its_settings(cx: &mut TestAppCon
     assert_eq!(folder(cx), "Lectures");
 }
 
-/// Settings that cannot be read when the vault opens: the notes are there, the library waits for them.
 #[gpui::test]
 fn a_library_whose_settings_are_broken_opens_once_mended(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-broken");

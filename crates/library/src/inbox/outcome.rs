@@ -1,5 +1,3 @@
-//! What became of an item of the inbox, and how to tell the user.
-
 use logic::{
     lang::{number, plural, tr},
     path::VaultPath,
@@ -9,34 +7,21 @@ use crate::pdf::PdfReadError;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// A web clip became this reference.
     Filed(VaultPath),
-    /// A file, and the reference made for it from `source`.
     Created { note: VaultPath, file: VaultPath, source: String },
-    /// A file of a reference that existed.
     Attached { note: VaultPath, file: VaultPath },
 
-    // In all of the following the item stays where it is.
-    /// This reference is for the same page.
     Duplicate(VaultPath),
-    /// This file of the library has the same bytes.
     AlreadyFiled(VaultPath),
-    /// A note without a web address.
     NoUrl,
-    /// No server answered.
     Offline,
-    /// The file is not whole: something may still be writing it.
     Incomplete,
-    /// A PDF that needs its password, is damaged, or that nothing here can read.
     Unread(PdfReadError),
-    /// It is no longer what was looked up.
     Changed,
-    /// It is not there any more, not one the inbox files, or the automatic work is off.
     NotWaiting,
 }
 
 impl Outcome {
-    /// The reference the item went to.
     pub fn note(&self) -> Option<&VaultPath> {
         match self {
             Outcome::Filed(note) | Outcome::Created { note, .. } | Outcome::Attached { note, .. } => Some(note),
@@ -44,12 +29,10 @@ impl Outcome {
         }
     }
 
-    /// It may succeed later without the file changing. For `Settling::finished`.
     pub fn is_worth_retrying(&self) -> bool {
         matches!(self, Outcome::Offline | Outcome::Changed)
     }
 
-    /// What to tell the user of `item`, by the path it had; `None` when there is nothing to say.
     pub fn message(&self, item: &VaultPath) -> Option<String> {
         let item = item.name();
         let stays = tr("; left in the inbox", " ; laissé dans la boîte de réception");
@@ -102,7 +85,6 @@ impl Outcome {
     }
 }
 
-/// How a round of the whole inbox went.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tally {
     pub done: usize,

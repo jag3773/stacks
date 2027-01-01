@@ -1,7 +1,3 @@
-//! Styled text of a diagram: the marks that notes already use (`**bold**`, `*italic*`, `_italic_`,
-//! `<u>underline</u>`, `~~strike~~`, backticks) read into runs of text, the marks removed. There is
-//! one grammar: `markdown::emphasis`. Links and the rest of what notes read stay plain text.
-
 use super::markdown::{self as md, BOLD, CODE, DIM, ITALIC, STRIKE, UNDER};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -13,7 +9,6 @@ pub struct Style {
     pub code: bool,
 }
 
-/// A run of text drawn in one style.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Span {
     pub text: String,
@@ -27,12 +22,10 @@ impl Span {
     }
 }
 
-/// The text as typed, in one run, bold or not.
 pub fn plain(text: &str, bold: bool) -> Vec<Span> {
     vec![Span { text: text.to_string(), style: Style { bold, ..Style::default() } }]
 }
 
-/// Length of the mark that starts `rest`.
 fn mark(rest: &str) -> Option<usize> {
     ["**", "~~", "<u>", "</u>"]
         .iter()
@@ -41,8 +34,6 @@ fn mark(rest: &str) -> Option<usize> {
         .or_else(|| rest.starts_with(['`', '*', '_']).then_some(1))
 }
 
-/// The runs of one line of text. `bold` is the style the line already has (a class name).
-/// A mark that closes nothing is text, as in a note.
 pub fn spans(line: &str, bold: bool) -> Vec<Span> {
     let mut flags = vec![0u16; line.len()];
     md::emphasis(line, 0, &mut flags);
@@ -50,7 +41,6 @@ pub fn spans(line: &str, bold: bool) -> Vec<Span> {
     let mut at = 0;
     while at < line.len() {
         let f = flags[at];
-        // Only the marks of the styles above are hidden: `==` and `<mark>` stay visible text.
         if f & DIM != 0
             && let Some(n) = mark(&line[at..])
         {
@@ -105,13 +95,11 @@ mod tests {
             runs("+ <u>count</u>: int"),
             vec![("+ ".into(), ""), ("count".into(), "under"), (": int".into(), "")]
         );
-        // Bold already: the class name's.
         assert!(spans("Name", true)[0].style.bold && spans("*Name*", true)[0].style.italic);
     }
 
     #[test]
     fn leaves_what_is_not_a_mark() {
-        // Nothing closed, a star between spaces, a lone underscore in a word, an address, a comparison.
         for plain in [
             "",
             "a",
@@ -133,13 +121,11 @@ mod tests {
             let text: String = got.iter().map(|s| s.text.as_str()).collect();
             assert!(got.iter().all(Span::is_plain) && text == plain, "{plain:?} -> {got:?}");
         }
-        // Marks of a style we do not draw (`==`) stay in the text.
         assert_eq!(runs("==a=="), vec![("==a==".to_string(), "")]);
     }
 
     #[test]
     fn keeps_every_character_of_the_text() {
-        // Whatever the marks do, the visible text is the line minus its marks, never a lost letter.
         for line in ["**é*日*😀**", "a*b*c", "x`y`z", "<u>*a*</u>", "~~**b**~~", "* a *b*", "Ünï `cödé` **gras** _it_"]
         {
             let text: String = spans(line, false).iter().map(|s| s.text.as_str()).collect();

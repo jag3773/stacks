@@ -1,9 +1,6 @@
-//! What the network answers is somebody else's: long, wrong, endless, or made to write elsewhere.
-
 use super::*;
 use crate::views::library::{add::Add, choose::Choose, dialog::Step};
 
-/// The files of the vault, without the app's own.
 fn made(root: &Path) -> impl Iterator<Item = PathBuf> {
     files(root).into_iter().filter(|file| !file.to_string_lossy().contains("/.config/"))
 }
@@ -18,7 +15,6 @@ fn look_up(shell: &Entity<Shell>, typed: &str, cx: &mut Cx) -> Entity<Add> {
     add
 }
 
-/// Markup, line ends, slashes and links in a title or a name stay text, and the note stays in its folder.
 #[gpui::test]
 fn a_hostile_record_stays_in_its_note(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "hostile-record");
@@ -51,7 +47,6 @@ fn a_hostile_record_stays_in_its_note(cx: &mut TestAppContext) {
     assert!(!text.lines().any(|line| line.starts_with("injected") || line.starts_with("- d")), "{text:.600}");
 }
 
-/// A service that never answers, or answers nonsense: the window stays live, Escape leaves, an error is a sentence.
 #[gpui::test]
 fn a_service_that_fails_lets_go(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "hostile-service");
@@ -79,7 +74,6 @@ fn a_service_that_fails_lets_go(cx: &mut TestAppContext) {
     assert!(!root.join("References").exists());
 }
 
-/// An address of this computer or its network in a note or a clip is asked for by nobody, by itself or on request.
 #[gpui::test]
 fn a_local_address_is_not_asked_for(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "hostile-local");

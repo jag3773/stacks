@@ -1,5 +1,3 @@
-//! The PDF of a source: finding one, and the highlights that are in it. And completing the source itself.
-
 use ::library::{
     extract::{describe_extraction, notes_for},
     metadata::fulltext::PdfCandidate,
@@ -16,16 +14,13 @@ use crate::views::library::{
 };
 use library_jobs::Finished;
 
-/// The highlights of a PDF another program saved, in each note that has it. Only what changed is told.
 pub(super) async fn extract_saved(shelf: &Shelf, pdf: &VaultPath) -> Vec<(Tone, String, Option<Offer>)> {
     let mut said = Vec::new();
-    // Written by the library itself: its highlights are in the note.
     if shelf.is_ours(pdf) {
         return said;
     }
     let allowed = library_command::is_allowed(&shelf.library.settings().pre_extraction_command);
     for note in notes_for(&shelf.library, pdf).unwrap_or_default() {
-        // One PDF of several sources goes through the command once.
         match shelf.extract_asked(&note, allowed && !shelf.is_ours(pdf)).await {
             Ok(done) => {
                 said.extend(done.trouble.map(|why| (Tone::Failed, why, None)));
@@ -40,7 +35,6 @@ pub(super) async fn extract_saved(shelf: &Shelf, pdf: &VaultPath) -> Vec<(Tone, 
 }
 
 impl Shell {
-    /// The source shown, or a message that asks for one.
     pub(super) fn source_or_say(&mut self, cx: &mut Context<Self>) -> Option<VaultPath> {
         self.shelf_or_say(cx)?;
         let source = self.source_here();
@@ -51,8 +45,6 @@ impl Shell {
         source
     }
 
-    /// Looks the open note up by its identifier, fills it and names it. A note outside the references may be one the
-    /// Kindle plugin wrote: the library says what is missing.
     pub(super) fn complete_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         let path = self.pane().path.clone().filter(|_| self.pane().shows_note());
@@ -84,7 +76,6 @@ impl Shell {
         );
     }
 
-    /// The highlights of the PDF of the source shown.
     pub(super) fn extract_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(note) = self.source_or_say(cx) {
             self.extract_notes(vec![note], window, cx);
@@ -135,7 +126,6 @@ impl Shell {
                     _ => Tone::Info,
                 };
                 if total == 1 {
-                    // What was read, and what went wrong with it, are one message.
                     let all: Vec<_> = said.into_iter().chain(failed).collect();
                     return (!all.is_empty()).then(|| Finished::said(tone, all.join(" · ")));
                 }
@@ -153,8 +143,6 @@ impl Shell {
         );
     }
 
-    /// Has Parabloom expand the highlights of the PDF of the source shown to whole paragraphs, in the PDF and in the
-    /// note. « Undo » gives both back.
     pub(super) fn expand_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(note) = self.source_or_say(cx) else { return };
         if !self.ready_for_library(Some(std::slice::from_ref(&note)), cx) {
@@ -168,7 +156,6 @@ impl Shell {
                 Box::pin(async move {
                     let series = shelf.series();
                     let done = shelf.expand_highlights(&note, &series).await;
-                    // Whatever came after, a PDF that was written over can be given back.
                     Ok((done, series.kept.clone()))
                 })
             },
@@ -189,7 +176,6 @@ impl Shell {
         );
     }
 
-    /// Looks for an open copy of the PDF of the source shown, for the user to choose.
     pub(super) fn find_pdf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(note) = self.source_or_say(cx) {
             self.find_pdf_of(note, window, cx);

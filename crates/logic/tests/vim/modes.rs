@@ -1,5 +1,3 @@
-//! `i a I A o O v V Esc`, undo and redo.
-
 use logic::vim::{EditOp, Key, KeyCode, Mode, StrText};
 
 use super::editor::{Editor, I, L, N, Row, V, check};
@@ -20,7 +18,6 @@ pub const ROWS: &[Row] = &[
     ("a\nb|c", "Ox<Esc>", "a\n|x\nbc", N),
     ("|abc", "i<Esc>", "|abc", N),
     ("ab|c", "i<Esc>", "a|bc", N),
-    // Counts repeat what is typed.
     ("|a", "3ixy<Esc>", "xyxyx|ya", N),
     ("|a", "2Ax<Esc>", "ax|x", N),
     ("|a\nb", "2ox<Esc>", "a\nx\n|x\nb", N),
@@ -31,7 +28,6 @@ pub const ROWS: &[Row] = &[
     ("a|bcd", "vv", "a|bcd", N),
     ("a|bcd", "vV", "a|bcd", L),
     ("a|bcd", "Vv", "a|bcd", V),
-    // Escape drops an unfinished command.
     ("a|bcd", "2d<Esc>x", "a|cd", N),
 ];
 
@@ -81,7 +77,6 @@ fn keys_that_are_not_vims_go_to_the_editor() {
     assert_eq!(e.key(&save), [EditOp::Pass(save)]);
     e.press("<Esc>");
     assert_eq!(e.key(&Key::named(KeyCode::Right)), [EditOp::Pass(Key::named(KeyCode::Right))]);
-    // In the text they would type: normal mode keeps them.
     assert_eq!(e.key(&Key::named(KeyCode::Enter)), []);
     assert_eq!(e.key(&Key::char('Z')), []);
 }

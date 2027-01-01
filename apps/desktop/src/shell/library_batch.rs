@@ -1,5 +1,3 @@
-//! « Batch edit »: the notes it may act on, the preview of a choice, the job, and what it came to.
-
 use ::library::{
     batch::{Batch as Done, BatchAction, BatchPlan, describe_result, run_batch},
     batch_actions::BatchScope,
@@ -17,22 +15,17 @@ use crate::views::library::{
 };
 use library_jobs::Finished;
 
-/// What the dialog was opened on.
 #[derive(Clone)]
 pub(super) enum Aim {
-    /// The note in sight, if there is one.
     Here(Option<VaultPath>),
-    /// Notes the user selected.
     Notes(Vec<VaultPath>),
     Folder(VaultPath),
 }
 
-/// The notes to choose from, the likeliest first. All the references are always there.
 fn scopes(shelf: &Shelf, aim: &Aim) -> Result<Vec<BatchScope>, LibraryError> {
     let kindle = |note: &VaultPath| shelf.complete(note);
     let batch = shelf.batch(&kindle);
     let mut out = match aim {
-        // One not written yet, or gone since, links to nothing.
         Aim::Here(note) if note.as_ref().is_none_or(|note| !shelf.library.vault().exists(note)) => Vec::new(),
         Aim::Here(None) => Vec::new(),
         Aim::Here(Some(note)) => {
@@ -51,7 +44,6 @@ fn scopes(shelf: &Shelf, aim: &Aim) -> Result<Vec<BatchScope>, LibraryError> {
     };
     out.retain(|scope| !scope.files.is_empty());
     let all = batch.all_references()?;
-    // The folder of them all is not said twice.
     if matches!(aim, Aim::Folder(_)) {
         out.retain(|scope| scope.files != all.files);
     }
@@ -65,7 +57,6 @@ fn plan(shelf: &Shelf, notes: Vec<VaultPath>, action: &BatchAction) -> BatchPlan
 }
 
 impl Shell {
-    /// The command: on what is selected in the list in sight, or around the note in sight.
     pub(super) fn batch_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let selected = self.pane().list_view().map(|list| list.read(cx).selected()).unwrap_or_default();
         let aim = match selected.is_empty() {
@@ -75,21 +66,17 @@ impl Shell {
         self.batch_edit(aim, None, window, cx);
     }
 
-    /// The note in sight, as the library names it.
     fn note_here(&self) -> Option<VaultPath> {
         let shelf = self.library.shelf.as_ref()?;
         let path = self.pane().path.as_ref().filter(|_| self.pane().shows_note())?;
         shelf.index().vault().relative(path)
     }
 
-    /// `status`: the one the notes have, so that the next one is proposed.
     pub(super) fn batch_edit(&mut self, aim: Aim, status: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
-        // What is typed counts in the preview.
         self.each_pane(|this| this.keep_card(cx));
         self.flush(cx);
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         let settings = shelf.library.settings();
-        // A note that is not a source is the collection of those that link to it.
         let collection = match &aim {
             Aim::Here(Some(note)) if !shelf.library.is_reference(note) => format!("[[{}]]", note.stem()),
             _ => String::new(),
@@ -164,7 +151,6 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // One that renames also writes in the notes that link to them.
         let renames = matches!(action, BatchAction::RegenerateCitekey | BatchAction::Complete);
         let written = (!renames).then_some(notes.as_slice());
         if notes.is_empty() || !self.ready_for_library(written, cx) {
@@ -209,14 +195,12 @@ impl Shell {
         );
     }
 
-    /// « Undo » of a batch, a merge, a refresh, a repair or a new citekey.
     pub(super) fn take_back(&mut self, kept: Kept, window: &mut Window, cx: &mut Context<Self>) {
         if !self.ready_for_library(None, cx) {
             let still = tr("Save that note, then undo", "Enregistrez cette note, puis annulez");
             return self.say_with(Tone::Info, still, Some(Undo::Library(kept)), cx);
         }
         let label = tr("Undoing", "Annulation");
-        // Not begun, it takes nothing: the way back is still whole.
         let (undo, still) = (Undo::Library(kept.clone()), tr("Not undone yet", "Pas encore annulé"));
         let again = undo.clone();
         let began = self.start_whole_job(

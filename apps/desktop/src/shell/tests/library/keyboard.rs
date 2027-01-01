@@ -1,10 +1,6 @@
-//! The library from the keys alone: every command is in the palette and the help, Escape leaves what it opened, and the
-//! keys come back to the note.
-
 use super::*;
 use command_table::specs;
 
-/// Two commands on one key in one place: the second is never reached.
 #[test]
 fn no_two_commands_share_a_key() {
     let mut taken = std::collections::BTreeMap::new();
@@ -16,7 +12,6 @@ fn no_two_commands_share_a_key() {
     }
 }
 
-/// The commands of the library, by the label the palette shows.
 fn ours() -> Vec<(&'static str, &'static str)> {
     let specs = specs().into_iter().filter(|spec| spec.group == Some(logic::commands::Group::Library));
     specs.map(|spec| (spec.action, spec.label.unwrap_or_else(|| panic!("{} has no label", spec.action)))).collect()
@@ -34,7 +29,6 @@ fn escape_leaves_what_a_command_opened(cx: &mut TestAppContext) {
     watch(cx);
     let note = root.join("References/un.md");
     let mut opened = Vec::new();
-    // A new citekey is another name for the note, and opens nothing.
     for (action, label) in ours().into_iter().filter(|(action, _)| !action.ends_with("NewCitekey")) {
         shell.update_in(cx, |s, window, cx| s.open(&note, window, cx));
         settle(cx);
@@ -58,7 +52,6 @@ fn escape_leaves_what_a_command_opened(cx: &mut TestAppContext) {
     assert!(opened.len() > 8, "{opened:?}");
 }
 
-/// In a low window most of the form is under its edge: Tab brings what it reaches in sight, both ways.
 #[gpui::test]
 fn tab_shows_what_it_reaches(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "keyboard-tab");

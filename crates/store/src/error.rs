@@ -1,5 +1,3 @@
-//! Why an operation on the vault did not happen. In every case, nothing was overwritten.
-
 use std::{fmt, io};
 
 use logic::{
@@ -9,28 +7,19 @@ use logic::{
 
 #[derive(Debug)]
 pub enum StoreError {
-    /// Something already has this name, whatever its case or accent encoding.
     NameTaken(VaultPath),
     NotFound(VaultPath),
-    /// The file is no longer the one that was read: read it again and merge.
     ChangedOnDisk(VaultPath),
-    /// Not UTF-8, or binary. Such a file is never written as text.
     NotText(VaultPath),
-    /// A folder, a pipe or a device where a file was expected.
     NotAFile(VaultPath),
-    /// The path leads out of the vault, or to a place nothing may write: `.obsidian`.
     Outside(VaultPath),
-    /// The system refuses it to this user.
     Denied(VaultPath),
-    /// The text given is not a path in a vault.
     BadPath(PathError),
     Io(VaultPath, io::Error),
-    /// The index cannot be used. The vault itself is fine.
     Index(String),
 }
 
 impl StoreError {
-    /// What the disk answered about `path`.
     pub(crate) fn from_io(path: &VaultPath, e: io::Error) -> StoreError {
         let path = path.clone();
         match e.kind() {
@@ -43,7 +32,6 @@ impl StoreError {
 }
 
 impl StoreError {
-    /// What it is about, if it is about a file or a folder.
     pub fn path(&self) -> Option<&VaultPath> {
         match self {
             StoreError::NameTaken(p)
@@ -58,7 +46,6 @@ impl StoreError {
         }
     }
 
-    /// The reason alone, for a message that already names the file.
     pub fn why(&self) -> String {
         let why = match self {
             StoreError::NameTaken(_) => tr("this name is already taken", "ce nom est déjà pris"),
@@ -85,7 +72,6 @@ impl fmt::Display for StoreError {
     }
 }
 
-/// The vault's own folder has no path: it is named.
 fn shown(path: &VaultPath) -> &str {
     if path.is_root() { tr("the vault", "le coffre") } else { path.as_str() }
 }

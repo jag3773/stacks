@@ -1,6 +1,3 @@
-//! A note put at the end of another, with the links that lead to it, and back.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -27,7 +24,6 @@ fn a_merged_note_goes_to_the_trash_and_its_links_lead_to_the_other() {
     let mut index = s.index();
     let merged = index.merge_note(&path("d/Old.md"), &path("Host.md")).unwrap();
     assert!(merged.failed.is_empty(), "{merged:?}");
-    // The properties stay in the trash; the links of the text still reach their files.
     assert_eq!(
         text(&s, "Host.md"),
         "---\ntags: a\n---\r\n# Host\r\n\r\ntext\r\n\r\n# Old\r\n\r\nsee [beside](d/Near.md) and [[Host]] and [[#Part]]\r\n\r\n## Part\r\n"
@@ -43,7 +39,6 @@ fn a_merged_note_goes_to_the_trash_and_its_links_lead_to_the_other() {
     index.rebuild().unwrap();
     assert_eq!(index.dump(), dump, "the index followed");
 
-    // Undone: every byte is back.
     let done = index.undo_merge(&merged).unwrap();
     assert!(done.failed.is_empty(), "{done:?}");
     assert_eq!(
@@ -76,7 +71,6 @@ fn a_note_is_not_merged_into_itself_nor_into_another_file() {
     assert_eq!(text(&s, "Host.md"), HOST);
 }
 
-/// Another program writes in a note of the merge, at any moment of it: undoing the merge never takes its text away.
 #[test]
 fn what_another_program_writes_during_a_merge_outlives_its_undo() {
     let s = vault("merge-during");
@@ -92,7 +86,6 @@ fn what_another_program_writes_during_a_merge_outlives_its_undo() {
             threads.spawn(|| {
                 std::thread::sleep(std::time::Duration::from_micros(round * 40));
                 let staged = s.root.join("other.tmp");
-                // As an editor saves: what it had read, and one line more, if nobody wrote in between.
                 let was = text(&s, name);
                 fs::write(&staged, format!("{was}\ntheirs")).unwrap();
                 if text(&s, name) == was {
@@ -112,7 +105,6 @@ fn what_another_program_writes_during_a_merge_outlives_its_undo() {
     assert!(lost.is_empty(), "lost in the rounds {lost:?}");
 }
 
-/// The note that goes is written by another program meanwhile: what it wrote is in the merge, or the note stays.
 #[test]
 fn what_another_program_writes_in_a_note_being_merged_does_not_go_to_the_trash_unread() {
     let s = vault("merge-source");

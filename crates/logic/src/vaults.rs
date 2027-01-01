@@ -1,31 +1,18 @@
-//! The vaults Stacks has opened, to switch between them in a keystroke: their list (file `vaults` of the
-//! config folder), and what each one had on screen when it was left (file `session-{id}`). Pure: the
-//! shell reads and writes the files.
-
 use std::path::{Path, PathBuf};
 
-/// A vault of the list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Known {
-    /// Names its session file. A new vault takes one more than the highest id listed, so the id of a vault
-    /// taken off the list can come back; its session file was deleted with it, so nothing carries over.
     pub id: u32,
     pub path: PathBuf,
-    /// The short name the user gave it; the folder's name otherwise.
     pub name: Option<String>,
-    /// Its colour, an index in `COLORS`: the band at the top of the rail.
     pub color: Option<usize>,
-    /// Last opened, in seconds since 1970; 0 when unknown.
     pub used: u64,
-    /// Its notes, as counted when it was last open.
     pub notes: Option<usize>,
 }
 
-/// How many colours a vault can wear: the five hues of the highlights (yellow, green, blue, pink, purple).
 pub const COLORS: usize = 5;
 
 impl Known {
-    /// What the switcher calls it: its short name, or its folder's.
     pub fn label(&self) -> String {
         match &self.name {
             Some(name) => name.clone(),
@@ -37,9 +24,6 @@ impl Known {
     }
 }
 
-/// The list as written: one vault a line, in the user's order, its fields separated by tabulations:
-/// `id`, path, name (may be empty), colour (may be empty), last use, notes (may be empty). A line that
-/// cannot be read is dropped, and so is a second line for the same path or the same id.
 pub fn read(text: &str) -> Vec<Known> {
     let mut list: Vec<Known> = Vec::new();
     for line in text.lines() {
@@ -65,7 +49,6 @@ pub fn write(list: &[Known]) -> String {
     let opt = |value: Option<String>| value.unwrap_or_default();
     list.iter()
         .map(|k| {
-            // A tabulation or a line break in a name would break the line: they become spaces.
             let name = k.name.as_deref().map(|n| n.replace(['\t', '\n', '\r'], " "));
             format!(
                 "{}\t{}\t{}\t{}\t{}\t{}\n",
@@ -80,8 +63,6 @@ pub fn write(list: &[Known]) -> String {
         .collect()
 }
 
-/// The vault at `path` was just opened, at `now`: its last use is updated, or it joins the end of the list
-/// with a new id. Returns its place in the list.
 pub fn remember(list: &mut Vec<Known>, path: &Path, now: u64) -> usize {
     if let Some(at) = list.iter().position(|k| k.path == path) {
         list[at].used = now;
@@ -92,7 +73,6 @@ pub fn remember(list: &mut Vec<Known>, path: &Path, now: u64) -> usize {
     list.len() - 1
 }
 
-/// Moves the vault at `at` one place up (`up`) or down; false when it is already at that end.
 pub fn shift(list: &mut [Known], at: usize, up: bool) -> bool {
     let to = match up {
         true => at.checked_sub(1),
@@ -107,8 +87,6 @@ pub fn shift(list: &mut [Known], at: usize, up: bool) -> bool {
     }
 }
 
-/// What a vault had on screen when it was left: its panel (`Nav`'s line), its recent notes, most recent
-/// first, and its panes and tabs (the shell's `panes` format, kept as is).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Session {
     pub panel: String,
@@ -116,8 +94,6 @@ pub struct Session {
     pub panes: String,
 }
 
-/// A session file: `panel <line>`, then one `recent <path>` line per note, then `panes` alone on its line
-/// followed by the panes' own lines, up to the end.
 pub fn write_session(session: &Session) -> String {
     let mut text = format!("panel {}\n", session.panel.trim());
     for path in &session.recent {
@@ -128,18 +104,13 @@ pub fn write_session(session: &Session) -> String {
     text
 }
 
-/// The session of a vault whose folder moved from `old` to `new`: its recent notes and tabs under `old` now
-/// point under `new`. Only paths inside `old` change: `/v/Notes-archive` stays as it is when `/v/Notes` moves.
 pub fn relocate(session: Session, old: &Path, new: &Path) -> Session {
     let moved = |path: &Path| match path.strip_prefix(old) {
-        // `join` of nothing would end a file with a slash.
         Ok(rest) if rest.as_os_str().is_empty() => new.to_path_buf(),
         Ok(rest) => new.join(rest),
         Err(_) => path.to_path_buf(),
     };
     let recent = session.recent.iter().map(|p| moved(p)).collect();
-    // The panes: a version line, then one line per pane, its tabs between tabulations, the shown one
-    // marked `*`, a tool written `@name`.
     let mut panes = String::with_capacity(session.panes.len());
     for (i, line) in session.panes.split_inclusive('\n').enumerate() {
         let (body, end) = line.strip_suffix('\n').map_or((line, ""), |body| (body, "\n"));
@@ -203,7 +174,6 @@ mod tests {
             known(1, "/media/clé/Perso"),
         ];
         assert_eq!(read(&write(&list)), list);
-        // A tabulation in a name becomes a space; the line stays whole.
         let odd = vec![Known { name: Some("a\tb".into()), ..known(1, "/v") }];
         assert_eq!(read(&write(&odd))[0].name.as_deref(), Some("a b"));
     }
@@ -212,7 +182,6 @@ mod tests {
     fn a_damaged_line_is_dropped_and_the_rest_kept() {
         let text = "x\t/bad\n2\t/v/A\t\t\t10\t\n2\t/v/Again\n3\t/v/A\n4\t/v/B\tB\t9\tnope\t7\n\n5\t\n";
         let list = read(text);
-        // Same id or same path a second time: dropped. A colour out of range is no colour.
         assert_eq!(list.iter().map(|k| k.id).collect::<Vec<_>>(), [2, 4]);
         assert_eq!((list[0].used, list[0].notes, list[0].name.clone()), (10, None, None));
         assert_eq!((list[1].color, list[1].used, list[1].notes), (None, 0, Some(7)));
@@ -253,7 +222,6 @@ mod tests {
         };
         let moved = relocate(session, Path::new("/v/Notes"), Path::new("/w/Perso"));
         assert_eq!(moved.recent, [PathBuf::from("/w/Perso/A.md"), PathBuf::from("/v/Notes-archive/B.md")]);
-        // Moved paths are joined with the system's separator, as the vault's own paths are.
         let new = |rest: &str| Path::new("/w/Perso").join(rest).display().to_string();
         assert_eq!(
             moved.panes,
@@ -271,7 +239,6 @@ mod tests {
         };
         assert_eq!(read_session(&write_session(&session)), session);
         assert_eq!(read_session(""), Session::default());
-        // An old or hand-edited file without `panes`: what it has is read.
         assert_eq!(read_session("recent /v/A.md\r\n").recent, [PathBuf::from("/v/A.md")]);
     }
 }

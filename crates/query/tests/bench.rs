@@ -1,6 +1,3 @@
-//! What a view costs on 21,000 notes. Not part of the usual run:
-//! `cargo nextest run -p query --release --run-ignored only --no-capture`.
-
 use std::time::Instant;
 
 use logic::base::{StarterBase, parse_base, starter_base};
@@ -9,9 +6,7 @@ use query::View;
 use store::{Index, Vault, VaultPath};
 
 const NOTES: usize = 21_000;
-/// How many of them are the library.
 const SOURCES: usize = 3_000;
-/// The plan's, for every note of a big vault.
 const BUDGET: f64 = 100.;
 
 #[test]
@@ -46,13 +41,11 @@ views:
   - {{name: tags, order: [file.name, file.tags, file.mtime], filters: 'file.hasTag(\"library\")'}}"
     ))
     .unwrap();
-    // The library's own list, which finds a file for every source.
     let formats = ["pdf".to_string(), "epub".to_string()];
     let own = StarterBase { folder: "Refs/Library", fields: &[], statuses: &[], formats: &formats, legacy_pdf: "pdf" };
     let own = parse_base(&starter_base(&own)).unwrap();
     let views = base.views.iter().enumerate().map(|(n, view)| (&base, n, view)).chain([(&own, 0, &own.views[0])]);
     for (base, n, view) in views {
-        // The first asks the disk; a reader comes back to the same pages.
         let mut times: Vec<f64> = Vec::new();
         let mut found = Default::default();
         for _ in 0..5 {

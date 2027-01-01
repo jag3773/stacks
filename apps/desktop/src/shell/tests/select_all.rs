@@ -1,10 +1,7 @@
-//! Select All and the properties the card hides: what is not seen is not erased.
-
 use super::properties::{NOTE, open};
 use super::*;
 use crate::views::editor::Shown as Front;
 
-/// The front matter of the note, and what follows it.
 fn halves() -> (&'static str, &'static str) {
     NOTE.split_at(NOTE.find("# Titre").unwrap())
 }

@@ -1,13 +1,3 @@
-//! Reading on a tablet: a source's PDF is copied to a folder a reading app syncs with, and comes home when it
-//! changed there, with its annotations.
-//!
-//! The rule above all others: no copy that may hold work found nowhere else is replaced. When both changed,
-//! or it is not sure that one follows from the other, the user chooses and both are kept.
-//!
-//! This module writes the settings' `tabletSent`, through `Exclusive::change_settings`, and the files of the
-//! tablet folder, through the `TabletHost`. The app watches that folder and calls `check_one`; the changes it
-//! sees in the vault may be those of this module.
-
 mod back;
 mod command;
 mod find;
@@ -31,13 +21,10 @@ use crate::{
 use back::Looked;
 use find::Target;
 
-/// How the copy on the tablet compares with the one that was synced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReturnState {
     Unchanged,
-    /// Only the tablet's copy changed.
     Returned,
-    /// Both changed.
     Conflict,
 }
 
@@ -55,7 +42,6 @@ pub fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Why a state of both copies is written down.
 #[derive(Clone, Copy, PartialEq)]
 enum Event {
     Sent,
@@ -63,15 +49,12 @@ enum Event {
     Checked,
 }
 
-/// Both copies as they were at a sync.
 struct Synced {
     vault_hash: String,
     external_hash: String,
     stat: FileStat,
 }
 
-/// The round trip of one library. One operation runs at a time: a burst of the watch and a check never bring
-/// the same file back twice.
 pub struct RoundTrip<'a> {
     pub library: &'a Library,
     pub host: &'a dyn TabletHost,
@@ -82,7 +65,6 @@ pub struct RoundTrip<'a> {
 }
 
 impl<'a> RoundTrip<'a> {
-    /// `turn` is shared by every `RoundTrip` of the library.
     pub fn new(
         library: &'a Library,
         host: &'a dyn TabletHost,
@@ -94,7 +76,6 @@ impl<'a> RoundTrip<'a> {
         RoundTrip { library, host, reader, extraction, ui, turn }
     }
 
-    /// The tablet folder, if one is set and can be reached.
     fn folder(&self) -> Result<String, LibraryError> {
         let folder = trim(&self.library.settings().tablet_folder).to_string();
         if folder.is_empty() {
@@ -111,7 +92,6 @@ impl<'a> RoundTrip<'a> {
         Ok(folder)
     }
 
-    /// Copies the PDF of a note to the tablet folder. It gives what to tell the user.
     pub async fn send(&self, note: &VaultPath) -> Result<String, LibraryError> {
         let _turn = self.turn.lock().await;
         self.library.assert_active()?;
@@ -120,7 +100,6 @@ impl<'a> RoundTrip<'a> {
             return Err(invalid(format!("{} {}", note.stem(), tr("has no PDF to send.", "n'a pas de PDF à envoyer."))));
         };
         let settings = self.library.settings();
-        // A file sent before keeps its name there, even if it was renamed in the vault since.
         let known = settings.tablet_sent.iter().find(|(_, rec)| rec.attachment == pdf.as_str());
         let name = known.map_or(pdf.name(), |(name, _)| name).to_string();
         let rec = settings.tablet_sent.get(&name);
@@ -141,7 +120,6 @@ impl<'a> RoundTrip<'a> {
                 self.record(&name, &target, synced, Event::Sent).await?;
                 return Ok(format!("{name} {}", tr("is already in the tablet folder.", "est déjà sur la tablette.")));
             }
-            // Never over reading that was not brought back.
             if rec.is_none_or(|rec| theirs != rec.external_hash) {
                 return Err(unread(&name));
             }
@@ -157,7 +135,6 @@ impl<'a> RoundTrip<'a> {
         Ok(format!("{name} {}", tr("was sent to the tablet folder.", "a été envoyé sur la tablette.")))
     }
 
-    /// Writes down the state of both copies, under the file's name in the tablet folder.
     async fn record(&self, name: &str, target: &Target, now: Synced, event: Event) -> Result<(), LibraryError> {
         let time = iso_time(self.library.clock().now_ms());
         self.library.exclusive().await?.change_settings(|settings| {
@@ -180,8 +157,6 @@ impl<'a> RoundTrip<'a> {
         })
     }
 
-    /// Looks at every PDF of the tablet folder: at the start, or when the user asks (`explicit`), who is then
-    /// told the outcome. It gives how many came back.
     pub async fn check_all(&self, explicit: bool) -> Result<usize, LibraryError> {
         let _turn = self.turn.lock().await;
         self.library.assert_active()?;
@@ -212,18 +187,15 @@ impl<'a> RoundTrip<'a> {
         Ok(count)
     }
 
-    /// Looks at one file of the tablet folder, for the watch. It says whether it came back.
     pub async fn check_one(&self, name: &str) -> Result<bool, LibraryError> {
         let _turn = self.turn.lock().await;
         self.library.assert_active()?;
         match self.folder() {
             Ok(folder) => Ok(self.look_at(&folder, name).await? == Looked::Back),
-            // The disk of the folder was unplugged, or the round trip turned off.
             Err(_) => Ok(false),
         }
     }
 
-    /// One file; what goes wrong with it is told, and does not stop the others. Only a stop is an error.
     async fn look_at(&self, folder: &str, name: &str) -> Result<Looked, LibraryError> {
         if !name.to_lowercase().ends_with(".pdf") {
             return Ok(Looked::Unchanged);
@@ -239,7 +211,6 @@ impl<'a> RoundTrip<'a> {
         }
     }
 
-    /// Keeps the records right after a file or a folder of the vault is renamed.
     pub async fn on_vault_rename(&self, from: &VaultPath, to: &VaultPath) -> Result<(), LibraryError> {
         let moved = |path: &str| -> Option<String> {
             let path = VaultPath::new(path).ok().filter(|path| path.is_in(from))?;
@@ -281,7 +252,6 @@ fn unread(name: &str) -> LibraryError {
     invalid(format!("{copy} {name} {why}"))
 }
 
-/// A time as JavaScript's `toISOString` writes it.
 fn iso_time(ms: u64) -> String {
     let (year, month, day) = day_of((ms / 86_400_000) as i64);
     let (s, rest) = (ms / 1000 % 86_400, ms % 1000);

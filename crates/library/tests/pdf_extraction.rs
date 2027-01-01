@@ -1,6 +1,3 @@
-//! From a PDF to the section of a note, through PDFium: the cases of the plugin's `annotations.test.ts`
-//! that read PDFs, and the parity of the fixtures with what the plugin wrote for them.
-
 #[path = "../../pdf/tests/common/mod.rs"]
 mod common;
 mod pdfium_reader;
@@ -25,7 +22,6 @@ fn one_page(text: Vec<Text>, annots: Vec<Annot>) -> ExtractResult {
     extract(&[PageOf { text, annots }])
 }
 
-/// A mark from `x1` to `x2` on the line at `y`.
 fn mark(subtype: &'static str, x1: f64, x2: f64, y: f64, color: &'static [f64]) -> Annot<'static> {
     Annot { quads: line_quad(x1, x2, y), color, ..annot(subtype, [x1, y - 5., x2, y + 12.]) }
 }
@@ -48,8 +44,6 @@ fn extraction_matches_the_plugin() {
         let note = apply_annotation_block("## Annotations\n", &block, "## Annotations");
         let ours = note.strip_prefix("## Annotations\n\n").unwrap();
         let theirs = String::from_utf8(fixture(&format!("{name}.expected.md"))).unwrap();
-        // A CMYK colour, cyan here and blue there, and an empty one, black here and none there: PDFium
-        // reads them otherwise. The callout differs, no more.
         let known = ["> [!example] Image", "> [!quote] Quote"];
         let differ: Vec<_> = ours.lines().zip(theirs.lines()).filter(|(a, b)| a != b).collect();
         if name == "extra-edge-cases" {
@@ -69,7 +63,6 @@ fn highlighted_text_is_the_words_under_the_highlight_not_the_whole_line() {
     if !pdfium() {
         return;
     }
-    // "quick brown" in Helvetica runs from about x = 96 to x = 160.
     let line = text(72., 700., "The quick brown fox jumps over the lazy dog.");
     let r = one_page(vec![line], vec![mark("Highlight", 96., 160., 700., &[1., 0.83, 0.])]);
     let [a] = &r.annotations[..] else { panic!("{r:?}") };
@@ -102,7 +95,6 @@ fn comments_replies_sticky_notes_page_labels_order_and_skipped_drawings() {
     let lines = vec![text(72., 700., "First line on the page."), text(72., 600., "Lower line on the page.")];
     let note = |rect, contents, reply_to| Annot { contents: Some(contents), reply_to, ..annot("Text", rect) };
     let lower = mark("Highlight", 72., 300., 600., &[0.37, 0.7, 0.21]);
-    // Out of reading order on purpose.
     let annots = vec![
         Annot { contents: Some("Follow this up\nsecond line"), ..lower },
         mark("Highlight", 72., 300., 700., &[0.18, 0.66, 0.9]),
@@ -134,11 +126,9 @@ fn highlights_in_a_monospaced_font_select_exactly_the_covered_words() {
     }
     let sentence = "The minimum width is measured in millimeters.";
     let line = || vec![Text { courier: true, ..text(72., 700., sentence) }];
-    // Each letter of Courier is 7.2 points wide here.
     let r = one_page(line(), vec![mark("Highlight", 201.6, 302.4, 700., YELLOW)]);
     assert_eq!(r.annotations[0].text, "is measured in");
     assert_eq!(r.pages_without_text, [0; 0]);
-    // A narrow highlight over each word gives that word alone.
     let words: Vec<&str> = sentence.split(' ').collect();
     let mut at = 72.;
     let marks = words.iter().map(|word| {

@@ -1,10 +1,5 @@
-//! Addresses on the network, read from their text alone.
-
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-/// The host is this computer or one of the local network: a page of the web has no reason to send there, where
-/// a router or another program would answer it.
-// ponytail: a public name that leads to such an address is not known without asking for it.
 pub fn is_nearby(host: &str) -> bool {
     let host = host.trim_matches(['[', ']']).trim_end_matches('.').to_ascii_lowercase();
     match host.parse() {

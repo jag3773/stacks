@@ -1,5 +1,3 @@
-//! The program `killed` starts and kills.
-
 use std::path::PathBuf;
 
 use futures::{FutureExt, future::BoxFuture, lock::Mutex};
@@ -21,7 +19,6 @@ use super::{
     *,
 };
 
-/// The computer, but for the waits.
 struct Quick(Computer);
 
 impl TabletHost for Quick {
@@ -68,7 +65,6 @@ impl Extraction for Extract<'_> {
     }
 }
 
-/// The program, as it is started each time.
 #[test]
 fn the_child() {
     let Ok(job) = std::env::var(JOB) else { return };
@@ -93,7 +89,6 @@ fn the_child() {
             assert!(done.left.is_empty(), "{:?}", done.left);
         }
         "undo" => {
-            // Killed before the backup was announced, the import had changed nothing.
             if !shelf.library.settings().last_import_backup.is_empty() {
                 let undone = block_on(shelf.undo_import()).unwrap();
                 assert!(undone.skipped.is_empty(), "{undone:?}");

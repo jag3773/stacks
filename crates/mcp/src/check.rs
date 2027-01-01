@@ -1,5 +1,3 @@
-//! One temporary vault per test. The tools are called the way a client calls them.
-
 use std::{
     fs,
     path::PathBuf,
@@ -17,8 +15,6 @@ fn scratch() -> PathBuf {
         std::env::temp_dir().join(format!("stacks-mcp-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
-    // Reached through a link, as macOS's temp folder (`/var` → `/private/var`) and Windows'
-    // canonical paths (`\\?\C:`) are: a path given by an agent must still find the index's note.
     #[cfg(unix)]
     {
         let link = root.with_extension("via");
@@ -154,9 +150,7 @@ fn names_aliases_and_a_change_on_disk() {
     touch(&root.join("Named.md"), 3_000);
     let mut vault = open(&root);
     let first = ok(notes::read_note(&vault, &json!({"note": "Alpha"})));
-    // The nearest to the top, not the last one written: a link means the same note tomorrow.
     assert_eq!(first["path"], "Alpha.md");
-    // The alias is not the note that is also named that way: a real name wins, and here `nom` is only an alias.
     assert_eq!(ok(notes::read_note(&vault, &json!({"note": "nom"})))["path"], "Alpha.md");
     fs::write(root.join("Fresh.md"), "# Fresh\n\njust written\n").unwrap();
     vault.refresh();
@@ -218,7 +212,6 @@ fn editing_a_heading_rewrites_links_to_it() {
         fs::read_to_string(root.join("L.md")).unwrap(),
         "# L\n[[A#Né ✓ part]] ![[A#Né ✓ part]] [[A#Other]] [[A#Né ✓ part|x]]\n"
     );
-    // Two headings changed at once: ambiguous, links stay.
     ok(notes::edit_note(
         &mut vault,
         &json!({"note": "A", "edits": [{"old": "## Other", "new": "## Z"}, {"old": "## Né ✓ part", "new": "## Y"}]}),
@@ -237,7 +230,6 @@ fn icons_follow_a_rename() {
     let mut vault = open(&root);
     ok(notes::rename_note(&mut vault, &json!({"note": "A", "name": "B"})));
     ok(notes::rename_note(&mut vault, &json!({"note": "X", "folder": "Other"})));
-    // A title edit renames the file too.
     ok(notes::edit_note(&mut vault, &json!({"note": "T", "edits": [{"old": "# T", "new": "# U"}]})));
     let icons = fs::read_to_string(root.join(".stacks-icons")).unwrap();
     assert_eq!(icons, "bolt\tU.md\nheart\tDir\nheart\tOther/X.md\nstar\tB.md\n");
@@ -274,7 +266,6 @@ fn editing_renames_and_comments_follow_the_app() {
         ok(notes::edit_note(&mut vault, &json!({"note": "Old.md", "edits": [{"old": "# Old", "new": "# New"}]})));
     assert_eq!(renamed["renamed"], true);
     assert_eq!(renamed["path"], "New.md");
-    // The link meant the note at the top, which was renamed, not the other one.
     assert_eq!(renamed["rewritten"], 1);
     let link = fs::read_to_string(root.join("Link.md")).unwrap();
     assert!(link.contains("[[New#part|the old]]"), "{link}");
@@ -330,7 +321,6 @@ fn bytes_on_disk_stay_bytes() {
     ok(notes::edit_note(&mut vault, &json!({"note": "Crlf", "edits": [{"old": "word", "new": "autre"}]})));
     let text = fs::read_to_string(root.join("Crlf.md")).unwrap();
     assert!(text.starts_with('\u{feff}') && text.contains("\r\n") && text.contains("a: 1") && text.contains("autre"));
-    // What is added ends its lines as the note does.
     ok(notes::append_to_note(&mut vault, &json!({"note": "Crlf", "text": "one\ntwo"})));
     ok(notes::append_to_note(&mut vault, &json!({"note": "Crlf", "text": "three", "under": "Crlf"})));
     let text = fs::read_to_string(root.join("Crlf.md")).unwrap();
@@ -340,7 +330,6 @@ fn bytes_on_disk_stay_bytes() {
     assert!(daily["path"].as_str().unwrap().contains("2026-01-02"));
     assert!(fs::read_to_string(root.join("2026-01-02.md")).unwrap().contains("a line"));
     assert!(err(notes::daily_note(&mut vault, &json!({"date": "yesterday"}))).contains("YYYY-MM-DD"));
-    // A day the calendar does not have, and the last day of a leap February.
     assert!(err(notes::daily_note(&mut vault, &json!({"date": "2026-02-30"}))).contains("YYYY-MM-DD"));
     assert!(err(notes::daily_note(&mut vault, &json!({"date": "2026-13-01"}))).contains("YYYY-MM-DD"));
     ok(notes::daily_note(&mut vault, &json!({"date": "2028-02-29"})));
@@ -504,7 +493,6 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
     let id = |key: &str| held["shapes"].as_array().unwrap().iter().find(|s| s["text"] == key).unwrap()["id"].clone();
     assert_eq!(parent("app"), id("Host"));
     assert_eq!(parent("Unit"), id("app"));
-    // A link to a held shape places its holder: the node comes after the agent, not beside it.
     let layered = ok(draw::create_diagram(
         &mut vault,
         &json!({
@@ -538,8 +526,6 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
     assert!(
         talk["links"].as_array().unwrap().iter().all(|l| l["from"]["life"].is_number() && l["to"]["life"].is_number())
     );
-    // A UML sequence drawn from shapes, not Mermaid: an alt with two branches, then an opt wrapped
-    // inside the first one, and a message moved.
     let msg = |k: &str, from: &str, to: &str, relation: &str| json!({"key": k, "from": from, "to": to, "relation": relation, "text": k});
     let lives = json!([{"key": "a", "form": "lifeline", "text": "Agent"}, {"key": "s", "form": "lifeline", "text": "A server with a long name"}, {"key": "d", "form": "lifeline", "text": "Disk"}]);
     let links = json!([
@@ -567,7 +553,6 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
         (link("done")["dashed"].as_bool(), link("event")["end"].as_str(), link("event")["dashed"].as_bool()),
         (Some(true), Some("arrow"), Some(false))
     );
-    // Lifelines side by side by their width: no head runs into the next.
     let heads: Vec<(f64, f64)> = read["shapes"]
         .as_array()
         .unwrap()
@@ -588,7 +573,6 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
     let order =
         |text: &str| edited["links"].as_array().unwrap().iter().find(|l| l["text"] == text).unwrap()["order"].as_u64();
     assert_eq!((order("event"), order("call")), (Some(0), Some(1)));
-    // What cannot be: a skipped message, more branches than guards, a shape for a message, a ref.
     let mut refuse = |fragments: Value| {
         err(draw::create_diagram(
             &mut vault,
@@ -641,7 +625,6 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
         err(draw::edit_diagram(&mut vault, &json!({"path": "Types.svg", "ops": [{"op": "relayout"}]})))
             .contains("read-only")
     );
-    // The server speaks English (`lang::speak_english`); tests run in French.
     let library = logic::lang::in_english(|| ok(draw::library(&json!({"family": "sequence"}))));
     let every = logic::lang::in_english(|| ok(draw::library(&json!({}))));
     assert!(
@@ -788,8 +771,6 @@ fn five_thousand_notes_stay_searchable() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// Templates and families are asked for by their stable key: each one is reachable, in either
-/// language, and the key does not depend on where the entry sits in the list.
 #[test]
 fn every_template_and_family_is_reachable_by_its_key() {
     let root = scratch();
@@ -824,7 +805,6 @@ fn every_template_and_family_is_reachable_by_its_key() {
     fs::remove_dir_all(root).unwrap();
 }
 
-/// A note that cannot be rewritten is counted in `relink_errors`, the others still follow.
 #[cfg(unix)]
 #[test]
 fn a_note_that_cannot_be_relinked_is_counted() {
@@ -838,7 +818,6 @@ fn a_note_that_cannot_be_relinked_is_counted() {
     let moved = ok(notes::rename_note(&mut vault, &json!({"note": "Solo", "name": "Only"})));
     fs::set_permissions(root.join("ro"), fs::Permissions::from_mode(0o755)).unwrap();
     assert!(fs::read_to_string(root.join("Fine.md")).unwrap().contains("[[Only]]"));
-    // Running as root, nothing is refused: only check the count where the folder really was locked.
     let stuck = fs::read_to_string(root.join("ro/Stuck.md")).unwrap().contains("[[Solo]]");
     assert_eq!(moved["relink_errors"], u64::from(stuck));
     assert_eq!(moved["rewritten"], if stuck { 1 } else { 2 });
@@ -860,7 +839,6 @@ fn the_daily_note_goes_where_the_obsidian_settings_say() {
     let made = ok(notes::daily_note(&mut vault, &json!({"date": "2026-01-02"})));
     assert_eq!(made["path"], "Journal/2026/01/02.md");
     assert_eq!(fs::read_to_string(root.join("Journal/2026/01/02.md")).unwrap(), "# 2.1.2026\n");
-    // The same day of another month is another note; the first is found again.
     ok(notes::daily_note(&mut vault, &json!({"date": "2026-02-02", "append": "x"})));
     ok(notes::daily_note(&mut vault, &json!({"date": "2026-01-02", "append": "y"})));
     assert_eq!(fs::read_to_string(root.join("Journal/2026/01/02.md")).unwrap().matches('y').count(), 1);

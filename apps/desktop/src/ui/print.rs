@@ -1,10 +1,3 @@
-//! A note laid out on A4 pages for print: one SVG per page, with its headings, lists, quotes,
-//! code, tables, pictures and figures, in Stacks Light on white whatever the window's theme.
-//! Pure functions: the pictures and the embedded notes come from the caller (`find`).
-//!
-//! Each source line is a line of the page, as in the editor. The text stays text (`<text>`),
-//! so the PDF made of these pages can be searched and copied.
-
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
@@ -20,50 +13,34 @@ use logic::lang::{colon, tr};
 use logic::markdown::{self as md, Kind, Link};
 use platform::{figure, svg};
 
-/// A4, in points.
 pub const PAGE: (f32, f32) = (595.28, 841.89);
-/// 20 mm.
 const MARGIN: f32 = 56.69;
 const WIDTH: f32 = PAGE.0 - 2. * MARGIN;
-/// Room for the text; the page number sits in the bottom margin.
 const HEIGHT: f32 = PAGE.1 - 2. * MARGIN;
 const BODY: f32 = 10.5;
 const LEAD: f32 = 1.5;
 const MONO: f32 = 8.5;
-/// A CSS pixel, in points.
 const PX: f32 = 0.75;
-// ponytail: lines are measured with the advances of the app's own fonts (`FACES`) whatever font the
-// pages are written in: a chosen font much wider or narrower than them wraps a little off (runs can
-// touch or leave a gap). Measure with the chosen font's metrics if that shows.
 
-/// What a picture or an embed of the note stands for, as the caller found it.
 pub enum Found {
-    /// A PNG, JPEG or GIF file, as read, that can be drawn (see `picture`).
     Picture(Vec<u8>),
-    /// The text of an SVG file.
     Svg(String),
-    /// The text of the embedded part of a note.
     Section(String),
-    /// Not found, or not readable.
     Missing,
 }
 
-/// A web link of a page: x, y, width, height in points from the top left, and its address.
 pub type Area = ([f32; 4], String);
 
-/// A page: its SVG, and its web links (x, y, width, height in points from the top left, address).
 pub struct Page {
     pub svg: String,
     pub links: Vec<Area>,
 }
 
-/// The pages of a note, and what could not be printed in it (pictures, embeds, figures).
 pub struct Printed {
     pub pages: Vec<Page>,
     pub missing: Vec<String>,
 }
 
-/// Lays out `text` on pages, written in `fonts` (the user's, text and code). `find` is asked for each picture and embed, by the path or name written.
 pub fn print(text: &str, fonts: Fonts, find: &dyn Fn(&str) -> Found) -> Printed {
     let ink = Ink::new(fonts);
     let mut out = Rows { rows: Vec::new(), missing: Vec::new(), group: 0, gap: 0., boxed: 0 };
@@ -74,7 +51,6 @@ pub fn print(text: &str, fonts: Fonts, find: &dyn Fn(&str) -> Found) -> Printed 
     Printed { pages: paginate(&out.rows, &ink), missing: out.missing }
 }
 
-/// The print colours: Stacks Light's text, accent and code tints, on white.
 struct Ink {
     text: String,
     soft: String,
@@ -86,7 +62,6 @@ struct Ink {
     number: String,
     look: figure::Look,
     rgb: [u8; 3],
-    /// The fonts the pages are written in (text, code), named in the SVG and used to draw it.
     fonts: Fonts,
 }
 
@@ -114,21 +89,15 @@ impl Ink {
     }
 }
 
-// ----- Measuring: the advances of the app's fonts, with no shaping (no kerning).
-
-/// One slot per file of `FONT_FILES`, in the same order: a file that fails to parse leaves its own slot empty
-/// and moves no other face.
 static FACES: LazyLock<[Option<Face<'static>>; FONT_FILES.len()]> =
     LazyLock::new(|| std::array::from_fn(|i| Face::parse(FONT_FILES[i], 0).ok()));
 
-/// Font of a piece of text: the base (body or heading) and the inline styles.
 #[derive(Clone, Copy, PartialEq)]
 struct Font {
     serif: bool,
     size: f32,
 }
 
-/// Index in `FONT_FILES` of the face that draws `style` over `font`.
 fn face(style: u16, font: Font) -> usize {
     let (bold, italic) = (style & md::BOLD != 0, style & md::ITALIC != 0);
     match () {
@@ -138,14 +107,10 @@ fn face(style: u16, font: Font) -> usize {
     }
 }
 
-/// Size of `style` over `font`: inline code a little smaller.
 fn size(style: u16, font: Font) -> f32 {
     if style & md::CODE != 0 && !font.serif && font.size > MONO { font.size * 0.9 } else { font.size }
 }
 
-/// Advance of `c`, in points.
-// ponytail: a character missing from the app's fonts (CJK, emoji) is measured at one em, or half
-// of it when narrow; the system font that draws it may differ a little. Ask fontdb for the real face if it shows.
 fn advance(c: char, style: u16, font: Font) -> f32 {
     let size = size(style, font);
     let wide = match c.width() {
@@ -161,46 +126,35 @@ fn advance(c: char, style: u16, font: Font) -> f32 {
     }
 }
 
-// ----- Inline text: the characters shown, with their styles.
-
-/// A character as printed: its style flags (see `markdown`), its web link, its width.
 #[derive(Clone)]
 struct Glyph {
     c: char,
     style: u16,
     link: Option<usize>,
     w: f32,
-    /// Colour of its highlight (see `markdown::MARKS`).
     mark: u8,
 }
 
-/// A line of text and the web addresses its glyphs point at.
 #[derive(Default)]
 struct Inline {
     glyphs: Vec<Glyph>,
     urls: Vec<String>,
-    /// Emoji drawn as a box (see `tame`).
     boxed: usize,
 }
 
-/// What an emoji becomes on paper: an empty box, which the fonts of the text and of code have (a title borrows it).
 const BOX: char = '\u{25A1}';
 
-/// A character of the emoji ranges that the app's text font does not draw.
 fn is_emoji(c: char) -> bool {
     let symbol = matches!(c, '\u{2300}'..='\u{23FF}' | '\u{2600}'..='\u{27BF}' | '\u{2B00}'..='\u{2BFF}');
     matches!(c, '\u{1F000}'..='\u{1FAFF}')
         || symbol && FACES[SANS_AT].as_ref().is_some_and(|f| f.glyph_index(c).is_none())
 }
 
-/// Colour emoji cannot go in a PDF font (their font cannot be subset, the whole export would fail):
-/// each emoji, with its joiners, skin tone and variants, becomes a box. The number of boxes.
 fn tame(glyphs: &mut Vec<Glyph>, font: Font) -> usize {
     let (mut boxed, mut in_emoji, mut joined) = (0, false, false);
     let mut out = Vec::with_capacity(glyphs.len());
     for g in glyphs.drain(..) {
         match g.c {
-            // Invisible on their own, and drawn by the emoji font after one.
             '\u{FE0E}' | '\u{FE0F}' | '\u{20E3}' | '\u{E0020}'..='\u{E007F}' => {}
             '\u{200D}' if in_emoji => joined = true,
             '\u{1F3FB}'..='\u{1F3FF}' if in_emoji => {}
@@ -233,8 +187,6 @@ const SHOWN: u16 = md::BOLD
     | md::STRING
     | md::NUMBER;
 
-/// The printed characters of `line` from byte `from`: the marks of the styles, the address of a
-/// `[text](address)` and the text of a comment are left out, as on screen when the cursor is elsewhere.
 fn inline(line: &str, from: usize, font: Font) -> Inline {
     let flags = md::flags(line, from);
     let mut hidden: Vec<bool> = flags.iter().map(|f| f & md::DIM != 0).collect();
@@ -242,7 +194,6 @@ fn inline(line: &str, from: usize, font: Font) -> Inline {
     let mut out = Inline::default();
     for (r, l) in md::links(line).into_iter().filter(|(r, _)| r.start >= from) {
         match l {
-            // `[[Note|alias]]` shows its alias.
             Link::Wiki(_) => {
                 if let Some(bar) = line[r.start + 2..r.end - 2].find('|') {
                     hidden[r.start + 2..=r.start + 2 + bar].fill(true);
@@ -304,20 +255,16 @@ impl Inline {
     }
 }
 
-/// Where `glyphs` go to the next line to fit in `width`: after a space or around a wide
-/// character, otherwise anywhere (a long word, an address); `anywhere` for code, where spaces stay.
 fn wrap(glyphs: &[Glyph], width: f32, anywhere: bool) -> Vec<std::ops::Range<usize>> {
     let mut lines = Vec::new();
     let (mut start, mut x, mut cut) = (0, 0., None);
     let mut i = 0;
     while i < glyphs.len() {
         let g = &glyphs[i];
-        // A space may hang past the edge: the line breaks after it.
         if x + g.w > width && i > start && (anywhere || g.c != ' ') {
             let end = cut.filter(|&c| c > start && !anywhere).unwrap_or(i);
             lines.push(start..end);
             start = end;
-            // The spaces a line breaks on are not carried to the next one.
             while !anywhere && start < glyphs.len() && glyphs[start].c == ' ' {
                 start += 1;
             }
@@ -340,15 +287,12 @@ fn wrap(glyphs: &[Glyph], width: f32, anywhere: bool) -> Vec<std::ops::Range<usi
     lines
 }
 
-/// Height of a line of `font`, and the distance from its top to its baseline.
 fn metrics(font: Font) -> (f32, f32) {
     let lh = font.size * LEAD;
     (lh, (lh - font.size * 1.3) / 2. + font.size * 1.025)
 }
 
-/// Draws the glyphs of one printed line at `x`, its top at `top`, in `color`: their backgrounds
-/// (inline code, highlight), then their text, piece by piece of the same style.
-#[allow(clippy::too_many_arguments)] // as inherited from Bref
+#[allow(clippy::too_many_arguments)]
 fn draw_line(
     svg: &mut String,
     links: &mut Vec<Area>,
@@ -363,8 +307,6 @@ fn draw_line(
     let mut at = x;
     let mut i = 0;
     while i < glyphs.len() {
-        // A character the app's font lacks is drawn on its own: the font found for it would
-        // otherwise draw the whole piece.
         let own =
             |g: &Glyph| g.c == ' ' || FACES[face(g.style, font)].as_ref().is_some_and(|f| f.glyph_index(g.c).is_some());
         let (style, link, mark, has) = (glyphs[i].style, glyphs[i].link, glyphs[i].mark, own(&glyphs[i]));
@@ -401,7 +343,6 @@ fn draw_line(
             } else {
                 ink.fonts.0
             };
-            // Titles have one weight, bold.
             let bold = style & md::BOLD != 0 || font.serif && style & md::CODE == 0;
             let weight = if bold { "700" } else { "400" };
             let fill = match () {
@@ -436,25 +377,17 @@ fn draw_line(
     }
 }
 
-// ----- Rows: the unit of pagination. A page break never splits a row.
-
-/// A frame drawn behind consecutive rows of the same group, page by page.
 #[derive(Clone, Copy, PartialEq)]
 enum Frame {
-    /// A code block: a tinted rounded sheet.
     Code,
-    /// A quote, a callout or an embed: a bar on the left.
     Bar,
 }
 
 struct Row {
-    /// Space above, dropped at the top of a page.
     before: f32,
     h: f32,
-    /// SVG, from the row's top left.
     svg: String,
     links: Vec<Area>,
-    /// Goes on the same page as the next row (a heading).
     keep: bool,
     frame: Option<(usize, Frame)>,
 }
@@ -462,15 +395,11 @@ struct Row {
 struct Rows {
     rows: Vec<Row>,
     missing: Vec<String>,
-    /// Number of the current frame group.
     group: usize,
-    /// Space waiting for the next row (blank lines).
     gap: f32,
-    /// Emoji drawn as a box.
     boxed: usize,
 }
 
-/// Text rows of a source line: its glyphs from x `indent`, wrapped at the page width.
 fn text_rows(
     text: &Inline,
     indent: f32,
@@ -495,8 +424,7 @@ impl Rows {
         self.rows.push(row);
     }
 
-    /// Rows of one wrapped source line, the first with `before` and `lead` (a bullet) drawn in it.
-    #[allow(clippy::too_many_arguments)] // as inherited from Bref
+    #[allow(clippy::too_many_arguments)]
     fn lines(
         &mut self,
         text: &Inline,
@@ -527,7 +455,6 @@ impl Rows {
         self.missing.push(what);
     }
 
-    /// A picture or a figure: an SVG or a raster, `w`×`h` points at most, scaled to fit the page.
     fn picture(&mut self, data: &[u8], mime: &str, (w, h): (f32, f32), indent: f32) {
         let scale = ((WIDTH - indent) / w).min(HEIGHT * 0.9 / h).min(1.);
         let (w, h) = (w * scale, h * scale);
@@ -538,7 +465,6 @@ impl Rows {
         self.push(Row { before: 4., h: h + 4., svg, links: Vec::new(), keep: false, frame: None });
     }
 
-    /// An SVG figure, at its own size (CSS pixels).
     fn figure(&mut self, svg: &str, what: &str, indent: f32, ink: &Ink) {
         match svg::parse(svg, ink.fonts).map(|t| (t.size().width() * PX, t.size().height() * PX)) {
             Some(size) => self.picture(svg.as_bytes(), "image/svg+xml", size, indent),
@@ -546,10 +472,8 @@ impl Rows {
         }
     }
 
-    /// The picture or the embed written on a line.
     fn embed(&mut self, image: &md::Image, find: &dyn Fn(&str) -> Found, ink: &Ink, depth: usize) {
         let path = image.path.as_str();
-        // What is asked for is in CSS pixels.
         let sized = |(w, h): (f32, f32)| {
             let (w, h) = md::Size::drawn(image.size, (w / PX, h / PX), f32::MAX);
             (w * PX, h * PX)
@@ -574,8 +498,6 @@ impl Rows {
                     None => self.missing(path.to_string(), ink),
                 }
             }
-            // ponytail: the embedded rows are moved 12 points right after being laid out at full width,
-            // so a long line can reach into the right margin; lay them out narrower if it shows.
             Found::Section(text) if depth == 0 => {
                 self.group += 1;
                 let start = self.rows.len();
@@ -588,7 +510,6 @@ impl Rows {
                 }
                 self.group += 1;
             }
-            // An embed inside an embed is left as its link.
             Found::Section(_) => {
                 let font = Font { serif: false, size: BODY };
                 let text = Inline::plain(&format!("[[{path}]]"), md::LINK, font);
@@ -598,7 +519,6 @@ impl Rows {
         }
     }
 
-    /// The rows of a note's text.
     fn note(&mut self, text: &str, find: &dyn Fn(&str) -> Found, ink: &Ink, depth: usize) {
         let body = Font { serif: false, size: BODY };
         let lines: Vec<&str> = text.lines().collect();
@@ -616,7 +536,6 @@ impl Rows {
                 self.gap += BODY * 0.6;
                 continue;
             }
-            // A fenced block, if it is closed: code, or a Mermaid diagram.
             if kind == Kind::Fence
                 && let Some(len) = lines[i..].iter().position(|l| md::classify(l, true).0 == Kind::Fence)
             {
@@ -633,7 +552,6 @@ impl Rows {
                 }
                 continue;
             }
-            // A formula over several lines, between two `$$` lines.
             if line.trim() == "$$"
                 && let Some(len) = lines[i..].iter().position(|l| l.trim() == "$$")
             {
@@ -684,7 +602,6 @@ impl Rows {
                         self.group += 1;
                     }
                     let mut text = inline(line, marker, body);
-                    // `> [!NOTE] Title`: the type, in bold, in place of its brackets.
                     if let Some(r) = md::callout(line) {
                         let label = line[r.start + 2..r.end - 1].to_lowercase();
                         let mut label: Vec<char> = label.chars().collect();
@@ -748,7 +665,6 @@ impl Rows {
         }
     }
 
-    /// A display formula, centred.
     fn formula(&mut self, source: &str, ink: &Ink) {
         match figure::latex(source, true, ink.rgb, BODY / PX) {
             Some((svg, w, _)) => {
@@ -759,7 +675,6 @@ impl Rows {
         }
     }
 
-    /// A code block: its lines in mono, cut anywhere to fit, coloured as in the editor, on a tinted sheet.
     fn code(&mut self, block: &[&str], lang: &str, ink: &Ink) {
         let font = Font { serif: false, size: MONO };
         let (lh, _) = metrics(font);
@@ -789,8 +704,6 @@ impl Rows {
         self.gap = 4.;
     }
 
-    /// A table: columns as wide as their text, shared out when they do not fit; its cells wrap.
-    // ponytail: a row taller than a page runs off it, and the header is not repeated on the next page.
     fn table(&mut self, lines: &[&str], ink: &Ink) {
         let font = Font { serif: false, size: BODY * 0.9 };
         let bold = Font { serif: false, size: font.size };
@@ -872,8 +785,6 @@ impl Rows {
     }
 }
 
-/// Widths of columns that want `natural` within `room`: all of it if it fits; otherwise the narrow
-/// ones keep theirs and the others share what is left equally.
 fn share(natural: &[f32], room: f32) -> Vec<f32> {
     if natural.iter().sum::<f32>() <= room {
         return natural.to_vec();
@@ -888,7 +799,6 @@ fn share(natural: &[f32], room: f32) -> Vec<f32> {
     widths
 }
 
-/// The MIME type of a picture the PDF can hold.
 fn mime(bytes: &[u8]) -> Option<&'static str> {
     match bytes {
         [0x89, b'P', b'N', b'G', ..] => Some("image/png"),
@@ -898,7 +808,6 @@ fn mime(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
-/// An SVG holding only the raster picture `bytes`, if the PDF can hold its format.
 pub fn picture(bytes: &[u8]) -> Option<String> {
     let (mime, data) = (mime(bytes)?, base64::engine::general_purpose::STANDARD.encode(bytes));
     Some(format!(
@@ -906,23 +815,16 @@ pub fn picture(bytes: &[u8]) -> Option<String> {
     ))
 }
 
-/// Size of a raster picture, in points (a pixel for a CSS pixel).
 fn raster_size(bytes: &[u8]) -> Option<(f32, f32)> {
     let b = svg::parse(&picture(bytes)?, crate::ui::assets::APP_FONTS)?.root().abs_bounding_box();
     (b.width() > 0. && b.height() > 0.).then(|| (b.width() * PX, b.height() * PX))
 }
 
-// ----- Pages.
-
-/// The rows placed on pages: a row that does not fit starts a page, and a heading goes with what
-/// follows it. Each page has its number at the bottom.
 fn paginate(rows: &[Row], ink: &Ink) -> Vec<Page> {
-    // (top of the row on its page, page) for each row.
     let mut placed = Vec::with_capacity(rows.len());
     let (mut page, mut y) = (0, 0.);
     for (i, row) in rows.iter().enumerate() {
         let before = if y == 0. { 0. } else { row.before };
-        // A heading takes with it the first line of what follows (and the heading under it).
         let mut need = before + row.h;
         let mut j = i;
         while rows[j].keep && j + 1 < rows.len() {
@@ -938,7 +840,6 @@ fn paginate(rows: &[Row], ink: &Ink) -> Vec<Page> {
     }
     let count = page + 1;
     let mut pages: Vec<Page> = (0..count).map(|_| Page { svg: String::new(), links: Vec::new() }).collect();
-    // Frames, per page: the extent of each run of rows of the same group.
     let mut i = 0;
     while i < rows.len() {
         let Some((group, frame)) = rows[i].frame else {
@@ -1006,7 +907,6 @@ mod tests {
         Found::Missing
     }
 
-    /// The text of a page, as a PDF reader would extract it: the content of its `<text>` elements.
     fn words(page: &Page) -> String {
         let mut out = String::new();
         let mut rest = page.svg.as_str();
@@ -1051,7 +951,6 @@ mod tests {
         assert!(printed.pages.len() >= 3, "{}", printed.pages.len());
         let last = printed.pages.len();
         assert!(words(&printed.pages[last - 1]).contains(&format!("{last} / {last}")));
-        // Nothing lost, nothing twice.
         let all: String = printed.pages.iter().map(words).collect();
         assert!(all.contains("Ligne 0 ") && all.contains("Ligne 199 "));
         assert_eq!(all.matches("Ligne 150 ").count(), 1);
@@ -1077,7 +976,6 @@ mod tests {
         let word = "a".repeat(400);
         let printed = print(&format!("{word}\n```\n{word}\n```\n"), crate::ui::assets::APP_FONTS, &none);
         let svg = &printed.pages[0].svg;
-        // Every piece of text starts within the page's text column.
         for x in svg.split("<text x=\"").skip(1).map(|s| s[..s.find('"').unwrap()].parse::<f32>().unwrap()) {
             assert!(x <= WIDTH, "{x}");
         }
@@ -1107,7 +1005,6 @@ mod tests {
         assert_eq!(w[0], 10.);
         assert!((w.iter().sum::<f32>() - 210.).abs() < 0.01 && (w[1] - w[2]).abs() < 0.01);
         let row = format!("| {} |", vec!["cellule"; 30].join(" | "));
-        // 30 columns: each is narrow, its words cut, nothing leaves the text column.
         let printed = print(&format!("{row}\n|{}\n{row}\n", "---|".repeat(30)), crate::ui::assets::APP_FONTS, &none);
         let svg = &printed.pages[0].svg;
         assert_eq!(words(&printed.pages[0]).matches('c').count(), 60);
@@ -1147,7 +1044,6 @@ mod tests {
         let printed = print("```mermaid\ngraph TD\nA-->B\n```\n$$\nx^2\n$$\n", crate::ui::assets::APP_FONTS, &none);
         assert!(printed.missing.is_empty(), "{:?}", printed.missing);
         assert_eq!(printed.pages[0].svg.matches("<image ").count(), 2);
-        // A 2×1 PNG.
         let png = base64::engine::general_purpose::STANDARD
             .decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGPYEqwFRAAJcgJjO/BPNwAAAABJRU5ErkJggg==")
             .unwrap();
@@ -1168,9 +1064,7 @@ mod tests {
             (t.glyphs.iter().map(|g| g.c).collect::<String>(), n)
         };
         assert_eq!(shown("a🎉b"), ("a□b".into(), 1));
-        // Joined, toned, flagged, keycap, variant: one box per emoji as seen.
         assert_eq!(shown("👩‍💻 👍🏽 ☔️ #️⃣"), ("□ □ □ #".into(), 3));
-        // A symbol the text font draws is printed as text, like any letter.
         assert_eq!(shown("❤️"), ("❤".into(), 0));
         assert_eq!(shown("é 漢 → ✓ 1+1"), ("é 漢 → ✓ 1+1".into(), 0));
         assert!(FACES[SANS_AT].as_ref().unwrap().glyph_index(BOX).is_some(), "the box is in the app's font");
@@ -1186,7 +1080,6 @@ mod tests {
         assert_ne!(ink.marks[0], ink.marks[1]);
     }
 
-    /// The pages are written in the fonts they are given (the user's), not in the app's.
     #[test]
     fn pages_are_written_in_the_given_fonts() {
         let none = |_: &str| Found::Missing;
@@ -1194,7 +1087,6 @@ mod tests {
         let svg = &printed.pages[0].svg;
         assert!(svg.contains(r#"font-family="Ma Police""#) && svg.contains(r#"font-family="Ma Chasse""#), "{svg}");
         assert!(!svg.contains("Inter") && !svg.contains("JetBrains Mono NL"), "{svg}");
-        // The app's fonts are what an unset choice gives.
         let own = print("texte", crate::ui::assets::APP_FONTS, &none);
         assert!(own.pages[0].svg.contains(r#"font-family="Inter""#));
     }

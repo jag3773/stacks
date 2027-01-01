@@ -1,19 +1,12 @@
-//! Files dragged from the system onto the window: where they would go, and dropping them.
-
 use super::*;
 
-/// Where files from the system would go, while they are dragged over the window.
 #[derive(Clone, PartialEq, Debug)]
 pub(super) enum Aim {
-    /// In the pane's note, between two lines (the byte where it starts); `version`: the text seen then.
     Note { pane: usize, at: usize, version: u64 },
-    /// In a vault folder.
     Folder(PathBuf),
-    /// At the vault root.
     Root,
 }
 
-/// What is being dragged, and what the drop would do: enough to show the choice under the pointer.
 #[derive(Clone, PartialEq, Debug)]
 pub(super) struct DropAim {
     pub aim: Aim,
@@ -22,7 +15,6 @@ pub(super) struct DropAim {
 }
 
 impl Shell {
-    /// What a drop would do, while it lasts: the label near the pointer, the line in the note.
     pub(super) fn aim_drop(&mut self, aim: Option<DropAim>, cx: &mut Context<Self>) {
         if aim == self.drop_aim {
             return;
@@ -42,8 +34,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Files and folders dropped on the window: copied into the vault (the original does not move, a
-    /// taken name gets a number), then, on a note, named by one line each where the line marker was.
     pub(super) fn drop_paths(&mut self, paths: Vec<PathBuf>, aim: Aim, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else {
             return;
@@ -64,7 +54,6 @@ impl Shell {
             return;
         }
         self.say(Tone::Busy, tr("Copying…", "Copie…"), cx);
-        // On a note, attachments go where the vault files them; notes and folders stay beside it.
         let apart = match &aim {
             Aim::Note { .. } => self.attachment_dir(&dir),
             _ => dir.clone(),
@@ -95,8 +84,6 @@ impl Shell {
         .detach();
     }
 
-    /// What the copy filed: the new files in the tree, their links in the note, a word about what
-    /// was left out.
     pub(super) fn dropped(
         &mut self,
         done: Vec<vault::Imported>,
@@ -118,10 +105,8 @@ impl Shell {
         }
         if let Aim::Note { pane, at, version } = aim {
             let folder = self.panes.get(pane).and_then(|p| p.path.as_deref()).and_then(Path::parent).unwrap_or(root);
-            // One line per item: a picture is shown, another file is linked by its name.
             let lines: Vec<String> = done
                 .iter()
-                // A type the vault does not list (`.exe`…) is copied, but has no link that opens.
                 .filter(|item| {
                     item.dir
                         || vault::is_file_shown(&item.to)
@@ -136,7 +121,6 @@ impl Shell {
                 })
                 .collect();
             if let Some(editor) = self.panes.get(pane).map(|p| p.editor.clone()).filter(|_| !lines.is_empty()) {
-                // The text changed during the copy: the lines go where the cursor is.
                 editor.update(cx, |editor, cx| {
                     let at = if editor.revision() == version { at } else { editor.caret_line_start() };
                     editor.insert_lines(at, &lines, cx);
@@ -163,7 +147,6 @@ impl Shell {
         self.say(if problems.is_empty() { Tone::Done } else { Tone::Info }, said, cx);
     }
 
-    /// Where files dragged at `at` would go in the note of pane `pane`: only if a note is written there.
     pub(super) fn note_aim(&self, pane: usize, at: Point<Pixels>, items: usize, cx: &App) -> Option<DropAim> {
         let shown = self.panes.get(pane)?;
         let editor = shown.editor.read(cx);
@@ -176,7 +159,6 @@ impl Shell {
         })
     }
 
-    /// The label that follows the pointer while files are dragged over the window.
     pub(super) fn render_drop_chip(&self, view: Size<Pixels>) -> Option<impl IntoElement + use<>> {
         let (aim, t) = (self.drop_aim.as_ref()?, self.theme);
         let name = |path: &Path| path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -198,7 +180,6 @@ impl Shell {
             aim.items,
             tr(if aim.items == 1 { "item" } else { "items" }, if aim.items == 1 { "élément" } else { "éléments" })
         );
-        // Near an edge, the label moves to the other side of the pointer: it stays in the window.
         let (left, above) = (aim.pointer.x > view.width * 0.6, aim.pointer.y > view.height - px(70.));
         Some(
             div()

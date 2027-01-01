@@ -1,5 +1,3 @@
-//! Insert mode: what was typed there, the counts of `3i` and `3o`, and `.`, which types it again.
-
 use super::command::{Outcome, Stop};
 use super::operators::{Change, Done, Place, perform};
 use super::put::copies;
@@ -8,11 +6,9 @@ use super::state::{Insertion, Repeat, VimState};
 use super::{EditOp, Key, KeyCode, Mode};
 
 impl VimState {
-    /// Tells the editor the outcome of a command, and goes to the mode it leads to.
     pub(super) fn apply(&mut self, done: Done, clipboard: bool, text: &dyn TextRead) -> Vec<EditOp> {
         let mut ops = Vec::new();
         self.goal = None;
-        // Taking nothing empties the register, as in Vim, but not the system clipboard.
         if let Some(taken) = done.yank
             && self.keep(&taken, clipboard)
         {
@@ -35,8 +31,6 @@ impl VimState {
         ops
     }
 
-    /// A key of insert mode. The editor types it, unless it came from a mapping or another key follows it in the
-    /// same call (`last` is false then): the state could not read its effect in time.
     pub(super) fn insert_key(&mut self, key: &Key, last: bool, text: &dyn TextRead) -> Outcome {
         let at = settle(text, text.cursor());
         if key.code == KeyCode::Escape && !key.cmd && !key.ctrl && !key.alt {
@@ -49,7 +43,6 @@ impl VimState {
         self.follow_typing(at, text);
         if moves && let Some(insertion) = &mut self.insertion {
             insertion.from = None;
-            // From here on it is a new insertion, as in Vim: neither the count nor the change before it counts.
             self.last = Some(Repeat::typing());
         }
         let plain = !key.ctrl && !key.cmd && !key.alt;
@@ -74,7 +67,6 @@ impl VimState {
         Ok(vec![EditOp::Replace { range: start..at, with: typed }, EditOp::MoveCursor(cursor)])
     }
 
-    /// Keeps the start of the insertion right when the cursor went back before it, or was moved.
     fn follow_typing(&mut self, at: usize, text: &dyn TextRead) {
         if let Some(insertion) = &mut self.insertion
             && insertion.from.is_none_or(|(from, _)| at < from)
@@ -85,7 +77,6 @@ impl VimState {
 
     fn leave_insert(&mut self, at: usize, text: &dyn TextRead) -> Vec<EditOp> {
         let typed = match self.insertion.take().and_then(|i| i.from) {
-            // A click may have put the cursor elsewhere: only text that made the note longer was typed.
             Some((from, len)) if at > from && text.len() >= len + (at - from) => text.slice(settle(text, from)..at),
             _ => String::new(),
         };
@@ -110,7 +101,6 @@ impl VimState {
         ops
     }
 
-    /// `.`: the last change again, with the text it inserted, all in one replacement.
     pub(super) fn repeat(&mut self, text: &dyn TextRead) -> Outcome {
         let pending = std::mem::take(&mut self.pending);
         let mut last = self.last.clone().ok_or(Stop::Failed)?;
@@ -141,7 +131,6 @@ impl VimState {
 }
 
 impl Repeat {
-    /// Plain typing at the cursor.
     pub(super) fn typing() -> Repeat {
         Repeat { change: Change::Insert(Place::Before), count: None, clipboard: false, inserted: String::new() }
     }

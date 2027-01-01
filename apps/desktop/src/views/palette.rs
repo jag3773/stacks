@@ -1,6 +1,3 @@
-//! Palette (Ctrl+P): note search, `#tag` filter, creation, vault.
-//! Also serves as a plain input field (folder name, new name).
-
 use std::{path::PathBuf, sync::Arc};
 
 use std::time::Duration;
@@ -20,14 +17,11 @@ use logic::lang::{fold, quoted, tr};
 use logic::markdown::ListStyle;
 use logic::rank::fuzzy;
 
-/// Height of a row of the list, and of the title over a group of commands.
 const ROW: f32 = 38.;
 const TITLE: f32 = 32.;
 
-/// Commands listed for what is typed among the notes: the rest are a letter more away, or in the command palette.
 const OFFERED: usize = 10;
 
-/// The place (`rank`) of a command that only holds what is typed in the middle of a word.
 const LOOSE: usize = 4;
 
 fn updates_label(on: bool) -> &'static str {
@@ -59,19 +53,14 @@ fn list_label(style: ListStyle) -> &'static str {
     }
 }
 
-/// Appearance setting offered by the palette.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Setting {
     Theme,
     Font,
     Mono,
-    /// Width of the text column.
     Page,
-    /// Placement of tables wider than the text.
     Wide,
-    /// Formatting bar at the bottom of the note.
     Bar,
-    /// Fades when something opens.
     Motion,
 }
 
@@ -91,7 +80,6 @@ impl Setting {
 
 actions!(palette, [Prev, Next, Confirm, ConfirmAside, Dismiss, RemoveChoice, ChoiceUp, ChoiceDown]);
 
-/// What templates allow: a note born from one, a template inserted, the open note saved as a template.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TemplateAct {
     New,
@@ -114,41 +102,26 @@ pub struct Entry {
     pub name: String,
     pub path: PathBuf,
     pub tags: Arc<[String]>,
-    /// Whole days since the file was written; `None` when unknown.
     pub days: Option<u64>,
-    /// What a choice says beside its name, in place of its folder (the vault switcher: its notes).
     pub said: String,
-    /// The choice is there but cannot be used as it is (a vault whose folder is gone): drawn faded.
     pub faded: bool,
 }
 
 pub enum PaletteEvent {
     Open(PathBuf),
-    /// These words were typed: the notes whose text holds them are wanted (`Palette::set_found`).
     Search(String),
-    /// An app command: the name of its action.
     Run(&'static str),
     Create(String),
     Setting(Setting),
-    /// The chosen lines of the note, as a list or as text.
     Restyle(ListStyle),
-    /// A note born from a template, a template inserted, or the note saved as a template.
     Template(TemplateAct),
-    /// Turns the new-version check on or off.
     ToggleUpdates,
-    /// Checks for a new version right now.
     CheckUpdate,
-    /// Undoes the last vault-wide replacement.
     UndoSwap,
-    /// In a list that can be edited (the vault switcher): take the choice at this index off the list,
-    /// or move it one place up (`true`) or down.
     Remove(usize),
     Shift(usize, bool),
-    /// Installs the new version.
     InstallUpdate,
-    /// Text submitted in an input field, or choice submitted in a list.
     Submit(String),
-    /// Choice hovered in a list: to apply as a preview.
     Preview(String),
     Dismiss,
 }
@@ -156,7 +129,6 @@ pub enum PaletteEvent {
 #[derive(Clone, Copy, PartialEq)]
 enum Item {
     Note(usize),
-    /// Note whose text, not name, matches the search, by its place in `found`.
     Text(usize),
     Create,
     Updates,
@@ -166,14 +138,11 @@ enum Item {
     Setting(Setting),
     Restyle(ListStyle),
     Template(TemplateAct),
-    /// An app command (`commands`), by its index.
     Command(usize),
 }
 
-/// What the palette does without a command of the table: a setting, a template, an update… Drawn like a command.
 struct Extra {
     item: Item,
-    /// Its name for the debug selectors (`command-font`).
     key: &'static str,
     label: String,
     icon: &'static str,
@@ -181,57 +150,33 @@ struct Extra {
 }
 
 pub struct Palette {
-    /// The vault's folder: what the rows' folders are shown from.
     root: PathBuf,
-    /// Submitted with Ctrl+Enter: the choice opens in the other pane.
     pub aside: bool,
     focus: FocusHandle,
     query: Line,
     entries: Vec<Entry>,
-    /// The name of each entry in lowercase, done once: the list is rebuilt on every keystroke.
     names: Vec<String>,
-    /// The notes whose text holds the words typed (by their index in `entries`), each with an excerpt, and the
-    /// words they were found with.
     found: Vec<(usize, String)>,
     found_for: String,
     items: Vec<Item>,
     selected: usize,
-    /// Input field: its label. No note is offered then.
     prompt: Option<String>,
-    /// What an input field is for, in full sentences under it.
     why: Option<&'static str>,
-    /// Choice list: `entries` are the options, without creation or commands.
     choices: bool,
-    /// Search in the vault's text: one found line per choice, no note by name nor command.
-    /// The new-version check is on: `None` outside the main palette.
     updates: Option<bool>,
-    /// Number of the new version the app can install by itself.
     installable: Option<String>,
-    /// A note is shown: its lines can become a list.
     lists: bool,
-    /// A vault replacement can be undone.
     undo_swap: bool,
-    /// The command that wears a dot: something new to look at there (the health page's broken links).
     dot: Option<&'static str>,
-    /// A choice list whose choices can be removed and moved (the vault switcher); the last one stays put.
     editable: Option<&'static str>,
-    /// The commands the view can do, the view's own first (the first `here`): the
-    /// palette finds them by what they do, and offers the `here` ones without typing anything.
     commands: Vec<logic::commands::Command>,
     here: usize,
-    /// What else can be done, set anew with the list (`refresh`).
     extras: Vec<Extra>,
-    /// Only the commands (F10, or ">" typed first), and the name of what is being looked at.
     commands_only: bool,
     context: &'static str,
-    /// Margin above the frame.
     top: Pixels,
-    /// Scroll of the input line, and the x of its cursor at the last frame:
-    /// a text longer than the frame slides under it so the cursor stays in view.
     scroll: gpui::ScrollHandle,
     caret: std::rc::Rc<std::cell::Cell<Option<Pixels>>>,
-    /// Scroll of the list, and whether the selected row is to be brought into view: it is when the selection moved,
-    /// not when the wheel did.
     list: gpui::ScrollHandle,
     follow: std::rc::Rc<std::cell::Cell<bool>>,
     theme: Theme,
@@ -245,17 +190,11 @@ impl Focusable for Palette {
     }
 }
 
-/// Each typed word starts one of the words of `text`, both folded.
 fn starts_words(query: &str, text: &str) -> bool {
     let starts = |typed: &str| text.match_indices(typed).any(|(at, _)| !text[..at].ends_with(char::is_alphanumeric));
     query.split_whitespace().all(starts)
 }
 
-/// The place of a command among those that match, `None` when it does not. Its label starts with what was typed;
-/// then each typed word starts a word of its label (`new fol`: "New folder"), or else of its label or its other
-/// names (`add reference`: "Add source", also `reference doi isbn`); then the rest, which only holds it (`graph`:
-/// "Graph of the notes" comes before "bibliography"). 0 is left to the one named by what was typed. No subsequence, unlike notes:
-/// `plan` would bring up « Annuler le remplacement ».
 fn rank(query: &str, label: &str, also: &str) -> Option<usize> {
     let (query, label, also) = (fold(query.trim()), fold(label), fold(also));
     match () {
@@ -268,14 +207,11 @@ fn rank(query: &str, label: &str, also: &str) -> Option<usize> {
 }
 
 impl Palette {
-    /// `entries`: the notes, most recent first.
-    /// The notes' folders are shown from `root`.
     pub fn with_root(mut self, root: PathBuf) -> Self {
         self.root = root;
         self
     }
 
-    /// The folder of the file in the vault, as a path; empty at the root.
     fn folder_of(&self, path: &std::path::Path) -> String {
         path.parent()
             .and_then(|dir| dir.strip_prefix(&self.root).ok())
@@ -320,7 +256,6 @@ impl Palette {
         this
     }
 
-    /// Offers to turn the new-version check on or off, depending on its state.
     pub fn with_updates(mut self, on: bool, installable: Option<String>) -> Self {
         self.updates = Some(on);
         self.installable = installable;
@@ -328,7 +263,6 @@ impl Palette {
         self
     }
 
-    /// Offers to undo the last vault replacement, if there is one.
     pub fn with_commands(
         mut self,
         commands: Vec<logic::commands::Command>,
@@ -340,13 +274,11 @@ impl Palette {
         self
     }
 
-    /// The command `action` wears a dot: it has something new to show.
     pub fn with_dot(mut self, action: Option<&'static str>) -> Self {
         self.dot = action;
         self
     }
 
-    /// The same for a palette on screen: what the dot says was counted since.
     pub fn set_dot(&mut self, action: Option<&'static str>, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.dot, action) != action {
             cx.notify();
@@ -365,28 +297,22 @@ impl Palette {
         self
     }
 
-    /// Input field prefilled with `text`; Enter emits `Submit`.
     pub fn prompt(label: impl Into<String>, text: &str, theme: Theme, cx: &mut Context<Self>) -> Self {
         let mut this = Self { prompt: Some(label.into()), ..Self::new(Vec::new(), text, theme, cx) };
-        // `new` listed the palette's commands: an input field offers none.
         this.refresh();
         this
     }
 
-    /// Says under the input field what it is for, and what happens next.
     pub fn saying(mut self, why: &'static str) -> Self {
         self.why = Some(why);
         self
     }
 
-    /// Stuck to the top of its container: for a window that is only this field.
     pub fn at_top(mut self) -> Self {
         self.top = px(8.);
         self
     }
 
-    /// Filterable choice list (theme, font), `current` preselected:
-    /// each move emits `Preview`, Enter emits `Submit`.
     pub fn choose(label: &str, options: Vec<String>, current: &str, theme: Theme, cx: &mut Context<Self>) -> Self {
         let entries = options.into_iter().map(|name| Entry { name, ..Entry::default() }).collect();
         let mut this = Self { prompt: Some(label.into()), choices: true, ..Self::new(entries, "", theme, cx) };
@@ -395,8 +321,6 @@ impl Palette {
         this
     }
 
-    /// A choice list of full entries (name, what it says, age, faded), `current` preselected. With `editable`,
-    /// which says what it does, Shift+Delete takes a choice off and Alt+Up/Down move it, but for the last one, which is an action.
     pub fn choose_entries(
         label: &str,
         entries: Vec<Entry>,
@@ -412,35 +336,28 @@ impl Palette {
         this
     }
 
-    /// The edit asked on the selected choice of an editable list, if it is not the last (the action).
     fn edit_choice(&mut self, edit: impl Fn(usize) -> PaletteEvent, cx: &mut Context<Self>) {
         if let Some(at) = self.chosen().filter(|at| self.editable.is_some() && at + 1 < self.entries.len()) {
             cx.emit(edit(at));
         }
     }
 
-    /// Preselects the choice at index `index` (two choices can bear the same name).
     pub fn select(mut self, index: usize) -> Self {
         self.go_to(index.min(self.items.len().saturating_sub(1)));
         self
     }
 
-    /// Index, in the list given to `choose`, of the selected choice.
-    /// The input's cursor is inside its frame, at the last frame drawn.
     #[cfg(test)]
     pub fn caret_inside(&self) -> Option<bool> {
         let (frame, caret) = (self.scroll.bounds(), self.caret.get()?);
         Some(caret >= frame.left() && caret <= frame.right())
     }
 
-    /// Number of lines offered under the input.
-    /// Only the commands, and the name of what is being looked at.
     #[cfg(test)]
     pub fn mode(&self) -> (bool, &'static str) {
         (self.commands_only, self.context)
     }
 
-    /// The commands offered, by the name of their action.
     #[cfg(test)]
     pub fn runs(&self) -> Vec<&'static str> {
         self.items
@@ -449,7 +366,6 @@ impl Palette {
             .collect()
     }
 
-    /// What is typed.
     #[cfg(test)]
     pub fn typed_text(&self) -> &str {
         &self.query.text
@@ -460,8 +376,6 @@ impl Palette {
         self.items.len()
     }
 
-    /// What the empty list says, under the input: that nothing matches. An input field and an empty query have
-    /// nothing to say.
     fn nothing_to_show(&self) -> Option<&'static str> {
         if !self.items.is_empty() || (self.prompt.is_some() && !self.choices) {
             return None;
@@ -481,13 +395,11 @@ impl Palette {
         cx.notify();
     }
 
-    /// The label of the choice listed at `i`.
     #[cfg(test)]
     pub fn choice_at(&self, i: usize) -> Option<String> {
         self.items.get(i).and_then(|item| self.choice(item)).map(str::to_string)
     }
 
-    /// The choice listed at `i` is drawn faded.
     #[cfg(test)]
     pub fn faded_at(&self, i: usize) -> bool {
         matches!(self.items.get(i), Some(Item::Note(n)) if self.entries[*n].faded)
@@ -500,19 +412,16 @@ impl Palette {
         }
     }
 
-    /// In a choice list, the selected choice is applied as a preview.
     fn preview(&self, cx: &mut Context<Self>) {
         if let Some(name) = self.items.get(self.selected).and_then(|i| self.choice(i)) {
             cx.emit(PaletteEvent::Preview(name.to_string()));
         }
     }
 
-    /// The text of the notes is searched for this. A single letter would bring up nearly all of them.
     fn searched(&self, q: &str) -> bool {
         self.prompt.is_none() && !self.commands_only && !q.starts_with('#') && q.chars().count() >= 2
     }
 
-    /// The notes whose text holds `query`, each with an excerpt; dropped if something else was typed since.
     pub fn set_found(&mut self, query: &str, found: Vec<(PathBuf, String)>, cx: &mut Context<Self>) {
         if self.query.text.trim().to_lowercase() != query {
             return;
@@ -520,7 +429,6 @@ impl Palette {
         let entry = |path: PathBuf| self.entries.iter().position(|entry| entry.path == path);
         self.found = found.into_iter().filter_map(|(path, excerpt)| Some((entry(path)?, excerpt))).collect();
         self.found_for = query.to_string();
-        // The choice moved to by the arrows stays chosen.
         let chosen =
             self.items.get(self.selected).copied().filter(|item| self.selected > 0 && !matches!(item, Item::Text(_)));
         self.refresh();
@@ -528,13 +436,11 @@ impl Palette {
         cx.notify();
     }
 
-    /// Selects the row `at`, and has the list follow.
     fn go_to(&mut self, at: usize) {
         self.selected = at;
         self.follow.set(true);
     }
 
-    /// What can be done beside the commands of the table.
     fn extras(&self) -> Vec<Extra> {
         let mut all = Vec::new();
         let mut add = |item, key, label: &str, icon, group| {
@@ -555,7 +461,6 @@ impl Palette {
                 add(Item::Template(act), key, act.label(), "file-plus.svg", Group::Create);
             }
         }
-        // The command palette has the block's own commands for this.
         if self.lists && !self.commands_only {
             for (style, key, icon) in [
                 (ListStyle::Bullet, "list-bullet", "list-bullet.svg"),
@@ -583,24 +488,19 @@ impl Palette {
         self.extras.iter().find(|extra| extra.item == *item)
     }
 
-    /// What can be done that matches `q`, best first, each with its place (`rank`).
     fn doable(&self, q: &str) -> Vec<(usize, Item)> {
         let extras = self.extras.iter().filter_map(|extra| Some((rank(q, &extra.label, "")?, extra.item)));
-        // The same words twice would leave one wondering which to take.
         let twice = |label: &str| self.extras.iter().any(|extra| extra.label == label);
         let commands = self.commands.iter().enumerate().filter(|(_, c)| !twice(c.label)).filter_map(|(i, c)| {
-            // Among the commands alone, their keys are searched too.
             let keys = || (self.commands_only && rank(q, &c.keys, "").is_some()).then_some(LOOSE);
             let place = if c.named(q) { Some(0) } else { rank(q, c.label, c.also).or_else(keys) };
             Some((place?, Item::Command(i)))
         });
         let mut found: Vec<_> = extras.chain(commands).collect();
-        // Stable: the order of the table is kept in each place.
         found.sort_by_key(|&(place, _)| place);
         found
     }
 
-    /// The group of something that can be done, and whether it is the one of what is being viewed.
     fn group(&self, item: &Item) -> Option<(Group, bool)> {
         let group = match item {
             &Item::Command(n) => self.commands[n].group,
@@ -609,7 +509,6 @@ impl Palette {
         Some((group, self.here > 0 && self.commands[0].group == group))
     }
 
-    /// The title over the row `i`: without typing anything, commands go by group, each under its own.
     fn title(&self, i: usize) -> Option<&'static str> {
         if !self.query.text.trim().is_empty() {
             return None;
@@ -625,8 +524,6 @@ impl Palette {
         if self.prompt.is_some() && !self.choices {
             return self.items.clear();
         }
-        // ">" first: the palette shows only the commands, and the ">"
-        // is cleared from the field.
         if !self.commands_only && !self.choices && self.prompt.is_none() && self.query.text.starts_with('>') {
             self.query = Line::new(self.query.text[1..].trim_start());
             self.commands_only = true;
@@ -637,7 +534,6 @@ impl Palette {
             self.items = if q.is_empty() {
                 let mut all: Vec<Item> = (0..self.commands.len()).map(Item::Command).collect();
                 all.extend(self.extras.iter().map(|extra| extra.item));
-                // Stable: the commands of a group keep their order, and what else it has comes after them.
                 all.sort_by_key(|item| self.group(item).map(|(group, here)| (!here, group)));
                 all
             } else {
@@ -646,8 +542,6 @@ impl Palette {
             return;
         }
         let mut items: Vec<Item> = Vec::new();
-        // Names that hold the letters typed here and there, then the notes found by their text: what can be done
-        // by that name comes before them.
         let mut faint: Vec<Item> = Vec::new();
         if let Some(tag) = q.strip_prefix('#') {
             items.extend(
@@ -658,18 +552,13 @@ impl Palette {
         } else {
             let mut scored: Vec<(i32, usize)> =
                 self.names.iter().enumerate().filter_map(|(i, name)| Some((fuzzy(&q, name)?, i))).collect();
-            // Stable sort: at equal score, the "most recent first" order is kept.
             scored.sort_by_key(|(score, _)| -score);
             let mut named = vec![false; self.entries.len()];
             for &(score, i) in &scored {
                 named[i] = true;
-                // Under zero, `fuzzy` found the letters, not the word.
                 let list = if score >= 0 || self.choices { &mut items } else { &mut faint };
                 list.push(Item::Note(i));
             }
-            // After the names: the notes whose text contains all the words, most recent first.
-            // A single letter would bring up nearly all of them.
-            // The index answers a moment later; a word being completed keeps what its beginning found.
             if !self.choices && self.searched(&q) && q.starts_with(&self.found_for) {
                 faint.extend((0..self.found.len()).filter(|&i| !named[self.found[i].0]).take(8).map(Item::Text));
             }
@@ -681,19 +570,15 @@ impl Palette {
         items.truncate(8);
         faint.truncate(8 - items.len());
         if q.is_empty() {
-            // Without typing anything, on a table or a diagram: what can be done there, under the recent notes.
             if self.context != "Note" {
                 items.extend((0..self.here.min(self.commands.len()).min(6)).map(Item::Command));
             }
-            // Always offered: the vault, the settings and the help.
             items.extend((0..self.commands.len()).filter(|&i| self.commands[i].pinned).map(Item::Command));
             self.items = items;
             return;
         }
         let mut doable = if q.starts_with('#') { Vec::new() } else { self.doable(&q) };
         doable.truncate(OFFERED);
-        // What answers to every word typed comes before « Create »: Enter runs it, rather than making a note of
-        // that name.
         let loose = doable.split_off(doable.partition_point(|&(place, _)| place < LOOSE));
         items.extend(doable.into_iter().map(|(_, item)| item));
         items.extend(faint);
@@ -762,13 +647,10 @@ impl crate::ui::line::LineInput for Palette {
 crate::ui::line::line_input!(Palette);
 
 impl Palette {
-    /// The height of the row `i`, the title over it included.
     fn height(&self, i: usize) -> Pixels {
         self.theme.px(ROW + if self.title(i).is_some() { TITLE } else { 0. })
     }
 
-    /// Something that can be done: its icon, its label, its keys one by one; above, the title of its group
-    /// when it opens it.
     fn command_row(
         &self,
         i: usize,
@@ -831,7 +713,6 @@ impl Render for Palette {
         )
         .size_0();
 
-        // The input line scrolls under its cursor: it stays in view whatever is typed or pasted.
         let (line, layout) = self.query.shown(t);
         let (scroll, seen, at, palette) =
             (self.scroll.clone(), self.caret.clone(), self.query.cursor(), cx.entity_id());
@@ -840,7 +721,6 @@ impl Render for Palette {
             move |_, _, _, cx| {
                 let Some(caret) = layout.position_for_index(at) else { return };
                 let frame = scroll.bounds();
-                // Enough to bring the cursor back into the frame; the next frame shows it.
                 let slide = if caret.x > frame.right() - t.px(2.) {
                     frame.right() - t.px(2.) - caret.x
                 } else if caret.x < frame.left() {
@@ -849,13 +729,11 @@ impl Render for Palette {
                     t.px(0.)
                 };
                 seen.set(Some(caret.x));
-                // Bounded to what can scroll: at the end, nothing more is requested.
                 let mut offset = scroll.offset();
                 let to = (offset.x + slide).max(-scroll.max_offset().x).min(t.px(0.));
                 if (to - offset.x).abs() > t.px(0.5) {
                     offset.x = to;
                     scroll.set_offset(offset);
-                    // During drawing, `Window::refresh` has no effect: request the render afterwards.
                     cx.defer(move |cx| cx.notify(palette));
                 }
             },
@@ -863,9 +741,7 @@ impl Render for Palette {
         .absolute()
         .size_0();
 
-        // The panel stops short of the bottom of the window; the list takes what is left, and scrolls.
         let most = (window.viewport_size().height - top - t.px(24.)).max(t.px(180.));
-        // Only the rows in view are drawn, between two spaces as high as the others.
         let mut end = px(0.);
         let spans: Vec<(Pixels, Pixels)> = (0..self.items.len())
             .map(|i| {
@@ -883,8 +759,6 @@ impl Render for Palette {
         };
         let chosen = spans.get(self.selected).copied();
         let (list, follow_choice) = (self.list.clone(), self.follow.clone());
-        // Once the list has its place: the selected row is brought into view if it moved, and one more frame is
-        // asked for when what shows is not what was drawn.
         let settle = canvas(
             |_, _, _| (),
             move |_, _, _, cx| {
@@ -902,7 +776,6 @@ impl Render for Palette {
                     list.set_offset(offset);
                 }
                 if offset.y != before || seen.0 + px(0.5) < drawn.0 || seen.1 > drawn.1 + px(0.5) {
-                    // During drawing, `Window::refresh` has no effect: request the render afterwards.
                     cx.defer(move |cx| cx.notify(palette));
                 }
             },
@@ -921,7 +794,6 @@ impl Render for Palette {
             let (label, detail) = match item {
                 Item::Note(n) => {
                     let e = &self.entries[*n];
-                    // Under `#tag`, the tags; otherwise the folder.
                     let detail = if !e.said.is_empty() {
                         e.said.clone()
                     } else if self.query.text.trim_start().starts_with('#') {
@@ -935,7 +807,6 @@ impl Render for Palette {
                     let (entry, excerpt) = &self.found[*n];
                     (self.entries[*entry].name.clone(), excerpt.clone())
                 }
-                // The commands and the like are drawn above.
                 _ => (
                     format!("{} {}", tr("Create", "Créer"), quoted(self.query.text.trim())),
                     tr("new note", "nouvelle note").into(),
@@ -962,8 +833,6 @@ impl Render for Palette {
                 .cursor_pointer()
                 .when(i == self.selected, |d| d.bg(t.selection))
                 .when(i != self.selected, |d| d.hover(|s| s.bg(t.hover)))
-                // A note: its name, its folder after it, and on the right how long ago it was written. With a
-                // text excerpt, the name keeps its place and the excerpt is shortened.
                 .when(note, |d| {
                     d.child(
                         div()
@@ -1013,7 +882,6 @@ impl Render for Palette {
                 .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| this.confirm(i, cx)))
         });
 
-        // The keys of the main palette, under the list; an input field and an empty list have none to show.
         let footer = ((self.prompt.is_none() || self.editable.is_some()) && !self.items.is_empty()).then(|| {
             let hint = |keys: String, what: &'static str| {
                 div().flex().items_center().gap(t.px(6.)).child(keycaps(&keys, t, false)).child(what)
@@ -1055,7 +923,6 @@ impl Render for Palette {
             .absolute()
             .inset_0()
             .occlude()
-            // The keys of an input line serve the question being typed.
             .key_context(crate::ui::keys::context::PALETTE_LINE)
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &Next, _, cx| this.step(1, cx)))
@@ -1109,7 +976,6 @@ impl Render for Palette {
                         .flex()
                         .items_center()
                         .text_size(t.px(15.))
-                        // Neither the prompt nor a long pasted address overflows the frame.
                         .overflow_hidden()
                         .child(input)
                         .when(self.commands_only, |d| {
@@ -1117,7 +983,6 @@ impl Render for Palette {
                                 svg().path("search.svg").size(t.px(16.)).flex_none().mr(t.px(10.)).text_color(t.soft),
                             )
                         })
-                        // The cursor first, the prompt after it: one writes in its place.
                         .child(
                             div()
                                 .id("palette-line")
@@ -1155,7 +1020,6 @@ impl Render for Palette {
                                     .child(label)
                             }))
                         })
-                        // What the commands target first: the note, a table, a diagram.
                         .when(self.commands_only && !self.context.is_empty(), |d| {
                             d.child(div().flex_1()).child(
                                 div()
@@ -1208,7 +1072,6 @@ impl Render for Palette {
                         .text_color(t.soft)
                         .child(said)
                 }))
-                // The panel slides into place when opening.
                 .with_animation(
                     "palette-in",
                     Animation::new(Duration::from_millis(140)).with_easing(ease_out_quint()),
@@ -1228,12 +1091,10 @@ mod tests {
         assert!(command("folder", "New folder"));
         assert!(command("new fol", "New folder"));
         assert!(command("theme", "Thème…"));
-        // Folded like the rest of the app: œ is oe, a typographic apostrophe a straight one.
         assert!(command("coeur", "Cœur"));
         assert!(command("l'aide", "Ouvrir l’aide"));
         assert!(command("l’aide", "Ouvrir l'aide"));
         assert!(command("", "Change vault…"));
-        // No more subsequence: scattered letters do not bring up an unrelated command.
         assert!(!command("plan", "Annuler le remplacement dans le coffre"));
         assert!(!command("nvf", "New folder"));
     }
@@ -1241,11 +1102,9 @@ mod tests {
     #[test]
     fn the_words_typed_are_looked_for_in_the_label_and_the_other_names_together() {
         let add = |query| rank(query, "Add source", "reference doi isbn");
-        // One word in the label, the other among its names, in any order, each by its start.
         assert_eq!((add("add reference"), add("reference add"), add("ad ref")), (Some(3), Some(3), Some(3)));
         assert_eq!((add("add"), add("sou"), add("doi")), (Some(1), Some(2), Some(3)));
         assert_eq!((add("add note"), add("addreference")), (None, None), "every word is needed");
-        // In the middle of a word: found, after « Create ».
         assert_eq!(rank("graph", "Export bibliography", ""), Some(LOOSE));
     }
 }

@@ -1,10 +1,5 @@
-//! The catalogue of commands the palette offers: for each, a short label in the person's
-//! words, an icon and a group. The group of what is being viewed (a block, a table, a diagram)
-//! comes first; keys come from the bindings in effect. Pure functions.
-
 use crate::lang::tr;
 
-/// The groups, in the order the palette shows them, after the view's.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
 pub enum Group {
     Block,
@@ -21,7 +16,6 @@ pub enum Group {
 }
 
 impl Group {
-    /// Its title; `here`: it is the group of what is being viewed.
     pub fn title(self, here: bool) -> &'static str {
         match (self, here) {
             (Group::Block, true) => tr("This block", "Ce bloc"),
@@ -42,8 +36,6 @@ impl Group {
     }
 }
 
-/// An offered command: its action (by name), its label, its icon, its group, its keys
-/// in effect (empty: none), and whether the palette lists it even when nothing is typed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Command {
     pub action: &'static str,
@@ -52,14 +44,10 @@ pub struct Command {
     pub group: Group,
     pub keys: String,
     pub pinned: bool,
-    /// Its own names, in both languages (`health santé`): it is found by them like by its label, and
-    /// typing one of them puts it before « Create ». Empty for most commands, which come after.
     pub also: &'static str,
 }
 
 impl Command {
-    /// What was typed is its label, with or without the brackets that end it: the palette offers it before the
-    /// other commands that have these words.
     pub fn named(&self, query: &str) -> bool {
         let query = crate::lang::fold(query.trim());
         let label = crate::lang::fold(self.label);
@@ -68,20 +56,15 @@ impl Command {
     }
 }
 
-/// Commands sorted by group, the view's (`here`) first; within a group, the
-/// catalogue's order. Also returns how many belong to the view's group.
 pub fn arrange(mut list: Vec<Command>, here: Option<Group>) -> (Vec<Command>, usize) {
     list.sort_by_key(|c| (Some(c.group) != here, c.group));
     let count = list.iter().take_while(|c| Some(c.group) == here).count();
     (list, count)
 }
 
-/// Keys as read on a keyboard ("Ctrl+Shift+C", or "⇧⌘C" on a Mac) into separate keys, to show each
-/// in its badge; "Ctrl++" and "⌘+" keep their "+".
 pub fn keycaps(keys: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut rest = keys;
-    // The signs of the modifiers stand side by side; a "+" after them joins a word ("⌘+click"), or is the key.
     while let Some(sign) = rest.chars().next().filter(|c| "⌃⌥⇧⌘".contains(*c)) {
         out.push(sign.into());
         rest = &rest[sign.len_utf8()..];
@@ -89,7 +72,6 @@ pub fn keycaps(keys: &str) -> Vec<String> {
     }
     while !rest.is_empty() {
         match rest.find('+') {
-            // A leading "+" is the key itself.
             Some(0) => {
                 out.push("+".into());
                 rest = rest[1..].strip_prefix('+').unwrap_or(&rest[1..]);
@@ -104,7 +86,6 @@ pub fn keycaps(keys: &str) -> Vec<String> {
             }
         }
     }
-    // Arrows and erasing read better as signs than as words.
     for key in &mut out {
         let sign = match key.as_str() {
             "Up" | "Haut" => "↑",
@@ -119,7 +100,6 @@ pub fn keycaps(keys: &str) -> Vec<String> {
     out
 }
 
-/// The menu entry that shows a file in the file manager, under its name on each system.
 pub fn reveal_label() -> &'static str {
     if cfg!(target_os = "macos") {
         tr("Reveal in Finder", "Afficher dans le Finder")
@@ -171,7 +151,6 @@ mod tests {
         assert_eq!(keycaps("F10"), ["F10"]);
         assert_eq!(keycaps("Alt+Haut"), ["Alt", "↑"]);
         assert!(keycaps("").is_empty());
-        // The signs of a Mac, with no "+" between them.
         assert_eq!(keycaps("⇧⌘C"), ["⇧", "⌘", "C"]);
         assert_eq!(keycaps("⌘+"), ["⌘", "+"]);
         assert_eq!(keycaps("⌘+clic"), ["⌘", "clic"]);

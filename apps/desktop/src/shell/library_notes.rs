@@ -1,6 +1,3 @@
-//! Open notes and the library: what is typed is saved before the library writes, and the tabs follow the names it
-//! gives.
-
 use super::*;
 use crate::views::library::report::Report;
 use ::library::traits::LibraryError;
@@ -8,8 +5,6 @@ use library_jobs::Finished;
 use store::VaultPath;
 
 impl Shell {
-    /// Before the library changes `notes` (`None`: any of them): what is typed in them is saved. False, and says
-    /// so, when one could not be: it would be made again under its old name, or miss what is typed.
     pub(super) fn ready_for_library(&mut self, notes: Option<&[VaultPath]>, cx: &mut Context<Self>) -> bool {
         self.each_pane(|this| this.keep_card(cx));
         self.flush(cx);
@@ -24,7 +19,6 @@ impl Shell {
         false
     }
 
-    /// Where a job of the library moved the note called `path` here, if it did.
     pub(super) fn moved_by_library(&self, path: &Path) -> Option<PathBuf> {
         let shelf = self.library.shelf.as_ref()?;
         let vault = shelf.index().vault();
@@ -34,8 +28,6 @@ impl Shell {
         (end != start && !path.exists() && to.exists()).then_some(to)
     }
 
-    /// After the library wrote: the tabs, the lists and the history follow the names it gave, and the notes it
-    /// changed are read again. A source it put in the trash leaves its tab, unless something is typed there.
     pub(super) fn follow_library_moves(&mut self, cx: &mut Context<Self>) {
         let Some(shelf) = self.library.shelf.clone() else { return };
         let vault = shelf.index().vault();
@@ -62,13 +54,11 @@ impl Shell {
         self.files_changed(cx);
     }
 
-    /// The library made this note, with this text: the lists have it at once.
     pub(super) fn made_by_library(&mut self, note: &Path, text: &str, cx: &mut Context<Self>) {
         self.learn(note, text);
         self.files_changed(cx);
     }
 
-    /// « Undo » of a note just made: to the trash, where the trash's own « Undo » finds it, unless it was written in.
     pub(super) fn trash_new(&mut self, note: &Path, text: &str, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else { return };
         self.each_pane(|this| this.keep_card(cx));
@@ -80,7 +70,6 @@ impl Shell {
         self.say(Tone::Info, format!("{kept} {}", logic::lang::quoted(vault::stem(note))), cx);
     }
 
-    /// « Undo » of the last import.
     pub(super) fn undo_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.ready_for_library(None, cx) {
             let still = tr("Save that note, then undo", "Enregistrez cette note, puis annulez");
@@ -96,7 +85,6 @@ impl Shell {
             move |this, done, window, cx| {
                 let done = match done {
                     Ok(done) => done,
-                    // Not begun: the way back is still there.
                     Err(LibraryError::Cancelled) => {
                         this.offer_import_undo(still, cx);
                         return None;
@@ -127,7 +115,6 @@ impl Shell {
         }
     }
 
-    /// The import is not undone yet: `why`, with the way back again, on one message only.
     fn offer_import_undo(&mut self, why: &str, cx: &mut Context<Self>) {
         self.forget_import();
         self.say_with(Tone::Info, why, Some(Undo::Import), cx);

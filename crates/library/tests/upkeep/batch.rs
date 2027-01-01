@@ -35,7 +35,6 @@ fn each_scope_covers_the_references_it_names() {
     assert_eq!(names(&all), ["Topic", "a", "b"]);
     assert_eq!(in_english(|| batch.all_references().unwrap().label), "All references in References");
     assert_eq!(names(&batch.in_folder(&path("References/sub")).unwrap()), ["b"]);
-    // From the text and from the properties, each once; notes elsewhere are not references.
     assert_eq!(names(&batch.linked_from(&path("References/Topic.md")).unwrap()), ["a", "b"]);
     assert_eq!(names(&batch.linked_from(&path("Elsewhere.md")).unwrap()), ["a", "Topic"]);
     assert_eq!(names(&batch.linking_to(&path("References/Topic.md")).unwrap()), ["a"]);
@@ -53,7 +52,6 @@ fn a_plan_says_which_notes_are_left_alone_and_why() {
     };
     let outside = "not in the references folder";
     assert_eq!(why(BatchAction::Status("reading".into())), ["", "already \"reading\"", outside]);
-    // The same note by another path is the same collection.
     assert_eq!(
         why(BatchAction::AddCollection("[[Topics/Climate]]".into())),
         ["already in Topics/Climate", "", outside]
@@ -227,7 +225,6 @@ fn making_citekeys_again_renames_the_notes_and_says_which_one_is_gone() {
     assert_eq!(go("References/gone.md"), Err(LibraryError::NotFound(path("References/gone.md"))));
 }
 
-/// The app closes once the first note is written.
 #[test]
 fn a_library_stopped_after_the_first_note_leaves_the_second_as_it_was() {
     let (s, http) = (three(|_| {}), none());

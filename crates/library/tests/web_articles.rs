@@ -1,13 +1,9 @@
-//! What the data and the bylines of a page say: the cases of the plugin's `web.test.ts` on news sites,
-//! blogs and videos.
-
 use library::metadata::{types::ReferenceData, webpage::parse_webpage};
 
 fn abstract_of(r: &ReferenceData) -> &str {
     r.abstract_text.as_deref().unwrap_or_default()
 }
 
-/// A page whose JSON-LD is this.
 fn with_ld(json: &str) -> String {
     format!(r#"<script type="application/ld+json">{json}</script>"#)
 }

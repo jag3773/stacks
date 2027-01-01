@@ -1,5 +1,3 @@
-//! The names and dates of CSL.
-
 use serde_json::Value;
 
 use crate::{
@@ -10,7 +8,6 @@ use crate::{
     text::json_text,
 };
 
-/// A name of CSL.
 pub fn csl_name(v: &Value) -> Option<PersonName> {
     let literal = |name: String| PersonName { literal: Some(name), ..PersonName::default() };
     let Value::Object(name) = v else {
@@ -33,7 +30,6 @@ pub fn csl_name(v: &Value) -> Option<PersonName> {
     })
 }
 
-/// `Number(v)`, for a part of a date.
 fn number(v: &Value) -> f64 {
     match v {
         Value::Null => 0.,
@@ -48,14 +44,12 @@ fn number(v: &Value) -> f64 {
     }
 }
 
-/// A date of CSL as ISO: `{"date-parts": [[2021, 5, 4]]}`, `{"raw": "…"}`, `{"literal": "…"}` or a text.
 pub fn csl_date_to_iso(v: &Value) -> Option<String> {
     let date = match v {
         Value::String(_) | Value::Number(_) => return parse_date(&json_text(v)),
         other => other.as_object()?,
     };
     if let Some(parts) = date.get("date-parts").and_then(|parts| parts.get(0)).and_then(Value::as_array) {
-        // A part that is missing, zero or not a number is not known.
         let part = |i: usize| parts.get(i).map(number).filter(|n| *n != 0. && !n.is_nan());
         let two = |n: f64| format!("{:0>2}", js::number(n));
         if let Some(year) = parts.first().map(number).filter(|year| year.is_finite()) {

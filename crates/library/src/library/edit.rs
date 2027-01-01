@@ -1,20 +1,14 @@
-//! Changing the text of a note that others may change too.
-
 use logic::path::VaultPath;
 
 use super::{Library, Properties};
 use crate::traits::LibraryError;
 
-/// The text of a note before an edit, and after it.
 pub(super) struct Edited {
     pub before: String,
     pub after: String,
 }
 
 impl Library {
-    /// Replaces the text of a note by what `edit` makes of it. It says whether something changed; when
-    /// nothing does, nothing is written. A note saved by another program meanwhile is read and edited once
-    /// more, then given up: `Changed`. So `edit` may run twice.
     pub fn edit_text(
         &self,
         note: &VaultPath,
@@ -41,7 +35,6 @@ impl Library {
         Err(LibraryError::Changed(note.clone()))
     }
 
-    /// Writes a text over the one that was read; false, and nothing written, when the note has another by now.
     pub(super) fn replace(&self, note: &VaultPath, before: &str, after: &str) -> Result<bool, LibraryError> {
         let _turn = self.writing();
         self.assert_active()?;
@@ -57,7 +50,6 @@ impl Library {
         }
     }
 
-    /// Sends a note to the trash with the text it had when it was read; `Changed` when it has another by now.
     pub(crate) fn trash_unchanged(&self, note: &VaultPath, text: &str) -> Result<(), LibraryError> {
         let _turn = self.writing();
         if self.vault().read(note)? != text {
@@ -71,8 +63,6 @@ impl Library {
         Ok(())
     }
 
-    /// Changes the properties of a note, as `edit_text` does its text. Only the lines of the properties that
-    /// change are touched. `Invalid`, with the reason, when they cannot be edited safely.
     pub fn edit_properties(
         &self,
         note: &VaultPath,
@@ -82,7 +72,6 @@ impl Library {
     }
 }
 
-/// An edit of properties as an edit of the text that holds them.
 pub(super) fn with_properties(
     mut edit: impl FnMut(&mut Properties) -> Result<(), LibraryError>,
 ) -> impl FnMut(&str) -> Result<String, LibraryError> {

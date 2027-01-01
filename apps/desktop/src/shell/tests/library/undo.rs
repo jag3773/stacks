@@ -1,5 +1,3 @@
-//! « Undo » of what the library did, when something happened since.
-
 use super::*;
 use crate::views::library::{ask::Ask, batch::Batch};
 use ::library::batch::BatchAction;
@@ -20,14 +18,12 @@ fn read(root: &Path, file: &str) -> String {
     fs::read_to_string(root.join(file)).unwrap()
 }
 
-/// Gives a status to these notes, and waits for it.
 fn batch(shell: &Entity<Shell>, notes: &[&str], cx: &mut Cx) {
     let notes = notes.iter().map(|note| at(note)).collect();
     shell.update_in(cx, |s, window, cx| s.run_batch(notes, BatchAction::Status("reading".into()), window, cx));
     until("done", cx, |cx| cx.debug_bounds("toast-undo").is_some());
 }
 
-/// A job that keeps the library to itself until it is told to end.
 pub(super) fn hold(shell: &Entity<Shell>, cx: &mut Cx) -> oneshot::Sender<()> {
     let (send, end) = oneshot::channel::<()>();
     shell.update_in(cx, |s, window, cx| {
@@ -49,12 +45,10 @@ pub(super) fn hold(shell: &Entity<Shell>, cx: &mut Cx) -> oneshot::Sender<()> {
     send
 }
 
-/// Another vault is opened: the way back of the first one goes with it, or it would write its notes in the other.
 #[gpui::test]
 fn the_way_back_stays_in_its_vault(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "undo-vault");
     reference(&root, "un");
-    // A copy of the vault holds the same notes.
     let other = root.join("Copie");
     watch(cx);
     batch(&shell, &["References/un.md"], cx);
@@ -71,7 +65,6 @@ fn the_way_back_stays_in_its_vault(cx: &mut TestAppContext) {
     assert_eq!(read(&other, "References/un.md"), after);
 }
 
-/// Stopped before its turn, or refused as too much waits, the way back is offered again.
 #[gpui::test]
 fn a_way_back_that_did_not_begin_is_offered_again(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "undo-again");
@@ -100,7 +93,6 @@ fn a_way_back_that_did_not_begin_is_offered_again(cx: &mut TestAppContext) {
     assert_eq!(read(&root, "References/un.md"), before);
 }
 
-/// The way back lasts a minute and has no other door than its message: the keys reach it.
 #[gpui::test]
 fn the_way_back_is_reached_by_the_keys(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "undo-keys");
@@ -116,7 +108,6 @@ fn the_way_back_is_reached_by_the_keys(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<Ask>().is_none()));
 }
 
-/// Typed in since, in two panes: what was typed stays, and the others are as before.
 #[gpui::test]
 fn what_was_typed_since_stays(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "undo-typed");
@@ -130,7 +121,6 @@ fn what_was_typed_since_stays(cx: &mut TestAppContext) {
     cx.simulate_input("Avant.");
     batch(&shell, &["References/un.md", "References/deux.md", "References/trois.md"], cx);
     cx.simulate_input("Depuis.");
-    // Another program takes one away.
     fs::remove_file(root.join("References/trois.md")).unwrap();
     click("toast-undo", cx);
     until("a report", cx, |cx| cx.debug_bounds("dialog-report").is_some());
@@ -140,8 +130,6 @@ fn what_was_typed_since_stays(cx: &mut TestAppContext) {
     assert!(!root.join("References/trois.md").exists(), "a note deleted elsewhere is not made again");
 }
 
-/// The way back of an import that did not begin is offered again too, once: a note open cannot be saved, or too much
-/// waits.
 #[cfg(unix)]
 #[gpui::test]
 fn the_way_back_of_an_import_is_offered_again(cx: &mut TestAppContext) {
@@ -161,7 +149,6 @@ fn the_way_back_of_an_import_is_offered_again(cx: &mut TestAppContext) {
     assert_eq!(ways(cx), 1, "refused");
     ends.drain(..).for_each(|end| end.send(()).unwrap());
     settle(cx);
-    // Its place is taken by a folder: no save goes through.
     let text = read(&root, "References/un.md");
     fs::remove_file(&note).unwrap();
     fs::create_dir(&note).unwrap();
@@ -169,7 +156,6 @@ fn the_way_back_of_an_import_is_offered_again(cx: &mut TestAppContext) {
     click("toast-undo", cx);
     assert_eq!(ways(cx), 1, "not saved");
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Enregistrez cette note, puis annulez")));
-    // Asked from the palette while the message is there: one button is left.
     shell.update_in(cx, |s, window, cx| s.undo_import(window, cx));
     assert_eq!(ways(cx), 1, "twice");
     fs::remove_dir(&note).unwrap();

@@ -1,12 +1,7 @@
-//! The side panel open beside the note: what a first launch shows, its places, its narrow and
-//! short forms, and the way to fold it and back.
-
 use super::*;
 use crate::views::nav::{Mode, Panel};
 
-/// The places, as the column lists them.
 const PLACES: [&str; 5] = ["nav-library", "nav-inbox", "nav-tree", "nav-calendar", "nav-graph"];
-/// What has no row stays in the strip at the bottom.
 const STRIP: [&str; 7] = ["nav-new", "nav-recent", "nav-tags", "nav-links", "nav-find", "nav-trash", "nav-settings"];
 
 fn click(cx: &mut gpui::VisualTestContext, id: &'static str) {
@@ -16,8 +11,6 @@ fn click(cx: &mut gpui::VisualTestContext, id: &'static str) {
     settle(cx);
 }
 
-/// No layout saved: the panel is open, 248 px with its border, the head first, then the field, the
-/// places with the number of notes, the tree, the strip; the field opens the palette.
 #[gpui::test]
 fn a_first_launch_shows_the_places_and_the_tree(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "places");
@@ -48,8 +41,6 @@ fn a_first_launch_shows_the_places_and_the_tree(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.palette.is_some()), "the field opens the palette");
 }
 
-/// A place asked for twice stays; the graph takes the page and leaves the panel as it was; the tools
-/// of the strip show in the panel.
 #[gpui::test]
 fn the_places_show_what_they_name(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "places-go");
@@ -74,7 +65,6 @@ fn the_places_show_what_they_name(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.panes.iter().filter(|p| p.tool().is_some()).count()), 1);
 }
 
-/// The button folds the panel onto its rail, the keys bring it back and fold it again; the choice is saved.
 #[gpui::test]
 fn the_panel_folds_and_comes_back(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "places-fold");
@@ -91,8 +81,6 @@ fn the_panel_folds_and_comes_back(cx: &mut TestAppContext) {
     assert_eq!(panel(cx).0, Panel::Rail);
 }
 
-/// The smallest window, the smallest and the largest zoom: the tools keep a few rows, the strip stays
-/// in sight, nothing is drawn over the note.
 #[gpui::test]
 fn the_column_fits_a_small_window(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "places-small");
@@ -113,8 +101,6 @@ fn the_column_fits_a_small_window(cx: &mut TestAppContext) {
     }
 }
 
-/// The page is one sheet: its tabs at the top, the note, then one line that says what is saved and
-/// how long the note is, each in its own row, at 420 px as at 1,600.
 #[gpui::test]
 fn the_sheet_holds_its_tabs_and_its_status_line(cx: &mut TestAppContext) {
     let root = TempDir::new("status-line");
@@ -150,7 +136,6 @@ fn the_sheet_holds_its_tabs_and_its_status_line(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.saved()), Some(status::Saved::Yes));
 }
 
-/// Opened from a note without links, the graph keeps every dot at full strength; from a linked one, the rest fades.
 #[gpui::test]
 fn the_graph_fades_only_around_a_note_that_has_links(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "places-graph");

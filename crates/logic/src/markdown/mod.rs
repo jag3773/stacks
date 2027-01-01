@@ -1,5 +1,3 @@
-//! Line-by-line Markdown analysis: pure functions, no dependency on the UI.
-
 mod destination;
 mod fences;
 mod front;
@@ -39,21 +37,17 @@ pub enum Kind {
     Code,
     Rule,
     Table,
-    /// Line of the front matter block: neither heading nor rule, whatever it contains.
     Meta,
 }
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Link {
-    /// The note a wikilink names; `#Heading` for a link inside the note.
     Wiki(String),
-    /// The file a Markdown link names, `../folder/note.md#Heading`, its `%20` read as spaces.
     File(String),
     Url(String),
     Tag(String),
 }
 
-// Inline styles, one word of flags per byte of text.
 pub const BOLD: u16 = 1;
 pub const ITALIC: u16 = 2;
 pub const CODE: u16 = 4;
@@ -62,13 +56,9 @@ pub const DIM: u16 = 16;
 pub const LINK: u16 = 32;
 pub const TAG: u16 = 64;
 pub const MARK: u16 = 128;
-// Highlight `==text==` and underline `<u>text</u>` (Markdown has no underline: the HTML tag serves).
 pub const HIGHLIGHT: u16 = 2048;
 pub const UNDER: u16 = 4096;
-// Text that steps back but is still read (front matter, the address of a link, comments): `DIM` for the
-// rest of the code, drawn readable.
 pub const QUIET: u16 = 8192;
-// Code block coloring.
 pub const KEYWORD: u16 = 256;
 pub const STRING: u16 = 512;
 pub const NUMBER: u16 = 1024;
@@ -83,7 +73,6 @@ pub fn is_fence(line: &str) -> bool {
     line.trim_start().starts_with("```")
 }
 
-/// The line opens (or closes) a Mermaid block: a fence whose first word is `mermaid`, in any case.
 pub fn is_mermaid_fence(line: &str) -> bool {
     is_fence(line)
         && line
@@ -94,13 +83,10 @@ pub fn is_mermaid_fence(line: &str) -> bool {
             .is_some_and(|w| w.eq_ignore_ascii_case("mermaid"))
 }
 
-/// The line is a table line: `classify(line, false)` calls it `Kind::Table`, without the rest of the work.
 pub fn is_table_line(line: &str) -> bool {
     line[indent_len(line)..].starts_with('|')
 }
 
-/// Number of ``` fence lines and of lines reduced to `$$` in the text, without analysing it line by line:
-/// we look for the patterns, which are rare, then look at the line where each one falls.
 pub fn count_fences_and_dollars(text: &str) -> (usize, usize) {
     let line_start = |at: usize| text[..at].rfind('\n').map_or(0, |i| i + 1);
     let line_end = |at: usize| text[at..].find('\n').map_or(text.len(), |i| at + i);
@@ -123,7 +109,6 @@ pub fn count_fences_and_dollars(text: &str) -> (usize, usize) {
     (fences, dollars)
 }
 
-/// Kind of the line and length (in bytes) of its marker, indentation included.
 pub fn classify(line: &str, in_code: bool) -> (Kind, usize) {
     let indent = indent_len(line);
     let rest = &line[indent..];
@@ -165,15 +150,12 @@ pub fn classify(line: &str, in_code: bool) -> (Kind, usize) {
     (Kind::Para, 0)
 }
 
-/// An address that can be opened: a known protocol, then something, without a space.
 pub fn is_url(text: &str) -> bool {
     let known =
         ["http://", "https://", "mailto:", "file://"].iter().any(|p| text.len() > p.len() && text.starts_with(p));
     known && !text.contains(char::is_whitespace)
 }
 
-/// If `rest` starts with a `[text](address)` link: the range of the text and that of the address, which leads to
-/// the web or to a file of the vault.
 pub fn web_link(rest: &str) -> Option<(Range<usize>, Range<usize>)> {
     if !rest.starts_with('[') {
         return None;
@@ -181,11 +163,8 @@ pub fn web_link(rest: &str) -> Option<(Range<usize>, Range<usize>)> {
     destination::bracketed(rest, false).map(|(parts, _)| (parts.text, parts.address))
 }
 
-/// Links, URLs and tags of the line, with their byte range: what the editor draws and follows. The line is read on
-/// its own; `read` knows the whole note.
 pub fn links(line: &str) -> Vec<(Range<usize>, Link)> {
     let read = |found: Found| match &found.what {
-        // The web address of a picture opens; the picture itself is `images`.
         What::Image(parts) => {
             let at = parts.address.clone();
             is_url(&line[at.clone()]).then(|| (at.clone(), Link::Url(line[at].to_string())))
@@ -222,8 +201,6 @@ fn link(line: &str, found: Found) -> Option<Link> {
     })
 }
 
-/// The `[ ]` and `[x]` of the line from byte `from`, alone between spaces, `|` or
-/// the line's edges: not `[[ ]]`, not `[x](link)`, not `a[ ]`.
 fn boxes(line: &str, from: usize) -> impl Iterator<Item = Range<usize>> + '_ {
     let b = line.as_bytes();
     (from..b.len().saturating_sub(2)).filter_map(move |i| {
@@ -234,18 +211,14 @@ fn boxes(line: &str, from: usize) -> impl Iterator<Item = Range<usize>> + '_ {
     })
 }
 
-/// The line's checkboxes, outside inline code.
 pub fn checkboxes(line: &str, from: usize) -> Vec<Range<usize>> {
     let mut flags = vec![0u16; line.len()];
     inline(line, from, &mut flags);
     boxes(line, from).filter(|r| flags[r.start] & CODE == 0).collect()
 }
 
-/// Highlight colors: the name (the class of `<mark class="name">`), the first one is that of `==`.
 pub const MARKS: [&str; 5] = ["yellow", "green", "blue", "pink", "purple"];
 
-/// `<mark>` or `<mark class="name">` at the start of `rest` (name of a known color), or `</mark>` when
-/// `closing`: its length.
 fn mark_tag(rest: &str, closing: bool) -> Option<usize> {
     if closing {
         return rest.starts_with("</mark>").then_some(7);
@@ -255,12 +228,10 @@ fn mark_tag(rest: &str, closing: bool) -> Option<usize> {
     (tag == "<mark>" || MARKS.iter().any(|name| tag == format!("<mark class=\"{name}\">"))).then_some(end)
 }
 
-/// The number (in `MARKS`) of an opening `<mark>`'s color, 0 for `<mark>` and for `==`.
 fn mark_color(open: &str) -> usize {
     MARKS.iter().position(|name| open == format!("<mark class=\"{name}\">")).unwrap_or(0)
 }
 
-/// How a highlight of color `color` is written: `(opening, closing)`.
 pub fn mark_signs(color: usize) -> (String, &'static str) {
     match color {
         0 => ("==".into(), "=="),
@@ -268,11 +239,9 @@ pub fn mark_signs(color: usize) -> (String, &'static str) {
     }
 }
 
-/// Fills `flags` with the inline styles of `line` from byte `from`: all of them.
 pub fn inline(line: &str, from: usize, flags: &mut [u16]) {
     emphasis(line, from, flags);
     let b = line.as_bytes();
-    // A `[ ]` or `[x]` checkbox: colored, bold once checked.
     for r in boxes(line, from) {
         if flags[r.start] & CODE == 0 {
             let checked = if b[r.start + 1] == b' ' { 0 } else { BOLD };
@@ -282,13 +251,10 @@ pub fn inline(line: &str, from: usize, flags: &mut [u16]) {
     links_and_comments(line, from, flags);
 }
 
-/// Fills `flags` with the styles made by marks alone (`**`, `*`, `_`, `~~`, `==`, `<u>`, `<mark>`, backticks):
-/// the marks are `DIM`. Texts that are not notes (a diagram's) read only this part.
 pub fn emphasis(line: &str, from: usize, flags: &mut [u16]) {
     let b = line.as_bytes();
     let alnum = |i: Option<usize>| i.and_then(|i| b.get(i)).is_some_and(u8::is_ascii_alphanumeric);
     let mut active = 0u16;
-    // The current highlight opened with `<mark>` (otherwise with `==`): it closes the same way.
     let mut tagged = false;
     let mut i = from;
     while i < b.len() {
@@ -323,12 +289,10 @@ pub fn emphasis(line: &str, from: usize, flags: &mut [u16]) {
         };
         if flag != 0 {
             let underscore = b[i] == b'_';
-            // `==`: not stuck to a word (`abc==` of an address), nor the `{==` `==}` of a comment.
             let sound = |at: usize| b.get(at.wrapping_sub(1)) != Some(&b'{') && b.get(at + 2) != Some(&b'}');
             let ok = if flag == UNDER {
                 n == 4 || rest[n..].contains("</u>")
             } else if flag == HIGHLIGHT && rest.starts_with('<') {
-                // `<mark>`: an opening one that has its closing one, or the closing one of the one that opened.
                 active & flag != 0 || rest[n..].contains("</mark>")
             } else if flag == HIGHLIGHT {
                 if active & flag == 0 {
@@ -362,7 +326,6 @@ pub fn emphasis(line: &str, from: usize, flags: &mut [u16]) {
     }
 }
 
-/// Links, tags and comments: what notes add to the styles of the marks.
 fn links_and_comments(line: &str, from: usize, flags: &mut [u16]) {
     for (r, link) in links(line) {
         if r.start < from {
@@ -370,7 +333,6 @@ fn links_and_comments(line: &str, from: usize, flags: &mut [u16]) {
         }
         match link {
             Link::Tag(_) => flags[r].iter_mut().for_each(|f| *f |= TAG),
-            // `[text](address)`: the text is the link, the rest fades.
             Link::Url(_) | Link::File(_) => match web_link(&line[r.start..]) {
                 Some((text, address)) => {
                     flags[r.clone()].iter_mut().for_each(|f| *f |= DIM);
@@ -386,7 +348,6 @@ fn links_and_comments(line: &str, from: usize, flags: &mut [u16]) {
             }
         }
     }
-    // A comment: its text keeps its styles (the editor highlights it), the rest fades.
     for (whole, noted, said) in comments(line) {
         if whole.start < from || flags[whole.start] & CODE != 0 {
             continue;
@@ -397,8 +358,6 @@ fn links_and_comments(line: &str, from: usize, flags: &mut [u16]) {
     }
 }
 
-/// The highlighted spans of `line` (`==text==` or `<mark>`), without their marks, with their color (see
-/// `MARKS`), for the editor to paint: the whole line after its bullet, or each cell for a table line.
 pub fn highlights(line: &str, table: bool) -> Vec<(Range<usize>, usize)> {
     let mut found = Vec::new();
     if !line.contains("==") && !line.contains("<mark") {
@@ -418,7 +377,6 @@ pub fn highlights(line: &str, table: bool) -> Vec<(Range<usize>, usize)> {
             while j < f.len() && f[j] & HIGHLIGHT != 0 {
                 j += 1;
             }
-            // The closing mark, and the marks of another style before it, do not carry the background.
             let mut end = j;
             while end > i && f[end - 1] & DIM != 0 {
                 end -= 1;
@@ -435,8 +393,6 @@ pub fn highlights(line: &str, table: bool) -> Vec<(Range<usize>, usize)> {
     found
 }
 
-/// The tags (`#word`) of a line outside inline code, as byte ranges: the passages the editor draws as pills.
-/// `table`: the line is a table row, whose cells are read one by one.
 pub fn tags(line: &str, table: bool) -> Vec<Range<usize>> {
     let mut found = Vec::new();
     if !line.contains('#') {
@@ -460,10 +416,8 @@ pub fn tags(line: &str, table: bool) -> Vec<Range<usize>> {
     found
 }
 
-/// The styles the formatting bar applies, in the order of its buttons.
 pub const STYLES: [u16; 6] = [BOLD, ITALIC, UNDER, STRIKE, HIGHLIGHT, CODE];
 
-/// The ways a style is written: `(opening, closing)`, the first is the one applied.
 pub fn delimiters(flag: u16) -> &'static [(&'static str, &'static str)] {
     match flag {
         BOLD => &[("**", "**")],
@@ -476,19 +430,12 @@ pub fn delimiters(flag: u16) -> &'static [(&'static str, &'static str)] {
     }
 }
 
-/// The inline styles of `line` (see `inline`), one word per byte.
 pub fn flags(line: &str, from: usize) -> Vec<u16> {
     let mut flags = vec![0u16; line.len()];
     inline(line, from.min(line.len()), &mut flags);
     flags
 }
 
-/// The span of style `flag` that holds `sel` (bytes of `line`, `flags` taken from `flags`): the
-/// ranges of its opening and closing marks, enough to remove it. `None` if `sel` is not
-/// entirely inside such a span. A lone cursor counts when it touches the span, or
-/// when it is between the opening and closing marks.
-// ponytail: removes the whole span, without splitting it around a smaller selection;
-// a selection straddling two spans of the same style removes neither (the style is applied again).
 pub fn unmark(line: &str, flags: &[u16], sel: Range<usize>, flag: u16) -> Option<(Range<usize>, Range<usize>)> {
     let has = |i: usize| flags.get(i).is_some_and(|f| f & flag != 0);
     let pivot = if sel.is_empty() {
@@ -497,7 +444,6 @@ pub fn unmark(line: &str, flags: &[u16], sel: Range<usize>, flag: u16) -> Option
         match touching {
             Some(i) => i,
             None => {
-                // `**|**`: an empty span, the cursor between its marks.
                 return delimiters(flag).iter().find_map(|(open, close)| {
                     (line[..at].ends_with(open) && line[at..].starts_with(close))
                         .then(|| (at - open.len()..at, at..at + close.len()))
@@ -521,7 +467,6 @@ pub fn unmark(line: &str, flags: &[u16], sel: Range<usize>, flag: u16) -> Option
     }
     let mut signs: Vec<(String, &str)> =
         delimiters(flag).iter().map(|(open, close)| (open.to_string(), *close)).collect();
-    // A color highlight is written `<mark class="…">…</mark>`.
     if flag == HIGHLIGHT
         && let Some(m) = line[..s].rfind("<mark")
         && mark_tag(&line[m..], false) == Some(s - m)
@@ -529,7 +474,6 @@ pub fn unmark(line: &str, flags: &[u16], sel: Range<usize>, flag: u16) -> Option
         signs.push((line[m..s].to_string(), "</mark>"));
     }
     signs.iter().find_map(|(open, close)| {
-        // The closing mark carries the style of the bytes it closes: it is in the span, or just after.
         let inside =
             e >= close.len() && line[..e].ends_with(close) && flags[e - close.len()..e].iter().all(|f| f & DIM != 0);
         [inside.then(|| e - close.len()), Some(e)].into_iter().flatten().find_map(|end| {
@@ -622,10 +566,6 @@ const KEYWORDS: &[&str] = &[
     "yield",
 ];
 
-/// Colors a line of code: comments, strings, numbers and keywords.
-// ponytail: a single line-by-line lexer for all languages, with no state from one
-// line to the next (`/* */` comments and multi-line strings ignored).
-// Move to a grammar per language (tree-sitter) if coloring becomes wrong.
 pub fn code(line: &str, lang: &str, flags: &mut [u16]) {
     let comment = match lang {
         "py" | "python" | "sh" | "bash" | "zsh" | "fish" | "shell" | "yaml" | "yml" | "toml" | "rb" | "ruby" | "r"
@@ -653,7 +593,6 @@ pub fn code(line: &str, lang: &str, flags: &mut [u16]) {
                 escaped = !escaped && x == '\\';
             }
             match end {
-                // In Rust, `'a` is a lifetime: only `'x'` or `'\n'` is a character.
                 Some(n) if rust && c == '\'' && rest[..n].chars().count() > 3 && !rest[1..].starts_with('\\') => (1, 0),
                 Some(n) => (n, STRING),
                 None if c == '"' => (rest.len(), STRING),
@@ -673,8 +612,6 @@ pub fn code(line: &str, lang: &str, flags: &mut [u16]) {
     }
 }
 
-/// Content (fences excluded) of the code block that contains byte `at`. A
-/// ``` without a closing fence opens no block.
 pub fn code_block(text: &str, at: usize) -> Option<Range<usize>> {
     let mut open = None;
     let mut offset = 0;
@@ -694,11 +631,8 @@ pub fn code_block(text: &str, at: usize) -> Option<Range<usize>> {
 const SYMBOLS: &[(&str, &str)] =
     &[("<->", "↔"), ("<=>", "⇔"), ("->", "→"), ("<-", "←"), ("=>", "⇒"), ("!=", "≠"), ("<=", "≤"), (">=", "≥")];
 
-/// Symbols to display in place of their ASCII spelling (`->` becomes `→`), outside
-/// code and links: (start byte, replaced length, symbol). The text does not change.
 pub fn symbols(line: &str, from: usize, flags: &[u16]) -> Vec<(usize, usize, &'static str)> {
     let b = line.as_bytes();
-    // A symbol stuck to another operator (`-->`, `!==`, `<--`) stays as is.
     let glued = |i: Option<usize>| i.and_then(|i| b.get(i)).is_some_and(|c| b"-=<>!".contains(c));
     let mut out = Vec::new();
     let mut i = from;
@@ -720,13 +654,10 @@ pub fn symbols(line: &str, from: usize, flags: &[u16]) -> Vec<(usize, usize, &'s
     out
 }
 
-/// First image of the line, `![alt](path)` or `![[path]]`.
 pub fn image(line: &str) -> Option<Image> {
     images(line).into_iter().next()
 }
 
-/// First formula of the line, `$$…$$` or `$…$`: its range, its source, and
-/// whether it is display math (`$$`).
 pub fn math(line: &str) -> Option<(Range<usize>, &str, bool)> {
     let mut from = 0;
     while let Some(i) = line[from..].find('$') {
@@ -735,8 +666,6 @@ pub fn math(line: &str) -> Option<(Range<usize>, &str, bool)> {
         let body = &line[start + n..];
         if let Some(len) = body.find(&"$$"[..n])
             && len > 0
-            // Like pandoc: a `$` stuck to the formula, and not followed by a digit,
-            // to leave "5 $ et 10 $" or "$5 et $10" alone.
             && (n == 2
                 || !(body.starts_with(' ')
                     || body[..len].ends_with(' ')
@@ -749,11 +678,8 @@ pub fn math(line: &str) -> Option<(Range<usize>, &str, bool)> {
     None
 }
 
-/// Tags and links (lowercase) of a whole note, outside code, comments and formulas, deduplicated: a wikilink by its
-/// whole target, a Markdown link or picture by the name of its file.
 pub fn index(text: &str) -> (Vec<String>, Vec<String>) {
     let reading = read(text);
-    // Front matter tags (`tags: [a, b]`) count as the text's, with or without `#`. A tag is one whatever its case.
     let (mut tags, mut known) = (Vec::new(), HashSet::new());
     let written = reading.tags.into_iter().map(|tag| text[tag].trim_start_matches('#').to_lowercase());
     for tag in front_tags(text).into_iter().chain(written) {
@@ -775,32 +701,21 @@ pub fn index(text: &str) -> (Vec<String>, Vec<String>) {
     (tags, links)
 }
 
-// ----- Callouts and tables -----
-
-/// How a callout stands when the note is opened.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Fold {
-    /// No mark: it does not fold.
     Fixed,
-    /// `[!note]+`
     Open,
-    /// `[!note]-`
     Closed,
 }
 
-/// The first line of a callout, `> [!type]- Title`, by the bytes of its parts.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Callout {
-    /// `[!type]`, its brackets included.
     pub label: Range<usize>,
-    /// The type, without what may follow it after a `|`.
     pub kind: Range<usize>,
     pub fold: Fold,
-    /// What is after the marks; empty when the type is the title.
     pub title: Range<usize>,
 }
 
-/// The callout that a quote line opens.
 pub fn callout_parts(line: &str) -> Option<Callout> {
     let open = line.find('>')? + 1;
     let open = open + indent_len(&line[open..]);
@@ -818,18 +733,10 @@ pub fn callout_parts(line: &str) -> Option<Callout> {
     Some(Callout { label: open..close + 1, kind: open + 2..kind, fold, title })
 }
 
-/// Kind of callout opened by a `> [!NOTE]` quote (GitHub syntax).
 pub fn callout(line: &str) -> Option<Range<usize>> {
     callout_parts(line).map(|callout| callout.label)
 }
 
-// ----- Gestures on a table: pure functions on the `table` grid (the header, the dash line, the
-// body). A "visible" rank does not count the dash line: 0 is the header, 1 the first body row.
-// Each gesture returns the changed grid, always rectangular and with its dashes; `None` when nothing is left.
-
-/// Headings of the text: level (1 to 6), label, start of their line. A code block line
-/// is not a heading, nor is a front matter line; as on screen, a ``` without a
-/// closing fence opens no block.
 pub fn headings(text: &str) -> Vec<(u8, &str, usize)> {
     let meta = front_matter(text);
     let mut found = Vec::new();
@@ -842,9 +749,6 @@ pub fn headings(text: &str) -> Vec<(u8, &str, usize)> {
     found
 }
 
-/// Comments of the line, written in CriticMarkup `{==text==}{>>comment<<}`: the range
-/// of the whole, that of the commented text and that of the comment. A comment on its own,
-/// `{>>comment<<}`, has an empty commented text, at its start.
 pub fn comments(line: &str) -> Vec<(Range<usize>, Range<usize>, Range<usize>)> {
     let (mut found, mut from) = (Vec::new(), 0);
     while let Some(open) = line[from..].find("{==").map(|i| i + from) {
@@ -866,28 +770,20 @@ pub fn comments(line: &str) -> Vec<(Range<usize>, Range<usize>, Range<usize>)> {
     found
 }
 
-/// The comment `said` on `passage`, as `comments` reads it back: `{==passage==}{>>said<<}`.
 pub fn comment_on(passage: &str, said: &str) -> String {
     format!("{{=={passage}==}}{{>>{said}<<}}")
 }
 
-/// A comment of the note, as its panel lists it.
 #[derive(Debug, PartialEq)]
 pub struct Note<'a> {
-    /// The commented text; empty for a comment on its own.
     pub noted: &'a str,
-    /// What is said, without the name of the row or column it starts with, if any.
     pub said: &'a str,
-    /// The byte where the whole starts, and the one where the comment starts.
     pub at: usize,
     pub inside: usize,
-    /// The byte where the whole ends.
     pub end: usize,
-    /// What it is on, in a table; `None` elsewhere.
     pub scope: Option<Scope>,
 }
 
-/// Name of column `c` as a spreadsheet writes it: `A`, `B`… `Z`, `AA`.
 pub fn column_letters(c: usize) -> String {
     let (mut n, mut name) = (c + 1, String::new());
     while n > 0 {
@@ -897,14 +793,11 @@ pub fn column_letters(c: usize) -> String {
     name
 }
 
-/// All the note's comments, outside code blocks.
 pub fn all_comments(text: &str) -> Vec<Note<'_>> {
-    // Almost no note has any: a single search says so, without reading the lines.
     if !text.contains("{==") && !text.contains("{>>") {
         return Vec::new();
     }
     let (mut found, mut row) = (Vec::new(), None::<usize>);
-    // `row`: line of the table we are in (the header is 0, the dashes 1).
     for Line { at, text: line, fence, code, .. } in walk(text) {
         if fence {
             row = None;

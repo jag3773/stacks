@@ -1,8 +1,3 @@
-//! A Mermaid `classDiagram`, `sequenceDiagram` or `stateDiagram` turned into a canvas diagram, to be
-//! carried on by hand. A bridge, not a renderer: what Stacks can draw is kept (classes with their members
-//! and relations, lifelines with their messages and combined fragments, states with their transitions),
-//! the lines it does not understand are left out and counted. Pure functions.
-
 use std::collections::HashMap;
 
 use super::{
@@ -10,7 +5,6 @@ use super::{
     relation::Relation,
 };
 
-/// The kind of Mermaid diagram a source is.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
     Class,
@@ -18,13 +12,11 @@ pub enum Kind {
     State,
 }
 
-/// A diagram made of a Mermaid source, and how many of its lines were not understood.
 pub struct Converted {
     pub diagram: Diagram,
     pub skipped: usize,
 }
 
-/// The lines that count: no blank line, no comment, no front matter or directive.
 fn body(source: &str) -> Vec<&str> {
     let mut lines = source.lines().map(str::trim);
     let mut out = Vec::new();
@@ -39,7 +31,6 @@ fn body(source: &str) -> Vec<&str> {
     out
 }
 
-/// What kind of diagram this source is, if Stacks can take it.
 pub fn kind(source: &str) -> Option<Kind> {
     let first = body(source).into_iter().next()?;
     let word = first.split(|c: char| c.is_whitespace() || c == ';').next()?;
@@ -51,7 +42,6 @@ pub fn kind(source: &str) -> Option<Kind> {
     }
 }
 
-/// The canvas diagram of a Mermaid source; `None` if it is not one of the three kinds.
 pub fn to_diagram(source: &str) -> Option<Converted> {
     let lines = body(source);
     let rest = lines.get(1..)?;
@@ -62,17 +52,13 @@ pub fn to_diagram(source: &str) -> Option<Converted> {
     })
 }
 
-/// The text as one line: Mermaid breaks lines with `<br>`.
 fn flat(text: &str) -> String {
     text.replace("<br/>", " ").replace("<br />", " ").replace("<br>", " ").trim().to_string()
 }
 
-/// A name without its quotes.
 fn unquoted(text: &str) -> &str {
     text.trim().trim_matches('"')
 }
-
-// ------------------------------------------------------------------ classes
 
 struct Class {
     name: String,
@@ -86,7 +72,6 @@ impl Class {
         Class { name: name.to_string(), note: None, attributes: Vec::new(), operations: Vec::new() }
     }
 
-    /// `+String name` is `+ name: String`, `+getName() String` is `+ getName(): String`.
     fn member(&mut self, raw: &str) {
         let raw = flat(raw);
         if raw.is_empty() {
@@ -127,7 +112,6 @@ impl Class {
     }
 }
 
-/// A relation between two classes: the link runs from `from` to `to`; `upper` when `to` is drawn above.
 struct Rel {
     from: usize,
     to: usize,
@@ -139,8 +123,6 @@ struct Rel {
     text: String,
 }
 
-/// How a relation is written: the arrow, and what it is, the first end being at the left.
-/// `(arrow, relation, the link runs from the right to the left)`.
 const ARROWS: [(&str, Relation, bool); 16] = [
     ("<|--", Relation::Generalization, true),
     ("--|>", Relation::Generalization, false),
@@ -160,7 +142,6 @@ const ARROWS: [(&str, Relation, bool); 16] = [
     ("--()", Relation::Association, false),
 ];
 
-/// The first arrow of the line, outside quotes: where it is, which one.
 fn arrow_in(line: &str) -> Option<(usize, &'static (&'static str, Relation, bool))> {
     let mut quoted = false;
     for (at, c) in line.char_indices() {
@@ -168,8 +149,6 @@ fn arrow_in(line: &str) -> Option<(usize, &'static (&'static str, Relation, bool
         if quoted {
             continue;
         }
-        // Longest first: `<|--` before `--`.
-        // An arrow stands between spaces (or quotes): `Foo--Bar` is not one.
         let before = line[..at].chars().next_back().is_none_or(|c| c.is_whitespace() || c == '"');
         let best = ARROWS
             .iter()
@@ -230,10 +209,8 @@ fn class(lines: &[&str]) -> Converted {
                 continue;
             }
             let (a, b) = (index(&mut classes, &a), index(&mut classes, &b));
-            // The diamond of a whole is at the start of the link; a parent is the end of its link.
             let (from, to, m_from, m_to) = if *back { (b, a, mb, ma) } else { (a, b, ma, mb) };
             let upper = matches!(relation, Relation::Generalization | Relation::Realization);
-            // A dotted association is a dashed line.
             links.push(Rel {
                 from,
                 to,
@@ -278,7 +255,6 @@ fn class(lines: &[&str]) -> Converted {
     Converted { diagram: d, skipped }
 }
 
-/// The class and its multiplicity at the left of an arrow: `A "1"`.
 fn end_of_left(side: &str) -> (String, String) {
     let side = side.trim();
     match side.find('"') {
@@ -287,7 +263,6 @@ fn end_of_left(side: &str) -> (String, String) {
     }
 }
 
-/// The class and its multiplicity at the right of an arrow: `"*" B`.
 fn end_of_right(side: &str) -> (String, String) {
     let side = side.trim();
     match side.strip_prefix('"').and_then(|s| s.split_once('"')) {
@@ -296,9 +271,6 @@ fn end_of_right(side: &str) -> (String, String) {
     }
 }
 
-// ----------------------------------------------------------------- sequence
-
-/// A message arrow: `(arrow, relation)`, longest first.
 const MESSAGES: [(&str, Relation); 8] = [
     ("-->>", Relation::Dependency),
     ("->>", Relation::Sync),
@@ -310,7 +282,6 @@ const MESSAGES: [(&str, Relation); 8] = [
     ("->", Relation::Association),
 ];
 
-/// A combined fragment being read: its operator, its guards, where it began and where each operand did.
 struct Block {
     operator: Option<&'static str>,
     guards: Vec<String>,
@@ -363,7 +334,6 @@ fn sequence(lines: &[&str]) -> Converted {
                 None => skipped += 1,
             },
             _ => {
-                // `Alice->>+Bob: text`: the arrow is the first of the table found outside the text.
                 let (head, text) = line.split_once(':').map_or((line, ""), |(h, t)| (h, t));
                 let found = MESSAGES
                     .iter()
@@ -385,7 +355,6 @@ fn sequence(lines: &[&str]) -> Converted {
             }
         }
     }
-    // A block never closed ends with the diagram.
     while let Some(block) = stack.pop() {
         closed.push((block, messages.len()));
     }
@@ -413,7 +382,6 @@ fn sequence(lines: &[&str]) -> Converted {
             id
         })
         .collect();
-    // The outer fragments first: what is wrapped is then in the operand it belongs to when the inner ones come.
     closed.sort_by_key(|(block, end)| (block.start, usize::MAX - *end));
     for (block, end) in closed {
         let Some(operator) = block.operator.filter(|_| end > block.start) else {
@@ -447,8 +415,6 @@ fn sequence(lines: &[&str]) -> Converted {
     Converted { diagram: d, skipped }
 }
 
-// ------------------------------------------------------------------- states
-
 #[derive(Clone, Copy, PartialEq)]
 enum Node {
     State,
@@ -464,11 +430,9 @@ struct StateNode {
     notes: Vec<String>,
     kind: Node,
     scope: Option<usize>,
-    /// A composite state: it holds the nodes whose scope is it.
     holds: bool,
 }
 
-/// Nodes with the corner of each, and the size of them all.
 type Placed = (Vec<(usize, (f32, f32))>, (f32, f32));
 
 struct States {
@@ -497,7 +461,6 @@ impl States {
         self.nodes.len() - 1
     }
 
-    /// The `[*]` of a scope: its start, or its end.
     fn pseudo(&mut self, kind: Node, scope: Option<usize>) -> usize {
         match self.nodes.iter().position(|n| n.kind == kind && n.scope == scope) {
             Some(i) => i,
@@ -515,7 +478,6 @@ impl States {
         out
     }
 
-    /// The size of node `i`, and for a composite state the places of what it holds.
     fn size(&self, i: usize) -> (f32, f32) {
         let node = &self.nodes[i];
         match node.kind {
@@ -532,11 +494,9 @@ impl States {
         }
     }
 
-    /// The nodes of a scope, placed by layers, and the size of what they take.
     fn arrange(&self, scope: Option<usize>) -> Placed {
         let members: Vec<usize> = (0..self.nodes.len()).filter(|i| self.nodes[*i].scope == scope).collect();
         let sizes: Vec<(f32, f32)> = members.iter().map(|i| self.size(*i)).collect();
-        // A transition between nodes of other scopes counts for the scope that holds them both.
         let place = |n: usize| members.iter().position(|m| self.within(n, *m));
         let edges: Vec<(usize, usize)> =
             self.edges.iter().filter_map(|(a, b, _)| Some((place(*a)?, place(*b)?))).filter(|(a, b)| a != b).collect();
@@ -544,7 +504,6 @@ impl States {
         (members.into_iter().zip(at).collect(), total)
     }
 
-    /// Whether `n` is `holder`, or in it, however deep.
     fn within(&self, n: usize, holder: usize) -> bool {
         let mut at = Some(n);
         for _ in 0..=self.nodes.len() {
@@ -557,7 +516,6 @@ impl States {
         false
     }
 
-    /// Draws the nodes of a scope with their corner at `(x, y)`; `ids[i]` is the shape of node `i`.
     fn draw(&self, d: &mut Diagram, scope: Option<usize>, (x, y): (f32, f32), ids: &mut HashMap<usize, u32>) {
         let (placed, _) = self.arrange(scope);
         for (i, (dx, dy)) in placed {
@@ -600,7 +558,6 @@ fn state(lines: &[&str]) -> Converted {
             }
         } else if line.starts_with("direction ") {
         } else if let Some(rest) = line.strip_prefix("state ") {
-            // `state "Long name" as id`, `state id`, `state id {`, `state id <<choice>>`.
             let opens = rest.trim_end().ends_with('{');
             let rest = rest.trim_end_matches('{').trim();
             let (rest, stereotype) = match rest.split_once("<<") {
@@ -655,7 +612,6 @@ mod tests {
 
     fn made(source: &str) -> Converted {
         let c = to_diagram(source).expect("a Mermaid diagram");
-        // Whatever it is, it is a valid diagram: it writes, reads back the same, and every arrow has its ends.
         let svg = c.diagram.to_svg(COLORS[0]);
         assert_eq!(Diagram::from_svg(&svg).as_ref(), Some(&c.diagram));
         assert!(c.diagram.links.iter().all(|l| c.diagram.trace(l).is_some()));
@@ -678,7 +634,6 @@ mod tests {
         assert_eq!(kind("%% a comment\n\n  sequenceDiagram"), Some(Kind::Sequence));
         assert_eq!(kind("---\ntitle: x\n---\nstateDiagram-v2\n[*] --> A"), Some(Kind::State));
         assert_eq!(kind("stateDiagram"), Some(Kind::State));
-        // Not one of the three: a flowchart, a word, nothing.
         for source in ["graph TD\n A --> B", "flowchart LR", "pie title x", "", "   \n\n", "classDiagrams", "sequence"]
         {
             assert!(kind(source).is_none() && to_diagram(source).is_none(), "{source:?}");
@@ -712,7 +667,6 @@ mod tests {
         let d = &c.diagram;
         assert_eq!(c.skipped, 1, "only the note is not understood");
         let text = |name: &str| d.shapes.iter().find(|s| s.text.lines().any(|l| l == name)).unwrap();
-        // Members are in compartments, the type after the name, the stereotype first.
         assert_eq!(
             text("Animal").text,
             "«abstract»\nAnimal\n---\n+ name: String\n+ age: int\n---\n+ eat(food): bool\n- sleep()"
@@ -721,7 +675,6 @@ mod tests {
         let rel = |from: &str, to: &str| {
             d.links.iter().find(|l| matches!((l.from, l.to), (End::Shape(a), End::Shape(b)) if a == text(from).id && b == text(to).id)).unwrap()
         };
-        // A parent is the end of its arrow; a whole is its start; the multiplicities and the label come along.
         assert_eq!(Relation::of(rel("Duck", "Animal")), Some(Relation::Generalization));
         assert_eq!(rel("Fish", "Animal").text, "is a");
         let lays = rel("Duck", "Egg");
@@ -734,7 +687,6 @@ mod tests {
         assert_eq!((Relation::of(farm), farm.end_text.as_str()), (Some(Relation::Composition), "2..*"));
         assert_eq!(Relation::of(rel("Duck", "Water")), Some(Relation::Dependency));
         assert_eq!(Relation::of(rel("Duck", "Fish")), Some(Relation::Association));
-        // The parent is above its children, and nothing overlaps.
         assert!(text("Animal").y < text("Duck").y && text("Animal").y < text("Fish").y);
         boxes_apart(d);
     }
@@ -778,7 +730,6 @@ mod tests {
             relations[..4],
             [Some(Relation::Sync), Some(Relation::Dependency), Some(Relation::NonNavigable), Some(Relation::Navigable)]
         );
-        // alt with its two operands, a loop inside the second, an opt of one message; the rect is only a colour.
         let fragments: Vec<&str> =
             d.shapes.iter().filter(|s| s.form == Form::Fragment).map(|s| s.text.as_str()).collect();
         assert_eq!(fragments, ["alt\n[known]\n[unknown]", "loop\n[3 times]", "opt\n"]);
@@ -794,7 +745,6 @@ mod tests {
         let alt = d.shapes.iter().find(|s| s.text.starts_with("alt")).unwrap();
         let lp = d.shapes.iter().find(|s| s.text.starts_with("loop")).unwrap();
         assert_eq!((lp.parent, lp.operand), (Some(alt.id), 1));
-        // Messages are in order, apart, each lower than the one before.
         let ys: Vec<f32> = d.messages().iter().map(|id| d.message_y(*id).unwrap()).collect();
         assert!(ys.windows(2).all(|w| w[1] > w[0] + 20.), "{ys:?}");
     }
@@ -831,13 +781,11 @@ mod tests {
         assert_eq!(by("Still").text, "Still\n---\nis at rest");
         assert_eq!(by("Long name").form, Form::Round);
         assert_eq!((by("Active").form, by("Run").parent), (Form::Composite, Some(by("Active").id)));
-        // One start and one end for the scope, one for the composite; they are held by it.
         let count = |form| d.shapes.iter().filter(|s| s.form == form).count();
         assert_eq!((count(Form::Dot), count(Form::Final), count(Form::Bar), count(Form::Branch)), (2, 2, 1, 1));
         assert_eq!(d.shapes.iter().filter(|s| s.parent == Some(by("Active").id)).count(), 3);
         let push = d.links.iter().find(|l| l.text == "push").unwrap();
         assert_eq!(push.end, Head::Arrow);
-        // The states of the scope do not overlap each other, and the composite holds what it holds.
         boxes_apart(d);
         let active = by("Active");
         assert!(d.shapes.iter().filter(|s| s.parent == Some(active.id)).all(|s| s.x >= active.x
@@ -848,7 +796,6 @@ mod tests {
 
     #[test]
     fn what_cannot_be_read_is_skipped_and_never_breaks_the_rest() {
-        // Only the header; the header and garbage; an unclosed block and an unclosed class; a loop of fragments left open.
         for source in [
             "classDiagram",
             "sequenceDiagram",
@@ -872,15 +819,12 @@ mod tests {
                 .count()
                 == 2
         );
-        // A block with no message is not drawn, and says so.
         assert_eq!(made("sequenceDiagram\nloop x\nend\nA->>B: m").skipped, 1);
-        // Names with accents, CJK, emoji, `|`, `\`; a name that is only an arrow; a message with a colon in its text.
         let c = made("classDiagram\nclass Éléphant\n日本語 <|-- 😀\nA|B --> C\\D : x: y\n--> E");
         assert!(c.diagram.shapes.len() >= 5);
         let c = made("sequenceDiagram\nÀ->>日本: a: b: c\n😀-->>À: |\\");
         assert_eq!(c.diagram.messages().len(), 2);
         assert_eq!(c.diagram.links[0].text, "a: b: c");
-        // A relation to itself, a cycle, two relations between the same classes, the same state declared twice.
         let c = made("classDiagram\nA --> A\nA --> B\nB --> A\nA --> B");
         assert_eq!((c.diagram.shapes.len(), c.diagram.links.len()), (2, 4));
         boxes_apart(&c.diagram);

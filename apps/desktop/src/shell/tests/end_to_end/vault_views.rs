@@ -1,14 +1,9 @@
-//! Tags, backlinks, front matter, trash, replace in vault, list pages, calendar, backup, search, daily note.
-
 use super::*;
 use platform::config;
 
-/// Returns the note open before the vault-wide replace, where the board chapter comes back.
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     let (shell, root) = (&j.shell, &j.root);
     let text = |cx: &mut gpui::VisualTestContext| j.text(cx);
-    // Tags: Ctrl+T lists the vault's tags; Right expands the first, Down
-    // previews a note that carries it.
     fs::write(root.join("Tagué.md"), "# Tagué\n\n#alpha\n").unwrap();
     watch(cx);
     cx.simulate_keystrokes("secondary-t down right down");
@@ -24,13 +19,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
         )
     });
     assert!(tagged > 0 && previewed);
-    // A tag is not a file: Delete does nothing on it.
     cx.simulate_keystrokes("up delete");
     assert!(shell.read_with(cx, |s, _| s.palette.is_none() && !s.told(Tone::Failed, "")));
 
-    // Backlinks: Ctrl+L lists the notes that lead to the open note (link with alias, link
-    // in a table). Down previews one without the list changing; it follows a
-    // removed link; Enter opens the note, and the list becomes its own.
     let was = shell.read_with(cx, |s, _| s.pane().path.clone()).unwrap();
     fs::write(root.join("Cible.md"), "# Cible\n").unwrap();
     fs::write(root.join("Source A.md"), "# Source A\n\nvoir [[Cible|la cible]] ici\n").unwrap();
@@ -59,9 +50,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
         fs::remove_file(root.join(name)).unwrap();
     }
 
-    // Front matter: its lines are neither a heading nor a rule, the file
-    // name follows the title placed after it, and neither typing, saving nor
-    // renaming changes a byte of it, but for the links it holds, which follow like the others.
     let meta = "---\ntags: [projet]\n# pas un titre\nvoir: \"[[Fiche]]\"\n---\n";
     fs::write(root.join("Fiche.md"), format!("{meta}# Fiche\n\ntexte\n")).unwrap();
     fs::write(root.join("Renvoi.md"), format!("{meta}# Renvoi\n\n[[Fiche]]\n")).unwrap();
@@ -80,12 +68,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     let meta = meta.replace("[[Fiche]]", "[[Fiche 2]]");
     assert_eq!(fs::read_to_string(root.join("Fiche 2.md")).unwrap(), format!("{meta}# Fiche 2\n\ntexte\n"));
     assert!(!root.join("Fiche.md").exists());
-    // Links follow when leaving the renamed note.
     shell.update(cx, |s, cx| s.open_note(&root.join("Renvoi.md"), cx));
     j.settle(cx);
     assert_eq!(fs::read_to_string(root.join("Renvoi.md")).unwrap(), format!("{meta}# Renvoi\n\n[[Fiche 2]]\n"));
-    // Its tags count as those of the text; its aliases are offered after `[[`, and a link written
-    // with one of them opens the note instead of creating one.
     fs::write(root.join("Appli.md"), "---\ntags:\n  - enyaml\naliases: [Stacks app]\n---\n# Appli\n").unwrap();
     j.settle(cx);
     assert!(shell.read_with(cx, |s, _| {
@@ -110,8 +95,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     }
     j.settle(cx);
 
-    // Trash: the palette lists what it holds; Enter puts the note back in the vault,
-    // where it reappears among the notes.
     fs::write(root.join("Jetée.md"), "# Jetée\n").unwrap();
     j.settle(cx);
     vault::trash(root, &root.join("Jetée.md")).unwrap();
@@ -129,8 +112,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     fs::remove_file(root.join("Jetée.md")).unwrap();
     j.settle(cx);
 
-    // Replace in the whole vault, from the search bar: the count first, then
-    // the notes are rewritten; the palette undoes it all, except what changed since.
     let here = shell.read_with(cx, |s, _| s.pane().path.clone().unwrap());
     fs::write(root.join("Zoo A.md"), "# Zoo A\n\nle zèbre court").unwrap();
     fs::write(root.join("Zoo B.md"), "# Zoo B\n\nun zèbre, deux Zèbres").unwrap();
@@ -165,9 +146,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     fs::remove_file(root.join("Zoo B.md")).unwrap();
     j.settle(cx);
 
-    // List page: a folder or a tag shown as a table of its notes, one column per key of
-    // their front matter; a click on a column sorts, typing filters, a click on a
-    // cell rewrites it in the note's front matter, the chosen note opens.
     fs::create_dir_all(root.join("Livres")).unwrap();
     fs::write(root.join("Livres/Dune.md"), "---\nauteur: Herbert\nnote: 9\n---\n# Dune\n").unwrap();
     fs::write(root.join("Livres/Emma.md"), "---\nauteur: Austen\nnote: 10\n---\n# Emma\n\n#classique\n").unwrap();
@@ -188,7 +166,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     shell.update(cx, |s, cx| s.sort_listing(2, cx));
     shell.update(cx, |s, cx| s.sort_listing(2, cx));
     assert_eq!(listed(cx).unwrap().1, ["Emma", "Dune"]);
-    // What is typed filters, in all columns or in the one named; Escape clears it.
     cx.run_until_parked();
     cx.simulate_input("auteur:her");
     assert_eq!(listed(cx).unwrap().1, ["Dune"]);
@@ -198,7 +175,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert_eq!(listed(cx).unwrap().1, ["Emma", "Dune"]);
-    // A click on a cell opens it; confirmed, only this key changes in the file.
     let cell = cx.debug_bounds("list-cell-1-2").unwrap().center();
     cx.simulate_click(cell, gpui::Modifiers::none());
     cx.simulate_keystrokes("backspace");
@@ -209,13 +185,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
         fs::read_to_string(root.join("Livres/Dune.md")).unwrap(),
         "---\nauteur: Herbert\nnote: 7.5\n---\n# Dune\n"
     );
-    // Sorted by note in reverse: 10 before 7.5; Escape in a cell changes nothing.
     assert_eq!(listed(cx).unwrap().1, ["Emma", "Dune"]);
     shell.update_in(cx, |s, window, cx| s.list_write(root.join("Livres/Emma.md"), "auteur".into(), window, cx));
     cx.simulate_input(" Jane");
     cx.simulate_keystrokes("escape");
     assert!(fs::read_to_string(root.join("Livres/Emma.md")).unwrap().contains("auteur: Austen\n"));
-    // A tag is listed like a folder.
     shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::List, Some(PathBuf::from("#classique")), window, cx));
     assert_eq!(listed(cx).unwrap().1, ["Emma"]);
     shell.update(cx, |s, cx| s.open_note(&root.join("Livres/Dune.md"), cx));
@@ -224,8 +198,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     fs::remove_dir_all(root.join("Livres")).unwrap();
     j.settle(cx);
 
-    // Calendar: Ctrl+Shift+J shows the month; arrows change the day, Page Down the
-    // month, Enter opens that day's note, or creates it.
     let before = shell.read_with(cx, |s, _| (s.pane().path.clone(), s.nav.mode(), s.nav.panel()));
     cx.simulate_keystrokes("secondary-shift-j");
     assert!(shell.read_with(cx, |s, _| s.nav.mode() == Mode::Calendar && s.nav.panel() != Panel::Rail));
@@ -235,8 +207,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.simulate_keystrokes("pageup pageup up enter");
     assert_eq!(shell.read_with(cx, |s, _| s.nav.day()), (2026, 9, 30));
     assert_eq!(text(cx), "# 2026-09-30\n\n");
-    // A day of the next month, dimmed in the grid, is a cell like another: a click opens its note and
-    // the grid moves to that month. Today is the one round pill; a day with a note has a dot.
     let next = cx.debug_bounds("day-2026-10-1").unwrap();
     let inside = cx.debug_bounds("day-2026-9-30").unwrap();
     assert!(next.origin.y == inside.origin.y && next.origin.x > inside.origin.x);
@@ -248,21 +218,17 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
         s.show_panel(before.1, before.2, cx);
         s.open_note(before.0.as_ref().unwrap(), cx);
     });
-    // Once left, the daily note is saved like any note that has a title.
     j.settle(cx);
     fs::remove_file(root.join("2026-09-30.md")).unwrap();
     let _ = fs::remove_file(root.join("2026-10-01.md"));
     j.settle(cx);
 
-    // Terminal: the palette offers it; tests open no window, hence the refusal.
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("terminal");
     cx.simulate_keystrokes("enter");
     assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Failed, "$TERMINAL")));
     shell.update(cx, |s, _| s.toasts.clear());
 
-    // Capture shortcut: the palette offers it. Outside GNOME (and in tests) the
-    // command to bind is copied, and the message says what to do with it.
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("capture rapide");
     cx.simulate_keystrokes("enter");
@@ -271,8 +237,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     assert!(cx.read_from_clipboard().and_then(|item| item.text()).is_some_and(|text| text.ends_with(" --capture")));
     shell.update(cx, |s, _| s.toasts.clear());
 
-    // Backup: a dated archive of the whole vault in the chosen folder (the picker
-    // does not exist in tests); inside the vault itself, it is refused.
     let out = root.with_file_name(format!("{}-sauvegardes", vault::stem(root)));
     fs::create_dir_all(&out).unwrap();
     shell.update(cx, |s, cx| s.backup_to(out.clone(), cx));
@@ -291,8 +255,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     shell.update(cx, |s, _| s.toasts.clear());
     fs::remove_dir_all(&out).unwrap();
 
-    // Search in the vault: Ctrl+Shift+F lists in the panel each match of the typed text, note by
-    // note, ignoring case; Enter on a match opens its note, the passage selected.
     fs::write(root.join("Recette.md"), "# Recette\n\nfarine\n\ndu Quinoa rouge, quinoa\n").unwrap();
     fs::write(root.join("Liste.md"), "# Liste\n- quinoa\n").unwrap();
     j.settle(cx);
@@ -320,8 +282,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     }
     j.settle(cx);
 
-    // Daily note: Ctrl+J creates it, named and titled with the local date; the second time
-    // (here from the palette) the same note opens. `/date` writes the date.
     let day = date_name(today());
     cx.simulate_keystrokes("secondary-j");
     j.settle(cx);

@@ -1,5 +1,3 @@
-//! Links of properties: which file one reaches, and how one is written.
-
 use std::sync::Arc;
 
 use logic::{front::PropertyValue, path::VaultPath};
@@ -13,21 +11,14 @@ use crate::{
     traits::VaultAccess,
 };
 
-/// Which file a link reaches. The app answers from its index.
 pub trait LinkResolver: Send + Sync {
-    /// The file `link` reaches from the note `from`: a path or a name, without brackets, alias or heading.
     fn resolve(&self, link: &str, from: &VaultPath) -> Option<VaultPath>;
-    /// Another file than `file` has its name, in another folder: a link needs the path.
     fn shares_name(&self, file: &VaultPath) -> bool;
-    /// Every name a link can reach the note by: its own and its aliases, as they are on the disk now. `None` when
-    /// that is not known: only `resolve` then tells.
     fn names_of(&self, _note: &VaultPath) -> Option<Vec<String>> {
         None
     }
 }
 
-/// Links resolved by going through every file of the vault, for a vault without an index. In order: the
-/// file at this very path; one whose path ends so, in the note's folder first, then the shortest.
 pub struct VaultLinks(Arc<dyn VaultAccess>);
 
 impl VaultLinks {
@@ -62,15 +53,12 @@ impl LinkResolver for VaultLinks {
     }
 }
 
-/// The path of a link-like value: `a.pdf#page=2` for `[[a.pdf#page=2|A]]`, and for the same without its
-/// brackets.
 pub fn unlink(v: &str) -> &str {
     let v = v.strip_prefix("[[").unwrap_or(v);
     let v = v.strip_suffix("]]").unwrap_or(v);
     trim(v.split('|').next().unwrap_or_default())
 }
 
-/// The values of a property, one or a list, without the blank ones.
 pub(crate) fn filled(v: &PropertyValue) -> Vec<String> {
     let mut all = match v {
         PropertyValue::List(items) => items.clone(),
@@ -81,14 +69,11 @@ pub(crate) fn filled(v: &PropertyValue) -> Vec<String> {
 }
 
 impl Library {
-    /// The file a link-like value reaches from a note.
     pub fn resolve_link(&self, value: &str, from: &VaultPath) -> Option<VaultPath> {
         let path = trim(unlink(value).split('#').next().unwrap_or_default());
         if path.is_empty() { None } else { self.links().resolve(path, from) }
     }
 
-    /// A note's attachments as written. The property earlier versions kept the PDF in comes first: it was
-    /// the note's PDF, so it still is.
     pub fn attachment_values(&self, properties: &Properties) -> Vec<String> {
         let settings = self.settings();
         let mut list = filled(properties.get(settings.prop(PropertyKey::Attachments)));
@@ -99,7 +84,6 @@ impl Library {
         list
     }
 
-    /// The files a note's attachments lead to, in order, each once. A broken link is left out.
     pub fn attachment_files(&self, note: &VaultPath) -> Vec<VaultPath> {
         let mut out = Vec::new();
         for value in self.attachment_values(&self.properties(note)) {
@@ -110,30 +94,24 @@ impl Library {
         out
     }
 
-    /// The note's main file: its attachment in the most preferred format.
     pub fn main_attachment(&self, note: &VaultPath) -> Option<VaultPath> {
         pick_main(&self.attachment_files(note), VaultPath::extension, &self.settings().preferred_formats).cloned()
     }
 
-    /// The first attached PDF, for what reads PDFs.
     pub fn pdf_of(&self, note: &VaultPath) -> Option<VaultPath> {
         self.attachment_files(note).into_iter().find(|f| f.extension() == "pdf")
     }
 
-    /// The shortest path that leads from a note to a file and to no other: its name, or its whole path. A
-    /// note goes without its `.md`, unless `extension` asks for it.
     pub fn link_path(&self, target: &VaultPath, from: &VaultPath, extension: bool) -> String {
         let written = |s: &str| match s.char_indices().rev().nth(2) {
             Some((dot, '.')) if target.is_note() && !extension => s[..dot].to_string(),
             _ => s.to_string(),
         };
         let short = written(target.name());
-        // An index late by one write does not know the file yet: its name alone will do.
         let reaches = self.links().resolve(&short, from).is_none_or(|found| found.fold_key() == target.fold_key());
         if reaches && !self.links().shares_name(target) { short } else { written(target.as_str()) }
     }
 
-    /// A link for a property of `note`: `[[smith2020.pdf]]`.
     pub fn link_to(&self, target: &VaultPath, note: &VaultPath) -> String {
         format!("[[{}]]", self.link_path(target, note, true))
     }

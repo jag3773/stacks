@@ -1,10 +1,5 @@
-//! The layers only depend downwards (see ARCHITECTURE.md). The scan reads the source: comments are
-//! dropped, every `use` tree is expanded to full paths (braces, nesting, `self`, `super`, `as`, globs)
-//! and each path is checked against what its layer may not see.
-
 use super::*;
 
-/// The identifiers and the punctuation of a `use` statement (`::`, `{`, `}`, `,`, `*`).
 fn tokens(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut chars = text.chars().peekable();
@@ -26,8 +21,6 @@ fn tokens(text: &str) -> Vec<String> {
     out
 }
 
-/// Expands one use tree starting at `at` into the full paths it names, after `prefix`.
-/// `a::{b, c::{d, self}}` gives `a::b`, `a::c::d` and `a::c`; a glob ends in `*`; an alias is dropped.
 fn tree(t: &[String], at: &mut usize, prefix: &[String], out: &mut Vec<Vec<String>>) {
     let mut path = prefix.to_vec();
     while let Some(token) = t.get(*at) {
@@ -72,8 +65,6 @@ fn tree(t: &[String], at: &mut usize, prefix: &[String], out: &mut Vec<Vec<Strin
     }
 }
 
-/// Every path imported by a `use` statement of `code` (comments already removed), `self` and `super`
-/// resolved against `module`, the file's own module path (`["crate", "logic", "dock"]`).
 fn imports(code: &str, module: &[String]) -> Vec<Vec<String>> {
     let mut out = Vec::new();
     let mut rest = code;
@@ -91,7 +82,6 @@ fn imports(code: &str, module: &[String]) -> Vec<Vec<String>> {
     out
 }
 
-/// `imports` of a file, where an inline `mod tests { .. }` is one module deeper than the file.
 fn all_imports(code: &str, module: &[String]) -> Vec<Vec<String>> {
     match code.find("mod tests") {
         Some(i) => {
@@ -102,7 +92,6 @@ fn all_imports(code: &str, module: &[String]) -> Vec<Vec<String>> {
     }
 }
 
-/// `self::x` and `super::x` made absolute.
 fn resolve(path: Vec<String>, module: &[String]) -> Vec<String> {
     let mut at = 0;
     let mut base = module.to_vec();
@@ -116,7 +105,6 @@ fn resolve(path: Vec<String>, module: &[String]) -> Vec<String> {
     if at == 0 { path } else { base.into_iter().chain(path.into_iter().skip(at)).collect() }
 }
 
-/// The module path of a file: `src/logic/markdown/mod.rs` is `logic::markdown`.
 fn module_of(path: &Path) -> Vec<String> {
     let mut parts: Vec<String> = path
         .strip_prefix("src")
@@ -134,10 +122,7 @@ fn module_of(path: &Path) -> Vec<String> {
     std::iter::once("crate".to_string()).chain(parts).collect()
 }
 
-/// What `code` (a file of `module`) reaches that is in `banned`: a banned word anywhere in the code
-/// (`gpui`, `crate::ui`, `impl Shell`), or a `use` that resolves into a banned path, however it is spelled.
 fn violations(code: &str, module: &[String], banned: &[&str]) -> Vec<String> {
-    // Comments may name anything; only code counts.
     let code: String = code.lines().map(|l| l.split("//").next().unwrap()).collect::<Vec<_>>().join("\n");
     let mut found = Vec::new();
     for word in banned {
@@ -152,7 +137,6 @@ fn violations(code: &str, module: &[String], banned: &[&str]) -> Vec<String> {
             let glob = path.last().is_some_and(|w| w == "*");
             let named = if glob { &path[..path.len() - 1] } else { &path[..] };
             let inside = named.len() >= want.len() && named.iter().zip(&want).all(|(a, b)| a == b);
-            // `use crate::*` brings every layer into scope.
             let above = glob && named.len() < want.len() && named.iter().zip(&want).all(|(a, b)| a == b);
             if inside || above {
                 found.push(format!("`use {}` reaches `{word}`", path.join("::")));
@@ -164,9 +148,6 @@ fn violations(code: &str, module: &[String], banned: &[&str]) -> Vec<String> {
 
 #[test]
 fn layers_only_depend_downwards() {
-    // `logic`, `store`, `platform` and `mcp` are crates now: what each may depend on is held by
-    // `xtask/tests/graph.rs`. This scan covers the layers inside the app. Spelled in two pieces: this
-    // file lives in src/shell, and the scan reads the source.
     let server = concat!("mc", "p::");
     let rules: &[(&str, &[&str])] = &[
         ("src/ui", &["crate::views", "crate::shell", "impl Shell", server]),
@@ -177,7 +158,6 @@ fn layers_only_depend_downwards() {
         let found = files(Path::new(dir));
         assert!(!found.is_empty(), "{dir} holds nothing to scan");
         for path in found {
-            // This file's own fixtures are deliberate violations.
             if path.ends_with("tests/layers.rs") {
                 continue;
             }
@@ -192,7 +172,6 @@ fn module(path: &str) -> Vec<String> {
     module_of(Path::new(path))
 }
 
-/// The scan itself is checked on snippets that break the rule in every way a `use` can be spelled.
 #[test]
 fn the_layers_scan_sees_every_spelling_of_a_use() {
     let logic = module("src/logic/dock.rs");
@@ -218,7 +197,6 @@ fn the_layers_scan_sees_every_spelling_of_a_use() {
     ] {
         assert!(!violations(bad, &logic, &banned).is_empty(), "missed: {bad}");
     }
-    // The deep modules of a layer reach each other through `self` and `super` too.
     let deep = module("src/views/editor/layout.rs");
     assert!(!violations("use super::super::super::shell::Shell;", &deep, &["crate::shell"]).is_empty());
     assert!(violations("use super::grid::Grid;", &deep, &["crate::shell"]).is_empty());
@@ -246,7 +224,6 @@ fn the_layers_scan_lets_allowed_code_through() {
             violations(fine, &logic, &banned)
         );
     }
-    // A shell file may use anything but the server.
     assert!(
         violations("use crate::{ui, views, platform};", &module("src/shell/mod.rs"), &[concat!("crate::", "mcp")])
             .is_empty()

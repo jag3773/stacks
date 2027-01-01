@@ -1,10 +1,6 @@
-//! The "enlarge" button that appears when the pointer is over a picture, a formula or a figure
-//! of the note: where it sits, what it opens, how the viewer then behaves.
-
 use super::*;
 use gpui::{Bounds, Modifiers, Pixels, ScrollDelta, ScrollEvent, TouchPhase, point, px, size};
 
-/// A grayscale PNG of `w` x `h` pixels (stored blocks: no compression library needed).
 pub(super) fn png(w: u32, h: u32) -> Vec<u8> {
     fn crc(bytes: &[u8]) -> u32 {
         let mut c = !0u32;
@@ -56,7 +52,6 @@ fn inside(inner: Bounds<Pixels>, outer: Bounds<Pixels>) -> bool {
 
 type Found = Vec<(usize, Bounds<Pixels>, Bounds<Pixels>, bool)>;
 
-/// The test window with a vault holding the pictures, and what the tests do with it.
 struct Page {
     shell: Entity<Shell>,
 }
@@ -118,9 +113,6 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
     let window =
         |cx: &mut gpui::VisualTestContext| Bounds::new(point(px(0.), px(0.)), cx.update(|w, _| w.viewport_size()));
 
-    // Every kind, at every width: the button sits in the picture's top right corner when the
-    // picture can hold it, beside it when not, inside the window and its band, and does not move
-    // between hovering the picture and hovering the button.
     let cases = [
         ("![](un.png)", "1x1"),
         ("![](grand.png)", "300x200"),
@@ -148,14 +140,12 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
                 "{what} at {width}: {btn:?} leaves the band of {pic:?}"
             );
             if pic.size.width >= px(44.) && pic.size.height >= px(44.) && !line.contains('$') {
-                // Top right corner; a picture scrolled up keeps the button in view.
                 assert!(
                     inside(btn, pic) && pic.right() - btn.right() == px(6.),
                     "{what} at {width}: {btn:?} on {pic:?}"
                 );
                 assert!(pic.size.height > px(900.) || btn.top() - pic.top() == px(6.), "{what} at {width}: corner");
             } else if btn.left() < pic.right() {
-                // A full line: the button is at its right edge, over the picture.
                 assert_eq!(btn.right(), pic.right(), "{what} at {width}");
             } else {
                 assert!(btn.left() >= pic.right(), "{what} at {width}: {btn:?} overlaps {pic:?}");
@@ -174,12 +164,10 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
         }
     }
 
-    // Missing, unreadable and remote pictures: no button, no panic.
     cx.simulate_resize(size(px(1100.), px(900.)));
     page.load(cx, "![](absente.png)\n\n![](cassée.png)\n\n![](https://exemple.fr/a.png)\n\nfin");
     assert!(page.found(cx).is_empty());
 
-    // Two pictures in a row: each button opens its own picture.
     page.load(cx, "![](grand.png)\n![](schéma.svg)\nfin");
     let found = page.found(cx);
     assert_eq!(found.len(), 2);
@@ -194,14 +182,12 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     assert!(page.viewer(cx).is_none());
 
-    // A click on the picture itself does not open anything.
     page.load(cx, "![](grand.png)\nfin");
     let found = page.found(cx);
     cx.simulate_click(found[0].1.center(), Modifiers::none());
     settle(cx);
     assert!(page.viewer(cx).is_none());
 
-    // Raster viewer: opens fitted, zoom keys and bounds, wheel toward the pointer, drag, Escape.
     for (line, what) in [
         ("![](grand.png)", "300x200"),
         ("![](un.png)", "1x1"),
@@ -229,7 +215,6 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("0");
         settle(cx);
         assert_eq!(page.viewer(cx).unwrap().2, fit, "{what}: fit");
-        // The wheel with Ctrl zooms around the pointer: the point under it stays there.
         let (zoom, pan) = (page.viewer(cx).unwrap().2, page.viewer(cx).unwrap().3);
         let at = point(px(500.), px(300.));
         page.wheel(cx, at, 60.);
@@ -240,20 +225,17 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
         let under = |zoom: f32, pan: (f32, f32)| ((m.0 - pan.0) / zoom, (m.1 - pan.1) / zoom);
         let (u1, u2) = (under(zoom, pan), under(zoom2, pan2));
         assert!((u1.0 - u2.0).abs() < 0.5 && (u1.1 - u2.1).abs() < 0.5, "{what}: {u1:?} {u2:?}");
-        // Drag moves the picture.
         cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
         cx.simulate_mouse_move(at + point(px(40.), px(25.)), MouseButton::Left, Modifiers::none());
         cx.simulate_mouse_up(at + point(px(40.), px(25.)), MouseButton::Left, Modifiers::none());
         let pan3 = page.viewer(cx).unwrap().3;
         assert_eq!((pan3.0 - pan2.0, pan3.1 - pan2.1), (40., 25.), "{what}: drag");
-        // Escape in the middle of a zoom: back to the note, which did not move.
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
         assert!(page.viewer(cx).is_none(), "{what}: Escape");
         assert!(page.shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().starts_with(line)));
     }
 
-    // Formulas and a note's SVG open in the SVG viewer.
     for (line, what) in
         [("$$\nx^2 + y^2\n$$", "display formula"), ("soit $x^2$ ici", "inline formula"), ("![](schéma.svg)", "svg")]
     {
@@ -273,11 +255,9 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
         }
     }
 
-    // A table cell holding a picture: whatever the grid decides, no panic and no stray button.
     page.load(cx, "| a | b |\n| --- | --- |\n| ![](grand.png) | x |\n\nfin");
     assert!(page.found(cx).iter().all(|(_, pic, btn, _)| inside(*btn, window(cx)) && pic.size.width > px(0.)));
 
-    // A viewer on a missing or unreadable picture says so, and Escape still returns to the note.
     for name in ["absente.png", "cassée.png"] {
         page.load(cx, "texte\nfin");
         let theme = page.shell.read_with(cx, |s, _| s.theme);
@@ -299,8 +279,6 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
     }
 }
 
-/// Between an edit and the next paint the lines still hold the old text's offsets: a pointer move or
-/// a click there used to slice the new text with them and panic (Windows: the process aborted).
 #[gpui::test]
 fn pointer_events_between_an_edit_and_the_layout_do_not_panic(cx: &mut TestAppContext) {
     let root = TempDir::new("stale");
@@ -313,10 +291,8 @@ fn pointer_events_between_an_edit_and_the_layout_do_not_panic(cx: &mut TestAppCo
     let page = Page { shell };
     let long =
         "- [ ] première tâche\n".to_string() + &"```mermaid\ngraph TD\nA-->B\n```\n\n".repeat(12) + "- [ ] tâche\n";
-    // The shorter text cuts nothing, falls inside no character, or leaves a lone multi-byte one.
     for short in ["", "x", "é", "日本", "```mermaid"] {
         page.load(cx, &long);
-        // In one go: no paint between the edit and the events.
         page.shell.update_in(cx, |s, window, cx| {
             s.pane().editor.update(cx, |e, cx| {
                 e.load(short.to_string(), short.len(), cx);

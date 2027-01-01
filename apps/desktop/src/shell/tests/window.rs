@@ -1,10 +1,6 @@
-//! The window around the notes: badge, format bar, saved shortcuts and panes, first launch, quick capture, empty page.
-
 use super::*;
 use platform::config;
 
-/// The badge as drawn: none without a comment, a round one up to nine, the wider "9+" from ten on, whatever
-/// the count after that.
 #[gpui::test]
 fn badge_is_drawn_up_to_nine(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "badge-drawn");
@@ -25,7 +21,6 @@ fn badge_is_drawn_up_to_nine(cx: &mut TestAppContext) {
 
 #[test]
 fn badge_text_reads_on_every_theme() {
-    // The number is in the background colour, on the accent badge: it reads like a link's text.
     for (name, _) in THEMES {
         let prefs = Prefs { theme: name.to_string(), ..Prefs::parse("") };
         let t = Theme::of(&prefs, gpui::WindowAppearance::Light);
@@ -35,7 +30,6 @@ fn badge_text_reads_on_every_theme() {
 
 #[test]
 fn folded_bar_button_hides_what_it_covers() {
-    // The folded bar's button sits over text: opaque, closed or open, and its sign is readable, on every theme.
     for (name, _) in THEMES {
         let prefs = Prefs { theme: name.to_string(), ..Prefs::parse("") };
         let t = Theme::of(&prefs, gpui::WindowAppearance::Light);
@@ -48,8 +42,6 @@ fn folded_bar_button_hides_what_it_covers() {
     }
 }
 
-/// Changed shortcuts are read again at launch; a faulty line in the file is set aside
-/// and reported, the others apply.
 #[gpui::test]
 fn keys_survive_a_restart(cx: &mut TestAppContext) {
     let root = TempDir::new("keys");
@@ -68,11 +60,8 @@ fn keys_survive_a_restart(cx: &mut TestAppContext) {
     assert_ne!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tags);
     cx.simulate_keystrokes("secondary-shift-u");
     assert_eq!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tags);
-    // A file from before this version, or empty: the original shortcuts.
 }
 
-/// The second pane comes back at launch, with its width; a vanished file, or a config
-/// from before panes, leaves a single pane.
 #[gpui::test]
 fn panes_come_back(cx: &mut TestAppContext) {
     let root = TempDir::new("panes");
@@ -83,7 +72,6 @@ fn panes_come_back(cx: &mut TestAppContext) {
     config::keep(config::File::Panes, &format!("0.4\n{}\n", right.display()));
     cx.update(bind_keys);
     cx.update(init_fonts);
-    // The right note is the last opened: the first pane takes the next one.
     let recent = vec![right.clone(), left.clone()];
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), recent, window, cx));
     cx.run_until_parked();
@@ -95,7 +83,6 @@ fn panes_come_back(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, cx| s.panes[0].editor.read(cx).text().to_string()), "# Gauche\nx");
 }
 
-/// Without a vault, the welcome screen creates one with a click, in `Notes` of the home folder.
 #[gpui::test]
 fn starts_in_a_new_vault(cx: &mut TestAppContext) {
     let root = TempDir::new("start");
@@ -110,14 +97,11 @@ fn starts_in_a_new_vault(cx: &mut TestAppContext) {
     let notes = root.join(".config").join("Notes");
     assert!(notes.is_dir());
     assert_eq!(shell.read_with(cx, |s, _| s.vault.clone()), Some(notes.clone()));
-    // On Windows, the path is shown in full.
     if !cfg!(windows) {
         assert_eq!(vault::shown(&notes), "~/Notes");
     }
 }
 
-/// A note opens on its body: the first key does not break the front matter and does not
-/// rename the note after its title, which would rewrite the other notes' links.
 #[gpui::test]
 fn opens_on_the_body(cx: &mut TestAppContext) {
     let root = TempDir::new("body");
@@ -135,7 +119,6 @@ fn opens_on_the_body(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(&plan).unwrap(), "---\ntags: [a]\n---\n# Plan\n\nxÉtapes\n");
     assert_eq!(fs::read_to_string(root.join("Accueil.md")).unwrap(), "# Accueil\n\n[[Plan]]\n");
 
-    // A new note written then emptied leaves nothing behind when leaving.
     cx.simulate_keystrokes("secondary-n");
     cx.simulate_input("Brouillon");
     cx.executor().advance_clock(SAVED);
@@ -156,8 +139,6 @@ fn opens_on_the_body(cx: &mut TestAppContext) {
     assert_eq!(notes, ["Accueil.md", "Plan.md"]);
 }
 
-/// Capture (`stacks --capture`): a line typed, Enter, it is in the daily note
-/// and the window has closed. Escape closes without writing anything.
 #[gpui::test]
 fn capture_window(cx: &mut TestAppContext) {
     let root = TempDir::new("capture-window");
@@ -173,7 +154,6 @@ fn capture_window(cx: &mut TestAppContext) {
     {
         let (capture, cx) = cx.add_window_view(|window, cx| Capture::new(root.clone(), window, cx));
         cx.run_until_parked();
-        // An input field suggests nothing, even before the first keystroke.
         assert_eq!(capture.read_with(cx, |c, cx| c.field.read(cx).listed()), 0);
         cx.simulate_input("rappeler le plombier");
         cx.simulate_keystrokes("enter");
@@ -190,8 +170,6 @@ fn capture_window(cx: &mut TestAppContext) {
     }
     assert!(!fs::read_to_string(&note).unwrap().contains("oublier"));
     assert_eq!(closed.get(), 2);
-    // A very long line: nothing is cut or refused. The text scrolls under the cursor,
-    // which stays in the frame, while typing as when going back to the start of the line.
     let long = "mot ".repeat(250);
     {
         let (capture, cx) = cx.add_window_view(|window, cx| Capture::new(root.clone(), window, cx));
@@ -211,8 +189,6 @@ fn capture_window(cx: &mut TestAppContext) {
     assert_eq!(closed.get(), 3);
 }
 
-/// The empty page: today's date, the useful keys and the notes to revisit, under the line
-/// where one writes. Everything fits in a narrow window, and disappears on the first keystroke.
 #[gpui::test]
 fn empty_page(cx: &mut TestAppContext) {
     let root = TempDir::new("empty");
@@ -232,14 +208,11 @@ fn empty_page(cx: &mut TestAppContext) {
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     assert_eq!(open(cx), None);
 
-    // The logo is in the rail, whatever the system.
     assert!(cx.debug_bounds("rail-logo").is_some());
-    // The notes to revisit: the daily note from a week ago, then an old note.
     assert_eq!(
         shell.read_with(cx, |s, _| s.recalled().iter().map(|r| r.name.clone()).collect::<Vec<_>>()),
         [week.clone(), "Ancienne".to_string()]
     );
-    // In the narrowest window, the panel folded, nothing overflows the pane.
     fold_panel(&shell, cx);
     cx.simulate_resize(size(px(360.), px(640.)));
     cx.run_until_parked();
@@ -256,19 +229,15 @@ fn empty_page(cx: &mut TestAppContext) {
     cx.run_until_parked();
 
     let today_at = cx.debug_bounds("empty-today").unwrap().center();
-    // A click on a note to revisit opens it.
     let at = cx.debug_bounds("empty-recall-1").unwrap().center();
     cx.simulate_click(at, gpui::Modifiers::none());
     assert_eq!(open(cx), Some(old.clone()));
-    // A note with text does not show the empty page: where the date was, the click
-    // lands in the note.
     cx.run_until_parked();
     assert!(cx.debug_bounds("empty-today").is_none());
     cx.simulate_click(today_at, gpui::Modifiers::none());
     cx.run_until_parked();
     assert_eq!(open(cx), Some(old.clone()));
 
-    // A key of the empty page can be clicked: here the palette.
     cx.simulate_keystrokes("secondary-n");
     cx.run_until_parked();
     let at = cx.debug_bounds("empty-key-0").unwrap().center();
@@ -276,13 +245,11 @@ fn empty_page(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.palette.is_some()));
     cx.simulate_keystrokes("escape");
 
-    // The date opens the daily note.
     let at = cx.debug_bounds("empty-today").unwrap().center();
     cx.simulate_click(at, gpui::Modifiers::none());
     cx.run_until_parked();
     assert_eq!(open(cx), Some(root.join(format!("{}.md", date_name(today())))));
 
-    // The first keystroke clears everything: the page belongs to what is written.
     cx.simulate_keystrokes("secondary-n");
     cx.run_until_parked();
     cx.simulate_input("x");
@@ -292,9 +259,6 @@ fn empty_page(cx: &mut TestAppContext) {
     assert_eq!(text_of(cx), "x");
 }
 
-/// A long note at three widths: the text scrolls behind the band at the bottom of the note, which
-/// holds the counter and the formatting bar or its button; going down line by line, the cursor
-/// stays above the band, never under them.
 #[gpui::test]
 fn bottom_band_keeps_the_text_clear(cx: &mut TestAppContext) {
     let root = TempDir::new("band");
@@ -339,8 +303,6 @@ fn bottom_band_keeps_the_text_clear(cx: &mut TestAppContext) {
     }
 }
 
-/// The new-version banner is a row of the window under the panes: it never covers the formatting bar (inline, or
-/// folded and open with its colour badges), the counter or the note, whatever the width, the panel or the version.
 #[gpui::test]
 fn update_banner_stays_clear_of_the_formatting_bar(cx: &mut TestAppContext) {
     let root = TempDir::new("banner");
@@ -362,7 +324,6 @@ fn update_banner_stays_clear_of_the_formatting_bar(cx: &mut TestAppContext) {
     let mut checked = 0;
     for panel in [Panel::Rail, Panel::Split] {
         for second_pane in [false, true] {
-            // Split while there is room, then dismiss the content picker before testing the footer.
             shell.update(cx, |s, cx| {
                 s.nav.set_panel(panel);
                 s.nav.set_list_w(px(600.));
@@ -390,7 +351,6 @@ fn update_banner_stays_clear_of_the_formatting_bar(cx: &mut TestAppContext) {
                     });
                     cx.simulate_resize(size(px(width), px(600.)));
                     settle(cx);
-                    // Folded, the bar is open as well: its buttons and colour badges are the highest thing in the footer.
                     let folded = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_folded());
                     let stage =
                         format!("{panel:?} second={second_pane} width={width} version={version:?} updating={updating}");
@@ -417,7 +377,6 @@ fn update_banner_stays_clear_of_the_formatting_bar(cx: &mut TestAppContext) {
                     let what = format!(
                         "{panel:?} two panes {second_pane} {width} {version:?} updating {updating} folded {folded}"
                     );
-                    // The pane with input: a window too small for two shows it alone.
                     let group = shell.read_with(cx, |s, _| s.group());
                     let window = cx.debug_bounds(leak(format!("pane-{group}"))).unwrap();
                     let mut footer = vec![
@@ -443,8 +402,6 @@ fn update_banner_stays_clear_of_the_formatting_bar(cx: &mut TestAppContext) {
                         assert!(banner.size.width > px(0.) && banner.size.height > px(20.), "{what}: {banner:?}");
                     }
                     checked += 1;
-                    // Escape closes the badges first, then the folded bar. Verify the next
-                    // round starts closed: GPUI retains debug bounds for elements no longer drawn.
                     if folded {
                         cx.simulate_keystrokes("escape escape");
                         settle(cx);
@@ -462,8 +419,6 @@ fn update_banner_stays_clear_of_the_formatting_bar(cx: &mut TestAppContext) {
     assert_eq!(checked, 2 * 2 * 7 * 4);
 }
 
-/// Where the app draws the window buttons (Linux), they float over the top right corner: the panel header, on the whole window,
-/// keeps its four buttons clear of them, and a note starts under them, whatever the panel, the width or the language.
 #[gpui::test]
 fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) {
     let root = TempDir::new("pill");
@@ -486,7 +441,6 @@ fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) 
         }
     };
     let top = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).top_margin());
-    // The panel on the whole window: its four buttons end where the window buttons begin, from a phone width to a very wide window.
     shell.update(cx, |s, cx| {
         s.show_panel(nav::Mode::Tree, nav::Panel::Full, cx);
         cx.notify();
@@ -503,8 +457,6 @@ fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) 
             last = bounds.right();
         }
     }
-    // The panel beside the note: a note narrowed by the panel (120, 260, 600 px) or not starts under the window buttons,
-    // which sit on the row of tabs.
     shell.update(cx, |s, cx| {
         s.nav.set_panel(nav::Panel::Split);
         cx.notify();
@@ -523,7 +475,6 @@ fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) 
             "{window}/{panel}: the text starts at {top:?}, the window buttons end at {pill:?}"
         );
     }
-    // No panel, the page is as wide as the window lets it.
     shell.update(cx, |s, cx| {
         s.nav.set_panel(nav::Panel::Rail);
         cx.notify();
@@ -539,9 +490,6 @@ fn window_buttons_leave_the_header_and_the_title_clear(cx: &mut TestAppContext) 
     }
 }
 
-/// Where the app draws the window buttons, no tab and no comment column goes under them: in a window of 420, 860
-/// and 1 600 px, with eight tabs of long titles and a note that has comments, the tabs' row and the column's header
-/// end before the buttons or start below them.
 #[gpui::test]
 fn window_buttons_have_the_top_row_to_themselves(cx: &mut TestAppContext) {
     let root = TempDir::new("pill-row");
@@ -572,7 +520,6 @@ fn window_buttons_have_the_top_row_to_themselves(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
         let pill = cx.debug_bounds("window-pill").expect("the window buttons are drawn");
-        // The tabs scroll inside their row, which ends where the buttons begin.
         let row = cx.debug_bounds("tabs-row-0").expect("the tabs' row is drawn");
         assert!(row.right() <= pill.left(), "{width}: the tabs' row {row:?} runs under the window buttons {pill:?}");
         assert!(row.size.width > px(0.), "{width}: no room left for a tab");
@@ -587,8 +534,6 @@ fn window_buttons_have_the_top_row_to_themselves(cx: &mut TestAppContext) {
     assert!(seen > 0, "the comments column was never open");
 }
 
-/// Where the app draws its title bar, there is always a place to grab the window: in every layout, the top row of each pane
-/// (past the last tab), the panel's header past its title and the empty part of the rail.
 #[gpui::test]
 fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
     let root = TempDir::new("grab");
@@ -611,14 +556,12 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
     };
-    // The handle of the top row: the free part of the tabs' row.
     let wide = px(60.);
     let (mut seen, mut report) = (0, Vec::new());
     let mut check = |what: &str, groups: usize, cx: &mut gpui::VisualTestContext| {
         settle(cx);
         for group in 0..groups {
             let pane = cx.debug_bounds(["sheet-0", "sheet-1"][group]).unwrap();
-            // Bounds of an element that is no longer drawn stay in the table: only what lies inside the pane counts.
             let found: Vec<_> = cx
                 .debug_bounds(["tabs-free-0", "tabs-free-1"][group])
                 .into_iter()
@@ -642,12 +585,10 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
             cx.notify();
         });
     };
-    // One pane, one tab: its row all the same.
     panel(cx, nav::Panel::Rail);
     check("one tab, rail", 1, cx);
     let rail = cx.debug_bounds("rail-free").expect("the rail has an empty part");
     assert!(rail.size.height > px(20.), "{rail:?}");
-    // Panel open beside the note (the header's free part past the title), with the comment column open.
     panel(cx, nav::Panel::Split);
     check("one tab, panel", 1, cx);
     let (head, title) = (cx.debug_bounds("tool-head-tree").unwrap(), cx.debug_bounds("tool-title-tree").unwrap());
@@ -656,7 +597,6 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
         "{head:?} {title:?}"
     );
     assert!(cx.debug_bounds("comments").is_some(), "the comments column is open");
-    // Two tabs: the bar, free past the last tab.
     shell.update_in(cx, |s, window, cx| {
         s.add_tab(window, cx);
         s.open_note(&two, cx);
@@ -664,7 +604,6 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
     check("two tabs, panel", 1, cx);
     panel(cx, nav::Panel::Rail);
     check("two tabs, rail", 1, cx);
-    // Two panes of one tab each.
     shell.update_in(cx, |s, window, cx| {
         s.close_tab(1, window, cx);
         s.open_aside(&two, window, cx);
@@ -675,9 +614,6 @@ fn the_window_can_always_be_grabbed_at_the_top(cx: &mut TestAppContext) {
     assert_eq!(seen, 8, "{report:?}");
 }
 
-/// Atelier: the notes and the panel are sheets on the ground, 10 px of it between two sheets and at the window's edges
-/// (top, right, bottom), none between the rail and the panel. In every width, with the panel folded and open, with one
-/// pane and two, and at the smallest and largest zoom.
 #[gpui::test]
 fn sheets_lie_on_the_ground_with_ten_pixels_between(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "ground");
@@ -708,7 +644,6 @@ fn sheets_lie_on_the_ground_with_ten_pixels_between(cx: &mut TestAppContext) {
             assert_eq!(pair[1].left() - pair[0].right(), gap, "{what}: between the panes {pair:?}");
         }
         if panels {
-            // The open panel is a column on the ground, against the window's edge.
             let panel = cx.debug_bounds("nav-column").expect("the panel is drawn");
             assert_eq!(panel.left(), px(0.), "{what}: the panel touches the window's side {panel:?}");
             assert_eq!((panel.top(), panel.bottom()), (gap, px(720.) - gap), "{what}: panel {panel:?}");
@@ -751,8 +686,6 @@ fn sheets_lie_on_the_ground_with_ten_pixels_between(cx: &mut TestAppContext) {
     assert_eq!(seen, 10);
 }
 
-/// The interface follows the note's zoom, from 85 % to 150 % of its size at 16: the rail's buttons, the panel's
-/// rows, the menus and the palette grow with it, their text with them.
 #[gpui::test]
 fn interface_follows_the_zoom(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "scale");
@@ -768,7 +701,6 @@ fn interface_follows_the_zoom(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(1400.), px(900.)));
     cx.simulate_keystrokes("secondary-e");
     cx.run_until_parked();
-    // Sizes of a button, a row of the tree, the row's menu and an entry of the command palette.
     let measure = |cx: &mut gpui::VisualTestContext| {
         let button = cx.debug_bounds("nav-file").unwrap().size.width;
         let row = cx.debug_bounds("nav-row-Alpha").unwrap().size.height;
@@ -794,7 +726,6 @@ fn interface_follows_the_zoom(cx: &mut TestAppContext) {
         cx.run_until_parked();
         assert_eq!(shell.read_with(cx, |s, _| s.theme.size), size);
         let now = measure(cx);
-        // The note's foot: counter, comments button and copy button side by side, none over another.
         let foot = ["counts", "comments-toggle", "copy-all"]
             .map(|name| cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} at {size}")));
         assert!(foot[0].right() <= foot[1].left() && foot[1].right() <= foot[2].left(), "at {size}: {foot:?}");
@@ -807,8 +738,6 @@ fn interface_follows_the_zoom(cx: &mut TestAppContext) {
     }
 }
 
-/// Every small target is at least 24 × 24 px: the window buttons, back and forward, the note's copy button, the
-/// update banner's cross, "Reset all" and "default" in the help.
 #[gpui::test]
 fn small_targets_are_24_px(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "targets");
@@ -827,7 +756,6 @@ fn small_targets_are_24_px(cx: &mut TestAppContext) {
         let b = cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} is drawn"));
         seen.push((name, b.size));
     }
-    // The help: "Reset all", and the "default" of a changed shortcut.
     shell.update(cx, |s, cx| s.key_set("app::OpenVault", "secondary-shift-k".into(), &[], cx));
     cx.simulate_keystrokes("f1");
     cx.run_until_parked();
@@ -839,8 +767,6 @@ fn small_targets_are_24_px(cx: &mut TestAppContext) {
     assert!(small.is_empty(), "under 24 px: {small:?}");
 }
 
-/// Small clarity fixes: the help's table of contents, the sync button of a git vault, the theme's default that
-/// says it follows the system, the line of the active pane.
 #[gpui::test]
 fn clear_at_a_glance(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "clarity");
@@ -852,7 +778,6 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(1400.), px(900.)));
     cx.run_until_parked();
 
-    // The help: a link per section, which scrolls the list to it.
     cx.simulate_keystrokes("f1");
     cx.run_until_parked();
     let scroll = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.help.scroll.offset().y);
@@ -863,10 +788,8 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     cx.simulate_click(link.center(), gpui::Modifiers::none());
     cx.run_until_parked();
     assert!(scroll(cx) < px(0.), "the list scrolled to the last section");
-    // Sections far from the window are empty boxes; the ones in view, after the jump and after wheel steps up, are drawn.
     let drawn = |cx: &mut gpui::VisualTestContext| {
         let (view, boxes, rows) = shell.read_with(cx, |s, cx| {
-            // An item's bounds are where it lies unscrolled: the offset brings them to the window.
             let shift = point(px(0.), s.help.scroll.offset().y);
             let boxes: Vec<_> =
                 (0..s.help_rows(cx).len()).map(|i| s.help.scroll.bounds_for_item(i).unwrap() + shift).collect();
@@ -878,9 +801,7 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
             .filter(|(_, b)| b.top() < view.bottom() && b.bottom() > view.top())
             .collect::<Vec<_>>();
         assert!(!mid.is_empty(), "a section is in view");
-        // The key must be inside its section, in this frame.
         for (section, at) in mid {
-            // The last one names what the palette holds: no key of its own to look for.
             let Some(action) = section.1.iter().find_map(|row| row.action) else {
                 assert!(rows.last().is_some_and(|last| last.0 == section.0), "{} has no shortcut", section.0);
                 continue;
@@ -907,7 +828,6 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     assert_eq!(scroll(cx), px(0.), "back at the top");
     cx.simulate_keystrokes("escape escape");
 
-    // The sync button: only in a git vault; a mark while the last sync failed.
     assert!(cx.debug_bounds("nav-sync").is_none());
     fs::create_dir(root.join(".git")).unwrap();
     shell.update(cx, |_, cx| cx.notify());
@@ -920,7 +840,6 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("nav-sync-broken").is_some());
 
-    // The theme's default says what it is.
     cx.dispatch_action(ChooseTheme);
     cx.run_until_parked();
     assert_eq!(
@@ -929,7 +848,6 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     );
     cx.simulate_keystrokes("escape");
 
-    // Two panes: a ring around the active one's sheet.
     cx.simulate_keystrokes("secondary-\\");
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
@@ -939,9 +857,6 @@ fn clear_at_a_glance(cx: &mut TestAppContext) {
     assert_eq!(ring, pane, "the ring runs along the sheet's edge");
 }
 
-/// The rail reads as three groups (navigation, views, actions) then the bottom ones: in a 900, 720 and
-/// 480 px high window the buttons come in that order, none overlaps the next, and the groups are a
-/// button apart (at 480 px the rail scrolls, so the layout is the same).
 #[gpui::test]
 fn rail_groups_keep_their_order_and_room(cx: &mut TestAppContext) {
     let root = TempDir::new("rail-groups");

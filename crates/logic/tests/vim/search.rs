@@ -1,5 +1,3 @@
-//! `/ ? n N *` and the commands after `:`.
-
 use logic::vim::{EditOp, Key};
 
 use super::editor::{Editor, N, Row, V, check, keys};
@@ -45,7 +43,6 @@ fn a_search_tells_the_editor_what_to_light_up() {
     let mut e = Editor::new("|un deux un");
     e.press("/un<CR>").press("N*");
     assert_eq!(e.asked, ["/un", "?un", r"/\<un\>"]);
-    // Also when nothing matches, so that the editor can say so.
     assert_eq!(e.press("/zz").key(&keys("<CR>")[0]), [EditOp::Search { pattern: "zz".into(), forward: true }]);
 }
 

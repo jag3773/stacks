@@ -1,6 +1,3 @@
-//! What the index answers: notes, links, tags, properties, search.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -24,7 +21,6 @@ fn notes_are_light_rows() {
         (&["place", "map/harbour"].map(String::from)[..], &["The Map", "Chart, the"].map(String::from)[..])
     );
     assert!(map.words > 20 && map.size > 100 && map.mtime_ns > 0 && !map.template);
-    // The path is composed, the name is the disk's.
     let odd = index.note(&path("R\u{e9}sum\u{e9} NFD.md")).unwrap();
     assert_eq!((odd.disk_name.as_str(), odd.title.as_str()), ("Re\u{301}sume\u{301} NFD.md", "Decomposed"));
     assert_eq!(index.note(&path("BOM.md")).unwrap().tags, ["marked"]);
@@ -78,7 +74,6 @@ fn links_are_found_both_ways_with_their_line() {
             ),
         ]
     );
-    // By an alias of the front matter, and from a property.
     let keeper: Vec<_> = index.backlinks(&path("Keeper.md")).iter().map(|l| (l.from.to_string(), l.line)).collect();
     assert!(keeper.contains(&("People/Mira Vane.md".into(), 3)), "{keeper:?}");
     let out = index.outgoing(&path("Projects/Fog Bell.md"));
@@ -88,7 +83,6 @@ fn links_are_found_both_ways_with_their_line() {
     );
     assert_eq!(index.outgoing(&path("Harbour Map.md"))[1].to, Some(path("harbour.svg")));
     assert_eq!(index.backlinks(&path("harbour.svg")).len(), 1);
-    // Three notes are called Index: each link goes to its neighbour, and a note is not its own backlink.
     assert!(index.backlinks(&path("Projects/Index.md")).is_empty());
     let lost: Vec<_> = index.unresolved().iter().map(|l| l.target.clone()).collect();
     assert_eq!(lost, ["Missing Note", "Ansel Quill"]);
@@ -151,7 +145,6 @@ fn tags_and_properties_are_counted() {
     let at = |name: &str| names.iter().position(|n| n == name).unwrap_or_else(|| panic!("{name} in {names:?}"));
     assert!(at("tags") < at("status"), "the most used first: {names:?}");
     assert_eq!(names.iter().filter(|n| *n == "status").count(), 1);
-    // Typed as they were read from the file.
     for note in index.notes().iter().filter(|n| !n.template) {
         let text = s.vault.read_text(&note.path).unwrap();
         assert_eq!(index.properties(&note.path), logic::front::properties(&text), "{}", note.path);
@@ -167,18 +160,15 @@ fn search_finds_words_whatever_their_case_and_accents() {
     write(&s.root, "Genesis.md", "# Genesis\n\n起初神创造天地。\n\nព្រះបង្កើតផ្ទៃមេឃ\n\nपरमेश्वर ने आकाश\n");
     let index = s.index();
     let found = |query: &str| index.search(query, 50).iter().map(|h| h.path.to_string()).collect::<Vec<_>>();
-    // The title first, then the texts; every word is wanted, and a word may be only begun.
     assert_eq!(found("lens rep")[0], "Projects/Lens Repair.md");
     assert_eq!(found("creme brulee"), ["Caf\u{e9} Hours.md"]);
     assert_eq!(found("CAFÉ hours")[0], "Caf\u{e9} Hours.md");
     assert_eq!(found("chart, the")[0], "Harbour Map.md", "by an alias");
     assert!(found("lens zebra").is_empty() && found("").is_empty() && found("-- *").is_empty());
-    // Quotes and operators are only text.
     for odd in ["\"", "a\"b", "NOT", "lens AND", "(lens", "lens*", "title:lens", "^lens"] {
         index.search(odd, 5);
     }
     assert!(found("title:zebra").is_empty());
-    // Scripts without spaces, and vowel signs.
     assert_eq!(found("创造"), ["Genesis.md"]);
     assert!(found("造创").is_empty());
     assert_eq!(found("បង្កើត"), ["Genesis.md"]);

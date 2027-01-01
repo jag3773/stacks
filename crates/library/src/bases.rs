@@ -1,6 +1,3 @@
-//! The `.base` file that shows the library: writing a new one, and reading what one says of the library.
-//! The format itself is in `logic::base`.
-
 use logic::{
     base::{
         StarterBase, StarterField, base_display_names, base_folder, base_property_names, free_base_path, parse_base,
@@ -16,9 +13,6 @@ use crate::{
     traits::LibraryError,
 };
 
-/// Creates a base over the references folder, with the views of the reading workflow, under the first free
-/// name. It gives its path. When the settings name no base, the caller has them adopt this one, keeping the
-/// fields (`Settings::adopt_base`).
 pub fn create_library_base(library: &Library) -> Result<VaultPath, LibraryError> {
     let settings = library.settings();
     let names = settings.property_names.iter();
@@ -36,14 +30,12 @@ pub fn create_library_base(library: &Library) -> Result<VaultPath, LibraryError>
         let path = VaultPath::new(&free_base_path(|p| VaultPath::new(p).is_ok_and(|p| vault.exists(&p))))?;
         library.assert_active()?;
         match vault.create(&path, text.as_bytes()) {
-            // Another program just took the name.
             Err(LibraryError::NameTaken(_)) if vault.exists(&path) => {}
             done => return done.map(|()| path),
         }
     }
 }
 
-/// What a base says of the library it shows, with the properties of the notes in its folder.
 pub fn read_library_base(library: &Library, path: &VaultPath) -> Result<BaseFields, LibraryError> {
     let base = parse_base(&library.vault().read(path)?)
         .map_err(|e| LibraryError::Invalid(format!("{} {path}: {e}.", tr("Couldn't use", "Impossible d'utiliser"))))?;

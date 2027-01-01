@@ -1,6 +1,3 @@
-//! The actions of a batch on the notes of a vault: which notes a scope covers, what an action would do to
-//! each, and doing it to one. What an action changes in properties, and running a batch, are in `batch`.
-
 use futures::future::BoxFuture;
 use logic::{lang::tr, path::VaultPath};
 
@@ -20,16 +17,12 @@ use crate::{
     traits::{Http, LibraryError},
 };
 
-/// Some notes, and what they are, always shown in the preview.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BatchScope {
     pub label: String,
     pub files: Vec<VaultPath>,
 }
 
-/// Completes a note of the Kindle Highlights plugin: looks its book up by title and author when it has no
-/// identifier, and gives its highlights to the reference already in the library. It says whether it changed
-/// something.
 pub type CompleteKindle<'a> = dyn Fn(&VaultPath) -> BoxFuture<'a, Result<bool, LibraryError>> + Send + Sync + 'a;
 
 pub struct BatchActions<'a> {
@@ -38,8 +31,6 @@ pub struct BatchActions<'a> {
     kindle: Option<&'a CompleteKindle<'a>>,
 }
 
-/// The files the links of some notes lead to, as pairs, from their text and their properties. A note that is
-/// not UTF-8 is read as well as it can be: it must not hide the links of all the others.
 fn links_of(library: &Library, notes: &[VaultPath]) -> Result<Vec<(VaultPath, VaultPath)>, LibraryError> {
     let mut out = Vec::new();
     for note in notes {
@@ -55,8 +46,6 @@ impl<'a> BatchActions<'a> {
         BatchActions { library, http, kindle: None }
     }
 
-    /// The same, with what completes the notes of the Kindle plugin. Without it they are completed as any
-    /// other note.
     pub fn with_kindle(self, complete: &'a CompleteKindle<'a>) -> BatchActions<'a> {
         BatchActions { kindle: Some(complete), ..self }
     }
@@ -67,14 +56,12 @@ impl<'a> BatchActions<'a> {
         Ok(BatchScope { label, files: self.library.reference_files()? })
     }
 
-    /// The references of a folder, however deep.
     pub fn in_folder(&self, folder: &VaultPath) -> Result<BatchScope, LibraryError> {
         let mut files = self.library.reference_files()?;
         files.retain(|f| f.is_in(folder));
         Ok(BatchScope { label: format!("{} {folder}", tr("References in", "Références de")), files })
     }
 
-    /// The references a note links to.
     pub fn linked_from(&self, note: &VaultPath) -> Result<BatchScope, LibraryError> {
         let mut files = linked_from(&links_of(self.library, std::slice::from_ref(note))?, note);
         files.retain(|f| self.library.is_reference(f));
@@ -82,19 +69,16 @@ impl<'a> BatchActions<'a> {
         Ok(BatchScope { label: format!("{label} {}", note.stem()), files })
     }
 
-    /// The references that link to a note, such as the members of a collection.
     pub fn linking_to(&self, note: &VaultPath) -> Result<BatchScope, LibraryError> {
         let files = linking_to(&links_of(self.library, &self.library.reference_files()?)?, note);
         let label = tr("References linking to", "Références ayant un lien vers");
         Ok(BatchScope { label: format!("{label} {}", note.stem()), files })
     }
 
-    /// What an action would do to each file. It only reads.
     pub fn plan(&self, files: Vec<VaultPath>, action: &BatchAction) -> BatchPlan<VaultPath> {
         plan_batch(files, |file| self.skip_reason(file, action))
     }
 
-    /// Why an action would leave a file as it is; `None` when it would not.
     pub fn skip_reason(&self, file: &VaultPath, action: &BatchAction) -> Option<String> {
         let (library, settings) = (self.library, self.library.settings());
         if !library.is_reference(file) {
@@ -112,7 +96,6 @@ impl<'a> BatchActions<'a> {
         }
     }
 
-    /// Two links of a note are the same collection when they lead to one note, or else when they name it.
     fn same(&self, a: &str, b: &str, note: &VaultPath) -> bool {
         let to = |link: &str| {
             let target = link_target(link);
@@ -124,13 +107,10 @@ impl<'a> BatchActions<'a> {
         }
     }
 
-    /// A Kindle note that something here can complete.
     fn is_kindle(&self, file: &VaultPath) -> bool {
         self.kindle.is_some() && kindle_book(self.library.properties(file).as_slice()).is_some()
     }
 
-    /// Does an action to one file; it says whether that changed it. The reasons of the preview are asked
-    /// again: a note can change while a long batch runs.
     pub async fn apply(&self, file: &VaultPath, action: &BatchAction) -> Result<bool, LibraryError> {
         let library = self.library;
         library.assert_active()?;
@@ -158,7 +138,6 @@ impl<'a> BatchActions<'a> {
         }
     }
 
-    /// Fills and names a note from its identifier, or from its own properties when it has none.
     async fn complete(&self, file: &VaultPath) -> Result<bool, LibraryError> {
         let (library, settings) = (self.library, self.library.settings());
         if let Some(complete) = self.kindle.filter(|_| self.is_kindle(file)) {
@@ -182,7 +161,6 @@ impl<'a> BatchActions<'a> {
         if !library.vault().exists(file) {
             return Err(LibraryError::NotFound(file.clone()));
         }
-        // What was found is of the identifier the note had.
         if library.identifier_of(file).as_ref() != Some(&id) {
             let why = tr("changed during lookup", "modifiée pendant la recherche");
             return Err(LibraryError::Invalid(why.to_string()));

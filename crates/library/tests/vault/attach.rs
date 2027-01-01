@@ -33,8 +33,6 @@ fn attachment_names_honour_custom_property_names() {
     assert_eq!(filed, "References/attachments/Lovelace-1843-Example Book.PDF", "the extension is kept as spelled");
 }
 
-/// A PDF that makes a new note is named from what was looked up, before the index knows the note; so is a
-/// second one for the same note.
 #[test]
 fn files_of_a_brand_new_note_are_named_from_its_metadata() {
     let s = setup(&[("Inbox/a.pdf", "a"), ("Inbox/b.pdf", "b")], |s| {
@@ -59,7 +57,6 @@ fn attachment_links_include_the_path_when_the_name_is_not_unique() {
     ]);
     let filed = attach(&s, "References/key.md", "Inbox/new.pdf", &Naming::default()).unwrap();
     assert_eq!(filed, "References/attachments/key.pdf");
-    // Attaching it again adds nothing.
     assert_eq!(attach(&s, "References/key.md", &filed, &Naming::default()).unwrap(), filed);
     assert_eq!(s.list("References/key.md", "attachments"), ["[[References/attachments/key.pdf]]"]);
     assert_eq!(s.prop("References/key.md", "pdf"), None);
@@ -109,7 +106,6 @@ fn the_old_pdf_property_is_read_as_the_first_attachment_and_never_written() {
         assert_eq!(s.library.attachment_values(&s.library.properties(&note)), ["[[old.pdf]]", "[[new.pdf]]"]);
         assert_eq!(s.library.pdf_of(&note).unwrap().name(), "old.pdf");
     }
-    // Another file leaves the old property alone, and a PDF is not put before it.
     s.library.link_attachment(&path("References/j.md"), &path("Inbox/x.pdf"), true).unwrap();
     assert_eq!(s.prop("References/j.md", "pdf").as_deref(), Some("[[old.pdf]]"));
     assert_eq!(s.list("References/j.md", "attachments"), ["[[new.pdf]]", "[[x.pdf]]"]);
@@ -168,8 +164,6 @@ fn a_file_with_the_same_bytes_is_already_filed() {
     assert_eq!((found("Inbox/two.epub"), found("Inbox/three.pdf")), (None, None));
 }
 
-// Half-way failures.
-
 #[test]
 fn a_file_whose_link_cannot_be_written_goes_back_where_it_was() {
     let s = with(&[("References/k.md", "---\ncitekey: k\n---\n"), ("Inbox/a.pdf", PDF)]);
@@ -186,7 +180,6 @@ fn a_file_whose_link_cannot_be_written_goes_back_where_it_was() {
     assert_eq!(s.vault.disk.trashed(), ["References/attachments/k.pdf"], "what was saved is in the trash");
 }
 
-/// It cannot go back either: the message says where the file is.
 #[test]
 fn a_file_that_cannot_go_back_is_named_in_the_error() {
     let s = with(&[("References/k.md", "---\ncitekey: k\n---\n"), ("Inbox/a.pdf", PDF)]);

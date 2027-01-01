@@ -1,5 +1,3 @@
-//! `d c y > <` with motions, `dd cc yy`, and `x D C r J ~`.
-
 use super::editor::{I, N, Row, check};
 
 pub const ROWS: &[Row] = &[
@@ -7,7 +5,6 @@ pub const ROWS: &[Row] = &[
     ("|un deux trois", "2dw", "|trois", N),
     ("|un deux trois quatre", "d3w", "|quatre", N),
     ("|a b c d e f g", "2d3w", "|g", N),
-    // The last word of a line leaves the line break.
     ("un |deux\ntrois", "dw", "un| \ntrois", N),
     ("|deux\ntrois", "dw", "|\ntrois", N),
     ("un |deux", "dw", "un| ", N),
@@ -89,7 +86,6 @@ pub const SINGLE_KEYS: &[Row] = &[
     ("|é1ab", "9~", "É1A|B", N),
 ];
 
-/// Where Vim's rules for the ends of lines show.
 pub const EDGES: &[Row] = &[
     ("|un \n  deux", "dw", "|\n  deux", N),
     ("|un\n\n\ndeux", "d3w", "|deux", N),

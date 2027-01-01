@@ -1,8 +1,5 @@
-//! Drawing the diagram, its selection and its text.
-
 use super::*;
 
-/// A line of styled text, shaped piece by piece.
 pub(super) struct Line {
     parts: Vec<gpui::ShapedLine>,
     pub width: Pixels,
@@ -26,11 +23,9 @@ impl Line {
 }
 
 impl Canvas {
-    /// The shape being written in grows to hold its text.
     pub(super) fn fit_text(&mut self, window: &mut Window) {
         let Some(shape) = self.writing_id().and_then(|id| self.diagram.shape(id)) else { return };
         let (lines, _) = self.diagram.lines(shape);
-        // What is written is shown as typed: its marks are not applied.
         let widest =
             self.diagram.runs(shape, true).iter().map(|spans| self.measure(spans, 1., window)).fold(0f32, f32::max);
         let tall = lines.last().map_or(0., |l| l.y + diagram::LINE - shape.y);
@@ -48,8 +43,6 @@ impl Canvas {
         }
     }
 
-    /// A line of the text being written, shaped as it is drawn (as typed, at the zoom), from byte `start`
-    /// of its text, written at `(x, y)` of the diagram from its `anchor`.
     fn row(
         &self,
         start: usize,
@@ -73,15 +66,12 @@ impl Canvas {
         self.shaped(&richtext::plain(text, bold), color, scale, window)
     }
 
-    /// A line of text in runs: bold, italic, underlined, struck, in code. One shaped piece for
-    /// each run: gpui 0.2 gives a whole line the font of its first run when the runs share a color.
     pub(super) fn shaped(&self, spans: &[Span], color: Hsla, scale: f32, window: &mut Window) -> Line {
         let parts: Vec<gpui::ShapedLine> = spans
             .iter()
             .map(|span| {
                 let style = span.style;
                 let weight = if style.bold { FontWeight::BOLD } else { FontWeight::NORMAL };
-                // The italic fonts have no CJK glyphs, and gpui draws a box instead of falling back.
                 let cjk = span.text.chars().any(crate::ui::assets::needs_system_font);
                 let slant = if style.italic && !cjk { FontStyle::Italic } else { FontStyle::Normal };
                 let run = TextRun {
@@ -119,7 +109,6 @@ impl Canvas {
     pub(super) fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         self.bounds = bounds;
         if std::mem::take(&mut self.fit) {
-            // The dock floats over the bottom of the canvas: the diagram is fitted above it.
             let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height) - DOCK - TOP);
             match self.diagram.bounds() {
                 Some((x0, y0, x1, y1)) => {
@@ -181,11 +170,9 @@ impl Canvas {
             line.paint(origin, px(diagram::LINE * zoom), window, cx).ok();
         };
 
-        // The lines of the text being written, where they are drawn: its selection and its cursor are put on them.
         let writing = self.writing_id();
         let mut rows: Vec<Row> = Vec::new();
 
-        // A faint grid of dots, where shapes snap to; spaced out as the view shrinks, so that it stays a texture.
         let mut step = diagram::GRID * 2.;
         while step * zoom < 14. {
             step *= 2.;
@@ -233,7 +220,6 @@ impl Canvas {
             }
         }
 
-        // Selection: a frame, and handles at the corners of a single shape.
         let frame = |window: &mut Window, x0: f32, y0: f32, x1: f32, y1: f32, color: Hsla| {
             let path = [Cmd::Move(x0, y0), Cmd::Line(x1, y0), Cmd::Line(x1, y1), Cmd::Line(x0, y1), Cmd::Close];
             let mut builder = PathBuilder::stroke(px(1.5));
@@ -259,7 +245,6 @@ impl Canvas {
                 knob(window, b);
             }
         }
-        // Moving: a line where the shapes moved line up, by side or by middle, with another.
         if let Drag::Move { begun: true, .. } = self.drag {
             let moving: Vec<&diagram::Shape> = self.selected.iter().filter_map(|id| self.diagram.shape(*id)).collect();
             let edges = |s: &diagram::Shape| ([s.x, s.x + s.w / 2., s.x + s.w], [s.y, s.y + s.h / 2., s.y + s.h]);
@@ -299,7 +284,6 @@ impl Canvas {
                 }
             }
         }
-        // A shape tool: the shape it would drop, where the pointer is.
         if let (Some((form, _)), Some(pointer), Drag::None) = (made_by(self.tool), self.pointer, self.drag)
             && bounds.contains(&pointer)
         {
@@ -316,7 +300,6 @@ impl Canvas {
                 }
             }
         }
-        // What is under the pointer is lit, and a shape shows the handles an arrow is drawn from.
         if let Some(id) = self.hover {
             if let Some(shape) = self.diagram.shape(id) {
                 if !self.selected.contains(&id) {
@@ -346,7 +329,6 @@ impl Canvas {
                             gpui::BorderStyle::default(),
                         ));
                     }
-                    // Where an arrow would leave from, if the pointer pressed here.
                     if let Some((_, (fx, fy))) = self.pointer.map(|p| self.world(p)).and_then(|p| self.handle_at(p)) {
                         let c = at(shape.border((shape.x + fx * shape.w, shape.y + fy * shape.h)));
                         let bounds = Bounds::new(point(c.x - px(4.), c.y - px(4.)), size(px(8.), px(8.)));
@@ -370,7 +352,6 @@ impl Canvas {
                 }
             }
         }
-        // While dragging an end over a shape: its attachment points.
         if let Drag::Tip { id, to } = self.drag
             && let Some(link) = self.diagram.link(id)
             && let Some(shape) = (if to { link.to } else { link.from }).shape().and_then(|id| self.diagram.shape(id))
@@ -382,7 +363,6 @@ impl Canvas {
                 window.paint_quad(quad(dot, px(2.5), t.accent, px(0.), t.accent, gpui::BorderStyle::default()));
             }
         }
-        // An association class held by the middle of an arrow: a dot there.
         for link in &self.diagram.links {
             for end in [link.from, link.to] {
                 if let End::Mid(id) = end
@@ -399,7 +379,6 @@ impl Canvas {
             let (a, b) = (at((from.0.min(to.0), from.1.min(to.1))), at((from.0.max(to.0), from.1.max(to.1))));
             window.paint_quad(fill(Bounds::from_corners(a, b), t.selection));
         }
-        // The selection in the text being written, line by line, and its cursor.
         if let Some(field) = self.editing.as_ref().map(|w| &w.field) {
             let (chosen, tall) = (field.selection(), px(diagram::LINE * zoom));
             for row in &rows {
@@ -411,7 +390,6 @@ impl Canvas {
                     ));
                 }
             }
-            // What an input method is composing: underlined, as in every other field.
             if let Some(marked) = field.marked() {
                 for row in &rows {
                     let (a, b) = (marked.start.max(row.start), marked.end.min(row.end()));
@@ -438,7 +416,6 @@ impl Canvas {
                 "Pick a shape in the dock below, or press R, O, D, A, T… or S for the library, then drag. Double-click to write.",
                 "Choisissez une forme dans le dock en bas, ou tapez R, O, D, A, T… ou S pour la bibliothèque, puis faites glisser. Double-clic pour écrire.",
             );
-            // Word by word: the hint wraps in a narrow canvas.
             let room = bounds.size.width - px(32.);
             let mut lines: Vec<String> = Vec::new();
             for word in hint.split(' ') {

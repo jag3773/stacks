@@ -1,5 +1,3 @@
-//! The user's command before an extraction, whose PDF is whose, the tablet folder, and who may work by itself.
-
 use library::settings::Settings;
 
 use super::{journeys::paper, *};
@@ -27,16 +25,13 @@ fn the_command_runs_before_an_extraction_that_allows_it() {
     fs::write(other.join("marked.pdf"), paper(true)).unwrap();
     let command = format!("test -f {{in}} && cp '{}' {{out}}", other.join("marked.pdf").display());
     let Some((d, shelf)) = with(&command) else { return };
-    // Not allowed: the PDF is read as it is.
     let done = block_on(shelf.extract_asked(&path(NOTE), false)).unwrap();
     assert_eq!((done.summary.count, done.trouble), (0, None));
     assert!(fs::read(d.root.join(PDF)).unwrap() == paper(false) && !shelf.is_ours(&path(PDF)));
-    // Allowed: its PDF takes the place of the vault's, and is known for ours.
     let done = block_on(shelf.extract_asked(&path(NOTE), true)).unwrap();
     assert_eq!((done.summary.count, done.trouble), (1, None));
     assert!(fs::read(d.root.join(PDF)).unwrap() == paper(true) && shelf.is_ours(&path(PDF)));
     assert!(d.text(NOTE).contains("quick brown") && d.text(NOTE).contains("\nMine.\n"));
-    // Another program saves it: no longer ours.
     put(&d.root, PDF, paper(false));
     assert!(!shelf.is_ours(&path(PDF)));
 }
@@ -67,7 +62,6 @@ fn the_tablet_folder_gives_its_pdfs() {
     assert_eq!(shelf.tablet_files(), None);
 }
 
-/// One program at a time works by itself in a vault, and the next takes over when it ends.
 #[test]
 fn one_program_automates() {
     let d = disk(&[]);

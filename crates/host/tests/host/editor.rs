@@ -1,5 +1,3 @@
-//! Another editor saves a note while the app writes it. It knows nothing of our locks.
-
 use std::{
     io::{BufRead, BufReader},
     process::Stdio,
@@ -10,7 +8,6 @@ use library::traits::{LibraryError, VaultAccess};
 
 use super::{two_programs::start, *};
 
-/// The app is killed while another editor saves: whatever the moment, the last save is there after the next launch.
 #[test]
 fn a_kill_while_another_editor_saves_loses_no_save() {
     let mut n = 0;
@@ -38,8 +35,6 @@ fn a_kill_while_another_editor_saves_loses_no_save() {
     }
 }
 
-/// Another editor, which knows nothing of our locks, saves the note while the app edits it. After each of its
-/// saves, the note is what it wrote, or what the app made of that.
 #[test]
 fn what_another_editor_saves_is_never_written_over() {
     let d = disk(&[("a.md", "0\n")]);
@@ -60,8 +55,6 @@ fn what_another_editor_saves_is_never_written_over() {
             let (note, staged) = (d.root.join("a.md"), d.root.join("other.tmp"));
             fs::write(&staged, format!("{n}\n")).unwrap();
             fs::rename(&staged, &note).unwrap();
-            // What the app was writing meanwhile is written by then, or a little later on a busy machine. Nobody else
-            // writes this number: a save that is lost never comes back.
             std::thread::sleep(Duration::from_micros(700));
             let end = Instant::now() + Duration::from_secs(20);
             let there = || fs::read_to_string(&note).unwrap().lines().next() == Some(&n.to_string());

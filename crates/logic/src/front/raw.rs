@@ -1,20 +1,14 @@
-//! Moving a property from one note to another as it is written, for a value `PropertyValue` cannot hold.
-
 use super::{
     edit::{after_mark, find, first_that_holds, line_ending},
     get_property, properties,
     read::{block, is_nested},
 };
 
-/// The lines of a property that holds other properties. `None` for one whose value reads as it is, and when
-/// the block cannot be edited.
 pub fn nested_lines<'a>(note: &'a str, key: &str) -> Option<&'a str> {
     let (at, entry) = find(note, key)?;
     is_nested(&note[at.clone()], key).then(|| &note[at.start + entry.lines.start..at.start + entry.lines.end])
 }
 
-/// The note with these lines, those of the property `key` of another note, at the end of its block. `None`
-/// when they would not read back the same there, or when the note has the property.
 pub fn add_lines(note: &str, key: &str, lines: &str) -> Option<String> {
     let value = get_property(&format!("---\n{}\n---\n", lines.trim_end_matches(['\r', '\n'])), key)?;
     let mut wanted = properties(note);

@@ -1,6 +1,3 @@
-//! What only a Mac does with the keys: its Delete key, the characters typed with Option, and the keys that every Mac
-//! app or the system itself already uses. Its menu bar is in `mac_menus.rs`.
-
 use super::*;
 
 pub(super) type Cx = gpui::VisualTestContext;
@@ -17,14 +14,12 @@ pub(super) fn note(shell: &Entity<Shell>, cx: &mut Cx) -> String {
     shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string())
 }
 
-/// The key named Delete on a Mac sends "backspace": what the menus call Delete answers to it.
 #[gpui::test]
 fn the_delete_key_of_a_mac_removes(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-delete");
     fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
     fs::write(root.join("Projet.md"), "---\nkanban: true\n---\n# Projet\n\n## C0\n- [ ] A\n- [ ] B\n").unwrap();
     open(&shell, cx, &root.join("Projet.md"));
-    // The board: a card; while one is written, the key erases a letter.
     let cards = |cx: &mut Cx| {
         let text = note(&shell, cx);
         kanban::columns(&text)[0].cards.iter().map(|c| c.text.to_string()).collect::<Vec<_>>()
@@ -35,7 +30,6 @@ fn the_delete_key_of_a_mac_removes(cx: &mut TestAppContext) {
     assert_eq!(cards(cx), ["Ax", "B"]);
     cx.simulate_keystrokes("backspace");
     assert_eq!(cards(cx), ["B"]);
-    // The tree: Cmd+Delete, as in the Finder; the bare key does nothing.
     cx.simulate_keystrokes("secondary-e");
     shell.update(cx, |s, cx| {
         s.nav.set_sel(Some(root.join("Alpha.md")));
@@ -46,7 +40,6 @@ fn the_delete_key_of_a_mac_removes(cx: &mut TestAppContext) {
     assert!(root.join("Alpha.md").exists());
     cx.simulate_keystrokes("cmd-backspace");
     assert!(!root.join("Alpha.md").exists());
-    // The menus and the lists say the key that works.
     for (action, wanted) in [
         (&nav::Trash as &dyn gpui::Action, "cmd-backspace"),
         (&kanban::CardRemove, "backspace"),
@@ -57,8 +50,6 @@ fn the_delete_key_of_a_mac_removes(cx: &mut TestAppContext) {
     }
 }
 
-/// In a table, Cmd with that key removes the selected rows, and the menus say so; in a cell being written it erases back
-/// to the start of the text, as in every field.
 #[gpui::test]
 fn command_delete_removes_the_rows_of_a_table(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-rows");
@@ -79,7 +70,6 @@ fn command_delete_removes_the_rows_of_a_table(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|_, cx| keys::of(cx, &crate::views::sheet::DeleteRows)), keys::show("cmd-backspace"));
 }
 
-/// Option types characters: a shortcut on it lets the key through when it has nothing to do.
 #[gpui::test]
 fn option_types_its_characters(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-option");
@@ -88,12 +78,10 @@ fn option_types_its_characters(cx: &mut TestAppContext) {
     open(&shell, cx, &root.join("Alpha.md"));
     cx.simulate_keystrokes("alt-c->ç alt-w->∑ alt-r->® alt-=->≠");
     assert_eq!(note(&shell, cx), "ç∑®≠");
-    // In a table of the note, Option+= writes the total; in its header, it is a character again.
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load("| a |\n|---|\n| 1 |\n|  |\n".into(), 20, cx)));
     settle(cx);
     cx.simulate_keystrokes("alt-=->≠");
     assert!(note(&shell, cx).contains("=sum(above)"), "{}", note(&shell, cx));
-    // A cell being written takes ≥ and ≤; a cell only selected gets another width.
     open(&shell, cx, &root.join("t.csv"));
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().expect("the table is shown"));
     shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx), cx));
@@ -102,7 +90,6 @@ fn option_types_its_characters(cx: &mut TestAppContext) {
     assert_eq!(sheet.read_with(cx, |s, _| s.table().row(0).join("|")), "a≥≤|b");
 }
 
-/// Text fields and notes: Cmd+arrows go to the ends of the line, Cmd+Delete erases back to its start.
 #[gpui::test]
 fn command_moves_and_erases_by_line(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-line");
@@ -128,7 +115,6 @@ fn command_moves_and_erases_by_line(cx: &mut TestAppContext) {
     assert_eq!(typed(cx), "x");
 }
 
-/// Cmd+G is the next match of every Mac app: in the search bar only, the graph keeps it elsewhere.
 #[gpui::test]
 fn command_g_goes_to_the_next_match(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-next-match");
@@ -146,7 +132,6 @@ fn command_g_goes_to_the_next_match(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.tool_shown(nav::Mode::Graph)));
 }
 
-/// No command depends on a key that macOS takes: each has none, or one that reaches the app.
 #[test]
 fn no_command_depends_on_a_key_the_system_keeps() {
     let mut given: std::collections::BTreeMap<_, Vec<String>> = Default::default();

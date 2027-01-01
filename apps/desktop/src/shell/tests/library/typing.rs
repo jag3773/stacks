@@ -1,5 +1,3 @@
-//! Notes open and typed in, or changed by another program, while the library works on them.
-
 use super::undo::hold;
 use super::*;
 use crate::views::library::{batch::Batch, choose::Choose};
@@ -15,7 +13,6 @@ fn read(root: &Path, file: &str) -> String {
     fs::read_to_string(root.join(file)).unwrap_or_else(|_| panic!("{file} is gone"))
 }
 
-/// The notes of the vault, by their name.
 fn notes(root: &Path) -> Vec<String> {
     let all = files(root).into_iter().map(|file| file.strip_prefix(root).unwrap().to_string_lossy().into_owned());
     let mut all: Vec<_> = all.filter(|file| file.ends_with(".md") && !file.starts_with('.')).collect();
@@ -28,7 +25,6 @@ fn open(shell: &Entity<Shell>, path: PathBuf, cx: &mut Cx) {
     settle(cx);
 }
 
-/// Goes on typing at the end of the note in sight.
 fn type_in(text: &str, cx: &mut Cx) {
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input(text);
@@ -41,8 +37,6 @@ fn idle(shell: &Entity<Shell>, cx: &mut Cx) {
     watch(cx);
 }
 
-/// Two panes: the reference that gets another name, and a note that links to it. Both are typed in while the job waits
-/// for its turn, and after it began.
 #[gpui::test]
 fn two_panes_typed_in_while_a_citekey_is_made(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "typing-key");
@@ -81,7 +75,6 @@ fn two_panes_typed_in_while_a_citekey_is_made(cx: &mut TestAppContext) {
     }
 }
 
-/// The preview is of a moment: what changed since is taken as it is now, and what is gone is named.
 #[gpui::test]
 fn a_batch_takes_the_notes_as_they_are_now(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "typing-batch");
@@ -94,7 +87,6 @@ fn a_batch_takes_the_notes_as_they_are_now(cx: &mut TestAppContext) {
     let view = shell.read_with(cx, |s, _| s.dialog_of::<Batch>()).unwrap();
     click("batch-status-1", cx);
     until("the preview", cx, |cx| view.read_with(cx, |v, _| v.shown().is_some_and(|plan| plan.todo().count() == 3)));
-    // Before the app sees any of it.
     write(&root, "References/un.md", "---\r\ncitekey: un\r\nstatus: queued # à lire\r\nplus: 1\r\n---\r\nB.  \r\n");
     fs::remove_file(root.join("References/deux.md")).unwrap();
     cx.simulate_keystrokes("enter");
@@ -104,7 +96,6 @@ fn a_batch_takes_the_notes_as_they_are_now(cx: &mut TestAppContext) {
     assert_eq!(notes(&root), ["References/trois.md", "References/un.md"], "what was deleted is not made again");
 }
 
-/// Changed by another program between the lookup and the answer: that value stays.
 #[gpui::test]
 fn a_refresh_leaves_what_changed_since(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "typing-refresh");
@@ -126,7 +117,6 @@ fn a_refresh_leaves_what_changed_since(cx: &mut TestAppContext) {
     assert!(text.ends_with("Moi.\n"));
 }
 
-/// The note that goes is open and typed in: it is saved first, and nothing of it is lost.
 #[gpui::test]
 fn a_merge_keeps_what_is_typed(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "typing-merge");
@@ -147,7 +137,6 @@ fn a_merge_keeps_what_is_typed(cx: &mut TestAppContext) {
     assert_eq!(notes(&root), ["Climat.md", "References/un.md"]);
     let text = read(&root, "References/un.md");
     assert!(["Premier.", "Second.", "Tapé."].iter().all(|part| text.contains(part)), "{text}");
-    // Typed in the one that stays, then taken back: it stays, and the other comes back beside it.
     type_in("Après.", cx);
     click("toast-undo", cx);
     until("a report", cx, |cx| cx.debug_bounds("dialog-report").is_some());
@@ -157,7 +146,6 @@ fn a_merge_keeps_what_is_typed(cx: &mut TestAppContext) {
     assert_eq!(obsidian.collect::<Vec<_>>(), ["{}", "{}"]);
 }
 
-/// A note that cannot be written is named, the others are done, and undo leaves it alone.
 #[cfg(unix)]
 #[gpui::test]
 fn a_note_that_cannot_be_written_is_named(cx: &mut TestAppContext) {
@@ -166,7 +154,6 @@ fn a_note_that_cannot_be_written_is_named(cx: &mut TestAppContext) {
         write(&root, &format!("References/{name}.md"), &format!("---\ncitekey: {name}\nstatus: queued\n---\nA.\n"));
     }
     watch(cx);
-    // Its text is no UTF-8 by now: it can be neither read nor written.
     let bytes = b"---\ncitekey: deux\nstatus: queued\n---\n\xff\xfe\n";
     fs::write(root.join("References/deux.md"), bytes).unwrap();
     let both = vec![at("References/un.md"), at("References/deux.md")];

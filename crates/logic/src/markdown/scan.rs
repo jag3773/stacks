@@ -1,7 +1,3 @@
-//! The one reader of what is written inside the lines of a note: code, formulas, comments, links, tags,
-//! footnotes. It goes from left to right and the first mark wins, so a link in code is code, and a `%%` in the
-//! name of a note is a name. Everything else that wants links or tags asks it.
-
 use std::ops::Range;
 
 use super::{
@@ -14,23 +10,14 @@ use super::{
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum What {
-    /// Code in a line, its marks included.
     Code,
-    /// `$…$` and `$$…$$`.
     Math,
-    /// `%%…%%` and `<!--…-->`.
     Comment,
-    /// `[[…]]`; the `!` of an embed is before it.
     Wiki,
-    /// `[text](address)`.
     Link(Bracketed),
-    /// `![text](address)`, from its `!`.
     Image(Bracketed),
-    /// An address on its own.
     Url,
-    /// `#tag`.
     Tag,
-    /// `[^1]`, or the `[^1]:` that starts its text.
     Footnote { definition: bool },
 }
 
@@ -40,17 +27,14 @@ pub(super) struct Found {
     pub what: What,
 }
 
-/// What is written in `text`, a note without its front matter, outside its code blocks.
 pub(super) fn scan(text: &str) -> Vec<Found> {
     scan_around(text, &blocks(text))
 }
 
-/// What is written in one line, read on its own.
 pub(super) fn scan_line(line: &str) -> Vec<Found> {
     if line.bytes().any(|b| SPECIAL[b as usize]) { scan_around(line, &[]) } else { Vec::new() }
 }
 
-/// `scan`, once the code blocks are known.
 pub(super) fn scan_around(text: &str, blocks: &[Block]) -> Vec<Found> {
     let mut scanner = Scanner {
         text,
@@ -69,7 +53,6 @@ pub(super) fn scan_around(text: &str, blocks: &[Block]) -> Vec<Found> {
     scanner.found
 }
 
-/// The bytes that may start something.
 const SPECIAL: [bool; 256] = {
     let mut special = [false; 256];
     let mut i = 0;
@@ -85,20 +68,14 @@ struct Scanner<'a> {
     text: &'a str,
     blocks: &'a [Block],
     block: usize,
-    /// Where the paragraph being read ends, once it was asked for: 0 before.
     paragraph: usize,
-    /// The lengths of the runs of "`" that nothing closes in this paragraph.
     unclosed: Vec<usize>,
-    /// The marks that were looked for from the place reached, and are not there before this byte.
     absent: Vec<(&'static str, usize)>,
-    /// Where the next `]]` is, from the place where it was last looked for; the end of the text if there is none.
     closed: usize,
     found: Vec<Found>,
 }
 
 impl Scanner<'_> {
-    /// Reads from `from`, the start of a line or the rest of one, to the end of the line; what starts there may
-    /// end further down. Returns where to go on.
     fn line(&mut self, from: usize) -> usize {
         while self.blocks.get(self.block).is_some_and(|b| b.close.end <= from) {
             self.block += 1;
@@ -112,7 +89,6 @@ impl Scanner<'_> {
         if done > end { done } else { (end + 1).min(self.text.len()).max(from + 1) }
     }
 
-    /// Reads `from..end`, a part of the line that starts at `start`.
     fn span(&mut self, from: usize, start: usize, end: usize) -> usize {
         let b = self.text.as_bytes();
         let mut i = from;
@@ -140,12 +116,10 @@ impl Scanner<'_> {
         end
     }
 
-    /// `\[` is a bracket and nothing more.
     fn escaped(&self, i: usize) -> usize {
         i + 1 + usize::from(self.text.as_bytes().get(i + 1).is_some_and(|c| c.is_ascii_punctuation()))
     }
 
-    /// Code: as many marks to close it as to open it, before the end of the paragraph.
     fn code(&mut self, i: usize, line_end: usize) -> usize {
         let marks = |at: usize| self.text[at..].bytes().take_while(|c| *c == b'`').count();
         let count = marks(i);
@@ -164,15 +138,12 @@ impl Scanner<'_> {
         i + count
     }
 
-    /// What `open` starts and `close` ends. At the start of a line it may hold whole paragraphs; elsewhere it ends
-    /// with its own. Never closed, it is only text.
     fn pair(&mut self, i: usize, open: &str, close: &'static str, start: usize, line_end: usize, what: What) -> usize {
         let mut from = i + open.len();
         let absent = self.absent.iter().find(|(mark, _)| *mark == close).map_or(0, |(_, until)| *until);
         if line_end <= absent && (absent == self.text.len() || !quoted(&self.text[start..i]).1.is_empty()) {
             return from;
         }
-        // The end of the line first: that is where it is, most of the time.
         if let Some(n) = self.text[from.min(line_end)..line_end].find(close) {
             return self.push(i..from + n + close.len(), what);
         }
@@ -185,7 +156,6 @@ impl Scanner<'_> {
             while self.blocks.get(block).is_some_and(|b| b.close.end <= at) {
                 block += 1;
             }
-            // A `%%` in a code block closes nothing: Mermaid writes its comments so.
             match self.blocks.get(block).filter(|b| b.open.start <= at) {
                 Some(b) => from = b.close.end,
                 None => return self.push(i..at + close.len(), what),
@@ -196,8 +166,6 @@ impl Scanner<'_> {
         i + open.len()
     }
 
-    /// `$$…$$` as a comment is read, or `$…$` in a line. Like pandoc: a `$` stuck to the formula and not
-    /// followed by a digit, to leave "$5 and $10" alone.
     fn math(&mut self, i: usize, start: usize, end: usize) -> usize {
         if self.text[i..].starts_with("$$") {
             return self.pair(i, "$$", "$$", start, end, What::Math);
@@ -216,13 +184,11 @@ impl Scanner<'_> {
     }
 
     fn bracket(&mut self, i: usize, start: usize, end: usize) -> usize {
-        // A link of 8 kB is none: a line of a million brackets is then read in one go.
         let rest = &self.text[i..self.text.floor_char_boundary(end.min(i + 8192))];
         if rest.starts_with("[[") {
             if self.closed < i + 2 {
                 self.closed = self.text[i + 2..].find("]]").map_or(self.text.len(), |n| i + 2 + n);
             }
-            // Never closed, it is not read to the end of the line again from each `[[`.
             if self.closed >= i + rest.len() {
                 return i + 1;
             }
@@ -247,7 +213,6 @@ impl Scanner<'_> {
             return self.push(i - 1..i + len, What::Image(parts));
         }
         self.push(i..i + len, What::Link(parts));
-        // `[![](picture.png)](note.md)`: a picture that is a link.
         let mut at = text.start;
         while let Some(open) = self.text[at..text.end].find("![").map(|n| n + at) {
             let rest = &self.text[open + 1..text.end];
@@ -261,7 +226,6 @@ impl Scanner<'_> {
 
     fn tag(&mut self, i: usize, start: usize, end: usize) -> usize {
         let before = &self.text[start..i];
-        // After a space, a quote mark or the bar of a table.
         let free = match before.as_bytes().last() {
             None => true,
             Some(b'>') => quoted(before).1.is_empty(),
@@ -280,20 +244,16 @@ impl Scanner<'_> {
             return i + 1;
         }
         let len = rest.find(|c: char| c.is_whitespace() || matches!(c, ')' | '<' | '>')).unwrap_or(rest.len());
-        // What ends the sentence, or closes a mark around the address, is not in it.
         const AFTER: &[char] = &['.', ',', ';', ':', '!', '?', '*', '_', '~', '\'', '"', '’', '”', '»', '…'];
         self.push(i..i + rest[..len].trim_end_matches(AFTER).len(), What::Url)
     }
 
-    /// The word around byte `i` is an address so far. A word is looked at over 2 kB at most.
     fn in_address(&self, i: usize, start: usize) -> bool {
         let before = &self.text.as_bytes()[start.max(i.saturating_sub(2048))..i];
         let word = before.iter().rposition(u8::is_ascii_whitespace).map_or(before, |n| &before[n..]);
         word.windows(3).any(|w| w == b"://")
     }
 
-    /// Where the paragraph of the line that ends at `line_end` ends: at a blank line, or where a heading, a list,
-    /// a table or a code block starts.
     fn paragraph_end(&mut self, line_end: usize) -> usize {
         if self.paragraph >= line_end && self.paragraph > 0 {
             return self.paragraph;

@@ -1,9 +1,6 @@
-//! Tabs: several files open in a pane, one shown, reached and closed from the keys, kept at restart.
-
 use super::*;
 use platform::config;
 
-/// The tabs of pane `group`, by file, and the index of the one shown.
 fn tabs(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, group: usize) -> (Vec<Option<PathBuf>>, usize) {
     shell.read_with(cx, |s, _| {
         let g = &s.groups[group];
@@ -22,11 +19,8 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note("Alpha"), window, cx));
     cx.simulate_keystrokes("secondary-e");
     cx.run_until_parked();
-    // One tab: no bar, the pane looks as it always did (its top, measured, says so).
     let top = cx.debug_bounds("sheet-0").unwrap().top();
 
-    // As in an editor: a click in the tree opens the note in a tab of its own, right of the shown
-    // one, and shows it; so does the palette.
     let click = |cx: &mut gpui::VisualTestContext, name: &str| {
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
@@ -41,15 +35,12 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let all = |names: &[&str]| names.iter().map(|n| Some(note(n))).collect::<Vec<_>>();
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Beta", "Gamma"]), 2));
-    // A click on a note open in a tab out of sight brings that tab to the front, and the palette
-    // too: no second tab.
     click(cx, "nav-row-Alpha");
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Beta", "Gamma"]), 0));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("gamma");
     cx.simulate_keystrokes("enter");
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Beta", "Gamma"]), 2));
-    // The bar sits over the note, inside the pane, and never over its text.
     let (bar, pane) = (cx.debug_bounds("tabs-0").unwrap(), cx.debug_bounds("pane-0").unwrap());
     assert!(
         bar.bottom() <= pane.top() + px(0.5)
@@ -63,32 +54,26 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     );
     assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Alpha", "Beta", "Gamma"]);
 
-    // Ctrl+Tab goes round; Ctrl+Shift+Tab back.
     cx.simulate_keystrokes("ctrl-tab");
     assert_eq!(tabs(&shell, cx, 0).1, 0);
     cx.simulate_keystrokes("ctrl-shift-tab");
     assert_eq!(tabs(&shell, cx, 0).1, 2);
-    // Moving the shown tab left, twice: it reaches the start and stays there.
     cx.simulate_keystrokes("ctrl-shift-pageup ctrl-shift-pageup ctrl-shift-pageup");
     assert_eq!(tabs(&shell, cx, 0), (all(&["Gamma", "Alpha", "Beta"]), 0));
 
-    // A note already in a tab is not opened twice: its tab is shown.
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note("Beta"), window, cx));
     cx.run_until_parked();
     assert_eq!(tabs(&shell, cx, 0), (all(&["Gamma", "Alpha", "Beta"]), 2));
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input("écrit");
-    // Ctrl+W closes it, saved first; the neighbour is shown and has the keys.
     cx.simulate_keystrokes("secondary-w");
     assert_eq!(fs::read_to_string(note("Beta")).unwrap(), "# Beta\n\nécrit");
     assert_eq!(tabs(&shell, cx, 0), (all(&["Gamma", "Alpha"]), 1));
     cx.simulate_input("!");
     assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "# Alpha\n\n!");
-    // Ctrl+Alt+T brings it back.
     cx.simulate_keystrokes("secondary-alt-t");
     assert_eq!(tabs(&shell, cx, 0), (all(&["Gamma", "Alpha", "Beta"]), 2));
 
-    // A new note opens in a tab of its own; left empty then closed, no empty file stays in the vault.
     let before = fs::read_dir(&root).unwrap().count();
     cx.simulate_keystrokes("secondary-n");
     assert_eq!(tabs(&shell, cx, 0).0.len(), 4);
@@ -99,7 +84,6 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     assert_eq!(tabs(&shell, cx, 0).0.len(), 3);
     assert_eq!(fs::read_dir(&root).unwrap().count(), before);
 
-    // Closing a tab that is not shown, with the middle button: the shown one keeps the keys.
     let gamma = shell.read_with(cx, |s, _| s.groups[0].tabs[0]);
     let at = cx.debug_bounds(leak(format!("tab-{gamma}"))).unwrap().center();
     cx.simulate_event(gpui::MouseDownEvent {
@@ -116,8 +100,6 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
         click_count: 1,
     });
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Beta"]), 1));
-    // Down to one tab: its row stays where it was. Ctrl+W on the last tab of the last pane leaves a new empty note,
-    // which has no cross and stays when it is asked to close.
     cx.simulate_keystrokes("secondary-w");
     cx.run_until_parked();
     assert_eq!(cx.debug_bounds("tabs-0"), Some(bar));
@@ -130,7 +112,6 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-alt-t");
     settle(cx);
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha"]), 0));
-    // So does its cross.
     let at = cx.debug_bounds("tab-close-0").unwrap().center();
     cx.simulate_click(at, gpui::Modifiers::none());
     settle(cx);
@@ -139,7 +120,6 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha"]), 0));
     assert!(cx.debug_bounds("tabs-more-0").is_none(), "one tab: the bar holds them all");
 
-    // Two notes of the same name in two folders: each tab says its folder.
     fs::create_dir(root.join("Ici")).unwrap();
     fs::create_dir(root.join("Là")).unwrap();
     fs::write(root.join("Ici/Plan.md"), "# Plan\n").unwrap();
@@ -151,7 +131,6 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     });
     assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Alpha", "Plan · Ici", "Plan · Là"]);
 
-    // Thirty tabs: the bar scrolls, and the shown tab is always brought into view.
     for n in 0..30 {
         fs::write(root.join(format!("Note {n:02} au nom assez long pour remplir.md")), "x").unwrap();
     }
@@ -175,7 +154,6 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
             "tab {which} {shown:?} out of {bar:?}"
         );
     }
-    // A button at the end of the bar lists them all: the way to those out of sight.
     let more = cx.debug_bounds("tabs-more-0").expect("a button for the tabs the bar has no room for");
     assert!(more.right() <= bar.right() && more.left() >= cx.debug_bounds("tabs-row-0").unwrap().right());
     cx.simulate_click(more.center(), gpui::Modifiers::none());
@@ -185,8 +163,6 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     assert_eq!(tabs(&shell, cx, 0).1, 0);
     cx.simulate_keystrokes("ctrl-shift-tab");
 
-    // The tabs come back at the next start, in their order, the shown one shown; a file gone
-    // since is dropped without a word.
     let saved = config::load(config::File::Panes);
     assert!(
         saved.starts_with("v3 0\n")
@@ -200,15 +176,12 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     let (open, shown) = tabs(&again, cx2, 0);
     assert_eq!(open.len(), 32);
     assert_eq!((open[0].clone(), open[1].clone(), shown), (Some(note("Alpha")), Some(root.join("Là/Plan.md")), 31));
-    // At startup the bar has no places yet: the shown tab, the last one, is brought into view all the same.
     let bar = cx2.debug_bounds("tabs-0").unwrap();
     let tab = again.read_with(cx2, |s, _| s.groups[0].tabs[31]);
     let last = cx2.debug_bounds(leak(format!("tab-{tab}"))).unwrap();
     assert!(last.right() <= bar.right() + px(0.5), "{last:?} out of {bar:?}");
 }
 
-/// The arrows in the tree preview notes in a single tab, in italics, that the next note browsed
-/// replaces; a tab left empty is used by what opens next.
 #[gpui::test]
 fn the_tree_previews_in_a_single_tab(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "tabs-preview");
@@ -225,43 +198,34 @@ fn the_tree_previews_in_a_single_tab(cx: &mut TestAppContext) {
         shell.update_in(cx, |s, window, cx| s.preview_note(&note(name), window, cx))
     };
 
-    // Beta, then Gamma, browsed from the tree: one preview tab, the opened note stays where it was.
     shell.update_in(cx, |s, window, cx| window.focus(s.nav.focus(), cx));
     browse("Beta", cx);
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Beta"]), 1));
     assert!(preview(&shell, cx));
     browse("Gamma", cx);
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Gamma"]), 1));
-    // A note already open: its tab is shown, the preview tab stays for the next one.
     browse("Alpha", cx);
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Gamma"]), 0));
     browse("Beta", cx);
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Beta"]), 1));
-    // Opened for good, it keeps its tab and loses its italics; the next preview gets a new one.
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note("Beta"), window, cx));
     assert!(!preview(&shell, cx));
     browse("Gamma", cx);
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha", "Beta", "Gamma"]), 2));
 
-    // Ctrl+N twice: the second finds the first new note still empty and uses its tab.
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note("Gamma"), window, cx));
     cx.simulate_keystrokes("secondary-n secondary-n");
     assert_eq!(tabs(&shell, cx, 0).0.len(), 4);
-    // A link to a note that does not exist yet: the new note takes that empty tab too.
     shell.update_in(cx, |s, window, cx| s.open_wiki("Delta", window, cx));
     settle(cx);
     assert_eq!(tabs(&shell, cx, 0).0.len(), 4);
     assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)[3].clone()), "Delta");
-    // An attachment opens in the system's application: no tab is left behind for it.
     fs::write(root.join("rapport.pdf"), "%PDF").unwrap();
     shell.update_in(cx, |s, window, cx| s.open(&root.join("rapport.pdf"), window, cx));
     assert_eq!(tabs(&shell, cx, 0).0.len(), 4);
     assert_eq!(shell.read_with(cx, |s, _| s.opened.last().cloned()), Some(root.join("rapport.pdf")));
 }
 
-/// The tabs are the top row of the sheet: twelve tabs with long titles (one without a space), at 420, 860 and
-/// 1,600 px and at zoom 11, 16 and 32, each as high as the row (scaled), no wider than 200, level with
-/// the window buttons, the one shown on a line at its foot, and the row stops before the buttons.
 #[gpui::test]
 fn tabs_stay_in_their_row_and_clear_of_the_window_buttons(cx: &mut TestAppContext) {
     let root = TempDir::new("tab-pills");
@@ -325,7 +289,6 @@ fn tabs_stay_in_their_row_and_clear_of_the_window_buttons(cx: &mut TestAppContex
             let shown = shell.read_with(cx, |s, _| s.groups[0].shown);
             let mut drawn = 0;
             for tab in 0..12 {
-                // Tabs scrolled out of the row do not count: only the ones that show at least in part.
                 let Some(pill) = cx
                     .debug_bounds(leak(format!("tab-{tab}")))
                     .filter(|b| b.right() > row.left() && b.left() < row.right())
@@ -348,7 +311,6 @@ fn tabs_stay_in_their_row_and_clear_of_the_window_buttons(cx: &mut TestAppContex
                 line.left() == pill.left() && line.right() == pill.right() && line.bottom() == pill.bottom(),
                 "{what}: {line:?} under {pill:?}"
             );
-            // The buttons and the pills share their middle (at zoom 16: the buttons do not scale).
             if zoom == 16. {
                 assert!(
                     (pill.center().y - buttons.center().y).abs() < px(1.),
@@ -359,7 +321,6 @@ fn tabs_stay_in_their_row_and_clear_of_the_window_buttons(cx: &mut TestAppContex
     }
 }
 
-/// A failed atomic write must leave the actual editor alive, including its undo history.
 #[gpui::test]
 fn failed_save_keeps_the_tab_and_its_edits(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "tabs-save-failure");
@@ -406,9 +367,6 @@ fn failed_save_keeps_the_tab_and_its_edits(cx: &mut TestAppContext) {
     );
 }
 
-/// Right click on a tab, or the palette: close it, the others, the pane or every file. Each tab is
-/// saved first, one that cannot be stays with its edits, no file is deleted, and an emptied window
-/// is left (and comes back at restart) on a new empty note.
 #[gpui::test]
 fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "tabs-bulk");
@@ -454,7 +412,6 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
         shell.read_with(cx, |s, cx| s.menu_groups(cx).concat().iter().map(|(label, _)| *label).collect::<Vec<_>>())
     };
 
-    // The menu of an inactive tab: it opens on that tab without showing it; Escape closes it, nothing else.
     let beta = shell.read_with(cx, |s, _| s.groups[0].tabs[1]);
     let shown = shell.read_with(cx, |s, _| s.active);
     right_click(cx, beta);
@@ -464,7 +421,6 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.menu.is_none()));
     assert_eq!(names(cx, 0).len(), 5);
 
-    // "Close other tabs" keeps the clicked tab, not the shown one; it gets shown, with input.
     right_click(cx, beta);
     let at = cx.debug_bounds("menu-entry-Fermer les autres onglets").unwrap().center();
     cx.simulate_click(at, gpui::Modifiers::none());
@@ -475,11 +431,9 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
         assert!(s.pane().editor.focus_handle(cx).is_focused(window));
     });
     assert!(csv.is_file() && note("Alpha").is_file() && note("Gamma").is_file(), "closing never deletes");
-    // The closed files can come back, the last closed first (the graph is a tool, not a file).
     cx.simulate_keystrokes("secondary-alt-t");
     assert_eq!(names(cx, 0), vec!["Beta", "Données"]);
 
-    // Two panes: closing every tab of one, from the keys of its menu, leaves the other as it was.
     shell.update_in(cx, |s, window, cx| {
         s.add_pane(Side::Right, window, cx);
     });
@@ -494,13 +448,11 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
         assert_eq!(s.active, s.groups[0].tabs[0]);
     });
 
-    // Close all files with a failed save among them: that tab stays, with its text; the others close.
     open(cx, &note("Alpha"));
     store::vault::refuse_writes(&root.join("Alpha.md"), true);
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input("non enregistré");
     let editor = shell.read_with(cx, |s, _| s.pane().editor.clone());
-    // A draft with text is saved as a note; an empty one leaves nothing.
     cx.simulate_keystrokes("secondary-n");
     cx.simulate_input("# Brouillon\n\ntexte");
     cx.simulate_keystrokes("secondary-n");
@@ -523,7 +475,6 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     cx.dispatch_action(CloseAllFiles);
     cx.run_until_parked();
     shell.update_in(cx, |s, window, cx| {
-        // Both failed tabs stay, each in its pane; input goes to the first.
         assert_eq!(
             (s.panes.len(), s.groups.len()),
             (2, 2),
@@ -539,7 +490,6 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     assert!(root.join("Brouillon.md").is_file());
     assert_eq!(files(&root), before, "closing neither deletes nor adds a file");
 
-    // Once it can be saved, closing all leaves a single new empty note, at restart too.
     store::vault::refuse_writes(&root.join("Alpha.md"), false);
     store::vault::refuse_writes(&root.join("Gamma.md"), false);
     cx.dispatch_action(CloseAllFiles);
@@ -552,7 +502,6 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     assert!(fs::read_to_string(note("Alpha")).unwrap().ends_with("non enregistré"));
     assert!(fs::read_to_string(note("Gamma")).unwrap().ends_with("aussi"));
     assert_eq!(files(&root), before);
-    // Closing all again changes nothing.
     cx.dispatch_action(CloseAllFiles);
     assert_eq!(shell.read_with(cx, |s, _| s.panes.len()), 1);
     cx.update(|window, _| window.refresh());
@@ -564,11 +513,9 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
         assert_eq!(s.panes.len(), 1);
         assert!(s.pane().path.is_none() && s.pane().editor.read(cx).text().is_empty());
     });
-    // And Ctrl+Alt+T still brings back what was closed.
     cx.simulate_keystrokes("secondary-alt-t");
     assert!(shell.read_with(cx, |s, _| s.pane().path.is_some()));
 
-    // Thirty tabs of long, twin names: the one kept is the one asked for.
     for n in 0..30 {
         fs::create_dir_all(root.join(format!("d{n}"))).unwrap();
         fs::write(root.join(format!("d{n}/Un nom de note très long, répété partout.md")), "x").unwrap();
@@ -583,8 +530,6 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     shell.read_with(cx, |s, _| assert_eq!((s.panes.len(), s.pane().path.clone()), (1, path)));
 }
 
-/// Closing in bulk over a diagram, a picture and a table whose cell is still typed, its save
-/// pending: each final write lands before its tab goes, and a diagram that cannot be written stays.
 #[gpui::test]
 fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "tabs-bulk-kinds");
@@ -604,7 +549,6 @@ fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
     for path in [&anchor, &image] {
         open(cx, path);
     }
-    // A shape drawn in the diagram, which cannot be written (it saves as soon as it is drawn).
     let block = root.join("Schéma.svg");
     store::vault::refuse_writes(&block, true);
     open(cx, &drawing);
@@ -618,12 +562,10 @@ fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
     };
     draw(cx);
     assert!(shell.read_with(cx, |s, _| s.pane().canvas_dirty));
-    // A cell still being typed: its background save is only scheduled.
     open(cx, &csv);
     cx.simulate_input("modifié");
     assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Ancre", "Photo", "Schéma", "Données"]);
 
-    // The diagram stays, live, and the others close, the table saved.
     cx.dispatch_action(CloseAllFiles);
     cx.run_until_parked();
     assert!(fs::read_to_string(&csv).unwrap().contains("modifié"));
@@ -634,7 +576,6 @@ fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
     });
     assert_eq!(canvas.read_with(cx, |c, _| c.diagram().shapes.len()), 1);
 
-    // Writable again: it is saved, the window is left on an empty note, every file still there.
     store::vault::refuse_writes(&block, false);
     cx.dispatch_action(CloseAllFiles);
     cx.run_until_parked();
@@ -644,14 +585,12 @@ fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
         assert!(s.pane().path.is_none() && s.pane().file().is_none() && s.pane().editor.read(cx).text().is_empty());
     });
     assert!(anchor.is_file() && image.is_file() && csv.is_file() && drawing.is_file());
-    // They come back the last closed first, the picture too; the first one takes the empty note's place.
     cx.simulate_keystrokes("secondary-alt-t secondary-alt-t secondary-alt-t");
     cx.run_until_parked();
     assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Schéma", "Données", "Photo"]);
     assert!(shell.read_with(cx, |s, _| matches!(s.pane().file().map(|f| &f.kind), Some(FileKind::Image))));
 }
 
-/// What shows nothing in the window, a PDF the system opens or a file that cannot be read, leaves the tab shown.
 #[gpui::test]
 fn opening_an_attachment_keeps_the_tab_shown(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "tabs-attachment");
@@ -679,7 +618,6 @@ fn opening_an_attachment_keeps_the_tab_shown(cx: &mut TestAppContext) {
     assert_eq!(shown(cx), beta, "after the file that cannot be read");
 }
 
-/// What is made while the tab shows a tool has a tab of its own, and is shown.
 #[gpui::test]
 fn a_file_made_from_the_graph_is_shown(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "tabs-tool-made");

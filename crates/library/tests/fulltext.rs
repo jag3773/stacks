@@ -1,6 +1,3 @@
-//! Finding the PDF of a source: the cases of the plugin's `fulltext.test.ts` that need no vault. "Find
-//! PDF" itself, which writes in the vault, is ported with `fulltext.rs`.
-
 mod common;
 
 use common::*;
@@ -138,7 +135,6 @@ fn each_place_that_has_nothing_says_so() {
     );
 }
 
-/// Another program of the computer, or the router, would answer there.
 #[test]
 fn a_page_of_the_web_never_leads_to_the_local_network() {
     let page = |pdf: &str| Reply::html(&format!("<meta name=\"citation_pdf_url\" content=\"{pdf}\">"));
@@ -151,6 +147,5 @@ fn a_page_of_the_web_never_leads_to_the_local_network() {
     let places =
         r#"{"oa_locations": [{"url_for_pdf": "http://192.168.1.1/a.pdf"}, {"url_for_pdf": "http://localhost/b.pdf"}]}"#;
     assert!(parse_unpaywall(&serde_json::from_str(places).unwrap()).is_empty());
-    // The user's own server is free to.
     assert_eq!(found("http://192.168.1.5/a", "http://192.168.1.5/a.pdf"), 1);
 }

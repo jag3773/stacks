@@ -1,6 +1,3 @@
-//! What a vault says of itself in `.obsidian`: where its notes, daily notes and attachments go, how its links are
-//! written, what its searches leave out. Read, never written (`platform::obsidian` reads the files).
-
 mod links;
 
 pub use links::{Form, Links, encoded};
@@ -10,20 +7,15 @@ use serde_json::Value;
 
 use crate::{dates::Date, moment};
 
-/// A folder of the vault, as `/`-separated names from its top.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Place {
-    /// Nothing is said: the app does as it always did.
     #[default]
     Unsaid,
-    /// The top of the vault, for an empty one, or this folder.
     Folder(String),
-    /// The folder of the note, or this folder in it.
     Beside(String),
 }
 
 impl Place {
-    /// The folder, for a note that is in `beside`.
     pub fn of(&self, beside: &str) -> Option<String> {
         match self {
             Place::Unsaid => None,
@@ -38,9 +30,7 @@ impl Place {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Daily {
     pub folder: Option<String>,
-    /// May have folders in it: `YYYY/MM/YYYY-MM-DD`.
     pub format: Option<String>,
-    /// The path of the template, with or without `.md`.
     pub template: Option<String>,
 }
 
@@ -50,26 +40,22 @@ pub struct Habits {
     pub new_notes: Place,
     pub daily: Daily,
     pub links: Links,
-    /// The folder of the templates.
     pub templates: Option<String>,
     excluded: Vec<Excluded>,
 }
 
 #[derive(Clone, Debug)]
 enum Excluded {
-    /// What starts so, whatever the case.
     Path(String),
     Pattern(Regex),
 }
 
-/// Without the slashes around it and without `.` or `..`, which nothing here may use to leave the vault.
 fn tidy(path: &str) -> String {
     let parts = path.split(['/', '\\']).map(str::trim).filter(|part| !matches!(*part, "" | "." | ".."));
     parts.collect::<Vec<_>>().join("/")
 }
 
 impl Habits {
-    /// From the texts of `app.json`, `daily-notes.json` and `templates.json`. What cannot be read says nothing.
     pub fn read(app: &str, daily: &str, templates: &str) -> Habits {
         let parse = |text: &str| serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')).unwrap_or_default();
         let (app, daily, templates) = (parse(app), parse(daily), parse(templates));
@@ -117,7 +103,6 @@ impl Habits {
         !self.excluded.is_empty()
     }
 
-    /// Searches, the graph and the notes brought back leave this file out.
     pub fn excludes(&self, path: &str) -> bool {
         !self.excluded.is_empty() && {
             let folded = path.to_lowercase();
@@ -130,10 +115,8 @@ impl Habits {
 }
 
 impl Daily {
-    /// The path of the note of a day, without `.md`.
     pub fn path(&self, date: Date) -> String {
         let name = tidy(&moment::format(self.format.as_deref().unwrap_or("YYYY-MM-DD"), date, (0, 0)));
-        // A format that says nothing of the day would give every day the same note.
         let name = if name.is_empty() { crate::lang::date_name(date) } else { name };
         match &self.folder {
             Some(folder) => format!("{folder}/{name}"),
@@ -145,17 +128,14 @@ impl Daily {
         self.path(date).rsplit('/').next().unwrap_or_default().to_string()
     }
 
-    /// Its name does not tell the day alone: the folders that the format makes count.
     pub fn by_path(&self) -> bool {
         self.format.as_ref().is_some_and(|format| format.contains('/'))
     }
 
-    /// What a link to the day is written with.
     pub fn link(&self, date: Date) -> String {
         if self.by_path() { self.path(date) } else { self.name(date) }
     }
 
-    /// The day around `today` whose note `link` names.
     pub fn day_named(&self, link: &str, today: Date) -> Option<Date> {
         let now = crate::dates::day_number(today);
         let near = (0..=400).flat_map(|n| [now + n, now - n]).map(crate::dates::day_of);

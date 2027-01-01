@@ -1,5 +1,3 @@
-//! One schema.org object, read as a work.
-
 use std::slice;
 
 use serde_json::Value;
@@ -19,10 +17,8 @@ use crate::{
     text::json_text,
 };
 
-/// The most people read from one list. The longest known author lists have about five thousand.
 pub const MAX_PEOPLE: usize = 10_000;
 
-/// schema.org gives one value or a list of them.
 pub fn list(v: Option<&Value>) -> &[Value] {
     match v {
         None | Some(Value::Null) => &[],
@@ -31,12 +27,10 @@ pub fn list(v: Option<&Value>) -> &[Value] {
     }
 }
 
-/// The first of two fields that is there.
 pub fn either<'a>(o: &'a Obj, first: &str, second: &str) -> Option<&'a Value> {
     o.get(first).filter(|v| !v.is_null()).or_else(|| o.get(second))
 }
 
-/// A value as text: schema.org allows a text, a number, or an object with a name or an `@value`.
 pub fn plain(v: Option<&Value>) -> Option<String> {
     let filled = |v: &Value| v.as_str().map(trim).filter(|s| !s.is_empty()).map(String::from);
     list(v).iter().find_map(|x| match x {
@@ -47,17 +41,14 @@ pub fn plain(v: Option<&Value>) -> Option<String> {
     })
 }
 
-/// The types of an object, without the address of their vocabulary.
 pub fn types(o: &Obj) -> impl Iterator<Item = &str> {
     list(o.get("@type")).iter().filter_map(Value::as_str).map(|t| t.rsplit(['/', '#']).next().unwrap_or(t))
 }
 
-/// Values are often escaped, or hold markup.
 fn clean(s: &str) -> Option<String> {
     if s.contains(['<', '&']) { html_to_text(s) } else { tidy(s) }
 }
 
-/// People as the page writes them: given and family names stay apart, an organization stays whole.
 fn people(v: Option<&Value>) -> Vec<PersonName> {
     let name = |p: &Value| match p {
         Value::String(s) => Some(parse_name(&clean(s)?)),
@@ -79,7 +70,6 @@ fn people(v: Option<&Value>) -> Vec<PersonName> {
     list(v).iter().take(MAX_PEOPLE).filter_map(name).filter(is_person).collect()
 }
 
-/// A store's barcode is an ISBN only when it starts as one.
 fn isbn_of(o: &Obj) -> Option<String> {
     ["isbn", "gtin13", "gtin", "isbn13"]
         .iter()

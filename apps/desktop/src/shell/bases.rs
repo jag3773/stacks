@@ -1,6 +1,3 @@
-//! List views (`.base` files): opening them, telling them of the index, writing the cells they rewrite, making one.
-//! The view itself is `views/base`.
-
 use super::*;
 use crate::views::base::{BatchAction, COPY_LINKS, CellEdit, Change, ListEvent, ListView};
 use ::library::citations::Kind;
@@ -8,32 +5,23 @@ use library_citations::Form;
 use logic::front::{self, PropertyValue};
 use store::{Expect, StoreError, VaultPath};
 
-/// The views kept as they were left, for a way back: their order, their filter, what is selected.
 const KEPT: usize = 4;
-/// Times a note another program is writing is read again.
 const TRIES: usize = 4;
-/// Columns of a new base, after the name.
 const COLUMNS: usize = 4;
 
-/// The list views of the window, the last opened at the end, and what they asked that needs the window.
 #[derive(Default)]
 pub(super) struct Lists {
     kept: Vec<Entity<ListView>>,
     asked: Vec<(Entity<ListView>, ListEvent)>,
 }
 
-/// The button that adds a source, on the library's own list.
 const ADD_SOURCE: &str = "library-add";
-/// The one that brings in the references of a file.
 const IMPORT: &str = "library-import";
 
-/// The highlights of the PDFs of the selected sources.
 const EXTRACT: &str = "library-extract";
 
-/// The citation, then the bibliography, of the selected sources.
 const CITATION: &str = "library-citation";
 const BIBLIOGRAPHY: &str = "library-bibliography";
-/// The batch actions, and one source made of several, for the references of a list.
 const BATCH: &str = "library-batch";
 const MERGE: &str = "library-merge";
 
@@ -61,7 +49,6 @@ fn library_actions() -> Vec<BatchAction> {
 }
 
 impl Shell {
-    /// A list takes the note's place, like a table; the note stays loaded underneath.
     pub(super) fn open_base(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
         self.mark_place(cx);
         let known = self.lists.kept.iter().position(|list| list.read(cx).path() == path);
@@ -85,7 +72,6 @@ impl Shell {
         {
             self.lists.kept.remove(old);
         }
-        // The view there was may refuse to be left: what it said of its file stays.
         if self.set_file(Some(FileView { path: path.to_path_buf(), kind: FileKind::List(list) }), cx) {
             self.calm();
         }
@@ -93,13 +79,11 @@ impl Shell {
         false
     }
 
-    /// The lists in sight read their rows again if the index changed, and what they asked is done.
     pub(super) fn settle_lists(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.uncover_file(window, cx);
         for (list, event) in std::mem::take(&mut self.lists.asked) {
             self.list_asks(&list, event, window, cx);
         }
-        // Those of a vault that was left would keep its index open.
         let root = self.vault.clone().unwrap_or_default();
         self.lists.kept.retain(|list| list.read(cx).path().starts_with(&root));
         let Some(index) = self.indexing.index.clone() else { return };
@@ -109,13 +93,11 @@ impl Shell {
                 list.update(cx, |list, cx| {
                     let is_library = library.as_deref() == Some(list.path());
                     list.set_actions(selection_actions(false));
-                    // Any list may show references, such as the batch views of the plugin.
                     if let Some(shelf) = shelf.clone() {
                         list.set_own_actions(move |note| shelf.library.is_reference(note), selection_actions(true));
                     }
                     let head = if is_library { library_actions() } else { Vec::new() };
                     list.set_head_actions(head, cx);
-                    // Its file has the name of the app: what it lists says more.
                     list.set_title(is_library.then(|| tr("Library", "Bibliothèque")), cx);
                     list.follow(&index, state, cx);
                 });
@@ -123,7 +105,6 @@ impl Shell {
         }
     }
 
-    /// A file or a folder has another name: the lists shown or kept follow theirs.
     pub(super) fn move_lists(&mut self, shift: impl Fn(&PathBuf) -> PathBuf, cx: &mut Context<Self>) {
         for list in &self.lists.kept {
             list.update(cx, |list, _| list.moved(shift(&list.path().to_path_buf())));
@@ -148,7 +129,6 @@ impl Shell {
             }
             ListEvent::Act(id, notes) => return self.act_on_notes(id, notes, cx),
         };
-        // Opening needs the window, which `settle_lists` has.
         self.lists.asked.push((list, event));
         cx.notify();
     }
@@ -184,15 +164,12 @@ impl Shell {
         }
     }
 
-    /// An action of the bar of a list, on the notes selected in it.
     fn act_on_notes(&mut self, id: &str, notes: &[VaultPath], cx: &mut Context<Self>) {
         let Some(index) = self.indexing.index.clone().filter(|_| id == COPY_LINKS && !notes.is_empty()) else { return };
         let (notes, links) = (notes.to_vec(), self.habits.links);
-        // Aside: a whole vault may be selected.
         let work = async move {
             index.read(|index| {
                 let link = |note: &VaultPath| {
-                    // Two notes of one name: the name alone would lead to one of them, whichever was meant.
                     let alone = index.called(note.name()).len() < 2;
                     links.write(note.as_str(), "", alone, None, false, false)
                 };
@@ -212,7 +189,6 @@ impl Shell {
         .detach();
     }
 
-    /// What is being typed in a cell of the pane's list is written, before the list is left or closed.
     pub(super) fn keep_cell(&mut self, cx: &mut Context<Self>) {
         if let Some(list) = self.pane().list_view().cloned()
             && let Some(edit) = list.update(cx, |list, cx| list.typed(cx))
@@ -221,8 +197,6 @@ impl Shell {
         }
     }
 
-    /// Rewrites one property of a note, and nothing else in it.
-    // ponytail: on the UI thread, as each save of a note is: one small file.
     fn write_cell(&mut self, list: &Entity<ListView>, edit: &CellEdit, cx: &mut Context<Self>) {
         let Some(index) = self.indexing.index.clone() else { return };
         let path = index.vault().absolute(&edit.note);
@@ -249,31 +223,25 @@ impl Shell {
         cx.notify();
     }
 
-    /// The note is open in the pane: its text there is the one to change, and it can be undone there.
     fn write_open(&mut self, edit: &CellEdit, cx: &mut Context<Self>) -> Result<(), String> {
         let editor = self.pane().editor.clone();
-        // What its own card is typing comes first.
         self.keep_card(cx);
         let Some(text) = rewritten(editor.read(cx).text(), edit)? else { return Ok(()) };
         editor.update(cx, |editor, cx| editor.set_front(&text, cx));
         self.pane_mut().dirty = true;
-        // A failed save says so itself, and the text stays to be saved.
         self.flush_one(cx);
         Ok(())
     }
 
-    /// A new base for a folder: its notes, with the properties the vault uses most.
     pub(super) fn new_base(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(dir), Some(index)) = (self.diagram_dir(), self.indexing.index.clone()) else { return };
         let vault = index.vault();
         let Some(folder) = vault.relative(&dir) else { return };
-        // Those that say how a note is shown or found, not what it is.
         let apart = ["aliases", "alias", "cssclasses", "cssclass", "tags", "tag"];
         let used = self.properties.names.iter().filter(|name| !apart.contains(&name.as_str()));
         let used: Vec<String> = used.take(COLUMNS).cloned().collect();
         let text = logic::base::new_base(&folder, tr("Table", "Tableau"), &used);
         let name = if folder.is_root() { tr("Notes", "Notes") } else { folder.name() };
-        // The name is free when it is chosen; one taken since is not replaced.
         let path = vault::free_path(&dir, name, "base");
         let made = vault.relative(&path).ok_or_else(String::new);
         let made = made.and_then(|path| vault.create(&path, text.as_bytes()).map_err(|e| e.why()));
@@ -285,14 +253,12 @@ impl Shell {
     }
 }
 
-/// The note with this cell rewritten; `None` when nothing changes. The error says why it cannot be.
 fn rewritten(text: &str, edit: &CellEdit) -> Result<Option<String>, String> {
     if let Some(problem) = front::front_matter_problem(text) {
         return Err(problem);
     }
     let cells = front::cells(text);
     let old = cells.iter().find(|cell| cell.name == edit.property);
-    // In other letters, the list does not read it: its cell is empty, and what the note holds would be doubled.
     let alike = || cells.iter().find(|cell| cell.name.to_lowercase() == edit.property.to_lowercase());
     if let Some(alike) = alike().filter(|_| old.is_none()) {
         let what = tr("this note writes the property", "cette note écrit la propriété");
@@ -309,7 +275,6 @@ fn rewritten(text: &str, edit: &CellEdit) -> Result<Option<String>, String> {
     if old.is_some() && *now == value {
         return Ok(None);
     }
-    // Another program changed it after the list read it: the person who typed never saw what they would replace.
     if (now.text(), now.items()) != (edit.was.text(), edit.was.items()) {
         let what = tr("its value changed elsewhere in the meantime", "sa valeur a changé ailleurs entre-temps");
         return Err(what.to_string());
@@ -321,8 +286,6 @@ fn rewritten(text: &str, edit: &CellEdit) -> Result<Option<String>, String> {
     Ok(Some(new))
 }
 
-/// Rewrites the cell in a note no tab shows, over the text it was read with: another program that writes it at the
-/// same moment loses nothing. The new text, if there is one.
 fn write_closed(vault: &store::Vault, edit: &CellEdit) -> Result<Option<String>, String> {
     let mut tries = 0;
     loop {
@@ -341,8 +304,6 @@ fn write_closed(vault: &store::Vault, edit: &CellEdit) -> Result<Option<String>,
 mod tests {
     use super::*;
 
-    /// Two programs rewrite each its own property of one note, at the same moment, many times: every value
-    /// written is found there the next time.
     #[test]
     fn a_cell_written_as_another_program_writes_takes_nothing_away() {
         const TIMES: usize = 150;
@@ -355,7 +316,6 @@ mod tests {
                 let note = VaultPath::new("X.md").unwrap();
                 let change = Change::Set(text(n + 1));
                 let edit = CellEdit { note, property: property.into(), was: text(n), change };
-                // Refused when the file changed each time it was read: asked again, as a person would.
                 let done = (0..200).find_map(|_| write_closed(&vault, &edit).ok());
                 assert!(done.is_some(), "{property} no longer holds v{n}: {:?}", vault.read_text(&edit.note));
             }

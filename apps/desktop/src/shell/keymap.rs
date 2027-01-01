@@ -1,8 +1,5 @@
-//! The default shortcuts, the help sections that list them, and their installation.
-
 use super::*;
 
-/// The palette commands a line of the help tells in its own words, by the word to type (`p`).
 pub(super) const TOLD: [&str; 7] = [
     "app::VaultHealth",
     "app::NameVault",
@@ -13,13 +10,9 @@ pub(super) const TOLD: [&str; 7] = [
     "app::ImportDiagram",
 ];
 
-/// Content of the help panel, and with it the list of shortcuts that can be changed: one `k`
-/// line per action, whose keys are the ones in force (`bound`); one `t` line for what
-/// is not a binding (mouse, typed text, palette command, fixed keys).
 pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> keys::Sections {
     use gpui::Action;
     use keys::Row;
-    // The line of an action comes from the command table: its text, and the keys in force.
     let table = command_table::specs();
     let row = |action: &'static str| {
         let effect = table
@@ -35,7 +28,6 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
         };
     }
     let t = |keys: &str, effect: &'static str| Row::text(keys, effect);
-    // A palette command: its keys, then the word to type in it.
     let p = |word: &str, effect: &'static str| {
         let palette = keys::shown(bound, OpenPalette.name());
         Row::text(format!("{} › {word}", if palette.is_empty() { "Palette" } else { &palette }), effect)
@@ -302,7 +294,6 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
             ],
         ),
         (
-            // The table gestures of the menu: the frame says where they act, each can have its key.
             tr("Tables in a note", "Tableaux d'une note"),
             std::iter::once(t(
                 tr("Grips", "Poignées"),
@@ -417,7 +408,6 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
             .collect(),
         ),
     ];
-    // The commands no line above tells: their name in the palette says enough.
     let told: std::collections::HashSet<&str> =
         sections.iter().flat_map(|(_, rows)| rows).filter_map(|row| row.action).chain(TOLD).collect();
     let rest = table.iter().filter(|spec| spec.group.is_some() && !told.contains(spec.action));
@@ -426,23 +416,17 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
     sections
 }
 
-/// The actions whose shortcut can be changed: those the table marks, which have their line in
-/// the help.
 pub(super) fn editable() -> std::collections::HashSet<&'static str> {
     command_table::specs().into_iter().filter(|spec| spec.editable).map(|spec| spec.action).collect()
 }
 
-/// The default shortcut table (derived from the command table; see `command_table::bindings`).
 pub(super) fn defaults() -> Vec<keys::Bind> {
     let mut all = command_table::bindings();
-    // After the fields that use them (palette, grid): its keys take precedence over theirs.
     all.extend(line::bindings(if cfg!(target_os = "macos") { "alt" } else { "ctrl" }));
     all
 }
 
-/// Replaces all of the app's bindings with these.
 pub(super) fn install(cx: &mut App, bound: &[keys::Bind]) {
-    // The keys of the menu bar come before the app's, so that these win where they are the same.
     let menus = command_table::menu_bar::bindings(bound);
     let binds: Vec<KeyBinding> = menus
         .iter()

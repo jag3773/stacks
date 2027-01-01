@@ -1,6 +1,3 @@
-//! List views (`.base`): what the end-to-end chapter does not reach. Notes open in a tab, cells that cannot be
-//! written, bases that cannot be read or ask too much, and new ones.
-
 use super::properties::{Window, open};
 use super::*;
 use crate::views::base::ListView;
@@ -24,7 +21,6 @@ fn drawn(window: &mut Window, list: &Entity<ListView>) -> Vec<String> {
 #[gpui::test]
 fn a_note_open_in_a_tab_is_rewritten_through_it(cx: &mut TestAppContext) {
     let mut w = open(cx, "base-open", "---\nyear: 1998 # vu\n---\n# Fiche\n");
-    // Words typed and not saved yet.
     let end = w.text().len();
     let editor = w.shell.read_with(w.cx, |s, _| s.pane().editor.clone());
     editor.update_in(w.cx, |e, window, cx| {
@@ -41,7 +37,6 @@ fn a_note_open_in_a_tab_is_rewritten_through_it(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(&w.note).unwrap(), wanted);
     assert_eq!(editor.read_with(w.cx, |e, _| e.text().to_string()), wanted);
     assert_eq!(drawn(&mut w, &list)[2], "Fiche|2001||");
-    // A property the note did not have.
     w.keys("right right f2");
     w.typed("à lire");
     w.keys("enter");
@@ -70,7 +65,6 @@ fn a_cell_that_cannot_be_written_says_so_and_changes_nothing(cx: &mut TestAppCon
     };
     w.keys("home down down right right f2");
     assert!(said(&mut w).iter().any(|text| text.contains("plusieurs lignes")), "{:?}", said(&mut w));
-    // Another program breaks the front matter while the cell is typed in.
     w.keys("left f2");
     w.typed("4");
     let broken = "---\nyear: [3\n---\n";
@@ -81,8 +75,6 @@ fn a_cell_that_cannot_be_written_says_so_and_changes_nothing(cx: &mut TestAppCon
     assert!(drawn(&mut w, &list).iter().all(|row| !row.contains("|4|")), "the cell shows what the note holds");
 }
 
-/// Where the others are checked, a note without the property has a box to check too. A column that nothing says the kind
-/// of, or that holds something else as well, is typed in.
 #[gpui::test]
 fn an_empty_cell_among_boxes_is_checked(cx: &mut TestAppContext) {
     let mut w = open(cx, "base-boxes", "---\nlu: false\nmixte: true\n---\n# Fiche\n");
@@ -96,19 +88,16 @@ fn an_empty_cell_among_boxes_is_checked(cx: &mut TestAppContext) {
     assert_eq!(drawn(&mut w, &list)[0], "Andy Clark|true||");
     let clark = w.root.join("Andy Clark.md");
     assert_eq!(fs::read_to_string(&clark).unwrap(), "---\nlu: true\n---\n# Andy Clark\n");
-    // Again, as any box; and with the keys.
     w.click("base-cell-0-1");
     assert_eq!(fs::read_to_string(&clark).unwrap(), "---\nlu: false\n---\n# Andy Clark\n");
     w.keys("down f2");
     assert!(!typing(&mut w));
     assert_eq!(drawn(&mut w, &list)[1], "Autre|true||oui");
-    // Nothing says what these hold.
     for cell in ["base-cell-0-2", "base-cell-0-3"] {
         w.click(cell);
         assert!(typing(&mut w), "{cell}");
         w.keys("escape");
     }
-    // The note nobody touched keeps every byte.
     assert_eq!(fs::read_to_string(&w.note).unwrap(), "---\nlu: false\nmixte: true\n---\n# Fiche\n");
 }
 
@@ -129,7 +118,6 @@ fn a_base_says_what_is_wrong_or_not_done(cx: &mut TestAppContext) {
     w.settle();
     assert_eq!(drawn(&mut w, &shown), ["Fiche"]);
     assert!(w.cx.debug_bounds("base-problem").is_none() && w.cx.debug_bounds("base-notice").is_none());
-    // Nothing kept: said, and no key is a trap.
     w.typed("introuvable");
     assert!(w.cx.debug_bounds("base-empty").is_some());
     w.keys("enter down up end home f2 enter space shift-down secondary-a escape");
@@ -154,14 +142,12 @@ fn a_new_base_lists_the_folder_and_follows_its_name(cx: &mut TestAppContext) {
     let list = w.shell.read_with(w.cx, |s, _| s.pane().list_view().cloned().expect("it opens"));
     let rows = drawn(&mut w, &list);
     assert!(rows.len() == 1 && rows[0].starts_with("Un|") && rows[0].contains("lu"), "{rows:?}");
-    // A second one takes a free name.
     w.cx.dispatch_action(NewBase);
     w.settle();
     assert!(w.root.join("Lectures/Lectures 2.base").exists());
     assert_eq!(fs::read_to_string(&made).unwrap(), text);
 }
 
-/// A window of 420 points, the least the app is drawn for.
 #[gpui::test]
 fn nothing_of_the_view_lies_over_the_rest_in_a_narrow_window(cx: &mut TestAppContext) {
     let mut w = open(cx, "base-narrow", "# Fiche\n");
@@ -208,7 +194,6 @@ fn a_selected_note_that_goes_leaves_the_count_of_the_bar(cx: &mut TestAppContext
     assert_eq!(list.read_with(w.cx, |list, _| list.selected_count()), 2);
 }
 
-/// The wheel turned down reads further; it does not push the columns out of view.
 #[gpui::test]
 fn a_vertical_wheel_leaves_the_columns_where_they_are(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "base-wheel");

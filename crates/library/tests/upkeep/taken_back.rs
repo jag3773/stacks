@@ -1,5 +1,3 @@
-//! Edits taken back: every byte returns, and what changed since stays.
-
 use library::{
     batch::BatchAction,
     batch_actions::BatchActions,
@@ -43,7 +41,6 @@ fn a_batch_is_taken_back_byte_for_byte() {
     for action in [
         BatchAction::Status("reading".into()),
         BatchAction::AddCollection("[[Sea]]".into()),
-        // Renamed, with the links of the other notes, and of the notes themselves.
         BatchAction::RegenerateCitekey,
     ] {
         let s = library();
@@ -84,7 +81,6 @@ fn a_merge_is_taken_back_with_the_links_and_the_note_in_the_trash() {
     assert_eq!(s.everything(), before);
 }
 
-/// Another note took the name of the one that went: it is not written over.
 #[test]
 fn a_taken_place_is_left_alone() {
     let s = library();

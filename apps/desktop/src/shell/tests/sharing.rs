@@ -1,5 +1,3 @@
-//! Sharing through the real menu, clipboard and native save-dialog boundary.
-
 use super::*;
 
 fn state(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> (Option<PathBuf>, bool, String) {
@@ -27,7 +25,6 @@ fn sharing_notes_uses_the_whole_live_document(cx: &mut TestAppContext) {
     assert!(before.1);
     let disk = fs::read_to_string(&source).unwrap();
     let plain = "Été\n\nBonjour 😀\n- [x] nouveau";
-    // The button opens the shared menu; it never copies just the selected passage.
     settle(cx);
     let button = cx.debug_bounds("copy-all").unwrap();
     cx.simulate_click(button.center(), gpui::Modifiers::none());
@@ -48,7 +45,6 @@ fn sharing_notes_uses_the_whole_live_document(cx: &mut TestAppContext) {
         assert_eq!(state(&shell, cx), before);
         assert_eq!(fs::read_to_string(&source).unwrap(), disk);
     }
-    // The existing PDF exporter joins the same document-aware menu.
     choose(cx, 4);
     assert!(cx.did_prompt_for_new_path());
     cx.simulate_new_path_selection(|_| Some(root.join("copie.pdf")));
@@ -56,14 +52,12 @@ fn sharing_notes_uses_the_whole_live_document(cx: &mut TestAppContext) {
     assert!(fs::read(root.join("copie.pdf")).unwrap().starts_with(b"%PDF-"));
     assert_eq!(state(&shell, cx), before);
     assert_eq!(fs::read_to_string(&source).unwrap(), disk);
-    // A name already taken, even by the note itself, is not replaced: the copy has a number, and the message says so.
     choose(cx, 2);
     cx.simulate_new_path_selection(|_| Some(source.clone()));
     settle(cx);
     assert_eq!(fs::read_to_string(root.join("Été 2.md")).unwrap(), before.2);
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Été 2.md")));
     assert_eq!((state(&shell, cx), fs::read_to_string(&source).unwrap()), (before.clone(), disk.clone()));
-    // Cancel, a directory and a missing parent leave source and destinations intact.
     choose(cx, 2);
     cx.simulate_new_path_selection(|_| None);
     settle(cx);
@@ -75,7 +69,6 @@ fn sharing_notes_uses_the_whole_live_document(cx: &mut TestAppContext) {
         assert_eq!(state(&shell, cx), before);
         assert_eq!(fs::read_to_string(&source).unwrap(), disk);
     }
-    // Existing code-block shortcut keeps its original scope.
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input("\n```\nlet x = 1;\n```");
     cx.simulate_keystrokes("up secondary-shift-c");
@@ -99,7 +92,6 @@ fn sharing_empty_drafts_and_pending_dialogs(cx: &mut TestAppContext) {
         choose(cx, 0);
         assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap_or_default(), text);
         choose(cx, 3);
-        // Another tab can become active while the OS dialog is pending.
         shell.update_in(cx, |s, window, cx| s.focus_group(1, window, cx));
         let destination = root.join(if text.is_empty() { "empty.txt" } else { "draft.txt" });
         cx.simulate_new_path_selection(|_| Some(destination.clone()));
@@ -174,7 +166,6 @@ fn sharing_follows_diagrams_images_and_tables(cx: &mut TestAppContext) {
             settle(cx);
             assert_eq!(fs::read(root.join("picture-copy.png")).unwrap(), png);
         } else {
-            // Type an edit, then copy every existing format from the menu, before autosave.
             let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap());
             shell.update_in(cx, |s, window, cx| s.focus_pane(s.active, window, cx));
             sheet.update(cx, |s, cx| {
@@ -209,7 +200,6 @@ fn sharing_follows_diagrams_images_and_tables(cx: &mut TestAppContext) {
                 assert_eq!(fs::read(root.join(name)).unwrap(), disk);
                 assert_eq!(sheet.read_with(cx, |s, _| s.undo_len()), undo);
             }
-            // A multi-cell selection retains the sheet's existing scope.
             sheet.update(cx, |s, cx| s.pick("row", 1, cx));
             choose(cx, 0);
             cx.simulate_keystrokes("home enter");
@@ -244,7 +234,6 @@ fn sharing_menu_fits_themes_and_narrow_windows(cx: &mut TestAppContext) {
     }
 }
 
-/// English labels and keyboard sharing follow the active pane.
 #[gpui::test]
 fn sharing_keys_target_the_active_pane(cx: &mut TestAppContext) {
     logic::lang::in_english(|| {

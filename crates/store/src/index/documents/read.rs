@@ -1,5 +1,3 @@
-//! What is asked of the documents.
-
 use std::collections::HashMap;
 
 use logic::{
@@ -10,7 +8,6 @@ use rusqlite::{Connection, Row, params};
 
 use super::{Content, reading};
 
-/// A row of `contents`: id, state, tries, done.
 pub(super) fn content(row: &Row) -> rusqlite::Result<Content> {
     let count = |n: i64| n.max(0) as usize;
     Ok(Content { id: row.get(0)?, reading: reading(row.get(1)?), tries: count(row.get(2)?), done: count(row.get(3)?) })

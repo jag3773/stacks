@@ -1,6 +1,3 @@
-//! Citing while writing: `[@` at the cursor asks for the sources that answer what follows, and the one chosen
-//! becomes a citation. The editor knows no library: the shell looks (`shell/library_cite.rs`) and gives the answer.
-
 use super::*;
 use ::library::{
     citations::insertion,
@@ -8,14 +5,12 @@ use ::library::{
     settings::CiteFormat,
 };
 
-/// A source that can be cited from the note.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Citable {
     pub key: String,
     pub title: String,
     pub authors: String,
     pub year: String,
-    /// What a link of the note writes to reach it.
     pub link: String,
 }
 
@@ -28,7 +23,6 @@ impl Citable {
         if self.title.is_empty() { &self.key } else { &self.title }
     }
 
-    /// `Quist, 2020`, or `Quist et al., 2020` from three authors on.
     pub fn detail(&self) -> String {
         let mut names = self.authors.split(", ");
         let first = names.next().unwrap_or_default();
@@ -41,25 +35,18 @@ impl Citable {
     }
 }
 
-/// The answer to what is typed after `[@`, and how a source chosen in it is written.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cited {
     pub query: String,
     pub sources: Vec<Citable>,
     pub format: CiteFormat,
-    /// A page is asked for before anything is written.
     pub ask: bool,
 }
 
-/// A source being typed in a citation of a line. All places are in bytes of the line.
 struct Typed {
-    /// The bracket.
     open: usize,
-    /// After the `@`.
     query: usize,
-    /// No source comes before it in the brackets.
     first: bool,
-    /// The closing bracket, when there is one.
     close: Option<usize>,
 }
 
@@ -68,7 +55,6 @@ fn typed(line: &str, at: usize) -> Option<Typed> {
     let inside = &line[open + 1..at];
     let part = inside.rfind(';').map_or(0, |semicolon| semicolon + 1);
     let word = inside[part..].trim_start().strip_prefix('@')?;
-    // A comma ends the key: what follows is a page.
     if word.contains([']', ',']) {
         return None;
     }
@@ -76,8 +62,6 @@ fn typed(line: &str, at: usize) -> Option<Typed> {
     Some(Typed { open, query: at - word.len(), first: part == 0, close })
 }
 
-/// What of `line` the sources replace, and by what, the cursor being at `at`. `typing`: they were chosen for what is
-/// typed there, which gives way; if not, a key that is there stays, and they join it.
 fn written(line: &str, at: usize, choices: &[CiteChoice], format: CiteFormat, typing: bool) -> (Range<usize>, String) {
     let Some(typed) = typed(line, at).filter(|typed| typing || typed.query == at) else {
         let put = insertion(line, at, choices, format);
@@ -86,7 +70,6 @@ fn written(line: &str, at: usize, choices: &[CiteChoice], format: CiteFormat, ty
     let ends = typed.close.is_none_or(|close| line[at..close].trim().is_empty());
     let end = typed.close.filter(|_| ends).map_or(at, |close| close + 1);
     if !ends {
-        // More follows in the brackets: only this source is written.
         return (typed.query - 1..at, append_to_pandoc(choices)[2..].to_string());
     }
     if typed.first {
@@ -100,7 +83,6 @@ fn written(line: &str, at: usize, choices: &[CiteChoice], format: CiteFormat, ty
 }
 
 impl Editor {
-    /// What is typed after `[@`, for the shell to look for.
     pub fn cite_query(&self) -> Option<&str> {
         if !self.sel.is_empty() || !self.more.is_empty() || self.vim_commands() {
             return None;
@@ -111,13 +93,11 @@ impl Editor {
         (!self.in_code(line.start)).then(|| &self.content[line.start + typed.query..self.cursor()])
     }
 
-    /// The sources found for `query`. They are offered only while it is what is typed.
     pub fn set_cited(&mut self, cited: Cited, cx: &mut Context<Self>) {
         self.cited = Some(cited);
         cx.notify();
     }
 
-    /// The sources offered for what is typed; an empty list while they are looked for.
     pub(super) fn sources(&self, c: usize) -> Option<(usize, Vec<Choice<'_>>)> {
         let query = self.cite_query()?;
         let found = self.cited.as_ref().filter(|cited| cited.query == query);
@@ -125,7 +105,6 @@ impl Editor {
         Some((c - query.len(), sources.collect()))
     }
 
-    /// The source chosen in the list is cited, once its page is asked for if the settings say so.
     pub(super) fn choose_source(&mut self, source: Citable, cx: &mut Context<Self>) {
         match self.cited.as_ref() {
             Some(cited) if cited.ask => cx.emit(EditorEvent::Locate(source)),
@@ -134,8 +113,6 @@ impl Editor {
         }
     }
 
-    /// Cites these sources at the cursor, as one step to undo: in place of what is typed after `[@`, in the
-    /// citation the cursor is in, or as a new one. `typing`: they were chosen for what is typed.
     pub fn cite(&mut self, choices: &[CiteChoice], format: CiteFormat, typing: bool, cx: &mut Context<Self>) {
         if choices.is_empty() {
             return;
@@ -148,7 +125,6 @@ impl Editor {
                 let (range, text) = written(&self.content[line.clone()], at - line.start, choices, format, typing);
                 (range.start + line.start..range.end + line.start, text)
             }
-            // What is selected gives way.
             false => (self.sel.clone(), ::library::cite::format_cite(choices, format)),
         };
         let text = self.in_cell(text, at);

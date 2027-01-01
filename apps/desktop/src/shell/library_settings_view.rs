@@ -1,5 +1,3 @@
-//! The control of each setting of the library, beside its name or under it.
-
 use gpui::AnyElement;
 
 use super::*;
@@ -9,7 +7,6 @@ use library_settings_table::Kind;
 use settings_page::Row;
 
 impl Shell {
-    /// What is beside the row's name, and what is under it.
     pub(super) fn render_library_control(
         &self,
         row: LibraryRow,
@@ -24,7 +21,6 @@ impl Shell {
         if let Some(edit) = self.render_setting_edit(row, window, cx) {
             return (None, Some(edit.into_any_element()));
         }
-        // Not read yet, or they cannot be: the page says which over the first row.
         let Some(now) = self.library_value(row) else { return (None, None) };
         let named = move |id: &str| gpui::SharedString::from(format!("settings-{key}-{id}"));
         let control = match row.kind() {
@@ -80,7 +76,6 @@ impl Shell {
         (self.library_buttons(row, cx), Some(below.into_any_element()))
     }
 
-    /// What some rows do beside being typed in.
     fn library_buttons(&self, row: LibraryRow, cx: &mut Context<Self>) -> Option<AnyElement> {
         let t = self.theme;
         let button =
@@ -117,7 +112,6 @@ impl Shell {
         .detach();
     }
 
-    /// The folder chosen in the system's own window: checked as one that is typed.
     pub(super) fn take_library_folder(
         &mut self,
         row: LibraryRow,
@@ -132,7 +126,6 @@ impl Shell {
         }
     }
 
-    /// Over the rows of the library: why they cannot be read, or that they are not yet.
     pub(super) fn library_settings_state(&self) -> Option<String> {
         if let Some(why) = self.library.fault() {
             return Some(why);

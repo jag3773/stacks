@@ -1,10 +1,7 @@
-//! `gj` and `gk`, and what the editor tells the state of what the user did without Vim.
-
 use logic::vim::{EditOp, Key, Mode, StrText, TextRead, VimState, feed, parse_vimrc};
 
 use super::editor::{Editor, N, V, check};
 
-/// A page of five characters: a line longer than that goes on under itself.
 struct Page<'a>(StrText<'a>);
 
 impl TextRead for Page<'_> {
@@ -38,7 +35,6 @@ impl TextRead for Page<'_> {
     }
 }
 
-/// Where the keys lead from `cursor`, and the state then.
 fn run(text: &str, mut cursor: usize, state: &mut VimState, keys: &str) -> usize {
     for c in keys.chars() {
         for op in feed(state, &Key::char(c), &Page(StrText { text, cursor })) {
@@ -52,12 +48,10 @@ fn run(text: &str, mut cursor: usize, state: &mut VimState, keys: &str) -> usize
 
 #[test]
 fn gj_and_gk_go_by_displayed_line() {
-    // abcde / fgh / xy / 12345 / 6
     let text = "abcdefgh\nxy\n123456";
     let go = |from, keys| run(text, from, &mut VimState::new(), keys);
     assert_eq!((go(3, "gj"), go(3, "gjgj"), go(3, "gjgjgj"), go(3, "3gj")), (7, 10, 15, 15));
     assert_eq!((go(3, "9gj"), go(7, "gk"), go(3, "gk"), go(15, "gk")), (17, 2, 3, 10));
-    // In visual mode the selection grows; after an operator, whole lines.
     let mut state = VimState::new();
     assert_eq!((run(text, 1, &mut state, "vgj"), state.mode()), (6, Mode::Visual));
     let mut state = VimState::new();
@@ -98,13 +92,11 @@ fn a_selection_made_with_the_pointer_is_a_visual_one() {
 fn typing_is_repeated_when_the_editor_moved_it() {
     let mut e = Editor::new("|x");
     e.press("iab");
-    // The editor put two spaces before the word.
     e.text.insert_str(0, "  ");
     e.cursor += 2;
     e.state.follow(|at| at + 2);
     e.press("c<Esc>.");
     assert_eq!((e.text.as_str(), e.state.mode()), ("  ababccx", N));
-    // A click elsewhere: only what is typed after it is repeated.
     let mut e = Editor::new("|x yz");
     e.press("iab");
     e.cursor = 4;

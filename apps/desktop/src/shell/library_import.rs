@@ -1,5 +1,3 @@
-//! Importing references from Zotero or from a bibliography file, of the vault or not: the dialog, the preview, the job.
-
 use ::library::{
     file_import,
     importers::{
@@ -25,7 +23,6 @@ fn choices_of(settings: &mut Settings, zotero: bool) -> &mut ImportChoices {
     if zotero { &mut settings.zotero_import } else { &mut settings.bibliography_import }
 }
 
-/// The files that may hold references, the last changed first.
 fn files_of(shelf: &Shelf, zotero: bool) -> Vec<String> {
     let kinds = if zotero { &["json"] } else { IMPORT_EXTENSIONS };
     let mut files = shelf.index().read(|index| index.files());
@@ -34,7 +31,6 @@ fn files_of(shelf: &Shelf, zotero: bool) -> Vec<String> {
     files.into_iter().map(|file| file.path.to_string()).collect()
 }
 
-/// Reads the file, the one that is `outside` the vault if there is one, and keeps the choices for the next time.
 async fn plan(
     shelf: Arc<Shelf>,
     choices: ImportChoices,
@@ -53,7 +49,6 @@ async fn plan(
     };
     library.exclusive().await?.change_settings(|settings| {
         let kept = choices_of(settings, zotero);
-        // The settings go with the vault: the file they name is one of its own.
         let export_path = if outside.is_some() { &kept.export_path } else { &choices.export_path }.clone();
         *kept = ImportChoices { export_path, ..choices.clone() };
     })?;
@@ -76,7 +71,6 @@ impl Shell {
             ImportEvent::Other => {
                 let chosen = view.read(cx).outside().map(Path::to_path_buf);
                 this.import_sources(!zotero, window, cx);
-                // It may be here because the file is of the other kind.
                 if let (Some(file), Some(view)) = (chosen, this.dialog_of::<Import>()) {
                     view.update(cx, |view, cx| view.choose_outside(file, cx));
                 }
@@ -94,7 +88,6 @@ impl Shell {
         self.reread_import(cx);
     }
 
-    /// The import, if it is shown, lists the files of the vault again: one may have just been saved there.
     pub(super) fn reread_import(&mut self, cx: &mut Context<Self>) {
         let (Some(shelf), Some(view)) = (self.library.shelf.clone(), self.dialog_of::<Import>()) else { return };
         let (view, zotero) = (view.downgrade(), view.read(cx).zotero);
@@ -105,7 +98,6 @@ impl Shell {
         .detach();
     }
 
-    /// The system's own dialog. A file of the vault chosen there is named as if it was typed.
     fn choose_import(&mut self, view: &Entity<Import>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         let paths = cx.prompt_for_paths(PathPromptOptions {
@@ -136,7 +128,6 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The plan is made with the notes as they are on disk.
         self.flush(cx);
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         let (asked, zotero) = (view.downgrade(), view.read(cx).zotero);
@@ -184,11 +175,9 @@ impl Shell {
                     this.forget_import();
                     Some(this.imported(done, window, cx))
                 }
-                // Stopped before its turn: nothing was written.
                 Err(LibraryError::Cancelled) if shelf.library.settings().last_import_backup == before => None,
                 Err(why) => {
                     let mut said = Finished::said(Tone::Failed, why.to_string());
-                    // Once its backup is there, some notes may be written: it can be undone.
                     let began = shelf.library.settings().last_import_backup != before;
                     if began {
                         this.forget_import();
@@ -233,7 +222,6 @@ impl Shell {
         Finished { undo: Some(Undo::Import), open: Some(done.report), ..Finished::said(tone, said) }
     }
 
-    /// « Undo last import »: asked first, as the message that offered it is long gone.
     pub(super) fn ask_undo_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         if shelf.library.settings().last_import_backup.is_empty() {

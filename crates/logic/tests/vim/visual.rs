@@ -1,5 +1,3 @@
-//! What keys do over a selection.
-
 use logic::vim::{EditOp, Key};
 
 use super::editor::{Editor, I, L, N, Row, V, check};
@@ -73,7 +71,6 @@ fn the_selection_to_paint_holds_the_character_under_the_cursor() {
     assert_eq!((e.selection.clone(), e.state.head()), (Some(1..3), Some(1)));
     e.press("l");
     assert_eq!((e.selection.clone(), e.state.head()), (Some(1..4), Some(3)));
-    // Past the last character, the line break is in.
     e.press("$");
     assert_eq!((e.selection.clone(), e.state.head()), (Some(1..5), Some(4)));
     e.press("V");

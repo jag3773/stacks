@@ -1,5 +1,3 @@
-//! The upkeep of the library: many notes at once, duplicates, a lookup again, repairs, the health page.
-
 use super::*;
 use crate::views::library::{batch::Batch, choose::Choose, duplicates::Duplicates, merge::Merge};
 
@@ -16,7 +14,6 @@ fn open(shell: &Entity<Shell>, path: PathBuf, cx: &mut Cx) {
     settle(cx);
 }
 
-/// The last « Undo » offered, by the button of its message.
 fn undo(cx: &mut Cx) {
     click("toast-undo", cx);
 }
@@ -31,7 +28,6 @@ fn a_batch_is_shown_done_and_taken_back(cx: &mut TestAppContext) {
     open(&shell, root.join("References/un.md"), cx);
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input("À relire.");
-    // From a note that is no reference: those it links to come first, and it is the collection proposed.
     open(&shell, root.join("Climat.md"), cx);
     command("modifier des références par lot", cx);
     let view = shell.read_with(cx, |s, _| s.dialog_of::<Batch>()).expect("the dialog");
@@ -54,7 +50,6 @@ fn a_batch_is_shown_done_and_taken_back(cx: &mut TestAppContext) {
     assert_eq!([read(&root, "References/un.md"), read(&root, "References/deux.md")], before);
 }
 
-/// A new citekey renames the note: its tab and the links follow, and all of it comes back.
 #[gpui::test]
 fn a_new_citekey_is_followed_and_taken_back(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-citekey");
@@ -95,7 +90,6 @@ fn duplicates_are_compared_merged_and_taken_back(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     until("the preview", cx, |cx| cx.debug_bounds("merge-table").is_some());
     let view = shell.read_with(cx, |s, _| s.dialog_of::<Merge>()).expect("the merge");
-    // The other note's title is taken.
     click("merge-0-0", cx);
     let taken = view.read_with(cx, |v, _| v.chosen()[0].take.iter().map(|c| c.property.clone()).collect::<Vec<_>>());
     assert_eq!(taken, ["title"]);
@@ -108,7 +102,6 @@ fn duplicates_are_compared_merged_and_taken_back(cx: &mut TestAppContext) {
     }
     assert!(!root.join("References/deux.md").exists());
     assert_eq!(read(&root, "Climat.md"), "[[un]]\n");
-    // They were the last: no empty list comes back over the message.
     until("no dialog", cx, |cx| shell.read_with(cx, |s, _| s.dialog.is_none()));
     undo(cx);
     message(&shell, Tone::Done, "Annulé", cx);
@@ -117,7 +110,6 @@ fn duplicates_are_compared_merged_and_taken_back(cx: &mut TestAppContext) {
     assert!(root.join("References/deux.md").exists());
 }
 
-/// The one that is read goes: its tab shows the one that stays. A single source is said to be alone.
 #[gpui::test]
 fn the_duplicates_of_the_open_reference_are_merged(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-merge-here");
@@ -141,7 +133,6 @@ fn the_duplicates_of_the_open_reference_are_merged(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.dialog.is_none()));
 }
 
-/// Only what is empty is on; the rest waits for the user, and nothing is written before the button.
 #[gpui::test]
 fn a_lookup_again_shows_what_differs(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-refresh");
@@ -162,7 +153,6 @@ fn a_lookup_again_shows_what_differs(cx: &mut TestAppContext) {
     undo(cx);
     message(&shell, Tone::Done, "Annulé", cx);
     assert_eq!(read(&root, "References/un.md"), before);
-    // Without an identifier, it says so.
     open(&shell, root.join("References/sans.md"), cx);
     command("actualiser les métadonnées", cx);
     until("why not", cx, |cx| cx.debug_bounds("dialog-error").is_some());
@@ -171,7 +161,6 @@ fn a_lookup_again_shows_what_differs(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<Choose>().is_none()));
 }
 
-/// The page lists what is wrong, follows the vault, and its lines repair.
 #[gpui::test]
 fn the_health_of_the_library_is_a_page(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-health");
@@ -188,18 +177,15 @@ fn the_health_of_the_library_is_a_page(cx: &mut TestAppContext) {
     for section in ["library-health-no-citekey", "library-health-misnamed", "library-health-legacy"] {
         assert!(cx.debug_bounds(section).is_some(), "{section}");
     }
-    // The page of the vault is another one.
     shell.update_in(cx, |s, window, cx| s.open_health(window, cx));
     until("the vault's", cx, |cx| cx.debug_bounds("health-kind-Empty").is_some());
     assert!(cx.debug_bounds("library-health-duplicates").is_none());
     command("vérifier la santé de la bibliothèque", cx);
     until("back", cx, |cx| cx.debug_bounds("library-health-duplicates").is_some());
-    // A line gives a citekey; the page follows.
     click("library-health-no-citekey-0-2", cx);
     message(&shell, Tone::Done, "Nouvelle clé : quistSansCle2020", cx);
     watch(cx);
     until("the page follows", cx, |cx| cx.debug_bounds("library-health-no-citekey").is_none());
-    // The attachments are reviewed, then repaired.
     click("library-health-repair", cx);
     until("the repairs", cx, |cx| cx.debug_bounds("choose-0").is_some());
     assert!(read(&root, "References/perdu.md").contains("pdf: "));
@@ -207,14 +193,12 @@ fn the_health_of_the_library_is_a_page(cx: &mut TestAppContext) {
     message(&shell, Tone::Done, "faite", cx);
     let after = read(&root, "References/perdu.md");
     assert!(after.contains("attachments:") && !after.contains("pdf: "), "{after}");
-    // A line opens the review of two notes.
     watch(cx);
     until("the page", cx, |cx| cx.debug_bounds("library-health-legacy").is_none());
     click("library-health-duplicates-0-0", cx);
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<Merge>().is_some()));
     cx.simulate_keystrokes("escape");
     settle(cx);
-    // The report as a note.
     click("library-health-save", cx);
     message(&shell, Tone::Done, "Rapport écrit", cx);
     let report = read(&root, "Stacks health check.md");
@@ -223,7 +207,6 @@ fn the_health_of_the_library_is_a_page(cx: &mut TestAppContext) {
     );
 }
 
-/// What the menu of files offers, on a reference, on two, on their folder and elsewhere.
 #[gpui::test]
 fn the_menu_of_files_knows_the_references(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-menu");

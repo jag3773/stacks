@@ -1,10 +1,6 @@
-//! The properties of the notes, from the window's side: where each note is, the names other notes use, the two
-//! commands.
-
 use super::*;
 use std::rc::Rc;
 
-/// The names of the properties of the vault, for the state of the index they were read in.
 #[derive(Default)]
 pub(super) struct PropertyNames {
     pub(super) names: Rc<Vec<String>>,
@@ -13,7 +9,6 @@ pub(super) struct PropertyNames {
 }
 
 impl Shell {
-    /// Tells the note of the active pane (`in_pane`) that it is one of the vault's: its front matter is a card.
     pub(super) fn place_note(&mut self, cx: &mut Context<Self>) {
         let path = match (&self.pane().path, &self.vault) {
             (Some(path), Some(root)) => path.strip_prefix(root).unwrap_or(path).to_string_lossy().replace('\\', "/"),
@@ -23,7 +18,6 @@ impl Shell {
         self.pane().editor.update(cx, |editor, cx| editor.set_place(place, cx));
     }
 
-    /// Reads the names again when the index changed, off the UI thread.
     pub(super) fn load_property_names(&mut self, cx: &mut Context<Self>) {
         let Some(index) = self.indexing.index.clone() else { return };
         if self.properties.asked == Some(self.indexing.state) {
@@ -42,8 +36,6 @@ impl Shell {
         }));
     }
 
-    /// What is being typed in the card of the pane's note joins it, before the note is left or closed; so does what
-    /// is typed in its board, or in a cell of the list shown over it.
     pub(super) fn keep_card(&mut self, cx: &mut Context<Self>) {
         self.keep_cell(cx);
         self.keep_field(cx);
@@ -52,7 +44,6 @@ impl Shell {
         }
     }
 
-    /// Adds a property to the note shown.
     pub(super) fn add_property(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shows_text(cx) {
             self.pane().editor.clone().update(cx, |editor, cx| editor.add_property(window, cx));
@@ -61,7 +52,6 @@ impl Shell {
         }
     }
 
-    /// The card of the note shown, or its YAML.
     pub(super) fn toggle_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shows_text(cx) {
             self.pane().editor.clone().update(cx, |editor, cx| editor.toggle_properties(window, cx));
@@ -70,7 +60,6 @@ impl Shell {
         }
     }
 
-    /// The pane shows the text of a note: not its board, a file, a list or a tool.
     fn shows_text(&self, cx: &App) -> bool {
         self.vault.is_some() && self.pane().shows_note() && self.pane().file().is_none() && !self.board_shown(cx)
     }

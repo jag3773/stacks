@@ -1,33 +1,24 @@
-//! The library of the diagram canvas: the shapes of each family of UML diagrams, ready to drop with
-//! their text and size, and the starting points (a new diagram that already holds a few of them).
-//! Pure: the canvas shows them, this says what they are.
-
 use super::{
     diagram::{Diagram, End, Form, Head, Route},
     relation::Relation,
 };
 use crate::lang::{fold, tr};
 
-/// A shape of the library: what a click or a drop on the canvas makes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Preset {
     pub family: &'static str,
-    /// Stable English id of the family (never translated, never reordered): what `stacks mcp` speaks.
     pub family_key: &'static str,
     pub name: &'static str,
-    /// The icon of its row, and of what is dragged.
     pub icon: &'static str,
     pub form: Form,
     pub w: f32,
     pub h: f32,
-    /// What is written in it to begin with.
     pub text: &'static str,
     pub fill: bool,
     pub dashed: bool,
 }
 
 impl Preset {
-    /// Whether this shape answers `query`: every word of it is in its name or its family.
     pub fn matches(&self, query: &str) -> bool {
         let words = fold(query);
         let (name, family) = (fold(self.name), fold(self.family));
@@ -36,17 +27,14 @@ impl Preset {
 }
 
 impl Template {
-    /// Whether this starting point answers `query`: every word of it is in its name.
     pub fn matches(&self, query: &str) -> bool {
         let name = fold(self.name);
         fold(query).split_whitespace().all(|w| name.contains(w))
     }
 }
 
-/// The shapes, family by family.
 pub fn presets() -> Vec<Preset> {
     let mut all = shapes();
-    // The border of a region is dashed.
     for preset in &mut all {
         preset.dashed |= preset.form == Form::Divider;
     }
@@ -363,9 +351,7 @@ fn shapes() -> Vec<Preset> {
     ]
 }
 
-/// A new diagram that already holds a few shapes, to start from.
 pub struct Template {
-    /// Stable English id (never translated, never reordered): what `stacks mcp` speaks.
     pub key: &'static str,
     pub name: &'static str,
     pub make: fn() -> Diagram,
@@ -398,12 +384,9 @@ pub fn templates() -> Vec<Template> {
 
 #[cfg(test)]
 thread_local! {
-    /// How many `put` calls found no preset: the test below wants none, in either language.
     static MISSED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// Adds the shape of the preset named `name` of this family, with its text, and returns its id.
-/// A label that matches nothing (a typo in one language) still yields a plain box, never a panic.
 fn put(d: &mut Diagram, family: &str, name: &str, (x, y): (f32, f32)) -> u32 {
     let Some(preset) = presets().into_iter().find(|p| p.family == family && p.name == name) else {
         #[cfg(test)]
@@ -447,8 +430,6 @@ fn use_case_diagram() -> Diagram {
     d
 }
 
-/// A traffic light: an initial state, three states in a ring, a transition with its guard and its
-/// effect, and one that stays in its state.
 fn state_machine() -> Diagram {
     let mut d = Diagram::blank();
     let family = tr("State machine", "Machine à états");
@@ -472,14 +453,12 @@ fn state_machine() -> Diagram {
     };
     go(&mut d, End::Shape(start), End::Shape(red), "");
     go(&mut d, End::Shape(red), End::Shape(green), "timer [clear] / go()");
-    // The way back is on the sides that leave room: out of the bottom, into the right of the last state, and out of its left.
     go(&mut d, End::Pin(green, 0.5, 1.), End::Pin(yellow, 1., 0.5), "timer");
     go(&mut d, End::Pin(yellow, 0., 0.5), End::Pin(red, 0.5, 1.), "timer");
     go(&mut d, End::Shape(green), End::Shape(green), "sensor / extend()");
     d
 }
 
-/// A login: three lifelines, a call that waits for its answer at each step, one the server makes to itself.
 fn sequence_diagram() -> Diagram {
     let mut d = Diagram::blank();
     let family = tr("Sequence", "Séquence");
@@ -509,8 +488,6 @@ fn sequence_diagram() -> Diagram {
     d
 }
 
-/// An order in two swimlanes: the customer places it, the shop checks the stock and either ships it or tells the
-/// customer; the order leaves the first action through a pin, and a decision cuts the flow in two with guards.
 fn activity_diagram() -> Diagram {
     let mut d = Diagram::blank();
     let family = tr("Activity", "Activité");
@@ -524,7 +501,6 @@ fn activity_diagram() -> Diagram {
         if !text.is_empty() {
             say(d, id, text);
         }
-        // An action is wide enough for its text.
         if let Some(shape) = d.shape_mut(id).filter(|s| s.form == Form::Round) {
             shape.w = 160.;
         }
@@ -560,8 +536,6 @@ fn activity_diagram() -> Diagram {
     d
 }
 
-/// A shop that needs a payment service: two components, the provided interface of one (a ball, on its port) and the
-/// required interface of the other (a socket) meeting at the same point.
 fn component_diagram() -> Diagram {
     let mut d = Diagram::blank();
     let family = tr("Component", "Composant");
@@ -578,7 +552,6 @@ fn component_diagram() -> Diagram {
     say(&mut d, port, "pay");
     d.set_parent(port, Some(billing));
     d.seat(port);
-    // The ball and the socket meet halfway, at the same point.
     let meeting = (300., 100.);
     let ball = d.add_link(End::Shape(port), End::Point(meeting.0, meeting.1), Head::None, Route::Straight);
     let socket = d.add_link(End::Shape(shop), End::Point(meeting.0, meeting.1), Head::None, Route::Straight);
@@ -593,8 +566,6 @@ fn component_diagram() -> Diagram {
     d
 }
 
-/// A shop running on a server, which a browser reaches: nodes that hold what runs on them, an artifact that
-/// manifests a component, and the communication path between the nodes.
 fn deployment_diagram() -> Diagram {
     let mut d = Diagram::blank();
     let family = tr("Component", "Composant");
@@ -680,7 +651,6 @@ mod tests {
     #[test]
     fn every_shape_is_there_once_and_can_be_found() {
         let all = presets();
-        // One name per family; sizes that hold something; a text that fits the shape it is in.
         let mut seen: Vec<(&str, &str)> = all.iter().map(|p| (p.family, p.name)).collect();
         seen.sort();
         seen.dedup();
@@ -690,7 +660,6 @@ mod tests {
             && !p.name.is_empty()
             && !p.family.is_empty()
             && p.icon.ends_with(".svg")));
-        // A search is every word, in the name or the family, with accents and case ignored.
         let found = |q: &str| all.iter().filter(|p| p.matches(q)).map(|p| p.name).collect::<Vec<_>>();
         assert_eq!(found("").len(), all.len());
         assert_eq!(found(tr("interface", "interface")), [tr("Interface", "Interface")]);
@@ -702,7 +671,6 @@ mod tests {
         );
         assert_eq!(found(tr("class abstract", "abstraite classe")), [tr("Abstract class", "Classe abstraite")]);
         assert!(found("zzz").is_empty() && found("  ").len() == all.len());
-        // A text of a diagram being typed: `|`, `\`, accents, very long words never match by accident, nor panic.
         for q in ["|", "\\", "é", "日本語", &"x".repeat(1000), "😀"] {
             let _ = found(q);
         }
@@ -713,7 +681,6 @@ mod tests {
         for template in templates() {
             let d = (template.make)();
             assert!(d.rich && !d.shapes.is_empty(), "{}", template.name);
-            // Every arrow has its shapes, every held shape its holder, and it is the same after a round of the file.
             assert!(d.links.iter().all(|l| d.trace(l).is_some()), "{}", template.name);
             assert!(d.shapes.iter().all(|s| s.parent.is_none_or(|p| d.shape(p).is_some())), "{}", template.name);
             let svg = d.to_svg(COLORS[0]);

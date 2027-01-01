@@ -1,5 +1,3 @@
-//! The citations of a vault: inserted in a draft, and formatted for a folder, a base or a draft.
-
 mod common;
 mod notes;
 
@@ -58,7 +56,6 @@ fn stems(scope: &Scope) -> Vec<&str> {
     scope.sources.iter().map(|s| s.path.stem()).collect()
 }
 
-/// The line after an insertion, and where the cursor is.
 fn write(line: &str, at: usize, choice: CiteChoice, format: CiteFormat) -> (String, usize) {
     let Insertion { at, text, cursor, replaced } = insertion(line, at, &[choice], format);
     (format!("{}{text}{}", &line[..at], &line[at + replaced..]), cursor)
@@ -178,12 +175,10 @@ fn a_bibliography_is_written_in_a_note_and_written_again_in_its_place() {
     let once = in_english(|| write_bibliography(note, "Porter. *Creating*."));
     let block = "<!-- stacks:bibliography:start -->\n\nPorter. *Creating*.\n\n<!-- stacks:bibliography:end -->\n";
     assert_eq!(once, format!("{note}\n## Bibliography\n\n{block}"));
-    // Written around since: only what is between the markers changes.
     let edited = once.replace("Shared", "A shared") + "After.\n";
     let twice = in_english(|| write_bibliography(&edited, "Hooker."));
     assert_eq!(twice, edited.replace("Porter. *Creating*.", "Hooker."));
     assert_eq!(in_english(|| write_bibliography(&twice, "Hooker.")), twice);
-    // What it says is not cited.
     let with_address = write_bibliography(note, "Quist. https://example.org/@quist");
     assert_eq!(without_bibliography(&with_address).matches('@').count(), 1);
     assert_eq!(without_bibliography(note), note);

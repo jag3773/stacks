@@ -1,7 +1,3 @@
-//! Undo and redo: two stacks of whatever a surface needs to go back (a diagram, a batch of cell
-//! changes), capped. Pure; the surface applies the step, this only keeps the order.
-
-/// How many steps are kept, unless a surface has a reason to keep fewer.
 pub const DEPTH: usize = 200;
 
 pub struct History<T> {
@@ -17,12 +13,10 @@ impl<T> Default for History<T> {
 }
 
 impl<T> History<T> {
-    /// A history that keeps at most `cap` steps.
     pub fn capped(cap: usize) -> Self {
         History { undo: Vec::new(), redo: Vec::new(), cap }
     }
 
-    /// A new step done by the user: what it replaced can be restored, and the redo is gone.
     pub fn record(&mut self, step: T) {
         self.undo.push(step);
         if self.undo.len() > self.cap {
@@ -31,27 +25,22 @@ impl<T> History<T> {
         self.redo.clear();
     }
 
-    /// The step to go back to; the caller applies it, then hands the way back to `undone`.
     pub fn undo(&mut self) -> Option<T> {
         self.undo.pop()
     }
 
-    /// The step to go forward to; the caller applies it, then hands the way back to `redone`.
     pub fn redo(&mut self) -> Option<T> {
         self.redo.pop()
     }
 
-    /// The way back to the state an undo left.
     pub fn undone(&mut self, back: T) {
         self.redo.push(back);
     }
 
-    /// The way back to the state a redo left (the redo stack stays).
     pub fn redone(&mut self, back: T) {
         self.undo.push(back);
     }
 
-    /// Takes the last recorded step back without making it a redo (a gesture that changed nothing).
     pub fn cancel(&mut self) -> Option<T> {
         self.undo.pop()
     }
@@ -69,7 +58,7 @@ impl<T> History<T> {
     }
 
     #[cfg(any(test, feature = "testing"))]
-    #[allow(clippy::len_without_is_empty)] // for the tests, which only count
+    #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
         self.undo.len()
     }

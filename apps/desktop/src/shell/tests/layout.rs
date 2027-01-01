@@ -1,9 +1,5 @@
-//! The editor's incremental layout gives the same result as a full layout, edit after edit.
-
 use super::*;
 
-/// Thousands of random edits on varied notes: each reused layout is
-/// compared (in `Editor::layout`, under test) with a full layout.
 #[gpui::test]
 fn layout_reuse_matches_full_layout(cx: &mut TestAppContext) {
     let root = TempDir::new("reuse");
@@ -32,7 +28,6 @@ fn layout_reuse_matches_full_layout(cx: &mut TestAppContext) {
         format!("# Gros\n\navant\n\n{}\naprès\n\n> citation\n\n- fin\n", table(grid::BIG + 40)),
         "# Code\n\n```rust\nfn main() {}\n```\n\ntexte\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n".to_string(),
         "texte seul\n\n---\n\n## deux\n\n- [ ] tâche\n- [x] faite\n".to_string(),
-        // Formulas: their results depend on the cells around and on where the cursor is.
         "# Formules\n\navant\n\n| a | b | c |\n| --- | --- | --- |\n| 1 | 2 | =A+B |\n| 3 | 4 | =sum(above) |\n| x | =C1*2 | =B9 |\n\naprès\n".to_string(),
     ];
     let pieces = [
@@ -64,9 +59,6 @@ fn layout_reuse_matches_full_layout(cx: &mut TestAppContext) {
     let (mut full, mut reused, mut inside) = (0, 0, 0);
     for (n, doc) in docs.into_iter().enumerate() {
         let len = doc.len();
-        // A typed ``` or `$$` changes the context of everything after it: on the big table, they are avoided
-        // so the test goes through the inside of the table.
-        // On the big table, we stay inside its rows: enough not to cut it in two.
         let pieces: Vec<&str> = if n == 1 { vec!["a", "é", " ", "texte", "x y", "12", ","] } else { pieces.to_vec() };
         let keys: Vec<&str> =
             if n == 1 { vec!["left", "right", "up", "down", "end", "backspace"] } else { keys.to_vec() };

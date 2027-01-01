@@ -1,9 +1,3 @@
-//! Citations and bibliographies in a CSL style, through citeproc-js: the processor the plugin uses, so both
-//! write the same text for the same note.
-//!
-//! citeproc-js is Frank Bennett's, unmodified, under the CPAL; the style and the locale that come with the app
-//! are the Citation Style Language project's, under CC BY-SA 3.0. See NOTICE.md.
-
 #[cfg(feature = "citeproc")]
 mod engine;
 mod info;
@@ -25,12 +19,10 @@ pub use processor::CslProcessor;
 
 use crate::citation::{CslItem, field_labels, missing_fields};
 
-/// The Chicago author-date style and the US English locale, as CSL XML.
 pub const BUNDLED_STYLE: &str = include_str!("csl/chicago-author-date.csl");
 pub const BUNDLED_LOCALE: &str = include_str!("csl/locales-en-US.xml");
 pub const BUNDLED_STYLE_TITLE: &str = "Chicago Manual of Style (author-date)";
 
-/// A citation or a bibliography, ready to paste in a word processor, a plain editor or a note.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 pub struct Formatted {
     pub html: String,
@@ -38,15 +30,12 @@ pub struct Formatted {
     pub markdown: String,
 }
 
-/// One source of a citation.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cite {
     pub id: String,
-    /// "p. 12", "chap. 3"; a bare "45" is a page.
     pub locator: Option<String>,
     pub prefix: Option<String>,
     pub suffix: Option<String>,
-    /// "(1989)": the sentence already names the author.
     pub suppress_author: bool,
 }
 
@@ -56,15 +45,12 @@ impl Cite {
     }
 }
 
-/// Why a style cannot be used.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CslError {
     NotAStyle(String),
     NotALocale(String),
-    /// The style only points to another one, whose address this is.
     Dependent(String),
     NoBibliography,
-    /// The processor stopped on these records.
     Engine(String),
 }
 
@@ -99,13 +85,11 @@ impl fmt::Display for CslError {
 
 impl std::error::Error for CslError {}
 
-/// Why a file is not a locale.
 #[cfg(feature = "citeproc")]
 fn no_lang() -> String {
     tr("it has no xml:lang", "il n'a pas de xml:lang").to_string()
 }
 
-/// The records that lack fields their type needs, as "key: issued, publisher".
 pub fn incomplete(items: &[CslItem]) -> Vec<String> {
     let lacks = |item: &CslItem| {
         let missing = missing_fields(item);

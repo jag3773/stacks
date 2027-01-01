@@ -1,6 +1,3 @@
-//! What a base says about the library it shows: the note properties it uses, the names it gives them,
-//! and the folder it requires. The library's settings are matched to these.
-
 use super::{
     BaseConfig, BaseFilter,
     expr::{Expr, compile},
@@ -8,8 +5,6 @@ use super::{
 };
 use crate::path::VaultPath;
 
-/// The note property a Bases id names: `status` for `status` and `note.status`. `None` for what is
-/// not a note's: `file.…`, `formula.…`, `this.…`.
 pub fn note_property(id: &str) -> Option<&str> {
     let id = id.trim();
     if ["file.", "formula.", "this."].iter().any(|other| id.starts_with(other)) {
@@ -18,8 +13,6 @@ pub fn note_property(id: &str) -> Option<&str> {
     Some(id.strip_prefix("note.").unwrap_or(id)).filter(|name| !name.is_empty())
 }
 
-/// The note properties the base refers to, each once: those of `properties`, then of the views, then
-/// of the expressions.
 pub fn base_property_names(base: &BaseConfig) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut add = |id: &str| {
@@ -39,7 +32,6 @@ pub fn base_property_names(base: &BaseConfig) -> Vec<String> {
     out
 }
 
-/// The names the base shows for note properties: `(property, display name)`.
 pub fn base_display_names(base: &BaseConfig) -> Vec<(String, String)> {
     let named = base.properties.iter().filter_map(|(id, conf)| {
         let shown = conf.display_name.as_deref().map(str::trim).filter(|shown| !shown.is_empty())?;
@@ -48,9 +40,6 @@ pub fn base_display_names(base: &BaseConfig) -> Vec<(String, String)> {
     named.collect()
 }
 
-/// The one folder the base's own filters require, never the vault's root. Of a folder and another
-/// inside it, the inner one; `None` when two folders are apart. A folder that is refused, or only one
-/// possibility among others, is not required.
 pub fn base_folder(base: &BaseConfig) -> Option<VaultPath> {
     let mut folders = required(&compile(base.filters.as_ref()?));
     folders.retain(|f| !f.is_root());
@@ -58,7 +47,6 @@ pub fn base_folder(base: &BaseConfig) -> Option<VaultPath> {
     folders.iter().all(|f| deepest.is_in(f)).then(|| deepest.clone())
 }
 
-/// The folders every note that passes must be in.
 fn required(expr: &Expr) -> Vec<VaultPath> {
     match expr {
         Expr::InFolder(folder) => vec![folder.clone()],
@@ -73,7 +61,6 @@ fn required(expr: &Expr) -> Vec<VaultPath> {
     }
 }
 
-/// Every expression of a filter, as written.
 fn texts<'a>(filter: &'a BaseFilter, out: &mut Vec<&'a str>) {
     match filter {
         BaseFilter::Expr(text) => out.push(text),
@@ -83,8 +70,6 @@ fn texts<'a>(filter: &'a BaseFilter, out: &mut Vec<&'a str>) {
     }
 }
 
-/// The note properties an expression reads: `note.x`, `note["x y"]`, `hasProperty("x")`, and `x`
-/// before a comparison. Works on formulas too, whose language is not read otherwise.
 fn read_by(expr: &str) -> Vec<String> {
     let kinds = tokens(expr).kinds;
     let mut out = Vec::new();

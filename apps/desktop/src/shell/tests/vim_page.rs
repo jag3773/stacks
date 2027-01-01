@@ -1,5 +1,3 @@
-//! Vim mode and the page as it is drawn: displayed lines, tables, the card of the properties.
-
 use super::properties::{NOTE, Window};
 use super::vim::{place, selected, vim};
 use super::*;
@@ -19,7 +17,6 @@ fn the_card_is_out_of_reach(cx: &mut TestAppContext) {
     assert_eq!((w.text().as_str(), w.front()), (&NOTE[..title], Front::Card));
     w.typed("u");
     assert_eq!(w.text(), NOTE);
-    // Up from under the card goes in it, whose cells are not in Vim mode; Escape leaves it.
     w.typed("ggj");
     w.keys("up");
     assert!(w.cell().is_some());
@@ -45,7 +42,6 @@ fn gj_and_gk_follow_the_page(cx: &mut TestAppContext) {
     let second = place_of(&mut w);
     assert!(w.caret() < long.len(), "still in the first line of the file: {}", w.caret());
     assert!(second.y > first.y && (second.x - first.x).abs() < px(12.), "{first:?} {second:?}");
-    // From the first character of a wrapped line: the same line back, not the one before.
     w.typed("gk");
     assert_eq!(place_of(&mut w), first);
     w.typed("0gjgj");
@@ -60,7 +56,6 @@ fn gj_and_gk_follow_the_page(cx: &mut TestAppContext) {
     );
     w.typed("gk");
     assert_eq!(w.caret(), 0);
-    // Every displayed line is met once, down then up, through the short line.
     let mut down = vec![w.caret()];
     loop {
         w.typed("gj");
@@ -78,7 +73,6 @@ fn gj_and_gk_follow_the_page(cx: &mut TestAppContext) {
     }
     up.reverse();
     assert_eq!(up, down);
-    // With a count, over a selection, and as an operator takes whole lines.
     w.typed("3gj");
     assert_eq!(w.caret(), down[3]);
     w.typed("ggvgj");

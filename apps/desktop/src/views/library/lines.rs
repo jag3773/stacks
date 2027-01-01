@@ -1,6 +1,3 @@
-//! A field of several lines, one entry to a line: the authors of a source, the values of a setting. Enter goes to a
-//! new line, Backspace in an empty one takes it away, a text of several lines pasted fills as many.
-
 use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Window, div, prelude::*};
 
 use super::{dialog::label, follow::Follow};
@@ -18,12 +15,10 @@ use crate::{
 
 pub enum LinesEvent {
     Changed,
-    /// Escape in one of the lines.
     Cancel,
 }
 
 pub struct Lines {
-    /// One at least.
     rows: Vec<(Entity<Field>, Subscription)>,
     name: &'static str,
     hint: &'static str,
@@ -39,7 +34,6 @@ impl Focusable for Lines {
 }
 
 impl Lines {
-    /// `name` is over it when it is not empty; `hint` in its first line while that one is.
     pub fn new(
         text: &str,
         name: &'static str,
@@ -61,7 +55,6 @@ impl Lines {
         cx.notify();
     }
 
-    /// What is typed, without the empty lines.
     pub fn text(&self, cx: &gpui::App) -> String {
         let lines: Vec<&str> = self.rows.iter().map(|(field, _)| field.read(cx).text().trim()).collect();
         lines.into_iter().filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n")
@@ -93,7 +86,6 @@ impl Lines {
         self.rows.iter().position(|(field, _)| field.focus_handle(cx).is_focused(window))
     }
 
-    /// Backspace in an empty line. False: the line handles the key.
     fn take_away(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(at) = self.at(window, cx).filter(|at| self.rows[*at].0.read(cx).text().is_empty()) else {
             return false;
@@ -107,7 +99,6 @@ impl Lines {
         true
     }
 
-    /// A pasted text of several lines. False: the line handles the key.
     fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let text = cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default();
         let lines: Vec<&str> = text.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
@@ -132,7 +123,6 @@ impl Render for Lines {
                 .debug_selector(move || format!("line-{at}"))
                 .child(field_frame("line", field.clone(), on, empty, hint, t).w_full().h(t.px(34.)).followed())
         });
-        // Taken before the line has them, and left to it when they are its own.
         let handled = |did: bool, cx: &mut Context<Self>| {
             if did {
                 cx.stop_propagation();

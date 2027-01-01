@@ -1,11 +1,7 @@
-//! Back and forward through what was shown.
-
 use super::*;
 
 impl Shell {
-    /// What is shown in place of the note; nothing for a new note not saved yet.
     pub(super) fn shown(&self) -> Option<Shown> {
-        // The health page is a tool, not a place: back and forward pass it by.
         if self.pane().health().is_some() {
             return None;
         }
@@ -17,8 +13,6 @@ impl Shell {
         }
     }
 
-    /// Remembers, in the current history entry, where we are in what it shows:
-    /// to call while the view being left still exists.
     pub(super) fn mark_place(&mut self, cx: &App) {
         let Some(shown) = self.history.current().map(|entry| entry.shown.clone()) else { return };
         let place = match &shown {
@@ -38,9 +32,6 @@ impl Shell {
         self.history.mark(&shown, place);
     }
 
-    /// The only place where history moves forward: `sync_after_change` (never a frame) compares
-    /// what is shown to its current entry. A preview does not count; neither does going back or forward,
-    /// since the current entry is then already what is shown.
     pub(super) fn track(&mut self, cx: &App) {
         if self.pane().peek {
             return;
@@ -52,11 +43,8 @@ impl Shell {
         }
     }
 
-    /// Back or forward in what was shown; what no longer exists is skipped.
     pub(super) fn travel(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.mark_place(cx);
-        // On what the history does not keep (a preview, a new note), "back"
-        // returns to the current entry: that is where we came from.
         let mut stay =
             !forward && self.history.current().is_some_and(|entry| Some(&entry.shown) != self.shown().as_ref());
         loop {
@@ -77,18 +65,14 @@ impl Shell {
                 self.show(entry, window, cx);
                 break;
             }
-            // Deleted by another program: the entry goes, the one before becomes current.
             self.history.remove(entry.shown.path());
             stay = !forward;
         }
         cx.notify();
     }
 
-    /// Shows a history entry, where it was left.
     pub(super) fn show(&mut self, entry: history::Entry, window: &mut Window, cx: &mut Context<Self>) {
         self.pane_mut().peek = false;
-        // A file closed since comes back in a tab of its own, never in place of the shown one; an
-        // open one is found in its tab (`load_note`).
         if let Shown::Note(path) | Shown::File(path) = &entry.shown
             && self.pane_showing(path).is_none()
         {
@@ -108,7 +92,6 @@ impl Shell {
             }
             Shown::File(path) => {
                 self.load_note(&path, cx);
-                // A table takes back its cell and input; an image has nothing to take back.
                 if let Some(sheet) = self.shown_sheet() {
                     sheet.update(cx, |sheet, cx| sheet.set_view(entry.place.at, entry.place.scroll, cx));
                     window.focus(&sheet.focus_handle(cx), cx);

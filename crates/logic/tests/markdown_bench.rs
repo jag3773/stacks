@@ -1,13 +1,9 @@
-//! What reading Markdown costs, by hand: `cargo nextest run -p logic --release --run-ignored only markdown_cost
-//! --no-capture`. "one line" is what the editor does for each line it lays out again after a keystroke.
-
 use std::{hint::black_box, time::Instant};
 
 use logic::{embed, markdown as md};
 
 const LINES: usize = 5000;
 
-/// The best of ten goes, in microseconds: the others were slowed by something else.
 fn timed(what: &str, mut work: impl FnMut()) {
     let best = (0..10)
         .map(|_| {
@@ -22,11 +18,9 @@ fn timed(what: &str, mut work: impl FnMut()) {
 #[test]
 #[ignore = "a measure, run by hand in release"]
 fn markdown_cost() {
-    // The same lines as `profile_typing` in the app.
     let plain: String = (0..LINES)
         .map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {}]] et #tag{} -> fin.\n", j % 2000, j % 12))
         .collect();
-    // Every kind of line, a few of each.
     let mixed =
         "# Part\n\nText with [a page](https://x.org/a) and [a note](../b/note.md#Part).\n> quoted\n- [ ] a task\n\
                  | a | [[b\\|c]] |\n```rust\nlet a = 1;\n```\n$$\nx^2\n$$\nSome $x$ and %%hidden%% text, 100 % sure.\n\

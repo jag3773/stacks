@@ -1,8 +1,5 @@
-//! What the app says when something goes wrong or nothing is there: failures that stay and name the file, the trash with its undo.
-
 use super::*;
 
-/// A failure stays 12 s (a success goes after 4), Esc or a click takes it away, and it says which file and why, in words.
 #[gpui::test]
 fn failures_stay_and_name_the_file(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "failures");
@@ -23,13 +20,11 @@ fn failures_stay_and_name_the_file(cx: &mut TestAppContext) {
     assert_eq!(toasts(cx).len(), 1, "still there at 10 s");
     secs(cx, 3);
     assert!(toasts(cx).is_empty(), "gone after 12 s");
-    // A long message is given time to be read.
     shell.update(cx, |s, cx| s.say(Tone::Done, "x".repeat(200), cx));
     secs(cx, 5);
     assert_eq!(toasts(cx).len(), 1, "200 characters are not read in 5 s");
     secs(cx, 10);
     assert!(toasts(cx).is_empty());
-    // Esc takes the failures away, and only them; the note keeps the focus and its text.
     cx.simulate_input("abc");
     shell.update(cx, |s, cx| {
         s.say(Tone::Failed, "raté", cx);
@@ -38,7 +33,6 @@ fn failures_stay_and_name_the_file(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     assert_eq!(toasts(cx), [(Tone::Info, "info".to_string())]);
     assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "abc");
-    // The reason is in words, whatever the system says, and the file is named.
     let ghost = root.join("Fantôme.md");
     shell.update(cx, |s, cx| s.trash(&root, &ghost, cx));
     let said = toasts(cx).pop().unwrap();
@@ -47,7 +41,6 @@ fn failures_stay_and_name_the_file(cx: &mut TestAppContext) {
     assert!(!said.1.contains("os error"), "{said:?}");
 }
 
-/// The trash says so, and its message undoes it: the note goes back where it was, a name taken meanwhile is refused.
 #[gpui::test]
 fn the_trash_says_so_and_can_be_undone(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "trash");
@@ -58,7 +51,6 @@ fn the_trash_says_so_and_can_be_undone(cx: &mut TestAppContext) {
     shell.update(cx, |s, cx| s.trash(&root, &note, cx));
     assert!(!note.exists() && root.join(".trash/Plan.md").is_file());
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Mis à la corbeille : « Plan.md »")));
-    // « Annuler » is on the message: a click puts the note back in its folder.
     cx.run_until_parked();
     let at = cx.debug_bounds("toast-undo").expect("the message offers to undo").center();
     cx.simulate_click(at, gpui::Modifiers::none());
@@ -67,7 +59,6 @@ fn the_trash_says_so_and_can_be_undone(cx: &mut TestAppContext) {
     assert!(!root.join(".trash/Plan.md").exists());
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Remis en place : « Plan.md »")
         && !s.told(Tone::Done, "Mis à la corbeille")));
-    // Trashed, then a note takes its name: the undo refuses, nothing is overwritten, both stay.
     shell.update(cx, |s, cx| s.trash(&root, &note, cx));
     fs::write(&note, "# Autre\n").unwrap();
     let (from, to) = (root.join(".trash/Plan.md"), note.clone());
@@ -78,12 +69,10 @@ fn the_trash_says_so_and_can_be_undone(cx: &mut TestAppContext) {
     );
     assert_eq!(fs::read_to_string(&note).unwrap(), "# Autre\n");
     assert_eq!(fs::read_to_string(&from).unwrap(), "# Plan\n");
-    // Its folder gone meanwhile: it is made again.
     fs::remove_file(&note).unwrap();
     fs::remove_dir(root.join("Projets")).unwrap();
     shell.update(cx, |s, cx| s.put_back(&from, &to, cx));
     assert_eq!(fs::read_to_string(&note).unwrap(), "# Plan\n");
-    // A folder goes to the trash and comes back whole; a name with accents, spaces and a bracket.
     fs::create_dir(root.join("Été [1]")).unwrap();
     fs::write(root.join("Été [1]/a b.md"), "# a b\n").unwrap();
     let dir = root.join("Été [1]");
@@ -95,7 +84,6 @@ fn the_trash_says_so_and_can_be_undone(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(dir.join("a b.md")).unwrap(), "# a b\n");
 }
 
-/// A figure or a picture that cannot be read says so under its source, in words; a good one says nothing.
 #[gpui::test]
 fn unreadable_figures_and_pictures_say_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "unreadable");
@@ -128,16 +116,13 @@ fn unreadable_figures_and_pictures_say_so(cx: &mut TestAppContext) {
     );
     assert_eq!(said(cx, "![](vide.png)"), ["Image illisible"], "a file of 0 bytes");
     assert!(said(cx, "![](absente.png)").is_empty(), "an image that is not there is just text");
-    // Two bad diagrams and a good one, in the order of the note; the cursor in the bad one waits until it leaves.
     let three = "```mermaid\nfaux\n```\n\n```mermaid\nsequenceDiagram\nA->>B: x\n```\n\n```mermaid\nfaux aussi\n```\n";
     assert_eq!(said(cx, three), ["Figure illisible", "Figure illisible"]);
 }
 
-/// A picture opened alone that cannot be read says so, instead of an empty pane for ever.
 #[gpui::test]
 fn a_corrupt_picture_opened_alone_says_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "corrupt");
-    // A PNG of one pixel.
     let png: &[u8] = &[
         0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
         0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00,
@@ -149,7 +134,6 @@ fn a_corrupt_picture_opened_alone_says_so(cx: &mut TestAppContext) {
     fs::write(root.join("vide.png"), "").unwrap();
     let open = |cx: &mut gpui::VisualTestContext, name: &str| {
         let path = root.join(name);
-        // As when it is picked in the panel: the focus is there, not in the note, which would take over again.
         shell.update_in(cx, |s, window, cx| {
             s.open_note(&path, cx);
             window.focus(s.nav.focus(), cx);
@@ -167,7 +151,6 @@ fn a_corrupt_picture_opened_alone_says_so(cx: &mut TestAppContext) {
     assert!(open(cx, "vide.png"), "and a file of 0 bytes");
 }
 
-/// A vault that is gone (the config points to a missing folder) is said on the welcome page, narrow or wide, until another is opened.
 #[gpui::test]
 fn a_missing_vault_is_said_on_the_welcome_page(cx: &mut TestAppContext) {
     let root = TempDir::new("lost");
@@ -177,7 +160,6 @@ fn a_missing_vault_is_said_on_the_welcome_page(cx: &mut TestAppContext) {
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(None, Vec::new(), window, cx));
     cx.run_until_parked();
     assert!(!shell.read_with(cx, |s, _| s.lost.is_some()), "nothing is said at the very first launch");
-    // A long path with spaces and accents, on a window as narrow as it gets.
     let gone = root.join("Disque externe é/Mes notes très très très longues/Coffre");
     shell.update(cx, |s, cx| {
         s.lost = Some(gone);
@@ -193,14 +175,12 @@ fn a_missing_vault_is_said_on_the_welcome_page(cx: &mut TestAppContext) {
         assert!(said.left() >= px(0.) && said.right() <= px(width), "{width}: {said:?}");
         assert!(said.bottom() <= page.top(), "{width}: the message {said:?} sits above the buttons {page:?}");
     }
-    // Opening a vault takes it away.
     let at = cx.debug_bounds("welcome-create").unwrap().center();
     cx.simulate_click(at, gpui::Modifiers::none());
     cx.run_until_parked();
     assert!(shell.read_with(cx, |s, _| s.vault.is_some() && s.lost.is_none()));
 }
 
-/// An import says how many items it could not draw, in the singular and the plural, and nothing when all came.
 #[gpui::test]
 fn an_import_counts_what_it_leaves_out(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "import");
@@ -229,7 +209,6 @@ fn an_import_counts_what_it_leaves_out(cx: &mut TestAppContext) {
         import(cx, "trois.excalidraw", &format!(r#"{{"elements":[{ellipse},{}]}}"#, stroke(3))),
         [(Tone::Info, "3 éléments non importés".to_string())]
     );
-    // Only what cannot be drawn: an empty diagram, and the count says why it is empty.
     assert_eq!(
         import(cx, "traits.excalidraw", &format!(r#"{{"elements":[{}]}}"#, stroke(12))),
         [(Tone::Info, "12 éléments non importés".to_string())]
@@ -238,8 +217,6 @@ fn an_import_counts_what_it_leaves_out(cx: &mut TestAppContext) {
     assert!(matches!(broken.as_slice(), [(Tone::Failed, said)] if said.starts_with("Import impossible")), "{broken:?}");
 }
 
-/// A list page of 300 notes builds only the rows near the window; scrolled to the end and back,
-/// the row at the middle of the page is drawn at every step.
 #[gpui::test]
 fn a_long_list_page_draws_the_rows_in_view(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "long-list");
@@ -251,7 +228,6 @@ fn a_long_list_page_draws_the_rows_in_view(cx: &mut TestAppContext) {
     shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open_listing(dir.clone(), window, cx));
     settle(cx);
-    // The row under the middle must be there, at its place in this frame. Above it, the rows left out are a space (the first child after the titles).
     let drawn = |cx: &mut gpui::VisualTestContext| {
         let (view, first, row) = shell.read_with(cx, |s, _| {
             let scroll = s.pane().listing().unwrap().scroll();
@@ -290,7 +266,6 @@ fn a_long_list_page_draws_the_rows_in_view(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("list-cell-0-1").is_some(), "back at the first row");
 }
 
-/// An empty panel says so, in each of its lists, inside the panel; the wide and the narrow window alike.
 #[gpui::test]
 fn an_empty_panel_says_so(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "empty-panel");
@@ -306,7 +281,6 @@ fn an_empty_panel_says_so(cx: &mut TestAppContext) {
                 cx.notify();
             });
             settle(cx);
-            // The bounds of the text itself: a long French line wraps instead of running over the note.
             let said =
                 cx.debug_bounds("nav-empty").unwrap_or_else(|| panic!("{width} {mode:?}: the panel says nothing"));
             let panel = cx.debug_bounds("nav-panel").unwrap();
@@ -319,7 +293,6 @@ fn an_empty_panel_says_so(cx: &mut TestAppContext) {
     }
 }
 
-/// A list that has something in it says nothing.
 #[gpui::test]
 fn a_panel_with_notes_says_nothing(cx: &mut TestAppContext) {
     let root = TempDir::new("full-panel");
@@ -340,14 +313,12 @@ fn a_panel_with_notes_says_nothing(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("nav-empty").is_none(), "a vault with a note has a tree");
 }
 
-/// The palette says when nothing matches; a result list says nothing.
 #[gpui::test]
 fn the_palette_says_when_nothing_matches(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "palette-empty");
     fs::write(root.join("Courses.md"), "# Courses\n\nlait\n").unwrap();
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load("# Courses\n\nlait\n".into(), 0, cx)));
     watch(cx);
-    // Nothing typed says nothing; a command search that matches nothing is said, inside the palette.
     cx.simulate_keystrokes("secondary-p");
     cx.run_until_parked();
     assert!(cx.debug_bounds("palette-empty").is_none(), "nothing typed, nothing said");
@@ -359,7 +330,6 @@ fn the_palette_says_when_nothing_matches(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
 }
 
-/// A list page with no row, empty or filtered to nothing, says so.
 #[gpui::test]
 fn an_empty_list_page_says_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "empty-list");
@@ -370,7 +340,6 @@ fn an_empty_list_page_says_so(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("list-empty").is_some(), "a folder with no note");
 }
 
-/// A board with no column says so and offers the way to add one, instead of a lone « + ».
 #[gpui::test]
 fn an_empty_board_says_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "empty-board");
@@ -383,7 +352,6 @@ fn an_empty_board_says_so(cx: &mut TestAppContext) {
     let said = cx.debug_bounds("board-empty").expect("the empty board says so");
     let pane = cx.debug_bounds("pane-0").unwrap();
     assert!(said.left() >= pane.left() && said.right() <= pane.right(), "{said:?} in {pane:?}");
-    // Its button opens the field for the first column.
     assert!(shell.read_with(cx, |s, _| s.pane().board.field().is_none()));
     cx.simulate_click(gpui::point(said.center().x, said.center().y + px(14.)), gpui::Modifiers::none());
     settle(cx);
@@ -393,7 +361,6 @@ fn an_empty_board_says_so(cx: &mut TestAppContext) {
     );
 }
 
-/// A list page whose filter keeps no row says so (a fresh page: the other test left a folder with no note).
 #[gpui::test]
 fn a_filter_that_keeps_nothing_says_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "filtered-list");
@@ -409,15 +376,12 @@ fn a_filter_that_keeps_nothing_says_so(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("list-empty").is_some(), "the filter keeps no row");
 }
 
-/// A vault that cannot be read says so instead of looking empty, at every width, and offers another vault; given
-/// back, the notes come on the next scan. A folder inside that cannot be read is marked, the rest opens.
 #[cfg(unix)]
 #[gpui::test]
 fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     use std::os::unix::fs::PermissionsExt;
     let (root, shell, cx, _config) = start(cx, "unreadable-vault");
     let mode = |path: &Path, m: u32| fs::set_permissions(path, fs::Permissions::from_mode(m)).unwrap();
-    // A failed assertion gives the rights back, so the next run can clear the folder.
     struct GiveBack(PathBuf);
     impl Drop for GiveBack {
         fn drop(&mut self) {
@@ -445,15 +409,12 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     let reason = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.unreadable.clone());
     assert_eq!(reason(cx), [(root.clone(), std::io::ErrorKind::PermissionDenied)]);
     assert!(shell.read_with(cx, |s, _| s.nav.rows().is_empty()));
-    // The empty page offers no note to write there: neither a new one nor the day's.
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
-    // The day's line is gone, the keys come up; « shortcuts » takes the place of « new note ».
     assert_eq!(at(cx, "empty-key-1"), None);
     let closed = ["empty-key-0", "empty-key-2"].map(|key| at(cx, key).unwrap());
     assert!(closed[0].y < readable[0].y, "{closed:?} after {readable:?}");
     assert_eq!(closed[1].x - closed[0].x, readable[1].x - readable[0].x);
-    // The message stays inside the panel, a narrow window as a wide one.
     for width in [420., 860., 1600.] {
         cx.simulate_resize(size(px(width), px(720.)));
         cx.update(|window, _| window.refresh());
@@ -465,13 +426,11 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
             "{width}: {said:?} in {panel:?}"
         );
         let other = cx.debug_bounds("nav-other-vault").expect("another vault is offered");
-        // Centring rounds to the half pixel.
         assert!(
             other.top() >= said.top() && other.bottom() <= said.bottom() + px(1.),
             "{width}: {other:?} in {said:?}"
         );
     }
-    // Given back: the next look reads it all, though it was asked for one note, and the message goes.
     mode(&root, 0o755);
     shell.update(cx, |s, cx| {
         s.touched(&root.join("Note.md"));
@@ -480,7 +439,6 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(reason(cx).is_empty());
     assert!(shell.read_with(cx, |s, _| s.nav.rows().iter().any(|r| r.name == "Note")));
-    // A folder inside: the vault opens, the folder is there, marked; taken away while open, given back.
     let long = "Comptes rendus des réunions de l'année";
     fs::create_dir(root.join(long)).unwrap();
     mode(&root.join("Interdit"), 0o000);
@@ -498,7 +456,6 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     );
     assert!(shell.read_with(cx, |s, _| s.nav.rows().iter().any(|r| r.name == "Interdit")
         && s.nav.rows().iter().any(|r| r.name == "Note")));
-    // The reason is said in full at every width: the name gives way, not the reason.
     let mut full = None;
     for width in [1600., 860., 420.] {
         cx.simulate_resize(size(px(width), px(720.)));
@@ -511,7 +468,6 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
                 cx.debug_bounds(leak(format!("nav-why-{name}"))).unwrap(),
             );
             assert!(row.right() <= panel.right() && why.right() <= row.right(), "{width}: {why:?} in {row:?}");
-            // In full where the panel has room for it, beside a long name too; cut last, in a panel of 175 px.
             let full = *full.get_or_insert(why.size.width);
             assert!(
                 width < 860. || why.size.width == full,

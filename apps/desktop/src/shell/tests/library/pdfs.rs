@@ -1,12 +1,9 @@
-//! The PDF of a source: found, read, and the command of the settings that needs a yes.
-
 use super::*;
 use crate::views::library::{ask::Ask, dialog::Step, find_pdf::FindPdf, report::ReportView};
 
 const NOTE: &str = "References/a.md";
 const PDF: &str = "References/attachments/a.pdf";
 
-/// A source, with its PDF if `pdf` is given, shown in the pane.
 fn source(root: &Path, shell: &Entity<Shell>, pdf: Option<Vec<u8>>, cx: &mut Cx) {
     let attached = if pdf.is_some() { "attachments: [\"[[a.pdf]]\"]\n" } else { "" };
     write(root, NOTE, &format!("---\ncitekey: a\ndoi: 10.5555/quiet\n{attached}---\nMoi.\n"));
@@ -28,7 +25,6 @@ fn note(root: &Path) -> String {
     fs::read_to_string(root.join(NOTE)).unwrap()
 }
 
-/// Commands on a source say what they need when none is open.
 #[gpui::test]
 fn a_command_on_a_source_asks_for_one(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "pdf-none");
@@ -42,7 +38,6 @@ fn a_command_on_a_source_asks_for_one(cx: &mut TestAppContext) {
     }
 }
 
-/// An open copy is offered, and downloaded only once chosen; a page that is no PDF is refused and leaves the dialog.
 #[gpui::test]
 fn a_pdf_is_found_and_attached(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "pdf-find");
@@ -81,7 +76,6 @@ fn a_pdf_is_found_and_attached(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "a.pdf joint à a")));
 }
 
-/// The highlights go in the note, once, and what the reader wrote stays.
 #[gpui::test]
 fn highlights_go_in_the_note(cx: &mut TestAppContext) {
     if !made::pdfium() {
@@ -97,7 +91,6 @@ fn highlights_go_in_the_note(cx: &mut TestAppContext) {
     act(&shell, cx, Shell::extract_note);
     until("read again", cx, |cx| shell.read_with(cx, |s, _| !s.library_may_rename()));
     assert_eq!(note(&root), text);
-    // Several, from the list.
     let sources = vec![store::VaultPath::new(NOTE).unwrap(), store::VaultPath::new("References/rien.md").unwrap()];
     write(&root, "References/rien.md", "---\ncitekey: rien\n---\n");
     watch(cx);
@@ -106,7 +99,6 @@ fn highlights_go_in_the_note(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "1 PDF lu sur 2")), "not all: no green check");
 }
 
-/// Nothing could be read: one message, which is a failure, for one source as for several.
 #[gpui::test]
 fn no_pdf_read_is_a_failure(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "pdf-none-read");
@@ -125,11 +117,9 @@ fn no_pdf_read_is_a_failure(cx: &mut TestAppContext) {
     assert_eq!(tones, [Tone::Failed]);
 }
 
-/// Completed by its command, a note comes back as it was, its name too, as after a batch.
 #[gpui::test]
 fn a_completed_source_is_taken_back(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "pdf-complete");
-    // Or the app would complete it by itself first.
     settings(&root, r#"{"app": {"automations": false}}"#, cx);
     let server = crossref();
     ask(&shell, &server, cx);
@@ -145,7 +135,6 @@ fn a_completed_source_is_taken_back(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(root.join("References/x.md")).unwrap(), "---\ndoi: 10.5555/quiet\n---\nMoi.\n");
 }
 
-/// The settings' command comes with the vault: it runs only after a yes, asked once on this computer.
 #[cfg(unix)]
 #[gpui::test]
 fn a_command_of_the_vault_needs_a_yes(cx: &mut TestAppContext) {
@@ -159,7 +148,6 @@ fn a_command_of_the_vault_needs_a_yes(cx: &mut TestAppContext) {
     source(&root, &shell, Some(paper(false)), cx);
     ask(&shell, &server::empty(), cx);
     pass(1000, cx);
-    // A PDF saved by another program: the app says that it waits, once.
     fs::write(root.join(PDF), paper(true)).unwrap();
     by_itself("offered", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Failed, "lancent une commande")));
     assert!(!ran.exists() && !note(&root).contains("quick brown"));
@@ -174,7 +162,6 @@ fn a_command_of_the_vault_needs_a_yes(cx: &mut TestAppContext) {
     press_button(2, cx);
     until("read", cx, |_| note(&root).contains("quick brown"));
     assert!(ran.exists());
-    // Allowed, it is not asked again, and a saved PDF is read by itself; its own writing starts nothing.
     fs::remove_file(&ran).unwrap();
     fs::write(root.join(NOTE), "---\ncitekey: a\nattachments: [\"[[a.pdf]]\"]\n---\n").unwrap();
     for _ in 0..5 {

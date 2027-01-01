@@ -1,23 +1,13 @@
-//! Glyphs to pieces of text, cut where PDF.js's `getTextContent` cuts them. The plugin joins the pieces
-//! with a space, so where one ends shows in the note. Horizontal writing, left to right.
-// ponytail: right-to-left and vertical text come out in drawing order. PDF.js reorders them; that would
-// be the next thing to port.
-
 use unicode_normalization::UnicodeNormalization;
 
 use crate::{TextItem, glyphs::Glyph};
 
-// PDF.js's own limits, in font sizes.
-/// Up to this, a gap is only letter spacing.
 const TRACKING: f64 = 0.102;
 const NOT_A_SPACE: f64 = 0.03;
-/// Further back than this, the pen went to another place.
 const BACKWARDS: f64 = -0.2;
-/// The gaps that are one space.
 const SPACE: std::ops::RangeInclusive<f64> = 0.102..=0.6;
 const VERTICAL_SHIFT: f64 = 0.25;
 
-/// JavaScript's `\s`, as in `library::js`.
 fn is_space(c: char) -> bool {
     c == '\u{feff}' || c != '\u{85}' && c.is_whitespace()
 }
@@ -44,17 +34,13 @@ pub fn items(glyphs: &[Glyph], view: &[f64; 4]) -> Vec<TextItem> {
 struct Splitter {
     items: Vec<TextItem>,
     current: Option<TextItem>,
-    /// The height of the last item, kept once it is closed, as PDF.js does.
     height: f64,
-    /// The matrix of the last glyph and where it left the pen.
     pen: Option<[f64; 6]>,
-    /// For the last two glyphs, whether each was text. A space counts only once text follows it.
     recent: [bool; 2],
     at: usize,
 }
 
 impl Splitter {
-    /// Notes whether a glyph was text; true when a space came right before it.
     fn remember(&mut self, is_text: bool) -> bool {
         let next = (self.at + 1) % 2;
         let after_space = self.recent[self.at] && !self.recent[next];
@@ -80,7 +66,6 @@ impl Splitter {
         }
     }
 
-    /// A space that is an item of its own.
     fn push_space(&mut self, width: f64) {
         let font = self.items.last().map_or(0, |i| i.font);
         let transform = self.pen.unwrap_or_default();
@@ -103,8 +88,6 @@ impl Splitter {
         }
     }
 
-    /// PDF.js's `compareWithLastPosition`: what the way from the last glyph to this one means. False when
-    /// this one is out of the visible page.
     fn advance_to(&mut self, g: &Glyph, view: &[f64; 4]) -> bool {
         let [x, y] = g.origin;
         if x + g.width < view[0] || x > view[2] || y < view[1] || y > view[3] {
@@ -180,12 +163,10 @@ impl Splitter {
     }
 }
 
-/// A point measured along the line of text, and across it.
 fn along_line([x, y]: [f64; 2], [a, b, c, d]: &[f64; 4]) -> [f64; 2] {
     [(a * x + b * y) / a.hypot(*b), (c * x + d * y) / c.hypot(*d)]
 }
 
-/// Spells out the characters PDF.js does: ligatures, spaces of a fixed width, the signs µ and Ω.
 fn normalize(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {

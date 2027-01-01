@@ -1,5 +1,3 @@
-//! Files of other projects, fetched from their releases: each is pinned by its SHA-256.
-
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
@@ -10,7 +8,6 @@ fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// `<target>/<name>`: this program is `<target>/debug/xtask`, wherever the target folder is.
 pub fn folder(name: &str) -> Result<PathBuf, String> {
     let exe = env::current_exe().map_err(|e| e.to_string())?;
     let target = exe.ancestors().nth(2).ok_or("no target folder")?;
@@ -22,7 +19,6 @@ pub fn call(program: &str, args: &[&str], dir: &Path) -> Result<(), String> {
     if status.success() { Ok(()) } else { Err(format!("{program}: {status}")) }
 }
 
-/// Downloads `url` as `name` in `dir` unless it is there already. A file with another sum is not kept.
 pub fn fetch(url: &str, name: &str, sum: &str, dir: &Path) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let file = dir.join(name);

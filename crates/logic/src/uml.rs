@@ -1,21 +1,5 @@
-//! UML class notation, read from the text of a box (pure). A class is a rectangle whose text is cut
-//! into compartments by `---` lines: the name, with its stereotype; then the attributes; then the
-//! operations; then any other. What is typed is the notation of the specification (§9.5 of UML 2.5.1),
-//! and what cannot be read is kept and drawn as typed, never refused.
-//!
-//! ```text
-//! «interface»          stereotype, then the name (bold, centered)
-//! Shape
-//! ---
-//! + <u>count</u>: int  an attribute: visibility, name, type, multiplicity, default, properties
-//! # static total: int  `static` is drawn underlined, `abstract` in italics
-//! ---
-//! + abstract area(): f32
-//! ```
-
 use super::richtext::{self, Span};
 
-/// `+ - # ~`.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Visibility {
     Public,
@@ -37,26 +21,20 @@ impl Visibility {
     }
 }
 
-/// An attribute or an operation: `[visibility] [static] [abstract] [/]name[(parameters)][: type[multiplicity]][ = default][ {properties}]`.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Member {
     pub visibility: Option<Visibility>,
     pub is_static: bool,
     pub is_abstract: bool,
-    /// `/name`: a derived attribute.
     pub derived: bool,
     pub name: String,
-    /// `Some` for an operation: what is between the parentheses, as typed.
     pub params: Option<String>,
-    /// The type of an attribute, the return type of an operation.
     pub ty: Option<String>,
     pub multiplicity: Option<String>,
     pub default: Option<String>,
-    /// What is between braces at the end (`readOnly`, `ordered`…), without `static` and `abstract`.
     pub props: Vec<String>,
 }
 
-/// Index of the byte that closes the bracket opened at the start of `s`, brackets of its kind nested.
 fn closing(s: &str, open: char, close: char) -> Option<usize> {
     let mut depth = 0;
     for (i, c) in s.char_indices() {
@@ -73,7 +51,6 @@ fn closing(s: &str, open: char, close: char) -> Option<usize> {
 }
 
 impl Member {
-    /// Reads a line, or `None` when it is not a member (it is then drawn as typed).
     pub fn parse(line: &str) -> Option<Member> {
         let mut rest = line.trim();
         let mut m = Member::default();
@@ -83,7 +60,6 @@ impl Member {
             m.visibility = Some(*v);
             rest = rest[c.len_utf8()..].trim_start();
         }
-        // The keywords that become a style, before the name.
         loop {
             if let Some(after) = rest.strip_prefix("static ") {
                 m.is_static = true;
@@ -101,7 +77,6 @@ impl Member {
         }
         let name_end = rest.find(['(', ':', '[', '=', '{']).unwrap_or(rest.len());
         m.name = rest[..name_end].trim().to_string();
-        // A name is one word: a sentence is not a member.
         if m.name.is_empty() || m.name.contains(char::is_whitespace) {
             return None;
         }
@@ -113,12 +88,10 @@ impl Member {
         }
         if let Some(after) = rest.strip_prefix(':') {
             let end = Member::type_end(after);
-            // A colon with no type is not notation (`Responsibilities:`).
             m.ty = Some(after[..end].trim().to_string()).filter(|t| !t.is_empty());
             m.ty.as_ref()?;
             rest = after[end..].trim_start();
         }
-        // `[0..*]` is a multiplicity; `[]` is part of a type (`int[]`), which `type_end` kept.
         if rest.starts_with('[') {
             let end = closing(rest, '[', ']')?;
             m.multiplicity = Some(rest[1..end].trim().to_string()).filter(|t| !t.is_empty());
@@ -145,8 +118,6 @@ impl Member {
         rest.is_empty().then_some(m)
     }
 
-    /// Where a type ends in `Map<String, List<T>>[0..*] = x`: at a `[` that opens a multiplicity
-    /// (not `[]`), an `=` or a `{` outside the brackets `<>` and `()`.
     fn type_end(s: &str) -> usize {
         let mut depth = 0i32;
         let mut chars = s.char_indices().peekable();
@@ -162,7 +133,6 @@ impl Member {
         s.len()
     }
 
-    /// Whether this is an operation.
     #[cfg(test)]
     fn is_operation(&self) -> bool {
         self.params.is_some()
@@ -192,8 +162,6 @@ impl Member {
         out
     }
 
-    /// The line as it is shown: the visibility and the notation, without the keywords `static` and
-    /// `abstract`, which are drawn as a style.
     pub fn shown(&self) -> String {
         match self.visibility {
             Some(v) => format!("{} {}", v.sign(), self.body()),
@@ -201,7 +169,6 @@ impl Member {
         }
     }
 
-    /// The line in its one canonical spelling, keywords included: what `parse` reads back to the same member.
     #[cfg(test)]
     pub fn written(&self) -> String {
         let mut out = String::new();
@@ -219,7 +186,6 @@ impl Member {
     }
 }
 
-/// The name of a stereotype line: `«interface»` or `<<interface>>`.
 pub fn stereotype(line: &str) -> Option<&str> {
     let line = line.trim();
     let inner = line
@@ -229,20 +195,17 @@ pub fn stereotype(line: &str) -> Option<&str> {
     Some(inner.trim()).filter(|name| !name.is_empty())
 }
 
-/// An *object* (an instance) is written `name : Type`, or `: Type` when it has no name (a class name has no single colon).
 fn is_object(name: &str) -> bool {
     let mut colons =
         name.match_indices(':').filter(|(i, _)| !name[..*i].ends_with(':') && !name[i + 1..].starts_with(':'));
     colons.next().is_some_and(|(i, _)| !name[i + 1..].trim().is_empty())
 }
 
-/// A title line of a compartment after the second: `Responsibilities:`.
 fn is_title(line: &str) -> bool {
     let line = line.trim();
     line.strip_suffix(':').is_some_and(|name| !name.is_empty() && !name.contains(':'))
 }
 
-/// Puts a style on every run of a line.
 fn styled(mut spans: Vec<Span>, italic: bool, under: bool, bold: bool) -> Vec<Span> {
     for span in &mut spans {
         span.style.italic |= italic;
@@ -252,12 +215,6 @@ fn styled(mut spans: Vec<Span>, italic: bool, under: bool, bold: bool) -> Vec<Sp
     spans
 }
 
-/// The runs of each line of a box whose text has compartments (`---` lines), from its text, or
-/// `None` when it has none and is not a class: the lines of the text, not of the drawing.
-///
-/// The stereotype is not bold; the name is bold, in italics if the class is abstract (`«abstract»`
-/// or `{abstract}`), underlined if it is an object (`name : Type`); in the other compartments a
-/// `static` member is underlined, an `abstract` one in italics.
 pub fn class_runs(text: &str, rule: &str) -> Option<Vec<Vec<Span>>> {
     let lines: Vec<&str> = text.split('\n').collect();
     if !lines.iter().any(|l| l.trim() == rule) {
@@ -332,16 +289,13 @@ mod tests {
             (m.params.as_deref(), m.ty.as_deref(), m.props.as_slice()),
             (Some("width: int = 2, h: List<T>"), Some("f32"), &["query".to_string()][..])
         );
-        // The properties `static` and `abstract` are styles too; `[]` is an array, not a multiplicity.
         let m = member("~ items: int[] {static}");
         assert_eq!(
             (m.visibility, m.ty.as_deref(), m.multiplicity.as_deref(), m.is_static, m.props.is_empty()),
             (Some(Visibility::Package), Some("int[]"), None, true, true)
         );
-        // Nothing but a name is a member (an attribute with no type); the sign can be missing.
         assert_eq!((member("count").name.as_str(), member("count").visibility), ("count", None));
         assert_eq!(member("+ draw()").shown(), "+ draw()");
-        // What is not notation is not a member: it is drawn as typed.
         for text in ["", "   ", "+", "+ (x)", "see the note: (a", "a(b", "a: b[1", "x {oops"] {
             assert!(Member::parse(text).is_none(), "{text:?}");
         }
@@ -355,7 +309,6 @@ mod tests {
         assert_eq!(member("  -   count  :   int  =  3  ").written(), "- count: int = 3");
     }
 
-    /// A small deterministic generator, for lines nobody wrote by hand.
     struct Dice(u64);
     impl Dice {
         fn pick<'a>(&mut self, of: &[&'a str]) -> &'a str {
@@ -404,7 +357,6 @@ mod tests {
         for line in &lines {
             let m = Member::parse(line).unwrap_or_else(|| panic!("{line:?} is a member"));
             assert_eq!(&m.written(), line, "{line:?}");
-            // And what is shown is the same line, without the keywords.
             let bare = line.replacen("static ", "", 1).replacen("abstract ", "", 1);
             assert_eq!(m.shown(), bare.replacen("static ", "", 1).replacen("abstract ", "", 1), "{line:?}");
         }
@@ -412,7 +364,6 @@ mod tests {
 
     #[test]
     fn never_panics_whatever_the_line() {
-        // Tens of thousands of strange lines: no panic, and a member always writes back to a member.
         let mut dice = Dice(99);
         let bits = [
             "+",
@@ -503,19 +454,15 @@ mod tests {
         assert_eq!(shown[4], "# name()·i");
         assert_eq!(shown[5], "+ plain: int");
         assert_eq!(shown[7], "- helper(x)");
-        // A title of a later compartment, only when it opens it; the colon is dropped.
         assert_eq!(shown[8], "Responsibilities:");
         let runs = class_runs("A\n---\n+ x\n---\nResponsibilities:\n- to be", "---").unwrap();
         assert_eq!(describe(&runs[4]), "Responsibilities·b·i");
-        // An object is underlined; an enumeration's literals are not members.
         let runs = class_runs("order : Order\n---\n+ total = 3", "---").unwrap();
         assert_eq!(describe(&runs[0]), "order : Order·b·u");
         let runs = class_runs("«enumeration»\nColor\n---\nRED\n+ static GREEN", "---").unwrap();
         assert_eq!((describe(&runs[3]), describe(&runs[4])), ("RED".into(), "+ static GREEN".into()));
-        // `{abstract}` after the name does the same as the stereotype, and is not drawn.
         let runs = class_runs("Shape {abstract}\n---\n", "---").unwrap();
         assert_eq!(describe(&runs[0]), "Shape·b·i");
-        // The marks of notes still work in the text, and a box with no compartment is no class.
         let runs = class_runs("A\n---\n+ **x**: int", "---").unwrap();
         assert_eq!(describe(&runs[2]), "+ |x·b|: int");
         assert!(class_runs("Just a box", "---").is_none() && class_runs("", "---").is_none());

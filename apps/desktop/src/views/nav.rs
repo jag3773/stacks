@@ -1,6 +1,3 @@
-//! Navigation: an always-visible icon rail, and a panel (vault
-//! tree, recent notes, graph or tags) that shares the window with the note.
-
 use logic::dock;
 use platform::config;
 use std::{
@@ -42,26 +39,18 @@ actions!(
         Trash
     ]
 );
-// The entries of a row's menu that have no other way, for the open file, from the palette.
 actions!(nav, [OpenAside, SetIcon, ShowFolder, CopyLink, CopyPath, CopyRelative, Reveal, MoveTo]);
 
-/// Width of the rail and height of a row, at the interface's scale 1 (`Theme::px`).
 pub const RAIL: f32 = 40.;
 pub const ROW: f32 = 28.;
-/// Indent of a tree row per level of depth, at scale 1.
 pub const INDENT: f32 = 16.;
 pub const LIST_W: Pixels = px(logic::dock::LIST_W);
-/// Width the panel and the comments column always leave to the note.
 pub const NOTE_MIN: Pixels = px(200.);
-/// Ground between two sheets and around the window's edges (none on the rail's side).
 pub const GAP: Pixels = px(10.);
-/// Handle between the panel and the note: the gap itself, so that dragging it needs no thin line.
 pub const DIVIDER: Pixels = GAP;
 
 pub use logic::dock::{Mode, Panel};
 
-/// Where a tool's list stands. The active tool's view lives in `Nav` itself, where every gesture
-/// of the panel finds it; the others wait in `Nav::parked` (`Nav::activate`).
 #[derive(Default)]
 pub struct View {
     mode: Mode,
@@ -71,69 +60,51 @@ pub struct View {
     reveal: bool,
 }
 
-/// Narrowest detail (a note's folder) worth showing; under it, it is hidden.
 pub const DETAIL_MIN: f32 = 40.;
 
-/// Context menu: where it opens and the targeted row (`None`: the vault itself).
 #[derive(Default)]
 pub struct Menu {
     at: Point<Pixels>,
     target: Option<PathBuf>,
-    /// Right click in the note and not in the tree: the targeted link, if there is one.
     text: Option<Option<Link>>,
-    /// This right click in the note targets a comment.
     commented: bool,
-    /// Opened by a block's handle: the block's gestures.
     block: bool,
-    /// Right click on a tab: what to close.
     tab: Option<usize>,
-    /// Share/export menu, pinned to the document tab that opened it.
     share: Option<usize>,
-    /// `at` is its bottom left corner, not its top one: it opens over what is under it.
     above: bool,
-    /// The entry the arrow keys are on.
     chosen: Option<usize>,
-    /// What had the focus before it opened, to give it back.
     back: Option<FocusHandle>,
 }
 
 impl Menu {
-    /// On a row of the panel, or on the panel itself (`None`: the vault).
     pub fn on_entry(at: Point<Pixels>, target: Option<PathBuf>) -> Self {
         Menu { at, target, ..Default::default() }
     }
 
-    /// On a tab.
     pub fn on_tab(at: Point<Pixels>, tab: usize) -> Self {
         Menu { at, tab: Some(tab), ..Default::default() }
     }
 
-    /// In the note: on `link` if there is one, on a comment if `commented`.
     pub fn in_text(at: Point<Pixels>, link: Option<Link>, commented: bool) -> Self {
         Menu { at, text: Some(link), commented, ..Default::default() }
     }
 
-    /// By a block's handle.
     pub fn on_block(at: Point<Pixels>) -> Self {
         Menu { at, text: Some(None), block: true, ..Default::default() }
     }
 
-    /// Share / Export, for the document of the tab `pane`.
     pub fn share(at: Point<Pixels>, pane: usize) -> Self {
         Menu { at, share: Some(pane), ..Default::default() }
     }
 
-    /// Opens upwards from its place.
     pub fn above(self) -> Self {
         Menu { above: true, ..self }
     }
 
-    /// Opened from the keyboard: the arrows start on the first entry.
     pub fn by_keys(self) -> Self {
         Menu { chosen: Some(0), ..self }
     }
 
-    /// `back` takes the focus again when the menu closes.
     pub fn with_back(self, back: Option<FocusHandle>) -> Self {
         Menu { back, ..self }
     }
@@ -142,7 +113,6 @@ impl Menu {
         self.at
     }
 
-    /// The corner of the menu that is at its place.
     pub fn corner(&self) -> gpui::Anchor {
         if self.above { gpui::Anchor::BottomLeft } else { gpui::Anchor::TopLeft }
     }
@@ -193,30 +163,23 @@ pub enum Do {
     NewDiagram,
     NewBase,
     NewFolder,
-    /// A note born from a template, in the targeted folder.
     FromTemplate,
     Rename,
-    /// Into a folder chosen in a list: what dragging does, from the keys.
     MoveTo,
     Duplicate,
     Trash,
     CopyLink,
     CopyPath,
     CopyRelative,
-    /// The bibliography of a folder, of a list, of what a note cites, or of the sources selected.
     CopyBibliography,
-    /// The batch actions on the references of the menu, then what is done to one.
     EditReferences,
     RefreshSource,
     FindPdf,
     CopyCitation,
     SendToTablet,
     Reveal,
-    /// Opens the icon grid for the targeted row.
     Icon,
-    /// Shows the targeted folder as a list page.
     List,
-    // Note menu.
     Cut,
     Copy,
     Paste,
@@ -228,25 +191,20 @@ pub enum Do {
     Code,
     Link,
     Comment,
-    /// The chosen lines as a bulleted, numbered or task list, or as text.
     Bullets,
     Numbered,
     Tasks,
     Plain,
-    /// A gesture on the cursor's table.
     Table(editor::TableOp),
-    /// A gesture on the handle's block.
     Block(editor::BlockOp),
     OpenLink,
     CopyAddress,
-    // Tab menu.
     CloseTab,
     CloseOtherTabs,
     CloseTabsInPane,
     ReopenTab,
 }
 
-/// Formats available from the current document's sharing menu.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Share {
     MarkdownCopy,
@@ -281,8 +239,6 @@ impl Share {
 }
 
 impl Do {
-    /// The shortcut that does the same as this menu entry, as currently in force;
-    /// nothing when the action has none.
     pub fn keys(self, cx: &gpui::App) -> String {
         use crate::{ui::keys::of, views::editor};
         match self {
@@ -322,17 +278,14 @@ impl Do {
             Do::Plain => of(cx, &editor::ListText),
             Do::Table(op) => of(cx, op.action().as_ref()),
             Do::Block(op) => of(cx, op.action().as_ref()),
-            // Not a binding, but the gesture that does the same.
             Do::OpenLink => format!("{}+{}", crate::ui::keys::MOD, tr("click", "clic")),
             _ => String::new(),
         }
     }
 }
 
-/// Tree row being dragged and dropped; drawn under the pointer.
 #[derive(Clone)]
 pub struct Dragged {
-    /// The grabbed row, or the whole multiple selection if it is part of it.
     pub paths: Vec<PathBuf>,
     pub name: String,
     pub theme: Theme,
@@ -359,69 +312,40 @@ pub struct Nav {
     mode: Mode,
     panel: Panel,
     list_w: Pixels,
-    /// Width of the graph; zero: half the window.
     graph_w: Pixels,
     dragging: bool,
-    /// Selected row (note or folder).
     sel: Option<PathBuf>,
-    /// The row it was chosen on, among those that show the same file.
     sel_row: usize,
-    /// Multiple selection (Ctrl+click, Shift+click); empty as long as a single row
-    /// is chosen. `sel` is then the row Shift+click extends from.
     marked: HashSet<PathBuf>,
-    /// The displayed document the selection last followed: when another one shows (tab, pane,
-    /// picture, table…), the selection moves to it, and is free again until the next change.
     followed: Option<PathBuf>,
-    /// Where the selected row was drawn: the menu opened from the keys opens under it.
     sel_at: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<Pixels>>>>,
-    /// Note whose backlinks the panel shows: the last opened one, not the one being
-    /// browsed in preview, otherwise the list would change under the selection.
     anchor: Option<PathBuf>,
-    /// Day chosen in the calendar, which shows its month.
     day: Date,
-    /// Expanded folders.
     open: HashSet<PathBuf>,
-    /// Rows of the last frame, and the fingerprint of what they are drawn from.
     rows: Vec<Row>,
     rows_from: u64,
     scroll: UniformListScrollHandle,
-    /// Bring the selection on screen at the next frame.
     reveal: bool,
-    /// The folder unfolded last, when, and which unfolding it was: its rows fade in for `FADE`.
     unfolded: Option<(PathBuf, std::time::Instant, u32)>,
-    /// The system draws the title bar (macOS, Windows): the rail does not have to serve as a
-    /// handle to move the window.
     native_bar: bool,
-    // Left edge and width of the window content, at the last frame.
     left: Pixels,
     total: Pixels,
-    /// Width reserved to the right of the note (the comments column): the panel leaves it free.
     aside: Pixels,
-    /// The views of the tools other than the active one (`mode`).
     parked: HashMap<Mode, View>,
-    /// The tools shown in the left dock, top to bottom (one, as the panel always was, unless more
-    /// are stacked).
     left_shown: Vec<Mode>,
-    /// The tools that live in the right dock (none at first), those shown there top to bottom,
-    /// and its width.
     right: Vec<Mode>,
     right_shown: Vec<Mode>,
     right_w: Pixels,
     right_dragging: bool,
-    /// Tools stacked in a dock and folded down to their header.
     folded: HashSet<Mode>,
-    /// The size of the window, written beside the panel in its file (`shell/window_size.rs`).
     window: Option<(f32, f32)>,
 }
 
 impl Nav {
-    /// Restores the panel as it was when the app closed.
     pub fn new(focus: FocusHandle) -> Self {
         Self::from_line(focus, &config::load(config::File::Layout))
     }
 
-    /// The panel another vault had (`line`, as `line()` writes it): its views, docks and widths come back;
-    /// what pointed into the vault left (selection, open folders) is reset.
     pub fn restore(&mut self, line: &str) {
         let (native_bar, window) = (self.native_bar, self.window);
         *self = Self::from_line(self.focus.clone(), line);
@@ -429,7 +353,6 @@ impl Nav {
         self.save();
     }
 
-    /// The panel as `line()` wrote it; an empty or unknown line gives the default panel.
     fn from_line(focus: FocusHandle, line: &str) -> Self {
         let saved = dock::parse(line);
         Self {
@@ -471,14 +394,11 @@ impl Nav {
         config::keep(config::File::Layout, &format!("{}\n", dock::write(&self.layout())));
     }
 
-    /// The window has a new size: it is written with the panel.
     pub fn keep_window(&mut self, size: (f32, f32)) {
         self.window = Some(size);
         self.save();
     }
 
-    /// The panel on one line: the left view, the panel's state and widths, then the docks. A vault or a named
-    /// layout keeps this line: the size of the window is not in it.
     pub fn line(&self) -> String {
         dock::write(&dock::Layout { window: None, ..self.layout() })
     }
@@ -514,13 +434,10 @@ impl Nav {
         self.panel = panel;
     }
 
-    /// The panel takes the whole window, or gives the note its place back.
     pub fn toggle_full(&mut self) {
         self.panel = if self.panel == Panel::Full { Panel::Split } else { Panel::Full };
     }
 
-    /// The panel's border dragged to `x` (from the panel's left edge), in a content `room` wide:
-    /// near the rail it collapses onto it, near the other edge it takes the whole window.
     pub fn drag_to(&mut self, x: Pixels, room: Pixels) {
         self.panel = if x < px(100.) {
             Panel::Rail
@@ -536,7 +453,6 @@ impl Nav {
         self.list_w
     }
 
-    /// Tests size the panel this way.
     #[cfg(test)]
     pub fn set_list_w(&mut self, w: Pixels) {
         self.list_w = w;
@@ -570,12 +486,10 @@ impl Nav {
         self.right_w = w;
     }
 
-    /// A gesture ended: no border is being dragged.
     pub fn stop_dragging(&mut self) {
         (self.dragging, self.right_dragging) = (false, false);
     }
 
-    /// The tools shown in each dock, for tests.
     #[cfg(test)]
     pub fn left_shown(&self) -> &Vec<Mode> {
         &self.left_shown
@@ -586,7 +500,6 @@ impl Nav {
         &self.right_shown
     }
 
-    /// The tools that live in the right dock.
     pub fn right(&self) -> &Vec<Mode> {
         &self.right
     }
@@ -595,7 +508,6 @@ impl Nav {
         &self.folded
     }
 
-    /// Selected row (note or folder).
     pub fn sel(&self) -> &Option<PathBuf> {
         &self.sel
     }
@@ -620,8 +532,6 @@ impl Nav {
         self.marked.clear();
     }
 
-    /// Ctrl+click on row `ix` (`extend`: Shift+click) of the rows drawn: adds it to the multiple
-    /// selection or removes it, or extends the selection from the chosen row to it.
     pub fn mark(&mut self, ix: usize, extend: bool) {
         let Some(path) = self.rows.get(ix).map(|r| r.path.clone()) else {
             return;
@@ -631,14 +541,12 @@ impl Nav {
             self.marked = self.rows[from.min(ix)..=from.max(ix)].iter().map(|r| r.path.clone()).collect();
             self.sel.get_or_insert(path);
         } else {
-            // The row already selected is part of the batch.
             if self.marked.is_empty() {
                 self.marked.extend(self.sel.take());
             }
             if !self.marked.remove(&path) {
                 self.marked.insert(path.clone());
             }
-            // Removed, it leaves its chosen-row place to another of the batch.
             let other = self.rows.iter().map(|r| &r.path).find(|p| self.marked.contains(*p)).cloned();
             self.sel = if self.marked.contains(&path) { Some(path) } else { other.or(Some(path)) };
         }
@@ -672,7 +580,6 @@ impl Nav {
         self.day = day;
     }
 
-    /// Expanded folders.
     pub fn open(&self) -> &HashSet<PathBuf> {
         &self.open
     }
@@ -681,12 +588,10 @@ impl Nav {
         self.open = open;
     }
 
-    /// Expands a folder (no fade: see `unfold`).
     pub fn open_dir(&mut self, dir: PathBuf) {
         self.open.insert(dir);
     }
 
-    /// Folds a folder; whether it was expanded.
     pub fn close_dir(&mut self, dir: &Path) -> bool {
         self.open.remove(dir)
     }
@@ -695,7 +600,6 @@ impl Nav {
         self.open.clear();
     }
 
-    /// Rows of the last frame, and the fingerprint of what they are drawn from.
     pub fn rows(&self) -> &[Row] {
         &self.rows
     }
@@ -716,7 +620,6 @@ impl Nav {
         &self.scroll
     }
 
-    /// The rows of a tool's list, whether its view is the active one or waits.
     pub fn rows_of(&self, mode: Mode) -> &[Row] {
         match mode == self.mode {
             true => &self.rows,
@@ -724,7 +627,6 @@ impl Nav {
         }
     }
 
-    /// The scroll of a tool's list, whether its view is the active one or waits; none for a tool never shown.
     pub fn scroll_of(&self, mode: Mode) -> Option<&UniformListScrollHandle> {
         match mode == self.mode {
             true => Some(&self.scroll),
@@ -732,12 +634,10 @@ impl Nav {
         }
     }
 
-    /// The selection comes on screen at the next frame.
     pub fn set_needs_reveal(&mut self, on: bool) {
         self.reveal = on;
     }
 
-    /// Whether the selection is to come on screen, which it does once.
     pub fn take_reveal(&mut self) -> bool {
         std::mem::take(&mut self.reveal)
     }
@@ -750,7 +650,6 @@ impl Nav {
         self.native_bar = on;
     }
 
-    /// Left edge and width of the window content, at the last frame; set while drawing.
     pub fn left(&self) -> Pixels {
         self.left
     }
@@ -771,15 +670,12 @@ impl Nav {
         self.aside = aside;
     }
 
-    /// A panel that took the whole window gives the note its place back.
     pub fn give_note_room(&mut self) {
         if self.panel == Panel::Full {
             self.panel = Panel::Split;
         }
     }
 
-    /// The tools drawn in the left dock (or the right one), top to bottom: those shown there that
-    /// live there and are not open as a tab (`tabs`: the tools that are).
     pub fn dock_tools(&self, right: bool, tabs: &[Mode]) -> Vec<Mode> {
         let shown = if right { &self.right_shown } else { &self.left_shown };
         shown.iter().copied().filter(|m| self.right.contains(m) == right && !tabs.contains(m)).collect()
@@ -793,14 +689,11 @@ impl Nav {
         self.panel != Panel::Full && !self.dock_tools(true, tabs).is_empty()
     }
 
-    /// The tool is drawn in a dock that is open.
     pub fn docked(&self, mode: Mode, tabs: &[Mode]) -> bool {
         self.left_open(tabs) && self.dock_tools(false, tabs).contains(&mode)
             || self.right_open(tabs) && self.dock_tools(true, tabs).contains(&mode)
     }
 
-    /// The tool's view comes into `Nav` and its dock opens on it: alone, as the panel always did,
-    /// unless it is already shown there with others.
     pub fn put_tool(&mut self, mode: Mode, tabs: &[Mode]) {
         let right = self.right.contains(&mode);
         if !self.docked(mode, tabs) {
@@ -816,11 +709,8 @@ impl Nav {
         self.activate(mode);
     }
 
-    /// The tool joins the others of its dock, at the bottom, and is the active one (the caller
-    /// has checked that it is not shown).
     pub fn stack_tool(&mut self, mode: Mode, tabs: &[Mode]) {
         let right = self.right.contains(&mode);
-        // A folded left dock opens on this tool alone.
         let fresh = !right && !self.left_open(tabs);
         let stack = if right { &mut self.right_shown } else { &mut self.left_shown };
         if fresh {
@@ -836,8 +726,6 @@ impl Nav {
         self.reveal = true;
     }
 
-    /// The tool leaves its dock's stack; the last one of the left dock folds the panel onto its
-    /// rail instead, so that it comes back the same.
     pub fn hide_tool(&mut self, mode: Mode, tabs: &[Mode]) {
         match self.right.contains(&mode) {
             true => self.right_shown.retain(|m| *m != mode),
@@ -846,8 +734,6 @@ impl Nav {
         }
     }
 
-    /// The tool the keys go to when `hide_tool` left the dock `right`: the first one in sight in
-    /// that dock, else in the other.
     pub fn next_docked(&self, right: bool, tabs: &[Mode]) -> Option<Mode> {
         self.dock_tools(right, tabs)
             .first()
@@ -856,22 +742,17 @@ impl Nav {
             .filter(|m| self.docked(*m, tabs))
     }
 
-    /// A tool stacked in a dock folds down to its header, or unfolds.
     pub fn toggle_fold(&mut self, mode: Mode) {
         if !self.folded.remove(&mode) {
             self.folded.insert(mode);
         }
     }
 
-    /// The right dock's border follows the pointer.
     pub fn drag_right(&mut self, x: Pixels) {
         self.right_w = (self.left + self.total - x).max(px(160.));
     }
 
-    /// Puts `mode` at place `at` of the stack of the right dock (`right`) or the left one; it is
-    /// shown there and active. The left dock, left without tools, folds onto its rail.
     pub fn place_tool(&mut self, mode: Mode, right: bool, at: usize, tabs: &[Mode]) {
-        // The place counts the tools drawn; the tool itself, if it was above, leaves a gap.
         let drawn = self.dock_tools(right, tabs);
         let at = match drawn.iter().position(|m| *m == mode) {
             Some(was) if was < at => at - 1,
@@ -888,7 +769,6 @@ impl Nav {
                 &mut self.right_shown
             }
             false => {
-                // A folded left dock opens on this tool alone.
                 if !left_drawn {
                     self.left_shown.clear();
                 }
@@ -903,7 +783,6 @@ impl Nav {
                     self.panel = Panel::Split;
                 }
             }
-            // Its last tool gone, the left dock shows another one that lives there; none left, it folds.
             (true, true) => match Mode::ALL.into_iter().find(|m| !self.right.contains(m) && !tabs.contains(m)) {
                 Some(other) => self.left_shown = vec![other],
                 None => self.panel = Panel::Rail,
@@ -915,7 +794,6 @@ impl Nav {
         self.reveal = true;
     }
 
-    /// The tool's view comes into `Nav`, the active one's goes to wait.
     pub fn activate(&mut self, mode: Mode) {
         if self.mode == mode {
             return;
@@ -929,19 +807,16 @@ impl Nav {
         self.parked.insert(view.mode, view);
     }
 
-    /// The tool alone in the left dock, its view in `Nav` (tests set the panel this way).
     #[cfg(test)]
     pub fn show_alone(&mut self, mode: Mode) {
         self.activate(mode);
         self.left_shown = vec![mode];
     }
 
-    /// The first tool of the left dock: the panel's mode, as older files say it.
     fn left_mode(&self) -> Mode {
         self.left_shown.first().copied().unwrap_or(self.mode)
     }
 
-    /// The tool that sets the left dock's width: the graph alone takes its own.
     pub fn width_mode(&self) -> Mode {
         match self.left_shown.as_slice() {
             [only] => *only,
@@ -949,14 +824,12 @@ impl Nav {
         }
     }
 
-    /// Selects the note and expands the folders leading to it.
     pub fn reveal(&mut self, path: &Path) {
         self.sel = Some(path.to_path_buf());
         self.open.extend(path.ancestors().skip(1).map(Path::to_path_buf));
         self.reveal = true;
     }
 
-    /// Width of the panel next to the note, in the shown mode.
     pub fn width(&mut self) -> &mut Pixels {
         match self.width_mode() {
             Mode::Graph => &mut self.graph_w,
@@ -964,7 +837,6 @@ impl Nav {
         }
     }
 
-    /// Folder where to create a note from the tree: the selection's.
     pub fn target_dir(&self) -> Option<PathBuf> {
         if self.panel == Panel::Rail || self.mode != Mode::Tree {
             return None;
@@ -973,17 +845,13 @@ impl Nav {
     }
 }
 
-/// The folder a new file goes in when `sel` is selected in the tree: itself if it is a folder, otherwise the
-/// folder it is in (a note, a picture, a diagram, a table: none of them can hold a file).
 impl Nav {
-    /// Opens a folder of the tree and remembers it, so that its rows fade in.
     pub fn unfold(&mut self, dir: PathBuf) {
         let seq = self.unfolded.as_ref().map_or(0, |u| u.2.wrapping_add(1));
         self.unfolded = Some((dir.clone(), std::time::Instant::now(), seq));
         self.open.insert(dir);
     }
 
-    /// Whether the row at `path` came with the last unfolding and is still fading in: the id of its fade.
     pub fn fading(&self, path: &Path) -> Option<u32> {
         let (dir, at, seq) = self.unfolded.as_ref()?;
         (at.elapsed() < crate::ui::widgets::FADE && path.starts_with(dir) && path != dir).then_some(*seq)
@@ -994,26 +862,17 @@ pub fn folder_of(sel: &Path) -> Option<PathBuf> {
     if sel.is_dir() { Some(sel.to_path_buf()) } else { sel.parent().map(Path::to_path_buf) }
 }
 
-/// What a list page shows: the names of its columns, then its notes with their cells.
 pub type Listed = (Vec<String>, Vec<(PathBuf, Vec<String>)>);
 
-/// A list, and what it was made from: the filter, then the state of the vault.
 type Made = (String, [u64; 3], Rc<Listed>);
 
-/// List page shown in place of the note.
 pub struct Listing {
-    /// The folder, or the tag (`#tag`), whose notes are listed.
     of: PathBuf,
-    /// The sorting column (0: the name), and whether it is reversed.
     by: usize,
     back: bool,
-    /// What is typed keeps the rows that contain it.
     filter: Entity<Field>,
-    /// Cell being rewritten: the note, the key, its field.
     edit: Option<(PathBuf, String, Entity<Field>)>,
-    /// The page's scroll: only the rows near the window are built.
     scroll: gpui::ScrollHandle,
-    /// What it shows, kept from one frame to the next.
     listed: RefCell<Option<Made>>,
 }
 
@@ -1054,14 +913,11 @@ impl Listing {
         &self.scroll
     }
 
-    /// Sorts by this column; asking again reverses the order.
     pub fn sort_by(&mut self, col: usize) {
         (self.back, self.by) = (self.by == col && !self.back, col);
         self.listed.take();
     }
 
-    /// What it shows, made by `make` only if the filter or the vault (`state`) changed: a frame asks for it, and it
-    /// goes through every note.
     pub fn listed(&self, filter: &str, state: [u64; 3], make: impl FnOnce() -> Listed) -> Rc<Listed> {
         if let Some((words, of, listed)) = &*self.listed.borrow()
             && (words.as_str(), *of) == (filter, state)
@@ -1091,11 +947,9 @@ mod tests {
     #[test]
     fn a_row_splits_its_extension_off_a_file_name_only() {
         let row = |file: &str, name: &str, dir| Row { path: PathBuf::from(file), name: name.into(), depth: 0, dir };
-        // A note's name has no `.md` (its dot is part of the name); a folder is never split.
         assert_eq!(row("n.v2.md", "n.v2", None).split(), ("n.v2", ""));
         assert_eq!(row("Dossier.v2", "Dossier.v2", Some(false)).split(), ("Dossier.v2", ""));
         assert_eq!(row("t/a.csv", "a.csv", None).split(), ("a", ".csv"));
-        // The ellipsis goes into the name, the extension stays whole.
         let width = |t: &str| t.chars().count() as f32;
         let (stem, ext) = split_ext("Très longue note de réunion.pdf");
         let cut = ellipsize(stem, 16. - width(ext), width);
@@ -1131,14 +985,12 @@ mod tests {
         for file in ["note.md", "schéma.svg", "photo.png", "table.csv", "sans extension", "Dossier.v2/dedans.md"] {
             fs::write(root.join(file), "").unwrap();
         }
-        // A folder is its own target, even with a dot in its name; every file gives the folder it is in.
         assert_eq!(folder_of(&root.join("Dossier.v2")), Some(root.join("Dossier.v2")));
         assert_eq!(folder_of(&root), Some(root.clone()));
         for file in ["note.md", "schéma.svg", "photo.png", "table.csv", "sans extension"] {
             assert_eq!(folder_of(&root.join(file)), Some(root.clone()), "{file}");
         }
         assert_eq!(folder_of(&root.join("Dossier.v2/dedans.md")), Some(root.join("Dossier.v2")));
-        // What is not there any more (removed outside) is looked for beside, never inside; the root of the disk is its own folder.
         assert_eq!(folder_of(&root.join("disparu.svg")), Some(root.clone()));
         assert_eq!(folder_of(Path::new("/")), Some(PathBuf::from("/")));
     }

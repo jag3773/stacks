@@ -1,6 +1,3 @@
-//! Saving a file that cannot be merged, such as a table or a drawing: what another program wrote in it since it
-//! was read is kept beside it, as a sync conflict is.
-
 use std::{
     fs,
     io::{self, Read},
@@ -16,10 +13,8 @@ use crate::{
     swap::replace_if,
 };
 
-/// How many versions of another program one save puts aside before it gives up.
 const TRIES: usize = 5;
 
-/// What a file held when it was last read or written here. `None`: it was not there.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Seen(Option<[u8; 32]>);
 
@@ -28,7 +23,6 @@ impl Seen {
         Seen(Some(Sha256::digest(content).into()))
     }
 
-    /// Read by pieces: a table may hold a hundred megabytes.
     fn of(path: &Path) -> io::Result<Seen> {
         let mut file = match fs::File::open(path) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Seen(None)),
@@ -46,13 +40,6 @@ impl Seen {
     }
 }
 
-/// Writes the file with `fill`, and says what it holds now. If it does not hold what was `seen`, another program
-/// wrote it: that version goes first in a file named by `beside`, and into `kept`. When it cannot be kept, nothing
-/// is written. A file deleted since is made again.
-///
-/// `fill` is called again if the file changes at the very moment it is replaced.
-// ponytail: the old file and the new one are read whole at each save, to compare them; it doubles the time of a
-// save of a very big table.
 pub fn write<E: From<io::Error>>(
     path: &Path,
     mut seen: Seen,
@@ -92,7 +79,6 @@ pub fn write<E: From<io::Error>>(
     Err(io::Error::other(why).into())
 }
 
-/// Never over a file: one that takes the name meanwhile leaves the next one free.
 fn put_aside(content: &[u8], beside: &impl Fn() -> PathBuf) -> io::Result<PathBuf> {
     loop {
         let to = beside();
@@ -127,7 +113,6 @@ mod tests {
         let root = TempDir::new("keep");
         let path = root.join("a.csv");
         let read = |path: &Path| fs::read_to_string(path).unwrap();
-        // No file yet, then our own text: nothing to keep.
         let (seen, kept) = save(&path, Seen::default(), "one").unwrap();
         assert!(kept.is_empty() && seen == Seen::new(b"one"));
         let (seen, kept) = save(&path, seen, "two").unwrap();
@@ -135,7 +120,6 @@ mod tests {
         fs::write(&path, "new").unwrap();
         let (seen, kept) = save(&path, seen, "three").unwrap();
         assert_eq!((read(&path), read(&kept[0]), kept.len()), ("three".into(), "new".into(), 1));
-        // Deleted since: made again. There although it was not: kept.
         fs::remove_file(&path).unwrap();
         assert!(save(&path, seen, "four").unwrap().1.is_empty() && read(&path) == "four");
         let (_, kept) = save(&path, Seen::default(), "five").unwrap();
@@ -154,8 +138,6 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), "theirs");
     }
 
-    /// Every save of another program is in the file or in a copy, whatever the moment. It waits to see each one before
-    /// the next: a save it replaced itself, while the first was being given back, is not one we lost.
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn a_program_that_never_stops_saving_loses_nothing() {
@@ -164,7 +146,6 @@ mod tests {
         let path = root.join("a.csv");
         fs::write(&path, "0").unwrap();
         let done = AtomicBool::new(false);
-        // Long enough that the other program often saves between our look at the file and the exchange.
         let long = |line: &str| format!("{line}\n{}", "x".repeat(1 << 18));
         let holds = |path: &Path, text: &str| {
             let mut start = vec![0; text.len() + 1];
@@ -182,9 +163,7 @@ mod tests {
                     let text = format!("their {n}");
                     fs::write(root.join("other"), long(&text)).unwrap();
                     fs::rename(root.join("other"), &path).unwrap();
-                    // Our saves need time to go through, and theirs must fall at every moment of them.
                     std::thread::sleep(Duration::from_micros(*n as u64 * 733 % 9000));
-                    // While it is given back it is nowhere, for a moment. One that is lost never comes back.
                     let end = Instant::now() + Duration::from_secs(5);
                     while !kept(&text) {
                         if Instant::now() > end {

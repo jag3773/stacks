@@ -1,6 +1,3 @@
-//! Notes of the Kindle Highlights plugin, ported from the pure half of the plugin's `kindle.test.ts`. The
-//! other half completes notes in a vault: it comes with completion.
-
 use library::kindle::*;
 use logic::front::{PropertyValue, properties};
 
@@ -112,13 +109,11 @@ fn highlights_are_added_once() {
     let reference = "# Accelerate\n\nMy notes.\n";
     let kindle = format!("# Accelerate\n\n## Kindle highlights\n\n{HIGHLIGHTS}\n");
     let once = add_kindle_highlights(reference, &kindle).unwrap();
-    // The title is left out, and so is the separator at the end.
     let added = HIGHLIGHTS.strip_suffix("\n\n---").unwrap();
     assert_eq!(once, format!("{reference}\n## Kindle highlights\n\n{added}\n"));
     assert_eq!(add_kindle_highlights(&once, &kindle), None);
     let edited = once.replace("Speed depends on stability.", "Speed depends on stability (my edit).");
     assert_eq!(add_kindle_highlights(&edited, HIGHLIGHTS), None, "an edited highlight keeps its block ID");
-    // An old line separator ends a line too.
     assert_eq!(add_kindle_highlights(&once, "Edited. ^ref-11111 \u{2028}more"), None);
     let more = add_kindle_highlights(&once, &format!("{HIGHLIGHTS}\n\nNew one. ^ref-33333")).unwrap();
     assert!(more.ends_with(" ^ref-22222\n\nNew one. ^ref-33333\n"), "{more}");

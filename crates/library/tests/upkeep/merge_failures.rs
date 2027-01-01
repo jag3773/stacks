@@ -1,6 +1,3 @@
-//! The disk refuses at each single step of a merge, in turn, once or from there on. Nothing may be lost,
-//! and the same merge done again must end as if nothing had happened.
-
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering::SeqCst},
@@ -16,7 +13,6 @@ use logic::path::VaultPath;
 
 use super::{library_over, *};
 
-/// A disk that counts what it is asked, and refuses from one request to another.
 #[derive(Default)]
 struct Failing {
     disk: MemoryVault,
@@ -94,7 +90,6 @@ const FILES: [(&str, &str); 6] = [
     ("two.md", "---\nrelated: \"[[b]]\"\n---\n[c](References/c.md)\n"),
     ("three.md", "Nothing.\n"),
 ];
-/// What must be somewhere in the notes at every moment.
 const PRECIOUS: [&str; 9] =
     ["Mine, see", "From b, see", "From c, see", "publisher: P", "id: 1", "place: Q", "> [!quote] Marked", "x", "y"];
 
@@ -116,7 +111,6 @@ fn everything(vault: &Failing) -> Vec<(String, String)> {
     vault.disk.paths().into_iter().map(|p| (p.clone(), vault.disk.text(&p).unwrap())).collect()
 }
 
-/// No link leads to a note that is gone.
 fn assert_no_link_is_lost(vault: &Failing, step: usize) {
     for (p, text) in everything(vault) {
         for link in library::links::find_links(&text) {
@@ -144,15 +138,12 @@ fn a_merge_that_fails_at_any_step_loses_nothing_and_ends_the_same_once_done_agai
             let all = plans(&library, &vault);
             vault.refuse(step, if from_there_on { usize::MAX } else { step + 1 });
             let r = go(&library, &all);
-            // `VaultLinks` lists the files for each link and says nothing of a refusal: the merge must then
-            // have found the link by itself.
             let why = r.stopped.as_ref().map(ToString::to_string).unwrap_or_default();
             assert_eq!(why.contains("refused"), r.merged < DROPS.len(), "step {step}: {why}");
             let notes: String = everything(&vault).into_iter().map(|(_, text)| text).collect();
             assert!(PRECIOUS.iter().all(|p| notes.contains(p)), "step {step}: {notes}");
             assert_eq!(vault.disk.trashed().len(), r.merged, "step {step}");
             assert_no_link_is_lost(&vault, step);
-            // What was already done is said, as soon as something is.
             let changed = vault.disk.log().iter().filter(|(op, _)| *op == Op::Write).count() > 0;
             if changed && r.merged == 0 {
                 assert!(why.contains("a contient déjà tout"), "step {step}: {why}");

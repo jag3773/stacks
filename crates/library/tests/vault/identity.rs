@@ -24,7 +24,6 @@ fn isbn_10_and_13_are_the_same_reference_both_ways() {
     assert_eq!(found("9791034304370"), None, "979 is another book");
 }
 
-/// An ISBN written without quotes is a number for YAML.
 #[test]
 fn an_isbn_read_as_a_number_still_matches() {
     let s = with(&[("References/a.md", "---\nisbn: 9780143128373\n---\n")]);
@@ -57,19 +56,16 @@ fn an_original_capture_url_still_matches_after_the_note_took_a_canonical_one() {
             clipped: Some(&clipped),
         };
         let filed = lib.complete(&path("Inbox/first.md"), &what).unwrap();
-        // The index has not seen the note yet.
         assert_eq!(lib.find_existing(&url(original), None).unwrap(), Some(filed.clone()));
         assert_eq!(lib.find_existing(&url("https://example.com/canonical/"), None).unwrap(), Some(filed.clone()));
         filed
     });
     assert_eq!(s.prop(filed.as_str(), "url").as_deref(), Some("https://example.com/canonical"));
-    // Later, only the properties of the note can match.
     s.clock.advance(60_000);
     s.vault.thaw_index();
     assert_eq!(s.library.find_existing(&url(original), None).unwrap(), Some(filed));
 }
 
-/// Another device filed the source, and the index has not read the note that came by sync.
 #[test]
 fn a_note_the_index_does_not_know_is_read_from_the_disk() {
     let s = with(&[]);

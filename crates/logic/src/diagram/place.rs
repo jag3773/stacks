@@ -1,30 +1,20 @@
-//! Where a shape sits when nobody placed it: a size that follows its text, and a layer under
-//! what points to it. The Mermaid import lays a diagram out this way, and so does an agent
-//! that names shapes without giving them a place.
-
 use std::collections::HashSet;
 
 use super::{Diagram, LINE, RULE, snap};
 
-/// Width and height of a box that holds these lines, at least `min`.
 pub fn fit(lines: &[String], min: (f32, f32)) -> (f32, f32) {
     let rules = lines.iter().filter(|l| l.as_str() == RULE).count() as f32;
     let wide = lines.iter().map(|l| Diagram::guess_width(l)).fold(0., f32::max);
     ((wide + 28.).max(min.0).ceil(), ((lines.len() as f32 - rules) * LINE + rules * 8. + 18.).max(min.1).ceil())
 }
 
-/// Places boxes of these sizes by layers: each is under what points to it (`edges` run from the upper to
-/// the lower; one that closes a loop is not counted), centred in its layer. Returns the top left corner
-/// of each, and the size of the whole.
 pub fn layered(sizes: &[(f32, f32)], edges: &[(usize, usize)]) -> (Vec<(f32, f32)>, (f32, f32)) {
     let n = sizes.len();
     let mut next = vec![Vec::new(); n];
     for (a, b) in edges.iter().filter(|(a, b)| a < &n && b < &n) {
         next[*a].push(*b);
     }
-    // A depth-first walk finds the edges that go back (loops), and a topological order.
     let (mut seen, mut order, mut back) = (vec![0u8; n], Vec::new(), HashSet::new());
-    // ponytail: the walk recurses as deep as the longest chain (a few thousand states are fine); make it iterative if a block ever has tens of thousands.
     fn walk(
         u: usize,
         next: &[Vec<usize>],
@@ -85,7 +75,6 @@ mod tests {
         let (at, _) = layered(&sizes, &[(0, 1), (1, 2), (2, 0)]);
         assert!(at[1].1 > at[0].1 && at[2].1 > at[1].1);
         assert_eq!(layered(&sizes, &[]).0.len(), 3);
-        // Three hundred boxes still come back, one place each.
         let many = vec![(40., 20.); 300];
         let edges: Vec<_> = (0..299).map(|i| (i, i + 1)).collect();
         assert_eq!(layered(&many, &edges).0.len(), 300);

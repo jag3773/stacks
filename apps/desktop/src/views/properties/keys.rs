@@ -1,10 +1,7 @@
-//! The keys of the card: from cell to cell, and in the list of names while one is typed.
-
 use super::*;
 use crate::views::{editor, palette};
 
 impl PropertyCard {
-    /// The handlers of the card's keys, on its element.
     pub(super) fn listen<E: InteractiveElement>(element: E, cx: &mut Context<Self>) -> E {
         element
             .key_context(crate::ui::keys::context::PROPERTIES)
@@ -19,8 +16,6 @@ impl PropertyCard {
                     this.edit(window, cx);
                 }
             }))
-            // Space checks a box, as anywhere, and Backspace is the only Delete of some keyboards. Not shortcuts, which
-            // would be taken from the cell being typed in.
             .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, window, cx| {
                 if this.typing.is_some() || e.keystroke.modifiers.modified() {
                     return;
@@ -45,19 +40,16 @@ impl PropertyCard {
             .on_action(cx.listener(|_, _: &Leave, _, cx| cx.emit(CardEvent::Leave(Exit::Back))))
             .on_action(cx.listener(|this, _: &editor::Undo, _, cx| this.turn(CardEvent::Undo, cx)))
             .on_action(cx.listener(|this, _: &editor::Redo, _, cx| this.turn(CardEvent::Redo, cx)))
-            // The arrows of a field: the names offered under it.
             .on_action(cx.listener(|this, _: &palette::Prev, _, cx| this.choose(false, cx)))
             .on_action(cx.listener(|this, _: &palette::Next, _, cx| this.choose(true, cx)))
     }
 
-    /// Undo and redo are the note's; a cell being typed in has nothing written yet to undo.
     fn turn(&mut self, event: CardEvent, cx: &mut Context<Self>) {
         if self.typing.is_none() {
             cx.emit(event);
         }
     }
 
-    /// Up and down: a row further, or out of the card.
     fn step(&mut self, down: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.typing.is_some() {
             return;
@@ -78,9 +70,7 @@ impl PropertyCard {
         }
     }
 
-    /// Tab: what is typed is kept, and the next cell has the keys; after the last one, the text.
     fn tab(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
-        // The name of a new property leads to its value, as Enter does.
         if on && self.draft.is_some() && self.typing.as_ref().is_some_and(|t| t.part == Part::Name) {
             return self.done(window, cx);
         }
@@ -97,7 +87,6 @@ impl PropertyCard {
         self.take_keys(window, cx);
     }
 
-    /// The name before or after the one chosen; past the ends, what is typed.
     fn choose(&mut self, down: bool, cx: &mut Context<Self>) {
         let count = self.offered(cx).len();
         self.pick = match (self.pick, down) {

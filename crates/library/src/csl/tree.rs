@@ -1,6 +1,3 @@
-//! A style or a locale as the tree citeproc-js works on. The script can read XML itself, but takes seconds
-//! over a long style; it accepts this instead.
-
 use std::collections::HashMap;
 
 use logic::lang::tr;
@@ -9,15 +6,12 @@ use serde_json::{Map, Value};
 
 use crate::js::re;
 
-/// The Chicago style, among the longest, goes 35 levels deep.
 const DEEPEST: usize = 100;
-/// Elements once every macro is written out: 156,000 for the Chicago style.
 const LONGEST: usize = 5_000_000;
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Element {
     name: String,
-    /// In the order of the file, which is that of the script's work.
     attrs: Map<String, Value>,
     children: Vec<Node>,
 }
@@ -33,7 +27,6 @@ fn too_deep() -> String {
     tr("its parts are nested too deeply", "ses éléments sont trop imbriqués").to_string()
 }
 
-/// How deep the tags of an XML text go, before a parser follows them.
 fn is_too_deep(xml: &str) -> bool {
     let mut depth = 0usize;
     re!(r#"<(/?)[A-Za-z](?:[^<>"']|"[^"]*"|'[^']*')*>"#).captures_iter(xml).any(|tag| {
@@ -46,7 +39,6 @@ fn is_too_deep(xml: &str) -> bool {
     })
 }
 
-/// The tree of an XML text, or why it has none.
 pub fn tree(xml: &str) -> Result<Element, String> {
     if is_too_deep(xml) {
         return Err(too_deep());
@@ -65,7 +57,6 @@ fn element(node: roxmltree::Node) -> Element {
     };
     let mut children: Vec<Node> =
         node.children().filter(|n| n.is_element()).map(|n| Node::Element(element(n))).collect();
-    // Only an element without others inside has a text; a term keeps an empty one, which says to write nothing.
     if children.is_empty() {
         let text: String = node.children().filter(|n| n.is_text()).filter_map(|n| n.text()).collect();
         if !text.is_empty() || matches!(name.as_str(), "term" | "single" | "multiple") {
@@ -87,7 +78,6 @@ impl Element {
         })
     }
 
-    /// The address of the style this one only points to.
     pub fn parent(&self) -> Option<&str> {
         let links = self.elements().filter(|e| e.name == "info").flat_map(Element::elements);
         let mut links = links.filter(|e| e.name == "link");
@@ -100,7 +90,6 @@ impl Element {
     }
 }
 
-/// A part of a style: how deep it goes, how many elements it has, and the macros it calls at each depth.
 #[derive(Default)]
 struct Part<'a> {
     depth: usize,
@@ -115,8 +104,6 @@ fn measure<'a>(e: &'a Element, depth: usize, out: &mut Part<'a>) {
     e.elements().for_each(|child| measure(child, depth + 1, out));
 }
 
-/// Whether every macro ends before it gets too deep or too long. The script writes them all out, one inside
-/// the other, and one that calls itself would take all the memory.
 fn ends(style: &Element) -> bool {
     let mut parts: HashMap<&str, Part> = HashMap::new();
     for e in style.elements() {
@@ -127,7 +114,6 @@ fn ends(style: &Element) -> bool {
     parts.keys().all(|name| whole(name, &parts, &mut known, 0).is_some_and(|(_, size)| size <= LONGEST))
 }
 
-/// The depth and the size of a macro with those it calls, `None` when it does not end.
 fn whole<'a>(
     name: &'a str,
     parts: &HashMap<&'a str, Part<'a>>,

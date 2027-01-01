@@ -1,6 +1,3 @@
-//! The whole text of a file, to search in: books, Word, OpenDocument and PowerPoint files, workbooks. PDFs are read
-//! by `crates/pdf`.
-
 use std::{borrow::Cow, collections::HashMap};
 
 use logic::documents::{Page, clean};
@@ -13,12 +10,9 @@ use super::{
 };
 use crate::{js::re, traits::LibraryError};
 
-/// The text kept of one file, in bytes: the longest books are under it, and a small archive can hold far more.
 pub const MAX_DOCUMENT_TEXT: usize = 64 * 1024 * 1024;
-/// A text without pages is cut in pieces of about this, so that a search reads a few of them.
 const PIECE: usize = 8 * 1024;
 
-/// The kinds of files searched, by what reads them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DocumentFormat {
     Pdf,
@@ -29,7 +23,6 @@ pub enum DocumentFormat {
     Xlsx,
 }
 
-/// The format a file extension is searched as, if it is.
 pub fn document_format(extension: &str) -> Option<DocumentFormat> {
     Some(match extension.to_lowercase().as_str() {
         "pdf" => DocumentFormat::Pdf,
@@ -42,8 +35,6 @@ pub fn document_format(extension: &str) -> Option<DocumentFormat> {
     })
 }
 
-/// The text of a file that is not a PDF. Slides and the sheets of a workbook have their number; the rest has no pages.
-/// An error when it is not what its extension says.
 pub fn read_pages(format: DocumentFormat, bytes: &[u8]) -> Result<Vec<Page>, LibraryError> {
     let mut archive = Archive::open(bytes)?;
     let mut out = Pages::default();
@@ -51,7 +42,6 @@ pub fn read_pages(format: DocumentFormat, bytes: &[u8]) -> Result<Vec<Page>, Lib
         DocumentFormat::Pdf => return Err(refused("a PDF is read elsewhere", "un PDF se lit ailleurs")),
         DocumentFormat::Epub => {
             for page in epub::reading_order(&mut archive)? {
-                // A page that is protected or damaged is left out.
                 if let Ok(Some(html)) = archive.text(&page) {
                     out.pieces(&markup_text(&spelled_out(&html)));
                 }
@@ -68,8 +58,6 @@ pub fn read_pages(format: DocumentFormat, bytes: &[u8]) -> Result<Vec<Page>, Lib
         DocumentFormat::Odt => {
             let body = archive.text("content.xml")?;
             let body = body.ok_or_else(|| refused("not an OpenDocument text", "ce n'est pas un texte OpenDocument"))?;
-            // A note is written in the middle of its sentence: it comes after the text. What was deleted while changes
-            // are tracked is not in the text.
             let body = re!(r"<text:tracked-changes(?:\s[^>]*)?>[\s\S]*?</text:tracked-changes>").replace_all(&body, "");
             let note = re!(r"<text:note(?:\s[^>]*)?>[\s\S]*?</text:note>");
             out.pieces(&office_text(&note.replace_all(&body, "")));
@@ -90,12 +78,10 @@ impl Pages {
         MAX_DOCUMENT_TEXT.saturating_sub(self.0.iter().map(|page| page.text.len()).sum())
     }
 
-    /// A text without pages.
     fn pieces(&mut self, text: &str) {
         self.cut(None, text);
     }
 
-    /// Cuts a text at the ends of its lines. A large sheet is several pieces of the same number.
     fn cut(&mut self, number: Option<usize>, text: &str) {
         let mut room = self.room();
         let mut piece = String::new();
@@ -116,8 +102,6 @@ impl Pages {
     }
 }
 
-/// A page of a book without its head, its letters and signs written by a name as they are: `&rsquo;`. Those of XML are
-/// left to who takes the tags away.
 fn spelled_out(html: &str) -> String {
     const LATIN: &str = "Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute \
         Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig \
@@ -131,43 +115,35 @@ fn spelled_out(html: &str) -> String {
         latin.or_else(sign).map_or_else(|| found[0].to_string(), String::from)
     };
     let body = re!(r"(?i)^[\s\S]*?</head\s*>").replace(html, "");
-    // The blocks `markup_text` does not know: their words are not glued to the next.
     let body =
         re!(r"(?i)</(?:td|th|dt|dd|blockquote|figcaption|caption|section|article|pre)\s*>").replace_all(&body, "\n");
     re!("&([A-Za-z]{2,6});").replace_all(&body, named).into_owned()
 }
 
-/// The text of a part of an Office file: a line for each paragraph, a tab where one is, a hyphen that may cut a word.
 fn office_text(xml: &str) -> String {
     let xml = re!(r"<(?:w:tab|text:tab|text:s)\b[^>]*/>").replace_all(xml, " ");
     let xml = re!(r"<(?:a:br|text:line-break)\b[^>]*/>|</a:p>").replace_all(&xml, "\n");
-    // What was deleted while changes are tracked is not in the text, nor the code of a field.
     let xml = re!(r"<w:(?:delText|instrText)\b[^>]*>[\s\S]*?</w:(?:delText|instrText)>").replace_all(&xml, "");
-    // Nor the place of a picture.
     let xml = re!(r"<wp(?:14)?:(?:posOffset|align|pct\w+)\b[^>]*>[^<]*</wp(?:14)?:\w+>").replace_all(&xml, "");
     let xml = re!(r"<w:noBreakHyphen\b[^>]*/>").replace_all(&xml, "\u{2011}");
     markup_text(&re!(r"<w:softHyphen\b[^>]*/>").replace_all(&xml, "\u{ad}"))
 }
 
-/// The files a part points to, by the name it gives each.
 fn relations(archive: &mut Archive, part: &str) -> HashMap<String, String> {
     let (folder, name) = part.rsplit_once('/').unwrap_or(("", part));
     let xml = archive.text(&format!("{folder}/_rels/{name}.rels")).ok().flatten().unwrap_or_default();
     let relation = |attributes| {
         let target = attribute(attributes, "Target")?;
-        // From the top of the archive when it starts with `/`.
         let place = if target.starts_with('/') { epub::resolve("", &target) } else { epub::resolve(folder, &target) };
         Some((attribute(attributes, "Id")?, place))
     };
     elements(&xml, "Relationship").iter().filter_map(|e| relation(e.attributes)).collect()
 }
 
-/// The parts `name` lists in `part`, in their order: the slides of a presentation, the sheets of a workbook.
 fn listed(archive: &mut Archive, part: &str, name: &str) -> Result<Vec<String>, LibraryError> {
     let not_office = || refused("not an Office document", "ce n'est pas un document Office");
     let xml = archive.text(part)?.ok_or_else(not_office)?;
     let places = relations(archive, part);
-    // `id` is the element's own number, `r:id` the name of the relation.
     let id = |attributes: &str| Some(re!(r#"\s[\w-]+:id\s*=\s*["']([^"']*)["']"#).captures(attributes)?[1].to_string());
     Ok(elements(&xml, name).iter().filter_map(|e| places.get(&id(e.attributes)?).cloned()).collect())
 }
@@ -175,7 +151,6 @@ fn listed(archive: &mut Archive, part: &str, name: &str) -> Result<Vec<String>, 
 fn slides(archive: &mut Archive, out: &mut Pages) -> Result<(), LibraryError> {
     for (i, slide) in listed(archive, "ppt/presentation.xml", "sldId")?.iter().enumerate() {
         let mut text = office_text(&archive.text(slide).ok().flatten().unwrap_or_default());
-        // What the speaker reads: one file at most.
         if let Some(notes) = relations(archive, slide).values().find(|place| place.contains("/notesSlides/")) {
             text.push('\n');
             text += &office_text(&archive.text(notes).ok().flatten().unwrap_or_default());
@@ -185,7 +160,6 @@ fn slides(archive: &mut Archive, out: &mut Pages) -> Result<(), LibraryError> {
     Ok(())
 }
 
-/// Each row is a line. A cell holds its text, or the place of one in the list the sheets share.
 fn sheets(archive: &mut Archive, out: &mut Pages) -> Result<(), LibraryError> {
     let sheets = listed(archive, "xl/workbook.xml", "sheet")?;
     let shared = archive.text("xl/sharedStrings.xml").ok().flatten().unwrap_or_default();
@@ -202,7 +176,6 @@ fn sheets(archive: &mut Archive, out: &mut Pages) -> Result<(), LibraryError> {
                     Some("inlineStr") => Cow::from(texts(cell.content)),
                     _ => Cow::from(value()),
                 };
-                // A short list of texts can be told a million times.
                 if text.len() + value.len() >= room {
                     out.cut(Some(i + 1), &text);
                     return Ok(());

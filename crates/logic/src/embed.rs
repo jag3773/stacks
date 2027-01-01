@@ -1,23 +1,14 @@
-//! Embedded sections: `![[Note]]`, `![[Note#Heading]]` or `![[Note#^id]]` alone on a line shows that
-//! part of another note in place. This is the pure part: reading the line, and finding in the text of
-//! the note what the line points at (pure functions).
-
 use std::ops::Range;
 
 use super::{markdown as md, note::NoteKey};
 
-/// What an embed points at in its note.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Anchor {
-    /// The whole note, without its front matter.
     Whole,
-    /// A heading, and what is under it up to the next heading of the same level or above.
     Heading(String),
-    /// A block marked with `^id` at its end.
     Block(String),
 }
 
-/// An embed: the note's name and what of it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Target {
     pub note: String,
@@ -25,7 +16,6 @@ pub struct Target {
 }
 
 impl Target {
-    /// How the frame names its source: `Note`, `Note › Heading`, `Note › ^id`.
     pub fn label(&self) -> String {
         match &self.anchor {
             Anchor::Whole => self.note.clone(),
@@ -34,7 +24,6 @@ impl Target {
         }
     }
 
-    /// The target as it is written between the brackets.
     #[cfg(any(test, feature = "testing"))]
     pub fn written(&self) -> String {
         match &self.anchor {
@@ -45,16 +34,11 @@ impl Target {
     }
 }
 
-/// The embed a line is made of, if it is only that: `![[Note#Heading]]`, spaces around it allowed.
-/// An alias after `|` is left out. Whether `Note` is a note or a picture is for the caller to say.
 pub fn parse(line: &str) -> Option<Target> {
     let inner = line.trim().strip_prefix("![[")?.strip_suffix("]]")?;
     link_target(inner).filter(|target| !target.note.is_empty())
 }
 
-/// What `[[…]]` points at, from what is between the brackets: `Note`, `Note#Heading`, `Note#^id`, an alias
-/// after `|` left out. An empty name with an anchor is the note itself. `None` for a link that names nothing or a
-/// nested bracket.
 pub fn link_target(inner: &str) -> Option<Target> {
     if inner.contains(['[', ']']) {
         return None;
@@ -72,8 +56,6 @@ pub fn link_target(inner: &str) -> Option<Target> {
     Some(Target { note: note.to_string(), anchor })
 }
 
-/// The id a line ends with, `text ^id`: its range in the line. The id is letters, digits and `-`, and
-/// stands alone at the end.
 fn block_mark(line: &str) -> Option<Range<usize>> {
     let end = line.trim_end().len();
     let caret = line[..end].rfind('^')?;
@@ -82,12 +64,10 @@ fn block_mark(line: &str) -> Option<Range<usize>> {
     (alone && !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')).then_some(caret..end)
 }
 
-/// Lines of `text` outside code blocks: (start, text).
 fn lines(text: &str) -> Vec<(usize, &str)> {
     md::walk(text).filter(md::Line::outside).map(|l| (l.at, l.text)).collect()
 }
 
-/// The ids of the blocks of the text, in order, to offer after `^`.
 pub fn block_ids(text: &str) -> Vec<&str> {
     lines(&text[md::front_matter(text)..])
         .into_iter()
@@ -95,8 +75,6 @@ pub fn block_ids(text: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Byte range of what `anchor` shows in `text`, and whether the last line carries the `^id`
-/// to leave out. `None` if the heading or the block is not there.
 fn find(text: &str, anchor: &Anchor) -> Option<Range<usize>> {
     let meta = md::front_matter(text);
     match anchor {
@@ -114,7 +92,6 @@ fn find(text: &str, anchor: &Anchor) -> Option<Range<usize>> {
         Anchor::Block(id) => {
             let all = lines(&text[meta..]);
             let at = all.iter().position(|(_, l)| block_mark(l).is_some_and(|r| &l[r.start + 1..r.end] == id))?;
-            // A mark alone on its line is that of the block just above.
             let alone = block_mark(all[at].1).is_some_and(|r| all[at].1[..r.start].trim().is_empty());
             let last = if alone { at.checked_sub(1)? } else { at };
             let mut first = last;
@@ -132,13 +109,10 @@ fn find(text: &str, anchor: &Anchor) -> Option<Range<usize>> {
     }
 }
 
-/// What the embed shows of `text`: the section, the front matter and the blank lines around it
-/// and the `^id` of a block left out. `None` if the heading or the block is not there.
 pub fn section(text: &str, anchor: &Anchor) -> Option<String> {
     let range = find(text, anchor)?;
     let mut shown = text[range].trim_matches('\n').trim_end().to_string();
     if let Anchor::Block(_) = anchor {
-        // The mark goes, with the line it was alone on.
         let last_start = shown.rfind('\n').map_or(0, |i| i + 1);
         if let Some(mark) = block_mark(&shown[last_start..]) {
             shown.truncate(last_start + mark.start);
@@ -148,8 +122,6 @@ pub fn section(text: &str, anchor: &Anchor) -> Option<String> {
     (!shown.trim().is_empty()).then_some(shown)
 }
 
-/// The first lines of what a link points at, for a preview: `lines` of them at most, blank ones not counted, and
-/// `bytes` in all. A block of code cut short is closed.
 pub fn excerpt(text: &str, anchor: &Anchor, lines: usize, bytes: usize) -> Option<String> {
     let whole = section(text, anchor)?;
     let mut shown = String::new();
@@ -168,14 +140,10 @@ pub fn excerpt(text: &str, anchor: &Anchor, lines: usize, bytes: usize) -> Optio
     Some(shown.trim_end().to_string())
 }
 
-/// The byte where the embed's target starts in `text`: the heading, the block, or the top of the note
-/// after its front matter. To open the note there.
 pub fn position(text: &str, anchor: &Anchor) -> Option<usize> {
     find(text, anchor).map(|r| r.start)
 }
 
-/// The one heading that was renamed between two versions of a note (the same headings but one,
-/// which reads differently, at the same level): its old and new label. `None` for anything else.
 pub fn renamed_heading(before: &str, after: &str) -> Option<(String, String)> {
     let (old, new) = (md::headings(before), md::headings(after));
     let changed: Vec<_> = old.iter().zip(&new).filter(|(a, b)| a.0 != b.0 || a.1 != b.1).collect();
@@ -186,8 +154,6 @@ pub fn renamed_heading(before: &str, after: &str) -> Option<(String, String)> {
     Some((was.1.trim().to_string(), now.1.trim().to_string()))
 }
 
-/// Points every link of `text` to heading `old` of note `note` at heading `new`, however it is written: the new
-/// text, and how many. (A renamed note is `markdown::relink`.)
 pub fn rename_heading(text: &str, note: &str, old: &str, new: &str) -> (String, usize) {
     let note = NoteKey::of(note);
     md::rewrite(text, |link| {
@@ -248,16 +214,13 @@ mod tests {
     #[test]
     fn shows_a_section() {
         let s = |a: Anchor| section(NOTE, &a);
-        // The heading and what is under it, up to the next heading of the same level or above.
         assert_eq!(s(Anchor::Heading("Un".into())).unwrap(), "## Un\n\ntexte un ^u1\n\n### Sous-un\n\nsous.");
         assert_eq!(s(Anchor::Heading("un".into())).unwrap(), s(Anchor::Heading(" UN ".into())).unwrap());
         assert_eq!(s(Anchor::Heading("Sous-un".into())).unwrap(), "### Sous-un\n\nsous.");
         assert_eq!(s(Anchor::Heading("Deux".into())).unwrap(), "## Deux\n\n```\n# pas un titre\n```\n\ndeux.");
         assert_eq!(s(Anchor::Heading("Titre".into())).unwrap().lines().last(), Some("deux."));
         assert_eq!(s(Anchor::Heading("Autre".into())).unwrap(), "# Autre\n\nfin ^fin-1");
-        // Without its front matter, the whole note.
         assert!(s(Anchor::Whole).unwrap().starts_with("# Titre") && s(Anchor::Whole).unwrap().ends_with("fin ^fin-1"));
-        // A block, without its mark.
         assert_eq!(s(Anchor::Block("u1".into())).unwrap(), "texte un");
         assert_eq!(s(Anchor::Block("fin-1".into())).unwrap(), "fin");
         for missing in
@@ -274,7 +237,6 @@ mod tests {
 
     #[test]
     fn finds_blocks() {
-        // A block is the lines around its mark; a mark alone on its line is that of the block above.
         let text = "a\nb ^x\nc\n\nlist\n- un\n- deux\n^liste\n\nfin ^y";
         assert_eq!(section(text, &Anchor::Block("x".into())).unwrap(), "a\nb");
         assert_eq!(section(text, &Anchor::Block("liste".into())).unwrap(), "list\n- un\n- deux");
@@ -284,7 +246,6 @@ mod tests {
         }
         assert_eq!(section("```\ncode ^x\n```\n", &Anchor::Block("x".into())), None);
         assert_eq!(block_ids("un ^a\n```\nx ^b\n```\n^c"), ["a", "c"]);
-        // Line endings and accents.
         assert_eq!(section("# É\r\n\r\ntexte ^é1\r\n", &Anchor::Heading("é".into())).unwrap(), "# É\r\n\r\ntexte ^é1");
     }
 
@@ -294,7 +255,6 @@ mod tests {
             rename_heading("![[N#Un]] [[N#un|a]] [[N#Deux]] [[M#Un]] ![[N#^Un]] [[N]]", "N", "Un", "Premier");
         assert_eq!((out.as_str(), n), ("![[N#Premier]] [[N#Premier|a]] [[N#Deux]] [[M#Un]] ![[N#^Un]] [[N]]", 2));
         assert_eq!(rename_heading("rien", "N", "a", "b"), ("rien".to_string(), 0));
-        // Code is left alone, spaces around the name are kept, the alias too.
         let text = "`[[N#Un]]` ![[ N #Un|x]]\n```\n![[N#Un]]\n```\n";
         assert_eq!(
             rename_heading(text, "N", "Un", "Z"),

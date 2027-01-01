@@ -4,8 +4,6 @@ fn any() -> FindOptions {
     FindOptions::default()
 }
 
-/// The places of a search in a document, as a search goes through it: page by page, those the groups of three
-/// letters leave out passed over.
 fn search(pages: &[&str], query: &str, options: FindOptions) -> Vec<(usize, String, String)> {
     let Some(wanted) = Wanted::new(query, options) else { return Vec::new() };
     let (mut out, mut from) = (Vec::new(), 0);
@@ -24,8 +22,6 @@ fn search(pages: &[&str], query: &str, options: FindOptions) -> Vec<(usize, Stri
 fn has(text: &str, query: &str) -> bool {
     !search(&[text], query, any()).is_empty()
 }
-
-// The tests of `rga.test.ts`.
 
 #[test]
 fn a_phrase_is_found_across_lines_and_pages() {
@@ -95,13 +91,11 @@ fn each_place_has_its_line_and_its_page() {
 fn greek_and_hebrew_are_found() {
     assert_eq!(search(&["ἐν ἀρχῇ ἦν ὁ λόγος καὶ ὁ λόγος\n"], "λόγος", any()).len(), 2);
     assert!(has("ΛΟΓΟΣ", "λογος") && has("λογος", "ΛΟΓΟΣ"), "the two small sigmas");
-    // The accents of a file written in another way.
     let apart: String = "ἐν ἀρχῇ".nfd().collect();
     assert!(apart != "ἐν ἀρχῇ" && has(&clean(&apart), "ἐν ἀρχῇ") && has("ἐν ἀρχῇ", &apart));
     assert!(has("בְּרֵאשִׁית בָּרָא אֱלֹהִים".nfc().collect::<String>().as_str(), "בָּרָא"));
 }
 
-/// Chinese, Japanese and Thai lines end between any two letters.
 #[test]
 fn a_phrase_of_a_script_without_spaces_is_found_across_lines() {
     for (pages, query) in [
@@ -118,7 +112,6 @@ fn a_phrase_of_a_script_without_spaces_is_found_across_lines() {
     assert!(!has("well\nknown", "wellknown") && !has("神 创", "神创"), "a space is one elsewhere");
 }
 
-/// A column of hyphens, as sheets have: what is indexed stays the size of the text.
 #[test]
 fn many_lines_that_end_with_a_hyphen_cost_no_more() {
     for line in ["- \n", "a-\n", "漢-\n", "\u{ad}\n"] {
@@ -127,7 +120,6 @@ fn many_lines_that_end_with_a_hyphen_cost_no_more() {
     }
 }
 
-/// The pages that follow are read until there is enough of them, whatever the size of their letters.
 #[test]
 fn enough_is_read_of_the_next_pages() {
     for page in ["漢".repeat(600), format!("1{}", "漢".repeat(600)), format!("12{}", "ב".repeat(900))] {
@@ -161,7 +153,6 @@ fn a_text_is_cleaned_before_it_is_kept() {
     assert_eq!(clean("o\u{fb03}ce\r\nﬁn\u{0}e\u{301}"), "office\nfin é");
 }
 
-/// Random texts and searches (always the same): a page where something is found is never one the index leaves out.
 #[test]
 fn the_index_never_hides_a_page() {
     let bits = [
@@ -178,7 +169,6 @@ fn the_index_never_hides_a_page() {
     for _ in 0..8_000 {
         let mut made = |longest: usize| -> String { (0..1 + next(longest)).map(|_| bits[next(bits.len())]).collect() };
         let pages = [made(14), made(6), made(14)];
-        // A piece of the text itself, as read: it is often there.
         let whole: Vec<char> = pages.concat().chars().collect();
         let from = next(whole.len());
         let query: String = whole[from..(from + 3 + next(8)).min(whole.len())].iter().collect();

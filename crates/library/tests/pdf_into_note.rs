@@ -1,5 +1,3 @@
-//! Extraction from end to end: a PDF of the vault, read by PDFium, into its note.
-
 mod common;
 #[path = "../../pdf/tests/common/mod.rs"]
 mod made;

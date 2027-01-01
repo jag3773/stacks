@@ -1,11 +1,7 @@
-//! Another program at work, or the note shown beside: a property typed in its card, a cell written through a pane,
-//! what leaves the trash, and nothing of any of it under `.obsidian/`.
-
 use super::meanwhile::{list, merge, said};
 use super::properties::{Window, open};
 use super::*;
 
-/// Types over the value of `statut` in the card of the note, up to the Enter that writes it.
 fn in_card(w: &mut Window, typed: &str) {
     w.click("property-value-0");
     w.keys("secondary-a");
@@ -20,7 +16,6 @@ fn a_property_typed_while_another_program_writes_keeps_both(cx: &mut TestAppCont
     w.keys("enter");
     let wanted = "---\r\nstatut: vu\r\nannée: 1998\r\n---\r\n# Fiche\r\n\r\nfin à eux\r\n";
     assert_eq!(w.saved(), wanted);
-    // Undone: the value of before, and what the other program wrote stays.
     w.shell.update_in(w.cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     for _ in 0..3 {
         w.keys("secondary-z");
@@ -51,7 +46,6 @@ fn a_cell_of_the_note_shown_beside_goes_through_its_pane(cx: &mut TestAppContext
     w.settle();
     let panes = w.shell.read_with(w.cx, |s, _| s.panes.iter().filter(|p| p.path.as_ref() == Some(&note)).count());
     assert_eq!(panes, 1, "a note has one editor");
-    // Typed in the note and not saved, then its cell rewritten in the other pane.
     let end = w.text().len();
     let editor = w.shell.read_with(w.cx, |s, _| s.pane().editor.clone());
     editor.update_in(w.cx, |e, window, cx| {
@@ -142,7 +136,6 @@ fn none_of_it_writes_under_dot_obsidian(cx: &mut TestAppContext) {
     assert_eq!(state(&hidden), before);
 }
 
-/// A folder nothing can be written in, a synchronised one for instance: each write says no and no word is lost.
 #[cfg(unix)]
 #[gpui::test]
 fn a_read_only_folder_refuses_and_loses_nothing(cx: &mut TestAppContext) {
@@ -159,7 +152,6 @@ fn a_read_only_folder_refuses_and_loses_nothing(cx: &mut TestAppContext) {
     let files = [note.clone(), root.join("Autre.md"), root.join("Andy Clark.md")];
     let state = || files.iter().map(|p| fs::read_to_string(p).unwrap()).collect::<Vec<_>>();
     let before = state();
-    // Rows: Andy Clark, Autre, Fiche. `Autre` is closed.
     w.keys("home down right f2 secondary-a");
     w.typed("vu");
     w.keys("enter");
@@ -220,7 +212,6 @@ fn escape_leaves_each_new_window_and_gives_the_keys_back_to_the_note(cx: &mut Te
             assert_eq!(w.text(), before, "{name}");
         }
         assert!(!w.root.join("Fiche.md").with_file_name("Jetée.md").exists());
-        // The note takes letters again.
         if vim == "on" {
             w.keys("i");
         }

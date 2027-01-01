@@ -1,5 +1,3 @@
-//! EPUB, and Kobo's EPUB.
-
 use std::collections::{HashMap, HashSet};
 
 use super::{
@@ -14,16 +12,13 @@ use crate::{
     traits::LibraryError,
 };
 
-/// How many pages are searched for an identifier, at the start of the book and at its end.
 const FIRST_PAGES: usize = 10;
 const LAST_PAGES: usize = 3;
 
-/// The roles of people who did not write the book, as MARC names them: editors, translators, producers.
 fn is_not_author(role: &str) -> bool {
     re!("(?i)^(edt|trl|bkp|ill|nrt|pbl|ctb|com|adp|ann|aui|aft|dsr|cov|pfr|red|mrk)$").is_match(role)
 }
 
-/// The file that describes the book, and its path in the archive.
 fn package_of(archive: &mut Archive) -> Result<(String, String), LibraryError> {
     let not_epub = || refused("not an EPUB: no package document", "ce n'est pas un EPUB : il n'a pas de fichier OPF");
     let container = archive.text("META-INF/container.xml")?.unwrap_or_default();
@@ -33,14 +28,12 @@ fn package_of(archive: &mut Archive) -> Result<(String, String), LibraryError> {
     Ok((path, package))
 }
 
-/// Every page that can be read, in reading order, each once.
 pub fn reading_order(archive: &mut Archive) -> Result<Vec<String>, LibraryError> {
     let (path, package) = package_of(archive)?;
     let (order, mut left_out) = pages_of(archive, &path, &package)?;
     Ok(order.into_iter().filter(|page| left_out.insert(page.clone())).collect())
 }
 
-/// Reads the book's metadata, and the text of its first and last pages.
 pub fn read_epub(bytes: &[u8]) -> Result<FileInfo, LibraryError> {
     let mut archive = Archive::open(bytes)?;
     let (path, package) = package_of(&mut archive)?;
@@ -66,7 +59,6 @@ pub fn read_epub(bytes: &[u8]) -> Result<FileInfo, LibraryError> {
 }
 
 fn authors(metadata: &str) -> Vec<String> {
-    // EPUB 3 gives a role apart: `<meta refines="#id" property="role">`.
     let mut roles = HashMap::new();
     for meta in elements(metadata, "meta") {
         if attribute(meta.attributes, "property").as_deref() == Some("role")
@@ -85,8 +77,6 @@ fn authors(metadata: &str) -> Vec<String> {
     elements(metadata, "creator").iter().filter(|e| wrote(e)).filter_map(|e| one_line(e.content)).collect()
 }
 
-/// The date of publication when the book says which it is (`opf:event`, in EPUB 2), else one that says
-/// nothing, else the first.
 fn date(metadata: &str) -> Option<String> {
     let dates = elements(metadata, "date");
     let event = |e: &Element| attribute(e.attributes, "event").unwrap_or_default();
@@ -95,7 +85,6 @@ fn date(metadata: &str) -> Option<String> {
     one_line(published.or_else(plain).or(dates.first())?.content)
 }
 
-/// The pages in reading order, and those a protection closes.
 fn pages_of(
     archive: &mut Archive,
     package_path: &str,
@@ -120,15 +109,12 @@ fn pages_of(
     Ok((order.collect(), closed))
 }
 
-/// The text of the first and last pages in reading order, where a copyright page names the ISBN. A page
-/// that is protected or damaged is left out.
 fn pages_text(archive: &mut Archive, package_path: &str, package: &str) -> Result<String, LibraryError> {
     let (order, mut left_out) = pages_of(archive, package_path, package)?;
     let last = &order[order.len().saturating_sub(LAST_PAGES)..];
     let mut text = String::new();
     let mut length = 0;
     for page in order.iter().take(FIRST_PAGES).chain(last) {
-        // Each page once.
         if length > MAX_TEXT || !left_out.insert(page.to_string()) {
             continue;
         }
@@ -142,7 +128,6 @@ fn pages_text(archive: &mut Archive, package_path: &str, package: &str) -> Resul
     Ok(text)
 }
 
-/// The path in the archive of a file named from `folder`: "../Text/a.xhtml#top".
 pub fn resolve(folder: &str, href: &str) -> String {
     let path = href.split('#').next().unwrap_or_default();
     let path = decode_uri_component(path).unwrap_or_else(|| path.to_string());

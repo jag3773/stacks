@@ -1,11 +1,7 @@
-//! Replacing in the whole vault, and undoing it. Each note is read when it is counted and again when it is
-//! written, off the UI thread: one that changed in between is left as it is, and said.
-
 use super::*;
 use logic::search::{Swap, swap_except};
 use store::{Expect, Stamp, StoreError, Vault, VaultPath};
 
-/// A note where the search was found: the state it was in, and the matches set aside.
 #[derive(Clone)]
 struct Planned {
     path: PathBuf,
@@ -14,18 +10,14 @@ struct Planned {
     skip: Vec<usize>,
 }
 
-/// What a replacement did, or its undoing.
 #[derive(Default)]
 struct Outcome {
-    /// Each note written: its text before and after.
     written: Vec<(PathBuf, String, String)>,
     count: usize,
-    /// Notes that changed since they were counted.
     changed: usize,
     failed: Vec<(PathBuf, StoreError)>,
 }
 
-/// The matches in these notes, and what to replace.
 fn plan(vault: &Vault, notes: Vec<(PathBuf, Vec<usize>)>, swap: &Swap) -> (Vec<Planned>, usize) {
     let mut total = 0;
     let found = notes.into_iter().filter_map(|(path, skip)| {
@@ -62,7 +54,6 @@ fn replace(vault: &Vault, planned: Vec<Planned>, swap: &Swap) -> Outcome {
     done
 }
 
-/// Each note gets its old text back, if it still has the new one.
 fn restore(vault: &Vault, swapped: Vec<(PathBuf, String, String)>) -> Outcome {
     let mut done = Outcome::default();
     for (path, old, new) in swapped {
@@ -79,9 +70,7 @@ fn restore(vault: &Vault, swapped: Vec<(PathBuf, String, String)>) -> Outcome {
 }
 
 impl Shell {
-    /// Replace in the whole vault: counts first, and writes only once the count is accepted.
     pub(super) fn replace_in_vault(&mut self, swap: Swap, window: &mut Window, cx: &mut Context<Self>) {
-        // The matches set aside in the panel's results of this same search stay as they are.
         let searched = self.notes.iter().filter(|note| !self.excluded(&note.path));
         let notes = searched.map(|note| (note.path.clone(), self.set_aside(&note.path, &swap))).collect();
         self.count_then(notes, swap, window, cx, |this, planned, count, swap, window, cx| {
@@ -113,13 +102,11 @@ impl Shell {
         });
     }
 
-    /// Replaces in one note at once.
     pub(super) fn replace_in_note(&mut self, path: PathBuf, swap: Swap, window: &mut Window, cx: &mut Context<Self>) {
         let notes = vec![(path.clone(), self.set_aside(&path, &swap))];
         self.count_then(notes, swap, window, cx, |this, planned, _, swap, _, cx| this.swap_notes(planned, swap, cx));
     }
 
-    /// Reads these notes in the background, then has `then` go on with what was found.
     fn count_then(
         &mut self,
         notes: Vec<(PathBuf, Vec<usize>)>,
@@ -128,7 +115,6 @@ impl Shell {
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, Vec<Planned>, usize, Swap, &mut Window, &mut Context<Self>) + 'static,
     ) {
-        // The open note is saved first: the replacement starts from what is on screen.
         self.flush(cx);
         let Some(vault) = self.indexing.index.as_ref().map(|index| index.vault().clone()) else { return };
         cx.spawn_in(window, async move |this, cx| {
@@ -139,9 +125,6 @@ impl Shell {
         .detach();
     }
 
-    /// Writes the new text of each note, and keeps the old one.
-    // ponytail: the texts before and after stay in memory until the next replacement, to undo it; kept in a
-    // file of the cache if replacing in thousands of long notes ever weighs.
     fn swap_notes(&mut self, planned: Vec<Planned>, swap: Swap, cx: &mut Context<Self>) {
         self.flush(cx);
         let Some(index) = self.indexing.index.clone() else { return };
@@ -168,14 +151,11 @@ impl Shell {
         .detach();
     }
 
-    /// There is a replacement to undo, and it was made in the open vault.
     pub(super) fn swapped_here(&self) -> bool {
         let root = self.vault.as_ref();
         self.swapped.first().is_some_and(|(path, ..)| root.is_some_and(|root| path.starts_with(root)))
     }
 
-    /// Undoes the last vault replacement: each note gets its previous text back, except those changed since,
-    /// left as they are. Made in another vault, it waits for that one to be open again.
     pub(super) fn undo_swap(&mut self, cx: &mut Context<Self>) {
         if !self.swapped.is_empty() && !self.swapped_here() {
             let elsewhere = tr(
@@ -187,7 +167,6 @@ impl Shell {
         if self.swapped.is_empty() {
             return self.say(Tone::Info, tr("No replacement to undo", "Aucun remplacement à annuler"), cx);
         }
-        // The old texts are given up only to what writes them: without the index they wait.
         let Some(index) = self.indexing.index.clone() else {
             return match self.scanning {
                 true => {
@@ -214,7 +193,6 @@ impl Shell {
         .detach();
     }
 
-    /// After notes are rewritten: the lists and the open ones follow. The names are left as they are.
     fn after_swap(&mut self, written: &[(PathBuf, String, String)], cx: &mut Context<Self>) {
         written.iter().for_each(|(path, _, new)| self.note_rewritten(path, new));
         self.graph_changed(cx);

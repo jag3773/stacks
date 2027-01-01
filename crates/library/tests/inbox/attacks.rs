@@ -1,7 +1,3 @@
-//! The vault fails, or the library is stopped, at each operation of each kind of work in turn. Whatever the
-//! moment, no content is lost, a failure without details left everything as it was, and doing the work again
-//! ends as if nothing had failed.
-
 use std::{
     collections::BTreeMap,
     sync::atomic::{AtomicUsize, Ordering::SeqCst},
@@ -30,7 +26,6 @@ fn inbox(s: &Setup, file: &str) -> Result<(), LibraryError> {
 
 fn completed(s: &Setup, note: &str) -> Result<(), LibraryError> {
     match run(s.completer.complete(&path(note), Mode::Asked)) {
-        // It was done the first time.
         Err(LibraryError::NotFound(gone)) if gone == path(note) => Ok(()),
         done => done.map(|done| assert!(!matches!(done, Completed::NotFound(_)))),
     }
@@ -42,7 +37,6 @@ fn find_pdf(s: &Setup) -> Result<(), LibraryError> {
     run(s.full_text.save(&offer, &from)).map(drop)
 }
 
-/// Each kind of work, the files it starts with, and the content that must never be lost.
 fn works() -> Vec<(&'static str, Files, Vec<&'static str>, Work)> {
     let pdf = || pdf_file("a");
     vec![
@@ -81,7 +75,6 @@ fn all(s: &Setup) -> BTreeMap<String, String> {
     s.paths().into_iter().map(|p| (p.clone(), s.text(&p))).collect()
 }
 
-/// Does each work with `strike` at its nth operation, for every n; then again without.
 fn sweep(strike: impl Fn(&Setup) -> Result<(), LibraryError> + Copy + Send + Sync + 'static, again: bool) {
     for (name, files, kept, work) in works() {
         let whole = start(&files);
@@ -111,7 +104,6 @@ fn sweep(strike: impl Fn(&Setup) -> Result<(), LibraryError> + Copy + Send + Syn
             }
             if again {
                 s.vault.before(|_, _, _| Ok(()));
-                // Refused when the first time was enough.
                 work(&s).ok();
                 let texts = |files: &BTreeMap<String, String>| files.values().cloned().collect::<Vec<_>>();
                 assert_eq!(texts(&all(&s)), texts(&whole), "{name} {n}: after {done:?}");
@@ -136,7 +128,6 @@ fn a_stop_at_any_moment_leaves_the_vault_as_it_was_or_the_work_done() {
     );
 }
 
-/// Another program adds a line to a note at each operation in turn, right before a write included.
 #[test]
 fn a_line_added_by_another_program_at_any_moment_is_never_lost() {
     const TYPED: &str = "\nTyped. ^ref-9\n";
@@ -156,7 +147,6 @@ fn a_line_added_by_another_program_at_any_moment_is_never_lost() {
                     Ok(())
                 });
                 let done = work(&s);
-                // One added right before the note goes to the trash is in the trash.
                 if added.load(SeqCst) == 1 || added.load(SeqCst) == 2 && s.vault.disk.trashed().is_empty() {
                     assert!(all(&s).values().any(|t| t.contains("Typed.")), "{name} {n}: {done:?} {:?}", all(&s));
                 }
@@ -168,7 +158,6 @@ fn a_line_added_by_another_program_at_any_moment_is_never_lost() {
     }
 }
 
-/// The app drops the work at any of its waits; and no other work has to wait for its lookup or download.
 #[test]
 fn work_dropped_at_any_wait_leaves_the_vault_as_it_was() {
     let files = [("Inbox/a.pdf", pdf_file("a")), ("Inbox/c.md", CLIP.into()), ("References/d.md", DRAFT.into())];

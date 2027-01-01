@@ -1,5 +1,3 @@
-//! A batch in a big vault: what the window does for it.
-
 use super::*;
 use indexing::Found;
 
@@ -9,7 +7,6 @@ fn note(root: &Path, n: usize, at: u64) -> Note {
     Note::from_text(vault::stem(&path), path, when, "[[Ailleurs]]".into(), false).light()
 }
 
-/// The notes a job wrote take their place, whatever their number; one that is gone leaves.
 #[gpui::test]
 fn the_list_follows_many_notes_at_once(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "size-order");
@@ -23,7 +20,6 @@ fn the_list_follows_many_notes_at_once(cx: &mut TestAppContext) {
     });
 }
 
-/// A job that writes the text of notes leaves the panel as it is: its rows are made again for a name only.
 #[gpui::test]
 fn the_panel_is_made_again_for_a_name_only(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "size-panel");
@@ -43,7 +39,6 @@ fn the_panel_is_made_again_for_a_name_only(cx: &mut TestAppContext) {
     watch(cx);
     assert!(shell.read_with(cx, |s, _| s.notes[0].name == "a"), "the note was read again");
     assert_eq!(tree(cx), before);
-    // Nor does a note typed in, once it is the most recent: the links beside it would lose their place.
     shell.update_in(cx, |s, window, cx| {
         s.load_note(&root.join("a.md"), cx);
         s.show_nav(Mode::Links, false, window, cx);
@@ -63,14 +58,12 @@ fn the_panel_is_made_again_for_a_name_only(cx: &mut TestAppContext) {
     fs::remove_file(root.join("b.md")).unwrap();
     watch(cx);
     assert_eq!(tree(cx).1, ["a", "c", "d"]);
-    // The most recent first: this one follows the order.
     shell.update_in(cx, |s, window, cx| s.show_nav(Mode::Recent, false, window, cx));
     write(&root, "c.md", "Relu.\n");
     watch(cx);
     assert_eq!(tree(cx).1[0], "c");
 }
 
-/// What the app itself trashes, renames or makes is in the panel at once, or out of it.
 #[gpui::test]
 fn the_panel_follows_what_the_app_does(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "size-own");
@@ -98,7 +91,6 @@ fn the_panel_follows_what_the_app_does(cx: &mut TestAppContext) {
     assert_eq!(tree(cx), "e Liste.base");
 }
 
-/// `cargo test --release --locked batch_followed -- --ignored --nocapture`: 500 notes written, of 21,000.
 #[gpui::test]
 #[ignore]
 fn batch_followed(cx: &mut TestAppContext) {

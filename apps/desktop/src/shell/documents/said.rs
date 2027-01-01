@@ -1,12 +1,9 @@
-//! What the vault search says of the documents: how far their reading is, those it cannot search, and the note of one.
-
 use super::*;
 use crate::views::library::report::Report;
 use ::library::extract::notes_for;
 use logic::lang::{number, plural};
 
 impl Shell {
-    /// What the panel says of the documents, and whether there is more to say of them.
     fn documents_line(&self) -> Option<(String, bool)> {
         let reading = &self.indexing.documents;
         if let Some((at, total)) = reading.progress {
@@ -34,7 +31,6 @@ impl Shell {
         (left > 0).then(|| (said.replace("{}", &number(left)), true))
     }
 
-    /// Under the count of the vault search.
     pub(in crate::shell) fn render_documents_line(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         let t = self.theme;
         let (said, more) = self.documents_line()?;
@@ -55,7 +51,6 @@ impl Shell {
         Some(line.into_any_element())
     }
 
-    /// The documents a search does not see, and why.
     fn report_documents(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let left = &self.indexing.documents.left;
         let section = |title: &str, files: &[VaultPath]| {
@@ -108,7 +103,6 @@ impl Shell {
         self.show_report(Report { title, line, sections: sections.into_iter().flatten().collect() }, window, cx);
     }
 
-    /// Opens the reference note of a document, or the first note that links to it.
     pub(in crate::shell) fn open_note_of(&mut self, document: &Path, window: &mut Window, cx: &mut Context<Self>) {
         let Some(index) = self.indexing.index.clone() else { return };
         let Some(at) = index.vault().relative(document) else { return };

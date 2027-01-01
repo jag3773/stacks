@@ -1,6 +1,3 @@
-//! A folder of references gets a status after a preview; one of them cannot be written, and is named; undone, every
-//! byte is back. Cancel writes nothing.
-
 use super::super::library::{Cx, click, command, message, settings, until};
 use super::*;
 use crate::views::library::batch::Batch;
@@ -31,7 +28,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
         })
     };
 
-    // From the menu of the folder: this folder only. Cancelled, nothing is written.
     let menu = |cx: &mut Cx| {
         let folder = [root.join("References/mer")];
         shell.update_in(cx, |s, window, cx| {
@@ -54,7 +50,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     click("batch-status-1", cx);
     let (_, todo, skipped) = preview(cx);
     assert_eq!((todo.len(), skipped), (2, 1), "ong1982 is being read already: {todo:?}");
-    // It goes between the preview and the work: it is named, and the others are done.
     fs::remove_file(root.join("References/mer/quist2020.md")).unwrap();
     cx.simulate_keystrokes("enter");
     message(shell, Tone::Failed, "1 modifié(s), 1 en échec", cx);
@@ -68,7 +63,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     message(shell, Tone::Done, "Annulé : 1 comme avant", cx);
     assert!(unchanged());
 
-    // The command reaches all of them.
     command("modifier des références par lot", cx);
     let (labels, _, _) = preview(cx);
     assert_eq!(labels.last().unwrap(), "Toutes les références de References");

@@ -1,9 +1,3 @@
-//! Reading a bibliography from another program: one file for each format, each an `Importer`. Every
-//! format gives the same `Record`s, and `plan` decides what they become, whatever the file was.
-//!
-//! The files come from anywhere: a record that cannot be read is named, with its line, and the others are
-//! kept.
-
 pub mod bibtex;
 pub mod csljson;
 pub mod detect;
@@ -23,33 +17,22 @@ pub use record::{Diagnostic, Parsed, Record, Tag};
 
 use crate::traits::LibraryError;
 
-/// A format the library reads.
 pub trait Importer: Sync {
-    /// "BibTeX", "Zotero": names the source of an import in messages and reports.
     fn name(&self) -> &'static str;
 
-    /// The file is of this format, from its content first and then its name.
     fn detects(&self, bytes: &[u8], file_name: &str) -> bool;
 
-    /// The records of the file, and what is wrong with those that have a problem. An error only when
-    /// nothing of the file can be used.
     fn parse(&self, bytes: &[u8]) -> Result<Parsed, ImportError>;
 
-    /// The file is a whole library: a note linked to it whose source it does not hold was deleted there.
-    /// Other files are often a part of one.
     fn whole_library(&self) -> bool {
         false
     }
 }
 
-/// Why nothing of a file could be used.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ImportError {
-    /// Not JSON; the text says where it stops being so.
     Json(String),
-    /// JSON, but not a list of CSL items.
     NotCslJson,
-    /// JSON, but not an export of Better BibTeX.
     NotZotero,
 }
 

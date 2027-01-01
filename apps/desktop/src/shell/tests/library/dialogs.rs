@@ -1,9 +1,6 @@
-//! What every dialog does: it holds the keys, one at a time, and gives them back.
-
 use super::*;
 use crate::views::library::{ask::Ask, dialog::Step, new_reference::NewReference, report::Report};
 
-/// Tab goes round inside the dialog, both ways, and never to the page under it.
 #[gpui::test]
 fn tab_stays_in_the_dialog(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "dialog-tab");
@@ -25,19 +22,16 @@ fn tab_stays_in_the_dialog(cx: &mut TestAppContext) {
             }
             assert!(round < 60, "{key} never comes back");
         }
-        // Twelve kinds or more, the authors, the date, the identifier, two buttons.
         assert!(round > 15, "{key}: {round} stops");
     }
 }
 
-/// The keys go back to what had them, also after one dialog opened another, and the page stays as it was.
 #[gpui::test]
 fn the_keys_come_back_after_a_dialog(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "dialog-back");
     cx.simulate_input("un");
     cx.simulate_keystrokes("secondary-shift-a");
     settle(cx);
-    // A click on the page beside the card changes nothing.
     cx.simulate_click(point(px(4.), px(4.)), gpui::Modifiers::none());
     settle(cx);
     click("dialog-by-hand", cx);
@@ -49,7 +43,6 @@ fn the_keys_come_back_after_a_dialog(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "un deux");
 }
 
-/// A dialog where nothing was typed or chosen closes with a click beside it, and not with one in it. A form stays.
 #[gpui::test]
 fn a_click_beside_a_dialog_closes_one_that_holds_nothing(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "dialog-beside");
@@ -78,7 +71,6 @@ fn a_click_beside_a_dialog_closes_one_that_holds_nothing(cx: &mut TestAppContext
     assert!(shown(cx), "what was typed is not lost by a click");
 }
 
-/// By hand, the DOI of a source that is there: the form says it and keeps what was typed.
 #[gpui::test]
 fn a_source_typed_by_hand_that_is_there_is_not_lost(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "dialog-there");
@@ -95,7 +87,6 @@ fn a_source_typed_by_hand_that_is_there_is_not_lost(cx: &mut TestAppContext) {
     });
     assert!(cx.debug_bounds("dialog-new-reference").is_some());
     assert_eq!(fs::read_to_string(root.join("References/quist2020.md")).unwrap(), had);
-    // Corrected, it can be filed; else that note is one click away.
     cx.simulate_input(" encore");
     settle(cx);
     assert!(cx.debug_bounds("reference-open").is_none());
@@ -107,7 +98,6 @@ fn a_source_typed_by_hand_that_is_there_is_not_lost(cx: &mut TestAppContext) {
     assert_eq!(shown, Some(root.join("References/quist2020.md")));
 }
 
-/// « Enter by hand » from the inbox, given up, goes back to the inbox.
 #[gpui::test]
 fn by_hand_given_up_goes_back_to_the_inbox(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "dialog-inbox");
@@ -123,7 +113,6 @@ fn by_hand_given_up_goes_back_to_the_inbox(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<crate::views::library::inbox::InboxList>().is_some()));
 }
 
-/// A short text typed over a long one is seen from its start: the field forgets how far the long one had moved it.
 #[gpui::test]
 fn a_short_text_typed_over_a_long_one_is_seen_whole(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "field-scroll");
@@ -140,14 +129,12 @@ fn a_short_text_typed_over_a_long_one_is_seen_whole(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("10.12");
     assert_eq!(scrolled(cx), px(0.));
-    // Still too long, it shows as much of its end as fits.
     cx.simulate_input(&"y".repeat(300));
     let long = scrolled(cx);
     cx.simulate_keystrokes("backspace backspace backspace");
     assert!(scrolled(cx) < long && scrolled(cx) > width);
 }
 
-/// A question says what it does, says why it failed without going away, and does nothing twice while it works.
 #[gpui::test]
 fn a_question_stays_until_it_is_answered(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "dialog-ask");
@@ -170,7 +157,6 @@ fn a_question_stays_until_it_is_answered(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<Ask>().is_none()));
 }
 
-/// A command that a vault brings is not let run by a key pressed once too often: its button must be reached.
 #[gpui::test]
 fn enter_alone_does_not_allow_a_vaults_command(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "dialog-risky");
@@ -184,12 +170,10 @@ fn enter_alone_does_not_allow_a_vaults_command(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(allowed.get(), 0);
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<Ask>().is_some()), "the question stays");
-    // Cancel, then Allow.
     press_button(2, cx);
     assert_eq!(allowed.get(), 1);
 }
 
-/// A report is copied whole, whatever it shows.
 #[gpui::test]
 fn a_report_is_copied_whole(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "dialog-report");

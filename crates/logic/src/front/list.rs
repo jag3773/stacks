@@ -1,27 +1,20 @@
-//! Editing a list in place: its style, its indentation, and the items that stay as they were written.
-
 use super::{
     locate::{Entry, Item, line_end},
     write,
 };
 
-/// Where an item of the new list comes from.
 #[derive(Clone, Copy)]
 enum Origin {
-    /// An item that was there: written as it was, with its quotes and its comment.
     Kept(usize),
-    /// It takes the place of an item that goes, and keeps that one's comment.
     Replaces(usize),
     New,
 }
 
-/// `old` holds the empty items too, in the order they are written.
 fn origins(old: &[String], new: &[String]) -> Vec<Origin> {
     let mut used = vec![false; old.len()];
     let mut origins = vec![Origin::New; new.len()];
     let mut next = 0;
     for (i, item) in new.iter().enumerate() {
-        // From where the last one was found, then from the top: a list that did not move is matched in order.
         let mut order = (next..old.len()).chain(0..next);
         if let Some(at) = order.find(|&at| !used[at] && old[at] == *item) {
             used[at] = true;
@@ -38,7 +31,6 @@ fn origins(old: &[String], new: &[String]) -> Vec<Origin> {
     origins
 }
 
-/// The numbers of a list written without quotes are joined by another one without quotes.
 fn holds_numbers(yaml: &str, items: &[Item], old: &[String]) -> bool {
     let plain = |(item, text): (&Item, &String)| yaml[item.at.clone()] == **text && write::looks_like_number(text);
     !items.is_empty() && items.iter().zip(old).all(plain)
@@ -52,7 +44,6 @@ fn item_text(item: &str, flow: bool, quote: bool, numbers: bool) -> String {
     }
 }
 
-/// The value `[a, b]` once it holds `new`: brackets, spacing, line breaks and comments are kept.
 pub(super) fn flow(yaml: &str, entry: &Entry, items: &[Item], old: &[String], new: &[String], quote: bool) -> String {
     let numbers = holds_numbers(yaml, items, old);
     let write = |item: &str| item_text(item, true, quote, numbers);
@@ -87,8 +78,6 @@ pub(super) fn flow(yaml: &str, entry: &Entry, items: &[Item], old: &[String], ne
     out + &yaml[last.at.end..entry.value.end]
 }
 
-/// The lines of a list with dashes once it holds `new`, which is not empty. `None` when its dashes cannot
-/// be told apart.
 pub(super) fn dashes(
     yaml: &str,
     entry: &Entry,
@@ -107,7 +96,6 @@ pub(super) fn dashes(
     }
     let (head, first) = lines.iter().find(|(_, line)| !matches!(line.trim_start().chars().next(), None | Some('#')))?;
     let indent = &first[..first.len() - first.trim_start().len()];
-    // The lines inside an item are further right than its dash.
     let is_dash = |line: &str| {
         let after = line.strip_prefix(indent).and_then(|rest| rest.strip_prefix('-'));
         after.is_some_and(|rest| rest.starts_with([' ', '\t', '\r', '\n']))
@@ -116,7 +104,6 @@ pub(super) fn dashes(
         return None;
     }
     let end = if first.ends_with("\r\n") { "\r\n" } else { "\n" };
-    // The lines of an item, with the comments written above it. Those above the list stay whatever happens.
     let lines_of = |i: usize| {
         let from = if i == 0 { *head } else { line_end(yaml, items[i - 1].at.end) };
         from..line_end(yaml, items[i].at.end)

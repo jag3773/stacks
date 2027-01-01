@@ -1,5 +1,3 @@
-//! What waits to be filed: the files of the inbox folder, why one is still there, and what files it.
-
 use gpui::{Context, EventEmitter, FocusHandle, Focusable, ScrollHandle, Window, div, prelude::*};
 use logic::lang::{quoted, tr};
 use store::VaultPath;
@@ -11,24 +9,18 @@ use crate::{
 };
 
 pub enum InboxEvent {
-    /// Files these now; `None`: all there are.
     File(Option<Vec<VaultPath>>),
-    /// Its source is described by hand.
     ByHand(VaultPath),
     Open(VaultPath),
-    /// To the setting that names the folder.
     ChooseFolder,
     Cancel,
 }
 
-/// Rows that are drawn.
 const SHOWN: usize = 200;
 
 pub struct InboxList {
     focus: FocusHandle,
-    /// The inbox folder; `None`: no setting names one.
     pub folder: Option<VaultPath>,
-    /// Each with why it stayed, if it was tried.
     items: Vec<(VaultPath, Option<String>)>,
     at: usize,
     pub step: Step,
@@ -53,7 +45,6 @@ impl InboxList {
     }
 
     pub fn set_items(&mut self, items: Vec<(VaultPath, Option<String>)>, cx: &mut Context<Self>) {
-        // The one chosen stays chosen when others leave.
         let chosen = self.items.get(self.at).map(|(item, _)| item.clone());
         let at = chosen.and_then(|chosen| items.iter().position(|(item, _)| *item == chosen));
         self.at = at.unwrap_or(self.at).min(items.len().min(SHOWN).saturating_sub(1));
@@ -84,7 +75,6 @@ impl InboxList {
         cx.notify();
     }
 
-    /// Enter: the chosen one is filed.
     fn confirm(&mut self, cx: &mut Context<Self>) {
         match self.chosen() {
             Some(item) => cx.emit(InboxEvent::File(Some(vec![item.clone()]))),
@@ -183,7 +173,6 @@ impl Render for InboxList {
             let off = self.writing();
             let open = button("inbox-open", tr("Open", "Ouvrir"), false, off, t);
             buttons.push(open.on_click(cx.listener(|this, _, _, cx| this.open(cx))).into_any_element());
-            // A clipped page is a note: it is opened, and given its address there.
             if let Some(item) = self.chosen().filter(|item| !item.is_note()).cloned() {
                 let hand = button("inbox-by-hand", tr("Enter by hand", "Saisir à la main"), false, false, t);
                 let hand = hand.on_click(cx.listener(move |_, _, _, cx| cx.emit(InboxEvent::ByHand(item.clone()))));

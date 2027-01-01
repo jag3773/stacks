@@ -1,5 +1,3 @@
-//! A text of the library's settings, typed in its row: Enter saves it, Escape gives it up, leaving it saves it.
-
 use gpui::{Entity, Subscription};
 
 use super::*;
@@ -20,9 +18,7 @@ enum Input {
 pub(super) struct SettingEdit {
     pub(super) row: LibraryRow,
     input: Input,
-    /// Round the input: the keys leave it when they leave the last of its fields.
     area: FocusHandle,
-    /// Why the text cannot be saved.
     pub(super) refused: Option<String>,
     _heard: [Subscription; 2],
 }
@@ -60,7 +56,6 @@ impl Shell {
         };
         let area = cx.focus_handle();
         let left = cx.on_focus_out(&area, window, |this, _, window, cx| {
-            // Another window in front takes nothing away.
             if window.is_window_active() {
                 this.leave_setting(window, cx);
             }
@@ -86,7 +81,6 @@ impl Shell {
         Some((edit.row, text))
     }
 
-    /// Why a text cannot be this setting, here: a folder that is to be outside the vault is not in it.
     pub(super) fn check_setting(&self, row: LibraryRow, text: &str) -> Result<(), String> {
         row.check(text)?;
         let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.into());
@@ -101,7 +95,6 @@ impl Shell {
         Ok(())
     }
 
-    /// Enter: saved, or the row says why not and stays open.
     pub(super) fn save_setting(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((row, text)) = self.typed_setting(cx) else { return };
         if let Err(why) = self.check_setting(row, &text) {
@@ -114,14 +107,12 @@ impl Shell {
         self.set_library(row, text, window, cx);
     }
 
-    /// Escape: as it was.
     fn drop_setting(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings.edit = None;
         window.focus(&self.settings.focus, cx);
         cx.notify();
     }
 
-    /// The keys went elsewhere: saved, or a message says why it is as it was.
     pub(super) fn leave_setting(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((row, text)) = self.typed_setting(cx) else { return };
         self.settings.edit = None;
@@ -132,7 +123,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// The field of the row being typed in.
     pub(super) fn render_setting_edit(
         &self,
         row: LibraryRow,

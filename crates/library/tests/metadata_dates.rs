@@ -1,6 +1,3 @@
-//! Publication dates and the small helpers every metadata source uses. The dates are the cases of the
-//! plugin's `web.test.ts` on `parseDate`.
-
 use library::metadata::{
     dates::{date_from_ms, parse_date, year_of},
     types::{citekey_families, join_title, strip_tags, year_from},

@@ -1,5 +1,3 @@
-//! The import of a Better BibTeX JSON export.
-
 use library::{
     importers::{plan::PlannedCreate, undo::Renamed},
     zotero_import::import_report_markdown,
@@ -159,7 +157,6 @@ fn two_imports_in_one_minute_keep_two_backups_and_both_are_undone() {
     assert_ne!(s.files(), between);
     s.undo(&second).unwrap();
     assert_eq!(s.files(), between);
-    // The note edited between the two is the user's: the first undo leaves it, under its old name.
     let undone = s.undo(&first).unwrap();
     assert_eq!(undone.skipped, ["References/someTalk.md"]);
     assert!(s.text("References/someTalk.md").contains("My Talk"));

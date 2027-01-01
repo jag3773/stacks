@@ -1,5 +1,3 @@
-//! Bringing references in from Zotero or from a file: the preview, the job, its report, and the way back.
-
 use super::cite::source;
 use super::*;
 use crate::views::library::import::Import;
@@ -7,7 +5,6 @@ use crate::views::library::import::Import;
 const BIB: &str = "@book{quist2020, title={Quiet Harbours}, author={Quist, Ada}, year={2020}, publisher={Anvil}}\n\
                    @book{ong1982, title={Orality and Literacy}, author={Ong, Walter}, year={1982}}\n";
 
-/// Every file of the vault that is the user's.
 fn notes(root: &Path) -> Vec<(PathBuf, String)> {
     let mut found = Vec::new();
     for folder in ["", "References"] {
@@ -43,7 +40,6 @@ fn a_file_is_previewed_imported_and_undone(cx: &mut TestAppContext) {
     let before = notes(&root);
     act(ImportFile, cx);
     shows("import-file-0", cx);
-    // Typed, chosen in the list, then read.
     cx.simulate_input("refs");
     cx.simulate_keystrokes("enter");
     let typed = |cx: &mut Cx| shell.read_with(cx, |s, cx| s.dialog_of::<Import>().unwrap().read(cx).typed_file(cx));
@@ -51,7 +47,6 @@ fn a_file_is_previewed_imported_and_undone(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     shows("import-preview", cx);
     assert_eq!(notes(&root), before, "a preview writes nothing in the notes");
-    // Another choice drops it; the choices are kept for the next time.
     click("import-back", cx);
     click("import-wins", cx);
     click("dialog-confirm", cx);
@@ -61,14 +56,12 @@ fn a_file_is_previewed_imported_and_undone(cx: &mut TestAppContext) {
     assert!(fs::read_to_string(root.join("References/quist2020.md")).unwrap().contains("Anvil"));
     let made = fs::read_to_string(root.join("References/ong1982.md")).unwrap();
     assert!(made.contains("Orality and Literacy"), "{made}");
-    // Its report is what is shown.
     settle(cx);
     let shown = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     assert!(shown.contains("# BibTeX import"), "{shown}");
     let kept =
         shell.read_with(cx, |s, _| s.library.shelf.as_ref().unwrap().library.settings().bibliography_import.clone());
     assert!(kept.zotero_wins && kept.export_path == "refs.bib");
-    // Undone by its command, which asks first.
     act(UndoImport, cx);
     click("dialog-confirm", cx);
     until("the way back", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "Import annulé")));
@@ -81,7 +74,6 @@ fn a_file_is_previewed_imported_and_undone(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "pas d'import à annuler")));
 }
 
-/// A vault with no file to import says so, lists one as soon as it is saved there, and the two imports lead to each other.
 #[gpui::test]
 fn a_vault_without_a_file_to_import_says_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "import-none");
@@ -132,7 +124,6 @@ fn the_collections_and_tags_of_zotero_follow_their_rules(cx: &mut TestAppContext
     shows("import-collection-1", cx);
     let names = shell.read_with(cx, |s, cx| s.dialog_of::<Import>().unwrap().read(cx).collections_read());
     assert_eq!(names, ["Climate", "Queued", "Read", "References"]);
-    // One becomes the first status, another is dropped, the others are kept.
     click("import-collection-1", cx);
     click("import-rule-2", cx);
     click("import-collection-3", cx);
@@ -170,7 +161,6 @@ fn an_import_stopped_halfway_is_undone_and_what_was_typed_since_stays(cx: &mut T
     shows("import-preview", cx);
     let view = shell.read_with(cx, |s, _| s.dialog_of::<Import>().unwrap());
     let (plan, choices) = view.read_with(cx, |view, _| view.shown());
-    // Stopped once a note is written, as the click on its message does.
     let job = shell.update_in(cx, |s, window, cx| {
         s.close_dialog(window, cx);
         s.run_import(plan, choices, window, cx);
@@ -196,7 +186,6 @@ fn an_import_stopped_halfway_is_undone_and_what_was_typed_since_stays(cx: &mut T
         .find(|(path, text)| before.iter().any(|(was, had)| was == path && had != text))
         .expect("one was written")
         .0;
-    // One is written in since: left as it is, and named.
     shell.update_in(cx, |s, window, cx| s.open(&changed, window, cx));
     settle(cx);
     cx.simulate_keystrokes("secondary-end");

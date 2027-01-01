@@ -1,6 +1,3 @@
-//! Reading CSL-JSON and RIS files, and telling the formats apart. Ported from the plugin's
-//! `importers.test.ts`; BibTeX is in `bibtex.rs`, what an import does with the records in `import_plan.rs`.
-
 use library::{
     importers::{
         Diagnostic, Importer, Parsed, Record,
@@ -30,7 +27,6 @@ fn literal(name: &str) -> PersonName {
 fn csl_json_gives_fields_names_dates_identifiers_and_keys() {
     let file = include_bytes!("fixtures/importers/library.csl.json");
     let Parsed { records, diagnostics, .. } = in_english(|| CslJson.parse(file)).unwrap();
-    // The entry that is not an object and the second doe2020 are skipped.
     let [a, b, odd, no_id] = &records[..] else { panic!("{} records", records.len()) };
     assert_eq!(a.citekey.as_deref(), Some("doe2020"));
     assert_eq!(a.data.kind, "article");
@@ -168,7 +164,6 @@ fn the_format_is_told_by_the_content_then_the_extension() {
     assert_eq!(format_of(b"% c\n@article{a, title={T}}", "refs.txt"), Some(Format::Bibtex));
     assert_eq!(format_of(b"", "refs.bib"), Some(Format::Bibtex));
     assert_eq!(format_of(b"hello", "notes.md"), None);
-    // One importer answers for each.
     for (bytes, name) in [(&b"[{}]"[..], "CSL-JSON"), (zotero, "Zotero"), (b"TY  - JOUR", "RIS"), (b"@a{b,}", "BibTeX")]
     {
         let importer = library::importers::detect(bytes, "x.txt").unwrap();

@@ -1,5 +1,3 @@
-//! Failed closes keep the owning tab, its live view and the way to retry.
-
 use super::*;
 
 fn open(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, path: &Path) {
@@ -21,7 +19,6 @@ fn failed_close_of_an_inactive_tab_shows_it_in_its_pane(cx: &mut TestAppContext)
     let (tab, editor) = shell.read_with(cx, |s, _| (s.active, s.pane().editor.clone()));
     open(&shell, cx, &beta);
     cx.simulate_input("autre ajout");
-    // Middle-click on an inactive tab must bring its failed editor into view.
     let at = cx.debug_bounds(leak(format!("tab-{tab}"))).unwrap().center();
     cx.simulate_event(gpui::MouseDownEvent {
         button: MouseButton::Middle,
@@ -38,13 +35,11 @@ fn failed_close_of_an_inactive_tab_shows_it_in_its_pane(cx: &mut TestAppContext)
     });
     assert_eq!(shell.read_with(cx, |s, _| (s.active, s.groups[0].shown)), (tab, tab));
     assert!(editor.read_with(cx, |e, _| e.text().ends_with(" ajout")));
-    // Another dirty note can still close successfully while Alpha cannot save.
     open(&shell, cx, &beta);
     cx.simulate_keystrokes("secondary-w");
     assert!(fs::read_to_string(&beta).unwrap().contains("autre ajout"));
     assert!(shell.read_with(cx, |s, _| s.panes.iter().any(|p| p.editor == editor && p.dirty)));
 
-    // The same failure in the other pane keeps that pane and moves input to it.
     shell.update_in(cx, |s, window, cx| {
         s.add_pane(Side::Right, window, cx);
     });
@@ -67,16 +62,13 @@ fn failed_close_preserves_empty_files_drafts_and_title_renames(cx: &mut TestAppC
     let anchor = root.join("Anchor.md");
     fs::write(&anchor, "# Anchor\n").unwrap();
     open(&shell, cx, &anchor);
-    // An existing empty file is retained, even after a successful close.
     let empty = root.join("Empty.md");
     fs::write(&empty, "").unwrap();
     open(&shell, cx, &empty);
     cx.simulate_keystrokes("secondary-w");
     assert!(empty.exists());
-    // An empty unnamed draft needs no write.
     cx.simulate_keystrokes("secondary-n secondary-w");
     assert_eq!(shell.read_with(cx, |s, _| s.panes.len()), 1);
-    // An unnamed draft whose destination vanished stays unnamed with all its text.
     let dir = root.join("Gone");
     fs::create_dir(&dir).unwrap();
     shell.update_in(cx, |s, window, cx| s.new_note_in(Some(dir.clone()), window, cx));
@@ -89,7 +81,6 @@ fn failed_close_preserves_empty_files_drafts_and_title_renames(cx: &mut TestAppC
     fs::create_dir(&dir).unwrap();
     cx.simulate_keystrokes("secondary-w");
     assert_eq!(fs::read_to_string(dir.join("Brouillon.md")).unwrap(), "# Brouillon\n\ntexte");
-    // A failed title rename leaves the old file and links intact, with what was typed; it is said.
     shell.update(cx, |s, _| s.prefs.rename = "on".into());
     let alpha = root.join("Alpha.md");
     let link = root.join("Link.md");
@@ -107,7 +98,6 @@ fn failed_close_preserves_empty_files_drafts_and_title_renames(cx: &mut TestAppC
     assert!(!root.join("Renamed.md").exists());
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "Alpha.md")));
     store::vault::refuse_writes(&root.join("Renamed.md"), false);
-    // The title given back, then changed again: the file follows it.
     fs::write(&alpha, "# Alpha\n\nchangé").unwrap();
     super::watch(cx);
     open(&shell, cx, &alpha);
@@ -134,21 +124,18 @@ fn failed_close_keeps_csv_and_tsv_edits_until_the_final_write(cx: &mut TestAppCo
         let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap());
         let block = root.join(name);
         store::vault::refuse_writes(&block, true);
-        // Close while a cell is still being typed: flush commits that input before saving.
         cx.simulate_input("modifié");
         cx.simulate_keystrokes("secondary-w");
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
         assert_eq!(shell.read_with(cx, |s, _| s.shown_sheet()), Some(sheet.clone()));
         assert!(sheet.read_with(cx, |s, _| s.is_dirty() && s.table().row(0).join("|").contains("modifié")));
         assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, name)));
-        // A background retry also fails without losing the data or the undo stack.
         cx.executor().advance_clock(SAVED);
         cx.run_until_parked();
         assert!(sheet.read_with(cx, |s, _| s.is_dirty()));
         cx.simulate_keystrokes("secondary-z secondary-shift-z");
         assert!(sheet.read_with(cx, |s, _| s.table().row(0).join("|").contains("modifié")));
         store::vault::refuse_writes(&block, false);
-        // Close with a scheduled background save still pending. The final write wins.
         cx.simulate_keystrokes("secondary-w");
         cx.executor().advance_clock(SAVED);
         cx.run_until_parked();
@@ -215,7 +202,6 @@ fn failed_close_button_and_window_close_keep_the_failed_document(cx: &mut TestAp
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input("à garder");
     let (tab, editor) = shell.read_with(cx, |s, _| (s.active, s.pane().editor.clone()));
-    // Hover exposes the close cross even while the tab is dirty.
     shell.update(cx, |s, cx| {
         s.tab_hover = Some(tab);
         s.client = true;
@@ -226,18 +212,15 @@ fn failed_close_button_and_window_close_keep_the_failed_document(cx: &mut TestAp
     cx.simulate_click(cross, gpui::Modifiers::none());
     assert_eq!(shell.read_with(cx, |s, _| s.pane().editor.clone()), editor);
     assert!(shell.read_with(cx, |s, _| s.pane().dirty));
-    // Native window close uses the same save result, including an inactive failed tab.
     open(&shell, cx, &beta);
     assert!(!cx.simulate_close());
     assert_eq!(shell.read_with(cx, |s, _| s.pane().editor.clone()), editor);
     cx.simulate_keystrokes("secondary-q");
     assert!(shell.read_with(cx, |s, cx| s.pane().dirty && s.pane().editor.read(cx).text().contains("à garder")));
-    // Linux window controls used to remove the window directly.
     cx.run_until_parked();
     let close = cx.debug_bounds("close").unwrap().center();
     cx.simulate_click(close, gpui::Modifiers::none());
     assert!(shell.read_with(cx, |s, _| s.pane().dirty));
-    // Switching vaults also closes tabs and must respect the failed write.
     let other = root.join("Other vault");
     fs::create_dir(&other).unwrap();
     shell.update_in(cx, |s, window, cx| s.set_vault(other, window, cx));
@@ -272,7 +255,6 @@ fn failed_close_in_a_read_only_or_vanished_directory(cx: &mut TestAppContext) {
         eprintln!("read-only directory check skipped: permissions are not enforced for this user");
     }
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
-    // Move the entire directory away: the original file remains safe elsewhere.
     let moved = root.join("Moved");
     fs::rename(&dir, &moved).unwrap();
     cx.simulate_keystrokes("secondary-w");
@@ -295,7 +277,6 @@ fn failed_config_save_is_told(cx: &mut TestAppContext) {
     assert!(told);
 }
 
-/// An update does not take away what cannot be saved: it neither starts, nor quits once installed.
 #[gpui::test]
 fn an_update_waits_for_a_note_that_cannot_be_saved(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "update-unsaved");
@@ -315,7 +296,6 @@ fn an_update_waits_for_a_note_that_cannot_be_saved(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!shell.read_with(cx, |s, _| s.told(Tone::Failed, "Mise à jour impossible")), "nor failed");
     assert!(shell.read_with(cx, |s, cx| s.pane().dirty && s.pane().editor.read(cx).text().ends_with(" ajout")));
-    // Typed during the download: the new version is in place, the window stays and says what to do.
     shell.update_in(cx, |s, window, cx| s.installed(Ok(()), window, cx));
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Mise à jour installée") && s.update.is_none()));
     assert!(shell.read_with(cx, |s, _| s.pane().dirty));

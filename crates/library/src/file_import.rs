@@ -1,7 +1,3 @@
-//! Importing a CSL-JSON, BibTeX, BibLaTeX or RIS file, with the matching, the preview, the report and the undo
-//! of the Zotero import (`zotero_import`). Importing the file again, or a newer one, updates the notes the
-//! first import made.
-
 use logic::{lang::tr, path::VaultPath};
 
 use crate::{
@@ -12,14 +8,11 @@ use crate::{
     zotero_import::{Preview, plan_file, read_file},
 };
 
-/// Reads the file of `choices.export_path` and decides everything. Nothing is written.
 pub fn plan(library: &Library, choices: &ImportChoices) -> Result<Preview, LibraryError> {
     let (file, bytes) = read_file(library, &choices.export_path)?;
-    // A path of the file is relative to its folder.
     plan_bytes(library, file.as_str(), &file.parent(), &bytes, choices)
 }
 
-/// The same for a file that is not in the vault, read by the caller. The files it names are looked for in the vault.
 pub fn plan_outside(
     library: &Library,
     name: &str,

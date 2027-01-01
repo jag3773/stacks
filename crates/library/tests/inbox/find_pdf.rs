@@ -1,5 +1,3 @@
-//! "Find PDF": the vault cases of `fulltext.test.ts`.
-
 use library::metadata::fulltext::{PdfCandidate, describe_candidate};
 use logic::lang::in_english;
 
@@ -13,7 +11,6 @@ fn note(more: &str) -> String {
     format!("---\ncitekey: lovelace2020\ndoi: 10.1038/nature12373\n{more}---\nMy notes.\n")
 }
 
-/// Unpaywall knows the work, its page does not answer, and the repository sends this.
 fn open_access(download: impl Fn() -> Reply + Send + Sync + 'static) -> impl Fn(&Request) -> Reply + Send + Sync {
     move |req| match req.url.as_str() {
         url if url.starts_with("https://api.unpaywall.org/v2/") => {
@@ -34,7 +31,6 @@ fn library(files: &[(&str, &str)], email: &str) -> Setup {
     s
 }
 
-/// Searches, takes the first place found, and saves; the messages are in English.
 fn find(s: &Setup, note: &str) -> Result<String, LibraryError> {
     in_english(|| {
         run(async {
@@ -105,7 +101,6 @@ fn a_missing_email_is_explained_and_the_page_is_still_tried() {
     let why = refusal(find(&s, NOTE));
     assert!(why.contains("needs a contact email") && why.contains("attach your own copy"), "{why}");
     assert_eq!(s.urls(), ["https://doi.org/10.1000/x"]);
-    // Without a DOI, Unpaywall cannot help either.
     s.vault.disk.put(NOTE, "---\nurl: https://a.example/post\n---\n");
     let why = refusal(find(&s, NOTE));
     assert!(why.contains("Unpaywall needs a DOI"), "{why}");
@@ -123,7 +118,6 @@ fn the_page_tried_is_the_first_address_in_a_list() {
     assert_eq!(s.urls(), ["https://a.example/ports"]);
 }
 
-/// The search is made, then the note becomes `after` while the PDF downloads.
 fn changed_meanwhile(after: Option<&'static str>) -> (Setup, Result<String, LibraryError>) {
     let s = library(&[(NOTE, &note(""))], "me@example.org");
     let vault = s.vault.clone();

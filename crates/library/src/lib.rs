@@ -1,11 +1,4 @@
-//! The research library: one Markdown note for each source, and what fills, files, cites and checks
-//! them. Ported from the Stacks plugin for Obsidian; it shares the plugin's note format, so both can
-//! work on one vault.
-//!
-//! Pure of any system: the vault, the network, the clock and the computer come through the traits of
-//! `traits`. It is async and brings no runtime.
-
-#![cfg_attr(test, allow(clippy::disallowed_methods))] // tests build their own folders
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 pub mod annotations;
 pub mod attachments;

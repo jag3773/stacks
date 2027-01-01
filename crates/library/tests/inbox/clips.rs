@@ -1,5 +1,3 @@
-//! Notes from a web clipper: what waits, what is kept, and what a lookup may replace.
-
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
 use library::{citation::note_to_csl, identifiers::IdentifierKind, properties::PropertyNames};
@@ -38,7 +36,6 @@ fn a_clip_keeps_its_body_and_its_own_values_stand_in_when_the_lookup_fails() {
     assert_eq!(s.list(&note, "authors"), ["[[Jane Amberg]]"]);
     assert_eq!((get("abstract"), get("url")), ("Why silos form.".into(), "https://blog.example/silos".into()));
     assert_eq!(get("status"), "shelved");
-    // Every line the clipper wrote is still there, as it was.
     assert!(s.text(&note).starts_with(clip.split("---\n\n").next().unwrap()));
     assert!(s.text(&note).ends_with(&format!("---\n{body}")));
 }
@@ -108,17 +105,14 @@ fn the_property_that_waits_for_the_address_is_one_the_note_has() {
         ("---\nsource:\n---\n", Some("source")),
         ("---\nurl: https://a.example\n---\n", None),
         ("---\nurl: a: b\n---\n", None),
-        // What was meant as an address is corrected where it is.
         ("---\nsource: www.example.org\n---\n", Some("source")),
         ("---\nsource: www.quiet.example/a/page?of=it\n---\n", Some("source")),
         ("---\nsource: htp://quiet.example\n---\n", Some("source")),
         ("---\nsource: http:/quiet\n---\n", Some("source")),
         ("---\nsource: HTTPS//quiet.example/a\n---\n", Some("source")),
-        // A dot is not enough, whatever follows: the address goes in a free property, or in an empty one.
         ("---\nurl: quiet.example\n---\n", Some("source")),
         ("---\nurl: quiet.example/page\nsource:\n---\n", Some("source")),
         ("---\nurl: The Economist\nsource:\n---\n", Some("source")),
-        // Each holds an address already.
         ("---\nsource:\n  - https://a.example\n---\n", None),
     ] {
         let s = with(&[("Inbox/n.md", text)]);
@@ -126,7 +120,6 @@ fn the_property_that_waits_for_the_address_is_one_the_note_has() {
     }
 }
 
-/// What someone wrote for another reason is not offered to be typed over: the address goes in a property of its own.
 #[test]
 fn a_property_that_holds_something_else_does_not_wait_for_the_address() {
     let mut typed_over = Vec::new();
@@ -170,12 +163,10 @@ fn a_property_that_holds_something_else_does_not_wait_for_the_address() {
         }
     }
     assert!(typed_over.is_empty(), "{typed_over:?}");
-    // Nowhere to put it: no field is offered over what is there.
     let s = with(&[("Inbox/n.md", "---\nurl: Kindle\nsource: The Economist\n---\n")]);
     assert_eq!(s.inbox.address_property(&path("Inbox/n.md")), None);
 }
 
-/// The address is there to see: the clip is filed, and another of the same page is recognised.
 #[test]
 fn an_address_in_a_list_is_the_address() {
     let clip = "---\ntitle: Ports\nurl:\n  - The Economist\n  - https://a.example/ports\n---\nbody\n";
@@ -185,7 +176,6 @@ fn an_address_in_a_list_is_the_address() {
     let note = s.filed("Inbox/one.md");
     assert_eq!(s.list(&note, "url"), ["The Economist", "https://a.example/ports"]);
     assert!(s.text(&note).starts_with(clip.split("---\nbody").next().unwrap()));
-    // It is the address of the reference too.
     let id = s.library.identifier_of(&path(&note)).unwrap();
     assert_eq!((id.kind, id.value.as_str()), (IdentifierKind::Url, "https://a.example/ports"));
     let cited = note_to_csl(s.library.properties(&path(&note)).as_slice(), &PropertyNames::default()).unwrap();
@@ -203,8 +193,6 @@ fn a_note_whose_properties_cannot_be_read_stays_and_says_why() {
     assert!(s.urls().is_empty());
 }
 
-/// The plugin counts what waits there as references: two clips of one page would each keep the other from
-/// being filed, and a note filed would stay in the inbox.
 #[test]
 fn what_waits_in_an_inbox_inside_the_references_folder_is_not_a_reference() {
     let clip = "---\nurl: https://a.example\ntitle: One Thing\n---\n";
@@ -218,9 +206,6 @@ fn what_waits_in_an_inbox_inside_the_references_folder_is_not_a_reference() {
     assert_eq!(s.automatic(two), Outcome::Duplicate(path("References/OneThing.md")));
 }
 
-/// The clip is read for its lookup, once more under the lock, then twice by the edit itself. An edit after
-/// any of these but the last is kept. After the last there is only the write: `edit_text` cannot see a save
-/// that falls between the two.
 #[test]
 fn an_edit_before_the_last_check_is_never_lost() {
     let clip = "---\nsource: https://news.example/story\ntitle: T\n---\nbody\n";

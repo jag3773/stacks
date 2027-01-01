@@ -1,6 +1,3 @@
-//! Imports into vaults that are hard to handle: names used twice, old line ends, broken properties, many
-//! notes, an import dropped in the middle or running twice.
-
 use std::{
     pin::pin,
     task::{Context, Poll, Waker},
@@ -10,7 +7,6 @@ use futures::future::join;
 
 use super::*;
 
-/// A record of Zotero and the note an older key named.
 fn item(key: &str, title: &str, id: &str) -> String {
     format!(
         r#"{{"itemType":"book","key":"{id}","itemKey":"{id}","citationKey":"{key}","title":"{title}","date":"2020"}}"#
@@ -98,7 +94,6 @@ fn settings_changed_in_the_middle_leave_an_import_that_can_be_undone() {
         }
     });
     let plan = s.plan().unwrap();
-    // Killed at the end, so that the backup says only what was foreseen.
     s.vault.heal();
     let whole = zotero_setup(&[]);
     whole.vault.heal();
@@ -112,7 +107,6 @@ fn settings_changed_in_the_middle_leave_an_import_that_can_be_undone() {
     assert_eq!(s.files(), before);
 }
 
-/// Work polled `polls` times, while another operation holds the library at each of its waits, then dropped.
 #[test]
 fn an_import_dropped_at_any_wait_can_be_undone() {
     let plan = zotero_setup(&[]).plan().unwrap();
@@ -126,7 +120,6 @@ fn an_import_dropped_at_any_wait_can_be_undone() {
             let mut cx = Context::from_waker(Waker::noop());
             for _ in 0..polls {
                 let held = common::run(s.library.exclusive()).unwrap();
-                // It waits for its turn; then another one asks before it goes on.
                 assert!(work.as_mut().poll(&mut cx).is_pending());
                 let mut next = pin!(s.library.exclusive());
                 let _ = next.as_mut().poll(&mut cx);
@@ -179,7 +172,6 @@ fn a_large_library_is_imported_and_undone() {
     let texts: Vec<(String, String)> = (0..NOTES)
         .map(|i| {
             let link = format!("[Item in Zotero](zotero://select/library/items/{})\n", id(i));
-            // Half of them take a new name.
             (format!("References/{}{i}.md", if i % 2 == 0 { "old" } else { "new" }), link)
         })
         .collect();

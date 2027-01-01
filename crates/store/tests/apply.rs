@@ -1,6 +1,3 @@
-//! The changes the watcher reports: each leaves the index as a whole refresh would.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -10,7 +7,6 @@ use std::fs;
 use common::{Setup, path, paths, same_dump, setup, small, write};
 use store::Index;
 
-/// The index says what a new one would.
 #[track_caller]
 fn is_current(s: &Setup, index: &Index) {
     let cache = platform::scratch::TempDir::new("fresh");
@@ -49,7 +45,6 @@ fn folders_moved_and_removed() {
     assert_eq!(index.in_folder(&path("Work")).len(), 5);
     assert!(index.in_folder(&path("Projects")).is_empty());
     is_current(&s, &index);
-    // A name that begins like the folder is not in it.
     write(&s.root, "Work2.md", "x");
     write(&s.root, "Work-b/x.md", "x");
     index.apply(&[path("Work2.md"), path("Work-b")]).unwrap();
@@ -57,7 +52,6 @@ fn folders_moved_and_removed() {
     index.apply(&[path("Work/Index.md"), path("Work")]).unwrap();
     assert!(index.note(&path("Work2.md")).is_some() && index.note(&path("Work-b/x.md")).is_some());
     is_current(&s, &index);
-    // A file takes the place of a folder, and back.
     fs::remove_dir_all(s.root.join("Work-b")).unwrap();
     write(&s.root, "Work-b", "a file");
     index.apply(&[path("Work-b")]).unwrap();
@@ -66,7 +60,6 @@ fn folders_moved_and_removed() {
     write(&s.root, "Work-b/y.md", "y");
     index.apply(&[path("Work-b/y.md")]).unwrap();
     is_current(&s, &index);
-    // Only the file is told of, and its folder went too.
     write(&s.root, "far/away/z.md", "z");
     index.apply(&[path("far/away/z.md")]).unwrap();
     fs::remove_dir_all(s.root.join("far")).unwrap();

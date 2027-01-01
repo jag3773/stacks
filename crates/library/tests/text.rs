@@ -1,5 +1,3 @@
-//! Property values as text, ported from the plugin's `text.test.ts`.
-
 use library::{
     text::{as_text, json_text, local_date},
     traits::Date,

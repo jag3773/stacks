@@ -1,6 +1,3 @@
-//! HTTPS requests for the library: metadata services, web pages and PDFs. Blocking: the app calls it off
-//! the UI thread. The system decides which certificates are trusted, and `HTTPS_PROXY` is respected.
-
 use std::{
     fmt,
     io::{self, Read},
@@ -22,24 +19,18 @@ use url::Url;
 
 const MAX_REDIRECTS: usize = 5;
 
-/// Whatever the server answered, an error status included.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Response {
     pub status: u16,
     pub headers: Vec<(String, String)>,
-    /// Decompressed.
     pub body: Vec<u8>,
-    /// Where the redirects ended.
     pub url: String,
 }
 
-/// Why there is no answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failure {
-    /// The computer is offline, or the server cannot be reached.
     Offline(String),
     Timeout,
-    /// The body is larger than the caller takes.
     TooLarge,
     Other(String),
 }
@@ -68,7 +59,6 @@ impl From<Error> for Failure {
                 ConnectionRefused | HostUnreachable | NetworkUnreachable | NetworkDown | AddrNotAvailable => {
                     Failure::Offline(why)
                 }
-                // Without a network no name is found, and the standard library has no kind for it.
                 _ if why.contains("failed to lookup address") => Failure::Offline(why),
                 _ => Failure::Other(why),
             },
@@ -77,39 +67,28 @@ impl From<Error> for Failure {
     }
 }
 
-/// ring, as in the rest of the app. rustls would have aws-lc instead, for its post-quantum key exchange.
 #[expect(deprecated, reason = "aws-lc is more C to build, under other licences")]
 fn cryptography() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }
 
-/// One client for the whole app: it keeps its connections open from one request to the next.
 static AGENT: LazyLock<Agent> = LazyLock::new(|| {
     let tls =
         TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).unversioned_rustls_crypto_provider(cryptography());
     let config = Agent::config_builder()
         .tls_config(tls.build())
-        // A 404 is an answer.
         .http_status_as_error(false)
-        // `get` follows them itself: it looks at where each one leads.
         .max_redirects(0)
         .user_agent("stacks");
     config.build().into()
 });
 
-/// A proxy cannot reach this computer's own addresses.
 fn is_loopback(url: &str) -> bool {
     let uri = url.parse::<Uri>().ok();
     let host = uri.as_ref().and_then(Uri::host).unwrap_or_default().trim_matches(['[', ']']);
     host == "localhost" || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
-/// Asks for a web address, follows at most five redirects, and reads a body of `max_bytes` at most.
-/// `timeout` is for everything together, from the name of the server to the last byte.
-///
-/// `ureq` measures each wait for the network, and forgives a late one: a server that sends a byte now and then would
-/// hold it for hours. So it works on a thread of its own, and is left there when the time is over.
-// ponytail: that thread ends with the next piece of the body, but crumbs of headers keep it until they are too long.
 pub fn get(url: &str, headers: &[(String, String)], timeout: Duration, max_bytes: u64) -> Result<Response, Failure> {
     let (url, headers) = (url.to_string(), headers.to_vec());
     let (done, answer) = mpsc::channel();
@@ -138,8 +117,6 @@ fn follow(
     Err(Failure::Other(tr("too many redirects", "trop de redirections").into()))
 }
 
-/// The address is one of the web, not of this computer nor of its network.
-// ponytail: as `is_nearby`, it does not know where a public name leads.
 pub fn is_on_the_web(url: &str) -> bool {
     Url::parse(url).is_ok_and(|url| matches!(url.scheme(), "http" | "https") && !leads_nearby(&url))
 }
@@ -148,8 +125,6 @@ fn leads_nearby(url: &Url) -> bool {
     url.host_str().is_some_and(is_nearby)
 }
 
-/// Where a redirect leads. A page of the web never sends to a file, nor to this computer or its network, where
-/// another program would answer in its place.
 fn redirected(from: &str, location: &str) -> Result<String, Failure> {
     let refused = |why: &str| Failure::Other(why.into());
     let bad = || refused(tr("a redirect to an invalid address", "une redirection vers une adresse non valide"));
@@ -180,7 +155,6 @@ fn read(
     let text = |value: &http::HeaderValue| String::from_utf8_lossy(value.as_bytes()).into_owned();
     let headers = response.headers().iter().map(|(name, value)| (name.to_string(), text(value))).collect();
     let mut body = Vec::new();
-    // Counted once decompressed: a small file can unfold into gigabytes.
     let mut reader = response.into_body().into_reader().take(max_bytes.saturating_add(1));
     let mut piece = vec![0; 1 << 16];
     loop {
@@ -206,8 +180,6 @@ mod tests {
 
     const LONG: Duration = Duration::from_secs(20);
 
-    /// A server on this computer that answers each request by its path, and gives its address. `None`
-    /// keeps the client waiting.
     fn serve(answer: fn(path: &str, head: &str) -> Option<Vec<u8>>) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
@@ -218,7 +190,6 @@ mod tests {
                     let lines = BufReader::new(stream.try_clone().unwrap()).lines().map_while(Result::ok);
                     let head = lines.take_while(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
                     match answer(head.split(' ').nth(1).unwrap_or_default(), &head) {
-                        // The client may leave before the end.
                         Some(bytes) => drop(stream.write_all(&bytes)),
                         None => thread::sleep(LONG),
                     }
@@ -265,7 +236,6 @@ mod tests {
         }
     }
 
-    /// No test can be a page of the web: what it may do is asked of `redirected`.
     #[test]
     fn a_page_of_the_web_never_sends_to_this_computer() {
         let web = "https://example.org/a/b?c";
@@ -277,7 +247,6 @@ mod tests {
         ] {
             assert_eq!(redirected(web, location).as_deref(), Ok(to), "{location}");
         }
-        // `Url` reads the other ways to write an address: 2130706433 is 127.0.0.1.
         for location in [
             "http://127.0.0.1:631/",
             "http://2130706433/",
@@ -294,11 +263,9 @@ mod tests {
             assert!(!is_on_the_web(location), "{location}");
         }
         assert!(is_on_the_web(web) && is_on_the_web("http://8.8.8.8/"));
-        // A library on the user's own network is free to.
         assert!(redirected("http://192.168.1.5/", "http://192.168.1.6/x").is_ok());
     }
 
-    /// Data that never ends, in the headers or in the body, and a server that sends one byte at a time.
     #[test]
     fn a_server_without_end_is_left() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -311,7 +278,6 @@ mod tests {
                     BufReader::new(stream.try_clone().unwrap()).read_line(&mut line).unwrap();
                     let (first, again, pause) = match line.split(' ').nth(1).unwrap() {
                         "/headers" => ("HTTP/1.1 200 OK\r\n", "X-More: again and again\r\n", 0),
-                        // So quick that no single read of it is ever late.
                         "/slow" => ("HTTP/1.1 200 OK\r\n\r\n", "a", 1),
                         "/crumbs" => ("HTTP/1.1 200 OK\r\nX-Long: ", "a", 1),
                         _ => ("HTTP/1.1 200 OK\r\n\r\n", "again and again", 0),
@@ -333,14 +299,12 @@ mod tests {
         assert!(start.elapsed() < Duration::from_secs(40));
     }
 
-    /// Five redirects that each take their time still end when the time is over.
     #[test]
     fn redirects_share_one_timeout() {
         let server = serve(|_, _| {
             thread::sleep(Duration::from_millis(150));
             reply("302 Found", "Location: /again\r\n", b"")
         });
-        // Each has its own time, and there would be too many of them instead.
         assert_eq!(get(&server, &[], Duration::from_millis(400), 1000), Err(Failure::Timeout));
     }
 
@@ -353,7 +317,6 @@ mod tests {
         let start = Instant::now();
         assert_eq!(get(&server, &[], Duration::from_millis(300), 1000), Err(Failure::Timeout));
         assert!(start.elapsed() < Duration::from_secs(5));
-        // Closed before the end: not a whole answer either.
         assert!(matches!(ask(&format!("{server}/stalled"), 1000), Err(Failure::Other(_))));
     }
 
@@ -380,7 +343,6 @@ mod tests {
         assert!(matches!(answer, Err(Failure::Offline(_))), "{answer:?}");
     }
 
-    /// The first sign of a computer without a network. The name is too long to be asked to any server.
     #[test]
     fn a_name_that_is_not_found_is_offline() {
         let unknown = (format!("{}.invalid", "a".repeat(70)), 80).to_socket_addrs().unwrap_err();
@@ -397,7 +359,6 @@ mod tests {
         assert!(matches!(answer, Err(Failure::Other(_))), "{answer:?}");
     }
 
-    /// The certificates and the cryptography are set up: a server that does not speak TLS is an error.
     #[test]
     fn https_needs_a_tls_server() {
         let server = serve(|_, _| reply("200 OK", "", b"plain"));

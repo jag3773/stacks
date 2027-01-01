@@ -1,5 +1,3 @@
-//! Copy and paste: text, pictures, table cells.
-
 use super::*;
 
 impl Editor {
@@ -12,7 +10,6 @@ impl Editor {
             return;
         }
         if !self.more.is_empty() {
-            // Each cursor's selection on a line of its own, in the order of the text.
             let mut sels: Vec<_> = self.more.iter().map(|(sel, _)| sel.clone()).chain([self.sel.clone()]).collect();
             sels.retain(|sel| !sel.is_empty());
             sels.sort_by_key(|sel| sel.start);
@@ -46,13 +43,11 @@ impl Editor {
         let Some(item) = cx.read_from_clipboard() else {
             return;
         };
-        // Files copied in the system's file manager: the shell copies them into the vault, as when they are dropped.
         let files = item.entries().iter().find_map(|entry| match entry {
             ClipboardEntry::ExternalPaths(paths) => Some(paths.paths().to_vec()),
             _ => None,
         });
         if let Some(files) = files.filter(|files| !files.is_empty() && !self.dirs.is_empty()) {
-            // Once, whatever the number of cursors.
             if !self.held {
                 let line = self.line_range(self.cursor());
                 let empty = self.content[line.clone()].trim().is_empty();
@@ -66,7 +61,6 @@ impl Editor {
             _ => None,
         });
         let text = match (image, self.dirs.first()) {
-            // A pasted picture is saved next to the note, or where the vault says, and the note points to it.
             (Some((image, extension)), Some(_)) => match self.file_picture(extension, &image.bytes) {
                 Ok(link) => link,
                 Err(e) => {
@@ -85,8 +79,6 @@ impl Editor {
         if self.paste_in_table(&text, cx) {
             return;
         }
-        // A Markdown table, or spreadsheet or web page cells, land as a table,
-        // on their own lines and reformatted.
         let line = self.line_range(self.sel.start);
         let (sel, table) = (self.sel.clone(), md::paste_table(&text).filter(|_| !self.in_code(line.start)));
         if let Some(table) = table {
@@ -95,19 +87,15 @@ impl Editor {
             return self.edit(from..sel.end, &format!("{lead}{table}{tail}"), cx);
         }
         self.push_undo(true);
-        // An address pasted over text makes it a link.
         if !sel.is_empty() && md::is_url(text.trim()) && self.linkable() {
             let part = self.past_marker();
             let linked = format!("[{}]({})", &self.content[part.clone()], text.trim());
             return self.edit(part, &linked, cx);
         }
         self.edit(sel, &text, cx);
-        // A line pasted under a table becomes part of it: its columns line up.
         self.realign(cx);
     }
 
-    /// What a table put in place of `sel` needs to be alone: where it starts, then what goes before and after it.
-    /// A blank line on each side: stuck to a text, it would be part of it.
     pub(super) fn table_room(&self, sel: &Range<usize>) -> (usize, &'static str, &'static str) {
         let line = self.line_range(sel.start);
         let alone = self.content[line.start..sel.start].trim().is_empty();
@@ -130,7 +118,6 @@ impl Editor {
     }
 }
 
-/// The extension a pasted picture is saved under; `None` for a format the notes do not show.
 fn extension(format: ImageFormat) -> Option<&'static str> {
     Some(match format {
         ImageFormat::Png => "png",

@@ -1,5 +1,3 @@
-//! The export button of a table and of the SVG viewer: its menu opens under it, for the document it belongs to.
-
 use super::*;
 use crate::views::viewer::Source;
 
@@ -7,7 +5,6 @@ type Cx = gpui::VisualTestContext;
 
 const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" fill="#3875c9"/></svg>"##;
 
-/// The files the tests open, in a window with its panel folded.
 fn files_of<'a>(
     cx: &'a mut TestAppContext,
     name: &str,
@@ -22,7 +19,6 @@ fn files_of<'a>(
     (root, shell, cx, config)
 }
 
-/// Clicks `button`: a menu that starts with `first` opens under it, in the window. Escape closes it.
 fn opens_under(shell: &Entity<Shell>, button: &'static str, first: &str, what: &str, cx: &mut Cx) -> Bounds<Pixels> {
     settle(cx);
     let at = cx.debug_bounds(button).unwrap_or_else(|| panic!("{what}: no {button}"));
@@ -36,7 +32,6 @@ fn opens_under(shell: &Entity<Shell>, button: &'static str, first: &str, what: &
         "{what}: {menu:?} is out of the window"
     );
     assert!(menu.left() <= at.right() && menu.right() >= at.left(), "{what}: {menu:?} for {at:?}");
-    // Under the button, or just above it where the window has no room below.
     let gap = if menu.top() >= at.bottom() { menu.top() - at.bottom() } else { at.top() - menu.bottom() };
     assert!(gap >= px(0.) && gap <= px(12.), "{what}: {menu:?} for {at:?}");
     cx.simulate_keystrokes("escape");
@@ -45,7 +40,6 @@ fn opens_under(shell: &Entity<Shell>, button: &'static str, first: &str, what: &
     menu
 }
 
-/// Each view, what shows it, its button and the first line of its menu.
 fn each(root: &Path) -> [(&'static str, PathBuf, Option<Source>, &'static str, &'static str); 3] {
     let plan = root.join("Plan.svg");
     [
@@ -73,7 +67,6 @@ fn the_export_menu_opens_at_its_button(cx: &mut TestAppContext) {
         for wide in [1600., 860., 420.] {
             cx.simulate_resize(size(px(wide), px(720.)));
             let clicked = opens_under(&shell, button, first, &format!("{what} at {wide}"), cx);
-            // The shortcut opens the same menu, at the same place.
             cx.simulate_keystrokes("secondary-alt-e");
             settle(cx);
             assert_eq!(cx.debug_bounds("menu"), Some(clicked), "{what} at {wide}: from the keys");
@@ -82,7 +75,6 @@ fn the_export_menu_opens_at_its_button(cx: &mut TestAppContext) {
     }
 }
 
-/// A picture has its button in the status line of its pane.
 #[gpui::test]
 fn the_button_of_a_picture_acts_on_its_own_pane(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = files_of(cx, "share-picture");
@@ -91,7 +83,6 @@ fn the_button_of_a_picture_acts_on_its_own_pane(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(1500.), px(800.)));
     show(&shell, &root.join("Photo.png"), None, cx);
     shell.update_in(cx, |s, window, cx| assert!(s.add_pane(Side::Right, window, cx)));
-    // A table has no status line: the only such button is the picture's.
     show(&shell, &root.join("Table.csv"), None, cx);
     shell.update_in(cx, |s, window, cx| s.focus_pane(s.active, window, cx));
     settle(cx);
@@ -105,7 +96,6 @@ fn the_button_of_a_picture_acts_on_its_own_pane(cx: &mut TestAppContext) {
     assert!(menu.left() <= x && x <= menu.right(), "at the picture's button: {menu:?} for {button:?}");
 }
 
-/// In a split, the menu is that of the pane clicked, whatever pane has the keys.
 #[gpui::test]
 fn the_export_button_acts_on_its_own_pane(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = files_of(cx, "share-split");

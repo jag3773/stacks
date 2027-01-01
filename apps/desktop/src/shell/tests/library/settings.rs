@@ -1,5 +1,3 @@
-//! The library's settings page: the keys, and the rule of what the app does by itself.
-
 use crate::shell::settings_page::{Row, Section};
 use ::library::settings::{PLUGIN_FOLDER, SETTINGS_PATH};
 use library_settings::LibraryRow;
@@ -7,7 +5,6 @@ use library_settings::LibraryRow;
 use super::*;
 use crate::views::library::ask::Ask;
 
-/// Beside the plugin, the app does nothing by itself: the page says why, and turning it on is asked once.
 #[gpui::test]
 fn automations_stay_off_beside_the_plugin(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-plugin");
@@ -21,7 +18,6 @@ fn automations_stay_off_beside_the_plugin(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.set_vault(other.clone(), window, cx));
     settle(cx);
     assert!(!shell.read_with(cx, |s, _| s.may_automate()));
-    // What the plugin acts on is left to it: a clip, a status, a source to complete, a PDF that comes back.
     let (server, tablet) = (crossref(), other.join(".tablette"));
     ask(&shell, &server, cx);
     settings(&other, &format!(r#"{{"tabletFolder": {:?}, "sendStatus": "reading"}}"#, tablet.to_str().unwrap()), cx);
@@ -40,7 +36,6 @@ fn automations_stay_off_beside_the_plugin(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(other.join("References/a.md")).unwrap(), source("reading"));
     assert_eq!(fs::read_to_string(other.join("References/attachments/a.pdf")).unwrap(), "%PDF-1.4 du coffre");
     assert_eq!(fs::read_to_string(tablet.join("a.pdf")).unwrap(), "%PDF-1.4 de la tablette");
-    // Turned on below, these would be acted on: the rest is about the switch.
     for file in ["Inbox/clip.md", "References/a.md", "References/attachments/a.pdf", SETTINGS_PATH] {
         fs::remove_file(other.join(file)).unwrap();
     }
@@ -49,28 +44,23 @@ fn automations_stay_off_beside_the_plugin(cx: &mut TestAppContext) {
     settle(cx);
     assert!(cx.debug_bounds("settings-automations-note").is_some(), "why it is off");
     assert!(cx.debug_bounds("settings-process-inbox-note").is_some(), "and what is off with it");
-    // One of those cannot be turned on alone.
     click("settings-process-inbox-switch", cx);
     assert!(!other.join(SETTINGS_PATH).exists());
-    // Asked, and given up.
     click("settings-automations-switch", cx);
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<Ask>().is_some()));
     cx.simulate_keystrokes("escape");
     settle(cx);
     assert!(!shell.read_with(cx, |s, _| s.may_automate()) && !other.join(SETTINGS_PATH).exists());
-    // Asked, and wanted: it is written, and stays whatever is installed.
     click("settings-automations-switch", cx);
     cx.simulate_keystrokes("enter");
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.dialog.is_none() && s.may_automate()));
     assert!(fs::read_to_string(other.join(SETTINGS_PATH)).unwrap().contains("\"automations\": true"));
-    // Off again at once: nothing is asked for that.
     click("settings-automations-switch", cx);
     assert!(!shell.read_with(cx, |s, _| s.may_automate()));
     assert_eq!(plugin(&other), before, "nothing is written under .obsidian");
 }
 
-/// Without the plugin they are on, and one click turns them off.
 #[gpui::test]
 fn automations_are_on_without_the_plugin(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "library-no-plugin");
@@ -82,7 +72,6 @@ fn automations_are_on_without_the_plugin(cx: &mut TestAppContext) {
     assert!(!shell.read_with(cx, |s, _| s.may_automate()));
 }
 
-/// The keyboard alone changes a switch, a choice and a text; leaving a text saves it, and the search finds a row.
 #[gpui::test]
 fn the_keyboard_changes_the_library(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "library-keys");
@@ -99,7 +88,6 @@ fn the_keyboard_changes_the_library(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("right right");
     settle(cx);
     assert_eq!(set(&shell, cx).default_status, "reviewing");
-    // Tab saves the text and goes on.
     pick("filename-format", cx);
     cx.simulate_keystrokes("enter");
     cx.simulate_input("{{year}} {{title}}");
@@ -107,7 +95,6 @@ fn the_keyboard_changes_the_library(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(set(&shell, cx).filename_format, "{{year}} {{title}}");
     assert_eq!(shell.read_with(cx, |s, _| s.settings.sel.map(Row::key)), Some("attachment-filename-format"));
-    // Several lines: Enter makes a line, Ctrl+Enter saves.
     pick("color-map", cx);
     cx.simulate_keystrokes("enter");
     settle(cx);
@@ -120,14 +107,12 @@ fn the_keyboard_changes_the_library(cx: &mut TestAppContext) {
         "{}",
         set(&shell, cx).color_map
     );
-    // The property of a field.
     pick("status", cx);
     cx.simulate_keystrokes("enter");
     cx.simulate_input("état");
     cx.simulate_keystrokes("enter");
     settle(cx);
     assert_eq!(set(&shell, cx).prop(::library::properties::PropertyKey::Status), "état");
-    // A click elsewhere saves too; what cannot be is put back, and said.
     pick("stale-days", cx);
     cx.simulate_keystrokes("enter");
     cx.simulate_input("bientôt");
@@ -140,7 +125,6 @@ fn the_keyboard_changes_the_library(cx: &mut TestAppContext) {
     assert_eq!(found, [Row::Library(LibraryRow::named("crossref-mailto").unwrap())]);
 }
 
-/// The message of an empty tablet folder names the group its setting is in.
 #[test]
 fn the_message_names_the_group_of_the_tablet_folder() {
     let table = include_str!("../../library_settings_table.rs");

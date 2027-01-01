@@ -1,8 +1,5 @@
-//! The welcome page, with no vault open, shows the messages as the panes do.
-
 use super::*;
 
-/// A window without a vault, and a folder for the clones, which stays until the test ends.
 fn welcome<'a>(
     cx: &'a mut TestAppContext,
     name: &str,
@@ -16,7 +13,6 @@ fn welcome<'a>(
     (root, shell, cx, config)
 }
 
-/// The tone, the text and the place on the page of the last message; it is wholly in the window.
 fn seen(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> (Tone, String, Bounds<Pixels>) {
     let (id, tone, text) =
         shell.read_with(cx, |s, _| s.toasts.last().map(|t| (t.id, t.tone, t.text.clone()))).expect("a message");
@@ -27,11 +23,9 @@ fn seen(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> (Tone, Strin
     (tone, text, card)
 }
 
-/// The folder exists already, a clone is under way, then it fails: each is said where the button was pressed.
 #[gpui::test]
 fn a_clone_from_the_welcome_page_says_what_happens(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = welcome(cx, "welcome-clone");
-    // An address that leads to no repository, on this computer: git answers without a network.
     let url = root.join("nulle-part/notes.git").display().to_string();
     fs::create_dir(root.join("notes")).unwrap();
     for width in [360., 860.] {
@@ -41,13 +35,11 @@ fn a_clone_from_the_welcome_page_says_what_happens(cx: &mut TestAppContext) {
         let (tone, text, card) = seen(&shell, cx);
         assert_eq!(tone, Tone::Failed);
         assert!(text.contains("ce dossier existe déjà"), "{text}");
-        // A click takes it away, as over the panes.
         cx.simulate_click(card.center(), gpui::Modifiers::none());
         assert!(shell.read_with(cx, |s, _| s.toasts.is_empty()));
     }
     fs::remove_dir(root.join("notes")).unwrap();
     shell.update_in(cx, |s, window, cx| s.clone_to(url.clone(), root.to_path_buf(), window, cx));
-    // Drawn before git is given its turn.
     cx.update(|window, cx| window.draw(cx).clear(cx));
     let (tone, text, _) = seen(&shell, cx);
     assert_eq!((tone, text.as_str()), (Tone::Busy, "Clonage du coffre…"));
@@ -58,7 +50,6 @@ fn a_clone_from_the_welcome_page_says_what_happens(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.toasts.len()), 1, "the clone is no longer under way");
 }
 
-/// A vault folder that cannot be made: its place is under a file.
 #[gpui::test]
 fn a_vault_that_cannot_be_made_is_said_on_the_welcome_page(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = welcome(cx, "welcome-create");

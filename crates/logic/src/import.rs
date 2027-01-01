@@ -1,7 +1,3 @@
-//! Import of diagrams made elsewhere: Excalidraw (JSON) and draw.io
-//! (XML) files. Pure functions. We keep what Stacks can draw: shapes,
-//! texts, arrows and what they are attached to; the rest is left out.
-
 use std::collections::HashMap;
 
 use serde_json::Value;
@@ -11,8 +7,6 @@ use crate::{
     lang::tr,
 };
 
-/// Index of Stacks's colour closest to `#rrggbb`; black, white
-/// and greys give neutral.
 fn color(hex: &str) -> u8 {
     let Some(rgb) = hex.strip_prefix('#').filter(|h| h.len() == 6).and_then(|h| u32::from_str_radix(h, 16).ok()) else {
         return 0;
@@ -26,14 +20,11 @@ fn color(hex: &str) -> u8 {
     (1..COLORS.len()).min_by_key(|i| far(&COLORS[*i])).unwrap_or(0) as u8
 }
 
-/// A diagram read from a file, and how many of its items Stacks cannot draw: free strokes, pictures, frames, arrows with
-/// no end to hold, cells it does not know.
 pub struct Imported {
     pub diagram: Diagram,
     pub skipped: usize,
 }
 
-/// A `.excalidraw` file.
 pub fn excalidraw(json: &str) -> Result<Imported, String> {
     let unreadable = || tr("not an Excalidraw file", "ce n'est pas un fichier Excalidraw").to_string();
     let file: Value = serde_json::from_str(json).map_err(|_| unreadable())?;
@@ -41,9 +32,7 @@ pub fn excalidraw(json: &str) -> Result<Imported, String> {
         file["elements"].as_array().ok_or_else(unreadable)?.iter().filter(|e| e["isDeleted"] != true).collect();
     let n = |e: &Value, key: &str| e[key].as_f64().unwrap_or(0.) as f32;
     let mut diagram = Diagram::default();
-    // Excalidraw identifier → that of the created shape or arrow.
     let mut made: HashMap<&str, u32> = HashMap::new();
-    // Items turned into something: the rest is counted as left out.
     let mut taken = 0;
     for e in &elements {
         let form = match e["type"].as_str() {
@@ -97,7 +86,6 @@ pub fn excalidraw(json: &str) -> Result<Imported, String> {
         made.insert(e["id"].as_str().unwrap_or(""), id);
         taken += 1;
     }
-    // A text held by a shape or an arrow becomes its text.
     for e in elements.iter().filter(|e| e["type"] == "text") {
         let Some(id) = e["containerId"].as_str().and_then(|id| made.get(id)).copied() else { continue };
         let text = e["text"].as_str().unwrap_or("").to_string();
@@ -112,7 +100,6 @@ pub fn excalidraw(json: &str) -> Result<Imported, String> {
     Ok(Imported { diagram, skipped: elements.len().saturating_sub(taken) })
 }
 
-/// The text of a draw.io label, which may be HTML.
 fn plain(label: &str) -> String {
     let mut out = String::new();
     let mut rest = label;
@@ -144,10 +131,6 @@ fn geometry<'a, 'i>(cell: &roxmltree::Node<'a, 'i>) -> Option<roxmltree::Node<'a
     cell.children().find(|n| n.has_tag_name("mxGeometry"))
 }
 
-/// A `.drawio` file, saved without compression.
-// ponytail: draw.io can also save the diagram compressed (deflate then
-// base64); we then ask to save it again without compression. Add
-// decompression (`flate2`, `base64`) if such files are common.
 pub fn drawio(xml: &str) -> Result<Imported, String> {
     let file = roxmltree::Document::parse(xml)
         .map_err(|_| tr("not a draw.io file", "ce n'est pas un fichier draw.io").to_string())?;
@@ -166,7 +149,6 @@ pub fn drawio(xml: &str) -> Result<Imported, String> {
             _ => None,
         })
     };
-    // The label and identifier are sometimes carried by an `<object>` around the cell.
     let around = |cell: &roxmltree::Node, name: &str| {
         cell.attribute(name)
             .or_else(|| cell.parent().filter(|p| !p.has_tag_name("root")).and_then(|p| p.attribute(name)))
@@ -177,7 +159,6 @@ pub fn drawio(xml: &str) -> Result<Imported, String> {
         |cell: &roxmltree::Node| plain(&around(cell, "value").or_else(|| around(cell, "label")).unwrap_or_default());
     let n = |node: &roxmltree::Node, key: &str| node.attribute(key).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
     let by_id: HashMap<String, &roxmltree::Node> = cells.iter().map(|c| (id_of(c), c)).collect();
-    // A container's cells are placed relative to it.
     let origin = |cell: &roxmltree::Node| {
         let (mut x, mut y, mut parent) = (0., 0., cell.attribute("parent"));
         while let Some(up) = parent.and_then(|id| by_id.get(id)) {
@@ -193,7 +174,6 @@ pub fn drawio(xml: &str) -> Result<Imported, String> {
     let mut made: HashMap<String, u32> = HashMap::new();
     let mut taken = 0;
     for cell in cells.iter().filter(|c| c.attribute("vertex") == Some("1")) {
-        // A line of a UML class: it is appended to its box's text.
         let holder = cell.attribute("parent").and_then(|id| by_id.get(id)).filter(|p| boxed(p));
         if let Some(id) = holder.and_then(|p| made.get(&id_of(p))) {
             let line = if style(cell, "line").is_some() { RULE.to_string() } else { label(cell) };
@@ -242,7 +222,6 @@ pub fn drawio(xml: &str) -> Result<Imported, String> {
                 .find(|p| p.attribute("as") == Some(loose))
                 .map(|p| End::Point(ox + n(&p, "x"), oy + n(&p, "y"))),
         };
-        // Without an indication, a draw.io arrow has a head at its end.
         let head = |key: &str, fill: &str, default: &str| {
             let hollow = style(cell, fill).as_deref() == Some("0");
             match style(cell, key).as_deref().unwrap_or(default) {
@@ -268,7 +247,6 @@ pub fn drawio(xml: &str) -> Result<Imported, String> {
         made.insert(id_of(cell), id);
         taken += 1;
     }
-    // An arrow's label is sometimes a separate cell, held by it.
     for cell in cells.iter().filter(|c| style(c, "edgeLabel").is_some()) {
         if let Some(link) = cell.attribute("parent").and_then(|id| made.get(id)).and_then(|id| diagram.link_mut(*id)) {
             link.text = label(cell);
@@ -295,7 +273,6 @@ mod tests {
             ]}"##,
         )
         .unwrap();
-        // The item left out: none here. The deleted one is not counted.
         assert_eq!(d.skipped, 0);
         let d = d.diagram;
         let a = &d.shapes[0];
@@ -314,7 +291,6 @@ mod tests {
 
     #[test]
     fn counts_what_it_leaves_out() {
-        // A free stroke, a picture, a frame, a deleted one (not counted), an arrow with no end, a text with no container.
         let json = r##"{"elements":[
             {"id":"a","type":"rectangle","x":0,"y":0,"width":10,"height":10,"roundness":null},
             {"id":"f","type":"freedraw","x":0,"y":0,"points":[[0,0],[1,1]]},
@@ -326,7 +302,6 @@ mod tests {
             ]}"##;
         let got = excalidraw(json).unwrap();
         assert_eq!((got.diagram.shapes.len(), got.skipped), (1, 5));
-        // Nothing but strokes: an empty diagram and every item counted; an empty file: nothing left out.
         let strokes = format!(
             r##"{{"elements":[{}]}}"##,
             (0..1000).map(|i| format!(r##"{{"id":"s{i}","type":"freedraw"}}"##)).collect::<Vec<_>>().join(",")
@@ -338,7 +313,6 @@ mod tests {
 
     #[test]
     fn counts_the_drawio_cells_it_leaves_out() {
-        // A cell with no geometry, an arrow with no ends; the layer cells are not items.
         let xml = r##"<mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
             <mxCell id="a" value="A" style="rounded=1;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="40" height="20" as="geometry"/></mxCell>
             <mxCell id="n" value="sans forme" vertex="1" parent="1"/>
@@ -374,7 +348,6 @@ mod tests {
             (db.form, db.text.as_str(), db.color, db.fill, db.x),
             (Form::Cylinder, "Base\nclients", 3, true, 300.)
         );
-        // An arrow dragged from a line of the class starts from the class.
         let e = &d.links[0];
         assert_eq!(
             (e.from, e.to, e.end, e.dashed, e.text.as_str()),

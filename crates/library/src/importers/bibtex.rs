@@ -1,6 +1,3 @@
-//! BibTeX and BibLaTeX files: the reverse of the bibliography that `export` writes. LaTeX accents and
-//! common commands become Unicode; `crossref` is not followed.
-
 mod entries;
 mod files;
 mod latex;
@@ -64,7 +61,6 @@ const MONTHS: [&str; 12] = [
     "December",
 ];
 
-/// The library's type for a type of BibTeX or BibLaTeX.
 fn type_of(kind: &str) -> Option<&'static str> {
     Some(match kind {
         "article" => "article",
@@ -86,10 +82,8 @@ fn type_of(kind: &str) -> Option<&'static str> {
     })
 }
 
-/// Fields taken as written, without reading LaTeX in them.
 const VERBATIM: &[&str] = &["url", "doi", "file", "eprint", "pdf", "verba", "verbb", "verbc"];
 
-/// Fields the import reads, then those that are bookkeeping and not metadata.
 #[rustfmt::skip]
 const KNOWN: &[&str] = &[
     "author", "editor", "translator", "title", "subtitle", "date", "year", "month", "journaltitle", "journal",
@@ -101,7 +95,6 @@ const KNOWN: &[&str] = &[
 ];
 
 impl Entry {
-    /// The first of these fields that holds something, as text.
     fn text(&self, names: &[&str]) -> Option<String> {
         names.iter().find_map(|name| {
             let value = self.field(name)?;
@@ -113,9 +106,7 @@ impl Entry {
         parse_date(&self.text(names)?)
     }
 
-    /// BibLaTeX's date, or BibTeX's year and month.
     fn published(&self, problem: &mut impl FnMut(String)) -> Option<String> {
-        // A range is dated by its start.
         let date = self.text(&["date"]).and_then(|date| parse_date(date.split('/').next()?));
         if date.is_some() {
             return date;
@@ -135,7 +126,6 @@ impl Entry {
     }
 }
 
-/// The number of a month written as a number or a name; 0 when it is neither.
 fn month_number(month: &str) -> usize {
     if re!(r"^\d{1,2}$").is_match(month) {
         return month.parse().unwrap_or(0);
@@ -144,7 +134,6 @@ fn month_number(month: &str) -> usize {
     MONTHS.iter().position(|name| name.to_lowercase().starts_with(&start)).map_or(0, |i| i + 1)
 }
 
-/// An entry as a record.
 pub fn entry_to_record(entry: &Entry, diagnostics: &mut Vec<Diagnostic>) -> Record {
     let keyless = entry.key.is_empty();
     let line = || fill(tr("line {}", "ligne {}"), &[&entry.line.to_string()]);
@@ -226,7 +215,6 @@ pub fn entry_to_record(entry: &Entry, diagnostics: &mut Vec<Diagnostic>) -> Reco
         ..people.into_data()
     };
     let list = |name: &str| text(&[name]).map(|list| split_keywords(&list)).unwrap_or_default();
-    // The usual field, then that of BibDesk.
     let mut attachments = entry.field("file").map(bib_files).unwrap_or_default();
     attachments.extend(text(&["pdf"]));
     Record {
@@ -244,8 +232,6 @@ pub fn entry_to_record(entry: &Entry, diagnostics: &mut Vec<Diagnostic>) -> Reco
     }
 }
 
-/// The records of a BibTeX or BibLaTeX file. An entry that is not well formed, or whose key an earlier one
-/// has, is named and skipped.
 pub fn parse_bibtex(text: &str) -> Parsed {
     let (entries, mut diagnostics) = parse_entries(text);
     let mut records = Vec::with_capacity(entries.len());

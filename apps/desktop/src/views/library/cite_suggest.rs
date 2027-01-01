@@ -1,6 +1,3 @@
-//! « Insert citation »: the sources of the library, looked for as one types, one or several of them, then the page of
-//! each if the settings ask for it.
-
 use ::library::cite::CiteChoice;
 use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, ScrollHandle, Task, Window, prelude::*};
 use logic::lang::{plural, tr};
@@ -16,7 +13,6 @@ use crate::{
 };
 
 pub enum CiteEvent {
-    /// The words to look for changed.
     Search,
     Insert(Vec<CiteChoice>),
     Cancel,
@@ -26,18 +22,14 @@ pub struct Cite {
     card: FocusHandle,
     pub(super) search: Entity<Field>,
     pub(super) found: Vec<Citable>,
-    /// The words `found` answers.
     answered: Option<String>,
     pub(super) at: usize,
-    /// The arrows moved the choice since the list came.
     moved: bool,
     pub(super) scroll: ScrollHandle,
     pub(super) picked: Vec<Citable>,
-    /// The page of each source picked, once they are asked for.
     pub(super) pages: Vec<Entity<Field>>,
     pub(super) ask: bool,
     pub step: Step,
-    /// The search: another one takes its place.
     pub asking: Option<Task<()>>,
     pub(super) theme: Theme,
 }
@@ -51,7 +43,6 @@ impl Focusable for Cite {
 }
 
 impl Cite {
-    /// `ask`: the page of each source is asked for before they are cited.
     pub fn new(ask: bool, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> Cite {
         let search = cx.new(|cx| Field::new("", theme, cx).scrolling().in_form());
         cx.subscribe_in(&search, window, |this, _, event, window, cx| match event {
@@ -77,7 +68,6 @@ impl Cite {
         }
     }
 
-    /// Only the page of a source already chosen.
     pub fn page_of(source: Citable, theme: Theme, window: &mut Window, cx: &mut Context<Self>) -> Cite {
         let mut cite = Cite::new(true, theme, window, cx);
         cite.picked.push(source);
@@ -89,7 +79,6 @@ impl Cite {
         self.search.read(cx).text().trim().to_string()
     }
 
-    /// The answer to `query`; an old one is left.
     pub fn answer(&mut self, query: String, found: Vec<Citable>, cx: &mut Context<Self>) {
         if query != self.query(cx) {
             return;
@@ -106,8 +95,6 @@ impl Cite {
         cx.notify();
     }
 
-    /// Enter takes the source the choice is on. Not when others were picked and nothing more is looked for: it cites
-    /// those.
     pub(super) fn aims(&self, cx: &gpui::App) -> bool {
         self.moved || self.picked.is_empty() || !self.query(cx).is_empty()
     }
@@ -121,7 +108,6 @@ impl Cite {
         cx.notify();
     }
 
-    /// The source on which the choice is, if the list answers what is typed.
     pub(super) fn pick(&mut self, cx: &mut Context<Self>) -> bool {
         let chosen = self.found.get(self.at).filter(|_| self.answered.as_ref() == Some(&self.query(cx))).cloned();
         let Some(source) = chosen else { return false };
@@ -131,7 +117,6 @@ impl Cite {
         true
     }
 
-    /// One more source, and the search goes on.
     pub(super) fn add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.pages.is_empty() {
             return self.confirm(window, cx);
@@ -144,7 +129,6 @@ impl Cite {
         }
     }
 
-    /// Enter: the source chosen, with those picked before; those alone when nothing is typed.
     pub(super) fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.pages.is_empty() {
             return self.insert(cx);

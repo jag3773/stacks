@@ -1,6 +1,3 @@
-//! A vault that lets another program act in the middle of an operation, and whose index may lag behind the
-//! disk, as the app's does just after a write.
-
 use std::{collections::HashMap, sync::Mutex};
 
 use library::traits::{LibraryError, VaultAccess};
@@ -25,8 +22,7 @@ impl Hooked {
         Hooked { disk, ..Hooked::default() }
     }
 
-    /// Runs before each operation, which fails with the error it gives.
-    #[allow(dead_code)] // each test binary uses its own part
+    #[allow(dead_code)]
     pub fn before(
         &self,
         step: impl Fn(&MemoryVault, Op, &VaultPath) -> Result<(), LibraryError> + Send + Sync + 'static,
@@ -38,12 +34,10 @@ impl Hooked {
         self.before.lock().unwrap().as_ref().map_or(Ok(()), |step| step(&self.disk, op, p))
     }
 
-    /// Runs just after each read of a file, before the library acts on what it read.
     pub fn after_read(&self, hook: impl Fn(&MemoryVault, &VaultPath) + Send + Sync + 'static) {
         *self.after_read.lock().unwrap() = Some(Box::new(hook));
     }
 
-    /// From now on the index answers what it knows today; a newer note is unknown to it.
     pub fn freeze_index(&self) {
         let notes = self.disk.list(&VaultPath::root()).unwrap();
         let known =
@@ -51,7 +45,6 @@ impl Hooked {
         *self.index.lock().unwrap() = Some(known.collect());
     }
 
-    /// The index catches up with the disk.
     pub fn thaw_index(&self) {
         *self.index.lock().unwrap() = None;
     }

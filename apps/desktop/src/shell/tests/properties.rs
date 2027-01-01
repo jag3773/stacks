@@ -1,5 +1,3 @@
-//! The card of the properties at the top of a note, worked with the keys and the pointer as a person does.
-
 use super::*;
 use crate::views::{editor::Shown as Front, properties::Part};
 
@@ -13,7 +11,6 @@ pub(super) struct Window<'a> {
     _config: platform::config::Isolated,
 }
 
-/// A window on a vault that holds `text`, open, and another note with properties of its own.
 pub(super) fn open<'a>(cx: &'a mut TestAppContext, name: &str, text: &str) -> Window<'a> {
     let (root, shell, cx, _config) = start(cx, name);
     let note = root.join("Fiche.md");
@@ -65,7 +62,6 @@ impl Window<'_> {
         self.shell.read_with(self.cx, |s, cx| s.pane().editor.read(cx).position())
     }
 
-    /// The cell that has the keys, by the name of its row; nothing when the text has them.
     pub fn cell(&mut self) -> Option<(String, Part)> {
         self.shell.update_in(self.cx, |s, window, cx| {
             let card = s.pane().editor.read(cx).property_card()?.read(cx);
@@ -104,14 +100,12 @@ fn the_front_matter_is_a_card_under_the_title(cx: &mut TestAppContext) {
         let part = bounds(&mut w, name);
         assert!(card.contains(&part.center()), "{name}: {part:?} in {card:?}");
     }
-    // A click on the first line under the card puts the caret there, whatever lies hidden above.
     let text = line_at(&mut w, "Texte");
     w.cx.simulate_click(text, gpui::Modifiers::none());
     w.settle();
     assert_eq!((w.caret() >= NOTE.find("Texte").unwrap(), w.front()), (true, Front::Card));
     assert_eq!(w.text(), NOTE, "looking changes nothing");
     assert_eq!(w.saved(), NOTE);
-    // At every width and size, the card stays in the column of the text and above it.
     for (width, zoom) in [(420., "secondary-="), (1600., "secondary--"), (700., "secondary-0")] {
         w.cx.simulate_resize(size(px(width), px(700.)));
         w.keys(zoom);
@@ -121,7 +115,6 @@ fn the_front_matter_is_a_card_under_the_title(cx: &mut TestAppContext) {
     }
 }
 
-/// The middle of the line that starts with `words`, in the window.
 fn line_at(w: &mut Window, words: &str) -> gpui::Point<gpui::Pixels> {
     let at = w.text().find(words).unwrap();
     w.shell.read_with(w.cx, |s, cx| s.pane().editor.read(cx).point_of(at)).expect("the line is laid out")
@@ -153,7 +146,6 @@ fn the_keys_go_from_the_text_to_the_card_and_back(cx: &mut TestAppContext) {
     assert_eq!((w.cell(), w.caret()), (None, title + "# Titre".len()), "Escape: where the caret was");
     w.keys("down down down down down down");
     assert_eq!((w.cell(), w.caret()), (None, body), "past the last row, the text");
-    // The start of the text is the title; pressed again, the YAML, and the caret out of it the card again.
     w.keys("secondary-home");
     assert_eq!((w.caret(), w.front()), (title, Front::Card));
     w.keys("backspace");
@@ -162,7 +154,6 @@ fn the_keys_go_from_the_text_to_the_card_and_back(cx: &mut TestAppContext) {
     assert_eq!((w.caret(), w.front()), (0, Front::Text));
     w.keys("secondary-end");
     assert_eq!(w.front(), Front::Card);
-    // Typed letters stay out of the note while the card has the keys.
     w.keys("secondary-home down");
     w.typed("xyz");
     w.keys("secondary-b");
@@ -172,7 +163,6 @@ fn the_keys_go_from_the_text_to_the_card_and_back(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_cell_is_rewritten_and_nothing_else_moves(cx: &mut TestAppContext) {
     let mut w = open(cx, "props-edit", NOTE);
-    // Past the empty line, then up to the third row from the end.
     w.keys("up");
     let caret = w.caret();
     w.keys("up up up enter");
@@ -181,12 +171,10 @@ fn a_cell_is_rewritten_and_nothing_else_moves(cx: &mut TestAppContext) {
     let year = NOTE.replace("1998", "1999");
     assert_eq!(w.text(), year);
     assert_eq!(w.cell(), at("year", Part::Value), "the cell keeps the keys");
-    // A box is checked by Enter or Space.
     w.keys("down space");
     assert_eq!(w.text(), year.replace("lu: false", "lu: true"));
     w.keys("enter");
     assert_eq!(w.text(), year);
-    // A list is typed with commas; what stays is written as it was.
     w.keys("up up enter");
     assert_eq!(
         w.shell.read_with(w.cx, |s, cx| s.pane().editor.read(cx).property_card().unwrap().read(cx).typed(cx)),
@@ -197,12 +185,10 @@ fn a_cell_is_rewritten_and_nothing_else_moves(cx: &mut TestAppContext) {
     w.keys("enter");
     let list = year.replace("  - David Chalmers\n", "  - David Chalmers\n  - Été 🙂\n");
     assert_eq!(w.text(), list);
-    // Escape in a cell leaves it as it was.
     w.keys("up enter");
     w.typed("livre");
     w.keys("escape");
     assert_eq!((w.text(), w.cell()), (list.clone(), at("type", Part::Value)));
-    // One step to undo for each; the comment is still there.
     w.keys("secondary-z");
     assert_eq!(w.text(), year);
     w.keys("secondary-z secondary-z secondary-z");
@@ -217,7 +203,6 @@ fn a_cell_is_rewritten_and_nothing_else_moves(cx: &mut TestAppContext) {
 #[gpui::test]
 fn properties_are_added_renamed_and_removed(cx: &mut TestAppContext) {
     let mut w = open(cx, "props-add", NOTE);
-    // The names of the other notes are offered, those the note has already are not.
     w.keys("secondary-;");
     assert!(!w.offered().contains(&"year".to_string()), "{:?}", w.offered());
     w.typed("sta");
@@ -228,12 +213,10 @@ fn properties_are_added_renamed_and_removed(cx: &mut TestAppContext) {
     let added = NOTE.replace("/é\n---", "/é\nstatut: à lire\n---");
     assert_eq!(w.text(), added);
     assert_eq!(w.cell(), at("statut", Part::Value));
-    // A name of one's own, given up before its value: nothing is written.
     w.keys("secondary-;");
     w.typed("projet");
     w.keys("enter escape");
     assert_eq!(w.text(), added);
-    // A name the note has leads to its value.
     w.keys("secondary-;");
     w.typed("type");
     w.keys("enter");
@@ -241,7 +224,6 @@ fn properties_are_added_renamed_and_removed(cx: &mut TestAppContext) {
     w.keys("enter");
     let book = added.replace("type: article", "type: livre");
     assert_eq!(w.text(), book);
-    // Renamed; a name taken is refused and said.
     w.keys("left enter");
     w.typed("genre");
     w.keys("enter");
@@ -252,13 +234,11 @@ fn properties_are_added_renamed_and_removed(cx: &mut TestAppContext) {
     w.keys("enter");
     assert_eq!(w.text(), named);
     assert!(w.shell.read_with(w.cx, |s, _| s.toasts.iter().any(|t| t.text.contains("« year »"))));
-    // Removed, by the keys then by the pointer.
     w.keys("delete");
     let less = named.replace("genre: livre # un commentaire\n", "");
     assert_eq!(w.text(), less);
     w.click("property-remove-0");
     assert_eq!(w.text(), less.replace("authors:\n  - \"[[Andy Clark]]\"\n  - David Chalmers\n", ""));
-    // The last one takes the block with it, and the text has the keys.
     for _ in 0..4 {
         w.click("property-remove-0");
     }

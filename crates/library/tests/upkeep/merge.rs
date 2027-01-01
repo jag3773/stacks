@@ -117,7 +117,6 @@ fn the_other_note_is_read_again_and_a_change_since_the_preview_stops_the_merge()
     let files =
         [("References/a.md", "---\ncitekey: a\n---\nBody.\n"), ("References/b.md", "---\ncitekey: b\n---\nBody.\n")];
     let s = with(&files);
-    // The index is late: what counts is the file.
     s.vault.freeze_index();
     s.vault.disk.put("References/b.md", "---\ncitekey: b\npublisher: P\n---\nBody.\n");
     let r = go(&s, &[plan(&s, "References/a.md", "References/b.md")]);
@@ -153,7 +152,6 @@ fn a_link_one_duplicate_gains_from_the_first_merge_does_not_stop_the_second() {
     assert!(s.text("References/a.md").contains("See [[a]]."));
 }
 
-/// The plugin takes its own rewriting of a link for the whole change, and trashes the edit unseen.
 #[test]
 fn an_edit_of_the_second_duplicate_is_not_hidden_by_the_link_the_first_merge_changes_in_it() {
     let s = three();

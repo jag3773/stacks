@@ -1,6 +1,3 @@
-//! What a page made from every note is made from once: a frame shows it again as it was, until something it says
-//! changes.
-
 use super::*;
 use std::rc::Rc;
 
@@ -23,11 +20,9 @@ fn the_notes_to_read_again_are_drawn_once(cx: &mut TestAppContext) {
     assert_eq!(names(&first), ["Ancienne"]);
     settle(cx);
     assert!(shell.read_with(cx, |s, _| Rc::ptr_eq(&s.recalled(), &first)), "drawn again for a frame");
-    // Another note, and the first one gone.
     write("Vieille.md");
     fs::remove_file(root.join("Ancienne.md")).unwrap();
     assert_eq!(names(&look(cx)), ["Vieille"]);
-    // The settings of the vault now leave it out.
     let habits = logic::obsidian::Habits::read(r#"{"userIgnoreFilters": ["Vieille.md"]}"#, "", "");
     shell.update(cx, |s, _| s.habits = Rc::new(habits));
     assert!(shell.read_with(cx, |s, _| s.recalled().is_empty()));
@@ -51,7 +46,6 @@ fn the_rows_of_a_list_page_are_made_once(cx: &mut TestAppContext) {
     assert_eq!(cells(&first), ["Dune 9", "Emma 10"]);
     settle(cx);
     assert!(Rc::ptr_eq(&rows(cx), &first), "made again for a frame");
-    // Sorted, filtered, then a property alone written by another program: no name, tag or link moves.
     shell.update(cx, |s, cx| s.sort_listing(0, cx));
     shell.update(cx, |s, cx| s.sort_listing(0, cx));
     assert_eq!(cells(&rows(cx)), ["Dune 9", "Emma 10"]);

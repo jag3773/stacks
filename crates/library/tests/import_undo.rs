@@ -1,6 +1,3 @@
-//! Undoing an import. Ported from the tests of the plugin's `zotero.test.ts` and `importers.test.ts` on
-//! what undo decides; the writing comes with the import itself.
-
 mod import_support;
 
 use std::collections::BTreeMap;
@@ -20,7 +17,6 @@ fn renamed(from: &str, to: &str) -> Renamed {
     Renamed { from: from.into(), to: to.into() }
 }
 
-/// An import that changed `kept`, changed and renamed `old`, and created `made`.
 fn backup() -> ImportBackup {
     ImportBackup {
         version: 1,

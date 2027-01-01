@@ -1,11 +1,8 @@
-//! Pages made to stall or stop the app.
-
 use library::metadata::{
     html::Page,
     webpage::{MAX_PER_KEY, parse_webpage, read_meta},
 };
 
-/// A page whose JSON-LD is this.
 fn with_ld(json: &str) -> String {
     format!(r#"<script type="application/ld+json">{json}</script>"#)
 }
@@ -18,8 +15,6 @@ fn a_page_flooded_with_meta_tags_keeps_its_title() {
     assert_eq!(parse_webpage(&html, "https://x.example/").title, "Real");
 }
 
-/// What an HTML parser is slowest at, after a title. Most of these take minutes, or all the memory,
-/// when they are parsed whole.
 #[test]
 fn pages_made_to_stall_a_parser_are_read_from_their_start() {
     let formatting: String = (0..2000).map(|i| format!("<b id={i}>")).collect();

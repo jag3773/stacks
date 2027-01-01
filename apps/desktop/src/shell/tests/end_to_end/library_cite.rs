@@ -1,5 +1,3 @@
-//! Citing from the keyboard alone: as one writes, in Vim's insert mode too, then from the palette, several at once.
-
 use super::super::library::{Cx, cite::source, settings, until};
 use super::*;
 use crate::views::library::cite_suggest::Cite;
@@ -17,7 +15,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     settle(cx);
     let offered = |cx: &mut Cx| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).completions());
 
-    // As one writes.
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input(" [@quiet");
     until("the source", cx, |cx| offered(cx) == ["quist2020"]);
@@ -27,7 +24,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     assert_eq!(j.text(cx), "Vu [@quiet", "one step to undo");
     cx.simulate_keystrokes("secondary-shift-z");
 
-    // The same in Vim's insert mode; Escape after it goes back to the normal mode.
     shell.update_in(cx, |s, window, cx| s.toggle_vim(window, cx));
     cx.simulate_keystrokes("shift-a");
     cx.simulate_input(" et [@vend");
@@ -36,7 +32,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     assert_eq!(j.text(cx), "Vu [@quist2020] et [@vendel1998]");
     shell.update_in(cx, |s, window, cx| s.toggle_vim(window, cx));
 
-    // From the palette: two sources, a page for one of them, as the settings now ask.
     settings(root, r#"{"citeAskLocator": true}"#, cx);
     cx.simulate_keystrokes("secondary-end secondary-p");
     cx.simulate_input(">insérer une citation");

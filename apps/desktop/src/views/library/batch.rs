@@ -1,6 +1,3 @@
-//! « Batch edit »: which sources, what to do to them, and what that will change (`batch_preview.rs`). Any change of a
-//! choice asks for the preview again, and only what it shows is done.
-
 use ::library::{
     batch::{BatchAction, BatchPlan, collection_link},
     batch_actions::BatchScope,
@@ -25,13 +22,11 @@ use crate::{
 };
 
 pub enum BatchEvent {
-    /// Say what this would do.
     Plan(Vec<VaultPath>, BatchAction),
     Apply(Vec<VaultPath>, BatchAction),
     Cancel,
 }
 
-/// The actions, without what they give.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Deed {
     Status,
@@ -49,13 +44,11 @@ pub struct Batch {
     at: usize,
     deed: Deed,
     statuses: Vec<String>,
-    /// The status that also sends the PDF to the tablet, when there is a tablet folder.
     pub sends: Option<String>,
     status: usize,
     collection: Entity<Field>,
     plan: Option<BatchPlan<VaultPath>>,
     pub step: Step,
-    /// The preview under way: a new choice drops it.
     pub asking: Option<Task<()>>,
     theme: Theme,
 }
@@ -69,7 +62,6 @@ impl Focusable for Batch {
 }
 
 impl Batch {
-    /// `scopes` come with `offer`; `collection` is the one to propose, `status` the one the notes have.
     pub fn new(statuses: Vec<String>, collection: &str, theme: Theme, cx: &mut Context<Self>) -> Batch {
         let collection = cx.new(|cx| Field::new(collection, theme, cx).scrolling().in_form());
         cx.subscribe(&collection, |this, _, event, cx| match event {
@@ -94,7 +86,6 @@ impl Batch {
         }
     }
 
-    /// Proposes the status that comes after this one, for notes that have it.
     pub fn after(&mut self, status: Option<&str>) {
         let at = status.and_then(|status| self.statuses.iter().position(|s| s == status));
         self.status = at.map_or(0, |at| (at + 1).min(self.statuses.len() - 1));
@@ -110,7 +101,6 @@ impl Batch {
         cx.notify();
     }
 
-    /// The action chosen, once it is whole.
     fn action(&self, cx: &gpui::App) -> Option<BatchAction> {
         let link = || Some(collection_link(self.collection.read(cx).text())).filter(|link| !link.is_empty());
         Some(match self.deed {
@@ -237,7 +227,6 @@ impl Render for Batch {
     }
 }
 
-/// What tests ask of it.
 #[cfg(test)]
 impl Batch {
     pub fn shown(&self) -> Option<&BatchPlan<VaultPath>> {

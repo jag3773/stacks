@@ -1,6 +1,3 @@
-//! Citations and bibliographies formatted in a CSL style. The expected texts are what the plugin's processor
-//! writes for the same records.
-
 mod notes;
 
 use library::{
@@ -15,7 +12,6 @@ use notes::item;
 use serde_json::json;
 
 const NUMERIC: &str = include_str!("fixtures/csl/numeric.csl");
-/// Invented records, with what the plugin writes for them: its own `src/csl.ts`, run under Node.
 const PLUGIN: &str = include_str!("fixtures/csl/plugin.json");
 const NOTE: &str = include_str!("fixtures/csl/note.csl");
 
@@ -66,7 +62,6 @@ fn style(xml: &str) -> CslProcessor {
     CslProcessor::new(xml, &[], None).unwrap()
 }
 
-/// The citation of all the records, in their order.
 fn cited(p: &CslProcessor, items: &[CslItem]) -> String {
     let cites: Vec<Cite> = items.iter().map(|i| Cite::new(&i.id)).collect();
     p.citation(items, &cites).unwrap().text
@@ -76,7 +71,6 @@ fn at(item: &CslItem, locator: &str) -> Cite {
     Cite { locator: Some(locator.into()), ..Cite::new(&item.id) }
 }
 
-/// A book that is only a title, an author and a year.
 fn by(author: &str, title: &str, year: i32) -> CslItem {
     item(json!({
         "citekey": format!("{author}{title}{year}"), "type": "book", "title": title, "authors": [author], "year": year,
@@ -259,7 +253,6 @@ fn locators_say_what_they_count() {
     assert_eq!(read("chap. 3"), is(LocatorLabel::Chapter, "3"));
     assert_eq!(read("§ 4"), is(LocatorLabel::Section, "4"));
     assert_eq!(split_locator("  "), None);
-    // The plugin takes the "p" of these words for a page.
     assert_eq!(read("para. 5"), is(LocatorLabel::Paragraph, "5"));
     assert_eq!(read("pages 5"), is(LocatorLabel::Page, "5"));
     assert_eq!(read("chapter 3"), is(LocatorLabel::Chapter, "3"));

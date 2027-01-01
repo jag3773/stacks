@@ -1,33 +1,21 @@
-//! Files that change name, and headings that change words: the links of the other notes follow, off the UI
-//! thread, through the index (`Index::rename_and_relink`, `Index::follow_heading`). And when a title or a
-//! heading being typed counts as one: once the caret has left it, not at each save.
-
 use super::*;
 use host::VaultIndex;
 use indexing::Look;
 use store::{StoreError, relink::Relinked};
 
-/// A file to rename or a heading to follow, or both.
 #[derive(Clone, Default)]
 pub(super) struct Change {
-    /// The file or folder, as it is called now.
     pub(super) path: PathBuf,
-    /// The heading of this note that was renamed: its old words and its new ones.
     pub(super) heading: Option<(String, String)>,
-    /// Its new name.
     pub(super) to: Option<PathBuf>,
-    /// The first line of the note follows its new name, if it was the old one.
     pub(super) retitle: bool,
-    /// What to say if the file could not be renamed.
     pub(super) what: &'static str,
 }
 
-/// Does it. `waiting`: what the index has not looked at yet, which it must know first.
 pub(super) fn carry_out(shared: &VaultIndex, change: &Change, waiting: &Look) -> Result<Relinked, StoreError> {
     let vault = shared.vault();
     let inside = |path: &Path| vault.relative(path).ok_or(StoreError::Outside(store::VaultPath::root()));
     let path = inside(&change.path)?;
-    // Another copy of the app, or the agent server, may be renaming in this vault.
     shared.renaming(|index| {
         if waiting.all {
             index.refresh()?;
@@ -54,7 +42,6 @@ pub(super) fn carry_out(shared: &VaultIndex, change: &Change, waiting: &Look) ->
     })
 }
 
-/// The caret is on a heading or on the line that gives the note its title: it is still being written.
 fn in_heading(text: &str, caret: usize) -> bool {
     let start = text[..caret].rfind('\n').map_or(0, |at| at + 1);
     let line = text[start..].lines().next().unwrap_or_default();
@@ -63,7 +50,6 @@ fn in_heading(text: &str, caret: usize) -> bool {
 }
 
 impl Shell {
-    /// Has the change made in the background, the links of the other notes with it.
     pub(super) fn carry(&mut self, change: Change, cx: &mut Context<Self>) {
         let Some(index) = self.indexing.index.clone() else { return self.carry_alone(change, cx) };
         self.moving.extend(change.to.clone().map(|to| (change.path.clone(), to)));
@@ -76,9 +62,6 @@ impl Shell {
         .detach();
     }
 
-    /// The same before the window closes: nothing comes after to finish it.
-    // ponytail: on the UI thread, once, for the note whose title was being typed; the window is going away. If
-    // another copy of the app is renaming, it waits for it, ten seconds at most.
     fn carry_now(&mut self, change: Change, cx: &mut Context<Self>) {
         let Some(index) = self.indexing.index.clone().filter(|_| !self.scanning) else {
             return self.carry_alone(change, cx);
@@ -88,7 +71,6 @@ impl Shell {
         self.carried(change, done, cx);
     }
 
-    /// Without an index, the file changes name and the links stay as they are.
     fn carry_alone(&mut self, change: Change, cx: &mut Context<Self>) {
         let Some(to) = change.to.clone() else { return };
         let done = vault::rename(&change.path, &to).map(|()| Relinked::default());
@@ -117,7 +99,6 @@ impl Shell {
             self.relocate(&change.path, to, change.retitle, cx);
             self.nav.reveal(to);
         }
-        // A note that could not be rewritten keeps its old links: say which, the others went on.
         for (path, e) in done.failed {
             let what = tr("Links not updated in", "Liens non mis à jour dans");
             self.say(
@@ -137,8 +118,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Where the file called `path` here is right now: a rename may be under way (`VaultIndex::hold`), the app's or
-    /// one of a job of the library.
     pub(super) fn whereabouts(&self, path: &Path) -> PathBuf {
         let gone = |(from, to): &&(PathBuf, PathBuf)| path.starts_with(from) && !from.exists() && to.exists();
         match self.moving.iter().find(gone) {
@@ -148,7 +127,6 @@ impl Shell {
         }
     }
 
-    /// The shown tabs whose title or heading is no longer being typed: what follows from it is done.
     pub(super) fn settle_titles(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.keep_hidden_fields(cx);
         for tab in self.groups.iter().map(|group| group.shown).collect::<Vec<_>>() {
@@ -163,8 +141,6 @@ impl Shell {
         }
     }
 
-    /// The title and headings of the note are as they will be: the links to a renamed heading follow, and the
-    /// file its title, if the setting says so and it did until now. `closing`: before anything else happens.
     pub(super) fn settle_title(&mut self, closing: bool, cx: &mut Context<Self>) {
         let pane = self.pane();
         if !pane.unsettled || pane.dirty {

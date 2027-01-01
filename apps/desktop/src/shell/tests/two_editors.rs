@@ -1,13 +1,8 @@
-//! Another editor saves the open note at the very moment the app does.
-
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// How many times the other editor saves.
 const SAVES: usize = 400;
 
-/// What the other editor wrote on its line is in the note after each of its saves, whatever the app was writing
-/// then, or in the copy the app makes when it cannot tell.
 #[gpui::test]
 fn what_another_editor_saves_during_a_save_is_kept(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "two-editors");
@@ -30,8 +25,6 @@ fn what_another_editor_saves_during_a_save_is_kept(cx: &mut TestAppContext) {
                 let rest = text.split_once('\n').unwrap().1;
                 fs::write(&staged, format!("{n}\n{rest}")).unwrap();
                 fs::rename(&staged, &path).unwrap();
-                // What the app was writing meanwhile is written by then. While it gives back what it took out, its own
-                // text shows for a moment, longer on a busy machine: a save that is lost never comes back.
                 std::thread::sleep(Duration::from_micros(700));
                 let end = Instant::now() + Duration::from_secs(5);
                 while !kept(&n) {

@@ -44,7 +44,6 @@ fn shown(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> bool {
     shell.read_with(cx, |s, _| s.shown_sheet().is_some())
 }
 
-/// A CSV with nothing in it opens in the table view like any other: an empty grid to write in.
 #[gpui::test]
 fn an_empty_csv_opens_as_a_table(cx: &mut TestAppContext) {
     let files: [(&str, &[u8]); 5] = [
@@ -64,9 +63,7 @@ fn an_empty_csv_opens_as_a_table(cx: &mut TestAppContext) {
             (table.rows(), table.cols())
         });
         assert!(rows >= 1, "{name}: {rows} x {cols}");
-        // What the head says: an empty file has no row and no column.
         let got = shell.read_with(cx, |s, cx| s.shown_sheet().unwrap().read(cx).summary_text());
-        // A lone newline is one empty record: one row, one (empty) column, as the parser reads it.
         let want = match name {
             "header.csv" => summary(1, 3),
             "newline.csv" => summary(1, 1),
@@ -75,7 +72,6 @@ fn an_empty_csv_opens_as_a_table(cx: &mut TestAppContext) {
         assert_eq!(got, want, "{name}");
         assert!(shell.read_with(cx, |s, _| s.toasts.is_empty()), "{name}: a message is left");
     }
-    // Emptied from outside while open: the table stays, empty.
     fs::write(root.join("header.csv"), b"x,y\n1,2\n").unwrap();
     open(&shell, cx, &root, "header.csv");
     fs::write(root.join("header.csv"), b"").unwrap();
@@ -84,7 +80,6 @@ fn an_empty_csv_opens_as_a_table(cx: &mut TestAppContext) {
     assert!(shown(&shell, cx), "emptied from outside: the table is gone");
 }
 
-/// A table opened while the note's editor has the focus stays on screen, whatever the way in.
 #[gpui::test]
 fn a_table_opened_from_the_editor_stays(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = window(cx, "focus", &[("data.csv", b"a,b\n1,2\n")]);
@@ -110,7 +105,6 @@ fn a_table_opened_from_the_editor_stays(cx: &mut TestAppContext) {
             }
         }
         assert!(shown(&shell, cx), "{how}: the note replaced the table at the next frame");
-        // Typing goes to the table.
         cx.simulate_keystrokes("x enter");
         frames(cx);
         let text = shell.read_with(cx, |s, cx| s.shown_sheet().unwrap().read(cx).table().row(0).join("|"));
@@ -119,8 +113,6 @@ fn a_table_opened_from_the_editor_stays(cx: &mut TestAppContext) {
     }
 }
 
-/// With two panes, a table opened in the second one while its editor has the focus stays there, and the
-/// first pane keeps its note.
 #[gpui::test]
 fn a_table_opened_in_the_second_pane_stays(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = window(cx, "two", &[("data.csv", b"a,b\n1,2\n"), ("Other.md", b"# Other\n")]);
@@ -143,9 +135,6 @@ fn a_table_opened_in_the_second_pane_stays(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, cx| s.shown_sheet().unwrap().read(cx).table().row(0).join("|").contains('x')));
 }
 
-/// An input method composes in a grid cell and in the palette's field: each step replaces the previous
-/// one and stays marked until it is committed; the first step of a cell that is only selected begins its
-/// edit (and replaces its content, as typing does).
 #[gpui::test]
 fn an_input_method_composes_in_a_cell_and_in_the_palette(cx: &mut TestAppContext) {
     use gpui::EntityInputHandler;
@@ -161,7 +150,6 @@ fn an_input_method_composes_in_a_cell_and_in_the_palette(cx: &mut TestAppContext
             sheet.update(cx, |sh, cx| sh.replace_and_mark_text_in_range(range, s, None, window, cx))
         });
     };
-    // Control characters begin nothing; a composition does.
     cx.update(|window, cx| sheet.update(cx, |s, cx| s.replace_text_in_range(None, "\n", window, cx)));
     assert_eq!(text(cx), None);
     compose(cx, None, "k");
@@ -171,7 +159,6 @@ fn an_input_method_composes_in_a_cell_and_in_the_palette(cx: &mut TestAppContext
     assert_eq!((text(cx).as_deref(), marked(cx)), (Some("かん"), Some(0..2)));
     cx.update(|window, cx| sheet.update(cx, |s, cx| s.replace_text_in_range(Some(0..2), "漢", window, cx)));
     assert_eq!((text(cx).as_deref(), marked(cx)), (Some("漢"), None));
-    // Given up: the empty step ends the composition and leaves what came before.
     compose(cx, None, "a");
     compose(cx, Some(1..2), "");
     assert_eq!((text(cx).as_deref(), marked(cx)), (Some("漢"), None));
@@ -191,7 +178,6 @@ fn an_input_method_composes_in_a_cell_and_in_the_palette(cx: &mut TestAppContext
     assert_eq!(typed(cx), "日本");
 }
 
-/// Types `text` in the cell the table opens on, and saves.
 fn write_first_cell(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, text: &str) {
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap().clone());
     sheet.update_in(cx, |s, window, cx| window.focus(&s.focus_handle(cx), cx));
@@ -200,8 +186,6 @@ fn write_first_cell(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, tex
     sheet.update(cx, |s, cx| assert!(s.flush(cx)));
 }
 
-/// Another program writes an open UTF-8 table again in Windows-1252: a cell edited then loses no accent elsewhere,
-/// even when the way to read the table had been chosen.
 #[gpui::test]
 fn a_table_written_again_in_another_encoding_keeps_its_accents(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = window(cx, "encoding", &[("data.csv", "nom,ville\nRené,X\n".as_bytes())]);
@@ -214,7 +198,6 @@ fn a_table_written_again_in_another_encoding_keeps_its_accents(cx: &mut TestAppC
             sheet.update(cx, |s, cx| s.reformat(Some(s.format()), cx));
         }
         fs::write(root.join("data.csv"), b"nom,ville\nRen\xe9,Orl\xe9ans\nZo\xeb,X\n").unwrap();
-        // The app's own way: the vault was looked at again.
         shell.update(cx, |s, cx| s.reread_panes(cx));
         frames(cx);
         sheet.update(cx, |s, cx| s.set_view((0, 0), (0., 0.), cx));
@@ -223,7 +206,6 @@ fn a_table_written_again_in_another_encoding_keeps_its_accents(cx: &mut TestAppC
     }
 }
 
-/// An encoding that cannot say what the file holds shows the table, and lets nothing be written.
 #[gpui::test]
 fn an_encoding_that_loses_characters_only_reads(cx: &mut TestAppContext) {
     let bytes = b"nom,ville\nZo\xeb,X\n";
@@ -237,7 +219,6 @@ fn an_encoding_that_loses_characters_only_reads(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("up delete");
     sheet.update(cx, |s, cx| assert!(s.flush(cx)));
     assert_eq!(fs::read(root.join("data.csv")).unwrap(), bytes);
-    // In the encoding of the file, it is written again.
     sheet.update(cx, |s, cx| s.reformat(None, cx));
     sheet.update(cx, |s, cx| s.set_view((0, 0), (0., 0.), cx));
     write_first_cell(&shell, cx, "Y");

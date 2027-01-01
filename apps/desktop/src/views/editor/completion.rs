@@ -1,8 +1,5 @@
-//! Completion: wikilinks, images, sources to cite, `/` commands and `@` dates offered under the cursor.
-
 use super::*;
 
-/// Choices shown at once in the completion list.
 pub(super) const SHOWN: usize = 8;
 
 pub(super) type Command = (&'static str, &'static str, &'static str, &'static str, &'static str);
@@ -31,25 +28,18 @@ pub(super) const COMMANDS: &[Command] = &[
     ("image", "Picture or diagram", "Image ou schéma", "![[", ""),
 ];
 
-/// What completion offers: a name to put after `[[`, or a command.
 #[derive(Clone)]
 pub(super) enum Choice<'a> {
     Name(&'a str),
     Command(&'static Command),
-    /// Day offered after `@`: its English and French name, its date.
     Date(&'static str, &'static str, logic::dates::Date),
-    /// In a formula: a function or a name, then a column (its letter and its header).
     Word(&'static Word),
     Column(&'static str, &'a str),
-    /// After `#` in a link: a heading of the note, or `^id` of one of its blocks.
     Anchor(String),
-    /// After `[@`: a source to cite.
     Source(&'a Citable),
 }
 
 impl Editor {
-    /// Corner of a floating panel of size `panel`: below the cursor, or
-    /// above if it does not fit.
     pub(super) fn popup_at(&self, panel: Size<Pixels>) -> Option<Point<Pixels>> {
         let c = self.cursor();
         let row = &self.rows[self.row_at(c)?];
@@ -61,7 +51,6 @@ impl Editor {
         Some(point(x.max(self.viewport.left()), if fits { below } else { above }))
     }
 
-    /// Start of the query (after `[[` or `/`) and what matches it.
     pub(super) fn completion(&self) -> Option<(usize, Vec<Choice<'_>>)> {
         if !self.typing || !self.sel.is_empty() || !self.more.is_empty() || self.vim_commands() {
             return None;
@@ -69,7 +58,6 @@ impl Editor {
         let c = self.cursor();
         let line = self.line_range(c).start;
         let before = &self.content[line..c];
-        // In a formula, only what a formula takes: a `/` there is a division.
         let found = match self.formula_cell(c) {
             Some(_) => self.formulas(c),
             None => self
@@ -82,21 +70,17 @@ impl Editor {
         (!items.is_empty() && self.ac_dismissed != Some(start)).then_some((start, items))
     }
 
-    /// After `[[`: the vault's notes; after `![[`: its images and diagrams.
     pub(super) fn names(&self, before: &str, c: usize) -> Option<(usize, Vec<Choice<'_>>)> {
         let open = before.rfind("[[")?;
         let query = &before[open + 2..];
         if query.contains("]]") || query.contains('|') {
             return None;
         }
-        // After `#`, what the note holds: its headings, or after `#^` its blocks.
         if let Some((note, anchor)) = query.split_once('#') {
             return Some((c - anchor.len(), self.anchors(note, anchor)));
         }
         let start = c - query.len();
         let query = query.to_lowercase();
-        // `![[` displays a file: the vault's images and diagrams are
-        // offered, by file name; `[[` offers notes.
         let embed = before[..open].ends_with('!');
         let mut items: Vec<&str> = match embed {
             true => self.vault.images.values().filter_map(|p| p.file_name()?.to_str()).collect(),
@@ -110,7 +94,6 @@ impl Editor {
         Some((start, items.into_iter().map(Choice::Name).collect()))
     }
 
-    /// The headings of `note` that contain `query`, or its block ids if `query` starts with `^`.
     fn anchors(&self, note: &str, query: &str) -> Vec<Choice<'_>> {
         let text = self
             .vault
@@ -135,8 +118,6 @@ impl Editor {
         found.into_iter().map(Choice::Anchor).collect()
     }
 
-    /// After a `/` at the start of a line or word, outside code: the commands whose
-    /// name starts with the query, then those whose label contains it.
     pub(super) fn commands(&self, before: &str, c: usize, line: usize) -> Option<(usize, Vec<Choice<'_>>)> {
         let slash = before.rfind('/')?;
         let query = before[slash + 1..].to_lowercase();
@@ -152,8 +133,6 @@ impl Editor {
         Some((c - query.len(), items.into_iter().map(Choice::Command).collect()))
     }
 
-    /// After an `@` at the start of a line or word, outside code: the days the rest names
-    /// (`@demain`, `@lundi`, `@2026-10-09`). An address `name@domain` opens nothing.
     pub(super) fn days(&self, before: &str, c: usize, line: usize) -> Option<(usize, Vec<Choice<'_>>)> {
         let at = before.rfind('@')?;
         let query = &before[at + 1..];
@@ -178,7 +157,6 @@ impl Editor {
         match items[self.ac_index.min(items.len() - 1)].clone() {
             Choice::Name(name) => {
                 let name = name.to_string();
-                // The link shows another name than its note's (`|elle]]`): that name stays, only the note changes.
                 let rest = &self.content[c..self.line_range(c).end];
                 if (rest.starts_with('|') || rest.starts_with("\\|")) && rest.contains("]]") {
                     let end = start + name.len() + rest.find("]]").map_or(0, |i| i + 2);
@@ -199,7 +177,6 @@ impl Editor {
                     self.splice(end..end + 2, "", cx);
                 }
             }
-            // The day becomes a link to its daily note, created when first opened.
             Choice::Anchor(text) => {
                 let closed = self.content[c..].starts_with("]]");
                 self.edit(start..c, &format!("{text}]]"), cx);
@@ -232,8 +209,6 @@ impl Editor {
                     self.grid_typed.clear();
                     return true;
                 }
-                // The front matter goes at the top of the note, wherever it is asked for; if it is already there,
-                // the cursor goes to it. Either way it waits between the tag brackets.
                 if name == "meta" {
                     self.edit(slash..c, "", cx);
                     if md::front_matter(&self.content) == 0 {
@@ -244,19 +219,16 @@ impl Editor {
                     self.move_to(at, cx);
                     return true;
                 }
-                // Today's date is written where it is asked for.
                 if name == "date" {
                     self.edit(slash..c, &logic::lang::date_name(platform::clock::today()), cx);
                     return true;
                 }
-                // A link goes in the sentence; everything else starts its own line.
                 let line = self.line_range(c);
                 let inline = before.ends_with("[[") || self.content[line.start..slash].trim().is_empty();
                 let lead = if inline { "" } else { "\n" };
                 let tail = if after.is_empty() || c == line.end { "" } else { "\n" };
                 self.edit(slash..c, &format!("{lead}{before}{after}{tail}"), cx);
                 self.move_to(slash + lead.len() + before.len(), cx);
-                // The `[[` just put asks for its note.
                 self.typing = true;
             }
         }

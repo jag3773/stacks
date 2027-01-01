@@ -1,5 +1,3 @@
-//! The health check of the library, ported from the plugin's `health.test.ts`.
-
 mod common;
 
 use common::path;
@@ -17,7 +15,6 @@ use logic::front;
 const DAY: u64 = 86_400_000;
 const TODAY: Date = Date { year: 2026, month: 11, day: 9 };
 
-/// 2026-11-09, at 14:05.
 fn now() -> u64 {
     logic::dates::day_number((2026, 11, 9)) as u64 * DAY + 50_700_000
 }
@@ -33,7 +30,6 @@ fn check_with(notes: Vec<HealthNote>, files: Vec<HealthFile>, stale_days: f64, s
     check_health(HealthInput { notes, files, duplicates: Vec::new() }, &options)
 }
 
-/// A note from the YAML of its properties; its file is expected to be named by its citekey.
 fn note(at: &str, yaml: &str) -> HealthNote {
     let properties = front::properties(&format!("---\n{yaml}\n---\n"));
     let key = properties.iter().find(|(k, _)| k == "citekey").map(|(_, v)| v.text());
@@ -57,7 +53,6 @@ fn attached(value: &str, resolves_to: Option<&str>) -> HealthAttachment {
     HealthAttachment { value: value.into(), resolves_to: resolves_to.map(path) }
 }
 
-/// Files, those of the folder "att" being in the attachments folder.
 fn files(paths: &[&str]) -> Vec<HealthFile> {
     paths.iter().map(|p| HealthFile { path: path(p), in_attachments: p.starts_with("R/att") }).collect()
 }
@@ -129,7 +124,6 @@ fn a_broken_link_is_offered_the_file_of_the_same_format_named_after_the_citekey(
     let notes = vec![
         with(note("R/a.md", &book("a")), vec![attached("[[old.pdf]]", None), zip]),
         with(note("R/b.md", &book("b")), vec![attached("[[gone.pdf]]", None)]),
-        // An ebook's broken link is offered the ebook, not the PDF with the same name.
         with(note("R/c.md", &book("c")), vec![attached("[[Old title.epub|Book]]", None)]),
     ];
     let r = check(notes, files(&["Elsewhere/a.pdf", "R/att/a.pdf", "R/att/a.zip", "R/att/c.pdf", "R/att/c.epub"]));
@@ -154,7 +148,6 @@ fn a_broken_link_is_offered_the_file_of_the_same_format_named_after_the_citekey(
             repair("R/c.md", Some("R/att/c.pdf"), None, None),
         ]
     );
-    // A file a repair links is not offered again; c has no PDF, so its unlinked c.pdf is.
     assert_eq!(
         orphans(&r),
         [("R/att/a.pdf", None), ("R/att/a.zip", None), ("R/att/c.epub", None), ("R/att/c.pdf", Some("R/c.md")),]
@@ -174,7 +167,6 @@ fn a_file_no_note_links_is_offered_to_the_note_it_is_named_after() {
     };
     let all = files(&["R/att/a.pdf", "R/att/b.pdf", "R/att/b.epub", "R/att/stray.pdf", "Other/x.pdf"]);
     let r = check(vec![note("R/a.md", &book("a")), b], all);
-    // b has a PDF but no ebook: its ebook is offered too.
     assert_eq!(
         orphans(&r),
         [("R/att/a.pdf", Some("R/a.md")), ("R/att/b.epub", Some("R/b.md")), ("R/att/stray.pdf", None),]
@@ -184,7 +176,6 @@ fn a_file_no_note_links_is_offered_to_the_note_it_is_named_after() {
     assert_eq!(r.repairs, wanted);
 }
 
-/// A note with the property earlier versions kept the PDF in.
 fn legacy(key: &str, value: &str, resolves_to: Option<&str>) -> HealthNote {
     HealthNote {
         legacy_pdf: Some(value.into()),
@@ -231,7 +222,6 @@ fn only_watched_statuses_go_stale_from_the_last_change_or_the_day_added() {
         at("c", "status: reading\nadded: 2026-10-01", old),
         at("d", "status: reading", now() - 10 * DAY),
         at("e", "status: reading\nadded: 2024-01-01", old),
-        // Nothing says since when.
         at("f", "status: reading", 0),
     ];
     let r = check(notes, vec![]);
@@ -239,7 +229,6 @@ fn only_watched_statuses_go_stale_from_the_last_change_or_the_day_added() {
     assert_eq!(stale, [("R/a.md", "reading", 400), ("R/e.md", "reading", 400)]);
     assert!(check_with(vec![at("a", "status: reading", old)], vec![], 0., &["reading"]).stale.is_empty());
     assert_eq!(check_with(vec![at("b", "status: processed", old)], vec![], 365., &[" "]).stale.len(), 1);
-    // Only the day added: 45 days.
     assert_eq!(check_with(vec![at("a", "status: reading\nadded: 2026-09-25", 0)], vec![], 30., &[]).stale[0].days, 45);
 }
 
@@ -291,7 +280,6 @@ fn the_report_links_each_problem_and_names_the_commands_that_fix_them() {
     assert!(!md.contains("Nothing to fix"));
 }
 
-/// A dead link beside the good PDF is not offered a repair that does not exist.
 #[test]
 fn a_repair_is_offered_only_when_there_is_one() {
     let n = HealthNote {

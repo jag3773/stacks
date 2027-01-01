@@ -1,5 +1,3 @@
-//! The first page of an import: how to get the file, and which one it is.
-
 use std::path::{Path, PathBuf};
 
 use gpui::{Context, Div, Window, div, prelude::*};
@@ -12,7 +10,6 @@ use super::{
 };
 
 impl Import {
-    /// A file that is not in the vault. Another one is chosen, or a name typed, to leave it.
     pub fn choose_outside(&mut self, file: PathBuf, cx: &mut Context<Self>) {
         self.choose("", cx);
         self.outside = Some(file);
@@ -22,7 +19,6 @@ impl Import {
         self.outside.as_deref()
     }
 
-    /// A file is named, one way or the other.
     pub(super) fn has_file(&self, cx: &gpui::App) -> bool {
         self.outside.is_some() || !self.typed(cx).is_empty()
     }
@@ -58,7 +54,6 @@ impl Import {
             .children((self.none && self.outside.is_none()).then(|| self.no_file(cx)))
     }
 
-    /// The button to the system's own dialog, and the file that was chosen there.
     fn elsewhere(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let choose = button("import-choose", tr("Choose a file…", "Choisir un fichier…"), false, false, t)
@@ -78,7 +73,6 @@ impl Import {
         div().flex().flex_wrap().items_center().gap(t.px(10.)).child(choose).children(chosen)
     }
 
-    /// The vault has nothing to offer: what is looked for, and where one may be put.
     fn no_file(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let none = if self.zotero {

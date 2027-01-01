@@ -1,5 +1,3 @@
-//! Named layouts: kept, brought back, replaced, deleted.
-
 use super::*;
 
 fn names(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
@@ -35,7 +33,6 @@ fn a_layout_is_kept_brought_back_and_deleted(cx: &mut TestAppContext) {
     save(cx, "One");
     assert_eq!(names(&shell, cx), ["Reading", "One"]);
 
-    // What is being typed is saved before the tabs go.
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.insert_filled("typed ", 6, cx)));
     let recent = shell.read_with(cx, |s, _| s.recent.clone());
     cx.dispatch_action(crate::actions::Layouts);
@@ -47,7 +44,6 @@ fn a_layout_is_kept_brought_back_and_deleted(cx: &mut TestAppContext) {
     assert_eq!(after, before);
     assert_eq!(shell.read_with(cx, |s, _| s.recent.clone()), recent);
 
-    // A note that is renamed keeps its place in the layouts; one that is gone is left out.
     shell.update(cx, |s, cx| s.move_layouts(&root.join("C.md"), &root.join("D.md"), cx));
     fs::rename(root.join("C.md"), root.join("D.md")).unwrap();
     fs::remove_file(root.join("B.md")).unwrap();
@@ -56,7 +52,6 @@ fn a_layout_is_kept_brought_back_and_deleted(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("D.md")));
 
-    // The same name takes the new layout; Shift+Delete takes one off the list, which stays open.
     save(cx, "reading");
     assert_eq!(names(&shell, cx), ["reading", "One"]);
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Disposition remplacée")));

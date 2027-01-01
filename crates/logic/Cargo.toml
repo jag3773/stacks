@@ -19,5 +19,4 @@ unicode-segmentation.workspace = true
 unicode-width.workspace = true
 
 [features]
-# Test helpers other crates' tests use, and the interface in French as the tests expect. Dev-dependencies only.
 testing = []

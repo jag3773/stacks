@@ -1,5 +1,3 @@
-//! Goodreads' page of a book: what it shows, and better, the data it was drawn from.
-
 use serde_json::Value;
 
 use super::description;
@@ -31,7 +29,6 @@ pub fn read(page: &Page) -> Found {
     found
 }
 
-/// The book in the page's data, a table of objects that point at each other by key.
 fn from_state(state: &Value) -> Option<Found> {
     let is_book = |(key, v): &(&String, &Value)| {
         key.starts_with("Book:") && v.get("details").is_some_and(Value::is_object) && field(v, "title").is_some()

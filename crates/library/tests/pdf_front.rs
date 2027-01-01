@@ -1,6 +1,3 @@
-//! What a PDF's first page says of itself, ported from the plugin's `pdffront.test.ts`. Its case that goes
-//! through the inbox is in `pdf_extraction.rs`, as far as reading goes.
-
 use library::{
     pdf::{Opening, TextItem},
     pdf_front::*,
@@ -14,7 +11,6 @@ fn line(text: &str, size: f64) -> PdfLine {
     PdfLine { text: text.into(), size, y: 0. }
 }
 
-/// A title block, then ten lines of body text at 11 points.
 fn page(top: &[(&str, f64)]) -> Vec<PdfLine> {
     let body =
         (0..10).map(|i| line(&format!("Body text line {i} that runs on for a while like a paragraph does."), 11.));
@@ -25,7 +21,6 @@ fn authors(top: &[(&str, f64)]) -> Vec<String> {
     read_front(&page(top), None, None).authors
 }
 
-/// An online document printed to PDF from Chrome, as its first page reads.
 fn printed() -> Vec<PdfLine> {
     let mut lines = page(&[
         ("Translation Quality Standards Comparison Chart", 14.),
@@ -69,11 +64,8 @@ fn by_names_the_authors_several_of_them_with_or_without_a_date() {
 #[test]
 fn a_heading_or_subtitle_beside_the_title_is_not_taken_for_an_author() {
     let none = [""; 0];
-    // No date and no "By": a short line with capitals could be anything.
     assert_eq!(authors(&[("Annual Report", 18.), ("Field Practices Compared", 14.)]), none);
-    // The title itself is never the author, even next to a date.
     assert_eq!(authors(&[("Marta Gonzalez", 18.), ("March 2024", 14.)]), none);
-    // The label of a document, or an organization, beside the date is not a person.
     for (title, label, date) in [
         ("Mission Command", "White Paper", "3 April 2012"),
         ("Northern Timeline", "Harbour Film", "January 2018"),
@@ -82,7 +74,6 @@ fn a_heading_or_subtitle_beside_the_title_is_not_taken_for_an_author() {
     ] {
         assert_eq!(authors(&[(title, 18.), (label, 14.), (date, 14.)]), none, "{label}");
     }
-    // A line in the body, past the title block, is not read.
     let mut lines = page(&[("Title Here", 18.)]);
     lines.insert(4, line("Feb 9, 2026", 11.));
     lines.insert(4, line("Ana Lima", 11.));

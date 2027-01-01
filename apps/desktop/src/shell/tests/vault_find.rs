@@ -1,6 +1,3 @@
-//! The vault search of the panel (Ctrl+Shift+F): from the note's bar to the panel and back, replacing in the
-//! vault, in one note or all but the dismissed, its measures, and the notes changed under it.
-
 use super::*;
 use gpui::{Bounds, Entity, Pixels};
 
@@ -11,7 +8,6 @@ fn state(shell: &Entity<Shell>, cx: &mut Cx) -> Option<(String, usize, usize, us
     shell.read_with(cx, |s, cx| s.vault_state(cx))
 }
 
-/// What has the keys: the panel's search, its replacement, the note.
 fn keys_in(shell: &Entity<Shell>, cx: &mut Cx) -> &'static str {
     shell.update_in(cx, |s, window, cx| match s.vault_fields() {
         Some((query, _)) if query.focus_handle(cx).is_focused(window) => "query",
@@ -37,9 +33,6 @@ fn click(cx: &mut Cx, name: &str) {
     cx.run_until_parked();
 }
 
-/// The search goes from the note's bar to the panel, the results come note by note, and a result opens its
-/// note on the match with the bar on the same search. Replace in the vault after the count, all but the
-/// dismissed match; undo; replace in one note; fold a note.
 #[gpui::test]
 fn the_vault_search(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-find");
@@ -51,27 +44,22 @@ fn the_vault_search(cx: &mut TestAppContext) {
         s.open_note(&root.join("Gamma.md"), cx);
     });
     cx.run_until_parked();
-    // The note's bar has a search: the panel starts from it, the keys in its field.
     cx.simulate_keystrokes("secondary-f");
     cx.simulate_input("zèbre");
     cx.simulate_keystrokes("secondary-shift-f");
     assert_eq!(shell.read_with(cx, |s, _| s.panel_view()), (nav::Mode::Search, nav::Panel::Split));
     assert_eq!(keys_in(&shell, cx), "query");
-    // Three matches in two notes: Alpha (its two lines) then Beta; Gamma is not listed.
     assert_eq!(state(&shell, cx), Some(("zèbre".into(), 3, 2, 5, 0)));
-    // Down to the second match of Alpha, Enter: the note opens on it, its bar on the same search.
     cx.simulate_keystrokes("down down enter");
     let open = shell.read_with(cx, |s, cx| (s.pane().path.clone(), s.pane().editor.read(cx).finding(cx)));
     assert_eq!(open, (Some(root.join("Alpha.md")), Some(("zèbre".into(), 2, 2))));
     assert_eq!(keys_in(&shell, cx), "note");
-    // Again: the search all selected, replaced by the first keys; case matters with Alt+C.
     cx.simulate_keystrokes("secondary-shift-f");
     cx.simulate_input("Zèbre");
     cx.simulate_keystrokes("alt-c");
     assert_eq!(state(&shell, cx), Some(("Zèbre".into(), 1, 1, 2, 0)));
     cx.simulate_keystrokes("alt-c");
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2)), Some((3, 2)));
-    // Ctrl+R: the replace line, the keys in it. The first match of Alpha set aside: two to replace, after the count.
     cx.simulate_keystrokes("secondary-r");
     assert_eq!(keys_in(&shell, cx), "with");
     cx.simulate_input("okapi");
@@ -83,14 +71,11 @@ fn the_vault_search(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\nun zèbre\ndeux okapis\n");
     assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nle okapi\n");
-    // The results follow: only the dismissed match is left, and it stays aside.
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2)), Some((0, 0)));
-    // Undone: every note as it was.
     shell.update(cx, |s, cx| s.undo_swap(cx));
     cx.run_until_parked();
     assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\nun zèbre\ndeux zèbres\n");
     assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nle Zèbre\n");
-    // Replace in one note only, from its header: Beta is the second note.
     assert_eq!(
         state(&shell, cx).map(|s| (s.1, s.2, s.3)),
         Some((2, 2, 4)),
@@ -101,43 +86,34 @@ fn the_vault_search(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\nun zèbre\ndeux zèbres\n");
     shell.update(cx, |s, cx| s.undo_swap(cx));
     cx.run_until_parked();
-    // A note's header folds its matches, and unfolds them.
     let rows = |cx: &mut Cx| state(&shell, cx).unwrap().3;
     let before = rows(cx);
     click(cx, "vault-row-0");
     assert_eq!(rows(cx), before - 1);
     click(cx, "vault-row-0");
     assert_eq!(rows(cx), before);
-    // Escape: the keys go back to the note, the panel stays on its results.
     cx.simulate_keystrokes("secondary-shift-f escape");
     assert_eq!((keys_in(&shell, cx), shell.read_with(cx, |s, _| s.nav.mode())), ("note", nav::Mode::Search));
 }
 
-/// Notes changed under the results: written, deleted, renamed outside the app; a note that cannot be written.
-/// An empty vault, a search that does not compile, one with no match.
 #[gpui::test]
 fn the_vault_search_follows_the_notes(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-find-changes");
-    // Empty vault: said, nothing listed.
     cx.simulate_keystrokes("secondary-shift-f");
     cx.simulate_input("mot");
     assert_eq!(state(&shell, cx), Some(("mot".into(), 0, 0, 0, 0)));
-    // Notes come from outside: found at the next scan.
     fs::write(root.join("Un.md"), "# Un\n\nun mot\n").unwrap();
     fs::write(root.join("Deux.md"), "# Deux\n\nun mot, deux mots\n").unwrap();
     watch(cx);
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2)), Some((3, 2)));
-    // Deleted, renamed outside the app: the results follow.
     fs::remove_file(root.join("Un.md")).unwrap();
     fs::rename(root.join("Deux.md"), root.join("Trois.md")).unwrap();
     watch(cx);
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2)), Some((2, 1)));
-    // A result whose note went away before the scan: said, nothing opens.
     fs::remove_file(root.join("Trois.md")).unwrap();
     cx.simulate_keystrokes("down enter");
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "n'est plus là")));
     watch(cx);
-    // A search that does not compile, one that finds nothing.
     fs::write(root.join("Quatre.md"), "# Quatre\n\nmot\n").unwrap();
     watch(cx);
     cx.simulate_keystrokes("secondary-shift-f");
@@ -147,7 +123,6 @@ fn the_vault_search_follows_the_notes(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("alt-r secondary-a");
     cx.simulate_input("introuvable");
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.3)), Some((0, 0)));
-    // A note that cannot be written (its folder is read-only): said, the others are replaced.
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -172,8 +147,6 @@ fn the_vault_search_follows_the_notes(cx: &mut TestAppContext) {
     }
 }
 
-/// The panel's search holds in the panel: every width of window and of panel, the largest zoom; the count never
-/// overlaps the settings, the results stay inside.
 #[gpui::test]
 fn the_vault_search_holds_its_place(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-find-measures");
@@ -232,7 +205,6 @@ fn the_vault_search_holds_its_place(cx: &mut TestAppContext) {
     }
 }
 
-/// 5 000 notes: a keystroke in the search does not wait for the results, which come in the background.
 #[gpui::test]
 fn the_vault_search_of_5000_notes(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-find-5000");
@@ -246,8 +218,6 @@ fn the_vault_search_of_5000_notes(cx: &mut TestAppContext) {
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     cx.simulate_keystrokes("secondary-shift-f");
-    // A keystroke only starts the search: right after it, before anything runs in the background, no
-    // result is there yet (a search done on the spot would already show its 111 notes). They come after.
     let query = shell.read_with(cx, |s, _| s.vault_fields().unwrap().0);
     query.update(cx, |field, cx| field.set("numéro 42", cx));
     shell.update(cx, |s, cx| s.vault_search(cx));
@@ -256,7 +226,6 @@ fn the_vault_search_of_5000_notes(cx: &mut TestAppContext) {
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2)), Some((111, 111)));
 }
 
-/// The word found is whole in its row, however wide the letters ahead of it.
 #[gpui::test]
 fn the_word_found_is_not_cut(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-find-cut");
@@ -281,7 +250,6 @@ fn the_word_found_is_not_cut(cx: &mut TestAppContext) {
         let (text, at, wide) = shell.update_in(cx, |s, window, _| s.vault_shown(i, window)).unwrap();
         assert_eq!(text[at.clone()].to_lowercase(), "memory");
         assert!(wide <= room, "{line}: {:?} is {wide:?} wide in {room:?}", &text[..at.end]);
-        // What fits is not cut, and what is cut leaves something ahead.
         assert!(if i == 3 { text == *line } else { at.start > 4 }, "{text}");
     }
 }

@@ -1,5 +1,3 @@
-//! The card drawn: the path, the rows, the field of the cell being typed in and the names offered under it.
-
 use super::*;
 use gpui::{Div, FontWeight, MouseButton, Stateful, canvas, div, px, svg};
 
@@ -8,7 +6,6 @@ use crate::ui::{
     widgets::{button, popover, tip},
 };
 
-/// Height of a row and width of the names, at scale 1.
 const ROW: f32 = 26.;
 const NAMES: f32 = 116.;
 
@@ -28,7 +25,6 @@ impl Render for PropertyCard {
             .font_family(t.mono)
             .text_size(t.px(12.5))
             .text_color(t.text)
-            // The note under it neither takes the click nor shows its own handles; the wheel still scrolls it.
             .block_mouse_except_scroll()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .cursor_default();
@@ -61,7 +57,6 @@ impl PropertyCard {
             .child(div().flex_1().min_w_0().child(problem))
     }
 
-    /// The path of the note, and the two buttons that act on the whole card.
     fn render_head(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         div()
@@ -100,7 +95,6 @@ impl PropertyCard {
             )
     }
 
-    /// A cell: where it is told when it has the keys, so that the note can scroll to it.
     fn cell(&self, row: usize, part: Part, on: bool) -> Stateful<Div> {
         let (t, seen) = (self.theme, self.seen.clone());
         let name = part == Part::Name;
@@ -170,7 +164,6 @@ impl PropertyCard {
             )
     }
 
-    /// The row of a property being added: its name, with those other notes use under it, then its value.
     fn render_draft(&self, name: String, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let row = self.rows.len();
@@ -232,7 +225,6 @@ impl PropertyCard {
                     .cursor_pointer()
                     .when(on, |d| d.bg(t.selection).font_weight(FontWeight::MEDIUM))
                     .hover(|s| s.bg(t.hover))
-                    // Before the field loses the keys, which would drop the row.
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, window, cx| {

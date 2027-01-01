@@ -1,5 +1,3 @@
-//! The library in a narrow window with large text: nothing is cut off, and nothing is over something else.
-
 use super::*;
 
 fn narrow(shell: &Entity<Shell>, cx: &mut Cx) {
@@ -45,8 +43,6 @@ fn a_dialog_keeps_its_field_and_buttons(cx: &mut TestAppContext) {
     }
 }
 
-/// Beside a note, down to the least window: the views of the library go as many to a line as there is room for, the
-/// buttons over them take few lines, and nothing lies over something else.
 #[gpui::test]
 fn the_top_of_the_list_takes_few_lines_in_a_narrow_pane(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "narrow-views");
@@ -69,7 +65,6 @@ fn the_top_of_the_list_takes_few_lines_in_a_narrow_pane(cx: &mut TestAppContext)
             for (at, one) in all.iter().enumerate() {
                 assert!(all[at + 1..].iter().all(|other| !one.intersects(other)), "{wide}: {all:?}");
             }
-            // Those of one line have their middles at one height.
             let mut lines: Vec<_> = all.iter().map(|of| of.center().y.round()).collect();
             lines.sort();
             lines.dedup();
@@ -79,7 +74,6 @@ fn the_top_of_the_list_takes_few_lines_in_a_narrow_pane(cx: &mut TestAppContext)
         let views: [&'static str; 8] = std::array::from_fn(|n| leak(format!("base-view-{n}")));
         let (under, views) = lines(&views, cx);
         assert!(top.iter().all(|one| one.bottom() <= views[0].top()), "{wide}: {top:?} over {views:?}");
-        // A view goes to the next line only when the whole width has no room for it.
         for pair in views.windows(2).filter(|pair| pair[1].top() > pair[0].top()) {
             let ends = pair[0].right() + px(6.) + pair[1].size.width;
             assert!(ends > page.right() - px(20.), "{wide}: {pair:?} in {page:?}");
@@ -91,8 +85,6 @@ fn the_top_of_the_list_takes_few_lines_in_a_narrow_pane(cx: &mut TestAppContext)
     assert!(widths.iter().any(|w| *w < px(320.)) && widths.iter().any(|w| *w > px(500.)), "{widths:?}");
 }
 
-/// The title of a list is whole as soon as the page has room for it alone: the filter goes under it when it must. One
-/// longer than the page is cut, inside it.
 #[gpui::test]
 fn the_title_of_a_list_is_whole_where_it_fits(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "narrow-title");

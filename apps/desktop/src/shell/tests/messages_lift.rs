@@ -1,12 +1,9 @@
-//! How high the messages stand: above the buttons at the bottom of the pages in sight, and no higher.
-
 use super::bases::list;
 use super::properties::{Window, open};
 use super::*;
 
 const BASE: &str = "views:\n  - name: Tout\n    order: [file.name]\n";
 
-/// How far the last message is above the bottom of the window.
 fn height(w: &mut Window) -> Pixels {
     w.settle();
     let id = w.shell.read_with(w.cx, |s, _| s.toasts.last().unwrap().id);
@@ -19,7 +16,6 @@ fn split(w: &mut Window, side: Side) {
     w.settle();
 }
 
-/// A window with a message, the height of that message over a note, and a list with a ticked row.
 fn ticked<'a>(cx: &'a mut TestAppContext, name: &str) -> (Window<'a>, Pixels) {
     let mut w = open(cx, name, "# Fiche\n");
     w.cx.simulate_resize(size(px(1000.), px(900.)));
@@ -31,7 +27,6 @@ fn ticked<'a>(cx: &'a mut TestAppContext, name: &str) -> (Window<'a>, Pixels) {
     (w, usual)
 }
 
-/// Of two panes one above the other, only the lower one has its bar where the messages are.
 #[gpui::test]
 fn a_list_in_the_upper_pane_does_not_raise_the_messages(cx: &mut TestAppContext) {
     let (mut w, usual) = ticked(cx, "lift-upper");
@@ -39,7 +34,6 @@ fn a_list_in_the_upper_pane_does_not_raise_the_messages(cx: &mut TestAppContext)
     let bar = w.cx.debug_bounds("base-bar").unwrap();
     assert!(bar.bottom() < px(500.), "the list is in the upper pane: {bar:?}");
     assert_eq!(height(&mut w), usual);
-    // Alone on the window, its bar is at the bottom.
     w.shell.update_in(w.cx, |s, window, cx| {
         s.focus_side(Side::Up, window, cx);
         s.toggle_zoom(cx);
@@ -49,7 +43,6 @@ fn a_list_in_the_upper_pane_does_not_raise_the_messages(cx: &mut TestAppContext)
     assert!(raised >= px(900.) - bar.top() && raised < px(980.) - bar.top(), "{raised:?} over {bar:?}");
 }
 
-/// The lower pane has the list: the messages stay above its bar, whichever pane has the keys.
 #[gpui::test]
 fn a_list_in_the_lower_pane_raises_the_messages(cx: &mut TestAppContext) {
     let (mut w, _) = ticked(cx, "lift-lower");
@@ -60,7 +53,6 @@ fn a_list_in_the_lower_pane_raises_the_messages(cx: &mut TestAppContext) {
     assert!(raised >= px(900.) - bar.top() && raised < px(980.) - bar.top(), "{raised:?} over {bar:?}");
 }
 
-/// A list that is not in sight has no bar in the way: in a tab behind another, under a page, behind the wide panel.
 #[gpui::test]
 fn a_list_out_of_sight_does_not_raise_the_messages(cx: &mut TestAppContext) {
     let (mut w, usual) = ticked(cx, "lift-hidden");
@@ -77,7 +69,6 @@ fn a_list_out_of_sight_does_not_raise_the_messages(cx: &mut TestAppContext) {
         cx.notify();
     });
     assert_eq!(height(&mut w), raised);
-    // The page of a folder opens over the list, which keeps its row.
     let folder = w.root.to_path_buf();
     w.shell.update_in(w.cx, |s, window, cx| s.open_listing(folder, window, cx));
     let covered = height(&mut w);

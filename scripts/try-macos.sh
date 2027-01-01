@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Usage: scripts/try-macos.sh <image.dmg> <version>
-#
-# Opens the disk image as a user does and tries what can be tried without a screen: the signature, the least macOS
-# that each part asks for, the licences, PDFium, Parabloom, and the app itself, as a server for agents on a small vault.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,7 +10,6 @@ fail() { echo "$1" >&2; exit 1; }
 
 mkdir "$work/image" "$work/vault"
 hdiutil attach -nobrowse -readonly -mountpoint "$work/image" "$dmg" >/dev/null
-# Out of the image, as when it is dragged to Applications.
 ditto "$work/image/Stacks.app" "$work/Stacks.app"
 app="$work/Stacks.app/Contents"
 
@@ -32,7 +27,6 @@ for file in Stacks.txt NOTICE.md "Rust crates.txt" Parabloom.txt PDFium/LICENSE;
     [ -s "$app/Resources/Licences/$file" ] || fail "no $file"
 done
 
-# From the bundle alone: the one of the build must not hide a missing one.
 python3 - "$app/Frameworks/libpdfium.dylib" <<'PY'
 import ctypes, sys
 library = ctypes.CDLL(sys.argv[1])

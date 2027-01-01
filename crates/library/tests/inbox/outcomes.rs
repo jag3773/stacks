@@ -1,5 +1,3 @@
-//! The whole inbox at once, and what the user is told.
-
 use logic::lang::in_english;
 
 use super::*;
@@ -56,7 +54,6 @@ fn a_stopped_library_ends_the_round() {
     assert!(s.has("Inbox/b.pdf"));
 }
 
-/// A reader that knows no password and mends nothing: it reads the PDFs that say `good`.
 struct Picky;
 
 impl PdfReader for Picky {
@@ -74,7 +71,6 @@ impl PdfReader for Picky {
     }
 }
 
-/// Plan, task 15, step 4.
 #[test]
 fn inbox_skips_bad_file_and_files_the_rest() {
     let files = [("a", "good a"), ("b", "locked"), ("c", "bad"), ("d", "good d")]
@@ -99,7 +95,6 @@ fn inbox_skips_bad_file_and_files_the_rest() {
     }
 }
 
-/// The app runs all of this on its background threads.
 #[test]
 fn the_work_can_go_to_any_thread() {
     fn any_thread<T: Send>(_: T) {}

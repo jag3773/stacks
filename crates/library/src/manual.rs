@@ -1,6 +1,3 @@
-//! References made by hand, without a lookup, and the comparison of a note with a fresh lookup, field by
-//! field, so that nothing is replaced silently.
-
 use logic::{front::PropertyValue, lang::tr};
 
 use crate::{
@@ -16,7 +13,6 @@ use crate::{
     traits::LibraryError,
 };
 
-/// The types offered for a reference made by hand, with their labels in English and French.
 pub const MANUAL_TYPES: &[(&str, &str, &str)] = &[
     ("book", "Book", "Livre"),
     ("chapter", "Book chapter", "Chapitre de livre"),
@@ -33,21 +29,15 @@ pub const MANUAL_TYPES: &[(&str, &str, &str)] = &[
     ("image", "Image", "Image"),
 ];
 
-/// What the form holds, as typed.
 #[derive(Clone, Debug, Default)]
 pub struct ManualInput {
-    /// One of `MANUAL_TYPES`; any other is a document.
     pub kind: String,
     pub title: String,
-    /// One name on each line, or between `;`: "Jane Doe", "Doe, Jane" or "{Organization}".
     pub authors: String,
-    /// A year or a full date, in any common form.
     pub date: String,
-    /// An ISBN, DOI, arXiv number, PMID or URL, or nothing. It is kept as it is, without a lookup.
     pub identifier: String,
 }
 
-/// The reference the form describes, or why it cannot be made yet, for the user.
 pub fn manual_reference(input: &ManualInput) -> Result<ReferenceData, LibraryError> {
     let title = collapse_space(&input.title);
     if title.is_empty() {
@@ -97,20 +87,15 @@ fn not_one(typed: &str, why: &str) -> LibraryError {
     LibraryError::Invalid(format!("{open}{}{close} {why}", trim(typed)))
 }
 
-/// A property a fresh lookup would change.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FieldChange {
     pub property: String,
-    /// The field's name, for the user.
     pub label: String,
     pub current: PropertyValue,
     pub proposed: PropertyValue,
-    /// The note has no value yet: nothing is lost.
     pub fills: bool,
 }
 
-/// What a fresh lookup would change, in the order of `fields`: each a property and its label. No other
-/// property is compared.
 pub fn compare_properties(current: &Properties, proposed: &Properties, fields: &[(&str, &str)]) -> Vec<FieldChange> {
     let mut out = Vec::new();
     for (property, label) in fields {

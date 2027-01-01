@@ -1,5 +1,3 @@
-//! « Add source »: an identifier, a web address or a title, what was found for it, and the button that files it.
-
 use ::library::{
     identifiers::{Identifier, IdentifierKind, detect_identifier},
     metadata::types::ReferenceData,
@@ -17,43 +15,33 @@ use crate::{
     },
 };
 
-/// What is looked up.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Sought {
     Known(Identifier),
-    /// A book, by its title and its first author, who may be missing.
-    Book {
-        title: String,
-        author: String,
-    },
+    Book { title: String, author: String },
 }
 
 pub enum AddEvent {
     LookUp(Sought),
-    /// Files what was found.
     File,
     ByHand,
     Open(VaultPath),
     Cancel,
 }
 
-/// The note a source would have. The name is chosen again when it is filed.
 #[derive(Clone)]
 pub struct Found {
     pub data: ReferenceData,
     pub path: String,
     pub properties: Vec<(String, String)>,
-    /// The services that did not answer, when another did.
     pub silent: String,
 }
 
-/// What came of the lookup.
 #[derive(Default)]
 pub enum Answer {
     #[default]
     None,
     Found(Box<Found>),
-    /// The library has it.
     Here(VaultPath),
 }
 
@@ -63,7 +51,6 @@ pub struct Add {
     author: Entity<Field>,
     pub step: Step,
     pub answer: Answer,
-    /// The lookup: dropped with the dialog, or as soon as the text is another one.
     pub asking: Option<Task<()>>,
     theme: Theme,
 }
@@ -77,7 +64,6 @@ impl Focusable for Add {
 }
 
 impl Add {
-    /// `text`: what the clipboard holds, when it is an identifier.
     pub fn new(text: &str, theme: Theme, cx: &mut Context<Self>) -> Add {
         let mut field = |text: &str| {
             let field = cx.new(|cx| Field::new(text, theme, cx).scrolling().in_form());
@@ -99,13 +85,11 @@ impl Add {
         self.field.read(cx).text().trim().to_string()
     }
 
-    /// What the text names; `None` when it is neither an identifier nor words.
     pub fn sought(&self, cx: &gpui::App) -> Option<Sought> {
         let text = self.text(cx);
         if let Some(id) = detect_identifier(&text) {
             return Some(Sought::Known(id));
         }
-        // ponytail: a title of one word ("Walden") is taken for a mistyped identifier; entering it by hand works.
         let words = text.contains(' ') && text.chars().any(char::is_alphabetic) && !text.contains("://");
         let author = self.author.read(cx).text().trim().to_string();
         words.then_some(Sought::Book { title: text, author })
@@ -115,7 +99,6 @@ impl Add {
         matches!(self.step, Step::Running(_))
     }
 
-    /// The text is another one: what was asked or found for the last is dropped.
     fn changed(&mut self, cx: &mut Context<Self>) {
         if !self.writing() {
             (self.step, self.answer, self.asking) = (Step::Idle, Answer::None, None);
@@ -123,7 +106,6 @@ impl Add {
         }
     }
 
-    /// Enter, or the main button: the next thing to do.
     fn confirm(&mut self, cx: &mut Context<Self>) {
         match (&self.step, &self.answer) {
             (Step::Running(_) | Step::Loading(_), _) => {}
@@ -143,12 +125,10 @@ impl Add {
         }
     }
 
-    /// Also while the source is filed, which may wait for an import: a message then says what came of it.
     fn cancel(&mut self, cx: &mut Context<Self>) {
         cx.emit(AddEvent::Cancel);
     }
 
-    /// The four steps, as far as they are done.
     fn steps(&self, cx: &gpui::App) -> gpui::Div {
         let t = self.theme;
         let kind = match self.sought(cx) {
@@ -191,11 +171,9 @@ impl Add {
         }))
     }
 
-    /// The note it would have.
     fn preview(&self, path: String, rows: Vec<(String, String)>) -> gpui::Div {
         let t = self.theme;
         let rows = rows.into_iter().map(|(name, value)| {
-            // A link is told by its colour, as in the note.
             let ink = if value.contains("[[") { t.accent } else { t.text };
             div()
                 .flex()

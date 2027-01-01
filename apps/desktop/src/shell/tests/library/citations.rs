@@ -1,5 +1,3 @@
-//! Citations and bibliographies in the style of the settings, copied and written in a note.
-
 use super::cite::source;
 use super::*;
 use crate::views::library::ask::Ask;
@@ -48,7 +46,6 @@ fn a_reference_is_copied_as_a_citation_an_entry_and_a_key(cx: &mut TestAppContex
     act(CopyEntry, cx);
     said(&shell, Tone::Done, "Entrée copiée", cx);
     assert!(copied(cx).contains("\"id\": \"quist2020\""), "{}", copied(cx));
-    // Not a source: said, and the clipboard is as it was.
     open(&shell, &root, "Courses.md", cx);
     act(CopyCitation, cx);
     said(&shell, Tone::Info, "Ouvrez d'abord une note de référence", cx);
@@ -68,7 +65,6 @@ fn the_bibliography_of_a_note_is_what_it_cites_as_typed(cx: &mut TestAppContext)
     let text = copied(cx);
     assert!(text.contains("Quist, Ada") && text.contains("Vendel, Noé"), "what is not saved yet counts: {text}");
 
-    // Written in the note, at its end; again in its place; one step to undo each time.
     let note = |cx: &mut Cx| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     let before = note(cx);
     act(InsertBibliography, cx);
@@ -93,7 +89,6 @@ fn a_folder_a_list_and_a_selection_have_a_bibliography(cx: &mut TestAppContext) 
     open(&shell, &root, "Sources.base", cx);
     act(CopyBibliography, cx);
     said(&shell, Tone::Done, "2 références", cx);
-    // The menu of the tree.
     let entries = |target: &str, cx: &mut Cx| {
         let target = root.join(target);
         shell.update_in(cx, |s, window, cx| {
@@ -105,7 +100,6 @@ fn a_folder_a_list_and_a_selection_have_a_bibliography(cx: &mut TestAppContext) 
         })
     };
     assert!(entries("References", cx) && entries("Sources.base", cx) && entries("Courses.md", cx));
-    // Several: the sources among them.
     let files = [root.join("References/quist2020.md"), root.join("Courses.md"), root.join("References/vendel1998.md")];
     let of = shell.read_with(cx, |s, _| s.with_bibliography(&files));
     assert_eq!(of.len(), 2);
@@ -125,7 +119,6 @@ fn the_style_and_the_language_are_those_of_the_settings(cx: &mut TestAppContext)
     act(CopyCitation, cx);
     until("the style", cx, |cx| copied(cx).contains('1'));
     assert!(!copied(cx).contains("Quist"), "{}", copied(cx));
-    // A style that is not there: said, with where to mend it.
     settings(&root, r#"{"citationStyle": "Styles/gone.csl"}"#, cx);
     act(CopyCitation, cx);
     said(&shell, Tone::Failed, "Styles/gone.csl", cx);
@@ -144,7 +137,6 @@ fn the_bibliography_file_is_written_when_asked(cx: &mut TestAppContext) {
     assert!(file.contains("{quist2020,") && file.contains("{vendel1998,"), "{file}");
     act(ExportBibliography, cx);
     said(&shell, Tone::Done, "déjà à jour", cx);
-    // A filter, and a source without a citekey: a report says what to check.
     write(&root, "References/sans.md", "---\ntitle: Sans clé\nyear: 1998\n---\n");
     settings(&root, r#"{"exportPath": "out/library.json", "exportFilter": "year: 1998"}"#, cx);
     act(ExportBibliography, cx);
@@ -154,7 +146,6 @@ fn the_bibliography_file_is_written_when_asked(cx: &mut TestAppContext) {
     assert!(file.contains("vendel1998") && !file.contains("quist2020"), "{file}");
 }
 
-/// A file the app did not write is not replaced without a yes, whoever asks for the export.
 #[gpui::test]
 fn a_file_of_another_program_is_not_replaced_unasked(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = library(cx, "export-foreign");
@@ -168,7 +159,6 @@ fn a_file_of_another_program_is_not_replaced_unasked(cx: &mut TestAppContext) {
         shell.read_with(cx, |s, _| s.told(Tone::Failed, "library.json est peut-être le fichier d'un autre programme"))
     });
     assert_eq!(fs::read_to_string(&file).unwrap(), theirs);
-    // Its button asks; cancelled, the file stays.
     click("toast-offer", cx);
     until("the question", cx, |cx| cx.debug_bounds("dialog-ask").is_some());
     cx.simulate_keystrokes("escape");
@@ -179,18 +169,15 @@ fn a_file_of_another_program_is_not_replaced_unasked(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     said(&shell, Tone::Done, "3 références écrites dans library.json", cx);
     assert!(fs::read_to_string(&file).unwrap().contains("ong1982"));
-    // It is the app's own from now on: it follows the sources again.
     source(&root, "ong1983", "Orality", "Walter Ong", 1983);
     by_itself("the file", cx, |_| fs::read_to_string(&file).is_ok_and(|text| text.contains("ong1983")));
 }
 
-/// `settings`, and waits for them to be in use: on a busy computer the watcher takes its time.
 fn choose(shell: &Entity<Shell>, root: &Path, json: &str, seen: impl Fn(&Settings) -> bool, cx: &mut Cx) {
     settings(root, json, cx);
     by_itself("the settings", cx, |cx| seen(&set(shell, cx)));
 }
 
-/// A yes is for the file that was asked about: one written since, or another one, is asked about too.
 #[gpui::test]
 fn a_yes_to_replace_is_for_the_file_asked_about(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = library(cx, "export-agreed");
@@ -206,13 +193,11 @@ fn a_yes_to_replace_is_for_the_file_asked_about(cx: &mut TestAppContext) {
     };
     act(ExportBibliography, cx);
     asked("library.json", cx);
-    // The other program writes again while the question is open.
     fs::write(&first, "[1, 1]").unwrap();
     cx.simulate_keystrokes("enter");
     settle(cx);
     asked("library.json", cx);
     assert_eq!(fs::read_to_string(&first).unwrap(), "[1, 1]");
-    // A sync brings the name of another file.
     choose(&shell, &root, r#"{"exportPath": "autre.json"}"#, |s| s.export_path == "autre.json", cx);
     cx.simulate_keystrokes("enter");
     asked("autre.json", cx);
@@ -223,7 +208,6 @@ fn a_yes_to_replace_is_for_the_file_asked_about(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(&first).unwrap(), "[1, 1]");
 }
 
-/// The settings are synced: an export that changed them each time would put two computers in conflict.
 #[gpui::test]
 fn the_settings_change_once_however_many_exports(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = library(cx, "export-synced");
@@ -235,14 +219,12 @@ fn the_settings_change_once_however_many_exports(cx: &mut TestAppContext) {
     source(&root, "ong1982", "Orality", "Walter Ong", 1982);
     by_itself("the file", cx, |_| fs::read_to_string(&file).is_ok_and(|text| text.contains("ong1982")));
     assert_eq!(fs::read_to_string(&kept).unwrap(), once);
-    // The file another computer exported comes with a sync: it is the library's too.
     fs::write(&file, "[]").unwrap();
     source(&root, "ong1983", "Orality", "Walter Ong", 1983);
     by_itself("the file again", cx, |_| fs::read_to_string(&file).is_ok_and(|text| text.contains("ong1983")));
     assert_eq!(fs::read_to_string(&kept).unwrap(), once);
 }
 
-/// What an earlier version left: a file with no mark, or with the mark one build made of its content. One question.
 #[gpui::test]
 fn a_file_of_an_earlier_version_is_asked_about_once(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = library(cx, "export-earlier");
@@ -272,16 +254,13 @@ fn the_file_follows_the_sources_when_the_settings_say_so(cx: &mut TestAppContext
     pass(6000, cx);
     assert!(!file.exists(), "nothing changed yet");
     source(&root, "ong1982", "Orality", "Walter Ong", 1982);
-    // One round of the watcher, and some.
     cx.executor().advance_clock(WATCH + Duration::from_secs(1));
     settle(cx);
     assert!(!file.exists(), "one may still be typing");
     by_itself("the file", cx, |_| fs::read_to_string(&file).is_ok_and(|text| text.contains("ong1982")));
-    // A source put away leaves it too.
     fs::remove_file(root.join("References/quist2020.md")).unwrap();
     pass(1000, cx);
     by_itself("one less", cx, |_| fs::read_to_string(&file).is_ok_and(|text| !text.contains("quist2020")));
-    // Another note is none of its business; and off is off.
     fs::remove_file(&file).unwrap();
     write(&root, "Courses.md", "du lait\n");
     pass(1000, cx);
@@ -294,7 +273,6 @@ fn the_file_follows_the_sources_when_the_settings_say_so(cx: &mut TestAppContext
     assert!(!file.exists());
 }
 
-/// The export ends while a form is filled in: its question waits, and what was typed stays.
 #[gpui::test]
 fn the_question_of_the_export_leaves_an_open_form_alone(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = library(cx, "export-form");
@@ -309,17 +287,14 @@ fn the_question_of_the_export_leaves_an_open_form_alone(cx: &mut TestAppContext)
     held.send(()).unwrap();
     said(&shell, Tone::Failed, theirs, cx);
     assert!(shell.read_with(cx, |s, _| s.shows_dialog(form)), "the form went");
-    // Its button, pressed over the form, changes nothing to it.
     click("toast-offer", cx);
     said(&shell, Tone::Failed, theirs, cx);
     assert!(shell.read_with(cx, |s, _| s.shows_dialog(form)), "the form went");
-    // The form closed, it asks.
     shell.update_in(cx, |s, window, cx| s.close_dialog(window, cx));
     click("toast-offer", cx);
     until("the question", cx, |cx| cx.debug_bounds("dialog-ask").is_some());
 }
 
-/// The bibliography comes while a card is being written: the card stays open, and is written in its own place.
 #[gpui::test]
 fn a_bibliography_leaves_the_card_being_written_alone(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = library(cx, "copy-board");

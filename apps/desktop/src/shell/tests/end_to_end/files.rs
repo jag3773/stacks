@@ -1,11 +1,8 @@
-//! Folders, renaming, drag and drop, multiple selection, trash, outside changes.
-
 use super::*;
 
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let (shell, root) = (&j.shell, &j.root);
     let text = |cx: &mut gpui::VisualTestContext| j.text(cx);
-    // Files. Ctrl+Shift+N shows the tree and creates a folder next to the selection.
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("cou");
     cx.simulate_keystrokes("enter secondary-shift-n");
@@ -15,9 +12,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(archives.is_dir());
     assert_eq!(shell.read_with(cx, |s, _| (s.nav.mode(), s.nav.sel().clone())), (Mode::Tree, Some(archives.clone())));
 
-    // F2 renames: the title of a note matching its name follows, the recents list too.
-    // An icon, chosen in the menu grid, follows the note being renamed; it is
-    // remembered in a file of the vault.
     shell.update_in(cx, |s, window, cx| {
         s.menu = Some(nav::Menu::on_entry(point(px(300.), px(200.)), Some(root.join("Test.md"))));
         s.menu_do(nav::Do::Icon, Some(root.join("Test.md")), window, cx)
@@ -37,15 +31,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(fs::read_to_string(root.join(".stacks-icons")).unwrap(), "star\tTests.md\n");
     shell.update(cx, |s, cx| s.set_icon(root.join("Tests.md"), None, cx));
     assert_eq!(fs::read_to_string(root.join(".stacks-icons")).unwrap(), "");
-    // Links follow, in the file as in the shown note.
     assert_eq!(text(cx), "# Courses\n\n- lait #maison\n[[Tests]]");
     assert!(fs::read_to_string(root.join("Courses.md")).unwrap().ends_with("[[Tests]]"));
 
-    // Changing the title renames the note too, and the links follow: once the caret has left the title, not
-    // at each intermediate one.
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("tests");
-    // The note opens on its body: go up to the title to change it.
     cx.simulate_keystrokes("enter secondary-home end");
     for letter in ["X", "Y"] {
         cx.simulate_input(letter);
@@ -62,11 +52,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("enter secondary-e");
     assert_eq!(text(cx), "# Courses\n\n- lait #maison\n[[TestsXY]]");
 
-    // Drag and drop: a note, then a whole folder, moved into another folder.
     shell.update(cx, |s, cx| {
         s.move_into(&root.join("TestsXY.md"), &archives, cx);
         s.move_into(&root.join("Projets"), &archives, cx);
-        // A folder does not go into itself.
         s.move_into(&archives, &archives.join("Projets"), cx);
     });
     cx.run_until_parked();
@@ -77,8 +65,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             && s.notes.iter().all(|n| n.path.is_file())
     }));
 
-    // Multiple selection: Ctrl+click adds a row, Shift+click extends from the
-    // chosen row; duplicate, copy paths and trash apply to the batch.
     cx.run_until_parked();
     let mark = |cx: &mut gpui::VisualTestContext, from: &str, to: &str, extend: bool| {
         shell.update(cx, |s, cx| {
@@ -103,8 +89,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(root.join(".trash/Courses 2.md").is_file() && root.join(".trash/Idées 2.md").is_file());
     assert!(root.join("Courses.md").is_file() && shell.read_with(cx, |s, _| s.nav.marked().is_empty()));
 
-    // Delete moves to the vault's trash, destroying nothing; the open note gives
-    // way to an empty note.
     shell.update(cx, |s, _| s.nav.set_sel(Some(archives.clone())));
     cx.simulate_keystrokes("delete");
     assert!(root.join(".trash/Archives 2026/Projets/Plan.md").is_file() && !archives.exists());
@@ -119,8 +103,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     });
     assert_eq!(left, ["Idées"]);
 
-    // What another program changes in the vault shows up without doing anything: a
-    // note added, then the shown note rewritten elsewhere.
     fs::write(root.join("Ailleurs.md"), "# Ailleurs\n").unwrap();
     fs::write(root.join("Idées.md"), "# Idées\n\nréécrite\n").unwrap();
     shell.update(cx, |s, cx| s.open_note(&root.join("Idées.md"), cx));
@@ -130,7 +112,6 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Ailleurs")));
     assert_eq!(text(cx), "# Idées\n\nréécrite ailleurs\n");
 
-    // A freely named note keeps its name, whatever title is written at its top.
     fs::write(root.join("brouillon.md"), "texte\n").unwrap();
     shell.update(cx, |s, cx| s.open_note(&root.join("brouillon.md"), cx));
     cx.update(|window, cx| window.focus(&shell.read(cx).pane().editor.focus_handle(cx), cx));

@@ -1,5 +1,3 @@
-//! Reading BibTeX and BibLaTeX. Ported from the plugin's `importers.test.ts`.
-
 use library::{
     importers::{
         Importer, Parsed,
@@ -27,7 +25,6 @@ fn latex_accents_symbols_commands_and_braces() {
     }
 }
 
-/// A name from its parts, empty ones left out: given, particle, family, suffix.
 fn person(given: &str, particle: &str, family: &str, suffix: &str) -> PersonName {
     let part = |s: &str| (!s.is_empty()).then(|| s.to_string());
     PersonName {

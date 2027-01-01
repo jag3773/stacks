@@ -1,6 +1,3 @@
-//! « Import »: a file of references, of the vault or chosen elsewhere, what to do with what it holds (`import_rules.rs`), then what that
-//! would do (`import_preview.rs`). Any change of the choices drops the preview: what is imported is what was shown.
-
 use std::{path::PathBuf, sync::Arc};
 
 use ::library::{importers::plan::ImportPlan, settings::ImportChoices};
@@ -20,18 +17,13 @@ use crate::{
     },
 };
 
-/// Files offered under the field.
 const OFFERED: usize = 6;
 
 pub enum ImportEvent {
-    /// Read the file with these choices, and say what it would do.
     Plan(Box<ImportChoices>),
     Import(Arc<ImportPlan>, Box<ImportChoices>),
-    /// The other kind of import: from Zotero, or from a file.
     Other,
-    /// Choose a file anywhere on the computer, in the system's own dialog.
     Choose,
-    /// Show the folder of the vault, where a file may go.
     ShowVault,
     Cancel,
 }
@@ -39,26 +31,19 @@ pub enum ImportEvent {
 pub struct Import {
     pub(super) card: FocusHandle,
     pub(super) file: Entity<Field>,
-    /// A file that is not in the vault, chosen in the system's dialog: it counts in place of the field.
     pub(super) outside: Option<PathBuf>,
-    /// The files of the vault that may hold references, the newest first.
     files: Vec<String>,
-    /// The vault was looked through, and has none.
     pub(super) none: bool,
     pub(super) at: usize,
     pub(super) rules: Entity<Lines>,
     pub(super) choices: ImportChoices,
     pub(super) statuses: Vec<String>,
-    /// The collections of the file, once it was read, and the one whose rule is being chosen.
     pub(super) collections: Vec<String>,
     pub(super) opened: Option<usize>,
-    /// Shown in place of the choices.
     planned: Option<Arc<ImportPlan>>,
-    /// The file is read for its collections only: the choices stay.
     reading: bool,
     pub zotero: bool,
     pub step: Step,
-    /// Reading the file: Escape drops it.
     pub asking: Option<Task<()>>,
     pub(super) theme: Theme,
 }
@@ -126,7 +111,6 @@ impl Import {
         cx.notify();
     }
 
-    /// What the file would do, or why it cannot be read.
     pub fn answer(&mut self, planned: Result<Arc<ImportPlan>, String>, window: &mut Window, cx: &mut Context<Self>) {
         self.asking = None;
         match planned {
@@ -145,7 +129,6 @@ impl Import {
     }
 
     pub(super) fn changed(&mut self, cx: &mut Context<Self>) {
-        // An answer to the choices of before does not count.
         (self.asking, self.planned) = (None, None);
         self.step = Step::Idle;
         cx.notify();
@@ -155,7 +138,6 @@ impl Import {
         self.file.read(cx).text().trim().to_string()
     }
 
-    /// The files that have what is typed in their path; none once it is one of them, or once another is chosen.
     pub(super) fn offered(&self, cx: &gpui::App) -> Vec<&String> {
         if self.outside.is_some() {
             return Vec::new();
@@ -180,9 +162,7 @@ impl Import {
         cx.notify();
     }
 
-    /// Reads the file: for its collections only, or to say what it would do.
     pub(super) fn read(&mut self, reading: bool, cx: &mut Context<Self>) {
-        // By its name alone: the report says it, and the vault goes to other computers.
         let outside = self.outside.as_ref().map(|file| file.file_name().unwrap_or_default().to_string_lossy());
         self.choices.export_path = outside.map_or_else(|| self.typed(cx), |name| name.into_owned());
         self.choices.tag_rules = self.rules.read(cx).text(cx);
@@ -243,10 +223,10 @@ impl Render for Import {
             .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)));
         let back = button("import-back", tr("Change the choices", "Changer les choix"), false, false, t)
             .on_click(cx.listener(|this, _, window, cx| this.back(window, cx)));
-        let confirm = button("dialog-confirm", main, true, off, t).on_click(cx.listener(|this, _, _, cx| {
-            // The button says what it does, whatever file the list has in front.
-            if this.planned.is_some() { this.confirm(cx) } else { this.read(false, cx) }
-        }));
+        let confirm =
+            button("dialog-confirm", main, true, off, t).on_click(cx.listener(|this, _, _, cx| {
+                if this.planned.is_some() { this.confirm(cx) } else { this.read(false, cx) }
+            }));
         let mut buttons = vec![cancel.into_any_element()];
         buttons.extend(self.planned.is_some().then(|| back.into_any_element()));
         buttons.push(confirm.into_any_element());
@@ -263,7 +243,6 @@ impl Render for Import {
     }
 }
 
-/// What tests ask of it.
 #[cfg(test)]
 impl Import {
     pub fn typed_file(&self, cx: &gpui::App) -> String {

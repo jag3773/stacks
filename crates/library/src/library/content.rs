@@ -1,5 +1,3 @@
-//! What a note holds for a source: its properties, its body, and the names made from them.
-
 use logic::{front::PropertyValue, path::VaultPath};
 
 use super::{Library, Properties, properties::is_empty};
@@ -14,7 +12,6 @@ use crate::{
     traits::LibraryError,
 };
 
-/// What a citekey or a file name is made of.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct KeyInputs {
     pub title: String,
@@ -29,7 +26,6 @@ impl From<&ReferenceData> for KeyInputs {
 }
 
 impl KeyInputs {
-    /// Read from a note: its authors, or the editors of a collection; its file name when it has no title.
     pub(super) fn of_note(note: &VaultPath, p: &Properties, settings: &Settings) -> KeyInputs {
         let field = |key| p.get(settings.prop(key));
         let authors = names_from_property(field(PropertyKey::Authors));
@@ -47,7 +43,6 @@ impl KeyInputs {
     }
 }
 
-/// How the name of a person splits, for each field of people: the names, and what the service said of them.
 fn people(data: &ReferenceData, key: PropertyKey) -> (&[String], &[Option<crate::names::PersonName>]) {
     match key {
         PropertyKey::Authors => (&data.authors, &data.names.authors),
@@ -58,7 +53,6 @@ fn people(data: &ReferenceData, key: PropertyKey) -> (&[String], &[Option<crate:
     }
 }
 
-/// The text a source has for a field of `TEXT_KEYS`.
 fn text_field(data: &ReferenceData, key: PropertyKey) -> Option<&String> {
     match key {
         PropertyKey::Publisher => data.publisher.as_ref(),
@@ -77,12 +71,10 @@ fn text_field(data: &ReferenceData, key: PropertyKey) -> Option<&String> {
 }
 
 impl Library {
-    /// What a citekey for this note would be made of.
     pub fn key_inputs(&self, note: &VaultPath) -> KeyInputs {
         KeyInputs::of_note(note, &self.properties(note), &self.settings())
     }
 
-    /// A file name, without extension, from a format of the settings: `{{author}} {{year}} {{title}}`.
     pub fn format_name(&self, format: &str, citekey: &str, inputs: &KeyInputs) -> String {
         let year = inputs.year.filter(|y| *y != 0).map(|y| y.to_string()).unwrap_or_default();
         let name = format
@@ -94,8 +86,6 @@ impl Library {
         named.unwrap_or_else(|| "untitled".to_string())
     }
 
-    /// The property value for one list of people: links or plain names, with the sort form where a name
-    /// would not split right by rule.
     pub fn people_values(&self, data: &ReferenceData, key: PropertyKey) -> Vec<String> {
         let as_links = self.settings().authors_as_links;
         let (names, split) = people(data, key);
@@ -106,7 +96,6 @@ impl Library {
         names.iter().enumerate().map(value).filter(|v| !v.is_empty()).collect()
     }
 
-    /// The properties a source gives a note. Only those with a value are there.
     pub fn properties_for(&self, data: &ReferenceData, citekey: &str, status: Option<&str>) -> Properties {
         let settings = self.settings();
         let mut out = Properties::default();
@@ -131,7 +120,6 @@ impl Library {
         put(PropertyKey::Abstract, text(data.abstract_text.as_deref()));
         put(PropertyKey::Status, text(status));
         put(PropertyKey::Added, self.clock().today().to_string().into());
-        // Older settings may give the year and the date one property: the full date wins there.
         if let Some(date) = data.date.as_deref().filter(|d| !d.is_empty()) {
             put(PropertyKey::Published, date.into());
         }
@@ -139,13 +127,11 @@ impl Library {
         filled.into()
     }
 
-    /// The body of a new note, from the vault's template or the default one.
     pub fn render_body(&self, data: &ReferenceData, citekey: &str) -> Result<String, LibraryError> {
         let template = match setting_path(&self.settings().template_path).filter(|t| self.vault().exists(t)) {
             Some(template) => self.vault().read(&template)?,
             None => DEFAULT_TEMPLATE.to_string(),
         };
-        // All but the citekey and the year came from elsewhere, so it is escaped.
         let escaped = |s: &str| PropertyValue::from(escape_markdown(s));
         let list = |names: &[String]| PropertyValue::List(names.iter().map(|n| escape_markdown(n)).collect());
         let mut values = TemplateValues::from([

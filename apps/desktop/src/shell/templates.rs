@@ -1,10 +1,7 @@
-//! Templates: the folder, the daily note template, creating from and saving as a template.
-
 use super::*;
 use logic::dates::Date;
 
 impl Shell {
-    /// The vault's templates, by name.
     pub(super) fn templates(&self) -> Vec<PathBuf> {
         let mut found: Vec<PathBuf> =
             self.notes.iter().filter(|n| self.is_template(n)).map(|n| n.path.clone()).collect();
@@ -12,12 +9,10 @@ impl Shell {
         found
     }
 
-    /// The daily note template: the one called `Daily`, `Journal`, `Today`, `Note du jour`…
     pub(super) fn daily_template(&self) -> Option<PathBuf> {
         vault::daily_template(self.templates())
     }
 
-    /// A template to choose, then, for a new note, its name; or, to insert it, nothing else.
     pub(super) fn open_templates(&mut self, act: TemplateAct, window: &mut Window, cx: &mut Context<Self>) {
         if self.vault.is_none() {
             return;
@@ -55,7 +50,6 @@ impl Shell {
             window.focus(&this.pane().editor.focus_handle(cx), cx);
             match (chosen, act) {
                 (Some(template), TemplateAct::New) => {
-                    // The note is born in the folder chosen in the tree, never in the templates one.
                     let root = this.vault.clone().unwrap_or_default();
                     let dir = this
                         .nav
@@ -68,7 +62,6 @@ impl Shell {
                         window,
                         cx,
                         move |this, name, window, cx| {
-                            // Note born, we write: the cursor is at its mark, focus in the editor.
                             if this.create_from(&template, &name, &dir, today(), window, cx).is_some() {
                                 window.focus(&this.pane().editor.focus_handle(cx), cx);
                             }
@@ -86,8 +79,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Note `name` in `dir`, written from the template, opened, the cursor at its mark. Nothing is
-    /// overwritten (its dates are those of `date`): a taken name is refused. `None` if it could not be born.
     pub(super) fn create_from(
         &mut self,
         template: &Path,
@@ -139,7 +130,6 @@ impl Shell {
         Some(path)
     }
 
-    /// The template, filled with the open note's name, in place of the cursor.
     pub(super) fn insert_template(&mut self, template: &Path, cx: &mut Context<Self>) {
         if !self.pane().shows_note() {
             return;
@@ -164,7 +154,6 @@ impl Shell {
         self.pane().editor.update(cx, |editor, cx| editor.insert_filled(&body, cursor, cx));
     }
 
-    /// The open note, saved as a template: its title becomes `{{title}}`.
     pub(super) fn save_as_template(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.vault.is_none() || !self.pane().shows_note() {
             return;
@@ -204,14 +193,6 @@ impl Shell {
         });
     }
 
-    /// Draws pane `pane` (the caller made it active for the drawing): what it shows,
-    /// and its comments panel. `active`: it is the one with input.
-    /// The notes the vault brings back to view today (see `recall::recall`).
-    // ponytail: recomputed on every render of an empty page (one hash per note, 5,000 notes:
-    // a fraction of a millisecond); keep it from one render to the next if much bigger
-    // vaults make it felt.
-    /// The note is a vault template: in the folder of the templates, or in the one the vault says.
-    // ponytail: the index knows the first folder only, so a template of the second still counts in the tags.
     pub(super) fn is_template(&self, note: &Note) -> bool {
         let said = |root: &Path| {
             let folder = self.habits.templates.as_ref();

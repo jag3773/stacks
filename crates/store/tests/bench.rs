@@ -1,7 +1,3 @@
-//! Times on a generated vault of 21,000 notes, against the budgets of the plan. Not part of the usual run:
-//! `cargo nextest run -p store --release --run-ignored only --no-capture`.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -18,7 +14,6 @@ const WORDS: [&str; 24] = [
     "brass", "chart", "rock", "boat", "north", "été", "ship", "night", "watch", "repair", "winter",
 ];
 
-/// Notes of about 3 kB in 200 folders, each with a few links, tags and properties.
 fn generate(root: &TempDir) {
     let mut draw = Draw(21_000);
     for n in 0..NOTES {

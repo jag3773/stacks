@@ -5,9 +5,6 @@ fn bounds_of(cx: &mut gpui::VisualTestContext, name: &'static str) -> Bounds<Pix
     cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} absent"))
 }
 
-/// The palette lists notes with their folder and age on 38 px rows that stay inside the floating panel, and
-/// ends on a line of keys; a context menu has 30 px items. Names that are very long, CJK, emoji or in a deep
-/// folder; no result, a tag filter and many; 420, 860 and 1,600 px at zoom 11, 16 and 32.
 #[gpui::test]
 fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "floating");
@@ -51,8 +48,6 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
                     panel.left() >= px(0.) && panel.right() <= px(width) + px(0.5) && panel.bottom() <= px(720.),
                     "{query}: {panel:?} in {width}"
                 );
-                // The rows of the list, folder before age, none over its neighbour.
-                // Commands are on rows of their own. The list scrolls: what is past its end is cut there.
                 let end = cx.debug_bounds("palette-list").map_or(px(0.), |list| list.bottom());
                 let listed = shell.read_with(cx, |s, cx| s.palette.as_ref().map_or(0, |p| p.read(cx).listed())).min(14);
                 let mut lowest = px(0.);
@@ -78,7 +73,6 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
                         }
                     }
                 }
-                // The line of keys is under the rows, inside the panel; an empty list has none.
                 if let Some(foot) = (listed > 0).then(|| bounds_of(cx, "palette-footer")) {
                     assert!(
                         foot.left() >= panel.left()
@@ -91,7 +85,6 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
                 cx.simulate_keystrokes("escape");
                 settle(cx);
             }
-            // A context menu on a note: 30 px items, the whole menu in the window.
             let note = root.join("Liste.md");
             shell.update(cx, |s, cx| {
                 s.menu = Some(nav::Menu::on_entry(point(px(width - 20.), px(500.)), Some(note.clone())));

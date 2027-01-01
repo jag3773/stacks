@@ -1,11 +1,3 @@
-//! Notes written by the Kindle Highlights plugin (hadynz/obsidian-kindle-plugin).
-//!
-//! It marks a note with its book's id, title and author as `kindle-*` properties (older versions put
-//! them inside `kindle-sync`), and finds it again by that id in its own folder, whatever the name of the
-//! file. At a later sync it keeps every other property, and adds new highlights after the lines that end
-//! with a `^ref-…` block ID. So a reference note can hold the highlights of a book and stay up to date,
-//! as long as it stays in that folder and keeps its `kindle-*` properties and `^ref-…` IDs.
-
 mod highlights;
 mod same_book;
 
@@ -28,11 +20,9 @@ type Properties = [(String, PropertyValue)];
 pub struct KindleBook {
     pub book_id: String,
     pub title: String,
-    /// As Amazon writes it: "Nicole Forsgren PhD, Jez Humble, and Gene Kim".
     pub author: String,
 }
 
-/// The book a note was written for, if the Kindle plugin wrote it.
 pub fn kindle_book(properties: &Properties) -> Option<KindleBook> {
     let get = |key: &str| properties.iter().find(|(k, _)| k == key).map(|(_, v)| as_text(v));
     let field = |name: &str| get(&format!("kindle-{name}")).unwrap_or_default();
@@ -45,9 +35,7 @@ pub fn kindle_book(properties: &Properties) -> Option<KindleBook> {
     (!book_id.is_empty()).then_some(KindleBook { book_id, title, author })
 }
 
-/// A field of `kindle-sync`, whose fields `logic::front` gives on one line: `bookId: B2, title: T`.
 fn nested_field(line: &str, name: &str) -> String {
-    // Only the plugin's own fields end a value: a title may hold ", " or ": ".
     let field =
         re!(r"(?:^|, )(bookId|title|author|asin|lastAnnotatedDate|bookImageUrl|highlightsCount|responseStatus): ");
     let mut fields = field.captures_iter(line).skip_while(|m| &m[1] != name).map(|m| m.get_match().range());
@@ -55,15 +43,10 @@ fn nested_field(line: &str, name: &str) -> String {
     line[own.end..fields.next().map_or(line.len(), |next| next.start)].to_string()
 }
 
-/// The Kindle plugin's own properties, in their order: `kindle-*`, `kindle-sync` included.
 pub fn kindle_properties(properties: &Properties) -> Vec<(String, PropertyValue)> {
     properties.iter().filter(|(key, _)| key.starts_with("kindle-")).cloned().collect()
 }
 
-/// An author line as names in display order, without degrees. Amazon writes "Nicole Forsgren PhD, Jez
-/// Humble, and Gene Kim"; `My Clippings.txt` and books sent to the device often have "Lewis, C. S." or
-/// "Forsgren, Nicole;Humble, Jez". A line with ";" is cut there only, and one word before the only comma
-/// is a family name.
 pub fn kindle_authors(author: &str) -> Vec<String> {
     let line = trim(author);
     let inverted = re!(r"^[^\s,]+,\s*[^,]+$").is_match(line) && !re!(r"(?i)\s(?:and|&)\s").is_match(line);
@@ -84,7 +67,6 @@ pub fn kindle_authors(author: &str) -> Vec<String> {
     names.map(|name| if name.contains(',') { display_name(&parse_name(&name)) } else { name }).collect()
 }
 
-/// A source made from what the Kindle plugin knows, for a book no catalogue has.
 pub fn from_kindle(book: &KindleBook) -> ReferenceData {
     let authors = kindle_authors(&book.author);
     ReferenceData {

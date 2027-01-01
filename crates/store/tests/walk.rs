@@ -1,6 +1,3 @@
-//! The walk over a vault ends, whatever is in it, finds exactly what it should, and changes nothing.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -14,7 +11,6 @@ use store::{
     walk::{WalkReport, walk},
 };
 
-/// The paths found, folders with a `/`, and the report. On a thread: a walk that hangs fails the test.
 fn found(root: &TempDir, policy: ScanPolicy) -> (Vec<String>, WalkReport) {
     let (done, wait) = mpsc::channel();
     let root = root.to_path_buf();
@@ -55,7 +51,6 @@ fn a_home_folder_is_walked_without_what_programs_made() {
     assert_eq!(all, kept);
     assert!(report.unreadable.is_empty() && report.links.len() == 2, "{report:?}");
     assert_eq!(bytes(&root.join("app")), before);
-    // The index of it ends too, and says the large note is one.
     let vault = Vault::with_policy(&root, ScanPolicy::new(Profile::Folders)).unwrap();
     let index = store::Index::open(&vault, &TempDir::new("home-cache")).unwrap();
     assert_eq!(index.note(&path("notes/huge.md")).unwrap().state, store::index::State::TooLarge);
@@ -68,7 +63,6 @@ fn loops_end_and_a_note_is_found_once() {
     use std::os::unix::fs::symlink;
     let root = TempDir::new("loops");
     write(&root, "z/real/note.md", "x");
-    // `a` comes before `z`: the real folder still wins.
     symlink(root.join("z/real"), root.join("a")).unwrap();
     symlink(&*root, root.join("z/real/loop")).unwrap();
     symlink("self", root.join("self")).unwrap();
@@ -96,7 +90,6 @@ fn an_unreadable_folder_is_said_and_the_rest_is_found() {
     assert_eq!(report.unreadable, [(path("closed"), std::io::ErrorKind::PermissionDenied)]);
 }
 
-/// Names a disk may hold and a vault cannot, and two names that are one path.
 #[cfg(target_os = "linux")]
 #[test]
 fn odd_names_are_reported() {
@@ -111,7 +104,6 @@ fn odd_names_are_reported() {
     assert_eq!(all, ["Caf\u{e9}.md"]);
     assert_eq!(report.twins, [root.join("Cafe\u{301}.md")]);
     assert_eq!(report.unnamed.len(), 3);
-    // The one listed is the one opened.
     let vault = Vault::open(&root).unwrap();
     assert_eq!(vault.read_text(&path("Caf\u{e9}.md")).unwrap(), "composed");
     fs::remove_file(root.join("Caf\u{e9}.md")).unwrap();

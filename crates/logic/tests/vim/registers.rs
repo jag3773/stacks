@@ -1,5 +1,3 @@
-//! `p P`, the unnamed register, the system clipboard, and `.`.
-
 use logic::vim::{EditOp, Key};
 
 use super::editor::{Editor, N, Row, check};
@@ -107,7 +105,6 @@ fn plus_and_star_are_the_system_clipboard() {
     assert_eq!(e.clipboard, "un\n");
     e.press("j\"*yiw");
     assert_eq!(e.clipboard, "deux");
-    // Also in the unnamed register, as in Vim.
     e.press("P");
     assert_eq!(e.text, "un\ndeuxdeux");
     e.clipboard = "x".into();
@@ -146,7 +143,6 @@ fn a_register_outside_the_table_is_refused() {
     assert_eq!(e.state.pending(), "");
 }
 
-/// A new line ends as the lines around it do, wherever its text comes from.
 #[test]
 fn a_new_line_takes_the_line_ends_of_the_note() {
     check(&[

@@ -1,5 +1,3 @@
-//! Writing the links of a note anew: only the names and the anchors that change, in the way each was written.
-
 use std::ops::Range;
 
 use super::{
@@ -9,11 +7,6 @@ use super::{
 };
 use crate::note::{NoteKey, md_stem};
 
-/// Points the links of `text` somewhere else, by what `change` says for each: the new target and anchor, in plain
-/// text, or `None` to leave it. The alias, the size, the `%20` or the `<…>` stay as they were, and so does every
-/// other byte. A link whose form cannot hold the new name (`a#b` in a wikilink) is left, and so is
-/// one whose new name would change how the text around it reads (a `$` that closes a formula). Returns the new text and
-/// how many links changed.
 pub fn rewrite(text: &str, mut change: impl FnMut(&Reference) -> Option<(String, Option<String>)>) -> (String, usize) {
     let links = read(text).references;
     let mut edits = Vec::new();
@@ -28,12 +21,9 @@ pub fn rewrite(text: &str, mut change: impl FnMut(&Reference) -> Option<(String,
         };
         edits.extend(new.map(|new| Edit { link: i, at: link.inner.clone(), new, target, anchor }));
     }
-    // A picture inside a link comes after it.
     edits.sort_by_key(|edit| edit.at.start);
     let mut out = apply(text, &edits);
     if !edits.is_empty() && !holds(&links, &edits, &out) {
-        // One of them reads as something else where it is.
-        // ponytail: the note is read again for every link, up to a hundred; the rest is then left as it was.
         let mut kept: Vec<Edit> = Vec::new();
         for edit in edits.into_iter().take(100) {
             kept.push(edit);
@@ -47,7 +37,6 @@ pub fn rewrite(text: &str, mut change: impl FnMut(&Reference) -> Option<(String,
     (out, edits.len())
 }
 
-/// The new inside of the link of rank `link`, and what it must read as.
 struct Edit {
     link: usize,
     at: Range<usize>,
@@ -67,14 +56,12 @@ fn apply(text: &str, edits: &[Edit]) -> String {
     out
 }
 
-/// The new text has the links it had, those of `edits` with their new names.
 fn holds(links: &[Reference], edits: &[Edit], out: &str) -> bool {
     let after = read(out).references;
     let mut wanted: Vec<(&str, Option<&str>)> = links.iter().map(|l| (&*l.target, l.anchor.as_deref())).collect();
     edits.iter().for_each(|edit| wanted[edit.link] = (&edit.target, edit.anchor.as_deref()));
     after.len() == links.len()
         && after.iter().zip(links).zip(wanted).all(|((new, old), wanted)| {
-            // The text of a link changes with the picture in it.
             let shown = new.shown == old.shown || old.shown.is_some_and(|shown| shown.contains("!["));
             (&*new.target, new.anchor.as_deref(), new.style) == (wanted.0, wanted.1, old.style) && shown
         })
@@ -83,7 +70,6 @@ fn holds(links: &[Reference], edits: &[Edit], out: &str) -> bool {
 fn wiki(text: &str, link: &Reference, target: &str, anchor: Option<&str>) -> Option<String> {
     let inner = &text[link.inner.clone()];
     let was = WikiLink::parse(inner);
-    // An anchor that stays keeps its spaces.
     let anchor = if anchor == was.anchor() { was.anchor } else { anchor };
     let new = was.with(target, anchor);
     let read = WikiLink::parse(&new);
@@ -98,7 +84,6 @@ fn wiki(text: &str, link: &Reference, target: &str, anchor: Option<&str>) -> Opt
     Some(new)
 }
 
-/// A name that would break the line of a property is not written there.
 fn fits_yaml(name: &str, quoted: bool) -> bool {
     let breaks = !quoted && [", ", ": ", " #", "{", "}"].iter().any(|mark| name.contains(mark));
     !name.contains(['"', '\'']) && !breaks
@@ -118,9 +103,6 @@ fn markdown(text: &str, link: &Reference, target: &str, anchor: Option<&str>) ->
     (read == target && to.as_deref() == anchor).then_some(new)
 }
 
-/// The text where the links to `old` lead to `new`: alias, anchor, folder and `.md` kept, code and front matter
-/// left as they are. `None` if no link changes. `old` is the name of a file, `.md` left out, and matches a link
-/// whatever its folder; or a whole target with its folder, which only matches itself.
 pub fn relink(text: &str, old: &str, new: &str) -> Option<String> {
     let (whole, old) = (old.contains('/'), NoteKey::of(old));
     let (out, count) = rewrite(text, |link| {
@@ -139,7 +121,6 @@ pub fn relink(text: &str, old: &str, new: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    /// Every link to `a` leads to `new`, by its name.
     fn to(new: &str, text: &str) -> String {
         rewrite(text, |link| {
             let hit = md_stem(&link.target).ends_with('a');

@@ -1,5 +1,3 @@
-//! The whole text of books and documents, as a search reads it.
-
 use std::io::{Cursor, Write};
 
 use library::formats::{DocumentFormat, document_format, read_pages};
@@ -18,7 +16,6 @@ fn archive(entries: &[(&str, &str)]) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
-/// The pages of a file, by their number.
 fn pages(format: DocumentFormat, bytes: &[u8]) -> Vec<(Option<usize>, String)> {
     read_pages(format, bytes).unwrap().into_iter().map(|page| (page.number, page.text)).collect()
 }
@@ -162,11 +159,9 @@ fn what_is_not_what_its_name_says_is_refused() {
     assert_eq!(document_format("md"), None);
 }
 
-/// A few kilobytes can tell the same long text for ever.
 #[test]
 fn a_small_file_does_not_fill_the_memory() {
     let long = format!("<sst><si><t>{}</t></si></sst>", "x".repeat(1_000_000));
-    // In one row: the bound holds in the middle of it.
     let rows = format!("<row>{}</row>", r#"<c t="s"><v>0</v></c>"#.repeat(2_000));
     let file = archive(&[
         ("xl/workbook.xml", r#"<workbook><sheets><sheet r:id="r1"/></sheets></workbook>"#),
@@ -178,7 +173,6 @@ fn a_small_file_does_not_fill_the_memory() {
     assert!(read.iter().map(|page| page.1.len()).sum::<usize>() <= library::formats::MAX_DOCUMENT_TEXT);
 }
 
-/// A sheet of 200,000 cells. It is given in pieces, so that a search does not read it whole.
 #[test]
 fn a_large_workbook_is_read_in_pieces() {
     let rows = format!("<row>{}</row>", r#"<c r="A1"><v>12.5</v></c>"#.repeat(10)).repeat(20_000);
@@ -189,7 +183,6 @@ fn a_large_workbook_is_read_in_pieces() {
     ]);
     let start = std::time::Instant::now();
     let read = pages(DocumentFormat::Xlsx, &file);
-    // Minutes when an expression was compiled for each cell.
     assert!(start.elapsed() < std::time::Duration::from_secs(20), "{:?}", start.elapsed());
     assert!(read.len() > 10 && read.iter().all(|(number, text)| *number == Some(1) && text.len() < 20_000));
 }

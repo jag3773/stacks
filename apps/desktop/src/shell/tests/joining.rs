@@ -1,5 +1,3 @@
-//! A note split in two, two notes merged into one, and a note drawn at random.
-
 use super::*;
 
 fn written(root: &Path, notes: &[(&str, &str)]) {
@@ -23,7 +21,6 @@ fn the_selection_or_the_rest_becomes_a_note_with_a_link_in_its_place(cx: &mut Te
         s.open(&root.join("d/Plan.md"), window, cx);
         s.pane().editor.update(cx, |e, cx| e.jump(e.text().find("last").unwrap(), false, cx));
     });
-    // From the cursor to the end; a name already used anywhere in the vault is refused, and nothing moves.
     cx.dispatch_action(crate::actions::SplitNote);
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("taken");
@@ -40,7 +37,6 @@ fn the_selection_or_the_rest_becomes_a_note_with_a_link_in_its_place(cx: &mut Te
     assert_eq!(read(root.join("d/End.md")), "# End\n\nlast words\n");
     assert_eq!(read(root.join("d/Plan.md")), "# Plan\n\nOne\n\n## Second part\n\ntext\n\n[[End]]\n");
 
-    // A selection that starts with a heading: the heading is the name proposed, and stays the title.
     shell.update(cx, |s, cx| {
         s.pane().editor.update(cx, |e, cx| {
             let text = e.text().to_string();
@@ -52,7 +48,6 @@ fn the_selection_or_the_rest_becomes_a_note_with_a_link_in_its_place(cx: &mut Te
     settle(cx);
     assert_eq!(read(root.join("d/Second part.md")), "## Second part\n\ntext\n");
     assert_eq!(read(root.join("d/Plan.md")), "# Plan\n\nOne\n\n[[Second part]]\n\n[[End]]\n");
-    // One undo step brings the text back; the new note stays.
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.undo(cx)));
     assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().contains("## Second part\n\ntext\n\n[[End]]")));
     assert!(root.join("d/Second part.md").exists());
@@ -85,7 +80,6 @@ fn a_note_goes_into_another_and_comes_back(cx: &mut TestAppContext) {
         assert!(s.told(Tone::Done, "« Old » fusionnée dans « Host »"), "{:?}", s.toasts.last().map(|t| &t.text));
         assert!(s.notes.iter().all(|note| note.name != "Old"));
     });
-    // Undone from its message, or from the keyboard once the message is gone.
     let at = cx.debug_bounds("toast-undo").expect("the message offers to undo").center();
     cx.simulate_click(at, gpui::Modifiers::default());
     settle(cx);

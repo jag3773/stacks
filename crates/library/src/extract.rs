@@ -1,6 +1,3 @@
-//! The annotations of a source's PDF, written in the section of its note that is theirs. The rest of the
-//! note is the user's: only that section and three properties change, in one write.
-
 use logic::{
     front::PropertyValue,
     lang::{plural, tr},
@@ -21,20 +18,16 @@ use crate::{
     traits::LibraryError,
 };
 
-/// What an extraction found and did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExtractSummary {
     pub note: VaultPath,
     pub pdf: VaultPath,
     pub count: usize,
-    /// False when the note already showed these very annotations.
     pub changed: bool,
-    /// Drawings, shapes, and the replies to them.
     pub skipped: usize,
     pub pages_without_text: Vec<usize>,
 }
 
-/// The reference notes this PDF is attached to, those it is the PDF of first.
 pub fn notes_for(library: &Library, pdf: &VaultPath) -> Result<Vec<VaultPath>, LibraryError> {
     let mut notes = library.reference_files()?;
     notes.retain(|note| library.attachment_files(note).contains(pdf));
@@ -42,9 +35,6 @@ pub fn notes_for(library: &Library, pdf: &VaultPath) -> Result<Vec<VaultPath>, L
     Ok(notes)
 }
 
-/// Reads the annotations of a note's PDF and writes them in the note, with their count, the day when they
-/// changed, and the status the settings ask for. `bytes` stands for the content of the PDF, for a copy just
-/// brought back. Slow, as `PdfReader` is; it needs no turn of the library, for it chooses no name.
 pub fn extract(
     library: &Library,
     reader: &dyn PdfReader,
@@ -85,7 +75,6 @@ pub fn extract(
         if changed {
             new.set(settings.prop(LastHighlighted), library.clock().today().to_string().into());
         }
-        // The status only moves when there is something to review.
         if let Some(status) = next_status(&settings, old.get(settings.prop(Status))).filter(|_| count > 0) {
             new.set(settings.prop(Status), status.into());
         }
@@ -98,14 +87,12 @@ pub fn extract(
     Ok(ExtractSummary { note: note.clone(), pdf, count, changed, skipped, pages_without_text })
 }
 
-/// The property holds this count, as a number or as a text; none is as good as 0.
 fn same_count(now: &PropertyValue, count: usize) -> bool {
     let now = as_text(now);
     let now = trim(&now);
     if now.is_empty() { count == 0 } else { now.parse() == Ok(count as f64) }
 }
 
-/// The status after an extraction, when it is a step forward in the list of statuses.
 fn next_status<'a>(settings: &'a Settings, now: &PropertyValue) -> Option<&'a str> {
     let place = |status: &str| settings.statuses.iter().position(|s| s == status);
     let (now, target) = (as_text(now), trim(&settings.status_after_extraction));
@@ -114,7 +101,6 @@ fn next_status<'a>(settings: &'a Settings, now: &PropertyValue) -> Option<&'a st
     (!target.is_empty() && forward).then_some(target)
 }
 
-/// What an extraction did, on one line.
 pub fn describe_extraction(r: &ExtractSummary) -> String {
     let (pdf, note) = (r.pdf.name(), r.note.stem());
     let annotations =

@@ -1,6 +1,3 @@
-//! Batch actions, ported from the plugin's `batch.test.ts`. Its cases on the views of the library's base and on
-//! lost connections are about other modules, and are not here.
-
 mod common;
 
 use std::cell::{Cell, RefCell};

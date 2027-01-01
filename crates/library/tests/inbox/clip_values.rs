@@ -1,5 +1,3 @@
-//! What a clipper's own properties say: the pure cases of `scholarly.test.ts` and `vault.test.ts`.
-
 use library::{inbox::*, library::Properties, metadata::types::ReferenceData, properties::PropertyNames};
 
 fn clip(yaml: &str, fallback: &str) -> ReferenceData {

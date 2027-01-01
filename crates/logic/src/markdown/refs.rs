@@ -1,6 +1,3 @@
-//! What a note refers to: its links in every form, its pictures, its tags and its footnotes, read together from
-//! the whole text. The index, the backlinks and `rewrite` (in `relink`) see the same links.
-
 use std::{borrow::Cow, ops::Range};
 
 use super::{
@@ -11,37 +8,25 @@ use super::{
     wiki::WikiLink,
 };
 
-/// How a link is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LinkStyle {
-    /// `[[target#anchor|alias]]`
     Wiki,
-    /// `[text](target.md#anchor)`
     Markdown,
 }
 
-/// A link to a file of the vault, or to a place in the note itself.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reference<'a> {
-    /// The whole link in the text, with the `!` of an embed.
     pub range: Range<usize>,
     pub style: LinkStyle,
     pub embed: bool,
-    /// In the front matter.
     pub property: bool,
-    /// The file as it is named, `%20` read as a space; empty for a link inside the note.
     pub target: Cow<'a, str>,
-    /// The heading or `^block` after `#`.
     pub anchor: Option<Cow<'a, str>>,
-    /// The alias, or the text between the brackets of a Markdown link.
     pub shown: Option<&'a str>,
-    /// Of an embed only.
     pub size: Option<Size>,
-    /// What is between `[[` and `]]`, or the address of a Markdown link.
     pub(super) inner: Range<usize>,
 }
 
-/// A `[^label]`, or the `[^label]:` that starts its text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Footnote<'a> {
     pub range: Range<usize>,
@@ -52,18 +37,15 @@ pub struct Footnote<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reading<'a> {
     pub references: Vec<Reference<'a>>,
-    /// The tags of the text, `#` included. Those of the front matter are `front_tags`.
     pub tags: Vec<Range<usize>>,
     pub footnotes: Vec<Footnote<'a>>,
 }
 
-/// Reads a whole note, front matter included. Code, formulas and comments hold no link and no tag.
 pub fn read(text: &str) -> Reading<'_> {
     let mark = if text.starts_with('\u{feff}') { '\u{feff}'.len_utf8() } else { 0 };
     let body = mark + front_matter(&text[mark..]);
     let mut reading = Reading::default();
     let mut at = mark;
-    // A property holds wikilinks, as in Obsidian; the rest of YAML is its own language.
     for line in text[mark..body].split_inclusive('\n') {
         if line.contains("[[") {
             for found in scan_line(line).into_iter().filter(|found| found.what == What::Wiki) {
@@ -143,7 +125,6 @@ fn markdown(text: &str, range: Range<usize>, parts: Bracketed, embed: bool) -> O
 mod tests {
     use super::*;
 
-    /// The links as `target#anchor`, with `!` for an embed.
     fn links(text: &str) -> Vec<String> {
         let shown = |r: &Reference| {
             let anchor = r.anchor.as_ref().map(|a| format!("#{a}")).unwrap_or_default();
@@ -203,7 +184,6 @@ mod tests {
                 links(hidden),
                 tags(hidden)
             );
-            // What follows is text again.
             let after = format!("{hidden}\n\n[[z]] #z");
             assert_eq!((links(&after), tags(&after)), (vec!["z".to_string()], vec!["#z"]), "{hidden:?}");
         }
@@ -227,7 +207,6 @@ mod tests {
         ] {
             assert_eq!((links(text), tags(text)), (vec!["a".to_string()], vec!["#b"]), "{text:?}");
         }
-        // Four spaces or more: text, as the rest of the app reads it.
         assert_eq!(links("    [[a]]"), ["a"]);
     }
 

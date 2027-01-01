@@ -1,5 +1,3 @@
-//! The tablet folder and the commands, on this computer.
-
 use std::time::{Duration, Instant};
 
 use host::Computer;

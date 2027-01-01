@@ -1,5 +1,3 @@
-//! The doubles of `common` keep the promises of the traits, so that other tests can rest on them.
-
 mod common;
 
 use common::*;

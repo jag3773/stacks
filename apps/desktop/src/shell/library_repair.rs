@@ -1,5 +1,3 @@
-//! The files references are attached to, found again: what could be repaired, chosen, then done.
-
 use ::library::{
     health::AttachmentRepair,
     library::Kept,
@@ -14,14 +12,12 @@ use super::*;
 use crate::views::library::{choose::Change, dialog::Step, report::Report};
 use library_jobs::Finished;
 
-/// The repairs of all the references, or of one.
 fn repairs(shelf: &Shelf, note: Option<&VaultPath>) -> Result<Vec<AttachmentRepair>, LibraryError> {
     let mut found = check(&shelf.library)?.repairs;
     found.retain(|repair| note.is_none_or(|note| repair.note == *note));
     Ok(found)
 }
 
-/// What the repairs did: how many, and those that were not done.
 type Repaired = (usize, Vec<String>, Kept);
 
 async fn repair_all(
@@ -52,7 +48,6 @@ async fn repair_all(
 }
 
 impl Shell {
-    /// The attachments that lead nowhere and the files that could be theirs: of `note`, or of all the references.
     pub(super) fn repair_links(&mut self, note: Option<VaultPath>, window: &mut Window, cx: &mut Context<Self>) {
         self.flush(cx);
         let Some(shelf) = self.shelf_or_say(cx) else { return };

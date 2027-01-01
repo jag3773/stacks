@@ -1,5 +1,3 @@
-//! A bibliography file is previewed, imported while a note is being written, and the import is undone.
-
 use super::super::library::{Cx, settings, until};
 use super::*;
 use crate::views::library::import::Import;
@@ -16,7 +14,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     )
     .unwrap();
     j.settle(cx);
-    // Typed in a note that the import completes, and not saved yet.
     shell.update_in(cx, |s, window, cx| s.open(&root.join(NOTE), window, cx));
     settle(cx);
     cx.simulate_keystrokes("secondary-end");
@@ -40,7 +37,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     assert!(after.contains("Anvil") && after.ends_with("À relire."), "{after}");
     let report = shell.read_with(cx, |s, _| s.pane().path.clone()).unwrap();
 
-    // The message gives the way back.
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input(">annuler le dernier import");
     cx.simulate_keystrokes("enter");
@@ -50,7 +46,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     assert_eq!(fs::read_to_string(root.join(NOTE)).unwrap(), before);
     assert!(!root.join("References/ong1982.md").exists());
 
-    // The vault as it was for the next chapters.
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Courses.md"), window, cx));
     fs::remove_dir_all(root.join("References")).unwrap();
     for file in ["refs.ris", "Brouillon.md", ::library::settings::SETTINGS_PATH] {

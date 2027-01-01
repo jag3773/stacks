@@ -1,6 +1,3 @@
-//! Puts in one folder the licences that go with a package of the app: ours, those of the fonts, of PDFium, of
-//! Parabloom and of the files built into the app, and those of every crate in it.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -9,7 +6,6 @@ use std::{env, fs};
 
 use serde_json::Value;
 
-/// The files of this repository, under the name they get.
 const OURS: [(&str, &str); 9] = [
     ("LICENSE", "Stacks.txt"),
     ("NOTICE.md", "NOTICE.md"),
@@ -19,11 +15,9 @@ const OURS: [(&str, &str); 9] = [
     ("crates/platform/fonts/OFL-SpaceGrotesk.txt", "Space Grotesk.txt"),
     ("crates/library/src/csl/citeproc/CPAL-1.0.txt", "citeproc-js, CPAL 1.0.txt"),
     ("crates/library/src/csl/citeproc/LICENSE", "citeproc-js.txt"),
-    // Its own first lines name its authors and its licence, as those of the locale do.
     ("crates/library/src/csl/chicago-author-date.csl", "Chicago author-date style, CC BY-SA 3.0.csl"),
 ];
 
-/// How the licence files of a crate begin, in capitals.
 const NAMES: [&str; 6] = ["LICENSE", "LICENCE", "COPYING", "COPYRIGHT", "NOTICE", "UNLICENSE"];
 
 struct Part {
@@ -33,7 +27,6 @@ struct Part {
     folder: PathBuf,
 }
 
-/// Writes the folder `to`, made if it is not there. `pdfium`: where `cargo xtask pdfium` unpacked it.
 pub fn write(to: &Path, pdfium: &Path) -> Result<(), String> {
     let said = |path: &Path, e: std::io::Error| format!("{}: {e}", path.display());
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().ok_or("no repository")?;
@@ -65,11 +58,8 @@ fn cargo(root: &Path, args: &[&str]) -> Result<String, String> {
     String::from_utf8(out.stdout).map_err(|e| e.to_string())
 }
 
-/// The crates of others that are in the app built for this machine: neither those of the tests nor those that only
-/// help to build it.
 fn crates(root: &Path) -> Result<Vec<Part>, String> {
     let tree = cargo(root, &["tree", "--locked", "-p", "stacks", "-e", "normal", "--prefix", "none", "-f", "{p}"])?;
-    // `name v1.2.3`, then what kind it is.
     let used: BTreeSet<(&str, &str)> = tree
         .lines()
         .filter_map(|line| {
@@ -93,7 +83,6 @@ fn crates(root: &Path) -> Result<Vec<Part>, String> {
     Ok(found)
 }
 
-/// Each crate with its licence and its source, then each text once, under the crates that have it.
 fn text(crates: &[Part]) -> Result<String, String> {
     let mut out =
         String::from("The crates built into Stacks, unmodified. The source of each is at the address given.\n\n");

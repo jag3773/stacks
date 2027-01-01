@@ -1,5 +1,3 @@
-//! The displayed document, the tree selection and the note used by backlinks are independent.
-
 use super::*;
 
 const FILES: [&str; 6] = ["Note.md", "Drawing.svg", "Foreign.svg", "Picture.png", "Data.csv", "Data.tsv"];
@@ -27,7 +25,6 @@ fn frames(cx: &mut gpui::VisualTestContext) {
 
 fn current(cx: &mut gpui::VisualTestContext, name: &str) {
     frames(cx);
-    // The mark must be on this row, not only somewhere: compare the bounds of the two.
     let row = if name.ends_with(".md") { name.trim_end_matches(".md") } else { name };
     let expected = cx.debug_bounds(leak(format!("nav-row-{row}"))).unwrap();
     let current = cx.debug_bounds("nav-current").unwrap();
@@ -37,7 +34,6 @@ fn current(cx: &mut gpui::VisualTestContext, name: &str) {
     );
 }
 
-/// Tree opening and tab switching mark every supported view, even with a Markdown editor underneath.
 #[gpui::test]
 fn the_current_file_follows_mixed_views(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-mixed");
@@ -48,7 +44,6 @@ fn the_current_file_follows_mixed_views(cx: &mut TestAppContext) {
         s.show_nav(Mode::Tree, false, window, cx);
     });
     current(cx, "Note.md");
-    // Load into this tab, as history and note links can do: the Markdown path stays underneath.
     for file in &FILES[1..] {
         shell.update(cx, |s, cx| s.open_note(&root.join(file), cx));
         frames(cx);
@@ -70,7 +65,6 @@ fn the_current_file_follows_mixed_views(cx: &mut TestAppContext) {
     current(cx, "Data.tsv");
 }
 
-/// Graph nodes use the displayed file; tables have no node, and backlinks stay on the last note.
 #[gpui::test]
 fn the_current_file_in_the_graph_is_not_the_backlink_anchor(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-graph");
@@ -84,7 +78,6 @@ fn the_current_file_in_the_graph_is_not_the_backlink_anchor(cx: &mut TestAppCont
     for file in FILES {
         shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join(file), window, cx));
         frames(cx);
-        // Selection is independent of the document. Do not preview the selected row here.
         shell.update(cx, |s, cx| {
             s.nav.set_sel(Some(root.join("Other.md")));
             cx.notify();
@@ -109,7 +102,6 @@ fn the_current_file_in_the_graph_is_not_the_backlink_anchor(cx: &mut TestAppCont
     );
 }
 
-/// Palette and history use the same current marker as the tree, in every supported view.
 #[gpui::test]
 fn the_current_file_follows_the_palette_and_history(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-travel");
@@ -131,7 +123,6 @@ fn the_current_file_follows_the_palette_and_history(cx: &mut TestAppContext) {
     }
 }
 
-/// Keyboard focus and a multiple selection do not replace the marker of the displayed file.
 #[gpui::test]
 fn the_current_file_is_separate_from_tree_selection(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-selection");
@@ -165,7 +156,6 @@ fn the_current_file_is_separate_from_tree_selection(cx: &mut TestAppContext) {
         assert!(s.nav.marked().contains(&root.join("Note.md")) && s.nav.marked().contains(&root.join("Other.md")));
         assert_eq!(*s.nav.anchor(), Some(root.join("Note.md")));
     });
-    // Keyboard preview keeps input in the tree while marking the file it displays.
     shell.update_in(cx, |s, window, cx| {
         s.nav.clear_marked();
         s.nav.set_sel(Some(root.join("Drawing.svg")));
@@ -179,7 +169,6 @@ fn the_current_file_is_separate_from_tree_selection(cx: &mut TestAppContext) {
     current(cx, "Foreign.svg");
 }
 
-/// Each pane supplies its shown tab's path, including after restoring a layout with an SVG active.
 #[gpui::test]
 fn the_current_file_follows_panes_and_restart(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-restore");
@@ -212,7 +201,6 @@ fn the_current_file_follows_panes_and_restart(cx: &mut TestAppContext) {
     current(cx2, "Data.csv");
 }
 
-/// A rescan after an external rename, move or deletion must not mark the hidden Markdown note.
 #[gpui::test]
 fn the_current_file_does_not_fall_back_after_external_changes(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-outside");
@@ -247,8 +235,6 @@ fn the_current_file_does_not_fall_back_after_external_changes(cx: &mut TestAppCo
     }
 }
 
-/// Whatever changes the displayed document (tab, pane, file view), the tree selection moves to it;
-/// between two changes it stays where the user puts it.
 #[gpui::test]
 fn the_tree_selection_follows_the_displayed_document(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "current-follow");
@@ -264,7 +250,6 @@ fn the_tree_selection_follows_the_displayed_document(cx: &mut TestAppContext) {
     frames(cx);
     let sel = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.nav.sel().clone());
     assert_eq!(sel(cx), Some(root.join("Foreign.svg")));
-    // Tabs, both ways, round the end.
     for (keys, file) in [
         ("ctrl-tab", "Note.md"),
         ("ctrl-tab", "Data.csv"),
@@ -276,18 +261,15 @@ fn the_tree_selection_follows_the_displayed_document(cx: &mut TestAppContext) {
         assert_eq!(sel(cx), Some(root.join(file)), "{keys} to {file}");
         current(cx, file);
     }
-    // A picture loaded into the tab, then the note under it again.
     shell.update(cx, |s, cx| s.open_note(&root.join("Picture.png"), cx));
     frames(cx);
     assert_eq!(sel(cx), Some(root.join("Picture.png")));
-    // The user moves the selection: it stays there while the document does not change.
     shell.update(cx, |s, cx| {
         s.nav.set_sel(Some(root.join("Other.md")));
         cx.notify();
     });
     frames(cx);
     assert_eq!(sel(cx), Some(root.join("Other.md")));
-    // Another pane, then back.
     shell.update_in(cx, |s, window, cx| {
         assert!(s.add_pane(Side::Right, window, cx));
         s.open_from_nav(&root.join("Data.tsv"), window, cx);
@@ -297,6 +279,5 @@ fn the_tree_selection_follows_the_displayed_document(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.focus_group(0, window, cx));
     frames(cx);
     assert_eq!(sel(cx), Some(root.join("Picture.png")));
-    // Only one row wears the selection.
     current(cx, "Picture.png");
 }

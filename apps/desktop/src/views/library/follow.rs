@@ -1,25 +1,14 @@
-//! The body of a dialog: it scrolls, and follows the keys. GPUI does not scroll to what takes the focus, nor say
-//! where it is.
-
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{AnyElement, App, Bounds, InteractiveElement, Pixels, ScrollHandle, Window, canvas, div, prelude::*, px};
 
-gpui::actions!(
-    dialog,
-    [
-        /// Sent to what Tab just reached, for it to be seen.
-        Reached
-    ]
-);
+gpui::actions!(dialog, [Reached]);
 
-/// Where what was just reached is, on its way to the body around it.
 #[derive(Default)]
 struct At(Option<Bounds<Pixels>>);
 
 impl gpui::Global for At {}
 
-/// What Tab can reach inside a body.
 pub trait Follow: InteractiveElement + ParentElement + Styled + Sized {
     fn followed(self) -> Self {
         let seat = Rc::new(Cell::new(Bounds::default()));

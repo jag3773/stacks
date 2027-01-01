@@ -1,17 +1,13 @@
-//! One note made of two, two made of one, and one drawn at random.
-
 use std::hash::{BuildHasher, Hasher, RandomState};
 
 use super::*;
 use store::{StoreError, relink::Merged};
 
 impl Shell {
-    /// Opens a note drawn at random: neither the one shown, nor a template, nor an empty one.
     pub(super) fn random_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let count = self.notes.len();
         let start = RandomState::new().build_hasher().finish() as usize % count.max(1);
         let shown = self.pane().path.clone();
-        // From the drawn one to the next that will do: the whole list is not read.
         let drawn = (0..count).map(|step| &self.notes[(start + step) % count]).find(|note| {
             !note.blank && !self.excluded(&note.path) && Some(&note.path) != shown.as_ref() && !self.is_template(note)
         });
@@ -21,10 +17,6 @@ impl Shell {
         }
     }
 
-    /// The selection, or what follows the cursor, goes to a new note of the same folder, a link in its place. Its
-    /// name is asked, that of its first line proposed.
-    // ponytail: the links that led to a heading of this part still name the first note; have them follow with
-    // `Index::follow_heading` across two notes if it is asked for.
     pub(super) fn split_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.vault.is_none() || !self.pane().shows_note() || self.pane().path.is_none() {
             return;
@@ -46,14 +38,12 @@ impl Shell {
         let (Some(index), Some(path)) = (self.indexing.index.clone(), self.pane().path.clone()) else { return };
         let editor = self.pane().editor.read(cx);
         let Some(part) = editor.part_to_split() else { return };
-        // Anywhere in the vault: the link left here must lead to the new note and to no other.
         if self.wiki_path(name).is_some() {
             let said = tr("A note already has the name", "Une note porte déjà le nom");
             return self.say(Tone::Failed, format!("{said} {}", logic::lang::quoted(name)), cx);
         }
         let text = &editor.text()[part.clone()];
         let titled = text.starts_with('#') && vault::title_of(text) == name;
-        // Its lines end as those of the note it leaves.
         let end = if editor.text().contains("\r\n") { "\r\n" } else { "\n" };
         let title = if titled { String::new() } else { vault::new_note_text(name).replace('\n', end) };
         let text = format!("{title}{text}{end}");
@@ -62,7 +52,6 @@ impl Shell {
             Some(new) => index.vault().create(&new, text.as_bytes()),
             None => Err(StoreError::Outside(store::VaultPath::root())),
         };
-        // The new note first: a kill in between leaves the text twice, never lost.
         if let Err(e) = made {
             let what = tr("Note not created", "Note non créée");
             return self.say(
@@ -81,7 +70,6 @@ impl Shell {
         self.say(Tone::Done, format!("{} {name}", tr("New note:", "Nouvelle note :")), cx);
     }
 
-    /// Asks which note the open one goes into.
     pub(super) fn choose_merge(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(from) = self.pane().path.clone().filter(|_| self.pane().shows_note()) else { return };
         let entries: Vec<Entry> = self
@@ -119,12 +107,10 @@ impl Shell {
         cx.notify();
     }
 
-    /// Has `from` put at the end of `into`, in the background (`Index::merge_note`).
     fn merge_into(&mut self, from: PathBuf, into: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let Some(index) = self.indexing.index.clone() else { return };
         self.keep_card(cx);
         self.flush(cx);
-        // What could not be saved is not in the file: it would be missing from the merge.
         if self.panes.iter().any(|pane| pane.dirty && pane.path.as_ref().is_some_and(|p| *p == from || *p == into)) {
             return;
         }
@@ -149,7 +135,6 @@ impl Shell {
             };
             let done = cx.background_executor().spawn(async move { work() }).await;
             this.update_in(cx, |this, window, cx| {
-                // Another vault was opened meanwhile: the merge is done, and is nothing to it.
                 if this.vault == vault {
                     this.merged_into(&from, &into, done, window, cx);
                 }
@@ -185,13 +170,11 @@ impl Shell {
         self.recent.retain(|path| path != from);
         self.history.remove(from);
         self.reread_panes(cx);
-        // The tab of the note it went into takes the place of the one that went.
         let shown = self.pane_showing(from).filter(|&tab| !self.panes[tab].dirty);
         if let Some(tab) = shown {
             self.panes[tab].path = None;
             self.active = tab;
             self.open(into, window, cx);
-            // The new tab opens after the active one: this one kept its place.
             if self.active != tab {
                 self.close_tab(tab, window, cx);
             }
@@ -216,7 +199,6 @@ impl Shell {
         self.say_undoable(Tone::Done, said, Some((trashed, from.to_path_buf())), cx);
     }
 
-    /// The last merge is undone: the note comes back, and the texts it changed, except those written since.
     pub(super) fn undo_merge(&mut self, cx: &mut Context<Self>) {
         self.flush(cx);
         let Some((merged, index)) = self.merged.take().zip(self.indexing.index.clone()) else {
@@ -243,7 +225,6 @@ impl Shell {
                     Err(e) => {
                         let what = tr("Merge not undone", "Fusion non annulée");
                         this.say(Tone::Failed, logic::lang::colon(what, e.why()), cx);
-                        // The name may be free again later.
                         this.merged = Some(merged);
                         return;
                     }
@@ -265,7 +246,6 @@ impl Shell {
         .detach();
     }
 
-    /// `trashed` is the note of the last merge: to put it back is to undo the merge.
     pub(super) fn is_merged(&self, trashed: &Path) -> bool {
         let at = |merged: &Merged| self.indexing.index.as_ref().map(|index| index.vault().absolute(&merged.trashed));
         self.merged.as_ref().and_then(at).as_deref() == Some(trashed)

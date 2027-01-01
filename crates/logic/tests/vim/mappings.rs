@@ -1,5 +1,3 @@
-//! `.obsidian.vimrc`: what it may hold, and the mappings at work.
-
 use logic::vim::{EditOp, Key, parse_vimrc};
 
 use super::editor::{Editor, keys};
@@ -14,7 +12,6 @@ fn every_kind_of_mapping() {
     assert_eq!(mapped("imap jj <Esc>", "|a", "ixjj"), "|xa");
     assert_eq!(mapped("vmap L $", "|abc d", "vLd"), "|");
     assert_eq!(mapped("nnoremap Y y$", "a|bc", "YP"), "ab|cbc");
-    // `noremap` holds in normal and visual mode and after an operator; `nmap` in normal mode only.
     assert_eq!(mapped("noremap H ^", "  ab|c", "dH"), "  |c");
     assert_eq!(mapped("noremap H ^", "  ab|c", "vHd"), " | ");
     assert_eq!(mapped("nmap j k", "a\n|b\nc", "dj"), "|a");
@@ -30,7 +27,6 @@ fn recursive_or_not() {
     assert_eq!(mapped(rc, "|abc", "a"), "|bc");
     let rc = "nnoremap a w\nnnoremap w x\n";
     assert_eq!(mapped(rc, "|abc d", "a"), "abc |d");
-    // A mapping that starts with itself does not start again there.
     assert_eq!(mapped("nmap j jx", "|ab\ncd", "j"), "ab\n|d");
 }
 
@@ -55,7 +51,6 @@ fn a_mapping_is_one_undo_step() {
 
 #[test]
 fn a_mapping_stops_where_a_command_fails() {
-    // `j` fails on the last line, so nothing is deleted.
     assert_eq!(mapped("nmap Q jdd", "|a", "Q"), "|a");
 }
 
@@ -63,7 +58,6 @@ fn a_mapping_stops_where_a_command_fails() {
 fn counts_and_registers_come_before_a_mapping() {
     assert_eq!(mapped("nmap s x", "|abcd", "2s"), "|cd");
     assert_eq!(mapped("nmap 0 ^", "|abcdefghijklmn", "10l"), "abcdefghij|klmn");
-    // The character after `f` is never a mapping.
     assert_eq!(mapped("nmap c x", "|abc", "fc"), "ab|c");
 }
 
@@ -79,7 +73,6 @@ fn held_keys_wait_for_the_next_one() {
     e.press("j");
     e.wait();
     assert_eq!((e.text.as_str(), e.state.waiting()), ("jkaj", false));
-    // A held key before Escape counts as typed.
     e.press("j<Esc>");
     assert_eq!(e.marked(), "jkaj|j");
     e.press(".");
@@ -113,7 +106,6 @@ fn what_the_file_may_hold() {
         "\u{feff}\" mes touches\r\n\r\n  nmap <Space>é :w<CR>\r\n:nnoremap <C-a> 0\r\nset clipboard=unnamed\r\nvmap <lt> <Bar><Bslash>\r\n",
     );
     assert!(rc.clipboard_unnamed);
-    // The last one leads to keys that do not exist.
     assert_eq!((rc.mappings.len(), rc.warnings.len()), (2, 1));
     assert_eq!(rc.mappings[0].lhs, keys(" é"));
     assert_eq!(rc.mappings[0].rhs, keys(":w<CR>"));

@@ -1,14 +1,3 @@
-//! Running a filter on a note, and ordering the values of a column.
-//!
-//! Obsidian documents what its operators do, not every mix of types. Where it is silent, this is what
-//! was chosen:
-//!
-//! - Texts are equal when they are the same, case included. A link is its text, brackets included.
-//! - A list equals no text, not even a list of one: `.contains("…")` asks for an item.
-//! - A number equals a text that spells it, since `front` keeps codes such as `007` as texts.
-//! - A property the note does not have equals nothing, so `!=` keeps the note.
-//! - `<`, `>` and the like are false when either side is neither a number nor a date.
-
 use std::cmp::Ordering;
 
 use super::{
@@ -17,28 +6,21 @@ use super::{
 };
 use crate::{front::PropertyValue, lang::fold, path::VaultPath};
 
-/// What a filter may ask about a note.
 pub trait RowFacts {
-    /// The property written with this name; `Null` when it is there without a value.
     fn property(&self, name: &str) -> Option<PropertyValue>;
     fn path(&self) -> &VaultPath;
-    /// The tags of its text and of its properties, with or without their `#`.
     fn tags(&self) -> Vec<String>;
 }
 
-/// Whether the filter keeps the note. What is not supported filters nothing: a note is left out only
-/// when the parts that are known are enough to say so. To run it on many notes, `compile` it once.
 pub fn evaluate(filter: &BaseFilter, row: &dyn RowFacts) -> bool {
     compile(filter).keeps(row)
 }
 
 impl Expr {
-    /// Whether the note passes; see `evaluate`.
     pub fn keeps(&self, row: &dyn RowFacts) -> bool {
         self.holds(row) != Some(false)
     }
 
-    /// `None` when it depends on an expression that is not supported.
     fn holds(&self, row: &dyn RowFacts) -> Option<bool> {
         Some(match self {
             Expr::Unsupported(_) => return None,
@@ -63,7 +45,6 @@ impl Expr {
                 _ => false,
             },
             Expr::Compare { left, cmp, right } => match left {
-                // `VaultPath` gives extensions in lowercase.
                 Operand::Extension => {
                     let same = matches!(right, Literal::Text(e) if e.to_lowercase() == row.path().extension());
                     same == (*cmp == Cmp::Eq)
@@ -74,7 +55,6 @@ impl Expr {
     }
 }
 
-/// `and` (`or`) is settled by its first false (true) part, whatever the unknown ones are.
 fn decide(list: &[Expr], settles: bool, row: &dyn RowFacts) -> Option<bool> {
     let mut known = true;
     for expr in list {
@@ -87,7 +67,6 @@ fn decide(list: &[Expr], settles: bool, row: &dyn RowFacts) -> Option<bool> {
     known.then_some(!settles)
 }
 
-/// `tag` is `wanted`, or nested in it. Case does not count, as in Obsidian.
 fn is_tag(tag: &str, wanted: &str) -> bool {
     let key = |s: &str| s.trim_start_matches('#').to_lowercase();
     let (tag, wanted) = (key(tag), key(wanted));
@@ -114,7 +93,6 @@ fn equals(value: &PropertyValue, with: &Literal) -> bool {
     }
 }
 
-/// How two numbers or two dates compare.
 fn order(value: &PropertyValue, with: &Literal) -> Option<Ordering> {
     match (value, with) {
         (PropertyValue::Number(a), Literal::Number(b)) => a.partial_cmp(b),
@@ -128,19 +106,14 @@ fn number(text: &str) -> Option<f64> {
     text.trim().parse().ok().filter(|n: &f64| n.is_finite())
 }
 
-/// The order of two values in a column. Values without content come last, whatever the direction. Then
-/// checkboxes, numbers, and texts without regard to case or accents; dates are texts in the right order.
-/// To sort many rows, make each `SortKey` once.
 pub fn sort_order(a: Option<&PropertyValue>, b: Option<&PropertyValue>, descending: bool) -> Ordering {
     SortKey::of(a).order(&SortKey::of(b), descending)
 }
 
-/// A value as `sort_order` compares it.
 #[derive(Clone, Debug)]
 pub enum SortKey {
     Bool(bool),
     Number(f64),
-    /// Without case nor accents.
     Text(String),
     Empty,
 }
@@ -150,7 +123,6 @@ impl SortKey {
         match value {
             Some(PropertyValue::Bool(b)) => SortKey::Bool(*b),
             Some(PropertyValue::Number(n)) => SortKey::Number(*n),
-            // The brackets of a link are not part of its name.
             Some(value) if !value.is_empty() => SortKey::Text(fold(value.text().trim_start_matches("[["))),
             _ => SortKey::Empty,
         }

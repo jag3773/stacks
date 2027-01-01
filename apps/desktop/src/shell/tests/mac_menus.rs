@@ -1,10 +1,7 @@
-//! The menu bar of a Mac: what it holds, where its entries act, and what they close.
-
 use super::mac_keys::{Cx, note, open};
 use super::*;
 use gpui::OwnedMenuItem;
 
-/// The name of an action, by the entry of the menu bar that runs it.
 fn entries(cx: &mut Cx) -> Vec<(String, String, Box<dyn gpui::Action>)> {
     let menus = cx.update(|_, cx| cx.get_menus()).unwrap();
     menus
@@ -19,7 +16,6 @@ fn entries(cx: &mut Cx) -> Vec<(String, String, Box<dyn gpui::Action>)> {
         .collect()
 }
 
-/// Chooses an entry of the menu bar, as macOS does: the action goes to what has the keys.
 fn choose(cx: &mut Cx, title: &str, name: &str) {
     let (.., action) = entries(cx).into_iter().find(|(menu, entry, _)| menu == title && entry == name).unwrap();
     cx.update(|window, cx| window.dispatch_action(action, cx));
@@ -34,11 +30,9 @@ fn the_menu_bar_has_the_menus_of_a_mac_app(cx: &mut TestAppContext) {
     let menus: Vec<String> =
         cx.update(|_, cx| cx.get_menus()).unwrap().iter().map(|menu| menu.name.to_string()).collect();
     assert_eq!(menus, ["Stacks", "Fichier", "Édition", "Présentation", "Aller", "Fenêtre", "Aide"]);
-    // On a note, no entry is greyed out: each has something that answers it.
     for (menu, name, action) in entries(cx) {
         assert!(cx.update(|window, cx| window.is_action_available(action.as_ref(), cx)), "{menu} › {name}");
     }
-    // The keys read beside the entries are those in force.
     let keys = |cx: &mut Cx, action: &dyn gpui::Action| cx.update(|_, cx| keys::of(cx, action));
     for (menu, name, wanted) in [
         ("Stacks", "Masquer Stacks", "secondary-h"),
@@ -51,7 +45,6 @@ fn the_menu_bar_has_the_menus_of_a_mac_app(cx: &mut TestAppContext) {
         let (.., action) = entries(cx).into_iter().find(|(m, n, _)| m == menu && n == name).expect(name);
         assert_eq!(keys(cx, action.as_ref()), keys::show(wanted), "{menu} › {name}");
     }
-    // A changed shortcut shows in the menu too.
     shell.update(cx, |s, cx| s.key_set("editor::Undo", "secondary-shift-u".into(), &[], cx));
     let (.., undo) = entries(cx).into_iter().find(|(_, name, _)| name == "Annuler").unwrap();
     assert_eq!(keys(cx, undo.as_ref()), keys::show("secondary-shift-u"));
@@ -59,7 +52,6 @@ fn the_menu_bar_has_the_menus_of_a_mac_app(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.help.open));
 }
 
-/// Cut, Copy, Paste, Undo and Select All of the menu bar act on what has the keys: a note, a field, a table.
 #[gpui::test]
 fn the_edit_menu_acts_where_the_keys_are(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-edit-menu");
@@ -72,7 +64,6 @@ fn the_edit_menu_acts_where_the_keys_are(cx: &mut TestAppContext) {
     assert_eq!((copied(cx), note(&shell, cx)), ("mot".to_string(), String::new()));
     choose(cx, "Édition", "Annuler");
     assert_eq!(note(&shell, cx), "mot");
-    // The palette's field takes the text, not the note under it.
     cx.simulate_keystrokes("secondary-p");
     choose(cx, "Édition", "Coller");
     choose(cx, "Édition", "Coller");
@@ -80,7 +71,6 @@ fn the_edit_menu_acts_where_the_keys_are(cx: &mut TestAppContext) {
     choose(cx, "Édition", "Copier");
     assert_eq!((copied(cx), note(&shell, cx)), ("motmot".to_string(), "mot".to_string()));
     cx.simulate_keystrokes("escape");
-    // A table: its cells.
     open(&shell, cx, &root.join("t.csv"));
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().expect("the table is shown"));
     shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx), cx));
@@ -94,7 +84,6 @@ fn the_edit_menu_acts_where_the_keys_are(cx: &mut TestAppContext) {
     assert_eq!(sheet.read_with(cx, |s, _| s.table().row(1).join("|")), "1|2");
 }
 
-/// macOS adds « Enter Full Screen » to the View menu: ours is not there a second time, and its key works.
 #[gpui::test]
 fn full_screen_is_in_the_menu_once(cx: &mut TestAppContext) {
     let (_root, _shell, cx, _config) = start(cx, "mac-full-screen");
@@ -108,7 +97,6 @@ fn full_screen_is_in_the_menu_once(cx: &mut TestAppContext) {
     assert!(ours.is_empty(), "{ours:?}");
 }
 
-/// The guide is in the Help menu, and the palette has it.
 #[gpui::test]
 fn the_help_menu_opens_the_guide(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "mac-guide");
@@ -118,7 +106,6 @@ fn the_help_menu_opens_the_guide(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url().as_deref(), Some(crate::shell::settings_page::GUIDE));
 }
 
-/// The Edit and Window menus act in a dialog, on its fields; the other menus wait for it to be answered.
 #[gpui::test]
 fn the_edit_menu_acts_in_a_dialog(cx: &mut TestAppContext) {
     use crate::views::library::add::Add;
@@ -139,8 +126,6 @@ fn the_edit_menu_acts_in_a_dialog(cx: &mut TestAppContext) {
     assert!(!shell.read_with(cx, |s, _| s.pane().settings() || s.help.open));
 }
 
-/// A menu's command, chosen while a list is open over the page: the list closes, and the command has the page and the
-/// keys. What the list showed as a preview is taken back.
 #[gpui::test]
 fn a_menu_closes_the_list_over_the_page(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-lists");
@@ -170,12 +155,10 @@ fn a_menu_closes_the_list_over_the_page(cx: &mut TestAppContext) {
         choose(cx, "Fichier", "Fermer l'onglet");
         assert!(!shell.read_with(cx, |s, _| s.pane().settings()));
     }
-    // A command that opens a list takes the place of the one there.
     shell.update_in(cx, |s, window, cx| s.name_vault(window, cx));
     settle(cx);
     choose(cx, "Présentation", "Palette des commandes…");
     assert!(cx.update(|_, cx| !shell.read(cx).palette.as_ref().unwrap().read(cx).runs().is_empty()));
-    // Tab stays in the list.
     cx.simulate_keystrokes("tab");
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.palette.is_some()));

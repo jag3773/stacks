@@ -1,5 +1,3 @@
-//! Which attachment is a source's main file, ported from the plugin's `attachments.test.ts`.
-
 use library::attachments::{by_preference, extension_of, format_rank, parse_format_list, parse_formats, pick_main};
 
 fn formats(list: &[&str]) -> Vec<String> {

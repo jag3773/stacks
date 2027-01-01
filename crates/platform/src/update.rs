@@ -1,7 +1,3 @@
-//! New version: a request to GitHub's API at most once a day, then, on
-//! request, download and install. Nothing else leaves the app, and it gives
-//! only "stacks" as its client name.
-
 use std::{
     fs::{DirBuilder, File},
     io,
@@ -17,37 +13,25 @@ use crate::command;
 use logic::lang::tr;
 
 const DAY: u64 = 24 * 3600;
-/// A release's files arrive a quarter of an hour after it: check again sooner.
 const HOUR: u64 = 3600;
 
-/// A version newer than the one running.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Release {
     pub version: String,
-    /// URL of the file to install for this system and this installation; `None` if the app
-    /// cannot update itself (or if the file is not published yet).
     pub asset: Option<String>,
-    /// SHA-256 sum (hex) of this file, as GitHub publishes it with the release.
     pub sha256: Option<String>,
 }
 
-/// Why there is no answer about the latest version.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Silence {
-    /// GitHub cannot be reached.
     Offline,
-    /// It has no published version.
     None,
-    /// It answered with an error: too many requests from this address, most often.
     Refused,
-    /// Its answer makes no sense here.
     Unreadable,
-    /// The `curl` program is not installed.
     NoCurl,
 }
 
 impl Silence {
-    /// What `curl` says of a request that failed: its exit code, and its message for an HTTP error (22).
     fn of(code: Option<i32>, stderr: &str) -> Self {
         match code {
             Some(22) if stderr.contains("404") => Silence::None,
@@ -80,13 +64,10 @@ impl Silence {
     }
 }
 
-/// Page to download the latest version from.
 pub fn releases_url() -> String {
     format!("{}/releases/latest", env!("CARGO_PKG_REPOSITORY"))
 }
 
-/// URL of the latest release. `STACKS_RELEASES_API` replaces it (update tests, the QA recipe's
-/// fake feed), but only by a `file://` or `https://` address: never plain `http`.
 fn api_url() -> String {
     let default = || {
         let repo = env!("CARGO_PKG_REPOSITORY").replace("https://github.com/", "https://api.github.com/repos/");
@@ -102,15 +83,11 @@ fn local_or_https(url: &str) -> bool {
     url.starts_with("file://") || url.starts_with("https://")
 }
 
-/// The file to install only comes from this repository's releases, and over HTTPS end to end
-/// (`curl` follows redirects: without `--proto-redir`, an `http://` URL would get through).
-/// While the feed is overridden, a `file://` address is also accepted (the fake feed of the QA recipe).
 fn trusted(url: &str) -> bool {
     url.strip_prefix(env!("CARGO_PKG_REPOSITORY")).is_some_and(|rest| rest.starts_with("/releases/download/"))
         || (url.starts_with("file://") && std::env::var("STACKS_RELEASES_API").is_ok_and(|feed| local_or_https(&feed)))
 }
 
-/// `curl` for `url`: its own protocol only, and redirects only to HTTPS.
 fn curl(url: &str) -> Command {
     let mut curl = command("curl");
     let proto = if url.starts_with("file://") { "=file" } else { "=https" };
@@ -118,9 +95,6 @@ fn curl(url: &str) -> Command {
     curl
 }
 
-/// Version newer than the one running, if GitHub knows one. The result of the
-/// last check is kept in the config's `update` file: within 24 h, it is
-/// reread instead of redoing the request. Blocking: run off the UI thread.
 pub fn check() -> Option<Release> {
     let now = now();
     let (at, known) = parse_state(&config::load(config::File::Update));
@@ -132,22 +106,17 @@ pub fn check() -> Option<Release> {
         config::keep(config::File::Update, &state_text(now, &found));
         found
     } else {
-        // Offline, or without `curl`: nothing is recorded, the next start tries again.
         known
     };
     is_new(&latest).then(|| only_if_installable(latest, installable))
 }
 
-/// Check asked by hand: the latest published version, without waiting for the 24 h, or why
-/// there is none. It is recorded like an ordinary check. Blocking: run
-/// off the UI thread.
 pub fn check_now() -> Result<Release, Silence> {
     let found = fetch()?;
     config::keep(config::File::Update, &state_text(now(), &found));
     Ok(found)
 }
 
-/// This published version is newer than the one running.
 pub fn is_new(release: &Release) -> bool {
     newer(env!("CARGO_PKG_VERSION"), &release.version)
 }
@@ -156,17 +125,11 @@ fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// The check kept in the `update` file can come from another installation on the same
-/// machine (the zip next to the installer, `stacks-git` after the package): its file to install
-/// only counts if this one knows how to use it.
 fn only_if_installable(release: Release, installable: bool) -> Release {
     if installable { release } else { Release { asset: None, sha256: None, ..release } }
 }
 
-/// Downloads the release's file, checks its sum and installs it. `Ok`: the new
-/// program relaunches itself, the app can quit. Blocking: run off the UI thread.
 pub fn install(url: &str, sha256: Option<&str>) -> Result<(), String> {
-    // Tests do not go on the network and install nothing.
     if cfg!(any(test, feature = "testing")) {
         return Err("no installation in tests".into());
     }
@@ -182,17 +145,12 @@ pub fn install(url: &str, sha256: Option<&str>) -> Result<(), String> {
     let installed = run(curl(url).args(["-fL", "--max-time", "900", "-A", "stacks", "-o"]).arg(&file).arg(url))
         .and_then(|()| verify(&file, sha256))
         .and_then(|()| apply(&file));
-    // A file refused or whose installation failed does not stay in the temporary folder;
-    // after a success, it stays: the installer still reads it once the app has quit.
     if installed.is_err() {
         let _ = std::fs::remove_dir_all(&dir);
     }
     installed
 }
 
-/// A new folder, ours alone (`0700`), in the temporary folder. The name is not
-/// predictable and creation fails if it exists: on Linux, `/tmp` is shared, and another
-/// user could otherwise replace the file before `pkexec` installs it.
 fn private_dir() -> io::Result<PathBuf> {
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
     for n in 0..100 {
@@ -212,7 +170,6 @@ fn private_dir() -> io::Result<PathBuf> {
     Err(io::Error::new(io::ErrorKind::AlreadyExists, tr("no free folder", "aucun dossier libre")))
 }
 
-/// The SHA-256 sum of the downloaded file is the one GitHub published.
 fn verify(file: &Path, expected: &str) -> Result<(), String> {
     let mut hasher = Sha256::new();
     io::copy(&mut File::open(file).map_err(|e| e.to_string())?, &mut hasher).map_err(|e| e.to_string())?;
@@ -227,10 +184,6 @@ fn verify(file: &Path, expected: &str) -> Result<(), String> {
     }
 }
 
-// ponytail: `curl` (shipped with macOS, Windows 10 and most Linuxes) rather than an
-// HTTP and TLS library as a dependency; without it, the app simply reports nothing.
-// The file is checked against the SHA-256 sum GitHub publishes with the release: it protects
-// the download, not the GitHub account itself. Sign the versions (minisign key) if the app grows.
 fn fetch() -> Result<Release, Silence> {
     let url = api_url();
     let out = curl(&url)
@@ -245,7 +198,6 @@ fn fetch() -> Result<Release, Silence> {
     release_of(&String::from_utf8_lossy(&out.stdout), asset_name()).ok_or(Silence::Unreadable)
 }
 
-/// Runs the command and waits; on failure, the last line of its error message.
 fn run(command: &mut Command) -> Result<(), String> {
     let out = command.stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
     if out.status.success() {
@@ -256,7 +208,6 @@ fn run(command: &mut Command) -> Result<(), String> {
 }
 
 #[cfg(any(windows, target_os = "macos"))]
-/// Relaunches `program` once this process has quit.
 #[cfg(not(windows))]
 fn relaunch(program: &str, args: &[&Path]) -> Result<(), String> {
     Command::new("sh")
@@ -272,14 +223,11 @@ fn relaunch(program: &str, args: &[&Path]) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Windows: the version's installer, silent. It replaces `stacks.exe` (closing it
-/// if still running) then relaunches the app (`/RELAUNCH=1`, read by `packaging/windows/stacks.iss`).
 #[cfg(windows)]
 fn apply(file: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     Command::new(file)
         .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH=1"])
-        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: the installer outlives the app that launched it.
         .creation_flags(0x0000_0208)
         .stdin(Stdio::null())
         .spawn()
@@ -287,15 +235,12 @@ fn apply(file: &Path) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Only an app installed by its installer (which leaves `unins000.exe` beside it) can
-/// update this way, not the zip one nor the `cargo install` one.
 #[cfg(windows)]
 fn asset_name() -> Option<&'static str> {
     let exe = std::env::current_exe().ok()?;
     exe.with_file_name("unins000.exe").is_file().then_some("stacks-windows-x86_64-setup.exe")
 }
 
-/// The `.app` bundle that contains this program.
 #[cfg(target_os = "macos")]
 fn app_bundle() -> Option<std::path::PathBuf> {
     std::env::current_exe().ok()?.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(Path::to_path_buf)
@@ -306,7 +251,6 @@ fn asset_name() -> Option<&'static str> {
     app_bundle().map(|_| "stacks-macos.dmg")
 }
 
-/// macOS: replaces `Stacks.app` with the one from the disk image, then relaunches the app.
 #[cfg(target_os = "macos")]
 fn apply(file: &Path) -> Result<(), String> {
     let app = app_bundle().ok_or("not running from an app bundle")?;
@@ -314,9 +258,6 @@ fn apply(file: &Path) -> Result<(), String> {
     relaunch("open", &[&app])
 }
 
-/// Copies `Stacks.app` from the disk image next to `app` (same volume, so the rename is
-/// atomic), then swaps it with the old one. On failure, the old one stays in place. The
-/// running program keeps running: its file is not deleted while it holds it open.
 #[cfg(target_os = "macos")]
 fn replace_app(dmg: &Path, app: &Path) -> Result<(), String> {
     let dir = app.parent().ok_or("no parent folder")?;
@@ -355,8 +296,6 @@ fn apply(_: &Path) -> Result<(), String> {
     Err("not supported on this system".into())
 }
 
-/// The published release: its number (`v0.2.0` gives `0.2.0`) and the URL of the file named
-/// `asset`, if it is there. Nothing for a draft or a prerelease.
 fn release_of(json: &str, asset: Option<&str>) -> Option<Release> {
     let release: serde_json::Value = serde_json::from_str(json).ok()?;
     let flag = |key| release[key].as_bool().unwrap_or(false);
@@ -373,7 +312,6 @@ fn release_of(json: &str, asset: Option<&str>) -> Option<Release> {
     })
 }
 
-/// `latest` is an `X.Y.Z` number strictly greater than `current`.
 fn newer(current: &str, latest: &str) -> bool {
     let parts = |v: &str| -> Option<Vec<u64>> {
         let parts: Vec<u64> = v.trim().split('.').map(|p| p.parse().ok()).collect::<Option<_>>()?;
@@ -382,8 +320,6 @@ fn newer(current: &str, latest: &str) -> bool {
     matches!((parts(current), parts(latest)), (Some(c), Some(l)) if l > c)
 }
 
-/// Content of the `update` file: the time of the last check (seconds since 1970), the
-/// version found, the URL of its file, then its sum. Unreadable or missing: never checked.
 fn parse_state(text: &str) -> (u64, Release) {
     let mut lines = text.lines().map(str::trim);
     let at = lines.next().and_then(|l| l.parse().ok()).unwrap_or(0);
@@ -417,7 +353,6 @@ mod tests {
         let ok = format!("{}/releases/download/v1/stacks.exe", env!("CARGO_PKG_REPOSITORY"));
         assert!(trusted(&ok));
         assert!(!trusted("http://evil/releases/download/x") && !trusted("https://evil/stacks.exe"));
-        // Without the override, `file://` is not trusted.
         assert!(!trusted("file:///tmp/stacks.exe") || std::env::var("STACKS_RELEASES_API").is_ok());
     }
 
@@ -438,14 +373,11 @@ mod tests {
         let dmg = release(Some("stacks-macos.dmg"));
         assert_eq!(dmg.asset.as_deref(), Some("https://x/stacks-macos.dmg"));
         assert_eq!(dmg.sha256.as_deref(), Some("ab12"));
-        // No published sum: nothing to compare, installation will be refused.
         assert_eq!(release(Some("stacks-x86_64.pkg.tar.zst")).sha256, None);
-        // This system's file is not (yet) published.
         assert_eq!(release(Some("stacks-windows-x86_64-setup.exe")).asset, None);
         assert_eq!(release_of(r#"{"tag_name": "0.3.1"}"#, Some("a")).unwrap().version, "0.3.1");
         assert_eq!(release_of(r#"{"tag_name": "v0.3.0-rc1", "prerelease": true}"#, None), None);
         assert_eq!(release_of(r#"{"tag_name": "v0.3.0", "draft": true}"#, None), None);
-        // Error response or gibberish: nothing.
         assert_eq!(release_of(r#"{"message": "Not Found"}"#, None), None);
         assert_eq!(release_of("<html>", None), None);
     }
@@ -473,7 +405,6 @@ mod tests {
         let dir = private_dir().unwrap();
         let file = dir.join("a");
         std::fs::write(&file, "abc").unwrap();
-        // SHA-256 of "abc".
         let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         assert!(verify(&file, abc).is_ok());
         assert!(verify(&file, &abc.to_uppercase()).is_ok());
@@ -481,7 +412,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// The download folder is new and closed to other users.
     #[cfg(unix)]
     #[test]
     fn downloads_into_a_private_folder() {
@@ -511,13 +441,11 @@ mod tests {
         assert_eq!(parse_state(&state_text(1_730_000_000, &found)), (1_730_000_000, found));
         let bare = Release { version: "0.2.0".into(), ..Default::default() };
         assert_eq!(parse_state(&state_text(5, &bare)), (5, bare));
-        // The old format (without URL), then empty or unreadable: never checked.
         assert_eq!(parse_state("1730000000\n0.2.0\n").1.version, "0.2.0");
         assert_eq!(parse_state(""), (0, Release::default()));
         assert_eq!(parse_state("pas un nombre\n0.2.0").0, 0);
     }
 
-    /// On a real macOS: the disk image replaces the installed app, and nothing is left behind.
     #[cfg(target_os = "macos")]
     #[test]
     fn replaces_the_app_from_a_disk_image() {
@@ -542,7 +470,6 @@ mod tests {
         assert_eq!(fs::read_to_string(program(&dir.join("Applications"))).unwrap(), "nouvelle");
         let left: Vec<_> = fs::read_dir(dir.join("Applications")).unwrap().flatten().collect();
         assert_eq!(left.len(), 1, "neither .new nor .old may be left");
-        // An unreadable disk image: the installed app stays as it is.
         fs::write(dir.join("bad.dmg"), "pas un disque").unwrap();
         assert!(replace_app(&dir.join("bad.dmg"), &installed).is_err());
         assert_eq!(fs::read_to_string(program(&dir.join("Applications"))).unwrap(), "nouvelle");

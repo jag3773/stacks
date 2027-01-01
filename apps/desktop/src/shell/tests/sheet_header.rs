@@ -1,8 +1,5 @@
 use super::*;
 
-/// The table's head (serif name, "N rows · M columns", three pills, copy, export) never overlaps itself and
-/// stays above the grid: a long name without a space, a header alone, one cell, a file of 300 columns,
-/// at 420, 860 and 1,600 px and at zoom 11, 16 and 32.
 #[gpui::test]
 fn the_table_head_stays_above_the_grid(cx: &mut TestAppContext) {
     let root = TempDir::new("sheet-header");

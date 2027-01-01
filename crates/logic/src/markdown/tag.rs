@@ -1,10 +1,5 @@
-//! What a `#tag` is made of.
-
-/// Length of the tag at the start of `rest`, its `#` included. As in Obsidian: letters, digits, `_`, `-`, `/` for a
-/// tag inside another, emoji; and something else than digits.
 pub(super) fn tag_len(rest: &str) -> Option<usize> {
     let name = rest.strip_prefix('#')?;
-    // `#️⃣` is one sign.
     if name.starts_with(['\u{fe0f}', '\u{20e3}']) {
         return None;
     }
@@ -17,7 +12,6 @@ fn is_tag_char(c: char) -> bool {
         '_' | '-' | '/' => true,
         _ if c.is_alphanumeric() => true,
         _ if c.is_ascii() || c.is_whitespace() || c.is_control() => false,
-        // The punctuation of the other scripts, in its Unicode blocks. The joiner of emoji stays.
         '\u{200d}' => true,
         '«' | '»' | '¡' | '¿' | '·' | '§' | '¶' => false,
         '\u{2000}'..='\u{206f}' | '\u{2e00}'..='\u{2e7f}' | '\u{3000}'..='\u{303f}' | '\u{ff00}'..='\u{ff65}' => false,

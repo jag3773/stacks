@@ -1,6 +1,3 @@
-//! Another program changes, breaks or deletes a note while the app rewrites it: a cell of a list, a split, a merge,
-//! what leaves the trash, `:w` and `:wq`.
-
 use super::properties::{Window, open};
 use super::*;
 use crate::views::base::ListView;
@@ -21,7 +18,6 @@ pub(super) fn said(w: &mut Window) -> Vec<String> {
     w.shell.read_with(w.cx, |s, _| s.toasts.iter().map(|t| t.text.to_string()).collect())
 }
 
-/// What a cell of a note becomes: `text` on the disk, `now` written there while the cell is typed in.
 fn cell(cx: &mut TestAppContext, name: &str, text: &[u8], now: Option<&[u8]>, typed: &str) -> (Vec<u8>, Vec<String>) {
     let mut w = open(cx, name, "# Fiche\n");
     let note = w.root.join("X.md");
@@ -44,10 +40,8 @@ fn a_cell_changes_its_property_alone(cx: &mut TestAppContext) {
     for (n, (text, wanted)) in [
         ("---\r\nstatut: lu\r\nb: 1  \r\n---\r\nx\r\n", "---\r\nstatut: vu\r\nb: 1  \r\n---\r\nx\r\n"),
         ("\u{feff}---\nstatut: lu\n---\nx", "\u{feff}---\nstatut: vu\n---\nx"),
-        // Written in other letters: two properties that differ by them alone would be one trap more.
         ("---\nStatut: lu # ici\n---\nx", "---\nStatut: lu # ici\n---\nx"),
         ("x\r\ny\r\n", "---\r\nstatut: vu\r\n---\r\nx\r\ny\r\n"),
-        // The front matter is never closed: it is text, and stays so.
         ("---\nstatut: lu\n\nx\n", "---\nstatut: lu\n\nx\n"),
     ]
     .into_iter()
@@ -106,7 +100,6 @@ fn a_split_never_replaces_a_note_the_app_does_not_know_yet(cx: &mut TestAppConte
     w.typed("Suite");
     w.keys("enter");
     assert_eq!(fs::read_to_string(w.root.join("suite.md")).unwrap(), "à eux");
-    // By the names in the folder: on a Mac, `Suite.md` is this same file.
     let names = fs::read_dir(&w.root).unwrap().flatten().map(|entry| entry.file_name().into_string().unwrap());
     assert_eq!(names.filter(|name| name.to_lowercase() == "suite.md").collect::<Vec<_>>(), ["suite.md"]);
     assert_eq!(w.saved(), "# Fiche\n\nun\n");
@@ -132,7 +125,6 @@ fn a_merge_carries_what_was_typed_a_moment_ago_and_undoing_it_loses_no_word(cx: 
     merge(&mut w, "andy");
     let merged = "# Andy Clark\n\n# Fiche\ntapé\n";
     assert_eq!(fs::read_to_string(w.root.join("Andy Clark.md")).unwrap(), merged);
-    // Words typed in the note after the merge, then the merge undone: both notes are there, and the words.
     let end = w.text().len();
     w.shell.update_in(w.cx, |s, window, cx| {
         let editor = s.pane().editor.clone();
@@ -199,7 +191,6 @@ fn a_note_vim_cannot_save_stays_open(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_merge_is_undone_in_its_own_vault_only(cx: &mut TestAppContext) {
     let mut w = open(cx, "merge-vaults", "# Fiche\n");
-    // Another vault whose trash holds a note of the same name.
     let other = w.root.with_file_name(format!("{}-autre", w.root.file_name().unwrap().to_string_lossy()));
     let _ = fs::remove_dir_all(&other);
     fs::create_dir_all(other.join(".trash")).unwrap();
@@ -210,7 +201,6 @@ fn a_merge_is_undone_in_its_own_vault_only(cx: &mut TestAppContext) {
     w.cx.dispatch_action(crate::actions::UndoMerge);
     w.settle();
     assert!(!other.join("Fiche.md").exists() && other.join(".trash/Fiche.md").exists());
-    // The vault is left while the merge is still at work: what it did is not told to the other one.
     let back = w.root.to_path_buf();
     w.shell.update_in(w.cx, |s, window, cx| s.switch_to(back, window, cx));
     w.settle();

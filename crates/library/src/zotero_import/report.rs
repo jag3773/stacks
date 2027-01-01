@@ -1,6 +1,3 @@
-//! The report of an import, as Markdown: the counts, then each list that needs a look. In the plugin's
-//! English, but for the reasons the plan gives, which are in the user's language.
-
 use std::collections::HashSet;
 
 use logic::path::VaultPath;
@@ -14,11 +11,9 @@ use crate::{
     settings::ImportChoices,
 };
 
-/// What an import did, for its report.
 pub struct Done<'a> {
     pub backup: &'a ImportBackup,
     pub left: &'a [Left],
-    /// How many notes have the metadata of their record.
     pub updated: usize,
 }
 
@@ -26,7 +21,6 @@ fn link(path: &VaultPath) -> String {
     format!("[[{}]]", path.as_str().strip_suffix(".md").unwrap_or(path.as_str()))
 }
 
-/// Lines of Markdown.
 #[derive(Default)]
 struct Page(Vec<String>);
 
@@ -39,7 +33,6 @@ impl Page {
         self.0.push(format!("| {name} | {count} |"));
     }
 
-    /// A list under a heading that counts it, in order. An empty one is left out.
     fn section(&mut self, heading: &str, items: impl IntoIterator<Item = String>, note: &str) {
         let mut items: Vec<String> = items.into_iter().map(|item| format!("- {item}")).collect();
         if items.is_empty() {
@@ -54,7 +47,6 @@ impl Page {
     }
 }
 
-/// The report of an import, or its preview when nothing is done yet.
 pub fn import_report_markdown(plan: &ImportPlan, choices: &ImportChoices, done: Option<&Done>) -> String {
     let (r, zotero) = (&plan.report, plan.source == "Zotero");
     let either = |a: &'static str, b: &'static str| if zotero { a } else { b };
@@ -99,7 +91,6 @@ pub fn import_report_markdown(plan: &ImportPlan, choices: &ImportChoices, done: 
     page.section(
         either("Citekeys that changed in Better BibTeX", "Citekeys that differ from the file"),
         r.key_changes.iter().map(|k| {
-            // Since the plan, the note may have changed or its new name been taken.
             let renamed = done.map_or(k.renamed, |_| renamed.contains(k.note.as_str()));
             let outcome = match k.reason {
                 _ if renamed => " (renamed)".to_string(),
@@ -121,7 +112,6 @@ pub fn import_report_markdown(plan: &ImportPlan, choices: &ImportChoices, done: 
     page.0.join("\n") + "\n"
 }
 
-/// The table of counts: of what was done, or of what would be.
 fn counts(
     page: &mut Page,
     plan: &ImportPlan,
@@ -185,7 +175,6 @@ fn notes_and_files(page: &mut Page, plan: &ImportPlan) {
     );
 }
 
-/// The fields the import does not read. For a file, with the first records that have each.
 fn unmapped(page: &mut Page, r: &ImportReport, zotero: bool) {
     let line = |(field, records): (&String, &Vec<String>)| {
         let count = records.len();

@@ -1,6 +1,3 @@
-//! The rows of the panel: an icon column that lines the names up in the tree, a name that keeps its room
-//! before its folder in the recent list, measured at several panel widths and zooms.
-
 use super::*;
 
 fn bounds(cx: &mut gpui::VisualTestContext, name: String) -> Option<gpui::Bounds<gpui::Pixels>> {
@@ -9,8 +6,6 @@ fn bounds(cx: &mut gpui::VisualTestContext, name: String) -> Option<gpui::Bounds
     cx.debug_bounds(leak(name))
 }
 
-/// Folders, notes, a table, a diagram and a picture of the root: the names start at the same x, after the
-/// same 16 px icon column, in every folder's depth and at every zoom.
 #[gpui::test]
 fn the_tree_lines_names_up_after_an_icon(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "panel-tree");
@@ -53,7 +48,6 @@ fn the_tree_lines_names_up_after_an_icon(cx: &mut TestAppContext) {
                 "{name} is off the column: {left:?}"
             );
         }
-        // The long name is cut inside its row.
         let long = "Long ".repeat(40);
         let text =
             bounds(cx, format!("nav-name-{}", long.trim_end())).or_else(|| bounds(cx, format!("nav-name-{long}")));
@@ -61,14 +55,11 @@ fn the_tree_lines_names_up_after_an_icon(cx: &mut TestAppContext) {
             assert!(text.right() <= panel.right() + px(0.5), "{text:?} {panel:?}");
         }
     }
-    // Open: the folder's content is one depth deeper, its icon and name still in a column of their own.
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Dossier/Dedans.md"), window, cx));
     cx.run_until_parked();
     let (inside, folder) =
         (bounds(cx, "nav-icon-Dedans".into()).unwrap(), bounds(cx, "nav-icon-Dossier".into()).unwrap());
     assert!(inside.left() > folder.left(), "{inside:?} {folder:?}");
-    // The rows are 28 px high with 8 px of sheet on each side: the icon of a root folder starts after that
-    // margin and the row's own 8 px (the indent is 16 px a level, whatever the zoom).
     let (panel, row) = (bounds(cx, "nav-panel".into()).unwrap(), bounds(cx, "nav-row-Dossier".into()).unwrap());
     let ui = shell.read_with(cx, |s, _| s.theme.px(1.));
     assert!((row.size.height - ui * 28.).abs() < px(0.5), "{row:?}");
@@ -76,8 +67,6 @@ fn the_tree_lines_names_up_after_an_icon(cx: &mut TestAppContext) {
     assert!((inside.left() - folder.left() - px(16.)).abs() < px(0.5), "{inside:?} {folder:?}");
 }
 
-/// The recent list: while the folder is shown, the name is whole (as wide as the same name alone); the folder
-/// gives way first, and is hidden under its minimum.
 #[gpui::test]
 fn the_recent_name_keeps_its_room_before_its_folder(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "panel-recent");
@@ -117,7 +106,6 @@ fn the_recent_name_keeps_its_room_before_its_folder(cx: &mut TestAppContext) {
             );
             assert!(why.right() <= panel.right() + px(0.5), "{stem} at {width}: {why:?} {panel:?}");
         }
-        // A folder shown means the name is whole: as wide as it is when the panel is wide enough for both.
         let (text, why) =
             (bounds(cx, format!("nav-name-{name}")).unwrap(), bounds(cx, format!("nav-why-{name}")).unwrap());
         if why.size.width > px(0.) {
@@ -143,8 +131,6 @@ fn the_recent_name_keeps_its_room_before_its_folder(cx: &mut TestAppContext) {
     assert!(seen_folder && seen_hidden, "the widths should show the folder at least once and hide it at least once");
 }
 
-/// The vault search: the field has a line of its own, the panel's full width, so its hint is whole at 260 px
-/// (in French too, where it is longer); the chevron and the three settings are under it.
 #[gpui::test]
 fn the_vault_search_field_has_its_own_line(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "panel-search");
@@ -160,7 +146,6 @@ fn the_vault_search_field_has_its_own_line(cx: &mut TestAppContext) {
         let panel = bounds(cx, "nav-panel".into()).unwrap();
         let (field, chevron, regex) =
             ["vault-query", "vault-chevron", "vault-regex"].map(|id| bounds(cx, id.into()).unwrap()).into();
-        // The French hint, at 13 px, is about 150 px with its padding: whole from 260 px.
         assert!(field.size.width >= panel.size.width - px(24.), "{width}: {field:?} in {panel:?}");
         assert!(
             field.bottom() <= chevron.top() && field.bottom() <= regex.top(),
@@ -172,8 +157,6 @@ fn the_vault_search_field_has_its_own_line(cx: &mut TestAppContext) {
     }
 }
 
-/// Other files than notes carry their extension next to the name: whole and on the name's line at every panel
-/// width and zoom, the ellipsis in the name; notes and folders have none.
 #[gpui::test]
 fn a_file_keeps_its_extension_whole_when_its_name_is_cut(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "panel-ext");
@@ -208,7 +191,6 @@ fn a_file_keeps_its_extension_whole_when_its_name_is_cut(cx: &mut TestAppContext
                     "{file} at {width}: {name:?} {ext:?} {panel:?}"
                 );
                 assert!(ext.left() > name.left(), "{file} at {width}: the extension comes after the name");
-                // As wide as the extension alone: never cut.
                 let alone = file[dot..].chars().count() as f32;
                 assert!(ext.size.width >= px(alone * 3.), "{file} at {width}: {ext:?}");
             }
@@ -219,8 +201,6 @@ fn a_file_keeps_its_extension_whole_when_its_name_is_cut(cx: &mut TestAppContext
     }
 }
 
-/// The tree comes to the note opened once: scrolled away by hand afterwards, it stays where it was
-/// when anything else changes in the window.
 #[gpui::test]
 fn the_tree_scrolled_by_hand_stays_put(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "panel-scroll");
@@ -235,12 +215,10 @@ fn the_tree_scrolled_by_hand_stays_put(cx: &mut TestAppContext) {
             cx.update(|window, _| window.refresh());
             cx.run_until_parked();
         }
-        // How far the list is scrolled down.
         shell.read_with(cx, |s, _| -s.nav.scroll().0.borrow().base_handle.offset().y)
     };
     shell.update_in(cx, |s, window, cx| s.open(&root.join("N79.md"), window, cx));
     assert!(top(cx) > px(0.), "the tree comes to the note opened");
-    // Back to the top by the wheel, over the panel.
     let panel = bounds(cx, "nav-panel".into()).unwrap();
     cx.simulate_event(gpui::ScrollEvent {
         position: panel.center(),
@@ -248,7 +226,6 @@ fn the_tree_scrolled_by_hand_stays_put(cx: &mut TestAppContext) {
         ..Default::default()
     });
     assert_eq!(top(cx), px(0.), "scrolled by hand");
-    // Something else changes: the tree is not brought back to the note.
     shell.update(cx, |_, cx| cx.notify());
     assert_eq!(top(cx), px(0.), "the tree stays where it was scrolled");
 }

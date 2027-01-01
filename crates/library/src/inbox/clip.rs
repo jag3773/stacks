@@ -1,5 +1,3 @@
-//! Notes from a web clipper: the page is looked up, and what the clipper saved fills the rest.
-
 use logic::{front::PropertyValue, path::VaultPath};
 
 use super::{Inbox, Outcome};
@@ -22,15 +20,10 @@ use crate::{
     traits::LibraryError,
 };
 
-/// The page a clip is of: the first web address the settings' properties hold, alone or in a list.
 fn clip_url(p: &Properties, settings: &Settings) -> Option<String> {
     settings.url_properties.iter().find_map(|name| web_address(p.get(name))).map(String::from)
 }
 
-/// An address can be typed in the place of this value: there is none, or it shows that it was meant as an address and is
-/// not a whole one, by a broken scheme or a `www.` (`htp://quiet.example`, `www.quiet.example`). A dot shows nothing,
-/// whatever follows: `slides.pptx`, `jane.doe`, `livre.pdf#page=3` and `notes.old/page.md` look like a site too, and
-/// nobody may type over them unaware.
 fn awaits_address(v: &PropertyValue) -> bool {
     let PropertyValue::Text(text) = v else { return *v == PropertyValue::Null };
     let scheme = re!(r"^(?i:h+t+p+s?)(?::/*|//)\S+$");
@@ -38,7 +31,6 @@ fn awaits_address(v: &PropertyValue) -> bool {
     text.is_empty() || scheme.is_match(text) || www.is_match(text)
 }
 
-/// The DOI a clipper read from the page (`citation_doi`).
 fn clip_doi(p: &Properties, settings: &Settings) -> Option<String> {
     let doi = match p.get(settings.prop(PropertyKey::Doi)) {
         PropertyValue::Null => p.get("doi"),
@@ -48,9 +40,6 @@ fn clip_doi(p: &Properties, settings: &Settings) -> Option<String> {
 }
 
 impl Inbox {
-    /// The property where the address of a note goes, when the note has none: one of the settings' that waits for it,
-    /// otherwise the first that the note does not have. `None` for a note that has an address, whose properties cannot
-    /// be read, or where each of these properties holds something else.
     pub fn address_property(&self, note: &VaultPath) -> Option<String> {
         let settings = self.library.settings();
         let clipped = self.library.read_properties(note).ok()?;
@@ -74,20 +63,16 @@ impl Inbox {
         if data.is_none() && net.unreachable() {
             return Ok(Outcome::Offline);
         }
-        // The DOI finds the work even when the site turns programs away.
         if let Some(doi) = &doi
             && data.as_ref().is_none_or(|d| d.doi.is_none())
         {
             let work = lookup(&Identifier::new(IdentifierKind::Doi, doi), &*self.http, clock, &options).await.data;
             data = work.or(data);
         }
-        // What the clipper saved was read in the browser, so it is there even for a site that blocks
-        // programs: it fills the gaps, or stands in for the lookup.
         let clip = from_clip(&clipped, &settings.property_names, note.stem());
         let looked_up = data.is_some();
         let mut basis = data.map_or_else(|| clip.clone(), |data| fill_from_clip(data, &clip));
         basis.url.get_or_insert_with(|| url.clone());
-        // The page of a book that came back without the book, for a robot check.
         if basis.kind == "book" && basis.isbn.is_none() && basis.date.is_none() {
             let book = lookup_book_by_title(&basis.title, &basis.authors, &*self.http, clock, &options).await.data;
             if let Some(book) = book {
@@ -103,14 +88,12 @@ impl Inbox {
         if clip_url(&now, &settings).as_ref() != Some(&url) || clip_doi(&now, &settings) != doi {
             return Ok(Outcome::Changed);
         }
-        // The page itself is sought too: what the lookup found may have another address.
         let page = Sought { url: Some(&url), ..Sought::default() };
         for sought in [Sought::from(&basis), page] {
             if let Some(known) = library.find_existing_on_disk(&sought, Some(note))? {
                 return Ok(Outcome::Duplicate(known));
             }
         }
-        // The note keeps the property its address came from, so another clip of the page is recognised.
         let what = Completion {
             data: Some(&basis),
             status: Some(&settings.clip_status),
@@ -121,7 +104,6 @@ impl Inbox {
     }
 }
 
-/// A property as one text; a list has none.
 fn single(v: &PropertyValue) -> String {
     match v {
         PropertyValue::Text(_) | PropertyValue::Number(_) => trim(&as_text(v)).to_string(),
@@ -129,7 +111,6 @@ fn single(v: &PropertyValue) -> String {
     }
 }
 
-/// The names in a property: a list, a text of `[[links]]`, or one plain name.
 fn names(v: &PropertyValue) -> Vec<String> {
     let items = match v {
         PropertyValue::List(items) => items.iter().map(|i| trim(i).to_string()).collect(),
@@ -143,8 +124,6 @@ fn names(v: &PropertyValue) -> Vec<String> {
     items.into_iter().flat_map(split).filter(|name| !name.is_empty()).collect()
 }
 
-/// The metadata a clipper wrote in a note, under the library's names or under Web Clipper's own (`title`,
-/// `author`, `published`, `description`).
 pub fn from_clip(p: &Properties, own: &PropertyNames, fallback_title: &str) -> ReferenceData {
     let first = |key: PropertyKey, others: &[&str]| -> &PropertyValue {
         let all = std::iter::once(own.get(key)).chain(others.iter().copied()).map(|name| p.get(name));
@@ -170,10 +149,7 @@ pub fn from_clip(p: &Properties, own: &PropertyNames, fallback_title: &str) -> R
     }
 }
 
-/// A looked-up source, with the authors, date and abstract it lacks taken from the clip. An abstract cut
-/// short gives way to a longer one the clipper saved.
 pub fn fill_from_clip(mut found: ReferenceData, clip: &ReferenceData) -> ReferenceData {
-    // A page without a title comes back with its address in its place.
     if re!("(?i)^https?://").is_match(&found.title) && !clip.title.is_empty() {
         found.title.clone_from(&clip.title);
     }
@@ -186,7 +162,6 @@ pub fn fill_from_clip(mut found: ReferenceData, clip: &ReferenceData) -> Referen
     found
 }
 
-/// Takes the authors and the date from another record, where there are none.
 pub(super) fn fill_byline(found: &mut ReferenceData, more: &ReferenceData) {
     if found.authors.is_empty() && !more.authors.is_empty() {
         found.authors.clone_from(&more.authors);
@@ -199,8 +174,6 @@ pub(super) fn fill_byline(found: &mut ReferenceData, more: &ReferenceData) {
     }
 }
 
-/// A book with its gaps filled from its record in a catalogue, and the record's title in place of one that
-/// was cut short.
 pub fn fill_from_catalog(found: ReferenceData, book: &ReferenceData) -> ReferenceData {
     let mut out = fill_gaps(found, book);
     out.isbn = out.isbn.or_else(|| book.isbn.clone());

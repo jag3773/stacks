@@ -1,27 +1,17 @@
-//! Find and replace in the note (Ctrl+F, Ctrl+R), and the vault-wide replace it can start.
-
 use super::*;
 use crate::views::field::{Field, FieldEvent};
 
-/// What the matches were found for: the text's version, the search, case, whole words, regular expression, and
-/// the lines it keeps to.
 type Asked = (u64, String, logic::search::FindOptions, Option<Range<usize>>);
 
-/// Find in the note: its two fields, its settings and the matches found. Kept when the bar closes:
-/// it opens again on the same search.
 pub(super) struct Finder {
     pub(super) query: Entity<Field>,
     pub(super) with: Entity<Field>,
-    /// The "Replace" line shows.
     pub(super) replace: bool,
     pub(super) options: logic::search::FindOptions,
-    /// The lines selected when the bar opened, when there were several; `inside`: the search keeps to them.
     pub(super) span: Option<Range<usize>>,
     pub(super) inside: bool,
     pub(super) hits: Vec<Range<usize>>,
-    /// Current match in `hits`.
     pub(super) at: usize,
-    /// Text and settings for which `hits` was computed.
     key: Option<Asked>,
     _fields: [gpui::Subscription; 2],
 }
@@ -31,49 +21,40 @@ impl Finder {
         self.query.read(cx).text().to_string()
     }
 
-    /// The field that takes the keys: the replacement when it shows and the search is settled (`ready`: the bar
-    /// was open, or the selection made it), otherwise the search.
     fn aim(&self, ready: bool, cx: &App) -> FocusHandle {
         let to = if self.replace && ready && !self.query.read(cx).text().is_empty() { &self.with } else { &self.query };
         to.focus_handle(cx)
     }
 
-    /// Where the search keeps to: the selected lines, when the toggle says so.
     fn scope(&self, len: usize) -> Option<Range<usize>> {
         self.span.clone().filter(|_| self.inside).map(|span| span.start.min(len)..span.end.min(len))
     }
 }
 
 impl Editor {
-    /// Search, number of the current match (from 1) and number of matches.
     #[cfg(test)]
     pub fn finding(&self, cx: &App) -> Option<(String, usize, usize)> {
         let find = self.find.as_ref()?;
         Some((find.query(cx), if find.hits.is_empty() { 0 } else { find.at + 1 }, find.hits.len()))
     }
 
-    /// The bar's state for a test: the replace line shows, the replace field has the keys.
     #[cfg(test)]
     pub fn find_mode(&self, window: &Window, cx: &App) -> Option<(bool, bool)> {
         let find = self.find.as_ref()?;
         Some((find.replace, find.with.focus_handle(cx).is_focused(window)))
     }
 
-    /// The bar's two fields for a test: the search and the replacement.
     #[cfg(test)]
     pub fn find_fields(&self) -> Option<(Entity<Field>, Entity<Field>)> {
         self.find.as_ref().map(|find| (find.query.clone(), find.with.clone()))
     }
 
-    /// The bar's search, open or kept: what the vault search starts from.
     pub fn search(&self, cx: &App) -> Option<logic::search::Swap> {
         let find = self.find.as_ref().or(self.found.as_ref())?;
         let with = find.with.read(cx).text().to_string();
         Some(logic::search::Swap { query: find.query(cx), with, options: find.options })
     }
 
-    /// A result of the vault search: the bar opens on its search, the current match the one at byte `at`, and
-    /// the note has the keys.
     pub fn show_match(&mut self, swap: &logic::search::Swap, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         let mut find = match self.find.take().or_else(|| self.found.take()) {
             Some(find) => find,
@@ -92,7 +73,6 @@ impl Editor {
         let theme = self.theme;
         let (query, with) =
             (cx.new(|cx| Field::new("", theme, cx).scrolling()), cx.new(|cx| Field::new("", theme, cx).scrolling()));
-        // Enter in the search: next match; in the replacement: this match replaced. Escape closes.
         let on = |replacing: bool| {
             move |this: &mut Self,
                   _: &Entity<Field>,
@@ -121,16 +101,12 @@ impl Editor {
         }
     }
 
-    /// Ctrl+F opens the bar on the search, Ctrl+R with the replace line and the keys in it; pressed with the bar
-    /// open, each switches to its mode, the search, its settings and the current match unchanged. A selection on
-    /// one line becomes the search; over several, the search keeps to it.
     pub(super) fn open_find(&mut self, replace: bool, window: &mut Window, cx: &mut Context<Self>) {
         let (was_open, picked_any) = (self.find.is_some(), !self.sel.is_empty());
         let mut find = match self.find.take().or_else(|| self.found.take()) {
             Some(find) => find,
             None => self.new_finder(window, cx),
         };
-        // The match the bar selected to show it is not something to look for: its search stays as it was written.
         let shown = find.hits.get(find.at) == Some(&self.sel)
             && logic::search::replacements(&self.content, &find.query(cx), "", find.options)
                 .iter()
@@ -139,7 +115,6 @@ impl Editor {
         match picked {
             Some((_, text)) if !text.contains('\n') => find.query.update(cx, |field, cx| field.set(&text, cx)),
             Some((range, _)) => (find.span, find.inside) = (Some(range), true),
-            // Opened again on the same search: all selected, typing replaces it.
             None if !was_open => find.query.update(cx, |field, cx| field.select_all(cx)),
             None => {}
         }
@@ -152,18 +127,15 @@ impl Editor {
         self.find_changed(cx);
     }
 
-    /// Escape: the bar closes, keeping its search for next time; the note has the keys, on the current match.
     pub(super) fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.found = self.find.take();
         if self.vim_commands() {
-            // The match was selected to be seen: Vim's cursor stands on it, without a visual mode.
             self.sel.end = self.sel.start;
         }
         window.focus(&self.focus, cx);
         cx.notify();
     }
 
-    /// The chevron: shows or hides the replace line, the keys going to the field that shows.
     pub(super) fn flip_replace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(find) = &mut self.find {
             find.replace = !find.replace;
@@ -172,7 +144,6 @@ impl Editor {
         cx.notify();
     }
 
-    /// Tab in the bar: from the search to the replacement and back.
     pub(super) fn find_switch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(find) = self.find.as_ref().filter(|find| find.replace) {
             let to = if find.with.focus_handle(cx).is_focused(window) { &find.query } else { &find.with };
@@ -181,8 +152,6 @@ impl Editor {
         cx.notify();
     }
 
-    /// Rebuilds the list of matches if the text, the search or its settings changed (and
-    /// says so); the current match is then the first one from the cursor.
     pub(super) fn refresh_find(&mut self, cx: &App) -> bool {
         let (version, from, len) = (self.version, self.sel.start, self.content.len());
         let Some(find) = &mut self.find else {
@@ -205,7 +174,6 @@ impl Editor {
         true
     }
 
-    /// Selects the current match and scrolls it on screen.
     pub(super) fn show_hit(&mut self, cx: &mut Context<Self>) {
         if let Some(hit) = self.find.as_ref().and_then(|find| find.hits.get(find.at).cloned()) {
             self.sel = hit;
@@ -219,9 +187,7 @@ impl Editor {
         cx.notify();
     }
 
-    /// Next or previous match, wrapping around from the other end once at the edge.
     pub(super) fn find_step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        // F3 without a bar: it opens, as with Ctrl+F.
         if self.find.is_none() {
             return self.open_find(false, window, cx);
         }
@@ -234,7 +200,6 @@ impl Editor {
         self.show_hit(cx);
     }
 
-    /// The matches found and what replaces each; `None` without a "Replace" line.
     pub(super) fn replacements(&self, cx: &App) -> Option<Vec<(Range<usize>, String)>> {
         let find = self.find.as_ref().filter(|find| find.replace)?;
         let with = find.with.read(cx).text().to_string();
@@ -250,7 +215,6 @@ impl Editor {
         )
     }
 
-    /// The selected lines the search keeps to grow or shrink with what replaced a match in them.
     fn shift_span(&mut self, hit: &Range<usize>, put: usize) {
         if let Some(span) = self
             .find
@@ -262,8 +226,6 @@ impl Editor {
         }
     }
 
-    /// Enter in the replacement, or its button: the current match replaced, then the next one shown
-    /// (from the first one after the last).
     pub(super) fn replace_one(&mut self, cx: &mut Context<Self>) {
         self.refresh_find(cx);
         let hit = self.find.as_ref().and_then(|find| find.hits.get(find.at).cloned());
@@ -278,8 +240,6 @@ impl Editor {
         self.show_hit(cx);
     }
 
-    /// Asks the window to replace in the whole vault: the search, the replacement and
-    /// the bar's settings.
     pub(super) fn replace_in_vault(&mut self, cx: &mut Context<Self>) {
         let Some(find) = self.find.as_ref().filter(|find| find.replace) else { return };
         let (query, with) = (find.query(cx), find.with.read(cx).text().to_string());
@@ -288,7 +248,6 @@ impl Editor {
         }
     }
 
-    /// Replaces all matches at once (in the selected lines, when the search keeps to them): a single undo step.
     pub(super) fn replace_all(&mut self, cx: &mut Context<Self>) {
         self.refresh_find(cx);
         let Some(hits) = self.replacements(cx) else {
@@ -317,13 +276,10 @@ impl Editor {
         cx.notify();
     }
 
-    /// After a change of the search or its settings: the first match shows.
     pub(super) fn find_changed(&mut self, cx: &mut Context<Self>) {
         if self.refresh_find(cx) { self.show_hit(cx) } else { cx.notify() }
     }
 
-    /// One of the search's settings switched: case, whole words, regular expression. With no search open, the key
-    /// goes on: on a Mac, Option with a letter types a character (Option+C is ç).
     pub(super) fn find_flip(&mut self, option: logic::search::FindOption, cx: &mut Context<Self>) {
         let Some(find) = &mut self.find else {
             if cfg!(target_os = "macos") {
@@ -335,7 +291,6 @@ impl Editor {
         self.find_changed(cx);
     }
 
-    /// The search keeps to the lines selected when the bar opened, or not.
     pub(super) fn find_flip_inside(&mut self, cx: &mut Context<Self>) {
         if let Some(find) = &mut self.find {
             find.inside ^= true;
@@ -343,8 +298,6 @@ impl Editor {
         self.find_changed(cx);
     }
 
-    /// The find bar, at the top right of the note (below the window buttons). Its own key context: what the
-    /// note's keys do (bold, undo…) never reaches it.
     pub(super) fn find_bar(&self, window: &Window, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
         let (t, find) = (self.theme, self.find.as_ref()?);
         let keys = |action: &dyn gpui::Action| crate::ui::keys::of(cx, action);
@@ -368,7 +321,6 @@ impl Editor {
             (false, n) => format!("{} / {n}", find.at + 1),
         };
         let flip = |option| cx.listener(move |this, _: &gpui::ClickEvent, _, cx| this.find_flip(option, cx));
-        // The chevron: the replace line, shown or not.
         let chevron = crate::ui::widgets::button(
             "find-chevron",
             if find.replace { "chevron-down.svg" } else { "chevron-right.svg" },
@@ -416,7 +368,6 @@ impl Editor {
                 .flex_wrap()
                 .items_center()
                 .gap_1()
-                // Lined up under the search field, past the chevron.
                 .child(div().flex_none().w(t.px(28.)))
                 .child(field("find-with", &find.with, tr("Replace with", "Remplacer par")))
                 .child(
@@ -476,7 +427,6 @@ impl Editor {
             .on_action(cx.listener(|this, _: &FindReplace, window, cx| this.open_find(true, window, cx)))
             .on_action(cx.listener(|this, _: &FindNext, window, cx| this.find_step(true, window, cx)))
             .on_action(cx.listener(|this, _: &FindPrev, window, cx| this.find_step(false, window, cx)))
-            // Up and down in a field: the previous and next matches.
             .on_action(
                 cx.listener(|this, _: &crate::views::palette::Prev, window, cx| this.find_step(false, window, cx)),
             )
@@ -497,7 +447,6 @@ impl Editor {
             .on_action(cx.listener(|this, _: &ReplaceInVault, _, cx| this.replace_in_vault(cx)))
             .child(first)
             .children(second);
-        // Pinned to the right, within the note's margins: a narrow note shrinks it instead of letting it overflow.
         Some(div().id("find-place").absolute().top(t.px(52.)).left_4().right_4().flex().justify_end().child(bar))
     }
 }

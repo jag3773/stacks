@@ -36,7 +36,6 @@ fn the_check_reads_only_then_writes_just_its_report_beside_the_references() {
     assert_eq!(report.as_str(), REPORT);
     let text = s.text(REPORT);
     assert!(text.contains("[[References/broken|broken]]") && text.contains("on 2026-01-31."), "{text}");
-    // A second run rewrites the same note.
     assert_eq!(write_report(&s.library, &r, COMMANDS).unwrap(), report);
     assert_eq!(s.vault.disk.paths().len(), 6);
 }
@@ -49,7 +48,6 @@ fn the_check_does_not_overwrite_a_note_of_the_user_at_the_report_path() {
     let report = write_report(&s.library, &r, COMMANDS).unwrap();
     assert_eq!(report.as_str(), "Stacks health check 1.md");
     assert!(s.text("Stacks health check 1.md").starts_with("---\nstacks: health-check\n---\n# Library health check"));
-    // The next run rewrites its own report there, not the user's note.
     assert_eq!(write_report(&s.library, &r, COMMANDS).unwrap(), report);
     assert_eq!(s.text(REPORT), mine);
 }

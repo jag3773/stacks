@@ -1,6 +1,3 @@
-//! Zooming a view around a point: the same arithmetic for the picture viewer, the canvas and the graph.
-
-/// The smallest and the largest zoom a surface allows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Limits {
     pub min: f32,
@@ -17,14 +14,10 @@ impl Limits {
     }
 }
 
-/// The zoom a wheel turn of `dy` pixels asks for, from `zoom`: exponential, so that opposite turns cancel.
 pub fn wheel(zoom: f32, dy: f32) -> f32 {
     zoom * (dy * 0.004).exp()
 }
 
-/// Zoom to `target` (kept within `limits`) so that the point `around` (pixels from the corner of the view)
-/// stays where it is on screen. `pan` is where the origin of the content is drawn; returns the new
-/// `(zoom, pan)`.
 pub fn zoom_at(zoom: f32, pan: (f32, f32), target: f32, limits: Limits, (x, y): (f32, f32)) -> (f32, (f32, f32)) {
     let target = limits.clamp(target);
     let k = target / zoom;
@@ -42,7 +35,6 @@ mod tests {
         let (zoom, pan) = (1.5, (30., -12.));
         for target in [0.2, 0.7, 1.5, 3., 4.] {
             let (z, p) = zoom_at(zoom, pan, target, LIMITS, (200., 100.));
-            // The content point under (200, 100) before and after.
             let before = ((200. - pan.0) / zoom, (100. - pan.1) / zoom);
             let after = ((200. - p.0) / z, (100. - p.1) / z);
             assert!(

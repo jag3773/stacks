@@ -1,6 +1,3 @@
-//! `Vault`: writes that say what they expect, names that are refused, places nothing may write in.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -16,13 +13,11 @@ fn a_file_changed_by_somebody_else_is_not_overwritten() {
     let s = small("expect", &[("a.md", "one")]);
     let note = path("a.md");
     s.vault.write_expecting(&note, b"two", Expect::Content(b"one")).unwrap();
-    // Same size, written by another program.
     write(&s.root, "b.md", "oth");
     fs::rename(s.root.join("b.md"), s.root.join("a.md")).unwrap();
     let refused = s.vault.write_expecting(&note, b"new", Expect::Content(b"two"));
     assert!(matches!(refused, Err(StoreError::ChangedOnDisk(p)) if p == note));
     assert_eq!(s.vault.read_text(&note).unwrap(), "oth");
-    // Removed meanwhile: that is a change too, and the note does not come back by itself.
     fs::remove_file(s.root.join("a.md")).unwrap();
     assert!(matches!(s.vault.write_expecting(&note, b"x", Expect::Content(b"two")), Err(StoreError::ChangedOnDisk(_))));
     assert!(!s.vault.exists(&note));
@@ -31,8 +26,6 @@ fn a_file_changed_by_somebody_else_is_not_overwritten() {
     assert_eq!(fs::read_dir(&*s.root).unwrap().count(), 1, "nothing staged is left");
 }
 
-/// Two saves in a row may leave a file with the size, date and number of the one that was read: the clock of a
-/// disk goes by steps of some milliseconds, and a number that is free is used again.
 #[test]
 fn a_change_that_only_the_content_shows_is_not_overwritten() {
     let s = small("same-state", &[("a.md", "one")]);
@@ -56,12 +49,10 @@ fn a_taken_name_is_refused_in_any_letters() {
     assert!(matches!(s.vault.rename(&path("b.md"), &path("caf\u{e9}.md")), Err(StoreError::NameTaken(_))));
     assert!(matches!(s.vault.write(&path("B.md"), b"x"), Err(StoreError::NameTaken(_)) | Ok(())));
     assert_eq!(s.vault.read_text(&path("Caf\u{e9}.md")).unwrap(), "first");
-    // Its own name in other letters, a new folder, a missing file.
     s.vault.rename(&path("dir/x.md"), &path("dir/X.md")).unwrap();
     s.vault.rename(&path("dir/X.md"), &path("new/deep/y.md")).unwrap();
     assert_eq!(s.vault.read(&path("new/deep/y.md")).unwrap(), b"x");
     assert!(matches!(s.vault.rename(&path("gone.md"), &path("c.md")), Err(StoreError::NotFound(_))));
-    // The spelling of the disk is kept by a write.
     s.vault.write(&path("Caf\u{e9}.md"), b"second").unwrap();
     assert_eq!(s.vault.absolute(&path("Caf\u{e9}.md")), s.root.join("Cafe\u{301}.md"));
     assert!(s.root.join("Cafe\u{301}.md").exists());
@@ -87,7 +78,6 @@ fn nothing_is_written_under_dot_obsidian() {
     }
     assert_eq!(s.vault.read(&path(".obsidian/app.json")).unwrap(), b"{}");
     assert_eq!(fs::read_dir(s.root.join(".obsidian")).unwrap().count(), 1);
-    // Other hidden folders are the app's.
     s.vault.write(&path(".stacks/library.json"), b"{}").unwrap();
     assert!(matches!(s.vault.write(&path(""), b"x"), Err(StoreError::Outside(_))));
 }
@@ -126,7 +116,6 @@ fn text_is_told_from_the_rest() {
     assert!(matches!(s.vault.read(&path("dir")), Err(StoreError::NotAFile(_))));
     assert!(matches!(s.vault.read(&path("none.md")), Err(StoreError::NotFound(_))));
     assert!(matches!(Vault::open(Path::new("/no/such/vault")), Err(StoreError::NotFound(_))));
-    // The words of an error are in the user's language, and name the file.
     let said = s.vault.read_text(&path("latin.md")).unwrap_err().to_string();
     assert_eq!(said, "latin.md: pas un fichier texte");
     let io = StoreError::Io(path("a.md"), ErrorKind::StorageFull.into()).to_string();
@@ -144,7 +133,6 @@ fn a_folder_lists_what_it_holds_hidden_or_not() {
     assert!(row(".trash").hidden && row(".trash").folder && !row("A").hidden);
     assert_eq!((row("b.md").verdict, row("b.md").size), (Verdict::Index, 2));
     assert_eq!((row("node_modules").verdict, row("c.bin").verdict), (Verdict::Skip, Verdict::Skip));
-    // Skipped or not, a file can be opened.
     assert!(
         folders.read(&path("node_modules/z.md")).is_ok() && folders.list(&path("node_modules")).unwrap().len() == 1
     );

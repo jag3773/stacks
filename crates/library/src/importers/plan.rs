@@ -1,19 +1,3 @@
-//! What an import does: which note each record goes to, what is written there, what is created, renamed or
-//! only reported. Nothing is written here, so a plan is also its preview.
-//!
-//! The rules come from moving a real library of a few thousand items:
-//!
-//! - A note that exists has properties added, and its body is never changed. A block of properties that is
-//!   not valid YAML is repaired, not skipped.
-//! - A record finds its note by the file name, then the citekey property, a zotero://select link, a DOI or
-//!   ISBN found once, a title found once. Importing again so finds the same notes.
-//! - Citekeys drift. A note named by an old key can be renamed to the new one, unless a note has that name:
-//!   the two are then doubles to merge by hand.
-//! - A collection may be a step of the reading ("To read") and become a status, or hold everything and be
-//!   dropped. A tag may become a property ("Own" is `owned: true`).
-//! - With a whole Zotero library, the notes of group libraries, which it does not hold, are set aside, and
-//!   those whose item is gone are listed.
-
 mod extras;
 mod matching;
 mod note;
@@ -42,21 +26,16 @@ use crate::{
 pub struct ImportOptions<'a> {
     pub settings: &'a Settings,
     pub choices: &'a ImportChoices,
-    /// The file of the vault an attachment is, if it is there. It gets the path or the link as the file
-    /// writes it.
     pub find_attachment: &'a dyn Fn(&str) -> Option<VaultPath>,
 }
 
-/// A note that receives the metadata of a record.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlannedUpdate {
     pub note: VaultPath,
     pub record: Record,
     pub extras: Extras,
     pub matched_by: MatchedBy,
-    /// The properties to write first, when those of the note cannot be read.
     pub repaired: Option<Repaired>,
-    /// Its new path, when it takes the name of the current citekey.
     pub rename_to: Option<VaultPath>,
 }
 
@@ -67,17 +46,14 @@ pub struct PlannedCreate {
     pub extras: Extras,
 }
 
-/// Both lists are in the order of their paths.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ImportPlan {
-    /// The name of the format the records came from.
     pub source: String,
     pub updates: Vec<PlannedUpdate>,
     pub creates: Vec<PlannedCreate>,
     pub report: ImportReport,
 }
 
-/// How a record without a citekey is named.
 struct Naming<'a>(&'a str);
 
 impl Naming<'_> {
@@ -87,8 +63,6 @@ impl Naming<'_> {
     }
 }
 
-/// The plan of an import into these notes, which are all the reference notes of the vault. The errors are
-/// those of the settings: a citekey pattern, or a references folder, that cannot be used.
 pub fn plan_import(
     importer: &dyn Importer,
     parsed: Parsed,
@@ -110,7 +84,6 @@ pub fn plan_import(
     let mut all: Vec<Candidate> = notes.iter().map(|note| Candidate::new(note, o.settings)).collect();
     all.sort_by(|a, b| a.note.path.cmp(&b.note.path));
     let mut names = Names::of(&all);
-    // The notes of a group are set aside before any match: no personal item may take one, by any signal.
     let (group, own): (Vec<_>, Vec<_>) = all.into_iter().partition(|note| importer.whole_library() && note.is_group());
     report.group_notes = group.iter().map(|note| note.note.path.clone()).collect();
 
@@ -133,7 +106,6 @@ pub fn plan_import(
             let note = catalog.notes[note].note;
             *report.matched.entry(matched_by).or_default() += 1;
             let rename_to = rename(&record, note, o.choices.rename_to_current_keys, &mut names, report);
-            // Without a rename, the file name stays the citekey.
             let same = |key: &&String| rename_to.is_some() || low(key) == low(note.path.stem());
             let citekey =
                 record.citekey.as_ref().filter(same).map_or_else(|| note.path.stem().to_string(), String::clone);
@@ -161,11 +133,9 @@ pub fn plan_import(
     Ok(plan)
 }
 
-/// The file names and citekeys in use, those of group notes included, and those the plan gives.
 struct Names {
     files: HashSet<String>,
     keys: HashSet<String>,
-    /// Keys no letter can tell apart any more.
     exhausted: HashSet<String>,
 }
 
@@ -178,7 +148,6 @@ impl Names {
         }
     }
 
-    /// The first free form of a key.
     fn free(&mut self, key: String) -> Result<String, String> {
         let taken = |key: &str| self.files.contains(&low(key)) || self.keys.contains(&low(key));
         if !self.exhausted.contains(&key) {
@@ -191,7 +160,6 @@ impl Names {
     }
 }
 
-/// The notes no record took: doubles of one that was taken, or notes whose item is gone from the library.
 fn report_left_over(records: &[Record], notes: &Catalog, m: &Matches, whole: bool, report: &mut ImportReport) {
     let items: HashMap<String, usize> =
         records.iter().enumerate().filter_map(|(i, r)| Some((zotero_id(r)?, i))).collect();
@@ -210,7 +178,6 @@ fn report_left_over(records: &[Record], notes: &Catalog, m: &Matches, whole: boo
     }
 }
 
-/// The new path of a note whose name is not the citekey of its record, if it can take it.
 fn rename(
     record: &Record,
     note: &VaultNote,
@@ -237,7 +204,6 @@ fn rename(
     to
 }
 
-/// The path and the citekey of the note to create for a record; `None` when none is, which the report says.
 fn new_note(
     record: &Record,
     notes: &Catalog,
@@ -264,7 +230,6 @@ fn new_note(
         report.duplicate_records.push(DuplicateRecord { citekey, title, note });
         return Ok(None);
     }
-    // The key stays whole in its property, whatever the file name must give up.
     let marked = citekey.replace(|c: char| c.is_control() || r#"\/:*?"<>|#^[]"#.contains(c), "_");
     let name = safe_filename(&marked);
     if !o.choices.create_missing || name.is_empty() || names.files.contains(&low(&name)) {
