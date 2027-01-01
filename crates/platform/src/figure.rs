@@ -105,7 +105,7 @@ mod tests {
         let svg = mermaid("flowchart LR\n    A --> B", &look).unwrap();
         let size = crate::svg::parse(&svg, look.fonts).unwrap().size();
         assert!(svg.contains("#101010") && size.width() > size.height() && size.height() > 10.);
-        let broken = mermaid("ceci n'est pas un diagramme", &look).unwrap_err();
+        let broken = mermaid("this is not a diagram", &look).unwrap_err();
         assert!(!broken.is_empty() && mermaid("", &look).is_err());
 
         let (svg, w, h) = latex(r"\frac{1}{2}", true, [255, 0, 0], 16.).unwrap();

@@ -19,7 +19,7 @@ fn timed(what: &str, mut work: impl FnMut()) {
 #[ignore = "a measure, run by hand in release"]
 fn markdown_cost() {
     let plain: String = (0..LINES)
-        .map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {}]] et #tag{} -> fin.\n", j % 2000, j % 12))
+        .map(|j| format!("Line {j} with **bold**, `code`, [[Note {}]] and #tag{} -> end.\n", j % 2000, j % 12))
         .collect();
     let mixed =
         "# Part\n\nText with [a page](https://x.org/a) and [a note](../b/note.md#Part).\n> quoted\n- [ ] a task\n\

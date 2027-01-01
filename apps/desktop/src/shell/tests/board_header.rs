@@ -6,9 +6,9 @@ fn the_board_header_stays_above_the_columns(cx: &mut TestAppContext) {
     let _config = isolated_config(&root);
     cx.update(bind_keys);
     cx.update(init_fonts);
-    let cards: String = (0..1000).map(|i| format!("- [{}] Carte {i}\n", if i % 3 == 0 { 'x' } else { ' ' })).collect();
-    let big = root.join("Mille.md");
-    fs::write(&big, format!("---\nkanban: true\n---\n# {}\n\n## Tout\n\n{cards}\n## Rien\n", "Titre".repeat(20)))
+    let cards: String = (0..1000).map(|i| format!("- [{}] Card {i}\n", if i % 3 == 0 { 'x' } else { ' ' })).collect();
+    let big = root.join("Thousand.md");
+    fs::write(&big, format!("---\nkanban: true\n---\n# {}\n\n## All\n\n{cards}\n## None\n", "Title".repeat(20)))
         .unwrap();
     let (shell, cx) = cx.add_window_view(|window, cx| {
         let mut shell = Shell::new(Some(root.clone()), vec![big.clone()], window, cx);
@@ -57,8 +57,8 @@ fn the_board_header_stays_above_the_columns(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_board_grows_with_the_text(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "board-zoom");
-    let board = root.join("Projet.md");
-    fs::write(&board, "---\nkanban: true\n---\n# Projet\n\n## Tout\n\n- [ ] Carte\n\n## Rien\n").unwrap();
+    let board = root.join("Project.md");
+    fs::write(&board, "---\nkanban: true\n---\n# Project\n\n## All\n\n- [ ] Card\n\n## None\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(1600.), px(860.)));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&board, window, cx));
@@ -81,8 +81,8 @@ fn a_board_grows_with_the_text(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_column_is_removed_with_the_mouse(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "board-remove");
-    let board = root.join("Projet.md");
-    let text = "---\nkanban: true\n---\n# Projet\n\n## Un\n\n- [ ] a\n\n## Deux\n\n- [ ] b\n\n## Trois\n";
+    let board = root.join("Project.md");
+    let text = "---\nkanban: true\n---\n# Project\n\n## One\n\n- [ ] a\n\n## Two\n\n- [ ] b\n\n## Three\n";
     fs::write(&board, text).unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(1360.), px(860.)));
@@ -93,8 +93,8 @@ fn a_column_is_removed_with_the_mouse(cx: &mut TestAppContext) {
     let remove = cx.debug_bounds("column-remove-1").expect("the button of the column").center();
     cx.simulate_click(remove, gpui::Modifiers::none());
     settle(cx);
-    assert_eq!(now(cx), text.replace("## Deux\n\n- [ ] b\n\n", ""));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Colonne supprimée")));
+    assert_eq!(now(cx), text.replace("## Two\n\n- [ ] b\n\n", ""));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Column removed")));
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(now(cx), text);
 }

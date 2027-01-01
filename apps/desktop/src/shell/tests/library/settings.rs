@@ -8,7 +8,7 @@ use crate::views::library::ask::Ask;
 #[gpui::test]
 fn automations_stay_off_beside_the_plugin(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-plugin");
-    let other = root.join("Coffre");
+    let other = root.join("Vault");
     write(&other, &format!("{PLUGIN_FOLDER}/manifest.json"), "{}");
     write(&other, "Note.md", "# Note\n");
     let plugin = |root: &Path| {
@@ -18,24 +18,24 @@ fn automations_stay_off_beside_the_plugin(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.set_vault(other.clone(), window, cx));
     settle(cx);
     assert!(!shell.read_with(cx, |s, _| s.may_automate()));
-    let (server, tablet) = (crossref(), other.join(".tablette"));
+    let (server, tablet) = (crossref(), other.join(".tablet"));
     ask(&shell, &server, cx);
     settings(&other, &format!(r#"{{"tabletFolder": {:?}, "sendStatus": "reading"}}"#, tablet.to_str().unwrap()), cx);
     let source =
         |status: &str| format!("---\ndoi: 10.5555/quiet\nstatus: {status}\nattachments: [\"[[a.pdf]]\"]\n---\n");
     write(&other, "References/a.md", &source("queued"));
-    write(&other, "References/attachments/a.pdf", "%PDF-1.4 du coffre");
+    write(&other, "References/attachments/a.pdf", "%PDF-1.4 of the vault");
     pass(1000, cx);
     write(&other, "References/a.md", &source("reading"));
     write(&other, "Inbox/clip.md", "---\nurl: https://quiet.example/page\n---\n");
-    write(&other, ".tablette/a.pdf", "%PDF-1.4 de la tablette");
+    write(&other, ".tablet/a.pdf", "%PDF-1.4 of the tablet");
     for _ in 0..10 {
         pass(5000, cx);
     }
     assert!(server.asked().is_empty() && other.join("Inbox/clip.md").exists());
     assert_eq!(fs::read_to_string(other.join("References/a.md")).unwrap(), source("reading"));
-    assert_eq!(fs::read_to_string(other.join("References/attachments/a.pdf")).unwrap(), "%PDF-1.4 du coffre");
-    assert_eq!(fs::read_to_string(tablet.join("a.pdf")).unwrap(), "%PDF-1.4 de la tablette");
+    assert_eq!(fs::read_to_string(other.join("References/attachments/a.pdf")).unwrap(), "%PDF-1.4 of the vault");
+    assert_eq!(fs::read_to_string(tablet.join("a.pdf")).unwrap(), "%PDF-1.4 of the tablet");
     for file in ["Inbox/clip.md", "References/a.md", "References/attachments/a.pdf", SETTINGS_PATH] {
         fs::remove_file(other.join(file)).unwrap();
     }
@@ -109,15 +109,15 @@ fn the_keyboard_changes_the_library(cx: &mut TestAppContext) {
     );
     pick("status", cx);
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("état");
+    cx.simulate_input("progress");
     cx.simulate_keystrokes("enter");
     settle(cx);
-    assert_eq!(set(&shell, cx).prop(::library::properties::PropertyKey::Status), "état");
+    assert_eq!(set(&shell, cx).prop(::library::properties::PropertyKey::Status), "progress");
     pick("stale-days", cx);
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("bientôt");
+    cx.simulate_input("soon");
     click("settings-find", cx);
-    assert!(shell.read_with(cx, |s, _| s.settings.edit.is_none() && s.told(Tone::Failed, "nombre entier")));
+    assert!(shell.read_with(cx, |s, _| s.settings.edit.is_none() && s.told(Tone::Failed, "whole number")));
     assert_eq!(set(&shell, cx).health_stale_days, 365.);
     cx.simulate_input("crossref");
     settle(cx);

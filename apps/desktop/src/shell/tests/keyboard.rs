@@ -4,8 +4,8 @@ use super::*;
 fn context_menus_walk_with_the_keys(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "menus");
     fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
-    fs::write(root.join("Beta.md"), "# Beta\n\nmot").unwrap();
-    fs::create_dir(root.join("Dossier")).unwrap();
+    fs::write(root.join("Beta.md"), "# Beta\n\nword").unwrap();
+    fs::create_dir(root.join("Projects")).unwrap();
     shell.update(cx, |s, cx| {
         s.rescan(cx);
         s.open_note(&root.join("Beta.md"), cx);
@@ -26,43 +26,43 @@ fn context_menus_walk_with_the_keys(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     cx.simulate_keystrokes("shift-f10");
-    assert_eq!(menu(cx), Some((Some(0), Some("Ouvrir"))));
+    assert_eq!(menu(cx), Some((Some(0), Some("Open"))));
     assert!(focus_in_menu(cx));
     let (at, row) = shell.read_with(cx, |s, _| (s.menu.as_ref().unwrap().at(), s.nav.sel_at().get().unwrap()));
     assert!(at.y >= row.bottom() && at.y < row.bottom() + px(2.) && at.x > row.left(), "under the row: {at:?} {row:?}");
     cx.simulate_keystrokes("up");
-    assert_eq!(menu(cx), Some((Some(15), Some("Mettre à la corbeille"))));
+    assert_eq!(menu(cx), Some((Some(15), Some("Move to the trash"))));
     cx.simulate_keystrokes("home down");
-    assert_eq!(menu(cx), Some((Some(1), Some("Ouvrir à côté"))));
+    assert_eq!(menu(cx), Some((Some(1), Some("Open to the side"))));
     cx.simulate_keystrokes("escape");
     assert!(menu(cx).is_none());
     assert!(cx.update(|window, cx| shell.read(cx).nav.focus().is_focused(window)));
     cx.simulate_keystrokes("menu up up up");
-    assert_eq!(menu(cx), Some((Some(13), Some("Déplacer vers…"))));
+    assert_eq!(menu(cx), Some((Some(13), Some("Move to…"))));
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("doss");
+    cx.simulate_input("proj");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(root.join("Dossier/Alpha.md").is_file() && !root.join("Alpha.md").exists());
+    assert!(root.join("Projects/Alpha.md").is_file() && !root.join("Alpha.md").exists());
     assert!(cx.update(|window, cx| shell.read(cx).nav.focus().is_focused(window)), "the keys are back in the tree");
     shell.update(cx, |s, cx| {
-        s.nav.set_sel(Some(root.join("Dossier")));
+        s.nav.set_sel(Some(root.join("Projects")));
         cx.notify();
     });
     cx.run_until_parked();
     cx.simulate_keystrokes("menu");
     let entries = shell.read_with(cx, |s, cx| s.menu_groups(cx).concat().iter().map(|e| e.0).collect::<Vec<_>>());
-    let at = entries.iter().position(|e| *e == "Déplacer vers…").unwrap();
+    let at = entries.iter().position(|e| *e == "Move to…").unwrap();
     cx.simulate_keystrokes("down ".repeat(at).trim_end());
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("doss");
+    cx.simulate_input("proj");
     assert_eq!(
         shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).listed())),
         Some(0),
-        "Dossier is not a choice for itself"
+        "Projects is not a choice for itself"
     );
     cx.simulate_keystrokes("escape");
-    fs::rename(root.join("Dossier/Alpha.md"), root.join("Alpha.md")).unwrap();
+    fs::rename(root.join("Projects/Alpha.md"), root.join("Alpha.md")).unwrap();
     shell.update(cx, |s, cx| {
         s.rescan(cx);
         s.nav.set_sel(Some(root.join("Alpha.md")));
@@ -79,27 +79,27 @@ fn context_menus_walk_with_the_keys(cx: &mut TestAppContext) {
 
     cx.simulate_keystrokes("secondary-1 secondary-end shift-home");
     cx.simulate_keystrokes("shift-f10");
-    assert_eq!(menu(cx), Some((Some(0), Some("Couper"))));
+    assert_eq!(menu(cx), Some((Some(0), Some("Cut"))));
     cx.simulate_keystrokes("down down down");
-    assert_eq!(menu(cx), Some((Some(3), Some("Gras"))));
+    assert_eq!(menu(cx), Some((Some(3), Some("Bold"))));
     cx.simulate_keystrokes("enter");
     assert!(menu(cx).is_none());
-    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "# Beta\n\n**mot**");
+    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "# Beta\n\n**word**");
     cx.simulate_keystrokes("menu escape");
     cx.simulate_input("!");
     assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "# Beta\n\n**!**");
 
     cx.simulate_keystrokes("secondary-shift-p");
     assert!(shell.read_with(cx, |s, _| s.palette.is_some()));
-    cx.simulate_input("chemin relatif");
+    cx.simulate_input("copy the relative path");
     cx.simulate_keystrokes("enter");
     assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("Beta.md"));
     cx.simulate_keystrokes("secondary-shift-p");
-    cx.simulate_input("lien de la note");
+    cx.simulate_input("copy the link of the note");
     cx.simulate_keystrokes("enter");
     assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("[[Beta]]"));
     cx.simulate_keystrokes("secondary-shift-p");
-    cx.simulate_input("icône de la note");
+    cx.simulate_input("icon of the note");
     cx.simulate_keystrokes("enter");
     assert_eq!(
         shell.read_with(cx, |s, _| s.icon_pick.as_ref().map(|p| (p.path.clone(), p.chosen))),
@@ -115,18 +115,18 @@ fn context_menus_walk_with_the_keys(cx: &mut TestAppContext) {
     assert_eq!(icon(cx), Some(name(7)));
     assert!(shell.read_with(cx, |s, _| s.icon_pick.is_none()));
     cx.simulate_keystrokes("secondary-shift-p");
-    cx.simulate_input("icône de la note");
+    cx.simulate_input("icon of the note");
     cx.simulate_keystrokes("enter");
     assert_eq!(shell.read_with(cx, |s, _| s.icon_pick.as_ref().unwrap().chosen), 7);
     cx.simulate_keystrokes("home space");
     assert_eq!(icon(cx), None);
     cx.simulate_keystrokes("secondary-shift-p");
-    cx.simulate_input("icône de la note");
+    cx.simulate_input("icon of the note");
     cx.simulate_keystrokes("enter escape");
     assert!(shell.read_with(cx, |s, _| s.icon_pick.is_none()));
     assert!(cx.update(|window, cx| shell.read(cx).pane().editor.focus_handle(cx).is_focused(window)));
     cx.simulate_keystrokes("secondary-shift-p");
-    cx.simulate_input("afficher le dossier");
+    cx.simulate_input("show the note's folder");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(shell.read_with(cx, |s, _| s.pane().listing().is_some()));
@@ -135,15 +135,15 @@ fn context_menus_walk_with_the_keys(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_board_from_the_keys(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "board-keys");
-    let mut text = "---\nkanban: true\n---\n# Projet\n\n## C0\n- [ ] A\n- [ ] B\n".to_string();
+    let mut text = "---\nkanban: true\n---\n# Project\n\n## C0\n- [ ] A\n- [ ] B\n".to_string();
     for c in 1..12 {
         text.push_str(&format!("\n## C{c}\n"));
     }
     text.push_str("- [ ] Z\n");
-    fs::write(root.join("Projet.md"), &text).unwrap();
+    fs::write(root.join("Project.md"), &text).unwrap();
     shell.update(cx, |s, cx| {
         s.rescan(cx);
-        s.open_note(&root.join("Projet.md"), cx);
+        s.open_note(&root.join("Project.md"), cx);
     });
     cx.run_until_parked();
     let note =
@@ -221,8 +221,8 @@ fn the_board_from_the_keys(cx: &mut TestAppContext) {
 fn buttons_from_the_keys(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "buttons");
     fs::write(root.join("Note.md"), "# Note\n").unwrap();
-    fs::create_dir(root.join("Dossier")).unwrap();
-    fs::write(root.join("Dossier/Autre.md"), "# Autre\n").unwrap();
+    fs::create_dir(root.join("Projects")).unwrap();
+    fs::write(root.join("Projects/Other.md"), "# Other\n").unwrap();
     shell.update(cx, |s, cx| {
         s.rescan(cx);
         s.open_note(&root.join("Note.md"), cx);

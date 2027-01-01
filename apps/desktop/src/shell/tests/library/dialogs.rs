@@ -29,7 +29,7 @@ fn tab_stays_in_the_dialog(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_keys_come_back_after_a_dialog(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "dialog-back");
-    cx.simulate_input("un");
+    cx.simulate_input("one");
     cx.simulate_keystrokes("secondary-shift-a");
     settle(cx);
     cx.simulate_click(point(px(4.), px(4.)), gpui::Modifiers::none());
@@ -39,8 +39,8 @@ fn the_keys_come_back_after_a_dialog(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.dialog.is_none()));
-    cx.simulate_input(" deux");
-    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "un deux");
+    cx.simulate_input(" two");
+    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "one two");
 }
 
 #[gpui::test]
@@ -65,7 +65,7 @@ fn a_click_beside_a_dialog_closes_one_that_holds_nothing(cx: &mut TestAppContext
         cx.simulate_input("a");
     }
     assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "aaaa", "the keys are back");
-    shell.update_in(cx, |s, window, cx| s.new_reference("Ports calmes", "", window, cx));
+    shell.update_in(cx, |s, window, cx| s.new_reference("Calm ports", "", window, cx));
     settle(cx);
     beside(cx);
     assert!(shown(cx), "what was typed is not lost by a click");
@@ -74,12 +74,12 @@ fn a_click_beside_a_dialog_closes_one_that_holds_nothing(cx: &mut TestAppContext
 #[gpui::test]
 fn a_source_typed_by_hand_that_is_there_is_not_lost(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "dialog-there");
-    write(&root, "References/quist2020.md", "---\ncitekey: quist2020\ntitle: Calme\ndoi: 10.5555/quiet\n---\n");
+    write(&root, "References/quist2020.md", "---\ncitekey: quist2020\ntitle: Calm\ndoi: 10.5555/quiet\n---\n");
     watch(cx);
     let had = fs::read_to_string(root.join("References/quist2020.md")).unwrap();
     shell.update_in(cx, |s, window, cx| s.new_reference("10.5555/quiet", "Ada Quist", window, cx));
     settle(cx);
-    cx.simulate_input("Un long titre tapé");
+    cx.simulate_input("A long café title");
     cx.simulate_keystrokes("enter");
     let form = shell.read_with(cx, |s, _| s.dialog_of::<NewReference>()).unwrap();
     until("said", cx, |cx| {
@@ -87,7 +87,7 @@ fn a_source_typed_by_hand_that_is_there_is_not_lost(cx: &mut TestAppContext) {
     });
     assert!(cx.debug_bounds("dialog-new-reference").is_some());
     assert_eq!(fs::read_to_string(root.join("References/quist2020.md")).unwrap(), had);
-    cx.simulate_input(" encore");
+    cx.simulate_input(" again");
     settle(cx);
     assert!(cx.debug_bounds("reference-open").is_none());
     cx.simulate_keystrokes("enter");
@@ -143,14 +143,14 @@ fn a_question_stays_until_it_is_answered(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| {
         let act = move |this: &mut Shell, _: &mut Window, cx: &mut Context<Shell>| {
             count.set(count.get() + 1);
-            this.answer_step(Step::Running("En cours".into()), cx);
+            this.answer_step(Step::Running("Doing".into()), cx);
         };
-        s.question("Ranger ?", &["Une ligne."], "Ranger", act, window, cx);
+        s.question("Tidy up?", &["One line."], "Tidy up", act, window, cx);
     });
     cx.simulate_keystrokes("enter enter");
     settle(cx);
     assert_eq!(asked.get(), 1);
-    shell.update(cx, |s, cx| s.answer_step(Step::Failed("Le disque est plein.".into()), cx));
+    shell.update(cx, |s, cx| s.answer_step(Step::Failed("The disk is full.".into()), cx));
     settle(cx);
     assert!(cx.debug_bounds("dialog-error").is_some());
     click("dialog-cancel", cx);
@@ -164,7 +164,7 @@ fn enter_alone_does_not_allow_a_vaults_command(cx: &mut TestAppContext) {
     let count = allowed.clone();
     shell.update_in(cx, |s, window, cx| {
         let act = move |_: &mut Shell, _: &mut Window, _: &mut Context<Shell>| count.set(count.get() + 1);
-        s.risky_question("Lancer ?", &["rm"], act, window, cx);
+        s.risky_question("Run?", &["rm"], act, window, cx);
     });
     cx.simulate_keystrokes("enter enter");
     settle(cx);
@@ -180,12 +180,12 @@ fn a_report_is_copied_whole(cx: &mut TestAppContext) {
     let lines: Vec<String> = (0..250).map(|n| format!("note {n}")).collect();
     shell.update_in(cx, |s, window, cx| {
         let report =
-            Report { title: "Export".into(), line: "250 notes".into(), sections: vec![("Non lues".into(), lines)] };
+            Report { title: "Export".into(), line: "250 notes".into(), sections: vec![("Not read".into(), lines)] };
         s.show_report(report, window, cx);
     });
     click("dialog-copy", cx);
     let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text())).unwrap();
-    assert!(copied.starts_with("# Export\n\n250 notes\n\n## Non lues\n\n- note 0\n") && copied.contains("- note 249"));
+    assert!(copied.starts_with("# Export\n\n250 notes\n\n## Not read\n\n- note 0\n") && copied.contains("- note 249"));
     cx.simulate_keystrokes("enter");
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.dialog.is_none()));

@@ -6,12 +6,12 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     let Journey { shell, root } = j;
     source(root, "quist2020", "Quiet Harbours", "Ada Quist", 2020);
     source(root, "vendel1998", "Winds", "Noé Vendel", 1998);
-    fs::write(root.join("Brouillon.md"), "Vu").unwrap();
+    fs::write(root.join("Blueprint.md"), "See").unwrap();
     settings(root, "{}", cx);
     for _ in 0..3 {
         j.settle(cx);
     }
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("Brouillon.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Blueprint.md"), window, cx));
     settle(cx);
     let offered = |cx: &mut Cx| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).completions());
 
@@ -19,22 +19,22 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     cx.simulate_input(" [@quiet");
     until("the source", cx, |cx| offered(cx) == ["quist2020"]);
     cx.simulate_keystrokes("enter");
-    assert_eq!(j.text(cx), "Vu [@quist2020]");
+    assert_eq!(j.text(cx), "See [@quist2020]");
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!(j.text(cx), "Vu [@quiet", "one step to undo");
+    assert_eq!(j.text(cx), "See [@quiet", "one step to undo");
     cx.simulate_keystrokes("secondary-shift-z");
 
     shell.update_in(cx, |s, window, cx| s.toggle_vim(window, cx));
     cx.simulate_keystrokes("shift-a");
-    cx.simulate_input(" et [@vend");
+    cx.simulate_input(" and [@vend");
     until("the other source", cx, |cx| offered(cx) == ["vendel1998"]);
     cx.simulate_keystrokes("enter escape");
-    assert_eq!(j.text(cx), "Vu [@quist2020] et [@vendel1998]");
+    assert_eq!(j.text(cx), "See [@quist2020] and [@vendel1998]");
     shell.update_in(cx, |s, window, cx| s.toggle_vim(window, cx));
 
     settings(root, r#"{"citeAskLocator": true}"#, cx);
     cx.simulate_keystrokes("secondary-end secondary-p");
-    cx.simulate_input(">insérer une citation");
+    cx.simulate_input(">insert citation");
     cx.simulate_keystrokes("enter");
     until("the dialog", cx, |cx| shell.read_with(cx, |s, _| s.dialog_of::<Cite>().is_some()));
     let found = |count: usize, cx: &mut Cx| {
@@ -55,8 +55,8 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     cx.simulate_input("12-14");
     cx.simulate_keystrokes("enter");
     settle(cx);
-    let cited = "Vu [@quist2020] et [@vendel1998][@vendel1998, p. 12-14; @quist2020]";
+    let cited = "See [@quist2020] and [@vendel1998][@vendel1998, p. 12-14; @quist2020]";
     assert_eq!(j.text(cx).replace("pp.", "p."), cited);
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!(j.text(cx), "Vu [@quist2020] et [@vendel1998]");
+    assert_eq!(j.text(cx), "See [@quist2020] and [@vendel1998]");
 }

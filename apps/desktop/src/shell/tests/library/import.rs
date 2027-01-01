@@ -52,7 +52,7 @@ fn a_file_is_previewed_imported_and_undone(cx: &mut TestAppContext) {
     click("dialog-confirm", cx);
     shows("import-preview", cx);
     cx.simulate_keystrokes("enter");
-    until("the import", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "1 note complétée, 1 créée")));
+    until("the import", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "1 note completed, 1 created")));
     assert!(fs::read_to_string(root.join("References/quist2020.md")).unwrap().contains("Anvil"));
     let made = fs::read_to_string(root.join("References/ong1982.md")).unwrap();
     assert!(made.contains("Orality and Literacy"), "{made}");
@@ -64,14 +64,14 @@ fn a_file_is_previewed_imported_and_undone(cx: &mut TestAppContext) {
     assert!(kept.zotero_wins && kept.export_path == "refs.bib");
     act(UndoImport, cx);
     click("dialog-confirm", cx);
-    until("the way back", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "Import annulé")));
+    until("the way back", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "Import undone")));
     let after: Vec<_> =
         notes(&root).into_iter().filter(|(path, _)| before.iter().any(|(was, _)| was == path)).collect();
     assert_eq!(after, before);
     assert!(!root.join("References/ong1982.md").exists());
     pass(1000, cx);
     act(UndoImport, cx);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "pas d'import à annuler")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "no import to undo")));
 }
 
 #[gpui::test]
@@ -101,12 +101,12 @@ fn a_file_that_cannot_be_read_says_why(cx: &mut TestAppContext) {
         |cx: &mut Cx| shell.read_with(cx, |s, cx| format!("{:?}", s.dialog_of::<Import>().unwrap().read(cx).step));
     cx.simulate_input("absent.bib");
     cx.simulate_keystrokes("enter");
-    until("no such file", cx, |cx| step(cx).contains("Aucun fichier à absent.bib dans votre coffre"));
-    assert!(step(cx).contains("« Choisir un fichier… »"), "{}", step(cx));
+    until("no such file", cx, |cx| step(cx).contains("No file at absent.bib in your vault"));
+    assert!(step(cx).contains(r#"\"Choose a file…\""#), "{}", step(cx));
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("refs.txt");
     cx.simulate_keystrokes("enter");
-    until("another format", cx, |cx| step(cx).contains("n'est ni du CSL-JSON"));
+    until("another format", cx, |cx| step(cx).contains("isn't CSL-JSON"));
     cx.simulate_keystrokes("escape");
     settle(cx);
     assert!(cx.debug_bounds("dialog-import").is_none());
@@ -135,7 +135,7 @@ fn the_collections_and_tags_of_zotero_follow_their_rules(cx: &mut TestAppContext
     click("dialog-confirm", cx);
     shows("import-preview", cx);
     cx.simulate_keystrokes("enter");
-    until("the import", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "créées")));
+    until("the import", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "created")));
     let text = |key: &str| fs::read_to_string(root.join(format!("References/{key}.md"))).unwrap();
     let (talk, book) = (text("acmTalk2021"), text("doeExampleBook2006"));
     assert!(talk.contains("status: queued") && !talk.contains("[[References]]"), "{talk}");
@@ -175,7 +175,7 @@ fn an_import_stopped_halfway_is_undone_and_what_was_typed_since_stays(cx: &mut T
         }
         job.stop();
     });
-    until("its end", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "Import arrêté après")));
+    until("its end", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "Import stopped after")));
     stopper.join().unwrap();
     settle(cx);
     let now = notes(&root);
@@ -191,7 +191,7 @@ fn an_import_stopped_halfway_is_undone_and_what_was_typed_since_stays(cx: &mut T
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input("mine");
     shell.update_in(cx, |s, window, cx| s.undo_import(window, cx));
-    until("the way back", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "Import annulé")));
+    until("the way back", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "Import undone")));
     settle(cx);
     assert!(cx.debug_bounds("dialog-report").is_some());
     for (path, had) in &before {

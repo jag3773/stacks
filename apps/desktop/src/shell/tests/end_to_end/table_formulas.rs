@@ -10,38 +10,38 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let clipboard =
         |cx: &mut gpui::VisualTestContext| cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default();
 
-    let budget = "| Item | Qty | Price | Total |\n| --- | --- | --- | --- |\n| Coffee | 3 | 2,5 | =B*C |\n| Cake | 2 | 4 € | =B*C |\n| Sum |  |  | =sum(above) |\n\nsuite";
+    let budget = "| Item | Qty | Price | Total |\n| --- | --- | --- | --- |\n| Coffee | 3 | 2.5 | =B*C |\n| Cake | 2 | 4 € | =B*C |\n| Sum |  |  | =sum(above) |\n\nafter";
     j.load(cx, budget, 0);
-    assert_eq!(seen(cx), "Item|Qty|Price|Total/Coffee|3|2,5|7,5/Cake|2|4 €|8/Sum|||15,5");
+    assert_eq!(seen(cx), "Item|Qty|Price|Total/Coffee|3|2.5|7.5/Cake|2|4 €|8/Sum|||15.5");
     assert_eq!(text(cx), budget);
     j.load(cx, budget, budget.find("=B*C").unwrap() + 2);
-    assert_eq!(seen(cx), "Item|Qty|Price|Total/Coffee|3|2,5|=B*C/Cake|2|4 €|8/Sum|||15,5");
+    assert_eq!(seen(cx), "Item|Qty|Price|Total/Coffee|3|2.5|=B*C/Cake|2|4 €|8/Sum|||15.5");
     cx.simulate_keystrokes("down");
     cx.run_until_parked();
     let caret = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).caret());
     assert_eq!(
         seen(cx),
-        "Item|Qty|Price|Total/Coffee|3|2,5|7,5/Cake|2|4 €|=B*C/Sum|||15,5",
+        "Item|Qty|Price|Total/Coffee|3|2.5|7.5/Cake|2|4 €|=B*C/Sum|||15.5",
         "caret {caret} in {:?}",
         &budget[caret.min(budget.len())..]
     );
     j.load(cx, budget, budget.find("| 3 |").unwrap() + 2);
     cx.simulate_keystrokes("shift-right");
     cx.simulate_input("10");
-    assert_eq!(seen(cx), "Item|Qty|Price|Total/Coffee|10|2,5|25/Cake|2|4 €|8/Sum|||33");
+    assert_eq!(seen(cx), "Item|Qty|Price|Total/Coffee|10|2.5|25/Cake|2|4 €|8/Sum|||33");
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!(seen(cx), "Item|Qty|Price|Total/Coffee|3|2,5|7,5/Cake|2|4 €|8/Sum|||15,5");
+    assert_eq!(seen(cx), "Item|Qty|Price|Total/Coffee|3|2.5|7.5/Cake|2|4 €|8/Sum|||15.5");
 
-    let broken = "| a | b |\n| - | - |\n| 1 | =1/0 |\n| 2 | =foo(1) |\n| 3 | =B3 |\n| 4 | =A1+ |\n| 5 | =Z9 |\n| t | =A6+1 |\n\nsuite";
+    let broken = "| a | b |\n| - | - |\n| 1 | =1/0 |\n| 2 | =foo(1) |\n| 3 | =B3 |\n| 4 | =A1+ |\n| 5 | =Z9 |\n| t | =A6+1 |\n\nafter";
     j.load(cx, broken, 0);
     assert_eq!(seen(cx), "a|b/1|#ERR/2|#ERR/3|#ERR/4|#ERR/5|#ERR/t|#ERR");
     for (row, reason) in [
-        (1, "division par zéro"),
-        (2, "fonction ou nom inconnu : foo"),
-        (3, "la cellule dépend d'elle-même"),
-        (4, "la formule s'arrête trop tôt"),
-        (5, "référence hors du tableau : Z9"),
-        (6, "pas un nombre : “t”"),
+        (1, "division by zero"),
+        (2, "unknown function or name: foo"),
+        (3, "the cell depends on itself"),
+        (4, "the formula stops too soon"),
+        (5, "reference out of the table: Z9"),
+        (6, "not a number: “t”"),
     ] {
         let at = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).cell_point(row, 1).unwrap());
         cx.simulate_mouse_move(at, None, gpui::Modifiers::none());
@@ -82,18 +82,18 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("secondary-c");
     assert!(clipboard(cx).contains("=B*C") && clipboard(cx).contains("=sum(above)"), "{:?}", clipboard(cx));
     cx.simulate_keystrokes("secondary-alt-c");
-    assert_eq!(clipboard(cx), "Item\tQty\tPrice\tTotal\nCoffee\t3\t2,5\t7,5\nCake\t2\t4 €\t8\nSum\t\t\t15,5");
+    assert_eq!(clipboard(cx), "Item\tQty\tPrice\tTotal\nCoffee\t3\t2.5\t7.5\nCake\t2\t4 €\t8\nSum\t\t\t15.5");
     let col = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).part_center(editor::Part::Col(3)).unwrap());
     cx.simulate_click(col, gpui::Modifiers::none());
     cx.simulate_keystrokes("secondary-alt-c");
-    assert_eq!(clipboard(cx), "Total\n7,5\n8\n15,5");
-    j.load(cx, "dehors\n\n| a | b |\n| - | - |\n| =1+1 | 2 |", 0);
+    assert_eq!(clipboard(cx), "Total\n7.5\n8\n15.5");
+    j.load(cx, "outside\n\n| a | b |\n| - | - |\n| =1+1 | 2 |", 0);
     cx.simulate_keystrokes("secondary-alt-c");
-    assert_eq!(clipboard(cx), "Total\n7,5\n8\n15,5");
+    assert_eq!(clipboard(cx), "Total\n7.5\n8\n15.5");
 
     let table = "| Item | Qty | Total |\n| --- | --- | --- |\n| a | 3 | =s |";
     j.typed(cx, table, table.len() - 2);
-    assert_eq!(offered(cx), ["Somme des nombres sum("]);
+    assert_eq!(offered(cx), ["Sum of the numbers sum("]);
     cx.simulate_keystrokes("enter");
     assert!(text(cx).contains("| =sum( "), "{:?}", text(cx));
     j.load(cx, table, table.len() - 2);
@@ -107,15 +107,15 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     j.load(cx, "| Item | Qty | Total |\n| --- | --- | --- |\n| a | 3 | =sum(above) |", 0);
     assert!(offered(cx).is_empty());
     for (formula, at, want) in [
-        ("=ab", 3, vec!["Valeur absolue abs(", "Les cellules au-dessus above"]),
-        ("=c", 2, vec!["Combien de nombres count(", "Toute la colonne column"]),
+        ("=ab", 3, vec!["Absolute value abs(", "The cells above above"]),
+        ("=c", 2, vec!["How many numbers count(", "The whole column column"]),
         ("=1+b", 4, vec![]),
         ("=1+qty", 6, vec!["Qty B"]),
         ("=b2", 3, vec![]),
         ("=3x", 3, vec![]),
         ("=B", 2, vec![]),
         ("=", 1, vec![]),
-        ("=if(a", 5, vec!["Moyenne avg(", "Valeur absolue abs(", "Les cellules au-dessus above"]),
+        ("=if(a", 5, vec!["Average avg(", "Absolute value abs(", "The cells above above"]),
     ] {
         let table = format!("| Item | Qty | Total |\n| --- | --- | --- |\n| a | 3 | {formula} |");
         j.typed(cx, &table, table.len() - 2 - (formula.len() - at));
@@ -128,27 +128,27 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     j.typed(cx, "/h", 2);
     assert!(!offered(cx).is_empty());
 
-    let marked = "| ==titre== | b |\n| - | - |\n| ==faux== | ==a== b |\n| == a == | ==faux |\n| === | {==note==}{>>x<<} |\n| =2*3 | =sum(above) |";
+    let marked = "| ==title== | b |\n| - | - |\n| ==fake== | ==a== b |\n| == a == | ==fake |\n| === | {==note==}{>>x<<} |\n| =2*3 | =sum(above) |";
     j.load(cx, marked, 0);
-    assert_eq!(seen(cx), "==titre==|b/==faux==|==a== b/== a ==|==faux/===|{==note==}{>>x<<}/6|0", "{:?}", seen(cx));
+    assert_eq!(seen(cx), "==title==|b/==fake==|==a== b/== a ==|==fake/===|{==note==}{>>x<<}/6|0", "{:?}", seen(cx));
     assert_eq!(text(cx), marked);
-    j.load(cx, marked, marked.find("==faux==").unwrap() + 4);
+    j.load(cx, marked, marked.find("==fake==").unwrap() + 4);
     assert!(!seen(cx).contains("#ERR"), "{:?}", seen(cx));
     let typed = "| a |\n| - |\n| 1 |\n| = |";
     j.load(cx, typed, typed.len() - 2);
-    cx.simulate_input("=faux==");
-    assert!(text(cx).contains("| ==faux== |") && !seen(cx).contains("#ERR"), "{:?} {:?}", text(cx), seen(cx));
+    cx.simulate_input("=fake==");
+    assert!(text(cx).contains("| ==fake== |") && !seen(cx).contains("#ERR"), "{:?} {:?}", text(cx), seen(cx));
 
     let values = "| v |\n| - |\n| =0 |\n| =1 |\n| =9 |\n| =10 |\n| =99 |\n| =100 |\n| =1000 |\n| =100000 |\n| =-5 |\n| =1e |\n| =2^60 |\n| =0.5 |\n| =-0.05 |\n| = |";
     j.load(cx, values, 0);
-    assert_eq!(seen(cx), "v/0/1/9/10/99/100/1000/100000/-5/#ERR/1,152921504606847e18/0,5/-0,05/=", "{:?}", seen(cx));
+    assert_eq!(seen(cx), "v/0/1/9/10/99/100/1000/100000/-5/#ERR/1.152921504606847e18/0.5/-0.05/=", "{:?}", seen(cx));
     j.load(cx, "| =1+1 | b |\n| - | - |\n| 1 | 2 |", 0);
     assert_eq!(seen(cx), "2|b/1|2");
     j.load(cx, "  | a | b |\n  | - | - |\n  | 1 | =A+1 |", 0);
     assert_eq!(seen(cx), "a|b/1|2");
     j.load(cx, "| a | b |\n| - | - |\n| 1 | =if(A, \"日本😀é\", \"\") |", 0);
     assert_eq!(seen(cx), "a|b/1|日本😀é");
-    j.load(cx, "| a |\n| - |\n| 1 |\n\n=1+1 hors tableau", 0);
+    j.load(cx, "| a |\n| - |\n| 1 |\n\n=1+1 outside the table", 0);
     assert_eq!(seen(cx), "a/1");
     for n in [1000, grid::BIG + 10] {
         let long = format!("| a | b |\n| - | - |\n{}", "| 1 | =A+1 |\n".repeat(n));

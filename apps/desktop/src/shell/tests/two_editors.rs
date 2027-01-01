@@ -7,13 +7,13 @@ const SAVES: usize = 400;
 fn what_another_editor_saves_during_a_save_is_kept(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "two-editors");
     let path = root.join("Plan.md");
-    fs::write(&path, "0\n\nmilieu\n\nfin\n").unwrap();
+    fs::write(&path, "0\n\nmiddle\n\nend\n").unwrap();
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&path, window, cx));
     cx.run_until_parked();
     let done = AtomicBool::new(false);
     let (lost, rounds) = std::thread::scope(|threads| {
         let other = threads.spawn(|| {
-            let staged = root.join("autre.tmp");
+            let staged = root.join("other.tmp");
             let kept = |n: &str| {
                 let copies = fs::read_dir(&*root).unwrap().flatten().map(|e| e.path());
                 let notes = copies.filter(|p| p.extension().is_some_and(|e| e == "md"));

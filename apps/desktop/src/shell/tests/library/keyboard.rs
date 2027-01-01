@@ -20,14 +20,14 @@ fn ours() -> Vec<(&'static str, &'static str)> {
 #[gpui::test]
 fn escape_leaves_what_a_command_opened(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "keyboard-all");
-    for name in ["un", "deux"] {
-        let note = format!("---\ncitekey: {name}\ntitle: Ports\nyear: 2020\nauthors: [Quist]\n---\nTexte.\n");
+    for name in ["one", "two"] {
+        let note = format!("---\ncitekey: {name}\ntitle: Ports\nyear: 2020\nauthors: [Quist]\n---\nText.\n");
         write(&root, &format!("References/{name}.md"), &note);
     }
-    write(&root, "References/trois.md", "---\ncitekey: trois\nattachments: '[[perdu.pdf]]'\n---\n");
-    write(&root, "References/attachments/trois.pdf", "%PDF-1.4");
+    write(&root, "References/three.md", "---\ncitekey: three\nattachments: '[[lost.pdf]]'\n---\n");
+    write(&root, "References/attachments/three.pdf", "%PDF-1.4");
     watch(cx);
-    let note = root.join("References/un.md");
+    let note = root.join("References/one.md");
     let mut opened = Vec::new();
     for (action, label) in ours().into_iter().filter(|(action, _)| !action.ends_with("NewCitekey")) {
         shell.update_in(cx, |s, window, cx| s.open(&note, window, cx));

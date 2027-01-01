@@ -518,12 +518,12 @@ mod tests {
     #[test]
     fn turns_html_into_text() {
         let svg = readable(
-            &drawio("<b>Titre</b><br />Un texte assez long pour passer à la ligne dans la boîte", "normal"),
+            &drawio("<b>Title</b><br />A text quite long enough to run over the lines in the café", "normal"),
             true,
         );
         assert!(!svg.contains("foreignObject") && !svg.contains("light-dark"));
         let found = lines(&svg);
-        assert_eq!(found[0].2, "Titre");
+        assert_eq!(found[0].2, "Title");
         assert!(found.len() >= 3, "{found:?}");
         let (first, last) = (found[0].1, found[found.len() - 1].1);
         assert!(first < 100. && last > 100. && ((first + last) / 2. - 100.).abs() < 8., "{first} {last}");
@@ -535,7 +535,7 @@ mod tests {
             }
         }
         assert!(
-            svg.contains(r#"font-weight="bold" font-style="normal" fill="\#ffffff">Titre"#.replace('\\', "").as_str())
+            svg.contains(r#"font-weight="bold" font-style="normal" fill="\#ffffff">Title"#.replace('\\', "").as_str())
         );
         assert_eq!(
             found.iter().filter(|l| l.2.contains("not SVG")).count(),
@@ -550,17 +550,17 @@ mod tests {
         assert!(lines(&readable(&drawio("  <br/> ", "normal"), false)).iter().all(|l| l.2.contains("not SVG")));
         let long = "x".repeat(80);
         assert_eq!(lines(&readable(&drawio(&format!("a {long} b"), "normal"), false)).len() - 1, 3);
-        assert_eq!(lines(&readable(&drawio("un deux trois quatre cinq six sept huit", "nowrap"), false)).len() - 1, 1);
+        assert_eq!(lines(&readable(&drawio("one two three four five six seven eight", "nowrap"), false)).len() - 1, 1);
         let odd = "a &lt; b &amp; \"c\" 漢字 🎉 é | \\";
         let found = lines(&readable(&drawio(odd, "nowrap"), false));
         assert_eq!(found[0].2, "a < b & \"c\" 漢字 🎉 é | \\");
-        let found = lines(&readable(&drawio("<p>un</p><p>deux</p><ul><li>trois</li></ul>", "nowrap"), false));
-        assert_eq!(found.iter().map(|l| l.2.as_str()).collect::<Vec<_>>()[..3], ["un", "deux", "• trois"]);
+        let found = lines(&readable(&drawio("<p>one</p><p>two</p><ul><li>three</li></ul>", "nowrap"), false));
+        assert_eq!(found.iter().map(|l| l.2.as_str()).collect::<Vec<_>>()[..3], ["one", "two", "• three"]);
     }
 
     #[test]
     fn places_mermaid_labels() {
-        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><g transform="translate(50, 20)"><foreignObject x="-40" y="-12" width="80" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; text-align: center;"><span class="nodeLabel"><p>Début</p></span></div></foreignObject></g></svg>"#;
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><g transform="translate(50, 20)"><foreignObject x="-40" y="-12" width="80" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; text-align: center;"><span class="nodeLabel"><p>Café</p></span></div></foreignObject></g></svg>"#;
         let out = readable(svg, false);
         let found = lines(&out);
         assert_eq!(found.len(), 1);

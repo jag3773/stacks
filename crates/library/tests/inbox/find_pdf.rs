@@ -1,5 +1,4 @@
 use library::metadata::fulltext::{PdfCandidate, describe_candidate};
-use logic::lang::in_english;
 
 use super::*;
 
@@ -32,11 +31,9 @@ fn library(files: &[(&str, &str)], email: &str) -> Setup {
 }
 
 fn find(s: &Setup, note: &str) -> Result<String, LibraryError> {
-    in_english(|| {
-        run(async {
-            let offer = s.full_text.search(&path(note)).await?;
-            s.full_text.save(&offer, &offer.search.candidates[0]).await.map(|p| p.to_string())
-        })
+    run(async {
+        let offer = s.full_text.search(&path(note)).await?;
+        s.full_text.save(&offer, &offer.search.candidates[0]).await.map(|p| p.to_string())
     })
 }
 

@@ -1,5 +1,5 @@
 use library::importers::plan::{Repaired, TagRule, has_annotations, parse_tag_rules, repair_properties, tag_text};
-use logic::{front::PropertyValue, lang::in_english};
+use logic::front::PropertyValue;
 
 #[test]
 fn a_section_of_annotations_counts_only_with_highlights() {
@@ -32,8 +32,7 @@ fn a_broken_block_keeps_what_is_valid_and_says_what_is_lost() {
 #[test]
 fn tag_rules_are_read_and_the_other_lines_named() {
     let rule = |tag: &str, property: &str, value| TagRule { tag: tag.into(), property: property.into(), value };
-    let (rules, errors) =
-        in_english(|| parse_tag_rules("Own = owned: true\nrating-* = stars: 5\n# comment\nbad line\nx = : y"));
+    let (rules, errors) = parse_tag_rules("Own = owned: true\nrating-* = stars: 5\n# comment\nbad line\nx = : y");
     assert_eq!(
         rules,
         [rule("own", "owned", PropertyValue::Bool(true)), rule("rating-*", "stars", PropertyValue::Number(5.))]

@@ -9,9 +9,9 @@ fn bounds(cx: &mut gpui::VisualTestContext, name: String) -> Option<gpui::Bounds
 #[gpui::test]
 fn the_tree_lines_names_up_after_an_icon(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "panel-tree");
-    fs::create_dir_all(root.join("Dossier")).unwrap();
-    fs::write(root.join("Dossier/Dedans.md"), "# D\n").unwrap();
-    for file in ["Racine.md", "table.csv", "schéma.svg", "photo.png", "X.md", "é 漢字 🎉.md"] {
+    fs::create_dir_all(root.join("Folder")).unwrap();
+    fs::write(root.join("Folder/Inside.md"), "# D\n").unwrap();
+    for file in ["Root.md", "table.csv", "décor.svg", "photo.png", "X.md", "é 漢字 🎉.md"] {
         fs::write(root.join(file), "x").unwrap();
     }
     fs::write(root.join("Long ".repeat(40) + ".md"), "x").unwrap();
@@ -28,7 +28,7 @@ fn the_tree_lines_names_up_after_an_icon(cx: &mut TestAppContext) {
         cx.simulate_keystrokes(zoom);
         let panel = bounds(cx, "nav-panel".into()).unwrap();
         let mut left = Vec::new();
-        for name in ["Dossier", "Racine", "table.csv", "schéma.svg", "photo.png", "X", "é 漢字 🎉"] {
+        for name in ["Folder", "Root", "table.csv", "décor.svg", "photo.png", "X", "é 漢字 🎉"] {
             let (icon, text) = (bounds(cx, format!("nav-icon-{name}")), bounds(cx, format!("nav-name-{name}")));
             let (icon, text) =
                 (icon.unwrap_or_else(|| panic!("icon of {name}")), text.unwrap_or_else(|| panic!("name of {name}")));
@@ -55,12 +55,12 @@ fn the_tree_lines_names_up_after_an_icon(cx: &mut TestAppContext) {
             assert!(text.right() <= panel.right() + px(0.5), "{text:?} {panel:?}");
         }
     }
-    shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Dossier/Dedans.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Folder/Inside.md"), window, cx));
     cx.run_until_parked();
     let (inside, folder) =
-        (bounds(cx, "nav-icon-Dedans".into()).unwrap(), bounds(cx, "nav-icon-Dossier".into()).unwrap());
+        (bounds(cx, "nav-icon-Inside".into()).unwrap(), bounds(cx, "nav-icon-Folder".into()).unwrap());
     assert!(inside.left() > folder.left(), "{inside:?} {folder:?}");
-    let (panel, row) = (bounds(cx, "nav-panel".into()).unwrap(), bounds(cx, "nav-row-Dossier".into()).unwrap());
+    let (panel, row) = (bounds(cx, "nav-panel".into()).unwrap(), bounds(cx, "nav-row-Folder".into()).unwrap());
     let ui = shell.read_with(cx, |s, _| s.theme.px(1.));
     assert!((row.size.height - ui * 28.).abs() < px(0.5), "{row:?}");
     assert!(folder.left() - panel.left() >= px(16.), "{folder:?} {panel:?}");
@@ -70,14 +70,14 @@ fn the_tree_lines_names_up_after_an_icon(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_recent_name_keeps_its_room_before_its_folder(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "panel-recent");
-    let name = "Performance - gros schémas";
+    let name = "Performance - wide façades";
     fs::create_dir_all(root.join("Performance")).unwrap();
     fs::create_dir_all(root.join("a/b/c/d")).unwrap();
     let notes = [
         root.join(format!("Performance/{name}.md")),
-        root.join("Seul.md"),
-        root.join("a/b/c/d/Profonde note avec un nom assez long pour voir.md"),
-        root.join("a/Court.md"),
+        root.join("Lone.md"),
+        root.join("a/b/c/d/Deep note with a name that is long enough to see.md"),
+        root.join("a/Short.md"),
     ];
     for note in &notes {
         fs::write(note, "# N\n").unwrap();
@@ -97,7 +97,7 @@ fn the_recent_name_keeps_its_room_before_its_folder(cx: &mut TestAppContext) {
             cx.notify();
         });
         let panel = bounds(cx, "nav-panel".into()).unwrap();
-        for stem in [name, "Seul", "Profonde note avec un nom assez long pour voir", "Court"] {
+        for stem in [name, "Lone", "Deep note with a name that is long enough to see", "Short"] {
             let (text, why) =
                 (bounds(cx, format!("nav-name-{stem}")).unwrap(), bounds(cx, format!("nav-why-{stem}")).unwrap());
             assert!(
@@ -160,8 +160,8 @@ fn the_vault_search_field_has_its_own_line(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_file_keeps_its_extension_whole_when_its_name_is_cut(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "panel-ext");
-    fs::create_dir_all(root.join("Dossier.v2")).unwrap();
-    let long = "Très longue note de réunion ".repeat(8) + ".pdf";
+    fs::create_dir_all(root.join("Folder.v2")).unwrap();
+    let long = "Naïvely long meeting record ".repeat(8) + ".pdf";
     let files = ["a.csv", "photo.PNG", "archive.tar.gz", "é 漢字 🎉.pdf", "x.svg", long.as_str()];
     for file in files {
         fs::write(root.join(file), "x").unwrap();
@@ -194,9 +194,7 @@ fn a_file_keeps_its_extension_whole_when_its_name_is_cut(cx: &mut TestAppContext
                 let alone = file[dot..].chars().count() as f32;
                 assert!(ext.size.width >= px(alone * 3.), "{file} at {width}: {ext:?}");
             }
-            assert!(
-                bounds(cx, "nav-ext-note.v2".into()).is_none() && bounds(cx, "nav-ext-Dossier.v2".into()).is_none()
-            );
+            assert!(bounds(cx, "nav-ext-note.v2".into()).is_none() && bounds(cx, "nav-ext-Folder.v2".into()).is_none());
         }
     }
 }

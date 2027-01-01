@@ -790,11 +790,11 @@ mod tests {
 
     #[test]
     fn splits_where_wrapping_can() {
-        assert_eq!(units("un deux"), [0..3, 3..7]);
+        assert_eq!(units("my word"), [0..3, 3..7]);
         assert_eq!(units("a  b"), [0..3, 3..4]);
         assert_eq!(units("x(y)"), [0..1, 1..3, 3..4]);
         assert_eq!(units("日本"), [0..3, 3..6]);
-        assert_eq!(units("l'état-major"), vec![0..13]);
+        assert_eq!(units("Zoë's-in-law"), vec![0..13]);
         assert_eq!(units(""), vec![0..0]);
     }
 

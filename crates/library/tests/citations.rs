@@ -15,7 +15,7 @@ use library::{
     settings::{CiteFormat, Settings},
     traits::VaultAccess,
 };
-use logic::{lang::in_english, path::VaultPath};
+use logic::path::VaultPath;
 use notes::properties;
 use serde_json::{Value, json};
 
@@ -124,10 +124,10 @@ fn a_bibliography_is_formatted_in_a_style_of_the_vault_and_says_what_is_incomple
     assert_eq!(copied.formatted.text, expected);
     let message = "copied bibliography of 2 references (Stacks test numeric). Not in your library: gone2001. \
                    Incomplete: doeUndated: issued.";
-    assert_eq!(in_english(|| copied.message()), message);
+    assert_eq!(copied.message(), message);
 
     let settings = Settings { citation_style: "styles/nope.csl".into(), ..settings };
-    let error = in_english(|| citations.format(&vault, &settings, &scope, Kind::Citation).unwrap_err().to_string());
+    let error = citations.format(&vault, &settings, &scope, Kind::Citation).unwrap_err().to_string();
     let expected = "couldn't read the citation style styles/nope.csl. Check the path in the Stacks settings.";
     assert_eq!(error, expected);
 }
@@ -153,9 +153,8 @@ fn a_scope_without_a_citekey_has_nothing_to_format() {
         missing: Vec::new(),
     };
     let vault = MemoryVault::with(&[]);
-    let error = in_english(|| {
-        Citations::default().format(&vault, &Settings::default(), &scope, Kind::Citation).unwrap_err().to_string()
-    });
+    let error =
+        Citations::default().format(&vault, &Settings::default(), &scope, Kind::Citation).unwrap_err().to_string();
     assert_eq!(error, "no references with a citekey in Drafts.");
 }
 
@@ -172,13 +171,13 @@ fn a_citekey_two_notes_share_is_cited_once() {
 #[test]
 fn a_bibliography_is_written_in_a_note_and_written_again_in_its_place() {
     let note = "---\ntitle: x\n---\nShared value [@porterCreatingSharedValue2011].\n";
-    let once = in_english(|| write_bibliography(note, "Porter. *Creating*."));
+    let once = write_bibliography(note, "Porter. *Creating*.");
     let block = "<!-- stacks:bibliography:start -->\n\nPorter. *Creating*.\n\n<!-- stacks:bibliography:end -->\n";
     assert_eq!(once, format!("{note}\n## Bibliography\n\n{block}"));
     let edited = once.replace("Shared", "A shared") + "After.\n";
-    let twice = in_english(|| write_bibliography(&edited, "Hooker."));
+    let twice = write_bibliography(&edited, "Hooker.");
     assert_eq!(twice, edited.replace("Porter. *Creating*.", "Hooker."));
-    assert_eq!(in_english(|| write_bibliography(&twice, "Hooker.")), twice);
+    assert_eq!(write_bibliography(&twice, "Hooker."), twice);
     let with_address = write_bibliography(note, "Quist. https://example.org/@quist");
     assert_eq!(without_bibliography(&with_address).matches('@').count(), 1);
     assert_eq!(without_bibliography(note), note);

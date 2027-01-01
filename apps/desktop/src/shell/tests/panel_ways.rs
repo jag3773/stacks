@@ -203,7 +203,7 @@ fn an_attachment_makes_no_empty_pane(cx: &mut TestAppContext) {
         let menu = Menu::on_entry(point(px(60.), px(60.)), Some(root.join(file)));
         shell.update_in(cx, |s, window, cx| s.show_menu(menu, window, cx));
         settle(cx);
-        let there = cx.debug_bounds("menu-entry-Ouvrir à côté").is_some();
+        let there = cx.debug_bounds("menu-entry-Open to the side").is_some();
         shell.update_in(cx, |s, window, cx| s.close_menu(window, cx));
         there
     };
@@ -225,13 +225,13 @@ fn the_menu_of_a_tab_reopens_the_one_closed(cx: &mut TestAppContext) {
         let at = cx.debug_bounds(leak(format!("tab-{tab}"))).unwrap().center();
         cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
         settle(cx);
-        cx.debug_bounds("menu-entry-Rouvrir l'onglet fermé").is_some()
+        cx.debug_bounds("menu-entry-Reopen closed tab").is_some()
     };
     assert!(!menu(cx), "nothing was closed");
-    click(cx, "menu-entry-Fermer");
+    click(cx, "menu-entry-Close");
     assert_eq!(shown(&shell, cx), Some(root.join("Alpha.md")));
     assert!(menu(cx));
-    click(cx, "menu-entry-Rouvrir l'onglet fermé");
+    click(cx, "menu-entry-Reopen closed tab");
     assert_eq!(shown(&shell, cx), Some(root.join("Beta.md")));
 }
 

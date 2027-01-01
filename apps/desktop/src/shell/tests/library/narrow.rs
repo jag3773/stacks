@@ -17,7 +17,7 @@ fn inside(id: &'static str, of: gpui::Bounds<Pixels>, cx: &mut Cx) -> gpui::Boun
 #[gpui::test]
 fn the_list_keeps_its_buttons(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "narrow-list");
-    write(&root, "References/un.md", "---\ncitekey: un\ntitle: Un\n---\n");
+    write(&root, "References/one.md", "---\ncitekey: one\ntitle: One\n---\n");
     watch(cx);
     narrow(&shell, cx);
     shell.update_in(cx, |s, window, cx| s.create_library_list(window, cx));
@@ -46,13 +46,13 @@ fn a_dialog_keeps_its_field_and_buttons(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_top_of_the_list_takes_few_lines_in_a_narrow_pane(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "narrow-views");
-    write(&root, "References/un.md", "---\ncitekey: un\ntitle: Un\n---\n");
+    write(&root, "References/one.md", "---\ncitekey: one\ntitle: One\n---\n");
     watch(cx);
     cx.simulate_resize(size(px(1400.), px(800.)));
     shell.update_in(cx, |s, window, cx| s.create_library_list(window, cx));
     until("the list", cx, |cx| shell.read_with(cx, |s, _| s.pane().list_view().is_some()));
     let list = shell.read_with(cx, |s, _| s.active);
-    shell.update_in(cx, |s, window, cx| s.open_aside(&root.join("References/un.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open_aside(&root.join("References/one.md"), window, cx));
     shell.update_in(cx, |s, window, cx| s.focus_pane(list, window, cx));
     let mut widths = Vec::new();
     for wide in [360., 420., 500., 640., 760., 900., 1100., 1400.] {
@@ -89,7 +89,7 @@ fn the_top_of_the_list_takes_few_lines_in_a_narrow_pane(cx: &mut TestAppContext)
 fn the_title_of_a_list_is_whole_where_it_fits(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "narrow-title");
     for (name, long) in
-        [("Lectures de tout cet été", false), ("Lectures à reprendre avant la fin de tout cet été", true)]
+        [("Readings of this summer", false), ("Readings to come back to before the summer is over", true)]
     {
         let file = root.join(format!("{name}.base"));
         fs::write(&file, "views: [{order: [file.name]}]\n").unwrap();

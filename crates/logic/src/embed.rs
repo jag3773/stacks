@@ -173,11 +173,11 @@ mod tests {
 
     #[test]
     fn a_preview_has_the_first_lines_only() {
-        let text = "---\na: 1\n---\n# Titre\n\nun\n\ndeux\ntrois\n\n## Suite\n\n```\nx\ny\n```\n";
+        let text = "---\na: 1\n---\n# Title\n\none\n\ntwo\nthree\n\n## After\n\n```\nx\ny\n```\n";
         let of = |anchor: Anchor, lines| excerpt(text, &anchor, lines, 1000).unwrap();
-        assert_eq!(of(Anchor::Whole, 3), "# Titre\n\nun\n\ndeux\n…");
-        assert_eq!(of(Anchor::Heading("Suite".into()), 3), "## Suite\n\n```\nx\n```");
-        assert_eq!(of(Anchor::Heading("Suite".into()), 9), "## Suite\n\n```\nx\ny\n```");
+        assert_eq!(of(Anchor::Whole, 3), "# Title\n\none\n\ntwo\n…");
+        assert_eq!(of(Anchor::Heading("After".into()), 3), "## After\n\n```\nx\n```");
+        assert_eq!(of(Anchor::Heading("After".into()), 9), "## After\n\n```\nx\ny\n```");
         assert_eq!(excerpt("ééééé", &Anchor::Whole, 3, 5).unwrap(), "éé");
         assert_eq!(excerpt("---\na: 1\n---\n", &Anchor::Whole, 3, 5), None);
         assert_eq!(excerpt(text, &Anchor::Heading("Absent".into()), 3, 5), None);
@@ -186,17 +186,17 @@ mod tests {
     #[test]
     fn reads_an_embed_line() {
         assert_eq!(parse("![[Note]]"), target("Note", Anchor::Whole));
-        assert_eq!(parse("  ![[Note#Un titre]]  "), target("Note", Anchor::Heading("Un titre".into())));
-        assert_eq!(parse("![[ Note # Un titre | alias ]]"), target("Note", Anchor::Heading("Un titre".into())));
+        assert_eq!(parse("  ![[Note#A title]]  "), target("Note", Anchor::Heading("A title".into())));
+        assert_eq!(parse("![[ Note # A title | alias ]]"), target("Note", Anchor::Heading("A title".into())));
         assert_eq!(parse("![[Note#^abc-1]]"), target("Note", Anchor::Block("abc-1".into())));
         assert_eq!(parse("![[Note#^]]"), target("Note", Anchor::Heading("^".into())));
-        assert_eq!(parse("![[Dossier/Note]]"), target("Dossier/Note", Anchor::Whole));
+        assert_eq!(parse("![[Folder/Note]]"), target("Folder/Note", Anchor::Whole));
         for line in [
             "[[Note]]",
-            "texte ![[Note]]",
-            "![[Note]] texte",
+            "text ![[Note]]",
+            "![[Note]] text",
             "![[]]",
-            "![[#Titre]]",
+            "![[#Title]]",
             "![[a]] ![[b]]",
             "![](a.png)",
             "",
@@ -205,60 +205,60 @@ mod tests {
         ] {
             assert_eq!(parse(line), None, "{line:?}");
         }
-        let t = parse("![[Note#Titre]]").unwrap();
-        assert_eq!((t.label(), t.written()), ("Note › Titre".into(), "Note#Titre".into()));
+        let t = parse("![[Note#Title]]").unwrap();
+        assert_eq!((t.label(), t.written()), ("Note › Title".into(), "Note#Title".into()));
     }
 
-    const NOTE: &str = "---\ntags: [a]\n---\n# Titre\n\nIntro.\n\n## Un\n\ntexte un ^u1\n\n### Sous-un\n\nsous.\n\n## Deux\n\n```\n# pas un titre\n```\n\ndeux.\n\n# Autre\n\nfin ^fin-1\n";
+    const NOTE: &str = "---\ntags: [a]\n---\n# Title\n\nIntro.\n\n## One\n\ntext one ^u1\n\n### Sub-one\n\nbelow.\n\n## Two\n\n```\n# not a title\n```\n\ntwo.\n\n# Other\n\nend ^end-1\n";
 
     #[test]
     fn shows_a_section() {
         let s = |a: Anchor| section(NOTE, &a);
-        assert_eq!(s(Anchor::Heading("Un".into())).unwrap(), "## Un\n\ntexte un ^u1\n\n### Sous-un\n\nsous.");
-        assert_eq!(s(Anchor::Heading("un".into())).unwrap(), s(Anchor::Heading(" UN ".into())).unwrap());
-        assert_eq!(s(Anchor::Heading("Sous-un".into())).unwrap(), "### Sous-un\n\nsous.");
-        assert_eq!(s(Anchor::Heading("Deux".into())).unwrap(), "## Deux\n\n```\n# pas un titre\n```\n\ndeux.");
-        assert_eq!(s(Anchor::Heading("Titre".into())).unwrap().lines().last(), Some("deux."));
-        assert_eq!(s(Anchor::Heading("Autre".into())).unwrap(), "# Autre\n\nfin ^fin-1");
-        assert!(s(Anchor::Whole).unwrap().starts_with("# Titre") && s(Anchor::Whole).unwrap().ends_with("fin ^fin-1"));
-        assert_eq!(s(Anchor::Block("u1".into())).unwrap(), "texte un");
-        assert_eq!(s(Anchor::Block("fin-1".into())).unwrap(), "fin");
+        assert_eq!(s(Anchor::Heading("One".into())).unwrap(), "## One\n\ntext one ^u1\n\n### Sub-one\n\nbelow.");
+        assert_eq!(s(Anchor::Heading("one".into())).unwrap(), s(Anchor::Heading(" ONE ".into())).unwrap());
+        assert_eq!(s(Anchor::Heading("Sub-one".into())).unwrap(), "### Sub-one\n\nbelow.");
+        assert_eq!(s(Anchor::Heading("Two".into())).unwrap(), "## Two\n\n```\n# not a title\n```\n\ntwo.");
+        assert_eq!(s(Anchor::Heading("Title".into())).unwrap().lines().last(), Some("two."));
+        assert_eq!(s(Anchor::Heading("Other".into())).unwrap(), "# Other\n\nend ^end-1");
+        assert!(s(Anchor::Whole).unwrap().starts_with("# Title") && s(Anchor::Whole).unwrap().ends_with("end ^end-1"));
+        assert_eq!(s(Anchor::Block("u1".into())).unwrap(), "text one");
+        assert_eq!(s(Anchor::Block("end-1".into())).unwrap(), "end");
         for missing in
-            [Anchor::Heading("Absent".into()), Anchor::Heading("pas un titre".into()), Anchor::Block("zzz".into())]
+            [Anchor::Heading("Absent".into()), Anchor::Heading("not a title".into()), Anchor::Block("zzz".into())]
         {
             assert_eq!(s(missing), None);
         }
         assert_eq!(section("", &Anchor::Whole), None);
         assert_eq!(section("---\na: b\n---\n", &Anchor::Whole), None);
-        assert_eq!(block_ids(NOTE), ["u1", "fin-1"]);
-        assert_eq!(position(NOTE, &Anchor::Heading("Un".into())), Some(NOTE.find("## Un").unwrap()));
-        assert_eq!(position(NOTE, &Anchor::Whole), Some(NOTE.find("# Titre").unwrap()));
+        assert_eq!(block_ids(NOTE), ["u1", "end-1"]);
+        assert_eq!(position(NOTE, &Anchor::Heading("One".into())), Some(NOTE.find("## One").unwrap()));
+        assert_eq!(position(NOTE, &Anchor::Whole), Some(NOTE.find("# Title").unwrap()));
     }
 
     #[test]
     fn finds_blocks() {
-        let text = "a\nb ^x\nc\n\nlist\n- un\n- deux\n^liste\n\nfin ^y";
+        let text = "a\nb ^x\nc\n\nlist\n- one\n- two\n^items\n\nend ^y";
         assert_eq!(section(text, &Anchor::Block("x".into())).unwrap(), "a\nb");
-        assert_eq!(section(text, &Anchor::Block("liste".into())).unwrap(), "list\n- un\n- deux");
-        assert_eq!(section(text, &Anchor::Block("y".into())).unwrap(), "fin");
+        assert_eq!(section(text, &Anchor::Block("items".into())).unwrap(), "list\n- one\n- two");
+        assert_eq!(section(text, &Anchor::Block("y".into())).unwrap(), "end");
         for text in ["a^b", "a ^", "a ^b c", "^a\n", "x ^é"] {
             assert_eq!(section(text, &Anchor::Block("b".into())), None, "{text:?}");
         }
         assert_eq!(section("```\ncode ^x\n```\n", &Anchor::Block("x".into())), None);
-        assert_eq!(block_ids("un ^a\n```\nx ^b\n```\n^c"), ["a", "c"]);
-        assert_eq!(section("# É\r\n\r\ntexte ^é1\r\n", &Anchor::Heading("é".into())).unwrap(), "# É\r\n\r\ntexte ^é1");
+        assert_eq!(block_ids("one ^a\n```\nx ^b\n```\n^c"), ["a", "c"]);
+        assert_eq!(section("# É\r\n\r\ntext ^é1\r\n", &Anchor::Heading("é".into())).unwrap(), "# É\r\n\r\ntext ^é1");
     }
 
     #[test]
     fn rewrites_links_when_a_heading_is_renamed() {
         let (out, n) =
-            rename_heading("![[N#Un]] [[N#un|a]] [[N#Deux]] [[M#Un]] ![[N#^Un]] [[N]]", "N", "Un", "Premier");
-        assert_eq!((out.as_str(), n), ("![[N#Premier]] [[N#Premier|a]] [[N#Deux]] [[M#Un]] ![[N#^Un]] [[N]]", 2));
-        assert_eq!(rename_heading("rien", "N", "a", "b"), ("rien".to_string(), 0));
-        let text = "`[[N#Un]]` ![[ N #Un|x]]\n```\n![[N#Un]]\n```\n";
+            rename_heading("![[N#One]] [[N#one|a]] [[N#Two]] [[M#One]] ![[N#^One]] [[N]]", "N", "One", "First");
+        assert_eq!((out.as_str(), n), ("![[N#First]] [[N#First|a]] [[N#Two]] [[M#One]] ![[N#^One]] [[N]]", 2));
+        assert_eq!(rename_heading("nothing", "N", "a", "b"), ("nothing".to_string(), 0));
+        let text = "`[[N#One]]` ![[ N #One|x]]\n```\n![[N#One]]\n```\n";
         assert_eq!(
-            rename_heading(text, "N", "Un", "Z"),
-            ("`[[N#Un]]` ![[ N #Z|x]]\n```\n![[N#Un]]\n```\n".to_string(), 1)
+            rename_heading(text, "N", "One", "Z"),
+            ("`[[N#One]]` ![[ N #Z|x]]\n```\n![[N#One]]\n```\n".to_string(), 1)
         );
     }
 }

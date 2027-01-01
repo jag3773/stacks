@@ -13,7 +13,7 @@ use library::{
     settings::ImportChoices,
     zotero::{Zotero, zotero_name},
 };
-use logic::{front::PropertyValue, lang::in_english};
+use logic::front::PropertyValue;
 use serde_json::json;
 
 fn vault() -> Vault {
@@ -25,7 +25,7 @@ fn vault() -> Vault {
 }
 
 fn records(export: &[u8]) -> Vec<Record> {
-    in_english(|| Zotero.parse(export)).unwrap().records
+    Zotero.parse(export).unwrap().records
 }
 
 fn updated<'a>(plan: &'a ImportPlan, name: &str) -> &'a library::importers::plan::PlannedUpdate {

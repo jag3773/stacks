@@ -4,7 +4,7 @@ use platform::config;
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     let (shell, root) = (&j.shell, &j.root);
     let text = |cx: &mut gpui::VisualTestContext| j.text(cx);
-    fs::write(root.join("Tagué.md"), "# Tagué\n\n#alpha\n").unwrap();
+    fs::write(root.join("Tagged.md"), "# Tagged\n\n#alpha\n").unwrap();
     watch(cx);
     cx.simulate_keystrokes("secondary-t down right down");
     cx.run_until_parked();
@@ -23,11 +23,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     assert!(shell.read_with(cx, |s, _| s.palette.is_none() && !s.told(Tone::Failed, "")));
 
     let was = shell.read_with(cx, |s, _| s.pane().path.clone()).unwrap();
-    fs::write(root.join("Cible.md"), "# Cible\n").unwrap();
-    fs::write(root.join("Source A.md"), "# Source A\n\nvoir [[Cible|la cible]] ici\n").unwrap();
-    fs::write(root.join("Source B.md"), "# Source B\n\n| a | [[cible]] |\n").unwrap();
+    fs::write(root.join("Target.md"), "# Target\n").unwrap();
+    fs::write(root.join("Source A.md"), "# Source A\n\nsee [[Target|the target]] here\n").unwrap();
+    fs::write(root.join("Source B.md"), "# Source B\n\n| a | [[target]] |\n").unwrap();
     j.settle(cx);
-    shell.update(cx, |s, cx| s.open_note(&root.join("Cible.md"), cx));
+    shell.update(cx, |s, cx| s.open_note(&root.join("Target.md"), cx));
     cx.simulate_keystrokes("secondary-l");
     cx.run_until_parked();
     let rows = |cx: &mut gpui::VisualTestContext| {
@@ -45,36 +45,36 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(shell.read_with(cx, |s, _| s.pane().path.as_deref() == Some(&*root.join("Source A.md"))));
-    assert_eq!(rows(cx), ["Cible"], "nothing links to it, and it links to one note");
-    for name in ["Cible.md", "Source A.md", "Source B.md"] {
+    assert_eq!(rows(cx), ["Target"], "nothing links to it, and it links to one note");
+    for name in ["Target.md", "Source A.md", "Source B.md"] {
         fs::remove_file(root.join(name)).unwrap();
     }
 
-    let meta = "---\ntags: [projet]\n# pas un titre\nvoir: \"[[Fiche]]\"\n---\n";
-    fs::write(root.join("Fiche.md"), format!("{meta}# Fiche\n\ntexte\n")).unwrap();
-    fs::write(root.join("Renvoi.md"), format!("{meta}# Renvoi\n\n[[Fiche]]\n")).unwrap();
+    let meta = "---\ntags: [project]\n# not a title\nsee: \"[[Paper]]\"\n---\n";
+    fs::write(root.join("Paper.md"), format!("{meta}# Paper\n\ntext\n")).unwrap();
+    fs::write(root.join("Pointer.md"), format!("{meta}# Pointer\n\n[[Paper]]\n")).unwrap();
     j.settle(cx);
-    shell.update(cx, |s, cx| s.open_note(&root.join("Fiche.md"), cx));
+    shell.update(cx, |s, cx| s.open_note(&root.join("Paper.md"), cx));
     cx.run_until_parked();
     assert_eq!(
-        (j.kind(cx, 0), j.kind(cx, meta.find("# pas").unwrap())),
+        (j.kind(cx, 0), j.kind(cx, meta.find("# not").unwrap())),
         (Some(markdown::Kind::Meta), Some(markdown::Kind::Meta))
     );
     assert_eq!(j.kind(cx, meta.len()), Some(markdown::Kind::Heading(1)));
-    shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.jump(meta.len() + "# Fiche".len(), false, cx)));
+    shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.jump(meta.len() + "# Paper".len(), false, cx)));
     cx.simulate_input(" 2");
     j.settle(cx);
     cx.simulate_keystrokes("down");
-    let meta = meta.replace("[[Fiche]]", "[[Fiche 2]]");
-    assert_eq!(fs::read_to_string(root.join("Fiche 2.md")).unwrap(), format!("{meta}# Fiche 2\n\ntexte\n"));
-    assert!(!root.join("Fiche.md").exists());
-    shell.update(cx, |s, cx| s.open_note(&root.join("Renvoi.md"), cx));
+    let meta = meta.replace("[[Paper]]", "[[Paper 2]]");
+    assert_eq!(fs::read_to_string(root.join("Paper 2.md")).unwrap(), format!("{meta}# Paper 2\n\ntext\n"));
+    assert!(!root.join("Paper.md").exists());
+    shell.update(cx, |s, cx| s.open_note(&root.join("Pointer.md"), cx));
     j.settle(cx);
-    assert_eq!(fs::read_to_string(root.join("Renvoi.md")).unwrap(), format!("{meta}# Renvoi\n\n[[Fiche 2]]\n"));
-    fs::write(root.join("Appli.md"), "---\ntags:\n  - enyaml\naliases: [Stacks app]\n---\n# Appli\n").unwrap();
+    assert_eq!(fs::read_to_string(root.join("Pointer.md")).unwrap(), format!("{meta}# Pointer\n\n[[Paper 2]]\n"));
+    fs::write(root.join("Tools.md"), "---\ntags:\n  - inyaml\naliases: [Stacks app]\n---\n# Tools\n").unwrap();
     j.settle(cx);
     assert!(shell.read_with(cx, |s, _| {
-        s.notes.iter().any(|n| n.name == "Appli" && n.tags[..] == ["enyaml"] && n.aliases[..] == ["Stacks app"])
+        s.notes.iter().any(|n| n.name == "Tools" && n.tags[..] == ["inyaml"] && n.aliases[..] == ["Stacks app"])
     }));
     let count = shell.read_with(cx, |s, _| s.notes.len());
     cx.simulate_keystrokes("secondary-end enter");
@@ -84,60 +84,60 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     shell.update_in(cx, |s, window, cx| s.open_wiki("stacks APP", window, cx));
     j.settle(cx);
     assert!(
-        shell.read_with(cx, |s, _| s.pane().path.as_deref() == Some(&*root.join("Appli.md")) && s.notes.len() == count)
+        shell.read_with(cx, |s, _| s.pane().path.as_deref() == Some(&*root.join("Tools.md")) && s.notes.len() == count)
     );
-    fs::remove_file(root.join("Appli.md")).unwrap();
-    shell.update(cx, |s, cx| s.open_note(&root.join("Renvoi.md"), cx));
+    fs::remove_file(root.join("Tools.md")).unwrap();
+    shell.update(cx, |s, cx| s.open_note(&root.join("Pointer.md"), cx));
     shell.update(cx, |s, cx| s.open_note(&was, cx));
     j.settle(cx);
-    for name in ["Fiche 2.md", "Renvoi.md"] {
+    for name in ["Paper 2.md", "Pointer.md"] {
         fs::remove_file(root.join(name)).unwrap();
     }
     j.settle(cx);
 
-    fs::write(root.join("Jetée.md"), "# Jetée\n").unwrap();
+    fs::write(root.join("Flambé.md"), "# Flambé\n").unwrap();
     j.settle(cx);
-    vault::trash(root, &root.join("Jetée.md")).unwrap();
+    vault::trash(root, &root.join("Flambé.md")).unwrap();
     j.settle(cx);
-    assert!(shell.read_with(cx, |s, _| s.notes.iter().all(|n| n.name != "Jetée")));
+    assert!(shell.read_with(cx, |s, _| s.notes.iter().all(|n| n.name != "Flambé")));
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("corbeille");
+    cx.simulate_input("restore from the trash");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("jet");
+    cx.simulate_input("flam");
     cx.simulate_keystrokes("enter");
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Restauré : Jetée.md")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Restored: Flambé.md")));
     j.settle(cx);
-    assert!(root.join("Jetée.md").is_file() && !root.join(".trash/Jetée.md").exists());
-    assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Jetée") && s.toasts.is_empty()));
-    fs::remove_file(root.join("Jetée.md")).unwrap();
+    assert!(root.join("Flambé.md").is_file() && !root.join(".trash/Flambé.md").exists());
+    assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Flambé") && s.toasts.is_empty()));
+    fs::remove_file(root.join("Flambé.md")).unwrap();
     j.settle(cx);
 
     let here = shell.read_with(cx, |s, _| s.pane().path.clone().unwrap());
-    fs::write(root.join("Zoo A.md"), "# Zoo A\n\nle zèbre court").unwrap();
-    fs::write(root.join("Zoo B.md"), "# Zoo B\n\nun zèbre, deux Zèbres").unwrap();
+    fs::write(root.join("Zoo A.md"), "# Zoo A\n\nthe séance starts").unwrap();
+    fs::write(root.join("Zoo B.md"), "# Zoo B\n\na séance, two Séances").unwrap();
     j.settle(cx);
     shell.update(cx, |s, cx| s.open_note(&root.join("Zoo A.md"), cx));
     cx.simulate_keystrokes("secondary-r");
-    cx.simulate_input("zèbre");
+    cx.simulate_input("séance");
     cx.simulate_keystrokes("tab");
-    cx.simulate_input("okapi");
+    cx.simulate_input("concert");
     cx.simulate_keystrokes("secondary-shift-enter");
     assert!(shell.read_with(cx, |s, _| s.palette.is_some()));
-    assert_eq!(fs::read_to_string(root.join("Zoo B.md")).unwrap(), "# Zoo B\n\nun zèbre, deux Zèbres");
+    assert_eq!(fs::read_to_string(root.join("Zoo B.md")).unwrap(), "# Zoo B\n\na séance, two Séances");
     cx.simulate_keystrokes("enter");
-    assert_eq!(fs::read_to_string(root.join("Zoo B.md")).unwrap(), "# Zoo B\n\nun okapi, deux okapis");
-    assert_eq!(text(cx), "# Zoo A\n\nle okapi court");
-    assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Done, "Remplacés : 3 · notes : 2")));
+    assert_eq!(fs::read_to_string(root.join("Zoo B.md")).unwrap(), "# Zoo B\n\na concert, two concerts");
+    assert_eq!(text(cx), "# Zoo A\n\nthe concert starts");
+    assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Done, "Replaced: 3 · notes: 2")));
     cx.simulate_keystrokes("escape");
-    fs::write(root.join("Zoo B.md"), "# Zoo B\n\nautre chose").unwrap();
+    fs::write(root.join("Zoo B.md"), "# Zoo B\n\nsomething else").unwrap();
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("annuler le remplacement");
+    cx.simulate_input("undo the replacement");
     cx.simulate_keystrokes("enter");
-    assert_eq!(text(cx), "# Zoo A\n\nle zèbre court");
-    assert_eq!(fs::read_to_string(root.join("Zoo B.md")).unwrap(), "# Zoo B\n\nautre chose");
-    assert!(shell.read_with(cx, |s, _| {
-        s.told(Tone::Done, "Notes rétablies : 1 · modifiées depuis, laissées telles quelles : 1")
-    }));
+    assert_eq!(text(cx), "# Zoo A\n\nthe séance starts");
+    assert_eq!(fs::read_to_string(root.join("Zoo B.md")).unwrap(), "# Zoo B\n\nsomething else");
+    assert!(
+        shell.read_with(cx, |s, _| { s.told(Tone::Done, "Notes restored: 1 · changed since, left as they are: 1") })
+    );
     shell.update(cx, |s, cx| {
         s.toasts.clear();
         s.open_note(&here, cx)
@@ -146,11 +146,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     fs::remove_file(root.join("Zoo B.md")).unwrap();
     j.settle(cx);
 
-    fs::create_dir_all(root.join("Livres")).unwrap();
-    fs::write(root.join("Livres/Dune.md"), "---\nauteur: Herbert\nnote: 9\n---\n# Dune\n").unwrap();
-    fs::write(root.join("Livres/Emma.md"), "---\nauteur: Austen\nnote: 10\n---\n# Emma\n\n#classique\n").unwrap();
+    fs::create_dir_all(root.join("Books")).unwrap();
+    fs::write(root.join("Books/Dune.md"), "---\nauthor: Herbert\nscore: 9\n---\n# Dune\n").unwrap();
+    fs::write(root.join("Books/Emma.md"), "---\nauthor: Austen\nscore: 10\n---\n# Emma\n\n#classic\n").unwrap();
     j.settle(cx);
-    shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::List, Some(root.join("Livres")), window, cx));
+    shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::List, Some(root.join("Books")), window, cx));
     cx.run_until_parked();
     let listed = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, cx| {
@@ -159,7 +159,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     };
     assert_eq!(
         listed(cx),
-        Some((vec!["Note".to_string(), "auteur".into(), "note".into()], vec!["Dune".to_string(), "Emma".into()]))
+        Some((vec!["Note".to_string(), "author".into(), "score".into()], vec!["Dune".to_string(), "Emma".into()]))
     );
     shell.update(cx, |s, cx| s.sort_listing(1, cx));
     assert_eq!(listed(cx).unwrap().1, ["Emma", "Dune"]);
@@ -167,7 +167,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     shell.update(cx, |s, cx| s.sort_listing(2, cx));
     assert_eq!(listed(cx).unwrap().1, ["Emma", "Dune"]);
     cx.run_until_parked();
-    cx.simulate_input("auteur:her");
+    cx.simulate_input("author:her");
     assert_eq!(listed(cx).unwrap().1, ["Dune"]);
     cx.simulate_keystrokes("escape");
     cx.simulate_input("aus");
@@ -182,20 +182,20 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(
-        fs::read_to_string(root.join("Livres/Dune.md")).unwrap(),
-        "---\nauteur: Herbert\nnote: 7.5\n---\n# Dune\n"
+        fs::read_to_string(root.join("Books/Dune.md")).unwrap(),
+        "---\nauthor: Herbert\nscore: 7.5\n---\n# Dune\n"
     );
     assert_eq!(listed(cx).unwrap().1, ["Emma", "Dune"]);
-    shell.update_in(cx, |s, window, cx| s.list_write(root.join("Livres/Emma.md"), "auteur".into(), window, cx));
+    shell.update_in(cx, |s, window, cx| s.list_write(root.join("Books/Emma.md"), "author".into(), window, cx));
     cx.simulate_input(" Jane");
     cx.simulate_keystrokes("escape");
-    assert!(fs::read_to_string(root.join("Livres/Emma.md")).unwrap().contains("auteur: Austen\n"));
-    shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::List, Some(PathBuf::from("#classique")), window, cx));
+    assert!(fs::read_to_string(root.join("Books/Emma.md")).unwrap().contains("author: Austen\n"));
+    shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::List, Some(PathBuf::from("#classic")), window, cx));
     assert_eq!(listed(cx).unwrap().1, ["Emma"]);
-    shell.update(cx, |s, cx| s.open_note(&root.join("Livres/Dune.md"), cx));
+    shell.update(cx, |s, cx| s.open_note(&root.join("Books/Dune.md"), cx));
     assert!(shell.read_with(cx, |s, _| s.pane().listing().is_none()) && text(cx).ends_with("# Dune\n"));
     shell.update(cx, |s, cx| s.open_note(&here, cx));
-    fs::remove_dir_all(root.join("Livres")).unwrap();
+    fs::remove_dir_all(root.join("Books")).unwrap();
     j.settle(cx);
 
     let before = shell.read_with(cx, |s, _| (s.pane().path.clone(), s.nav.mode(), s.nav.panel()));
@@ -213,7 +213,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.simulate_click(next.center(), gpui::Modifiers::none());
     assert_eq!(shell.read_with(cx, |s, _| s.nav.day()), (2026, 10, 1));
     assert_eq!(text(cx), "# 2026-10-01\n\n");
-    assert!(cx.debug_bounds("day-2026-9-30").is_some() && cx.debug_bounds("day-2026-11-1").is_some());
+    assert!(cx.debug_bounds("day-2026-9-27").is_some() && cx.debug_bounds("day-2026-10-31").is_some());
+    assert!(cx.debug_bounds("day-2026-11-1").is_none());
     shell.update(cx, |s, cx| {
         s.show_panel(before.1, before.2, cx);
         s.open_note(before.0.as_ref().unwrap(), cx);
@@ -230,14 +231,14 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     shell.update(cx, |s, _| s.toasts.clear());
 
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("capture rapide");
+    cx.simulate_input("quick capture");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Info, "copiée")));
+    assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Info, "copied")));
     assert!(cx.read_from_clipboard().and_then(|item| item.text()).is_some_and(|text| text.ends_with(" --capture")));
     shell.update(cx, |s, _| s.toasts.clear());
 
-    let out = root.with_file_name(format!("{}-sauvegardes", vault::stem(root)));
+    let out = root.with_file_name(format!("{}-backups", vault::stem(root)));
     fs::create_dir_all(&out).unwrap();
     shell.update(cx, |s, cx| s.backup_to(out.clone(), cx));
     cx.run_until_parked();
@@ -247,16 +248,16 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     assert!(saved.len() == 1 && saved[0].ends_with(&format!(" {}.tar.gz", date_name(today()))), "{saved:?} {toasts:?}");
     assert!(shell.read_with(cx, |s, _| !s.told(Tone::Failed, "")
         && !s.told(Tone::Busy, "")
-        && s.told(Tone::Done, "Sauvegarde enregistrée")
+        && s.told(Tone::Done, "Backup saved")
         && s.told(Tone::Done, &saved[0])));
     shell.update(cx, |s, cx| s.backup_to(root.join(".trash"), cx));
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "hors du coffre")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "outside the vault")));
     shell.update(cx, |s, _| s.toasts.clear());
     fs::remove_dir_all(&out).unwrap();
 
-    fs::write(root.join("Recette.md"), "# Recette\n\nfarine\n\ndu Quinoa rouge, quinoa\n").unwrap();
-    fs::write(root.join("Liste.md"), "# Liste\n- quinoa\n").unwrap();
+    fs::write(root.join("Recipe.md"), "# Recipe\n\nflour\n\nsome Quinoa royal, quinoa\n").unwrap();
+    fs::write(root.join("List.md"), "# List\n- quinoa\n").unwrap();
     j.settle(cx);
     cx.simulate_keystrokes("secondary-shift-f");
     cx.simulate_input("QUINOA");
@@ -265,7 +266,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     j.settle(cx);
     let found = shell
         .read_with(cx, |s, cx| (s.pane().path.clone().unwrap(), s.pane().editor.read(cx).selected().to_lowercase()));
-    assert!(found.0 == root.join("Recette.md") || found.0 == root.join("Liste.md"), "{found:?}");
+    assert!(found.0 == root.join("Recipe.md") || found.0 == root.join("List.md"), "{found:?}");
     assert_eq!(found.1, "quinoa");
     cx.simulate_keystrokes("secondary-shift-f");
     cx.simulate_input("quinoa r");
@@ -274,10 +275,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     j.settle(cx);
     assert_eq!(
         shell.read_with(cx, |s, cx| (s.pane().path.clone().unwrap(), s.pane().editor.read(cx).selected().to_string())),
-        (root.join("Recette.md"), "Quinoa r".to_string())
+        (root.join("Recipe.md"), "Quinoa r".to_string())
     );
     shell.update(cx, |s, cx| s.open_note(&was, cx));
-    for name in ["Recette.md", "Liste.md"] {
+    for name in ["Recipe.md", "List.md"] {
         fs::remove_file(root.join(name)).unwrap();
     }
     j.settle(cx);
@@ -286,16 +287,16 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) -> PathBuf {
     cx.simulate_keystrokes("secondary-j");
     j.settle(cx);
     assert_eq!(fs::read_to_string(root.join(format!("{day}.md"))).unwrap(), format!("# {day}\n\n"));
-    cx.simulate_input("vu le /date");
+    cx.simulate_input("seen on /date");
     cx.simulate_keystrokes("enter");
-    assert_eq!(text(cx), format!("# {day}\n\nvu le {day}"));
+    assert_eq!(text(cx), format!("# {day}\n\nseen on {day}"));
     j.settle(cx);
     shell.update(cx, |s, cx| s.open_note(&was, cx));
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("note du jour");
+    cx.simulate_input("today's note");
     cx.simulate_keystrokes("enter");
     j.settle(cx);
-    assert_eq!(text(cx), format!("# {day}\n\nvu le {day}"));
+    assert_eq!(text(cx), format!("# {day}\n\nseen on {day}"));
     assert!(!root.join(format!("{day} 2.md")).exists());
     shell.update(cx, |s, cx| s.open_note(&was, cx));
     fs::remove_file(root.join(format!("{day}.md"))).unwrap();

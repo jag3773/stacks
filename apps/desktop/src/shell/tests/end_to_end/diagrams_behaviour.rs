@@ -20,11 +20,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let pick = |form: diagram::Form, name: &str| {
             presets.iter().position(|p| p.form == form && (name.is_empty() || p.name == name)).unwrap()
         };
-        let (initial, state, last) = (
-            pick(diagram::Form::Dot, tr("Initial state", "État initial")),
-            pick(diagram::Form::Round, ""),
-            pick(diagram::Form::Final, ""),
-        );
+        let (initial, state, last) =
+            (pick(diagram::Form::Dot, "Initial state"), pick(diagram::Form::Round, ""), pick(diagram::Form::Final, ""));
         for (preset, at) in [(initial, (20., 100.)), (state, (200., 100.)), (last, (460., 100.))] {
             let at = canvas.read_with(cx, |c, _| c.spot(at.0, at.1));
             canvas.update(cx, |c, cx| c.drop_preset(preset, at, cx));
@@ -199,7 +196,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         choose(cx, "alt");
         let d = drawn(cx);
         let frag = d.shapes.iter().find(|s| s.form == diagram::Form::Fragment).unwrap().clone();
-        assert_eq!(frag.text, tr("alt\n[condition]\n[else]", "alt\n[condition]\n[sinon]"));
+        assert_eq!(frag.text, "alt\n[condition]\n[else]");
         assert_eq!(canvas.read_with(cx, |c, _| c.picked()), 1);
         let ys: Vec<f32> = m.iter().map(|id| d.message_y(*id).unwrap()).collect();
         assert_eq!(ys, [82., 172., 216., 274.]);
@@ -254,7 +251,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let (act, canvas) =
             shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let drawn = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().clone());
-        let family = tr("Activity", "Activité");
+        let family = "Activity";
         let preset =
             |form: diagram::Form| library::presets().iter().position(|p| p.family == family && p.form == form).unwrap();
         let drop = |cx: &mut gpui::VisualTestContext, form: diagram::Form, x: f32, y: f32| {
@@ -311,27 +308,22 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         let (dep, canvas) =
             shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
         let drawn = |cx: &mut gpui::VisualTestContext| canvas.read_with(cx, |c, _| c.diagram().clone());
-        let family = tr("Component", "Composant");
+        let family = "Component";
         let preset = |name: &str| library::presets().iter().position(|p| p.family == family && p.name == name).unwrap();
         let drop = |cx: &mut gpui::VisualTestContext, name: &str, x: f32, y: f32| {
             let at = canvas.read_with(cx, |c, _| c.spot(x, y));
             canvas.update(cx, |c, cx| c.drop_preset(preset(name), at, cx));
         };
-        drop(cx, tr("Device", "Appareil"), 100., 120.);
-        drop(cx, tr("Artifact", "Artefact"), 100., 160.);
-        drop(cx, tr("Component", "Composant"), 360., 100.);
+        drop(cx, "Device", 100., 120.);
+        drop(cx, "Artifact", 100., 160.);
+        drop(cx, "Component", 360., 100.);
         let d = drawn(cx);
         let by = |d: &Diagram, form: diagram::Form| d.shapes.iter().find(|s| s.form == form).unwrap().clone();
         let (node, artifact, component) =
             (by(&d, diagram::Form::Node), by(&d, diagram::Form::Rect), by(&d, diagram::Form::Component));
         assert_eq!((artifact.parent, component.parent), (Some(node.id), None));
         assert!(node.text.starts_with("«device»") && artifact.text.starts_with("«artifact»"));
-        drop(
-            cx,
-            tr("Port (on the border of a component)", "Port (sur le bord d'un composant)"),
-            component.x + 4.,
-            component.y + component.h / 2.,
-        );
+        drop(cx, "Port (on the border of a component)", component.x + 4., component.y + component.h / 2.);
         let port = by(&drawn(cx), diagram::Form::Pin);
         assert_eq!((port.parent, port.center().0), (Some(component.id), component.x));
         cx.simulate_input("k");
@@ -396,15 +388,13 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         assert!(
             path.starts_with(&root)
                 && path.extension().is_some_and(|e| e == "svg")
-                && path.file_name().unwrap().to_string_lossy().contains(tr("diagram", "schéma")),
+                && path.file_name().unwrap().to_string_lossy().contains("diagram"),
             "{path:?}"
         );
         assert_eq!(Diagram::from_svg(&fs::read_to_string(&path).unwrap()).unwrap(), d);
         assert_eq!(files(&root), count + 1);
         assert!(shell.read_with(cx, |s, _| {
-            s.toasts
-                .iter()
-                .any(|t| t.text.starts_with("1 ") && t.text.contains(tr("not understood", "pas été comprise")))
+            s.toasts.iter().any(|t| t.text.starts_with("1 ") && t.text.contains("not understood"))
         }));
         show(cx, "sequenceDiagram\nA->>B: hi\nB-->>A: ho");
         ask(cx);
@@ -421,7 +411,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     }
     {
         let root = shell.read_with(cx, |s, _| s.vault.clone().unwrap());
-        let drawing = root.join("Dessin choisi.svg");
+        let drawing = root.join("Chosen drawing.svg");
         fs::write(&drawing, Diagram::blank().to_svg(diagram::COLORS[0])).unwrap();
         let before: std::collections::HashSet<_> = fs::read_dir(&root).unwrap().flatten().map(|e| e.path()).collect();
         shell.update_in(cx, |s, window, cx| {
@@ -489,12 +479,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             );
         }
         cx.simulate_input("s");
-        let class = library::presets()
-            .iter()
-            .position(|p| {
-                p.form == diagram::Form::Rect && p.text.starts_with("NomDeClasse") || p.text.starts_with("ClassName")
-            })
-            .unwrap();
+        let class = library::presets().iter().position(|p| p.text.starts_with("ClassName")).unwrap();
         for (k, grab) in [0.5f32, 0.05].into_iter().enumerate() {
             let selector: &'static str = Box::leak(format!("d-preset-{class}").into_boxed_str());
             let bounds = cx.debug_bounds(selector).expect("the class row");

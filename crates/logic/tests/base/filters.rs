@@ -163,7 +163,7 @@ fn quoting() {
     assert!(keeps("a: \"x && y || (z\"", r#"a == "x && y || (z""#));
     assert!(keeps("a: it's", r#"a == "it's""#) && keeps("a: it's", r"a == 'it\'s'"));
     assert!(keeps(r#"a: say "hi""#, r#"a == "say \"hi\"""#) && keeps("a: 'c:\\d'", r#"a == "c:\\d""#));
-    assert!(keeps("Prénom: Zoé", r#"Prénom == "Zoé""#));
+    assert!(keeps("Résumé: Zoë", r#"Résumé == "Zoë""#));
 }
 
 #[test]

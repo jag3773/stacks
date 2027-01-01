@@ -4,7 +4,6 @@ use library::{
     citation::{CslItem, csl_date, field_label, missing_fields, note_to_csl},
     properties::{PropertyKey, PropertyNames},
 };
-use logic::lang::in_english;
 use notes::{Properties, item, properties};
 use serde_json::{Value, json};
 
@@ -165,8 +164,7 @@ fn records_that_lack_what_their_type_needs_are_reported() {
     let book = record(json!({"citekey": "k", "type": "book", "title": "T"}));
     assert_eq!(missing_fields(&book), ["author or editor", "issued", "publisher"]);
     assert_eq!(missing_fields(&record(json!({"citekey": "k", "type": "webpage"}))), ["title", "URL"]);
-    assert_eq!(field_label("issued"), "date de publication");
-    assert_eq!(in_english(|| field_label("issued")), "issued");
+    assert_eq!(field_label("issued"), "issued");
 }
 
 #[test]

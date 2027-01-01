@@ -19,17 +19,16 @@ fn the_palette_lists_the_table_s_commands(cx: &mut TestAppContext) {
     for (typed, action) in [
         ("terminal", "app::OpenTerminal"),
         ("kanban", "app::NewBoard"),
-        ("corbeille", "app::RestoreTrash"),
-        ("santé", "app::VaultHealth"),
+        ("trash", "app::RestoreTrash"),
         ("health", "app::VaultHealth"),
-        ("importer", "app::ImportDiagram"),
-        ("cloner", "app::CloneVault"),
+        ("import a diagram", "app::ImportDiagram"),
+        ("clone", "app::CloneVault"),
         ("capture", "app::SetUpCapture"),
-        ("sauvegarder", "app::BackupVault"),
+        ("back up", "app::BackupVault"),
         ("git", "app::SyncVault"),
-        ("propos", "app::ToggleHelp"),
-        ("schéma", "app::NewDiagram"),
-        ("plan", "app::Outline"),
+        ("about", "app::ToggleHelp"),
+        ("diagram", "app::NewDiagram"),
+        ("outline", "app::Outline"),
     ] {
         cx.simulate_keystrokes("secondary-a backspace");
         cx.simulate_input(typed);
@@ -47,7 +46,7 @@ fn enter_on_the_whole_name_of_a_command_runs_it(cx: &mut TestAppContext) {
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx.run_until_parked();
-    for typed in ["réglages de la Bibliothèque", "bibliothèque"] {
+    for typed in ["library Settings", "show the library"] {
         cx.simulate_keystrokes("secondary-p");
         cx.simulate_input(typed);
         cx.run_until_parked();
@@ -78,8 +77,8 @@ fn a_word_that_starts_with_what_is_typed_comes_first(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_command_that_answers_to_every_word_comes_before_a_new_note(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "palette-words");
-    fs::write(root.join("Ajouter une source au jardin.md"), "# Ajouter une source au jardin\n").unwrap();
-    fs::write(root.join("Résumé glacé des pages lues.md"), "# Résumé glacé des pages lues\n").unwrap();
+    fs::write(root.join("Add source to the garden.md"), "# Add source to the garden\n").unwrap();
+    fs::write(root.join("Some tea tasting notes.md"), "# Some tea tasting notes\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     settle(cx);
     let count = shell.read_with(cx, |s, _| s.notes.len());
@@ -87,27 +86,27 @@ fn a_command_that_answers_to_every_word_comes_before_a_new_note(cx: &mut TestApp
         shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).runs()).unwrap_or_default())
     };
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("source ajouter");
+    cx.simulate_input("source add");
     settle(cx);
     assert_eq!(runs(cx), ["app::AddSource"]);
     cx.simulate_keystrokes("enter");
     settle(cx);
-    assert!(shell.read_with(cx, |s, _| s.dialog.is_some()), "Enter opens « Ajouter une source »");
+    assert!(shell.read_with(cx, |s, _| s.dialog.is_some()), "Enter opens “Add source”");
     cx.simulate_keystrokes("escape");
     settle(cx);
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("réglages");
+    cx.simulate_input("settings");
     settle(cx);
     cx.simulate_keystrokes("enter");
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.pane().settings()), "Enter opens the settings");
     assert_eq!(shell.read_with(cx, |s, _| s.notes.len()), count, "no note was made");
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("ajouter une source");
+    cx.simulate_input("add source");
     settle(cx);
     cx.simulate_keystrokes("enter");
     settle(cx);
-    assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("Ajouter une source au jardin.md")));
+    assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("Add source to the garden.md")));
 }
 
 #[gpui::test]
@@ -116,12 +115,12 @@ fn the_command_palette_finds_what_the_palette_finds(cx: &mut TestAppContext) {
     settle(cx);
     for keys in ["secondary-p", "f10"] {
         for (typed, key) in [
-            ("police", "font"),
-            ("largeur de page", "page"),
+            ("font", "font"),
+            ("page width", "page"),
             ("animations", "motion"),
-            ("mise à jour", "check-update"),
-            ("mises à jour", "toggle-updates"),
-            ("insérer un modèle", "template-insert"),
+            ("updates now", "check-update"),
+            ("for updates", "toggle-updates"),
+            ("insert a template", "template-insert"),
         ] {
             cx.simulate_keystrokes(keys);
             cx.simulate_input(typed);
@@ -131,7 +130,7 @@ fn the_command_palette_finds_what_the_palette_finds(cx: &mut TestAppContext) {
         }
     }
     cx.simulate_keystrokes("f10");
-    cx.simulate_input("largeur de page");
+    cx.simulate_input("page width");
     cx.simulate_keystrokes("enter");
     settle(cx);
     let first = shell.read_with(cx, |s, cx| s.palette.as_ref().and_then(|p| p.read(cx).choice_at(0)));
@@ -214,7 +213,7 @@ fn the_palette_offers_what_works_on_the_page(cx: &mut TestAppContext) {
     };
     assert_eq!(offered(cx), [false, true], "a new note has no file yet");
     cx.dispatch_action(nav::CopyPath);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Ouvrez d'abord un fichier")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Open a file first")));
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Alpha.md"), window, cx));
     assert_eq!(offered(cx), [true, true]);
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Table.csv"), window, cx));
@@ -223,5 +222,5 @@ fn the_palette_offers_what_works_on_the_page(cx: &mut TestAppContext) {
     let copied = cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied, Some(root.join("Table.csv").display().to_string()));
     cx.dispatch_action(crate::actions::Outline);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Ouvrez d'abord une note")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Open a note first")));
 }

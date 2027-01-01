@@ -53,7 +53,7 @@ mod tests {
         let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
         let size = file.metadata().unwrap().len();
         assert_eq!(read(&file, size).unwrap().len() as u64, size);
-        assert_eq!(read(&file, size - 1).unwrap_err().to_string(), "il est trop gros");
+        assert_eq!(read(&file, size - 1).unwrap_err().to_string(), "it is too large");
         assert_eq!(read(file.parent().unwrap(), size).unwrap_err().kind(), io::ErrorKind::IsADirectory);
     }
 }

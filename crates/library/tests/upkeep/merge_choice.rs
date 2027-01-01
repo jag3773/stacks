@@ -1,5 +1,4 @@
 use library::{merge::MergePlan, traits::LibraryError};
-use logic::lang::in_english;
 
 use super::{
     merge::{go, plan},
@@ -43,7 +42,7 @@ fn what_the_notes_disagree_on_is_told_and_the_kept_note_wins_unless_told_otherwi
 fn a_value_chosen_in_the_other_note_replaces_that_of_the_kept_one() {
     let s = pair();
     let plan = taking(&s, &["title"]);
-    let said = in_english(|| plan.preview());
+    let said = plan.preview();
     assert!(said.contains(&"title: takes Quiet Harbours in place of Quiet Harbour".to_string()), "{said:?}");
     assert_eq!(go(&s, std::slice::from_ref(&plan)).stopped, None);
     let text = s.text(KEEP);

@@ -89,7 +89,7 @@ fn settings_changed_in_the_middle_leave_an_import_that_can_be_undone() {
     s.vault.before(move |_, op, _| {
         if op == "rename" {
             let mut settings = Settings::clone(&library.settings());
-            settings.property_names.set(library::properties::PropertyKey::Title, "Titre");
+            settings.property_names.set(library::properties::PropertyKey::Title, "Heading");
             library.set_settings(settings);
         }
     });

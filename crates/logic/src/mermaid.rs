@@ -820,7 +820,7 @@ mod tests {
                 == 2
         );
         assert_eq!(made("sequenceDiagram\nloop x\nend\nA->>B: m").skipped, 1);
-        let c = made("classDiagram\nclass Éléphant\n日本語 <|-- 😀\nA|B --> C\\D : x: y\n--> E");
+        let c = made("classDiagram\nclass Éclair\n日本語 <|-- 😀\nA|B --> C\\D : x: y\n--> E");
         assert!(c.diagram.shapes.len() >= 5);
         let c = made("sequenceDiagram\nÀ->>日本: a: b: c\n😀-->>À: |\\");
         assert_eq!(c.diagram.messages().len(), 2);

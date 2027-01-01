@@ -117,7 +117,7 @@ fn text_is_told_from_the_rest() {
     assert!(matches!(s.vault.read(&path("none.md")), Err(StoreError::NotFound(_))));
     assert!(matches!(Vault::open(Path::new("/no/such/vault")), Err(StoreError::NotFound(_))));
     let said = s.vault.read_text(&path("latin.md")).unwrap_err().to_string();
-    assert_eq!(said, "latin.md: pas un fichier texte");
+    assert_eq!(said, "latin.md: not a text file");
     let io = StoreError::Io(path("a.md"), ErrorKind::StorageFull.into()).to_string();
     assert!(io.starts_with("a.md: "), "{io}");
 }

@@ -65,9 +65,9 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(tabs(&shell, cx, 0), (all(&["Gamma", "Alpha", "Beta"]), 2));
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input("écrit");
+    cx.simulate_input("written");
     cx.simulate_keystrokes("secondary-w");
-    assert_eq!(fs::read_to_string(note("Beta")).unwrap(), "# Beta\n\nécrit");
+    assert_eq!(fs::read_to_string(note("Beta")).unwrap(), "# Beta\n\nwritten");
     assert_eq!(tabs(&shell, cx, 0), (all(&["Gamma", "Alpha"]), 1));
     cx.simulate_input("!");
     assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "# Alpha\n\n!");
@@ -77,9 +77,9 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     let before = fs::read_dir(&root).unwrap().count();
     cx.simulate_keystrokes("secondary-n");
     assert_eq!(tabs(&shell, cx, 0).0.len(), 4);
-    assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)[3].clone()), "Nouvelle note");
-    cx.simulate_input("# Brouillon");
-    assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)[3].clone()), "Brouillon");
+    assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)[3].clone()), "New note");
+    cx.simulate_input("# Draft");
+    assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)[3].clone()), "Draft");
     cx.simulate_keystrokes("secondary-a backspace secondary-w");
     assert_eq!(tabs(&shell, cx, 0).0.len(), 3);
     assert_eq!(fs::read_dir(&root).unwrap().count(), before);
@@ -120,23 +120,23 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     assert_eq!(tabs(&shell, cx, 0), (all(&["Alpha"]), 0));
     assert!(cx.debug_bounds("tabs-more-0").is_none(), "one tab: the bar holds them all");
 
-    fs::create_dir(root.join("Ici")).unwrap();
-    fs::create_dir(root.join("Là")).unwrap();
-    fs::write(root.join("Ici/Plan.md"), "# Plan\n").unwrap();
-    fs::write(root.join("Là/Plan.md"), "# Plan\n").unwrap();
+    fs::create_dir(root.join("Here")).unwrap();
+    fs::create_dir(root.join("There")).unwrap();
+    fs::write(root.join("Here/Plan.md"), "# Plan\n").unwrap();
+    fs::write(root.join("There/Plan.md"), "# Plan\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| {
-        s.open(&root.join("Ici/Plan.md"), window, cx);
-        s.open(&root.join("Là/Plan.md"), window, cx);
+        s.open(&root.join("Here/Plan.md"), window, cx);
+        s.open(&root.join("There/Plan.md"), window, cx);
     });
-    assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Alpha", "Plan · Ici", "Plan · Là"]);
+    assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Alpha", "Plan · Here", "Plan · There"]);
 
     for n in 0..30 {
-        fs::write(root.join(format!("Note {n:02} au nom assez long pour remplir.md")), "x").unwrap();
+        fs::write(root.join(format!("Note {n:02} with a name long enough to fill.md")), "x").unwrap();
     }
     shell.update(cx, |s, cx| s.rescan(cx));
     for n in 0..30 {
-        let path = root.join(format!("Note {n:02} au nom assez long pour remplir.md"));
+        let path = root.join(format!("Note {n:02} with a name long enough to fill.md"));
         shell.update_in(cx, |s, window, cx| s.open(&path, window, cx));
     }
     cx.run_until_parked();
@@ -166,16 +166,16 @@ fn tabs_open_switch_close_and_come_back(cx: &mut TestAppContext) {
     let saved = config::load(config::File::Panes);
     assert!(
         saved.starts_with("v3 0\n")
-            && saved.contains(&format!("{}\t{}", note("Alpha").display(), root.join("Ici/Plan.md").display())),
+            && saved.contains(&format!("{}\t{}", note("Alpha").display(), root.join("Here/Plan.md").display())),
         "{saved}"
     );
-    fs::remove_file(root.join("Ici/Plan.md")).unwrap();
+    fs::remove_file(root.join("Here/Plan.md")).unwrap();
     let recent = vec![note("Gamma")];
     let (again, cx2) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), recent, window, cx));
     cx2.run_until_parked();
     let (open, shown) = tabs(&again, cx2, 0);
     assert_eq!(open.len(), 32);
-    assert_eq!((open[0].clone(), open[1].clone(), shown), (Some(note("Alpha")), Some(root.join("Là/Plan.md")), 31));
+    assert_eq!((open[0].clone(), open[1].clone(), shown), (Some(note("Alpha")), Some(root.join("There/Plan.md")), 31));
     let bar = cx2.debug_bounds("tabs-0").unwrap();
     let tab = again.read_with(cx2, |s, _| s.groups[0].tabs[31]);
     let last = cx2.debug_bounds(leak(format!("tab-{tab}"))).unwrap();
@@ -220,10 +220,10 @@ fn the_tree_previews_in_a_single_tab(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(tabs(&shell, cx, 0).0.len(), 4);
     assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)[3].clone()), "Delta");
-    fs::write(root.join("rapport.pdf"), "%PDF").unwrap();
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("rapport.pdf"), window, cx));
+    fs::write(root.join("report.pdf"), "%PDF").unwrap();
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("report.pdf"), window, cx));
     assert_eq!(tabs(&shell, cx, 0).0.len(), 4);
-    assert_eq!(shell.read_with(cx, |s, _| s.opened.last().cloned()), Some(root.join("rapport.pdf")));
+    assert_eq!(shell.read_with(cx, |s, _| s.opened.last().cloned()), Some(root.join("report.pdf")));
 }
 
 #[gpui::test]
@@ -235,11 +235,11 @@ fn tabs_stay_in_their_row_and_clear_of_the_window_buttons(cx: &mut TestAppContex
     let notes: Vec<PathBuf> = (0..12)
         .map(|i| match i {
             3 => root.join(format!("{}.md", "Z".repeat(80))),
-            _ => root.join(format!("Une note au titre vraiment très long, numéro {i} ✨ 日本語.md")),
+            _ => root.join(format!("A note with a really very long title, number {i} ✨ 日本語.md")),
         })
         .collect();
     for note in &notes {
-        fs::write(note, "# Titre\n").unwrap();
+        fs::write(note, "# Title\n").unwrap();
     }
     let (shell, cx) = cx.add_window_view(|window, cx| {
         let mut shell = Shell::new(Some(root.clone()), vec![notes[0].clone()], window, cx);
@@ -374,7 +374,7 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     for name in ["Alpha", "Beta", "Gamma", "Delta"] {
         fs::write(note(name), format!("# {name}\n\n")).unwrap();
     }
-    let csv = root.join("Données.csv");
+    let csv = root.join("Data.csv");
     fs::write(&csv, "a,b\n1,2\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     let open = |cx: &mut gpui::VisualTestContext, path: &Path| {
@@ -388,7 +388,7 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.tool_as_tab(window, cx));
     cx.run_until_parked();
     let names = |cx: &mut gpui::VisualTestContext, group: usize| shell.read_with(cx, |s, cx| s.tab_labels(group, cx));
-    assert_eq!(names(cx, 0), vec!["Alpha", "Beta", "Gamma", "Données", "Graphe"]);
+    assert_eq!(names(cx, 0), vec!["Alpha", "Beta", "Gamma", "Data", "Graph"]);
     let right_click = |cx: &mut gpui::VisualTestContext, tab: usize| {
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
@@ -415,14 +415,14 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     let beta = shell.read_with(cx, |s, _| s.groups[0].tabs[1]);
     let shown = shell.read_with(cx, |s, _| s.active);
     right_click(cx, beta);
-    assert_eq!(menu(cx), vec!["Fermer", "Fermer les autres onglets", "Fermer tous les onglets de ce volet"]);
+    assert_eq!(menu(cx), vec!["Close", "Close other tabs", "Close all tabs in this pane"]);
     assert_eq!(shell.read_with(cx, |s, _| s.active), shown);
     cx.simulate_keystrokes("escape");
     assert!(shell.read_with(cx, |s, _| s.menu.is_none()));
     assert_eq!(names(cx, 0).len(), 5);
 
     right_click(cx, beta);
-    let at = cx.debug_bounds("menu-entry-Fermer les autres onglets").unwrap().center();
+    let at = cx.debug_bounds("menu-entry-Close other tabs").unwrap().center();
     cx.simulate_click(at, gpui::Modifiers::none());
     cx.run_until_parked();
     assert_eq!(names(cx, 0), vec!["Beta"]);
@@ -432,7 +432,7 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     });
     assert!(csv.is_file() && note("Alpha").is_file() && note("Gamma").is_file(), "closing never deletes");
     cx.simulate_keystrokes("secondary-alt-t");
-    assert_eq!(names(cx, 0), vec!["Beta", "Données"]);
+    assert_eq!(names(cx, 0), vec!["Beta", "Data"]);
 
     shell.update_in(cx, |s, window, cx| {
         s.add_pane(Side::Right, window, cx);
@@ -451,10 +451,10 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     open(cx, &note("Alpha"));
     store::vault::refuse_writes(&root.join("Alpha.md"), true);
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input("non enregistré");
+    cx.simulate_input("not saved");
     let editor = shell.read_with(cx, |s, _| s.pane().editor.clone());
     cx.simulate_keystrokes("secondary-n");
-    cx.simulate_input("# Brouillon\n\ntexte");
+    cx.simulate_input("# Draft\n\ntext");
     cx.simulate_keystrokes("secondary-n");
     shell.update_in(cx, |s, window, cx| {
         s.add_pane(Side::Right, window, cx);
@@ -462,7 +462,7 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
     open(cx, &note("Gamma"));
     store::vault::refuse_writes(&root.join("Gamma.md"), true);
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input("aussi");
+    cx.simulate_input("too");
     let gamma = shell.read_with(cx, |s, _| s.pane().editor.clone());
     let files = |root: &Path| {
         fs::read_dir(root)
@@ -483,11 +483,11 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
         );
         assert!(s.panes.iter().any(|p| p.editor == gamma && p.dirty));
         assert_eq!(s.pane().editor, editor);
-        assert!(editor.read(cx).text().ends_with("non enregistré"));
+        assert!(editor.read(cx).text().ends_with("not saved"));
         assert!(editor.focus_handle(cx).is_focused(window));
         assert!(s.toasts.iter().any(|t| t.tone == Tone::Failed && t.text.contains("Alpha")));
     });
-    assert!(root.join("Brouillon.md").is_file());
+    assert!(root.join("Draft.md").is_file());
     assert_eq!(files(&root), before, "closing neither deletes nor adds a file");
 
     store::vault::refuse_writes(&root.join("Alpha.md"), false);
@@ -499,8 +499,8 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
         assert!(s.pane().path.is_none() && s.pane().file().is_none() && s.pane().tool().is_none());
         assert!(s.pane().editor.read(cx).text().is_empty());
     });
-    assert!(fs::read_to_string(note("Alpha")).unwrap().ends_with("non enregistré"));
-    assert!(fs::read_to_string(note("Gamma")).unwrap().ends_with("aussi"));
+    assert!(fs::read_to_string(note("Alpha")).unwrap().ends_with("not saved"));
+    assert!(fs::read_to_string(note("Gamma")).unwrap().ends_with("too"));
     assert_eq!(files(&root), before);
     cx.dispatch_action(CloseAllFiles);
     assert_eq!(shell.read_with(cx, |s, _| s.panes.len()), 1);
@@ -518,11 +518,11 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
 
     for n in 0..30 {
         fs::create_dir_all(root.join(format!("d{n}"))).unwrap();
-        fs::write(root.join(format!("d{n}/Un nom de note très long, répété partout.md")), "x").unwrap();
+        fs::write(root.join(format!("d{n}/A very long note name, repeated everywhere.md")), "x").unwrap();
     }
     shell.update(cx, |s, cx| s.rescan(cx));
     for n in 0..30 {
-        open(cx, &root.join(format!("d{n}/Un nom de note très long, répété partout.md")));
+        open(cx, &root.join(format!("d{n}/A very long note name, repeated everywhere.md")));
     }
     let kept = shell.read_with(cx, |s, _| s.groups[0].tabs[15]);
     let path = shell.read_with(cx, |s, _| s.panes[kept].path.clone());
@@ -533,13 +533,13 @@ fn tabs_close_in_bulk_from_their_menu(cx: &mut TestAppContext) {
 #[gpui::test]
 fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "tabs-bulk-kinds");
-    let anchor = root.join("Ancre.md");
-    fs::write(&anchor, "# Ancre\n").unwrap();
+    let anchor = root.join("Anchor.md");
+    fs::write(&anchor, "# Anchor\n").unwrap();
     let image = root.join("Photo.png");
     fs::write(&image, super::enlarge::png(4, 4)).unwrap();
-    let csv = root.join("Données.csv");
+    let csv = root.join("Data.csv");
     fs::write(&csv, "a,b\n1,2\n").unwrap();
-    let drawing = root.join("Schéma.svg");
+    let drawing = root.join("Diagram.svg");
     fs::write(&drawing, Diagram::blank().to_svg(diagram::COLORS[0])).unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     let open = |cx: &mut gpui::VisualTestContext, path: &Path| {
@@ -549,7 +549,7 @@ fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
     for path in [&anchor, &image] {
         open(cx, path);
     }
-    let block = root.join("Schéma.svg");
+    let block = root.join("Diagram.svg");
     store::vault::refuse_writes(&block, true);
     open(cx, &drawing);
     let canvas = shell.read_with(cx, |s, _| s.pane().drawing().cloned().unwrap());
@@ -563,16 +563,16 @@ fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
     draw(cx);
     assert!(shell.read_with(cx, |s, _| s.pane().canvas_dirty));
     open(cx, &csv);
-    cx.simulate_input("modifié");
-    assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Ancre", "Photo", "Schéma", "Données"]);
+    cx.simulate_input("changed");
+    assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Anchor", "Photo", "Diagram", "Data"]);
 
     cx.dispatch_action(CloseAllFiles);
     cx.run_until_parked();
-    assert!(fs::read_to_string(&csv).unwrap().contains("modifié"));
+    assert!(fs::read_to_string(&csv).unwrap().contains("changed"));
     shell.read_with(cx, |s, _| {
         assert_eq!(s.panes.len(), 1);
         assert_eq!(s.pane().drawing(), Some(&canvas));
-        assert!(s.pane().canvas_dirty && s.told(Tone::Failed, "Schéma.svg"));
+        assert!(s.pane().canvas_dirty && s.told(Tone::Failed, "Diagram.svg"));
     });
     assert_eq!(canvas.read_with(cx, |c, _| c.diagram().shapes.len()), 1);
 
@@ -587,7 +587,7 @@ fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
     assert!(anchor.is_file() && image.is_file() && csv.is_file() && drawing.is_file());
     cx.simulate_keystrokes("secondary-alt-t secondary-alt-t secondary-alt-t");
     cx.run_until_parked();
-    assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Schéma", "Données", "Photo"]);
+    assert_eq!(shell.read_with(cx, |s, cx| s.tab_labels(0, cx)), vec!["Diagram", "Data", "Photo"]);
     assert!(shell.read_with(cx, |s, _| matches!(s.pane().file().map(|f| &f.kind), Some(FileKind::Image))));
 }
 
@@ -595,10 +595,10 @@ fn bulk_close_writes_pending_tables_and_diagrams(cx: &mut TestAppContext) {
 fn opening_an_attachment_keeps_the_tab_shown(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "tabs-attachment");
     for name in ["Alpha", "Beta", "Gamma"] {
-        fs::write(root.join(format!("{name}.md")), format!("# {name}\n\n[[rapport.pdf]]\n")).unwrap();
+        fs::write(root.join(format!("{name}.md")), format!("# {name}\n\n[[report.pdf]]\n")).unwrap();
     }
-    fs::write(root.join("rapport.pdf"), "%PDF").unwrap();
-    fs::write(root.join("Illisible.md"), [0xff, 0xfe, 0x00]).unwrap();
+    fs::write(root.join("report.pdf"), "%PDF").unwrap();
+    fs::write(root.join("Unreadable.md"), [0xff, 0xfe, 0x00]).unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     settle(cx);
     for name in ["Alpha", "Beta", "Gamma"] {
@@ -611,10 +611,10 @@ fn opening_an_attachment_keeps_the_tab_shown(cx: &mut TestAppContext) {
     };
     let beta = (Some(root.join("Beta.md")), 3);
     assert_eq!(shown(cx), beta);
-    shell.update_in(cx, |s, window, cx| s.follow(&Link::Wiki("rapport.pdf".into()), window, cx));
+    shell.update_in(cx, |s, window, cx| s.follow(&Link::Wiki("report.pdf".into()), window, cx));
     assert_eq!(shell.read_with(cx, |s, _| s.opened.len()), 1);
     assert_eq!(shown(cx), beta, "after the PDF");
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("Illisible.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Unreadable.md"), window, cx));
     assert_eq!(shown(cx), beta, "after the file that cannot be read");
 }
 
@@ -630,7 +630,7 @@ fn a_file_made_from_the_graph_is_shown(cx: &mut TestAppContext) {
         assert_eq!(shell.read_with(cx, |s, _| s.pane().tool()), Some(nav::Mode::Graph));
         shell.update_in(cx, |s, window, cx| match list {
             true => s.create_library_list(window, cx),
-            false => s.add_diagram(&root, "Schéma", logic::diagram::Diagram::blank(), window, cx),
+            false => s.add_diagram(&root, "Diagram", logic::diagram::Diagram::blank(), window, cx),
         });
         settle(cx);
         shell.read_with(cx, |s, _| {

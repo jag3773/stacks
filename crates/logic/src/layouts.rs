@@ -71,12 +71,12 @@ mod tests {
     #[test]
     fn the_layouts_read_back_as_written() {
         let mut list = Vec::new();
-        assert!(!keep(&mut list, "Lecture", session("v3 r 0.5 0 1\n*/v/a.md\t/v/layout b.md\n@graph\n")));
-        assert!(!keep(&mut list, "Écrire", session("v3 0\n\n")));
+        assert!(!keep(&mut list, "Reading", session("v3 r 0.5 0 1\n*/v/a.md\t/v/layout b.md\n@graph\n")));
+        assert!(!keep(&mut list, "Café", session("v3 0\n\n")));
         assert_eq!(read(&write(&list)), list);
         assert_eq!((size(&list[0].session), size(&list[1].session)), ((2, 3), (1, 0)));
-        assert!(keep(&mut list, "lecture", session("v3 0\n*/v/a.md\n")));
-        assert_eq!(list.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["lecture", "Écrire"]);
+        assert!(keep(&mut list, "reading", session("v3 0\n*/v/a.md\n")));
+        assert_eq!(list.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["reading", "Café"]);
         let list = moved(list, Path::new("/v/a.md"), Path::new("/v/d/b.md"));
         assert_eq!(list[0].session.panes, "v3 0\n*/v/d/b.md\n");
     }

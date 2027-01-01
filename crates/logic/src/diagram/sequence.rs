@@ -924,7 +924,7 @@ mod tests {
             "alt",
             "alt\n\n\n\n",
             &"x".repeat(500),
-            "boucle\n[é composé]",
+            "repeat\n[é naïve]",
             "選択\n[日本語]\n[😀]",
             "alt\n[a | b]\n[c \\ d]",
             "ref",

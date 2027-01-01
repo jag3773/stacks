@@ -141,9 +141,9 @@ mod tests {
     fn a_date_is_written_as_the_format_says() {
         for (written, wanted) in [
             ("YYYY-MM-DD", "2026-01-04"),
-            ("YYYY/MM-MMMM/YYYY-MM-DD-dddd", "2026/01-janvier/2026-01-04-dimanche"),
-            ("ddd D MMM YY", "dim. 4 janv. 26"),
-            ("[Journal du] Do", "Journal du 4"),
+            ("YYYY/MM-MMMM/YYYY-MM-DD-dddd", "2026/01-January/2026-01-04-Sunday"),
+            ("ddd D MMM YY", "Sun 4 Jan 26"),
+            ("[Journal of] Do", "Journal of 4th"),
             ("GGGG-[W]WW-E", "2026-W01-7"),
             ("DDDD Q d", "004 1 0"),
             ("HH:mm hh A", "14:05 02 PM"),
@@ -153,7 +153,7 @@ mod tests {
         ] {
             assert_eq!(at(written), wanted, "{written}");
         }
-        assert_eq!(format("Do", (2026, 2, 1), (0, 0)), "1er");
+        assert_eq!(format("Do", (2026, 2, 1), (0, 0)), "1st");
         assert_eq!(format("h", (2026, 2, 1), (0, 0)), "12");
     }
 
@@ -178,6 +178,6 @@ mod tests {
     fn a_template_with_formats_leaves_the_rest_to_the_fill() {
         let filled =
             dated("{{date:dddd}} {{ Time : HH[h]mm }} {{date}} {{title}} {{x:y}} {{open", (2026, 1, 4), (9, 5));
-        assert_eq!(filled, "dimanche 09h05 {{date}} {{title}} {{x:y}} {{open");
+        assert_eq!(filled, "Sunday 09h05 {{date}} {{title}} {{x:y}} {{open");
     }
 }

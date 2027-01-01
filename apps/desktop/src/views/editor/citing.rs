@@ -151,17 +151,17 @@ mod tests {
     fn what_is_typed_gives_way_to_the_citation() {
         use CiteFormat::*;
         for (line, format, expected) in [
-            ("Vu [@qui|", Pandoc, "Vu [@b2, p. 12]|"),
-            ("Vu [@qui|] ici", Pandoc, "Vu [@b2, p. 12]| ici"),
-            ("Vu [@quiet harb| puis", Pandoc, "Vu [@b2, p. 12]| puis"),
-            ("Vu [@qui|]", Wikilink, "Vu [[Refs/b2|b2]], p. 12|"),
-            ("Vu [@qui|]", Both, "Vu [@b2, p. 12] [[Refs/b2|b2]]|"),
-            ("Vu [@a; @qui|]", Pandoc, "Vu [@a; @b2, p. 12]|"),
-            ("Vu [@a, p. 3; @qui|", Pandoc, "Vu [@a, p. 3; @b2, p. 12]|"),
-            ("Vu [@a; @qui|]", Both, "Vu [@a; @b2, p. 12] [[Refs/b2|b2]]|"),
-            ("Vu [@a; @qui|]", Wikilink, "Vu [@a; @b2, p. 12]|"),
-            ("Vu [@qui|; @a]", Pandoc, "Vu [@b2, p. 12|; @a]"),
-            ("Vu [@a][@|]", Pandoc, "Vu [@a][@b2, p. 12]|"),
+            ("See [@qui|", Pandoc, "See [@b2, p. 12]|"),
+            ("See [@qui|] here", Pandoc, "See [@b2, p. 12]| here"),
+            ("See [@quiet harb| then", Pandoc, "See [@b2, p. 12]| then"),
+            ("See [@qui|]", Wikilink, "See [[Refs/b2|b2]], p. 12|"),
+            ("See [@qui|]", Both, "See [@b2, p. 12] [[Refs/b2|b2]]|"),
+            ("See [@a; @qui|]", Pandoc, "See [@a; @b2, p. 12]|"),
+            ("See [@a, p. 3; @qui|", Pandoc, "See [@a, p. 3; @b2, p. 12]|"),
+            ("See [@a; @qui|]", Both, "See [@a; @b2, p. 12] [[Refs/b2|b2]]|"),
+            ("See [@a; @qui|]", Wikilink, "See [@a; @b2, p. 12]|"),
+            ("See [@qui|; @a]", Pandoc, "See [@b2, p. 12|; @a]"),
+            ("See [@a][@|]", Pandoc, "See [@a][@b2, p. 12]|"),
         ] {
             assert_eq!(cite(line, format, true), expected, "{line} {format:?}");
         }
@@ -171,10 +171,10 @@ mod tests {
     fn with_nothing_typed_it_is_a_new_one_or_one_more() {
         use CiteFormat::*;
         for (line, format, expected) in [
-            ("Vu |ici", Pandoc, "Vu [@b2, p. 12]|ici"),
-            ("Vu [@|", Pandoc, "Vu [@b2, p. 12]|"),
-            ("Vu [@a|] ici", Pandoc, "Vu [@a; @b2, p. 12]| ici"),
-            ("Vu [@a, p. 3|] ici", Both, "Vu [@a, p. 3; @b2, p. 12] [[Refs/b2|b2]]| ici"),
+            ("See |here", Pandoc, "See [@b2, p. 12]|here"),
+            ("See [@|", Pandoc, "See [@b2, p. 12]|"),
+            ("See [@a|] here", Pandoc, "See [@a; @b2, p. 12]| here"),
+            ("See [@a, p. 3|] here", Both, "See [@a, p. 3; @b2, p. 12] [[Refs/b2|b2]]| here"),
         ] {
             assert_eq!(cite(line, format, false), expected, "{line} {format:?}");
         }

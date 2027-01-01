@@ -22,15 +22,15 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
 
     click("settings-references-folder-value", cx);
     cx.simulate_input("Sources");
-    let other = Settings { inbox_folder: "Arrivées".into(), references_folder: "Biblio".into(), ..read(&file) };
+    let other = Settings { inbox_folder: "Café".into(), references_folder: "Books".into(), ..read(&file) };
     write(root, SETTINGS_PATH, &other.to_json().unwrap());
     j.settle(cx);
-    assert_eq!(value("inbox-folder", cx), "Arrivées");
-    assert_eq!(value("references-folder", cx), "Biblio");
+    assert_eq!(value("inbox-folder", cx), "Café");
+    assert_eq!(value("references-folder", cx), "Books");
     assert!(cx.debug_bounds("settings-edit").is_some());
     cx.simulate_keystrokes("enter");
     until("the text is saved", cx, |_| read(&file).references_folder == "Sources");
-    assert_eq!(read(&file).inbox_folder, "Arrivées");
+    assert_eq!(read(&file).inbox_folder, "Café");
 
     click("settings-references-folder-value", cx);
     cx.simulate_keystrokes("backspace enter");
@@ -41,13 +41,13 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(cx.debug_bounds("settings-edit").is_none());
     assert_eq!(value("references-folder", cx), "Sources");
 
-    write(root, SETTINGS_PATH, "{\"referencesFolder\": \"Au");
+    write(root, SETTINGS_PATH, "{\"referencesFolder\": \"El");
     j.settle(cx);
     assert!(cx.debug_bounds("settings-library-state").is_some());
     assert_eq!(set(shell, cx).references_folder, "Sources");
     click("settings-automations-switch", cx);
-    until("the refusal", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Failed, "n'a pas été changé")));
-    assert_eq!(fs::read_to_string(&file).unwrap(), "{\"referencesFolder\": \"Au");
+    until("the refusal", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Failed, "was not changed")));
+    assert_eq!(fs::read_to_string(&file).unwrap(), "{\"referencesFolder\": \"El");
     assert_eq!(value("automations", cx), "off");
 
     write(root, SETTINGS_PATH, &Settings::default().to_json().unwrap());

@@ -707,15 +707,15 @@ mod tests {
     #[test]
     fn a_highlight_is_not_a_formula() {
         for text in [
-            "==faux==",
+            "==fake==",
             "==a== b",
             "== a ==",
             "==",
             "===",
-            "==faux",
+            "==fake",
             " ==x==",
             "<mark class=\"yellow\">x</mark>",
-            "{==commentaire==}{>>note<<}",
+            "{==comment==}{>>note<<}",
             "abc==",
             "a == b",
             "",

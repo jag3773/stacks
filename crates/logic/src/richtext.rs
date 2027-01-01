@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn keeps_every_character_of_the_text() {
-        for line in ["**é*日*😀**", "a*b*c", "x`y`z", "<u>*a*</u>", "~~**b**~~", "* a *b*", "Ünï `cödé` **gras** _it_"]
+        for line in ["**é*日*😀**", "a*b*c", "x`y`z", "<u>*a*</u>", "~~**b**~~", "* a *b*", "Ünï `cödé` **bold** _it_"]
         {
             let text: String = spans(line, false).iter().map(|s| s.text.as_str()).collect();
             let letters = |t: &str| t.chars().filter(|c| c.is_alphanumeric()).collect::<String>();

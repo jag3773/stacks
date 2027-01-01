@@ -15,7 +15,7 @@ fn a_source_that_waits_for_the_library_lets_go(cx: &mut TestAppContext) {
     let server = crossref();
     ask(&shell, &server, cx);
     let held = hold(&shell, cx);
-    shell.update_in(cx, |s, window, cx| s.new_reference("Ports calmes", "", window, cx));
+    shell.update_in(cx, |s, window, cx| s.new_reference("Calm ports", "", window, cx));
     settle(cx);
     let form = shell.read_with(cx, |s, _| s.dialog_of::<NewReference>()).unwrap();
     cx.simulate_keystrokes("enter");
@@ -24,11 +24,11 @@ fn a_source_that_waits_for_the_library_lets_go(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     assert!(none(&shell, cx));
     drop(form);
-    shell.update_in(cx, |s, window, cx| s.new_reference("Autre chose", "", window, cx));
+    shell.update_in(cx, |s, window, cx| s.new_reference("Something else", "", window, cx));
     settle(cx);
     let page = shell.read_with(cx, |s, _| s.pane().path.clone());
     held.send(()).unwrap();
-    message(&shell, Tone::Done, "Ajoutée", cx);
+    message(&shell, Tone::Done, "Added", cx);
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<NewReference>().is_some()));
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), page);
     assert_eq!(files(&root.join("References")).len(), 1);
@@ -56,12 +56,12 @@ fn a_source_looked_up_lets_go_too(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_merge_that_waits_is_given_up(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "leave-merge");
-    for name in ["un", "deux"] {
+    for name in ["one", "two"] {
         write(&root, &format!("References/{name}.md"), &format!("---\ncitekey: {name}\ntitle: T\n---\n"));
     }
     watch(cx);
     let held = hold(&shell, cx);
-    let paths = ["deux", "un"].map(|name| VaultPath::new(&format!("References/{name}.md")).unwrap()).to_vec();
+    let paths = ["one", "two"].map(|name| VaultPath::new(&format!("References/{name}.md")).unwrap()).to_vec();
     let group = DuplicateGroup { paths, pairs: Vec::new() };
     shell.update_in(cx, |s, window, cx| s.merge_group(group, false, window, cx));
     click("merge-keep-0", cx);
@@ -86,9 +86,9 @@ fn a_late_pdf_closes_no_other_dialog(cx: &mut TestAppContext) {
     let go = ready.clone();
     let server = server::serve(move |path| {
         if path.starts_with("api.unpaywall.org") {
-            return server::json(r#"{"best_oa_location": {"url_for_pdf": "https://vrai.example/a.pdf"}}"#);
+            return server::json(r#"{"best_oa_location": {"url_for_pdf": "https://real.example/a.pdf"}}"#);
         }
-        if path != "vrai.example/a.pdf" {
+        if path != "real.example/a.pdf" {
             return server::not_found();
         }
         while !go.load(std::sync::atomic::Ordering::SeqCst) {
@@ -96,8 +96,8 @@ fn a_late_pdf_closes_no_other_dialog(cx: &mut TestAppContext) {
         }
         Some((200, "application/pdf", pdf.clone()))
     });
-    settings(&root, r#"{"crossrefMailto": "moi@exemple.org"}"#, cx);
-    for (name, doi) in [("a", "quiet"), ("b", "autre")] {
+    settings(&root, r#"{"crossrefMailto": "me@example.org"}"#, cx);
+    for (name, doi) in [("a", "quiet"), ("b", "other")] {
         write(&root, &format!("References/{name}.md"), &format!("---\ncitekey: {name}\ndoi: 10.5555/{doi}\n---\n"));
     }
     watch(cx);
@@ -116,6 +116,6 @@ fn a_late_pdf_closes_no_other_dialog(cx: &mut TestAppContext) {
     assert!(none(&shell, cx));
     find("b", cx);
     ready.store(true, std::sync::atomic::Ordering::SeqCst);
-    message(&shell, Tone::Done, "a.pdf joint à a", cx);
+    message(&shell, Tone::Done, "a.pdf attached to a", cx);
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<FindPdf>().is_some()), "the other dialog stays");
 }

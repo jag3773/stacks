@@ -46,7 +46,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(path(cx), Some(root.join(NOTE)));
     assert_eq!(fs::read_dir(root.join("References")).unwrap().count(), 1);
 
-    cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("rien d'utile".into())));
+    cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("nothing useful".into())));
     cx.simulate_keystrokes("secondary-shift-a");
     cx.simulate_input("10.5555/slow");
     cx.simulate_keystrokes("enter");
@@ -67,34 +67,34 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("enter");
     until("no answer", cx, |cx| matches!(step(cx), Some(Step::Failed(_))));
     let Some(Step::Failed(why)) = step(cx) else { unreachable!() };
-    assert!(why.contains("10.5555/unknown") && why.contains("à la main"), "{why}");
+    assert!(why.contains("10.5555/unknown") && why.contains("by hand"), "{why}");
     assert!(cx.debug_bounds("dialog-error").is_some());
     click("dialog-by-hand", cx);
     let form = shell.read_with(cx, |s, _| s.dialog_of::<NewReference>()).expect("the form");
     cx.simulate_keystrokes("enter");
     settle(cx);
-    assert!(matches!(form.read_with(cx, |form, _| form.step.clone()), Step::Failed(why) if why.contains("titre")));
-    cx.simulate_input("Ports oubliés");
+    assert!(matches!(form.read_with(cx, |form, _| form.step.clone()), Step::Failed(why) if why.contains("title")));
+    cx.simulate_input("Forgotten Cafés");
     cx.simulate_keystrokes("tab");
     cx.simulate_input("Ada Quist");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("Moreau, Luc");
+    cx.simulate_input("Moore, Luke");
     cx.simulate_keystrokes("tab");
     cx.simulate_input("1998");
     cx.simulate_keystrokes("secondary-enter");
-    let made = root.join("References/quistPortsOublies1998.md");
+    let made = root.join("References/quistForgottenCafes1998.md");
     until("the note by hand", cx, |cx| path(cx) == Some(made.clone()));
     let text = fs::read_to_string(&made).unwrap();
-    for line in ["type: book", "[[Ada Quist]]", "[[Luc Moreau]]", "year: 1998", "doi: 10.5555/unknown"] {
+    for line in ["type: book", "[[Ada Quist]]", "[[Luke Moore]]", "year: 1998", "doi: 10.5555/unknown"] {
         assert!(text.contains(line), "{line} in {text}");
     }
     assert!(shell.read_with(cx, |s, _| s.dialog.is_none()));
 
     click("toast-undo", cx);
-    assert!(!made.exists() && root.join(".trash/quistPortsOublies1998.md").is_file());
+    assert!(!made.exists() && root.join(".trash/quistForgottenCafes1998.md").is_file());
     let note = root.join(NOTE);
-    shell.update(cx, |s, cx| s.trash_new(&note, "un autre texte", cx));
-    assert!(note.exists() && shell.read_with(cx, |s, _| s.told(Tone::Info, "laissée telle quelle")));
+    shell.update(cx, |s, cx| s.trash_new(&note, "another text", cx));
+    assert!(note.exists() && shell.read_with(cx, |s, _| s.told(Tone::Info, "left as it is")));
 
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Courses.md"), window, cx));
     settle(cx);

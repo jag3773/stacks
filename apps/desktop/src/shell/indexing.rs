@@ -287,7 +287,7 @@ mod tests {
         fs::write(lab.root.join("log.txt"), "1\n2\n").unwrap();
         assert!(matches!(lab.look(&["log.txt"]), Found::Notes(rows) if rows.is_empty()));
         fs::write(lab.root.join("log.txt"), "1\n2\n3\n").unwrap();
-        fs::write(lab.root.join("a.md"), "# a\n\nsuite\n").unwrap();
+        fs::write(lab.root.join("a.md"), "# a\n\nmore\n").unwrap();
         assert!(matches!(lab.look(&["a.md", "log.txt"]), Found::Notes(rows) if rows.len() == 1));
         assert!(matches!(lab.look(&["x.swp"]), Found::Nothing), "the lists have all of it");
         fs::write(lab.root.join("b.txt"), "b\n").unwrap();

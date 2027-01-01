@@ -8,9 +8,9 @@ fn source(root: &Path, name: &str) {
 #[gpui::test]
 fn the_library_opens_its_list(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-list");
-    source(&root, "un");
-    source(&root, "deux");
-    write(&root, "References/Idées.md", "# Idées\n");
+    source(&root, "one");
+    source(&root, "two");
+    write(&root, "References/Café.md", "# Café\n");
     cx.simulate_resize(size(px(1360.), px(860.)));
     watch(cx);
     settle(cx);
@@ -29,13 +29,13 @@ fn the_library_opens_its_list(cx: &mut TestAppContext) {
     assert_eq!(set(&shell, cx).library_base, "Stacks.base");
     settle(cx);
     let lines = shell.read_with(cx, |s, cx| s.pane().list_view().unwrap().read(cx).drawn());
-    for name in ["un", "deux"] {
+    for name in ["one", "two"] {
         assert!(lines.iter().any(|line| line.starts_with(name)), "{name} in {lines:?}");
     }
     click("library-add", cx);
     assert!(shell.read_with(cx, |s, _| s.dialog.is_some()));
     cx.simulate_keystrokes("escape");
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("References/un.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("References/one.md"), window, cx));
     cx.simulate_keystrokes("secondary-shift-y");
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.library_in_sight()));
@@ -44,8 +44,8 @@ fn the_library_opens_its_list(cx: &mut TestAppContext) {
     shell.update(cx, |s, cx| s.relocate(&list, &renamed, false, cx));
     settle(cx);
     assert_eq!(shell.read_with(cx, |s, _| s.library_list()), Some(renamed));
-    write(&root, "Autre.base", "views:\n  - type: table\n    name: Tout\n");
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("Autre.base"), window, cx));
+    write(&root, "Other.base", "views:\n  - type: table\n    name: All\n");
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Other.base"), window, cx));
     settle(cx);
     assert!(cx.debug_bounds("library-add").is_none());
 }
@@ -61,8 +61,8 @@ fn the_inbox_lists_what_waits(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     settle(cx);
     assert!(list(cx).is_none());
-    write(&root, "Inbox/a.md", "---\nurl: https://exemple.org/a\n---\n");
-    write(&root, "Inbox/b.md", "---\nurl: https://exemple.org/b\n---\n");
+    write(&root, "Inbox/a.md", "---\nurl: https://example.org/a\n---\n");
+    write(&root, "Inbox/b.md", "---\nurl: https://example.org/b\n---\n");
     watch(cx);
     assert_eq!(shell.read_with(cx, |s, _| s.library.counts.inbox), Some(2));
     cx.simulate_keystrokes("secondary-alt-i");
@@ -85,7 +85,7 @@ fn the_inbox_lists_what_waits(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_new_list_is_in_the_panel_once(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-once");
-    write(&root, "Stacks.base", "views:\n  - type: table\n    name: Tout\n");
+    write(&root, "Stacks.base", "views:\n  - type: table\n    name: All\n");
     watch(cx);
     let list = root.join("Stacks.base");
     shell.update_in(cx, |s, window, cx| s.show_new_file(list.clone(), window, cx));
@@ -96,10 +96,10 @@ fn a_new_list_is_in_the_panel_once(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_library_is_called_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-called");
-    source(&root, "un");
-    source(&root, "deux");
-    write(&root, "Autre.base", "views:\n  - type: table\n    name: Tout\n");
-    write(&root, "Stacks.base", "views:\n  - type: table\n    name: Tout\n    order: [file.name]\n");
+    source(&root, "one");
+    source(&root, "two");
+    write(&root, "Other.base", "views:\n  - type: table\n    name: All\n");
+    write(&root, "Stacks.base", "views:\n  - type: table\n    name: All\n    order: [file.name]\n");
     write(&root, ::library::settings::SETTINGS_PATH, r#"{"libraryBase": "Stacks.base"}"#);
     cx.simulate_resize(size(px(1360.), px(860.)));
     watch(cx);
@@ -110,16 +110,16 @@ fn the_library_is_called_so(cx: &mut TestAppContext) {
             (s.pane().list_view().unwrap().read(cx).heading().to_string(), s.tab_name(s.active, cx))
         })
     };
-    assert_eq!(called("Autre.base"), ("Autre".to_string(), "Autre".to_string()));
-    assert_eq!(called("Stacks.base"), ("Bibliothèque".to_string(), "Bibliothèque".to_string()));
+    assert_eq!(called("Other.base"), ("Other".to_string(), "Other".to_string()));
+    assert_eq!(called("Stacks.base"), ("Library".to_string(), "Library".to_string()));
     let lines = shell.read_with(cx, |s, cx| s.pane().list_view().unwrap().read(cx).drawn());
     let row = |name: &str| lines.iter().position(|line| line.starts_with(name)).unwrap();
     let tick = |line: usize, cx: &mut Cx| click(Box::leak(format!("base-check-{line}").into_boxed_str()), cx);
     let asked = |cx: &mut Cx| shell.read_with(cx, |s, _| (s.dialog.is_some(), s.toasts.len()));
-    tick(row("un"), cx);
+    tick(row("one"), cx);
     click("base-act-library-merge", cx);
     assert_eq!(asked(cx), (false, 0));
-    tick(row("deux"), cx);
+    tick(row("two"), cx);
     click("base-act-library-merge", cx);
     assert!(asked(cx).0, "two can");
 }

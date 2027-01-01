@@ -13,7 +13,7 @@ fn files_of<'a>(
     fs::write(root.join("Table.csv"), "a,b\n1,2\n").unwrap();
     fs::write(root.join("Plan.svg"), SVG).unwrap();
     fs::write(root.join("Note.md"), "![](Plan.svg)\n").unwrap();
-    fs::write(root.join("Autre.md"), "# Autre\n").unwrap();
+    fs::write(root.join("Other.md"), "# Other\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     fold_panel(&shell, cx);
     (root, shell, cx, config)
@@ -43,9 +43,9 @@ fn opens_under(shell: &Entity<Shell>, button: &'static str, first: &str, what: &
 fn each(root: &Path) -> [(&'static str, PathBuf, Option<Source>, &'static str, &'static str); 3] {
     let plan = root.join("Plan.svg");
     [
-        ("table", root.join("Table.csv"), None, "sheet-export", "Copier en… (tableau/sélection)"),
-        ("svg", plan.clone(), None, "v-share", "Copier en SVG"),
-        ("enlarged", root.join("Note.md"), Some(Source::File(plan, None)), "v-share", "Copier en SVG"),
+        ("table", root.join("Table.csv"), None, "sheet-export", "Copy as… (table/selection)"),
+        ("svg", plan.clone(), None, "v-share", "Copy as SVG"),
+        ("enlarged", root.join("Note.md"), Some(Source::File(plan, None)), "v-share", "Copy as SVG"),
     ]
 }
 
@@ -90,7 +90,7 @@ fn the_button_of_a_picture_acts_on_its_own_pane(cx: &mut TestAppContext) {
     cx.simulate_click(button.center(), gpui::Modifiers::none());
     settle(cx);
     let labels = shell.read_with(cx, |s, cx| s.menu_groups(cx).concat().iter().map(|e| e.0).collect::<Vec<_>>());
-    assert_eq!(labels, ["Enregistrer une copie de l’image…"]);
+    assert_eq!(labels, ["Save an image copy…"]);
     let menu = cx.debug_bounds("menu").unwrap();
     let x = button.center().x;
     assert!(menu.left() <= x && x <= menu.right(), "at the picture's button: {menu:?} for {button:?}");
@@ -105,11 +105,11 @@ fn the_export_button_acts_on_its_own_pane(cx: &mut TestAppContext) {
             show(&shell, &path, figure.clone(), cx);
             shell.update_in(cx, |s, window, cx| {
                 assert!(s.add_pane(side, window, cx));
-                s.open_note(&root.join("Autre.md"), cx);
+                s.open_note(&root.join("Other.md"), cx);
                 window.focus(&s.pane().editor.focus_handle(cx), cx);
             });
             settle(cx);
-            let other = root.join("Autre.md");
+            let other = root.join("Other.md");
             assert_eq!(shell.read_with(cx, |s, _| s.pane().displayed_path().cloned()), Some(other.clone()));
             opens_under(&shell, button, first, &format!("{what}, a note at its {side:?}"), cx);
             assert_ne!(shell.read_with(cx, |s, _| s.pane().displayed_path().cloned()), Some(other.clone()), "{what}");

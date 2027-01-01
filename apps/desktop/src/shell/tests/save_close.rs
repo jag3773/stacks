@@ -15,10 +15,10 @@ fn failed_close_of_an_inactive_tab_shows_it_in_its_pane(cx: &mut TestAppContext)
     open(&shell, cx, &alpha);
     store::vault::refuse_writes(&root.join("Alpha.md"), true);
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input(" ajout");
+    cx.simulate_input(" added");
     let (tab, editor) = shell.read_with(cx, |s, _| (s.active, s.pane().editor.clone()));
     open(&shell, cx, &beta);
-    cx.simulate_input("autre ajout");
+    cx.simulate_input("more added");
     let at = cx.debug_bounds(leak(format!("tab-{tab}"))).unwrap().center();
     cx.simulate_event(gpui::MouseDownEvent {
         button: MouseButton::Middle,
@@ -34,10 +34,10 @@ fn failed_close_of_an_inactive_tab_shows_it_in_its_pane(cx: &mut TestAppContext)
         click_count: 1,
     });
     assert_eq!(shell.read_with(cx, |s, _| (s.active, s.groups[0].shown)), (tab, tab));
-    assert!(editor.read_with(cx, |e, _| e.text().ends_with(" ajout")));
+    assert!(editor.read_with(cx, |e, _| e.text().ends_with(" added")));
     open(&shell, cx, &beta);
     cx.simulate_keystrokes("secondary-w");
-    assert!(fs::read_to_string(&beta).unwrap().contains("autre ajout"));
+    assert!(fs::read_to_string(&beta).unwrap().contains("more added"));
     assert!(shell.read_with(cx, |s, _| s.panes.iter().any(|p| p.editor == editor && p.dirty)));
 
     shell.update_in(cx, |s, window, cx| {
@@ -53,7 +53,7 @@ fn failed_close_of_an_inactive_tab_shows_it_in_its_pane(cx: &mut TestAppContext)
     shell.update_in(cx, |_, window, cx| assert!(editor.focus_handle(cx).is_focused(window)));
     store::vault::refuse_writes(&root.join("Alpha.md"), false);
     cx.simulate_keystrokes("secondary-w");
-    assert!(fs::read_to_string(alpha).unwrap().ends_with(" ajout"));
+    assert!(fs::read_to_string(alpha).unwrap().ends_with(" added"));
 }
 
 #[gpui::test]
@@ -73,14 +73,14 @@ fn failed_close_preserves_empty_files_drafts_and_title_renames(cx: &mut TestAppC
     fs::create_dir(&dir).unwrap();
     shell.update_in(cx, |s, window, cx| s.new_note_in(Some(dir.clone()), window, cx));
     fs::remove_dir(&dir).unwrap();
-    cx.simulate_input("# Brouillon\n\ntexte");
+    cx.simulate_input("# Draft\n\ntext");
     cx.simulate_keystrokes("secondary-w");
     assert!(shell.read_with(cx, |s, cx| s.pane().path.is_none()
         && s.pane().dirty
-        && s.pane().editor.read(cx).text().contains("texte")));
+        && s.pane().editor.read(cx).text().contains("text")));
     fs::create_dir(&dir).unwrap();
     cx.simulate_keystrokes("secondary-w");
-    assert_eq!(fs::read_to_string(dir.join("Brouillon.md")).unwrap(), "# Brouillon\n\ntexte");
+    assert_eq!(fs::read_to_string(dir.join("Draft.md")).unwrap(), "# Draft\n\ntext");
     shell.update(cx, |s, _| s.prefs.rename = "on".into());
     let alpha = root.join("Alpha.md");
     let link = root.join("Link.md");
@@ -90,19 +90,19 @@ fn failed_close_preserves_empty_files_drafts_and_title_renames(cx: &mut TestAppC
     open(&shell, cx, &alpha);
     store::vault::refuse_writes(&root.join("Renamed.md"), true);
     cx.simulate_keystrokes("secondary-a");
-    cx.simulate_input("# Renamed\n\nchangé");
+    cx.simulate_input("# Renamed\n\ncafé");
     cx.simulate_keystrokes("secondary-w");
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(&alpha).unwrap(), "# Renamed\n\nchangé");
+    assert_eq!(fs::read_to_string(&alpha).unwrap(), "# Renamed\n\ncafé");
     assert_eq!(fs::read_to_string(&link).unwrap(), "[[Alpha]]");
     assert!(!root.join("Renamed.md").exists());
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "Alpha.md")));
     store::vault::refuse_writes(&root.join("Renamed.md"), false);
-    fs::write(&alpha, "# Alpha\n\nchangé").unwrap();
+    fs::write(&alpha, "# Alpha\n\ncafé").unwrap();
     super::watch(cx);
     open(&shell, cx, &alpha);
     cx.simulate_keystrokes("secondary-a");
-    cx.simulate_input("# Renamed\n\nchangé");
+    cx.simulate_input("# Renamed\n\ncafé");
     cx.simulate_keystrokes("secondary-w");
     cx.run_until_parked();
     assert!(root.join("Renamed.md").exists() && !alpha.exists());
@@ -124,26 +124,26 @@ fn failed_close_keeps_csv_and_tsv_edits_until_the_final_write(cx: &mut TestAppCo
         let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap());
         let block = root.join(name);
         store::vault::refuse_writes(&block, true);
-        cx.simulate_input("modifié");
+        cx.simulate_input("café");
         cx.simulate_keystrokes("secondary-w");
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
         assert_eq!(shell.read_with(cx, |s, _| s.shown_sheet()), Some(sheet.clone()));
-        assert!(sheet.read_with(cx, |s, _| s.is_dirty() && s.table().row(0).join("|").contains("modifié")));
+        assert!(sheet.read_with(cx, |s, _| s.is_dirty() && s.table().row(0).join("|").contains("café")));
         assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, name)));
         cx.executor().advance_clock(SAVED);
         cx.run_until_parked();
         assert!(sheet.read_with(cx, |s, _| s.is_dirty()));
         cx.simulate_keystrokes("secondary-z secondary-shift-z");
-        assert!(sheet.read_with(cx, |s, _| s.table().row(0).join("|").contains("modifié")));
+        assert!(sheet.read_with(cx, |s, _| s.table().row(0).join("|").contains("café")));
         store::vault::refuse_writes(&block, false);
         cx.simulate_keystrokes("secondary-w");
         cx.executor().advance_clock(SAVED);
         cx.run_until_parked();
-        assert!(fs::read_to_string(&path).unwrap().contains("modifié"));
+        assert!(fs::read_to_string(&path).unwrap().contains("café"));
         assert!(shell.read_with(cx, |s, _| s.panes.iter().all(|p| p.sheet() != Some(&sheet))));
         cx.simulate_keystrokes("secondary-alt-t");
         assert!(
-            shell.read_with(cx, |s, cx| s.shown_sheet().unwrap().read(cx).table().row(0).join("|").contains("modifié"))
+            shell.read_with(cx, |s, cx| s.shown_sheet().unwrap().read(cx).table().row(0).join("|").contains("café"))
         );
         cx.simulate_keystrokes("secondary-w");
     }
@@ -200,7 +200,7 @@ fn failed_close_button_and_window_close_keep_the_failed_document(cx: &mut TestAp
     open(&shell, cx, &alpha);
     store::vault::refuse_writes(&root.join("Alpha.md"), true);
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input("à garder");
+    cx.simulate_input("café kept");
     let (tab, editor) = shell.read_with(cx, |s, _| (s.active, s.pane().editor.clone()));
     shell.update(cx, |s, cx| {
         s.tab_hover = Some(tab);
@@ -216,7 +216,7 @@ fn failed_close_button_and_window_close_keep_the_failed_document(cx: &mut TestAp
     assert!(!cx.simulate_close());
     assert_eq!(shell.read_with(cx, |s, _| s.pane().editor.clone()), editor);
     cx.simulate_keystrokes("secondary-q");
-    assert!(shell.read_with(cx, |s, cx| s.pane().dirty && s.pane().editor.read(cx).text().contains("à garder")));
+    assert!(shell.read_with(cx, |s, cx| s.pane().dirty && s.pane().editor.read(cx).text().contains("café kept")));
     cx.run_until_parked();
     let close = cx.debug_bounds("close").unwrap().center();
     cx.simulate_click(close, gpui::Modifiers::none());
@@ -228,7 +228,7 @@ fn failed_close_button_and_window_close_keep_the_failed_document(cx: &mut TestAp
     assert_eq!(shell.read_with(cx, |s, _| s.pane().editor.clone()), editor);
     store::vault::refuse_writes(&root.join("Alpha.md"), false);
     assert!(cx.simulate_close());
-    assert!(fs::read_to_string(alpha).unwrap().contains("à garder"));
+    assert!(fs::read_to_string(alpha).unwrap().contains("café kept"));
 }
 
 #[cfg(unix)]
@@ -239,13 +239,13 @@ fn failed_close_in_a_read_only_or_vanished_directory(cx: &mut TestAppContext) {
     let anchor = root.join("Anchor.md");
     fs::write(&anchor, "# Anchor\n").unwrap();
     open(&shell, cx, &anchor);
-    let dir = root.join("Dossier éphémère");
+    let dir = root.join("Café folder");
     fs::create_dir(&dir).unwrap();
     let path = dir.join("Note.md");
     fs::write(&path, "original").unwrap();
     open(&shell, cx, &path);
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input(" changé");
+    cx.simulate_input(" café");
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
     if fs::write(dir.join("probe"), "").is_err() {
         cx.simulate_keystrokes("secondary-w");
@@ -258,11 +258,11 @@ fn failed_close_in_a_read_only_or_vanished_directory(cx: &mut TestAppContext) {
     let moved = root.join("Moved");
     fs::rename(&dir, &moved).unwrap();
     cx.simulate_keystrokes("secondary-w");
-    assert!(shell.read_with(cx, |s, cx| s.pane().dirty && s.pane().editor.read(cx).text() == "original changé"));
+    assert!(shell.read_with(cx, |s, cx| s.pane().dirty && s.pane().editor.read(cx).text() == "original café"));
     assert_eq!(fs::read_to_string(moved.join("Note.md")).unwrap(), "original");
     fs::rename(&moved, &dir).unwrap();
     cx.simulate_keystrokes("secondary-w");
-    assert_eq!(fs::read_to_string(path).unwrap(), "original changé");
+    assert_eq!(fs::read_to_string(path).unwrap(), "original café");
 }
 
 #[gpui::test]
@@ -285,7 +285,7 @@ fn an_update_waits_for_a_note_that_cannot_be_saved(cx: &mut TestAppContext) {
     open(&shell, cx, &alpha);
     store::vault::refuse_writes(&alpha, true);
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input(" ajout");
+    cx.simulate_input(" added");
     let release =
         update::Release { version: "9.9.9".into(), asset: Some("file:///absent".into()), ..Default::default() };
     shell.update_in(cx, |s, window, cx| {
@@ -294,10 +294,10 @@ fn an_update_waits_for_a_note_that_cannot_be_saved(cx: &mut TestAppContext) {
         assert!(!s.updating, "nothing starts");
     });
     cx.run_until_parked();
-    assert!(!shell.read_with(cx, |s, _| s.told(Tone::Failed, "Mise à jour impossible")), "nor failed");
-    assert!(shell.read_with(cx, |s, cx| s.pane().dirty && s.pane().editor.read(cx).text().ends_with(" ajout")));
+    assert!(!shell.read_with(cx, |s, _| s.told(Tone::Failed, "Update failed")), "nor failed");
+    assert!(shell.read_with(cx, |s, cx| s.pane().dirty && s.pane().editor.read(cx).text().ends_with(" added")));
     shell.update_in(cx, |s, window, cx| s.installed(Ok(()), window, cx));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Mise à jour installée") && s.update.is_none()));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Update installed") && s.update.is_none()));
     assert!(shell.read_with(cx, |s, _| s.pane().dirty));
     store::vault::refuse_writes(&alpha, false);
 }

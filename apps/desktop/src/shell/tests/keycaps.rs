@@ -8,7 +8,7 @@ struct Probe {
 }
 
 const CASES: [&str; 10] =
-    ["", "A", "Ctrl+K", "Ctrl+Maj+C", "Ctrl++", "+", "Ctrl+Alt+Maj+Suppr", "F10", "F10 / Ctrl+Maj+C", "⇧⌘C"];
+    ["", "A", "Ctrl+K", "Ctrl+Shift+C", "Ctrl++", "+", "Ctrl+Alt+Shift+Delete", "F10", "F10 / Ctrl+Shift+C", "⇧⌘C"];
 
 impl Render for Probe {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -141,12 +141,7 @@ fn keycaps_in_menu(cx: &mut TestAppContext) {
         cx.executor().advance_clock(Duration::from_millis(300));
         cx.run_until_parked();
         let mut with_keys = 0;
-        for label in [
-            tr("Open", "Ouvrir"),
-            tr("Rename", "Renommer"),
-            tr("Move to the trash", "Mettre à la corbeille"),
-            tr("Duplicate", "Dupliquer"),
-        ] {
+        for label in ["Open", "Rename", "Move to the trash", "Duplicate"] {
             let Some(entry) = cx.debug_bounds(leak(format!("menu-entry-{label}"))) else { continue };
             let caps = bounds_of(cx, leak(format!("menu-keys-{label}")));
             if caps.size.width == px(0.) {
@@ -185,7 +180,7 @@ fn keycaps_in_palette_and_empty_page(cx: &mut TestAppContext) {
         assert!(row.size.height < px(40.), "{row:?}");
     }
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("coffre");
+    cx.simulate_input("vault");
     cx.run_until_parked();
     let mut shown = 0;
     for action in ["app::OpenVault", "app::SyncVault", "app::BackupVault", "app::CloneVault", "app::OpenTerminal"] {

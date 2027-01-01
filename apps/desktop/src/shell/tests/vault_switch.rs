@@ -31,17 +31,17 @@ fn labels(shell: &Entity<Shell>, cx: &mut Cx) -> Vec<String> {
 #[gpui::test]
 fn several_vaults(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-switch");
-    let other = root.with_file_name(format!("{}-Perso", root.file_name().unwrap().to_string_lossy()));
+    let other = root.with_file_name(format!("{}-Home", root.file_name().unwrap().to_string_lossy()));
     let _ = fs::remove_dir_all(&other);
     fs::create_dir_all(&other).unwrap();
-    fs::write(root.join("Réunion.md"), "# Réunion\n").unwrap();
+    fs::write(root.join("Café.md"), "# Café\n").unwrap();
     fs::write(root.join("Budget.md"), "# Budget\n").unwrap();
-    fs::write(other.join("Vacances.md"), "# Vacances\n").unwrap();
+    fs::write(other.join("Holidays.md"), "# Holidays\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
-    for name in ["Réunion.md", "Budget.md", "Réunion.md"] {
+    for name in ["Café.md", "Budget.md", "Café.md"] {
         open(&shell, cx, &root.join(name));
     }
-    assert_eq!(tabs(&shell, cx), (Some(root.clone()), vec!["Réunion".to_string(), "Budget".to_string()]));
+    assert_eq!(tabs(&shell, cx), (Some(root.clone()), vec!["Café".to_string(), "Budget".to_string()]));
     assert!(shell.read_with(cx, |s, _| s.history.can_back()));
     shell.update_in(cx, |s, window, cx| s.show_nav(nav::Mode::Tags, false, window, cx));
 
@@ -49,33 +49,33 @@ fn several_vaults(cx: &mut TestAppContext) {
     cx.update(|window, _| window.refresh());
     assert_eq!(tabs(&shell, cx).0, Some(other.clone()));
     assert!(!shell.read_with(cx, |s, _| s.history.can_back()));
-    open(&shell, cx, &other.join("Vacances.md"));
+    open(&shell, cx, &other.join("Holidays.md"));
     shell.update_in(cx, |s, window, cx| s.show_nav(nav::Mode::Tree, false, window, cx));
 
     let work = root.file_name().unwrap().to_string_lossy().into_owned();
-    let perso = other.file_name().unwrap().to_string_lossy().into_owned();
+    let home = other.file_name().unwrap().to_string_lossy().into_owned();
     cx.simulate_keystrokes("secondary-o");
-    assert_eq!(rows(&shell, cx), [work.clone(), format!("● {perso}"), "Ouvrir un autre dossier…".to_string()]);
+    assert_eq!(rows(&shell, cx), [work.clone(), format!("● {home}"), "Open another folder…".to_string()]);
     cx.simulate_keystrokes("up enter");
-    assert_eq!(tabs(&shell, cx), (Some(root.clone()), vec!["Réunion".to_string(), "Budget".to_string()]));
+    assert_eq!(tabs(&shell, cx), (Some(root.clone()), vec!["Café".to_string(), "Budget".to_string()]));
     let (shown, recent, back) =
         shell.read_with(cx, |s, _| (s.pane().path.clone(), s.recent.first().cloned(), s.history.can_back()));
-    assert_eq!((shown, recent, back), (Some(root.join("Réunion.md")), Some(root.join("Réunion.md")), true));
+    assert_eq!((shown, recent, back), (Some(root.join("Café.md")), Some(root.join("Café.md")), true));
     assert_eq!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tags);
     cx.simulate_keystrokes("secondary-o down enter");
-    assert_eq!(tabs(&shell, cx), (Some(other.clone()), vec!["Vacances".to_string()]));
+    assert_eq!(tabs(&shell, cx), (Some(other.clone()), vec!["Holidays".to_string()]));
     assert_eq!(shell.read_with(cx, |s, _| s.nav.mode()), nav::Mode::Tree);
 
     assert!(cx.debug_bounds("vault-band").is_none());
     let logo = cx.debug_bounds("nav-commands");
     assert!(logo.is_some() && cx.debug_bounds("vault-band-slot").is_some());
     shell.update_in(cx, |s, window, cx| s.name_vault(window, cx));
-    cx.simulate_input("Perso");
+    cx.simulate_input("Home");
     cx.simulate_keystrokes("enter");
     shell.update_in(cx, |s, window, cx| s.color_vault(window, cx));
     cx.simulate_keystrokes("down down enter");
     let known = shell.read_with(cx, |s, _| s.known_vault().cloned()).unwrap();
-    assert_eq!((known.label(), known.color), ("Perso".to_string(), Some(1)));
+    assert_eq!((known.label(), known.color), ("Home".to_string(), Some(1)));
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     assert!(cx.debug_bounds("vault-band").is_some());
@@ -83,22 +83,22 @@ fn several_vaults(cx: &mut TestAppContext) {
     let saved = read(&config::load(config::File::Vaults));
     assert_eq!(
         saved.iter().map(|k| (k.label(), k.color)).collect::<Vec<_>>(),
-        [(work.clone(), None), ("Perso".to_string(), Some(1))]
+        [(work.clone(), None), ("Home".to_string(), Some(1))]
     );
 
     cx.simulate_keystrokes("secondary-o alt-up");
-    assert_eq!(rows(&shell, cx), ["● Perso".to_string(), work.clone(), "Ouvrir un autre dossier…".to_string()]);
+    assert_eq!(rows(&shell, cx), ["● Home".to_string(), work.clone(), "Open another folder…".to_string()]);
     cx.simulate_keystrokes("down shift-delete");
-    assert_eq!(rows(&shell, cx), ["● Perso".to_string(), "Ouvrir un autre dossier…".to_string()]);
+    assert_eq!(rows(&shell, cx), ["● Home".to_string(), "Open another folder…".to_string()]);
     cx.simulate_keystrokes("up shift-delete down shift-delete escape");
-    assert_eq!(labels(&shell, cx), ["Perso"]);
-    assert!(root.join("Réunion.md").is_file());
+    assert_eq!(labels(&shell, cx), ["Home"]);
+    assert!(root.join("Café.md").is_file());
 
     shell.update_in(cx, |s, window, cx| s.switch_to(root.clone(), window, cx));
-    assert_eq!(labels(&shell, cx), ["Perso".to_string(), work.clone()]);
+    assert_eq!(labels(&shell, cx), ["Home".to_string(), work.clone()]);
     assert_eq!(tabs(&shell, cx).1.len(), 1);
 
-    let moved = other.with_file_name(format!("{perso}-moved"));
+    let moved = other.with_file_name(format!("{home}-moved"));
     let _ = fs::remove_dir_all(&moved);
     fs::rename(&other, &moved).unwrap();
     cx.simulate_keystrokes("secondary-o");
@@ -106,9 +106,9 @@ fn several_vaults(cx: &mut TestAppContext) {
     assert_eq!(faded, Some(true));
     cx.simulate_keystrokes("escape");
     shell.update_in(cx, |s, window, cx| s.found_vault(0, moved.clone(), window, cx));
-    assert_eq!(tabs(&shell, cx), (Some(moved.clone()), vec!["Vacances".to_string()]));
+    assert_eq!(tabs(&shell, cx), (Some(moved.clone()), vec!["Holidays".to_string()]));
     let known = shell.read_with(cx, |s, _| s.known_vault().cloned()).unwrap();
-    assert_eq!((known.label(), known.color, known.path), ("Perso".to_string(), Some(1), moved.clone()));
+    assert_eq!((known.label(), known.color, known.path), ("Home".to_string(), Some(1), moved.clone()));
     let _ = fs::remove_dir_all(&moved);
 }
 
@@ -122,19 +122,19 @@ fn beside(root: &Path, name: &str) -> PathBuf {
 #[gpui::test]
 fn a_replacement_waits_for_its_vault_to_be_undone(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-swap");
-    let other = beside(&root, "Autre");
-    fs::write(root.join("Un.md"), "un zèbre\n").unwrap();
+    let other = beside(&root, "Other");
+    fs::write(root.join("One.md"), "a séance\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
-    let swap = logic::search::Swap { query: "zèbre".into(), with: "okapi".into(), options: Default::default() };
+    let swap = logic::search::Swap { query: "séance".into(), with: "concert".into(), options: Default::default() };
     shell.update_in(cx, |s, window, cx| s.replace_in_vault(swap, window, cx));
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(root.join("Un.md")).unwrap(), "un okapi\n");
+    assert_eq!(fs::read_to_string(root.join("One.md")).unwrap(), "a concert\n");
     let offered = |cx: &mut Cx| {
         cx.simulate_keystrokes("secondary-p");
-        cx.simulate_input("annuler le remplacement");
+        cx.simulate_input("undo the replacement");
         settle(cx);
         let offered = cx.debug_bounds("command-undo-swap").is_some();
         cx.simulate_keystrokes("escape");
@@ -145,7 +145,7 @@ fn a_replacement_waits_for_its_vault_to_be_undone(cx: &mut TestAppContext) {
     assert!(!offered(cx), "not in the other vault");
     shell.update(cx, |s, cx| s.undo_swap(cx));
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "autre coffre") && !s.told(Tone::Done, "rétablies")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "another vault") && !s.told(Tone::Done, "restored")));
     shell.update_in(cx, |s, window, cx| s.switch_to(root.clone(), window, cx));
     cx.run_until_parked();
     assert!(offered(cx), "back in its vault");
@@ -153,29 +153,29 @@ fn a_replacement_waits_for_its_vault_to_be_undone(cx: &mut TestAppContext) {
         s.switch_to(other.clone(), window, cx);
         s.switch_to(root.clone(), window, cx);
         s.undo_swap(cx);
-        assert!(s.told(Tone::Info, "Lecture du coffre en cours"));
+        assert!(s.told(Tone::Info, "The vault is still being read"));
     });
     cx.run_until_parked();
     let index = shell.update(cx, |s, _| s.indexing.index.take());
     assert!(!offered(cx), "not without its index");
     shell.update(cx, |s, cx| {
         s.undo_swap(cx);
-        assert!(s.told(Tone::Failed, "Le coffre ne peut pas être lu"));
+        assert!(s.told(Tone::Failed, "The vault cannot be read"));
         s.indexing.index = index;
     });
     shell.update(cx, |s, cx| s.undo_swap(cx));
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(root.join("Un.md")).unwrap(), "un zèbre\n");
+    assert_eq!(fs::read_to_string(root.join("One.md")).unwrap(), "a séance\n");
     let _ = fs::remove_dir_all(&other);
 }
 
 #[gpui::test]
 fn a_vault_does_not_show_the_sync_of_another(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-sync-state");
-    let other = beside(&root, "Autre");
+    let other = beside(&root, "Other");
     shell.update(cx, |s, _| {
         s.sync_broken = true;
-        (s.settings.synced, s.settings.remote) = (Some("10:42".into()), Some("git@serveur:notes.git".into()));
+        (s.settings.synced, s.settings.remote) = (Some("10:42".into()), Some("git@server:notes.git".into()));
     });
     shell.update_in(cx, |s, window, cx| s.switch_to(other.clone(), window, cx));
     cx.run_until_parked();
@@ -193,7 +193,7 @@ fn a_clone_is_alone_and_says_where_it_went(cx: &mut TestAppContext) {
     let made = std::process::Command::new("git").current_dir(&server).args(["init", "-q", "--bare"]).output();
     assert!(made.unwrap().status.success());
     let url = server.to_str().unwrap().to_string();
-    let (first, second) = (lab.join("un"), lab.join("deux"));
+    let (first, second) = (lab.join("one"), lab.join("two"));
     fs::create_dir(&first).unwrap();
     fs::create_dir(&second).unwrap();
     shell.update_in(cx, |s, window, cx| {
@@ -201,13 +201,13 @@ fn a_clone_is_alone_and_says_where_it_went(cx: &mut TestAppContext) {
         s.clone_to(url.clone(), first.clone(), window, cx);
         s.clone_to(url.clone(), second.clone(), window, cx);
     });
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "déjà en cours de clonage")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "already being cloned")));
     cx.run_until_parked();
     assert!(first.join("notes").is_dir() && !second.join("notes").exists());
     assert_eq!(shell.read_with(cx, |s, _| s.vault.clone()), Some(root.clone()), "the vault that syncs stays");
     let said = shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.clone()).collect::<Vec<_>>());
     let place = first.join("notes").display().to_string();
-    assert!(said.iter().any(|text| text.contains(&place) && text.contains("Changer de coffre")), "{said:?}");
+    assert!(said.iter().any(|text| text.contains(&place) && text.contains("Switch vault")), "{said:?}");
     assert!(labels(&shell, cx).contains(&"notes".to_string()), "the list has it");
     shell.update_in(cx, |s, window, cx| {
         s.syncing = false;
@@ -215,6 +215,6 @@ fn a_clone_is_alone_and_says_where_it_went(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(shell.read_with(cx, |s, _| s.vault.clone()), Some(second.join("notes")));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Coffre cloné")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Vault cloned")));
     let _ = fs::remove_dir_all(&lab);
 }

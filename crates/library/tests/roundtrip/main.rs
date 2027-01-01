@@ -21,7 +21,7 @@ use library::{
     settings::{SentRecord, Settings},
     traits::{LibraryError, VaultAccess},
 };
-use logic::{front::get_property, lang::in_english};
+use logic::front::get_property;
 
 const NOTE: &str = "References/smith2020.md";
 const PDF: &str = "References/attachments/smith2020.pdf";
@@ -70,11 +70,11 @@ impl Setup {
     }
 
     fn send(&self) -> Result<String, LibraryError> {
-        in_english(|| run(self.round_trip().send(&path(NOTE))))
+        run(self.round_trip().send(&path(NOTE)))
     }
 
     fn check(&self) -> Result<usize, LibraryError> {
-        in_english(|| run(self.round_trip().check_all(false)))
+        run(self.round_trip().check_all(false))
     }
 
     fn renamed(&self, from: &str, to: &str) {

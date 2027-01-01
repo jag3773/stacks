@@ -724,14 +724,14 @@ mod tests {
         assert!(!inside(&vault, &vault.join("absent.png")));
         #[cfg(unix)]
         {
-            std::os::unix::fs::symlink(&outside, vault.join("lien.png")).unwrap();
-            assert!(!inside(&vault, &vault.join("lien.png")));
+            std::os::unix::fs::symlink(&outside, vault.join("link.png")).unwrap();
+            assert!(!inside(&vault, &vault.join("link.png")));
         }
     }
 
     #[test]
     fn history_returns_each_state() {
-        let states = ["", "é", "éa", "éa\nligne", "a\nligne", "a\nligné"];
+        let states = ["", "é", "éa", "éa\nline", "a\nline", "a\nliné"];
         let mut history = Snapshots::default();
         for (i, state) in states.iter().enumerate() {
             history.push(state.to_string(), i..i);

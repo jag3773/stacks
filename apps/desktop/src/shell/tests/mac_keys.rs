@@ -18,8 +18,8 @@ pub(super) fn note(shell: &Entity<Shell>, cx: &mut Cx) -> String {
 fn the_delete_key_of_a_mac_removes(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-delete");
     fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
-    fs::write(root.join("Projet.md"), "---\nkanban: true\n---\n# Projet\n\n## C0\n- [ ] A\n- [ ] B\n").unwrap();
-    open(&shell, cx, &root.join("Projet.md"));
+    fs::write(root.join("Project.md"), "---\nkanban: true\n---\n# Project\n\n## C0\n- [ ] A\n- [ ] B\n").unwrap();
+    open(&shell, cx, &root.join("Project.md"));
     let cards = |cx: &mut Cx| {
         let text = note(&shell, cx);
         kanban::columns(&text)[0].cards.iter().map(|c| c.text.to_string()).collect::<Vec<_>>()
@@ -93,23 +93,23 @@ fn option_types_its_characters(cx: &mut TestAppContext) {
 #[gpui::test]
 fn command_moves_and_erases_by_line(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-line");
-    fs::write(root.join("Alpha.md"), "un\ndeux trois").unwrap();
+    fs::write(root.join("Alpha.md"), "one\ntwo three").unwrap();
     open(&shell, cx, &root.join("Alpha.md"));
     cx.simulate_keystrokes("cmd-down alt-left cmd-backspace");
-    assert_eq!(note(&shell, cx), "un\ntrois");
+    assert_eq!(note(&shell, cx), "one\nthree");
     let typed = |cx: &mut Cx| {
         cx.simulate_keystrokes("secondary-a secondary-c end");
         cx.read_from_clipboard().and_then(|c| c.text()).unwrap()
     };
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("deux trois");
+    cx.simulate_input("two three");
     cx.simulate_keystrokes("cmd-left");
-    cx.simulate_input("un ");
+    cx.simulate_input("one ");
     cx.simulate_keystrokes("cmd-right");
-    cx.simulate_input(" fin");
-    assert_eq!(typed(cx), "un deux trois fin");
+    cx.simulate_input(" end");
+    assert_eq!(typed(cx), "one two three end");
     cx.simulate_keystrokes("alt-left cmd-backspace");
-    assert_eq!(typed(cx), "fin");
+    assert_eq!(typed(cx), "end");
     cx.simulate_keystrokes("cmd-shift-left");
     cx.simulate_input("x");
     assert_eq!(typed(cx), "x");
@@ -118,11 +118,11 @@ fn command_moves_and_erases_by_line(cx: &mut TestAppContext) {
 #[gpui::test]
 fn command_g_goes_to_the_next_match(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-next-match");
-    fs::write(root.join("Alpha.md"), "mot mot mot").unwrap();
+    fs::write(root.join("Alpha.md"), "map map map").unwrap();
     open(&shell, cx, &root.join("Alpha.md"));
     let at = |cx: &mut Cx| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).finding(cx).map(|(_, at, _)| at));
     cx.simulate_keystrokes("secondary-f");
-    cx.simulate_input("mot");
+    cx.simulate_input("map");
     let first = at(cx).unwrap();
     cx.simulate_keystrokes("cmd-g");
     assert_eq!(at(cx), Some(first + 1));

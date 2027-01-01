@@ -144,7 +144,7 @@ fn panes_split_move_resize_and_come_back(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-alt-\\");
     cx.run_until_parked();
     assert_eq!(state(&shell, cx).0, before);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Pas de place")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "No room")));
     cx.simulate_keystrokes("escape");
     cx.simulate_keystrokes("secondary-\\");
     cx.run_until_parked();
@@ -268,38 +268,38 @@ fn tabs_dragged_into_place(cx: &mut TestAppContext) {
 fn an_outside_write_keeps_the_place(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "outside-write");
     let path = root.join("Long.md");
-    let lines: String = (0..300).map(|i| format!("Ligne {i}\n\n")).collect();
+    let lines: String = (0..300).map(|i| format!("Verse {i}\n\n")).collect();
     fs::write(&path, format!("# Long\n\n{lines}")).unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(900.), px(700.)));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&path, window, cx));
     cx.run_until_parked();
-    let at = fs::read_to_string(&path).unwrap().find("Ligne 150").unwrap();
+    let at = fs::read_to_string(&path).unwrap().find("Verse 150").unwrap();
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.set_view(at, 2400., cx)));
     cx.run_until_parked();
     let before = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).view());
 
     let mut text = fs::read_to_string(&path).unwrap();
-    text.push_str("\n## Écrit par un agent\n");
+    text.push_str("\n## Written by an agent\n");
     fs::write(&path, &text).unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     let (after, shown) =
         shell.read_with(cx, |s, cx| (s.pane().editor.read(cx).view(), s.pane().editor.read(cx).text().to_string()));
-    assert!(shown.contains("Écrit par un agent"));
+    assert!(shown.contains("Written by an agent"));
     assert_eq!(after, before, "the reader was moved");
-    fs::write(&path, "# Long\n\nCourt é\n").unwrap();
+    fs::write(&path, "# Long\n\nShort é\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
     let (at, _) = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).view());
-    assert_eq!(at, "# Long\n\nCourt é\n".len());
+    assert_eq!(at, "# Long\n\nShort é\n".len());
 }
 
 #[gpui::test]
 fn the_watcher_waits_for_the_first_read(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "first-read");
     let seen =
-        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Dehors"));
+        |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Outside"));
     let wait = |cx: &mut gpui::VisualTestContext| {
         for _ in 0..2 {
             cx.executor().advance_clock(Duration::from_secs(3));
@@ -308,7 +308,7 @@ fn the_watcher_waits_for_the_first_read(cx: &mut TestAppContext) {
     };
     assert!(!shell.read_with(cx, |s, _| s.scanning), "the first read of an opened vault ends");
     shell.update(cx, |s, _| s.scanning = true);
-    fs::write(root.join("Dehors.md"), "# Dehors\n").unwrap();
+    fs::write(root.join("Outside.md"), "# Outside\n").unwrap();
     wait(cx);
     assert!(!seen(cx), "the vault was read beside its first read");
     shell.update(cx, |s, _| s.scanning = false);
@@ -321,7 +321,7 @@ fn the_watcher_waits_for_the_first_read(cx: &mut TestAppContext) {
 fn an_outside_write_redraws_the_open_diagram(cx: &mut TestAppContext) {
     use logic::diagram::{self, Diagram, Form};
     let (root, shell, cx, _config) = start(cx, "outside-diagram");
-    let path = root.join("Schéma.svg");
+    let path = root.join("Diagram.svg");
     let mut first = Diagram::default();
     first.add_shape(Form::Rect, 0., 0., 120., 60.);
     fs::write(&path, first.to_svg(diagram::COLORS[0])).unwrap();
@@ -358,7 +358,7 @@ fn an_outside_write_redraws_the_open_diagram(cx: &mut TestAppContext) {
 fn an_outside_write_while_typing_is_merged(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "outside-typing");
     let path = root.join("Plan.md");
-    fs::write(&path, "# Plan\n\nPremière ligne\nDeuxième ligne\n").unwrap();
+    fs::write(&path, "# Plan\n\nFirst café line\nSecond café line\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&path, window, cx));
     cx.run_until_parked();
@@ -374,46 +374,46 @@ fn an_outside_write_while_typing_is_merged(cx: &mut TestAppContext) {
         cx.run_until_parked();
     };
 
-    typing_at(cx, "Première ligne", " tapée");
-    fs::write(&path, "# Plan\n\nPremière ligne\nDeuxième ligne\n\n## Agent 🙂\n").unwrap();
+    typing_at(cx, "First café line", " typed");
+    fs::write(&path, "# Plan\n\nFirst café line\nSecond café line\n\n## Agent 🙂\n").unwrap();
     save(cx);
-    let both = "# Plan\n\nPremière ligne tapée\nDeuxième ligne\n\n## Agent 🙂\n";
+    let both = "# Plan\n\nFirst café line typed\nSecond café line\n\n## Agent 🙂\n";
     assert_eq!(fs::read_to_string(&path).unwrap(), both);
     assert_eq!(text(cx), both);
     let cursor = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).view().0);
-    assert_eq!(cursor, both.find(" tapée").unwrap() + " tapée".len(), "the cursor stays where the user types");
+    assert_eq!(cursor, both.find(" typed").unwrap() + " typed".len(), "the cursor stays where the user types");
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.undo(cx)));
-    assert_eq!(text(cx), "# Plan\n\nPremière ligne tapée\nDeuxième ligne\n");
+    assert_eq!(text(cx), "# Plan\n\nFirst café line typed\nSecond café line\n");
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.redo(cx)));
     save(cx);
     assert_eq!(fs::read_to_string(&path).unwrap(), both);
 
-    typing_at(cx, "Deuxième ligne", " ici");
-    fs::write(&path, both.replace("Deuxième ligne", "Deuxième ligne agent")).unwrap();
+    typing_at(cx, "Second café line", " here");
+    fs::write(&path, both.replace("Second café line", "Second café line agent")).unwrap();
     save(cx);
-    assert_eq!(fs::read_to_string(&path).unwrap(), both.replace("Deuxième ligne", "Deuxième ligne ici"));
+    assert_eq!(fs::read_to_string(&path).unwrap(), both.replace("Second café line", "Second café line here"));
     let date = logic::lang::date_name(platform::clock::today());
     let copy = root.join(format!("Plan (conflict {date}).md"));
-    assert_eq!(fs::read_to_string(&copy).unwrap(), both.replace("Deuxième ligne", "Deuxième ligne agent"));
+    assert_eq!(fs::read_to_string(&copy).unwrap(), both.replace("Second café line", "Second café line agent"));
     let said = shell.read_with(cx, |s, _| s.toasts.iter().map(|t| (t.tone, t.text.clone())).collect::<Vec<_>>());
     assert!(
         said.iter().any(|(tone, text)| *tone == Tone::Info && text.ends_with(&format!("Plan (conflict {date})"))),
         "{said:?}"
     );
-    typing_at(cx, "Deuxième ligne ici", "!");
-    fs::write(&path, both.replace("Deuxième ligne", "encore")).unwrap();
+    typing_at(cx, "Second café line here", "!");
+    fs::write(&path, both.replace("Second café line", "again")).unwrap();
     save(cx);
     assert_eq!(
         fs::read_to_string(root.join(format!("Plan (conflict {date}) 2.md"))).unwrap(),
-        both.replace("Deuxième ligne", "encore")
+        both.replace("Second café line", "again")
     );
-    assert_eq!(fs::read_to_string(&copy).unwrap(), both.replace("Deuxième ligne", "Deuxième ligne agent"));
+    assert_eq!(fs::read_to_string(&copy).unwrap(), both.replace("Second café line", "Second café line agent"));
 
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        typing_at(cx, "Première ligne tapée", "?");
-        let theirs = text(cx).replace("Première ligne tapée?", "Première agent");
+        typing_at(cx, "First café line typed", "?");
+        let theirs = text(cx).replace("First café line typed?", "First agent");
         fs::write(&path, &theirs).unwrap();
         fs::set_permissions(&root, fs::Permissions::from_mode(0o555)).unwrap();
         save(cx);
@@ -427,40 +427,40 @@ fn an_outside_write_while_typing_is_merged(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_agent_shows_a_file(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "agent-show");
-    fs::write(root.join("Ouverte.md"), "# Ouverte\n").unwrap();
-    fs::create_dir_all(root.join("Dossier é")).unwrap();
-    fs::write(root.join("Dossier é/Écrite 🙂.md"), "# Écrite 🙂\n").unwrap();
+    fs::write(root.join("Opened.md"), "# Opened\n").unwrap();
+    fs::create_dir_all(root.join("Folder é")).unwrap();
+    fs::write(root.join("Folder é/Émile 🙂.md"), "# Émile 🙂\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
-    shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Ouverte.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Opened.md"), window, cx));
     cx.run_until_parked();
     let shown = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.pane().path.clone());
     let tabs = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.panes.len());
     let before = tabs(cx);
 
-    let asked = root.join("Dossier é/Écrite 🙂.md");
+    let asked = root.join("Folder é/Émile 🙂.md");
     assert_eq!(shell.update_in(cx, |s, window, cx| s.show_asked(&asked, window, cx)), Ok(()));
     cx.run_until_parked();
     assert_eq!(shown(cx), Some(asked.clone()));
     assert_eq!(tabs(cx), before + 1, "in a tab of its own: the open note stays");
-    shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Ouverte.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Opened.md"), window, cx));
     assert_eq!(shell.update_in(cx, |s, window, cx| s.show_asked(&asked, window, cx)), Ok(()));
     assert_eq!((shown(cx), tabs(cx)), (Some(asked), before + 1));
-    let other_way = root.join("Dossier é/../Ouverte.md");
+    let other_way = root.join("Folder é/../Opened.md");
     assert_eq!(shell.update_in(cx, |s, window, cx| s.show_asked(&other_way, window, cx)), Ok(()));
-    assert_eq!(shown(cx), Some(root.join("Ouverte.md")));
+    assert_eq!(shown(cx), Some(root.join("Opened.md")));
 
-    let missing = root.join("Absente.md");
+    let missing = root.join("Missing.md");
     assert!(
         shell.update_in(cx, |s, window, cx| s.show_asked(&missing, window, cx)).unwrap_err().starts_with("no file at")
     );
     let elsewhere = std::env::temp_dir().join(format!("stacks-elsewhere-{}.md", std::process::id()));
-    fs::write(&elsewhere, "# Ailleurs\n").unwrap();
+    fs::write(&elsewhere, "# Elsewhere\n").unwrap();
     let refused = shell.update_in(cx, |s, window, cx| s.show_asked(&elsewhere, window, cx)).unwrap_err();
     assert!(refused.starts_with("Stacks has another vault open"), "{refused}");
     fs::remove_file(&elsewhere).ok();
-    assert_eq!(shown(cx), Some(root.join("Ouverte.md")), "a refusal changes nothing");
+    assert_eq!(shown(cx), Some(root.join("Opened.md")), "a refusal changes nothing");
 
-    let diagram = root.join("Schéma.svg");
+    let diagram = root.join("Diagram.svg");
     let mut d = Diagram::default();
     d.add_shape(diagram::Form::Rect, 0., 0., 120., 60.);
     fs::write(&diagram, d.to_svg(diagram::COLORS[0])).unwrap();

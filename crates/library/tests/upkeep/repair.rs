@@ -112,16 +112,16 @@ fn the_preview_of_a_repair_says_what_changes() {
     let line = |r| describe_repair(&r, "attachments", "pdf");
     let from = |s: &str| Some(s.to_string());
     let base = repair(Some(PDF), None, None);
-    assert_eq!(line(base.clone()), format!("(rien)  →  {PDF}"));
+    assert_eq!(line(base.clone()), format!("(nothing)  →  {PDF}"));
     let broken = AttachmentRepair { previous: from("[[a.pdf]]"), ..base.clone() };
-    assert_eq!(line(broken.clone()), format!("[[a.pdf]] (introuvable)  →  {PDF}"));
+    assert_eq!(line(broken.clone()), format!("[[a.pdf]] (not found)  →  {PDF}"));
     assert_eq!(
         line(AttachmentRepair { legacy: from("[[a.pdf]]"), ..broken.clone() }),
-        format!("pdf [[a.pdf]] (introuvable)  →  {PDF}")
+        format!("pdf [[a.pdf]] (not found)  →  {PDF}")
     );
     assert_eq!(
         line(AttachmentRepair { legacy: from("[[b.pdf]]"), ..broken }),
-        format!("pdf [[b.pdf]]  →  attachments; [[a.pdf]] (introuvable)  →  {PDF}")
+        format!("pdf [[b.pdf]]  →  attachments; [[a.pdf]] (not found)  →  {PDF}")
     );
 }
 

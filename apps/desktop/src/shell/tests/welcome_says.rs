@@ -26,7 +26,7 @@ fn seen(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> (Tone, Strin
 #[gpui::test]
 fn a_clone_from_the_welcome_page_says_what_happens(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = welcome(cx, "welcome-clone");
-    let url = root.join("nulle-part/notes.git").display().to_string();
+    let url = root.join("nowhere/notes.git").display().to_string();
     fs::create_dir(root.join("notes")).unwrap();
     for width in [360., 860.] {
         cx.simulate_resize(size(px(width), px(640.)));
@@ -34,7 +34,7 @@ fn a_clone_from_the_welcome_page_says_what_happens(cx: &mut TestAppContext) {
         cx.run_until_parked();
         let (tone, text, card) = seen(&shell, cx);
         assert_eq!(tone, Tone::Failed);
-        assert!(text.contains("ce dossier existe déjà"), "{text}");
+        assert!(text.contains("this folder already exists"), "{text}");
         cx.simulate_click(card.center(), gpui::Modifiers::none());
         assert!(shell.read_with(cx, |s, _| s.toasts.is_empty()));
     }
@@ -42,22 +42,22 @@ fn a_clone_from_the_welcome_page_says_what_happens(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.clone_to(url.clone(), root.to_path_buf(), window, cx));
     cx.update(|window, cx| window.draw(cx).clear(cx));
     let (tone, text, _) = seen(&shell, cx);
-    assert_eq!((tone, text.as_str()), (Tone::Busy, "Clonage du coffre…"));
+    assert_eq!((tone, text.as_str()), (Tone::Busy, "Cloning the vault…"));
     cx.run_until_parked();
     let (tone, text, _) = seen(&shell, cx);
     assert_eq!(tone, Tone::Failed);
-    assert!(text.starts_with("Clonage impossible"), "{text}");
+    assert!(text.starts_with("Not cloned"), "{text}");
     assert_eq!(shell.read_with(cx, |s, _| s.toasts.len()), 1, "the clone is no longer under way");
 }
 
 #[gpui::test]
 fn a_vault_that_cannot_be_made_is_said_on_the_welcome_page(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = welcome(cx, "welcome-create");
-    fs::write(root.join("fichier"), "").unwrap();
-    let place = root.join("fichier/Notes");
+    fs::write(root.join("file"), "").unwrap();
+    let place = root.join("file/Notes");
     shell.update_in(cx, |s, window, cx| s.create_vault(place, window, cx));
     cx.run_until_parked();
     let (tone, text, _) = seen(&shell, cx);
     assert_eq!(tone, Tone::Failed);
-    assert!(text.starts_with("Impossible de créer le coffre"), "{text}");
+    assert!(text.starts_with("Cannot create the vault"), "{text}");
 }

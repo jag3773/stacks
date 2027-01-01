@@ -32,8 +32,8 @@ fn a_vault_of_obsidian_keeps_its_habits(cx: &mut TestAppContext) {
     cx.dispatch_action(crate::actions::Today);
     settle(cx);
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(file.clone()));
-    let (_, french) = logic::dates::MONTHS[month as usize - 1];
-    assert_eq!(read(file.clone()), format!("# {date}\n\n{day} {french} \n"));
+    let (month_name, _) = logic::dates::MONTHS[month as usize - 1];
+    assert_eq!(read(file.clone()), format!("# {date}\n\n{day} {month_name} \n"));
     assert_eq!(shell.read_with(cx, |s, _| s.day_note(today())), Some(file));
     assert!(!root.join(format!("{date}.md")).exists());
 

@@ -16,7 +16,7 @@ fn a_picture_that_cannot_be_saved_is_told(cx: &mut TestAppContext) {
     fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
     if locked {
         assert!(shell.read_with(cx, |s, _| {
-            s.toasts.iter().any(|t| t.tone == Tone::Failed && t.text.contains("Image non collée"))
+            s.toasts.iter().any(|t| t.tone == Tone::Failed && t.text.contains("Picture not pasted"))
         }));
         assert!(!fs::read_dir(&root).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with("image-")));
     }

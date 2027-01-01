@@ -15,7 +15,7 @@ fn with_vimrc<'a>(cx: &'a mut TestAppContext, name: &str, text: &str, rc: &str) 
 fn the_vimrc_is_read_and_never_written(cx: &mut TestAppContext) {
     let rc =
         "exmap back obcommand app:go-back\nnmap j gj\nimap jj <Esc>\nnmap <Space>w :w<CR>\nset clipboard=unnamed\n";
-    let mut w = with_vimrc(cx, "vim-rc", "un deux\ntrois\n", rc);
+    let mut w = with_vimrc(cx, "vim-rc", "my dogs\nthree\n", rc);
     let told = |w: &mut Window| -> Vec<String> {
         w.shell.read_with(w.cx, |s, _| s.toasts.iter().map(|t| t.text.to_string()).collect())
     };
@@ -33,45 +33,45 @@ fn the_vimrc_is_read_and_never_written(cx: &mut TestAppContext) {
     assert_eq!(w.caret(), 8);
     w.typed("ix");
     w.typed("jj");
-    assert_eq!((w.text().as_str(), mode(&mut w)), ("un deux\nxtrois\n", "Normal"));
+    assert_eq!((w.text().as_str(), mode(&mut w)), ("my dogs\nxthree\n", "Normal"));
     w.typed(" w");
     w.settle();
-    assert_eq!(fs::read_to_string(&w.note).unwrap(), "un deux\nxtrois\n");
+    assert_eq!(fs::read_to_string(&w.note).unwrap(), "my dogs\nxthree\n");
     w.typed("ggyw");
-    assert_eq!(w.cx.read_from_clipboard().and_then(|item| item.text()).as_deref(), Some("un "));
+    assert_eq!(w.cx.read_from_clipboard().and_then(|item| item.text()).as_deref(), Some("my "));
     w.cx.write_to_clipboard(ClipboardItem::new_string("a\r\nb".into()));
     w.typed("P");
-    assert_eq!(w.text(), "a\nbun deux\nxtrois\n");
+    assert_eq!(w.text(), "a\nbmy dogs\nxthree\n");
     assert_eq!(fs::read_to_string(w.root.join(".obsidian.vimrc")).unwrap(), rc);
 }
 
 #[gpui::test]
 fn a_held_key_is_let_go_after_a_second(cx: &mut TestAppContext) {
-    let mut w = with_vimrc(cx, "vim-wait", "un\n", "imap jk <Esc>\nnmap Y y$\n");
+    let mut w = with_vimrc(cx, "vim-wait", "my\n", "imap jk <Esc>\nnmap Y y$\n");
     switch(&mut w);
     place(&mut w, 0);
     w.typed("ij");
-    assert_eq!((w.text().as_str(), status(&mut w).2.as_str()), ("un\n", "j"), "held, and shown");
+    assert_eq!((w.text().as_str(), status(&mut w).2.as_str()), ("my\n", "j"), "held, and shown");
     w.cx.executor().advance_clock(Duration::from_millis(900));
     w.settle();
-    assert_eq!(w.text(), "un\n");
+    assert_eq!(w.text(), "my\n");
     w.cx.executor().advance_clock(Duration::from_millis(200));
     w.settle();
-    assert_eq!((w.text().as_str(), mode(&mut w)), ("jun\n", "Insertion"));
+    assert_eq!((w.text().as_str(), mode(&mut w)), ("jmy\n", "Insert"));
     w.typed("k");
-    assert_eq!(w.text(), "jkun\n", "too late for the mapping");
+    assert_eq!(w.text(), "jkmy\n", "too late for the mapping");
     w.typed("j");
-    let other = w.root.join("Autre.md");
+    let other = w.root.join("Andy Clark.md");
     w.shell.update_in(w.cx, |s, window, cx| s.open(&other, window, cx));
     w.cx.executor().advance_clock(Duration::from_secs(3));
     w.settle();
-    assert_eq!(fs::read_to_string(&w.note).unwrap(), "jkjun\n");
+    assert_eq!(fs::read_to_string(&w.note).unwrap(), "jkjmy\n");
     w.shell.update_in(w.cx, |s, window, cx| s.focus_pane(0, window, cx));
     w.settle();
     place(&mut w, 0);
-    assert_eq!(mode(&mut w), "Insertion", "no key was typed in the other note: this one is as it was left");
+    assert_eq!(mode(&mut w), "Insert", "no key was typed in the other note: this one is as it was left");
     w.typed("j");
     w.shell.update_in(w.cx, |s, window, cx| s.close_tabs(&[0], None, window, cx));
     w.settle();
-    assert_eq!(fs::read_to_string(&w.note).unwrap(), "jjkjun\n");
+    assert_eq!(fs::read_to_string(&w.note).unwrap(), "jjkjmy\n");
 }

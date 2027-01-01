@@ -25,62 +25,62 @@ fn choose(cx: &mut Cx, title: &str, name: &str) {
 #[gpui::test]
 fn the_menu_bar_has_the_menus_of_a_mac_app(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-menus");
-    fs::write(root.join("Alpha.md"), "# Alpha\n\nmot").unwrap();
+    fs::write(root.join("Alpha.md"), "# Alpha\n\nword").unwrap();
     open(&shell, cx, &root.join("Alpha.md"));
     let menus: Vec<String> =
         cx.update(|_, cx| cx.get_menus()).unwrap().iter().map(|menu| menu.name.to_string()).collect();
-    assert_eq!(menus, ["Stacks", "Fichier", "Édition", "Présentation", "Aller", "Fenêtre", "Aide"]);
+    assert_eq!(menus, ["Stacks", "File", "Edit", "View", "Go", "Window", "Help"]);
     for (menu, name, action) in entries(cx) {
         assert!(cx.update(|window, cx| window.is_action_available(action.as_ref(), cx)), "{menu} › {name}");
     }
     let keys = |cx: &mut Cx, action: &dyn gpui::Action| cx.update(|_, cx| keys::of(cx, action));
     for (menu, name, wanted) in [
-        ("Stacks", "Masquer Stacks", "secondary-h"),
-        ("Stacks", "Réglages…", "secondary-,"),
-        ("Fichier", "Fermer l'onglet", "secondary-w"),
-        ("Édition", "Annuler", "secondary-z"),
-        ("Édition", "Coller", "secondary-v"),
-        ("Fenêtre", "Placer dans le Dock", "secondary-m"),
+        ("Stacks", "Hide Stacks", "secondary-h"),
+        ("Stacks", "Settings…", "secondary-,"),
+        ("File", "Close tab", "secondary-w"),
+        ("Edit", "Undo", "secondary-z"),
+        ("Edit", "Paste", "secondary-v"),
+        ("Window", "Minimize", "secondary-m"),
     ] {
         let (.., action) = entries(cx).into_iter().find(|(m, n, _)| m == menu && n == name).expect(name);
         assert_eq!(keys(cx, action.as_ref()), keys::show(wanted), "{menu} › {name}");
     }
     shell.update(cx, |s, cx| s.key_set("editor::Undo", "secondary-shift-u".into(), &[], cx));
-    let (.., undo) = entries(cx).into_iter().find(|(_, name, _)| name == "Annuler").unwrap();
+    let (.., undo) = entries(cx).into_iter().find(|(_, name, _)| name == "Undo").unwrap();
     assert_eq!(keys(cx, undo.as_ref()), keys::show("secondary-shift-u"));
-    choose(cx, "Stacks", "À propos de Stacks");
+    choose(cx, "Stacks", "About Stacks");
     assert!(shell.read_with(cx, |s, _| s.help.open));
 }
 
 #[gpui::test]
 fn the_edit_menu_acts_where_the_keys_are(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "mac-edit-menu");
-    fs::write(root.join("Alpha.md"), "mot").unwrap();
+    fs::write(root.join("Alpha.md"), "word").unwrap();
     fs::write(root.join("t.csv"), "a,b\n1,2\n").unwrap();
     let copied = |cx: &mut Cx| cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default();
     open(&shell, cx, &root.join("Alpha.md"));
-    choose(cx, "Édition", "Tout sélectionner");
-    choose(cx, "Édition", "Couper");
-    assert_eq!((copied(cx), note(&shell, cx)), ("mot".to_string(), String::new()));
-    choose(cx, "Édition", "Annuler");
-    assert_eq!(note(&shell, cx), "mot");
+    choose(cx, "Edit", "Select All");
+    choose(cx, "Edit", "Cut");
+    assert_eq!((copied(cx), note(&shell, cx)), ("word".to_string(), String::new()));
+    choose(cx, "Edit", "Undo");
+    assert_eq!(note(&shell, cx), "word");
     cx.simulate_keystrokes("secondary-p");
-    choose(cx, "Édition", "Coller");
-    choose(cx, "Édition", "Coller");
-    choose(cx, "Édition", "Tout sélectionner");
-    choose(cx, "Édition", "Copier");
-    assert_eq!((copied(cx), note(&shell, cx)), ("motmot".to_string(), "mot".to_string()));
+    choose(cx, "Edit", "Paste");
+    choose(cx, "Edit", "Paste");
+    choose(cx, "Edit", "Select All");
+    choose(cx, "Edit", "Copy");
+    assert_eq!((copied(cx), note(&shell, cx)), ("wordword".to_string(), "word".to_string()));
     cx.simulate_keystrokes("escape");
     open(&shell, cx, &root.join("t.csv"));
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().expect("the table is shown"));
     shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx), cx));
     settle(cx);
-    choose(cx, "Édition", "Tout sélectionner");
-    choose(cx, "Édition", "Copier");
+    choose(cx, "Edit", "Select All");
+    choose(cx, "Edit", "Copy");
     assert_eq!(copied(cx), "a\tb\n1\t2");
-    choose(cx, "Édition", "Couper");
+    choose(cx, "Edit", "Cut");
     assert_eq!(sheet.read_with(cx, |s, _| s.table().row(1).join("|")), "|");
-    choose(cx, "Édition", "Annuler");
+    choose(cx, "Edit", "Undo");
     assert_eq!(sheet.read_with(cx, |s, _| s.table().row(1).join("|")), "1|2");
 }
 
@@ -101,8 +101,8 @@ fn full_screen_is_in_the_menu_once(cx: &mut TestAppContext) {
 fn the_help_menu_opens_the_guide(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "mac-guide");
     let (list, _) = shell.update_in(cx, |s, window, cx| s.palette_commands(window, cx));
-    assert!(list.iter().any(|command| command.label == "Guide de Stacks"));
-    choose(cx, "Aide", "Guide de Stacks");
+    assert!(list.iter().any(|command| command.label == "Stacks Guide"));
+    choose(cx, "Help", "Stacks Guide");
     assert_eq!(cx.opened_url().as_deref(), Some(crate::shell::settings_page::GUIDE));
 }
 
@@ -114,15 +114,15 @@ fn the_edit_menu_acts_in_a_dialog(cx: &mut TestAppContext) {
     settle(cx);
     let text = |cx: &mut Cx| shell.read_with(cx, |s, cx| s.dialog_of::<Add>().unwrap().read(cx).text(cx));
     cx.write_to_clipboard(ClipboardItem::new_string("Quiet Harbours".into()));
-    choose(cx, "Édition", "Coller");
+    choose(cx, "Edit", "Paste");
     assert_eq!(text(cx), "Quiet Harbours");
-    choose(cx, "Édition", "Tout sélectionner");
-    choose(cx, "Édition", "Couper");
+    choose(cx, "Edit", "Select All");
+    choose(cx, "Edit", "Cut");
     assert_eq!(text(cx), "");
     cx.simulate_keystrokes("cmd-ctrl-f");
     assert!(cx.update(|window, _| window.is_fullscreen()));
-    choose(cx, "Stacks", "Réglages…");
-    choose(cx, "Stacks", "À propos de Stacks");
+    choose(cx, "Stacks", "Settings…");
+    choose(cx, "Stacks", "About Stacks");
     assert!(!shell.read_with(cx, |s, _| s.pane().settings() || s.help.open));
 }
 
@@ -146,18 +146,18 @@ fn a_menu_closes_the_list_over_the_page(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("down");
         settle(cx);
         assert!(shell.read_with(cx, |s, _| s.palette.is_some()), "{what}");
-        choose(cx, "Stacks", "Réglages…");
+        choose(cx, "Stacks", "Settings…");
         let seen = shell.update_in(cx, |s, window, _| {
             (s.palette.is_none(), s.pane().settings(), s.settings.focus.is_focused(window))
         });
         assert_eq!(seen, (true, true, true), "{what}");
         assert_eq!(background(cx), theme, "{what}");
-        choose(cx, "Fichier", "Fermer l'onglet");
+        choose(cx, "File", "Close tab");
         assert!(!shell.read_with(cx, |s, _| s.pane().settings()));
     }
     shell.update_in(cx, |s, window, cx| s.name_vault(window, cx));
     settle(cx);
-    choose(cx, "Présentation", "Palette des commandes…");
+    choose(cx, "View", "Command palette…");
     assert!(cx.update(|_, cx| !shell.read(cx).palette.as_ref().unwrap().read(cx).runs().is_empty()));
     cx.simulate_keystrokes("tab");
     settle(cx);

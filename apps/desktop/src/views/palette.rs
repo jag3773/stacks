@@ -1090,12 +1090,12 @@ mod tests {
         let command = |query: &str, label: &str| rank(query, label, "").is_some();
         assert!(command("folder", "New folder"));
         assert!(command("new fol", "New folder"));
-        assert!(command("theme", "Thème…"));
-        assert!(command("coeur", "Cœur"));
-        assert!(command("l'aide", "Ouvrir l’aide"));
-        assert!(command("l’aide", "Ouvrir l'aide"));
+        assert!(command("theme", "Theme…"));
+        assert!(command("oeuvre", "Œuvre"));
+        assert!(command("what's", "See what’s new"));
+        assert!(command("what’s", "See what's new"));
         assert!(command("", "Change vault…"));
-        assert!(!command("plan", "Annuler le remplacement dans le coffre"));
+        assert!(!command("plan", "Undo the replacement in the vault"));
         assert!(!command("nvf", "New folder"));
     }
 

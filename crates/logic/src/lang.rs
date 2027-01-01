@@ -4,10 +4,10 @@ static FRENCH: OnceLock<bool> = OnceLock::new();
 
 pub fn tr(en: &'static str, fr: &'static str) -> &'static str {
     #[cfg(any(test, feature = "testing"))]
-    if ENGLISH.get() {
-        return en;
+    if IN_FRENCH.get() {
+        return fr;
     }
-    if *FRENCH.get_or_init(|| cfg!(any(test, feature = "testing"))) { fr } else { en }
+    if *FRENCH.get_or_init(|| false) { fr } else { en }
 }
 
 pub fn speak_english() -> bool {
@@ -25,18 +25,18 @@ fn choose(cell: &OnceLock<bool>, french: bool) -> bool {
 
 #[cfg(any(test, feature = "testing"))]
 thread_local! {
-    static ENGLISH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static IN_FRENCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(any(test, feature = "testing"))]
-pub fn in_english<T>(f: impl FnOnce() -> T) -> T {
+pub fn in_french<T>(f: impl FnOnce() -> T) -> T {
     struct Back;
     impl Drop for Back {
         fn drop(&mut self) {
-            ENGLISH.set(false);
+            IN_FRENCH.set(false);
         }
     }
-    ENGLISH.set(true);
+    IN_FRENCH.set(true);
     let _back = Back;
     f()
 }
@@ -142,40 +142,37 @@ mod tests {
     #[test]
     fn nouns_agree_with_their_count() {
         let word = |n| plural(n, ("word", "mot"), ("words", "mots"));
-        assert_eq!([0, 1, 2, 1000].map(word), ["mot", "mot", "mots", "mots"]);
-        in_english(|| assert_eq!([0, 1, 2, 1000].map(word), ["words", "word", "words", "words"]));
+        assert_eq!([0, 1, 2, 1000].map(word), ["words", "word", "words", "words"]);
+        in_french(|| assert_eq!([0, 1, 2, 1000].map(word), ["mot", "mot", "mots", "mots"]));
     }
 
     #[test]
     fn a_message_has_the_marks_of_its_language() {
-        let said = || colon(quoted("Plan"), "introuvable");
-        assert_eq!((said(), in_english(said)), ("« Plan » : introuvable".into(), "\"Plan\": introuvable".into()));
+        let said = || colon(quoted("Plan"), "lost");
+        assert_eq!((said(), in_french(said)), ("\"Plan\": lost".into(), "« Plan » : lost".into()));
     }
 
     #[test]
     fn tells_how_long_ago() {
         let said: Vec<String> = [0, 1, 6, 7, 29, 30, 364, 365, 729, 730, 100_000].map(age).into();
-        assert_eq!(
-            said,
-            ["aujourd'hui", "1 j", "6 j", "1 sem.", "4 sem.", "1 mois", "12 mois", "1 an", "1 an", "2 ans", "273 ans"]
-        );
+        assert_eq!(said, ["today", "1 d", "6 d", "1 wk", "4 wk", "1 mo", "12 mo", "1 y", "1 y", "2 y", "273 y"]);
     }
 
     #[test]
     fn tells_why_a_disk_operation_failed() {
         use std::io::{Error, ErrorKind};
-        let os = std::fs::read(std::env::temp_dir().join("stacks-absent-ici/rien")).unwrap_err();
-        assert_eq!(io_reason(&os), "introuvable");
+        let os = std::fs::read(std::env::temp_dir().join("stacks-not-here/nothing")).unwrap_err();
+        assert_eq!(io_reason(&os), "not found");
         assert!(!io_reason(&os).contains("os error"));
         for (kind, said) in [
-            (ErrorKind::PermissionDenied, "permission refusée"),
-            (ErrorKind::NotFound, "introuvable"),
-            (ErrorKind::StorageFull, "le disque est plein"),
-            (ErrorKind::ReadOnlyFilesystem, "le disque est en lecture seule"),
+            (ErrorKind::PermissionDenied, "permission denied"),
+            (ErrorKind::NotFound, "not found"),
+            (ErrorKind::StorageFull, "the disk is full"),
+            (ErrorKind::ReadOnlyFilesystem, "the disk is read-only"),
         ] {
             assert_eq!(io_reason(&Error::from(kind)), said);
         }
-        assert_eq!(io_reason(&Error::new(ErrorKind::AlreadyExists, "déjà pris")), "déjà pris");
+        assert_eq!(io_reason(&Error::new(ErrorKind::AlreadyExists, "already taken")), "already taken");
         assert_eq!(io_reason(&Error::other("")), "");
         assert!(!io_reason(&Error::from(ErrorKind::TimedOut)).is_empty());
     }

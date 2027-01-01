@@ -78,7 +78,7 @@ fn an_epub_with_its_isbn_only_on_the_copyright_page_is_looked_up_by_that() {
 fn a_kindle_book_no_lookup_knows_is_filed_from_its_own_metadata() {
     let s = holding("Inbox/B00XYZ.azw3", HARBOUR);
     let Outcome::Created { note, file, source } = s.automatic("Inbox/B00XYZ.azw3") else { panic!() };
-    assert_eq!(source, "Livre Kindle");
+    assert_eq!(source, "Kindle book");
     assert!(s.urls().iter().any(|u| u.contains("9781841953021")), "the lookup was tried");
     let get = |key| s.prop(note.as_str(), key);
     assert_eq!((get("type"), get("title")), ("book".into(), "Harbour Lights".into()));

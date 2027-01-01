@@ -94,16 +94,16 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
     let root = TempDir::new("enlarge");
     let _config = isolated_config(&root);
     for (name, bytes) in [
-        ("un.png", png(1, 1)),
-        ("grand.png", png(300, 200)),
-        ("large.png", png(8000, 20)),
-        ("haut.png", png(60, 3000)),
-        ("fin.gif", GIF.to_vec()),
-        ("cassée.png", b"pas une image".to_vec()),
+        ("one.png", png(1, 1)),
+        ("big.png", png(300, 200)),
+        ("wide.png", png(8000, 20)),
+        ("tall.png", png(60, 3000)),
+        ("end.gif", GIF.to_vec()),
+        ("broken.png", b"not a picture".to_vec()),
     ] {
         fs::write(root.join(name), bytes).unwrap();
     }
-    fs::write(root.join("schéma.svg"), r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#369"/></svg>"##).unwrap();
+    fs::write(root.join("café.svg"), r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#369"/></svg>"##).unwrap();
     cx.update(bind_keys);
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
@@ -114,21 +114,21 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
         |cx: &mut gpui::VisualTestContext| Bounds::new(point(px(0.), px(0.)), cx.update(|w, _| w.viewport_size()));
 
     let cases = [
-        ("![](un.png)", "1x1"),
-        ("![](grand.png)", "300x200"),
-        ("![](large.png)", "8000x20, scaled to the page"),
-        ("![](haut.png)", "60x3000"),
-        ("![](fin.gif)", "gif"),
-        ("![](schéma.svg)", "svg of the note"),
+        ("![](one.png)", "1x1"),
+        ("![](big.png)", "300x200"),
+        ("![](wide.png)", "8000x20, scaled to the page"),
+        ("![](tall.png)", "60x3000"),
+        ("![](end.gif)", "gif"),
+        ("![](café.svg)", "svg of the note"),
         ("$$\nx^2 + y^2\n$$", "display formula"),
-        ("soit $x^2$ ici", "inline formula"),
-        ("> ![](grand.png)", "picture in a quote"),
-        ("- ![](grand.png)", "picture in a list"),
+        ("with $x^2$ here", "inline formula"),
+        ("> ![](big.png)", "picture in a quote"),
+        ("- ![](big.png)", "picture in a list"),
     ];
     for width in [420., 1100., 1700.] {
         cx.simulate_resize(size(px(width), px(900.)));
         for (line, what) in cases {
-            page.load(cx, &format!("avant\n\n{line}\n\napres\n\nfin"));
+            page.load(cx, &format!("above\n\n{line}\n\nbelow\n\nend"));
             let found = page.found(cx);
             assert_eq!(found.len(), 1, "{what} at {width}: {found:?}");
             let (_, pic, btn, _) = found[0];
@@ -165,10 +165,10 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
     }
 
     cx.simulate_resize(size(px(1100.), px(900.)));
-    page.load(cx, "![](absente.png)\n\n![](cassée.png)\n\n![](https://exemple.fr/a.png)\n\nfin");
+    page.load(cx, "![](absent.png)\n\n![](broken.png)\n\n![](https://example.com/a.png)\n\nend");
     assert!(page.found(cx).is_empty());
 
-    page.load(cx, "![](grand.png)\n![](schéma.svg)\nfin");
+    page.load(cx, "![](big.png)\n![](café.svg)\nend");
     let found = page.found(cx);
     assert_eq!(found.len(), 2);
     assert!(found[0].1.bottom() <= found[1].1.top() && found[0].2.bottom() <= found[1].1.top() + px(1.), "{found:?}");
@@ -182,20 +182,20 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     assert!(page.viewer(cx).is_none());
 
-    page.load(cx, "![](grand.png)\nfin");
+    page.load(cx, "![](big.png)\nend");
     let found = page.found(cx);
     cx.simulate_click(found[0].1.center(), Modifiers::none());
     settle(cx);
     assert!(page.viewer(cx).is_none());
 
     for (line, what) in [
-        ("![](grand.png)", "300x200"),
-        ("![](un.png)", "1x1"),
-        ("![](large.png)", "8000x20"),
-        ("![](haut.png)", "60x3000"),
-        ("![](fin.gif)", "gif"),
+        ("![](big.png)", "300x200"),
+        ("![](one.png)", "1x1"),
+        ("![](wide.png)", "8000x20"),
+        ("![](tall.png)", "60x3000"),
+        ("![](end.gif)", "gif"),
     ] {
-        page.load(cx, &format!("{line}\nfin"));
+        page.load(cx, &format!("{line}\nend"));
         let found = page.found(cx);
         page.hover(cx, found[0].1.origin + point(px(5.), px(5.)));
         cx.simulate_click(found[0].2.center(), Modifiers::none());
@@ -237,14 +237,14 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
     }
 
     for (line, what) in
-        [("$$\nx^2 + y^2\n$$", "display formula"), ("soit $x^2$ ici", "inline formula"), ("![](schéma.svg)", "svg")]
+        [("$$\nx^2 + y^2\n$$", "display formula"), ("with $x^2$ here", "inline formula"), ("![](café.svg)", "svg")]
     {
         for theme in ["Stacks Light", "Stacks Dark"] {
             page.shell.update_in(cx, |s, window, cx| {
                 s.prefs.theme = theme.into();
                 s.restyle(window, cx);
             });
-            page.load(cx, &format!("{line}\nfin"));
+            page.load(cx, &format!("{line}\nend"));
             let found = page.found(cx);
             cx.simulate_click(found[0].2.center(), Modifiers::none());
             settle(cx);
@@ -255,11 +255,11 @@ fn picture_formula_and_figure_enlarge_from_a_button(cx: &mut TestAppContext) {
         }
     }
 
-    page.load(cx, "| a | b |\n| --- | --- |\n| ![](grand.png) | x |\n\nfin");
+    page.load(cx, "| a | b |\n| --- | --- |\n| ![](big.png) | x |\n\nend");
     assert!(page.found(cx).iter().all(|(_, pic, btn, _)| inside(*btn, window(cx)) && pic.size.width > px(0.)));
 
-    for name in ["absente.png", "cassée.png"] {
-        page.load(cx, "texte\nfin");
+    for name in ["absent.png", "broken.png"] {
+        page.load(cx, "text\nend");
         let theme = page.shell.read_with(cx, |s, _| s.theme);
         let source = crate::views::viewer::Source::Raster(root.join(name));
         let figure = cx.update(|window, cx| {
@@ -289,8 +289,7 @@ fn pointer_events_between_an_edit_and_the_layout_do_not_panic(cx: &mut TestAppCo
     cx.run_until_parked();
     fold_panel(&shell, cx);
     let page = Page { shell };
-    let long =
-        "- [ ] première tâche\n".to_string() + &"```mermaid\ngraph TD\nA-->B\n```\n\n".repeat(12) + "- [ ] tâche\n";
+    let long = "- [ ] naïve café\n".to_string() + &"```mermaid\ngraph TD\nA-->B\n```\n\n".repeat(12) + "- [ ] café\n";
     for short in ["", "x", "é", "日本", "```mermaid"] {
         page.load(cx, &long);
         page.shell.update_in(cx, |s, window, cx| {

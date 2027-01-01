@@ -56,8 +56,8 @@ mod tests {
 
     #[test]
     fn cuts_target_anchor_and_alias() {
-        let w = WikiLink::parse(" Note # Un titre | alias ");
-        assert_eq!((w.target(), w.anchor(), w.alias), ("Note", Some("Un titre"), Some(" alias ")));
+        let w = WikiLink::parse(" Note # A title | alias ");
+        assert_eq!((w.target(), w.anchor(), w.alias), ("Note", Some("A title"), Some(" alias ")));
         assert_eq!(WikiLink::parse("Note").anchor, None);
         assert_eq!(WikiLink::parse("a|b#c").anchor, None);
         assert_eq!(WikiLink::parse("a#b|c").to, "a#b");

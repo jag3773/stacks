@@ -11,7 +11,7 @@ pub const ROWS: &[Row] = &[
     ("ab|cd", "vhy", "a|bcd", N),
     ("a|b\ncd", "v$d", "a|cd", N),
     ("a|b\ncd", "vjd", "|a", N),
-    ("un |deux trois", "ved", "un | trois", N),
+    ("we |have three", "ved", "we | three", N),
     ("|a\nb\nc", "vj>", "    |a\n    b\nc", N),
     ("|a\nb", "vj2>", "        |a\n        b", N),
     ("|    a\n    b", "Vj<", "|a\nb", N),
@@ -40,9 +40,9 @@ pub const ROWS: &[Row] = &[
 ];
 
 pub const OBJECTS: &[Row] = &[
-    ("un de|ux trois", "viwd", "un | trois", N),
-    ("un d|eux trois", "viwiwd", "un |trois", N),
-    ("un d|eux trois quatre", "vawawd", "un |quatre", N),
+    ("we ha|ve three", "viwd", "we | three", N),
+    ("we h|ave three", "viwiwd", "we |three", N),
+    ("we h|ave three apples", "vawawd", "we |apples", N),
     ("f(a, (|b))", "vi(d", "f(a, (|))", N),
     ("f(a, (|bc))", "vi(i(d", "f(|)", N),
     ("f(a, (|b))", "va(a(d", "|f", N),

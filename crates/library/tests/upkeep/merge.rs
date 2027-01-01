@@ -4,7 +4,6 @@ use library::{
     merge::{MergeOutcome, MergePlan, merge, plan_merge},
     traits::LibraryError,
 };
-use logic::lang::in_english;
 
 use super::*;
 
@@ -64,7 +63,7 @@ fn the_preview_and_the_result_are_said_in_words() {
     let s = pair();
     let plan = plan(&s, KEEP, DROP);
     assert_eq!(
-        in_english(|| plan.preview()),
+        plan.preview(),
         [
             "3 links in 1 note will point to smith2020.",
             "publisher: fills in P",
@@ -75,13 +74,13 @@ fn the_preview_and_the_result_are_said_in_words() {
         ]
     );
     let r = go(&s, &[plan]);
-    let said = in_english(|| r.message(&path(KEEP)));
+    let said = r.message(&path(KEEP));
     assert_eq!(said, "Merged 1 note into smith2020; 4 links in 2 notes now point to it.");
     let one = MergeOutcome { links_changed: 1, files_changed: 1, ..r.clone() };
-    let said = in_english(|| one.message(&path(KEEP)));
+    let said = one.message(&path(KEEP));
     assert_eq!(said, "Merged 1 note into smith2020; 1 link in 1 note now points to it.");
     let none = MergeOutcome { links_changed: 0, files_changed: 0, ..r };
-    assert_eq!(in_english(|| none.message(&path(KEEP))), "Merged 1 note into smith2020.");
+    assert_eq!(none.message(&path(KEEP)), "Merged 1 note into smith2020.");
 }
 
 #[test]
@@ -126,7 +125,7 @@ fn the_other_note_is_read_again_and_a_change_since_the_preview_stops_the_merge()
     let plan = plan(&s, "References/a.md", "References/b.md");
     s.vault.disk.put("References/b.md", "---\ncitekey: b\npublisher: Q\n---\nBody.\n");
     let before = s.everything();
-    let why = in_english(|| go(&s, &[plan]).stopped.unwrap().to_string());
+    let why = go(&s, &[plan]).stopped.unwrap().to_string();
     assert_eq!(why, "b changed since the preview. Nothing was merged; review the merge again.");
     assert_eq!(s.everything(), before);
 }
@@ -157,10 +156,10 @@ fn an_edit_of_the_second_duplicate_is_not_hidden_by_the_link_the_first_merge_cha
     let s = three();
     let plans = three_plans(&s);
     s.vault.disk.put("References/c.md", "---\ncitekey: c\n---\nSee [[b]].\n\nA thought since.\n");
-    let r = in_english(|| go(&s, &plans));
+    let r = go(&s, &plans);
     assert_eq!((r.merged, r.stopped.is_some()), (1, true));
     assert_eq!(s.text("References/c.md"), "---\ncitekey: c\n---\nSee [[a]].\n\nA thought since.\n");
-    let said = in_english(|| r.message(&path("References/a.md")));
+    let said = r.message(&path("References/a.md"));
     assert!(said.starts_with("Merge stopped after 1 of 2. c changed since the preview."), "{said}");
 }
 

@@ -31,14 +31,14 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     for file in ["porter2011.pdf", "knuth1968.EPUB", "hopper-scan.pdf"] {
         fs::write(root.join("References/attachments").join(file), "%PDF").unwrap();
     }
-    fs::write(root.join("References/Lecture.md"), "---\ntitle: Pas une référence\n---\n").unwrap();
-    fs::write(root.join("Liste.base"), BATCH_VIEW).unwrap();
+    fs::write(root.join("References/Unkeyed.md"), "---\ntitle: Not a reference\n---\n").unwrap();
+    fs::write(root.join("List.base"), BATCH_VIEW).unwrap();
     j.settle(cx);
 
-    command("créer la liste de la bibliothèque", cx);
+    command("create the library's list", cx);
     until("the list", cx, |cx| shell.read_with(cx, |s, _| s.library_in_sight()));
     assert_eq!(set(shell, cx).library_base, "Stacks.base");
-    assert_eq!(fs::read_to_string(root.join("Liste.base")).unwrap(), BATCH_VIEW);
+    assert_eq!(fs::read_to_string(root.join("List.base")).unwrap(), BATCH_VIEW);
     let list = |cx: &mut Cx| shell.read_with(cx, |s, _| s.pane().list_view().cloned()).expect("a list");
     let rows = |cx: &mut Cx| {
         let list = list(cx);
@@ -56,34 +56,34 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     settle(cx);
     assert!(cx.debug_bounds("base-notice").is_some() && rows(cx) == VIEWS[0].1);
 
-    fs::create_dir(root.join("Listes")).unwrap();
-    let (from, to) = (root.join("Stacks.base"), root.join("Listes/Sources.base"));
+    fs::create_dir(root.join("Lists")).unwrap();
+    let (from, to) = (root.join("Stacks.base"), root.join("Lists/Sources.base"));
     fs::rename(&from, &to).unwrap();
     shell.update(cx, |s, cx| s.relocate(&from, &to, false, cx));
-    until("the settings", cx, |cx| set(shell, cx).library_base == "Listes/Sources.base");
+    until("the settings", cx, |cx| set(shell, cx).library_base == "Lists/Sources.base");
 
     j.settle(cx);
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("Liste.base"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("List.base"), window, cx));
     until("the batch view", cx, |cx| rows(cx).len() == 2);
     assert!(cx.debug_bounds("base-notice").is_none(), "a batch view of the plugin is a table like any other here");
     click("base-check-all", cx);
     click("base-act-library-batch", cx);
     let view = shell.read_with(cx, |s, _| s.dialog_of::<Batch>()).expect("the dialog");
     until("the preview", cx, |cx| view.read_with(cx, |v, _| v.shown().is_some()));
-    assert_eq!(view.read_with(cx, |v, _| v.labels()[0].clone()), "Sélectionnées");
+    assert_eq!(view.read_with(cx, |v, _| v.labels()[0].clone()), "Selected");
     click("batch-status-1", cx);
     until("the preview", cx, |cx| view.read_with(cx, |v, _| v.shown().is_some_and(|plan| plan.todo().count() == 2)));
     cx.simulate_keystrokes("enter");
-    message(shell, Tone::Done, "2 modifié(s)", cx);
+    message(shell, Tone::Done, "2 changed", cx);
     j.settle(cx);
     until("the rows left", cx, |cx| rows(cx).is_empty());
 
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Courses.md"), window, cx));
     settle(cx);
-    for folder in ["References", "Listes"] {
+    for folder in ["References", "Lists"] {
         fs::remove_dir_all(root.join(folder)).unwrap();
     }
-    for file in ["Liste.base", ::library::settings::SETTINGS_PATH] {
+    for file in ["List.base", ::library::settings::SETTINGS_PATH] {
         fs::remove_file(root.join(file)).unwrap();
     }
     j.settle(cx);

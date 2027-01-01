@@ -5,7 +5,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let (shell, root) = (&j.shell, &j.root);
     let text = |cx: &mut gpui::VisualTestContext| j.text(cx);
     let (hist_a, hist_b, hist_csv) = (root.join("Hist A.md"), root.join("Hist B.md"), root.join("hist.csv"));
-    let long: String = (0..200).map(|i| format!("ligne {i}\n")).collect();
+    let long: String = (0..200).map(|i| format!("line {i}\n")).collect();
     fs::write(&hist_a, format!("# Hist A\n\n{long}\n[[Hist B]]\n")).unwrap();
     fs::write(&hist_b, "# Hist B\n").unwrap();
     fs::write(&hist_csv, "a,b\n1,2\n3,4\n5,6\n").unwrap();
@@ -66,7 +66,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     navigate(cx, gpui::NavigationDirection::Forward);
     assert_eq!(seen(cx).0, Some(hist_csv.clone()));
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&hist_b, window, cx));
-    let shelf = root.join("Étagère");
+    let shelf = root.join("Façade shelf");
     fs::create_dir_all(&shelf).unwrap();
     shell.update(cx, |s, cx| s.move_into(&hist_b, &shelf, cx));
     let moved = shelf.join("Hist B.md");
@@ -90,7 +90,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(keys(cx, nav::Do::Rename), "F2");
     assert_eq!(keys(cx, nav::Do::Duplicate), keys::show("secondary-d"));
     assert_eq!(keys(cx, nav::Do::Bold), keys::show("secondary-b"));
-    assert_eq!(keys(cx, nav::Do::OpenLink), format!("{MOD}+clic"));
+    assert_eq!(keys(cx, nav::Do::OpenLink), format!("{MOD}+click"));
     assert_eq!(keys(cx, nav::Do::Icon), "");
     shell.update(cx, |s, cx| s.key_set("nav::Rename", "f6".into(), &[], cx));
     assert_eq!(keys(cx, nav::Do::Rename), "F6");
@@ -126,21 +126,18 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("enter");
     assert_eq!(open(cx), both(1, "A", "B"));
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input("droite");
+    cx.simulate_input("right");
     cx.simulate_keystrokes("secondary-1 secondary-end");
     assert_eq!(open(cx).0, 0);
-    cx.simulate_input("gauche");
-    assert_eq!(
-        (pane_text(cx, 0), pane_text(cx, 1)),
-        ("# Pane A\n\ngauche".to_string(), "# Pane B\n\ndroite".to_string())
-    );
+    cx.simulate_input("left");
+    assert_eq!((pane_text(cx, 0), pane_text(cx, 1)), ("# Pane A\n\nleft".to_string(), "# Pane B\n\nright".to_string()));
     j.settle(cx);
-    assert_eq!(fs::read_to_string(pane("A")).unwrap(), "# Pane A\n\ngauche");
-    assert_eq!(fs::read_to_string(pane("B")).unwrap(), "# Pane B\n\ndroite");
+    assert_eq!(fs::read_to_string(pane("A")).unwrap(), "# Pane A\n\nleft");
+    assert_eq!(fs::read_to_string(pane("B")).unwrap(), "# Pane B\n\nright");
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&pane("B"), window, cx));
     assert_eq!(open(cx), both(1, "A", "B"));
     cx.simulate_input("!");
-    assert_eq!(pane_text(cx, 1), "# Pane B\n\ndroite!");
+    assert_eq!(pane_text(cx, 1), "# Pane B\n\nright!");
     let shown = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, _| {
             (s.group(), s.groups.iter().map(|g| s.panes[g.shown].path.clone()).collect::<Vec<_>>())
@@ -182,12 +179,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_input("?");
     cx.simulate_keystrokes("secondary-w");
     assert_eq!(shown(cx), sides(1, &["D", "E"]));
-    assert_eq!(fs::read_to_string(pane("B")).unwrap(), "# Pane B\n\ndroite!?");
+    assert_eq!(fs::read_to_string(pane("B")).unwrap(), "# Pane B\n\nright!?");
     cx.simulate_keystrokes("secondary-w");
     assert_eq!(shown(cx), sides(0, &["D"]));
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input("seul");
-    assert_eq!(text(cx), "# Pane D\n\nseul");
+    cx.simulate_input("alone");
+    assert_eq!(text(cx), "# Pane D\n\nalone");
     shell.update_in(cx, |s, window, cx| {
         while s.panes.len() > 1 {
             let other = s.groups[0].tabs.iter().copied().find(|&t| t != s.active).unwrap();

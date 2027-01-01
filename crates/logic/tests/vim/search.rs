@@ -16,14 +16,14 @@ pub const ROWS: &[Row] = &[
     ("|a b", "/z<CR>", "|a b", N),
     ("|a b", "/z<Esc>x", "| b", N),
     ("|a xb c", "/b<BS>x<CR>", "a |xb c", N),
-    ("|un deux", "/<BS>x", "|n deux", N),
-    ("|un une un", "*", "un une |un", N),
-    ("|un une un", "**", "|un une un", N),
-    ("|. un .un un", "*", ". un .|un un", N),
-    ("|été étés\nété", "*", "été étés\n|été", N),
-    ("|un deux trois", "d/tr<CR>", "|trois", N),
-    ("|un deux un", "/un<CR>ggdn", "|un", N),
-    ("|un deux trois", "v/x<CR>", "un deu|x trois", V),
+    ("|on four", "/<BS>x", "|n four", N),
+    ("|on one on", "*", "on one |on", N),
+    ("|on one on", "**", "|on one on", N),
+    ("|. on .on on", "*", ". on .|on on", N),
+    ("|café cafés\ncafé", "*", "café cafés\n|café", N),
+    ("|on four three", "d/th<CR>", "|three", N),
+    ("|on four on", "/on<CR>ggdn", "|on", N),
+    ("|on four three", "v/r<CR>", "on fou|r three", V),
 ];
 
 #[test]
@@ -40,9 +40,9 @@ fn an_empty_search_takes_the_last_pattern() {
 
 #[test]
 fn a_search_tells_the_editor_what_to_light_up() {
-    let mut e = Editor::new("|un deux un");
-    e.press("/un<CR>").press("N*");
-    assert_eq!(e.asked, ["/un", "?un", r"/\<un\>"]);
+    let mut e = Editor::new("|on four on");
+    e.press("/on<CR>").press("N*");
+    assert_eq!(e.asked, ["/on", "?on", r"/\<on\>"]);
     assert_eq!(e.press("/zz").key(&keys("<CR>")[0]), [EditOp::Search { pattern: "zz".into(), forward: true }]);
 }
 

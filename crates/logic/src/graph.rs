@@ -167,14 +167,14 @@ mod tests {
 
     #[test]
     fn a_name_beats_an_alias_of_an_earlier_note() {
-        let mut notes = vec![note("Autre", &[]), note("Cible", &[]), note("Source", &["cible"])];
-        notes[0].aliases = vec!["Cible".into()].into();
+        let mut notes = vec![note("Other", &[]), note("Target", &[]), note("Source", &["target"])];
+        notes[0].aliases = vec!["Target".into()].into();
         assert_eq!(edges(&notes, &[]), [(1, 2)]);
     }
 
     #[test]
     fn resolves_edges() {
-        let notes = [note("A", &["b", "a", "absente"]), note("B", &["a", "c"]), note("c", &[])];
+        let notes = [note("A", &["b", "a", "absent"]), note("B", &["a", "c"]), note("c", &[])];
         assert_eq!(edges(&notes, &[]), [(0, 1), (1, 2)]);
         let notes = [note("a", &["img/plan.png"]), note("b", &[])];
         assert_eq!(edges(&notes, &[PathBuf::from("/v/img/Plan.PNG")]), [(0, 2)]);

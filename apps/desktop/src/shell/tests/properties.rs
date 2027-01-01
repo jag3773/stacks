@@ -1,7 +1,7 @@
 use super::*;
 use crate::views::{editor::Shown as Front, properties::Part};
 
-pub(super) const NOTE: &str = "---\ntype: article # un commentaire\nauthors:\n  - \"[[Andy Clark]]\"\n  - David Chalmers\nyear: 1998\nlu: false\nurl: https://example.org/é\n---\n# Titre\n\nTexte\n";
+pub(super) const NOTE: &str = "---\ntype: article # a comment\nauthors:\n  - \"[[Andy Clark]]\"\n  - David Chalmers\nyear: 1998\nread: false\nurl: https://example.org/café\n---\n# Title\n\nProse\n";
 
 pub(super) struct Window<'a> {
     pub root: TempDir,
@@ -13,9 +13,9 @@ pub(super) struct Window<'a> {
 
 pub(super) fn open<'a>(cx: &'a mut TestAppContext, name: &str, text: &str) -> Window<'a> {
     let (root, shell, cx, _config) = start(cx, name);
-    let note = root.join("Fiche.md");
+    let note = root.join("Folio.md");
     fs::write(&note, text).unwrap();
-    fs::write(root.join("Autre.md"), "---\nstatut: lu\nstation: nord\nyear: 2000\n---\n# Autre\n").unwrap();
+    fs::write(root.join("Annex.md"), "---\nstatus: read\nstation: west\nyear: 2000\n---\n# Annex\n").unwrap();
     fs::write(root.join("Andy Clark.md"), "# Andy Clark\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open(&note, window, cx));
@@ -100,10 +100,10 @@ fn the_front_matter_is_a_card_under_the_title(cx: &mut TestAppContext) {
         let part = bounds(&mut w, name);
         assert!(card.contains(&part.center()), "{name}: {part:?} in {card:?}");
     }
-    let text = line_at(&mut w, "Texte");
+    let text = line_at(&mut w, "Prose");
     w.cx.simulate_click(text, gpui::Modifiers::none());
     w.settle();
-    assert_eq!((w.caret() >= NOTE.find("Texte").unwrap(), w.front()), (true, Front::Card));
+    assert_eq!((w.caret() >= NOTE.find("Prose").unwrap(), w.front()), (true, Front::Card));
     assert_eq!(w.text(), NOTE, "looking changes nothing");
     assert_eq!(w.saved(), NOTE);
     for (width, zoom) in [(420., "secondary-="), (1600., "secondary--"), (700., "secondary-0")] {
@@ -111,7 +111,7 @@ fn the_front_matter_is_a_card_under_the_title(cx: &mut TestAppContext) {
         w.keys(zoom);
         let (card, page) = (bounds(&mut w, "properties"), bounds(&mut w, "pane-0"));
         assert!(card.left() >= page.left() && card.right() <= page.right(), "{width}: {card:?} in {page:?}");
-        assert!(line_at(&mut w, "Texte").y > card.bottom(), "{width}: the text is under the card");
+        assert!(line_at(&mut w, "Prose").y > card.bottom(), "{width}: the text is under the card");
     }
 }
 
@@ -123,7 +123,7 @@ fn line_at(w: &mut Window, words: &str) -> gpui::Point<gpui::Pixels> {
 #[gpui::test]
 fn the_keys_go_from_the_text_to_the_card_and_back(cx: &mut TestAppContext) {
     let mut w = open(cx, "props-keys", NOTE);
-    let (title, body) = (NOTE.find("# Titre").unwrap(), NOTE.find("# Titre").unwrap() + "# Titre\n".len());
+    let (title, body) = (NOTE.find("# Title").unwrap(), NOTE.find("# Title").unwrap() + "# Title\n".len());
     w.shell.update(w.cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.place_cursor(body, cx)));
     w.settle();
     w.keys("up");
@@ -135,15 +135,15 @@ fn the_keys_go_from_the_text_to_the_card_and_back(cx: &mut TestAppContext) {
     w.keys("tab");
     assert_eq!(w.cell(), at("year", Part::Value));
     w.keys("tab");
-    assert_eq!(w.cell(), at("lu", Part::Name));
+    assert_eq!(w.cell(), at("read", Part::Name));
     w.keys("shift-tab up up");
     assert_eq!(w.cell(), at("type", Part::Value));
     w.keys("up");
-    assert_eq!((w.cell(), w.caret()), (None, title + "# Titre".len()), "above the first row, the title");
+    assert_eq!((w.cell(), w.caret()), (None, title + "# Title".len()), "above the first row, the title");
     w.keys("down");
     assert_eq!(w.cell(), at("type", Part::Value));
     w.keys("escape");
-    assert_eq!((w.cell(), w.caret()), (None, title + "# Titre".len()), "Escape: where the caret was");
+    assert_eq!((w.cell(), w.caret()), (None, title + "# Title".len()), "Escape: where the caret was");
     w.keys("down down down down down down");
     assert_eq!((w.cell(), w.caret()), (None, body), "past the last row, the text");
     w.keys("secondary-home");
@@ -172,7 +172,7 @@ fn a_cell_is_rewritten_and_nothing_else_moves(cx: &mut TestAppContext) {
     assert_eq!(w.text(), year);
     assert_eq!(w.cell(), at("year", Part::Value), "the cell keeps the keys");
     w.keys("down space");
-    assert_eq!(w.text(), year.replace("lu: false", "lu: true"));
+    assert_eq!(w.text(), year.replace("read: false", "read: true"));
     w.keys("enter");
     assert_eq!(w.text(), year);
     w.keys("up up enter");
@@ -181,12 +181,12 @@ fn a_cell_is_rewritten_and_nothing_else_moves(cx: &mut TestAppContext) {
         Some("[[Andy Clark]], David Chalmers".to_string())
     );
     w.keys("end");
-    w.typed(", Été 🙂");
+    w.typed(", Zoë 🙂");
     w.keys("enter");
-    let list = year.replace("  - David Chalmers\n", "  - David Chalmers\n  - Été 🙂\n");
+    let list = year.replace("  - David Chalmers\n", "  - David Chalmers\n  - Zoë 🙂\n");
     assert_eq!(w.text(), list);
     w.keys("up enter");
-    w.typed("livre");
+    w.typed("book");
     w.keys("escape");
     assert_eq!((w.text(), w.cell()), (list.clone(), at("type", Part::Value)));
     w.keys("secondary-z");
@@ -206,23 +206,23 @@ fn properties_are_added_renamed_and_removed(cx: &mut TestAppContext) {
     w.keys("secondary-;");
     assert!(!w.offered().contains(&"year".to_string()), "{:?}", w.offered());
     w.typed("sta");
-    assert_eq!(w.offered(), ["station", "statut"]);
+    assert_eq!(w.offered(), ["station", "status"]);
     w.keys("down down enter");
-    w.typed("à lire");
+    w.typed("to read");
     w.keys("enter");
-    let added = NOTE.replace("/é\n---", "/é\nstatut: à lire\n---");
+    let added = NOTE.replace("/café\n---", "/café\nstatus: to read\n---");
     assert_eq!(w.text(), added);
-    assert_eq!(w.cell(), at("statut", Part::Value));
+    assert_eq!(w.cell(), at("status", Part::Value));
     w.keys("secondary-;");
-    w.typed("projet");
+    w.typed("project");
     w.keys("enter escape");
     assert_eq!(w.text(), added);
     w.keys("secondary-;");
     w.typed("type");
     w.keys("enter");
-    w.typed("livre");
+    w.typed("book");
     w.keys("enter");
-    let book = added.replace("type: article", "type: livre");
+    let book = added.replace("type: article", "type: book");
     assert_eq!(w.text(), book);
     w.keys("left enter");
     w.typed("genre");
@@ -233,24 +233,24 @@ fn properties_are_added_renamed_and_removed(cx: &mut TestAppContext) {
     w.typed("year");
     w.keys("enter");
     assert_eq!(w.text(), named);
-    assert!(w.shell.read_with(w.cx, |s, _| s.toasts.iter().any(|t| t.text.contains("« year »"))));
+    assert!(w.shell.read_with(w.cx, |s, _| s.toasts.iter().any(|t| t.text.contains("\"year\""))));
     w.keys("delete");
-    let less = named.replace("genre: livre # un commentaire\n", "");
+    let less = named.replace("genre: book # a comment\n", "");
     assert_eq!(w.text(), less);
     w.click("property-remove-0");
     assert_eq!(w.text(), less.replace("authors:\n  - \"[[Andy Clark]]\"\n  - David Chalmers\n", ""));
     for _ in 0..4 {
         w.click("property-remove-0");
     }
-    assert_eq!((w.text(), w.front(), w.cell()), ("# Titre\n\nTexte\n".to_string(), Front::Text, None));
+    assert_eq!((w.text(), w.front(), w.cell()), ("# Title\n\nProse\n".to_string(), Front::Text, None));
     w.keys("secondary-end");
-    w.typed("fin");
-    assert_eq!(w.text(), "# Titre\n\nTexte\nfin");
+    w.typed("end");
+    assert_eq!(w.text(), "# Title\n\nProse\nend");
 }
 
 #[gpui::test]
 fn a_note_without_properties_gets_its_first_one(cx: &mut TestAppContext) {
-    for (n, text) in ["# Titre\n\nTexte\n", "Sans titre\n", "- une\n- deux"].into_iter().enumerate() {
+    for (n, text) in ["# Title\n\nText\n", "No title\n", "- one\n- two"].into_iter().enumerate() {
         let mut w = open(cx, &format!("props-first-{n}"), text);
         assert_eq!(w.front(), Front::Text);
         w.keys("secondary-;");

@@ -7,8 +7,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.executor().advance_clock(SAVED);
     cx.simulate_keystrokes("secondary-e up");
     assert_eq!(shell.read_with(cx, |s, _| s.panel_view()), (Mode::Tree, Panel::Split));
-    assert_eq!(text(cx), "# Courses\n\n- lait #maison\n[[Test]]");
-    assert!(shell.read_with(cx, |s, _| !s.pane().preview && s.recent[0] == root.join("Idées.md")));
+    assert_eq!(text(cx), "# Courses\n\n- math #campus\n[[Test]]");
+    assert!(shell.read_with(cx, |s, _| !s.pane().preview && s.recent[0] == root.join("Ideas.md")));
     cx.simulate_keystrokes("up right down");
     let open = |s: &mut Shell| {
         s.fold_all();
@@ -17,14 +17,14 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(shell.update(cx, |s, _| (open(s), open(s))), (0, 1));
     assert_eq!(text(cx), "# Plan\n\n[[Courses]]\n");
     cx.simulate_keystrokes("enter");
-    assert!(shell.read_with(cx, |s, _| !s.pane().preview && s.recent[0] == root.join("Projets/Plan.md")));
+    assert!(shell.read_with(cx, |s, _| !s.pane().preview && s.recent[0] == root.join("Project/Plan.md")));
     assert!(cx.update(|window, cx| shell.read(cx).pane().editor.focus_handle(cx).is_focused(window)));
 
     cx.simulate_keystrokes("secondary-n");
-    cx.simulate_input("# Sous");
+    cx.simulate_input("# Sub");
     cx.executor().advance_clock(SAVED);
     cx.run_until_parked();
-    assert!(root.join("Projets/Sous.md").is_file());
+    assert!(root.join("Project/Sub.md").is_file());
 
     let drag = |cx: &mut gpui::VisualTestContext, from: f32, to: f32| {
         let at = |x: f32| point(px(x), px(300.));
@@ -43,7 +43,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.panel_view()), (Mode::Recent, Panel::Full));
     cx.simulate_keystrokes("down escape");
     assert_eq!(shell.read_with(cx, |s, _| s.nav.panel()), Panel::Split);
-    assert_eq!(text(cx), "# Sous");
+    assert_eq!(text(cx), "# Sub");
     cx.simulate_keystrokes("secondary-shift-t secondary-shift-t");
     assert_eq!(config::load(config::File::Layout), "recent rail 410 0\n");
 

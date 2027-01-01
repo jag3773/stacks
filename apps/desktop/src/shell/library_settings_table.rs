@@ -256,25 +256,25 @@ mod tests {
         for (key, text) in [
             ("references-folder", ""),
             ("references-folder", "/"),
-            ("references-folder", "../ailleurs"),
+            ("references-folder", "../elsewhere"),
             ("inbox-folder", ".obsidian/inbox"),
-            ("citekey-pattern", "auteur?"),
+            ("citekey-pattern", "author?"),
             ("export-filter", "reading"),
             ("stale-days", "1,5"),
             ("stale-days", "-1"),
-            ("tablet-folder", "tablette"),
-            ("color-map", "jaune"),
+            ("tablet-folder", "tablet"),
+            ("color-map", "yellow"),
         ] {
-            assert!(check(key, text).is_err(), "{key} takes « {text} »");
+            assert!(check(key, text).is_err(), "{key} takes “{text}”");
         }
         assert!(check("inbox-folder", "").is_ok());
     }
 
     #[test]
     fn the_bibliography_file_takes_the_extension_of_its_format() {
-        let mut settings = Settings { export_path: "Bib/tout.json".into(), ..Settings::default() };
+        let mut settings = Settings { export_path: "Bib/all.json".into(), ..Settings::default() };
         let format = TABLE.iter().find(|spec| spec.key == "export-format").unwrap();
         (format.set)(&mut settings, "1");
-        assert_eq!((settings.export_path.as_str(), settings.export_format), ("Bib/tout.bib", BibFormat::BibLatex));
+        assert_eq!((settings.export_path.as_str(), settings.export_format), ("Bib/all.bib", BibFormat::BibLatex));
     }
 }

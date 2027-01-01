@@ -23,7 +23,7 @@ use library::{
     traits::LibraryError,
     zotero_import::{self, Imported, Run, Undone},
 };
-use logic::{front::get_property, lang::in_english, path::VaultPath};
+use logic::{front::get_property, path::VaultPath};
 
 struct Setup {
     vault: Arc<Crashing>,
@@ -55,10 +55,10 @@ fn file_setup(path: &str, files: &[(&str, &str)]) -> Setup {
 
 impl Setup {
     fn plan(&self) -> Result<ImportPlan, LibraryError> {
-        in_english(|| match self.choices.export_path == EXPORT_PATH {
+        match self.choices.export_path == EXPORT_PATH {
             true => zotero_import::plan(&self.library, &self.choices),
             false => file_import::plan(&self.library, &self.choices),
-        })
+        }
         .map(|preview| preview.plan)
     }
 
@@ -71,7 +71,7 @@ impl Setup {
         let mut progress = |n, _| done.store(n, std::sync::atomic::Ordering::SeqCst);
         let stop = || done.load(std::sync::atomic::Ordering::SeqCst) >= most;
         let run = Run { time: Some((12, 0)), progress: &mut progress, stop: &stop };
-        in_english(|| common::run(zotero_import::apply(&self.library, plan, &self.choices, run)))
+        common::run(zotero_import::apply(&self.library, plan, &self.choices, run))
     }
 
     fn import(&self) -> Imported {

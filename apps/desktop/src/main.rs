@@ -16,7 +16,6 @@ fn main() {
         }
         std::process::exit(mcp::run(&args[1..]));
     }
-    lang::speak(platform::locale::system_is_french());
     let report = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         platform::config::keep(

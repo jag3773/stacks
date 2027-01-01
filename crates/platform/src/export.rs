@@ -50,20 +50,20 @@ mod tests {
     #[test]
     fn a_disk_without_hard_links_gets_the_copy_too() {
         let dir = TempDir::new("export-no-links");
-        let path = dir.join("copie.md");
+        let path = dir.join("copy.md");
         let none = |_: &Path, _: &Path| Err(io::Error::from(io::ErrorKind::Unsupported));
-        publish(&path, b"texte", none).unwrap();
-        assert_eq!(fs::read(&path).unwrap(), b"texte");
-        assert_eq!(publish(&path, b"autre", none).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
-        assert!(publish(&dir.join("absent/copie.md"), b"", none).is_err());
-        assert_eq!(fs::read(&path).unwrap(), b"texte");
+        publish(&path, b"words", none).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"words");
+        assert_eq!(publish(&path, b"other", none).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+        assert!(publish(&dir.join("absent/copy.md"), b"", none).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"words");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "nothing staged is left");
     }
 
     #[test]
     fn a_disk_without_hard_links_never_has_a_part_of_the_copy() {
         let dir = TempDir::new("export-whole");
-        let path = dir.join("copie.md");
+        let path = dir.join("copy.md");
         let none = || Err(io::Error::from(io::ErrorKind::Unsupported));
         #[cfg(unix)]
         {
@@ -73,19 +73,19 @@ mod tests {
                 staged.set(fs::metadata(temp)?.ino());
                 none()
             };
-            publish(&path, b"texte", look).unwrap();
+            publish(&path, b"words", look).unwrap();
             assert_eq!(fs::metadata(&path).unwrap().ino(), staged.get(), "the file written and synced beside it");
             fs::remove_file(&path).unwrap();
         }
         let lost = |temp: &Path, _: &Path| fs::remove_file(temp).and_then(|()| none());
-        assert!(publish(&path, b"texte", lost).is_err());
+        assert!(publish(&path, b"words", lost).is_err());
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
     }
 
     #[test]
     fn copies_never_replace_an_occupied_name() {
         let dir = TempDir::new("export-test");
-        let path = dir.join("copie été.md");
+        let path = dir.join("copy café.md");
         save(&path, "é😀\nline".as_bytes()).unwrap();
         assert!(save(&path, b"replacement").is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), "é😀\nline");

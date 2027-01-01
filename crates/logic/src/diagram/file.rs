@@ -459,7 +459,7 @@ mod tests {
 
     #[test]
     fn an_old_file_opens_as_it_was() {
-        let old = "shape 1 rect 0 0 120 60 0 0 0 Compte\\n---\\n+ solde\nshape 2 ellipse 300 0 100 100 1 1 0 \nlink 3 s1 s2@0.5,1 none triangle elbow 0 1 hérite\n";
+        let old = "shape 1 rect 0 0 120 60 0 0 0 Ledger\\n---\\n+ funds\nshape 2 ellipse 300 0 100 100 1 1 0 \nlink 3 s1 s2@0.5,1 none triangle elbow 0 1 naïve\n";
         let d = Diagram::from_svg(&file(old)).unwrap();
         assert!(d.kept.is_empty() && (d.shapes.len(), d.links.len()) == (2, 1));
         let svg = d.to_svg(COLORS[0]);
@@ -689,7 +689,7 @@ mod tests {
     fn a_sequence_diagram_is_written_with_its_bars_and_its_numbers() {
         let template = crate::library::templates()
             .into_iter()
-            .find(|t| t.name == crate::lang::tr("Sequence diagram", "Diagramme de séquence"))
+            .find(|t| t.name == crate::lang::tr("Sequence diagram", "Sequence diagram"))
             .unwrap();
         let mut d = (template.make)();
         let svg = d.to_svg(COLORS[0]);
@@ -724,7 +724,7 @@ mod tests {
     fn combined_fragments_are_written_nested_and_a_damaged_file_loses_only_the_line() {
         let template = crate::library::templates()
             .into_iter()
-            .find(|t| t.name == crate::lang::tr("Sequence diagram", "Diagramme de séquence"))
+            .find(|t| t.name == crate::lang::tr("Sequence diagram", "Sequence diagram"))
             .unwrap();
         let mut d = (template.make)();
         let m = d.messages();
@@ -770,7 +770,7 @@ mod tests {
     fn an_activity_diagram_asks_for_version_9_only_for_its_new_forms() {
         let template = crate::library::templates()
             .into_iter()
-            .find(|t| t.name == crate::lang::tr("Activity diagram", "Diagramme d'activité"))
+            .find(|t| t.name == crate::lang::tr("Activity diagram", "Activity diagram"))
             .unwrap();
         let activity = (template.make)();
         let svg = activity.to_svg(COLORS[0]);
@@ -809,9 +809,7 @@ mod tests {
 
     #[test]
     fn components_and_deployment_ask_for_version_10() {
-        for name in
-            [("Component diagram", "Diagramme de composants"), ("Deployment diagram", "Diagramme de déploiement")]
-        {
+        for name in [("Component diagram", "Component diagram"), ("Deployment diagram", "Deployment diagram")] {
             let template =
                 crate::library::templates().into_iter().find(|t| t.name == crate::lang::tr(name.0, name.1)).unwrap();
             let d = (template.make)();

@@ -451,23 +451,23 @@ mod tests {
 
     #[test]
     fn edits_a_line() {
-        let mut line = Line::new("Écrire le brouillon");
+        let mut line = Line::new("Éclair or croissant");
         line.delete(To::WordLeft);
-        assert_eq!((line.text.as_str(), line.cursor()), ("Écrire le ", 11));
+        assert_eq!((line.text.as_str(), line.cursor()), ("Éclair or ", 11));
         line.delete(To::WordLeft);
-        assert_eq!(line.text, "Écrire ");
+        assert_eq!(line.text, "Éclair ");
         line.go(To::Start, false);
         line.go(To::Right, true);
         assert_eq!((line.selected(), line.utf16().range), ("É", 0..1));
         line.insert("E");
-        assert_eq!((line.text.as_str(), line.cursor()), ("Ecrire ", 1));
+        assert_eq!((line.text.as_str(), line.cursor()), ("Eclair ", 1));
         line.go(To::WordRight, true);
-        assert_eq!(line.selected(), "crire");
+        assert_eq!(line.selected(), "clair");
         line.go(To::Left, false);
         assert_eq!((line.cursor(), line.selection()), (1, 1..1));
         line.delete(To::Left);
         line.delete(To::Left);
-        assert_eq!(line.text, "crire ");
+        assert_eq!(line.text, "clair ");
         line.select_all();
         line.insert("a\nb");
         assert_eq!(line.text, "a b");
@@ -495,13 +495,13 @@ mod tests {
         assert_eq!(label.selected(), "\nGam");
         label.extend(0);
         assert_eq!(label.selected(), "Alpha");
-        let mut words = Line::multiline("été  très😀 fini");
+        let mut words = Line::multiline("café  naïve😀 done");
         words.select_word(3);
-        assert_eq!(words.selected(), "été");
+        assert_eq!(words.selected(), "café");
         words.select_word(5);
         assert_eq!(words.selected(), "  ");
         words.select_word(words.text.len() - 1);
-        assert_eq!(words.selected(), "fini");
+        assert_eq!(words.selected(), "done");
         words.select_word(999);
         assert_eq!(words.selected(), "");
         let mut empty = Line::multiline("");

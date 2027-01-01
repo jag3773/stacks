@@ -17,38 +17,38 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     shell.update_in(cx, |s, window, cx| s.open(&root.join(NOTE), window, cx));
     settle(cx);
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input("À relire.");
+    cx.simulate_input("To reread.");
 
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input(">importer un fichier de bibliographie");
+    cx.simulate_input(">import bibliography file");
     cx.simulate_keystrokes("enter");
     until("the dialog", cx, |cx| shell.read_with(cx, |s, _| s.dialog_of::<Import>().is_some()));
     cx.simulate_input("refs.ris");
     cx.simulate_keystrokes("enter");
     until("the preview", cx, |cx| cx.debug_bounds("import-preview").is_some());
     let before = fs::read_to_string(root.join(NOTE)).unwrap();
-    assert!(before.ends_with("À relire."), "read as typed: {before}");
+    assert!(before.ends_with("To reread."), "read as typed: {before}");
     assert!(!before.contains("Anvil") && !root.join("References/ong1982.md").exists());
     cx.simulate_keystrokes("enter");
-    until("the import", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "1 note complétée, 1 créée")));
+    until("the import", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "1 note completed, 1 created")));
     settle(cx);
     assert!(j.text(cx).contains("# RIS import"), "its report is open: {}", j.text(cx));
     let after = fs::read_to_string(root.join(NOTE)).unwrap();
-    assert!(after.contains("Anvil") && after.ends_with("À relire."), "{after}");
+    assert!(after.contains("Anvil") && after.ends_with("To reread."), "{after}");
     let report = shell.read_with(cx, |s, _| s.pane().path.clone()).unwrap();
 
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input(">annuler le dernier import");
+    cx.simulate_input(">undo last import");
     cx.simulate_keystrokes("enter");
     settle(cx);
     cx.simulate_keystrokes("enter");
-    until("the way back", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "Import annulé")));
+    until("the way back", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "Import undone")));
     assert_eq!(fs::read_to_string(root.join(NOTE)).unwrap(), before);
     assert!(!root.join("References/ong1982.md").exists());
 
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Courses.md"), window, cx));
     fs::remove_dir_all(root.join("References")).unwrap();
-    for file in ["refs.ris", "Brouillon.md", ::library::settings::SETTINGS_PATH] {
+    for file in ["refs.ris", "Blueprint.md", ::library::settings::SETTINGS_PATH] {
         fs::remove_file(root.join(file)).unwrap();
     }
     fs::remove_file(report).ok();

@@ -11,11 +11,11 @@ fn failures_stay_and_name_the_file(cx: &mut TestAppContext) {
         cx.run_until_parked();
     };
     shell.update(cx, |s, cx| {
-        s.say(Tone::Done, "fait", cx);
-        s.say(Tone::Failed, "raté", cx);
+        s.say(Tone::Done, "done", cx);
+        s.say(Tone::Failed, "failed", cx);
     });
     secs(cx, 5);
-    assert_eq!(toasts(cx), [(Tone::Failed, "raté".to_string())], "the success went at 4 s, the failure stays");
+    assert_eq!(toasts(cx), [(Tone::Failed, "failed".to_string())], "the success went at 4 s, the failure stays");
     secs(cx, 5);
     assert_eq!(toasts(cx).len(), 1, "still there at 10 s");
     secs(cx, 3);
@@ -27,57 +27,54 @@ fn failures_stay_and_name_the_file(cx: &mut TestAppContext) {
     assert!(toasts(cx).is_empty());
     cx.simulate_input("abc");
     shell.update(cx, |s, cx| {
-        s.say(Tone::Failed, "raté", cx);
+        s.say(Tone::Failed, "failed", cx);
         s.say(Tone::Info, "info", cx);
     });
     cx.simulate_keystrokes("escape");
     assert_eq!(toasts(cx), [(Tone::Info, "info".to_string())]);
     assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string()), "abc");
-    let ghost = root.join("Fantôme.md");
+    let ghost = root.join("Phantom.md");
     shell.update(cx, |s, cx| s.trash(&root, &ghost, cx));
     let said = toasts(cx).pop().unwrap();
     assert_eq!(said.0, Tone::Failed);
-    assert!(said.1.contains("Fantôme.md") && said.1.ends_with("introuvable"), "{said:?}");
+    assert!(said.1.contains("Phantom.md") && said.1.ends_with("not found"), "{said:?}");
     assert!(!said.1.contains("os error"), "{said:?}");
 }
 
 #[gpui::test]
 fn the_trash_says_so_and_can_be_undone(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "trash");
-    fs::create_dir(root.join("Projets")).unwrap();
-    let note = root.join("Projets/Plan.md");
+    fs::create_dir(root.join("Projects")).unwrap();
+    let note = root.join("Projects/Plan.md");
     fs::write(&note, "# Plan\n").unwrap();
     watch(cx);
     shell.update(cx, |s, cx| s.trash(&root, &note, cx));
     assert!(!note.exists() && root.join(".trash/Plan.md").is_file());
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Mis à la corbeille : « Plan.md »")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Moved to the trash: \"Plan.md\"")));
     cx.run_until_parked();
     let at = cx.debug_bounds("toast-undo").expect("the message offers to undo").center();
     cx.simulate_click(at, gpui::Modifiers::none());
     cx.run_until_parked();
     assert_eq!(fs::read_to_string(&note).unwrap(), "# Plan\n");
     assert!(!root.join(".trash/Plan.md").exists());
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Remis en place : « Plan.md »")
-        && !s.told(Tone::Done, "Mis à la corbeille")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Put back: \"Plan.md\"")
+        && !s.told(Tone::Done, "Moved to the trash")));
     shell.update(cx, |s, cx| s.trash(&root, &note, cx));
-    fs::write(&note, "# Autre\n").unwrap();
+    fs::write(&note, "# Other\n").unwrap();
     let (from, to) = (root.join(".trash/Plan.md"), note.clone());
     shell.update(cx, |s, cx| s.put_back(&from, &to, cx));
-    assert!(
-        shell.read_with(cx, |s, _| s
-            .told(Tone::Failed, "Remise en place impossible « Plan.md » : ce nom est déjà pris"))
-    );
-    assert_eq!(fs::read_to_string(&note).unwrap(), "# Autre\n");
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "Not put back \"Plan.md\": this name is already taken")));
+    assert_eq!(fs::read_to_string(&note).unwrap(), "# Other\n");
     assert_eq!(fs::read_to_string(&from).unwrap(), "# Plan\n");
     fs::remove_file(&note).unwrap();
-    fs::remove_dir(root.join("Projets")).unwrap();
+    fs::remove_dir(root.join("Projects")).unwrap();
     shell.update(cx, |s, cx| s.put_back(&from, &to, cx));
     assert_eq!(fs::read_to_string(&note).unwrap(), "# Plan\n");
-    fs::create_dir(root.join("Été [1]")).unwrap();
-    fs::write(root.join("Été [1]/a b.md"), "# a b\n").unwrap();
-    let dir = root.join("Été [1]");
+    fs::create_dir(root.join("Café [1]")).unwrap();
+    fs::write(root.join("Café [1]/a b.md"), "# a b\n").unwrap();
+    let dir = root.join("Café [1]");
     shell.update(cx, |s, cx| s.trash(&root, &dir, cx));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "« Été [1] »")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "\"Café [1]\"")));
     cx.run_until_parked();
     let at = cx.debug_bounds("toast-undo").unwrap().center();
     cx.simulate_click(at, gpui::Modifiers::none());
@@ -87,11 +84,11 @@ fn the_trash_says_so_and_can_be_undone(cx: &mut TestAppContext) {
 #[gpui::test]
 fn unreadable_figures_and_pictures_say_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "unreadable");
-    fs::write(root.join("cassée.png"), "ceci n'est pas une image").unwrap();
-    fs::write(root.join("vide.png"), "").unwrap();
+    fs::write(root.join("corrupt.png"), "this is not a picture").unwrap();
+    fs::write(root.join("empty.png"), "").unwrap();
     let good = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>"#;
-    fs::write(root.join("bonne.svg"), good).unwrap();
-    fs::write(root.join("cassé.svg"), "<svg pas du svg").unwrap();
+    fs::write(root.join("good.svg"), good).unwrap();
+    fs::write(root.join("corrupt.svg"), "<svg not an svg").unwrap();
     watch(cx);
     let said = |cx: &mut gpui::VisualTestContext, text: &str| {
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(text.to_string(), text.len(), cx)));
@@ -102,22 +99,22 @@ fn unreadable_figures_and_pictures_say_so(cx: &mut TestAppContext) {
         }
         shell.read_with(cx, |s, cx| s.pane().editor.read(cx).unreadable())
     };
-    let mermaid = "```mermaid\nsequenceDiagram\nA->>B: salut\n```\n";
+    let mermaid = "```mermaid\nsequenceDiagram\nA->>B: hello\n```\n";
     assert!(said(cx, mermaid).is_empty(), "a good diagram says nothing");
     assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).figure_count()), (1, 0), "and it is drawn");
-    assert_eq!(said(cx, "```mermaid\nceci n'est pas un diagramme\n```\n"), ["Figure illisible"]);
-    assert_eq!(said(cx, "avant\n\n```mermaid\n\n```\n\naprès"), ["Figure illisible"], "an empty diagram too");
-    assert_eq!(said(cx, "$$\n\\frac{1}{\n$$\n"), ["Formule illisible"]);
+    assert_eq!(said(cx, "```mermaid\nthis is not a diagram\n```\n"), ["Unreadable figure"]);
+    assert_eq!(said(cx, "before\n\n```mermaid\n\n```\n\nafter"), ["Unreadable figure"], "an empty diagram too");
+    assert_eq!(said(cx, "$$\n\\frac{1}{\n$$\n"), ["Unreadable formula"]);
     assert!(said(cx, "$$\n\\frac{1}{2}\n$$\n").is_empty());
     assert!(said(cx, "```rust\nfn main() {}\n```\n").is_empty(), "code is not a figure");
     assert_eq!(
-        said(cx, "![](cassée.png)\n\n![](cassé.svg)\n\n![](bonne.svg)"),
-        ["Image illisible", "Figure illisible"]
+        said(cx, "![](corrupt.png)\n\n![](corrupt.svg)\n\n![](good.svg)"),
+        ["Unreadable image", "Unreadable figure"]
     );
-    assert_eq!(said(cx, "![](vide.png)"), ["Image illisible"], "a file of 0 bytes");
-    assert!(said(cx, "![](absente.png)").is_empty(), "an image that is not there is just text");
-    let three = "```mermaid\nfaux\n```\n\n```mermaid\nsequenceDiagram\nA->>B: x\n```\n\n```mermaid\nfaux aussi\n```\n";
-    assert_eq!(said(cx, three), ["Figure illisible", "Figure illisible"]);
+    assert_eq!(said(cx, "![](empty.png)"), ["Unreadable image"], "a file of 0 bytes");
+    assert!(said(cx, "![](missing.png)").is_empty(), "an image that is not there is just text");
+    let three = "```mermaid\nwrong\n```\n\n```mermaid\nsequenceDiagram\nA->>B: x\n```\n\n```mermaid\nwrong too\n```\n";
+    assert_eq!(said(cx, three), ["Unreadable figure", "Unreadable figure"]);
 }
 
 #[gpui::test]
@@ -129,9 +126,9 @@ fn a_corrupt_picture_opened_alone_says_so(cx: &mut TestAppContext) {
         0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0xda, 0x63, 0xfc, 0xcf, 0xc0, 0x50, 0x0f, 0x00, 0x04, 0x85, 0x01, 0x80,
         0x84, 0xa9, 0x8c, 0x21, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
     ];
-    fs::write(root.join("bonne.png"), png).unwrap();
-    fs::write(root.join("cassée.png"), "ceci n'est pas une image").unwrap();
-    fs::write(root.join("vide.png"), "").unwrap();
+    fs::write(root.join("good.png"), png).unwrap();
+    fs::write(root.join("corrupt.png"), "this is not a picture").unwrap();
+    fs::write(root.join("empty.png"), "").unwrap();
     let open = |cx: &mut gpui::VisualTestContext, name: &str| {
         let path = root.join(name);
         shell.update_in(cx, |s, window, cx| {
@@ -146,9 +143,9 @@ fn a_corrupt_picture_opened_alone_says_so(cx: &mut TestAppContext) {
         assert!(shell.read_with(cx, |s, _| s.pane().file_path().is_some()), "{name} is shown alone");
         cx.debug_bounds("image-said").is_some()
     };
-    assert!(!open(cx, "bonne.png"), "a good picture says nothing");
-    assert!(open(cx, "cassée.png"), "a corrupt one says so");
-    assert!(open(cx, "vide.png"), "and a file of 0 bytes");
+    assert!(!open(cx, "good.png"), "a good picture says nothing");
+    assert!(open(cx, "corrupt.png"), "a corrupt one says so");
+    assert!(open(cx, "empty.png"), "and a file of 0 bytes");
 }
 
 #[gpui::test]
@@ -160,7 +157,7 @@ fn a_missing_vault_is_said_on_the_welcome_page(cx: &mut TestAppContext) {
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(None, Vec::new(), window, cx));
     cx.run_until_parked();
     assert!(!shell.read_with(cx, |s, _| s.lost.is_some()), "nothing is said at the very first launch");
-    let gone = root.join("Disque externe é/Mes notes très très très longues/Coffre");
+    let gone = root.join("External drive é/My notes that are very very long/Vault");
     shell.update(cx, |s, cx| {
         s.lost = Some(gone);
         cx.notify();
@@ -198,23 +195,23 @@ fn an_import_counts_what_it_leaves_out(cx: &mut TestAppContext) {
     let stroke =
         |n: usize| (0..n).map(|i| format!(r#"{{"id":"s{i}","type":"freedraw"}}"#)).collect::<Vec<_>>().join(",");
     assert!(
-        import(cx, "tout.excalidraw", &format!(r#"{{"elements":[{ellipse}]}}"#)).is_empty(),
+        import(cx, "all.excalidraw", &format!(r#"{{"elements":[{ellipse}]}}"#)).is_empty(),
         "nothing to say when everything came"
     );
     assert_eq!(
-        import(cx, "un.excalidraw", &format!(r#"{{"elements":[{ellipse},{}]}}"#, stroke(1))),
-        [(Tone::Info, "1 élément non importé".to_string())]
+        import(cx, "one.excalidraw", &format!(r#"{{"elements":[{ellipse},{}]}}"#, stroke(1))),
+        [(Tone::Info, "1 item not imported".to_string())]
     );
     assert_eq!(
-        import(cx, "trois.excalidraw", &format!(r#"{{"elements":[{ellipse},{}]}}"#, stroke(3))),
-        [(Tone::Info, "3 éléments non importés".to_string())]
+        import(cx, "three.excalidraw", &format!(r#"{{"elements":[{ellipse},{}]}}"#, stroke(3))),
+        [(Tone::Info, "3 items not imported".to_string())]
     );
     assert_eq!(
-        import(cx, "traits.excalidraw", &format!(r#"{{"elements":[{}]}}"#, stroke(12))),
-        [(Tone::Info, "12 éléments non importés".to_string())]
+        import(cx, "strokes.excalidraw", &format!(r#"{{"elements":[{}]}}"#, stroke(12))),
+        [(Tone::Info, "12 items not imported".to_string())]
     );
-    let broken = import(cx, "cassé.excalidraw", "pas du json");
-    assert!(matches!(broken.as_slice(), [(Tone::Failed, said)] if said.starts_with("Import impossible")), "{broken:?}");
+    let broken = import(cx, "corrupt.excalidraw", "not json");
+    assert!(matches!(broken.as_slice(), [(Tone::Failed, said)] if said.starts_with("Import failed")), "{broken:?}");
 }
 
 #[gpui::test]
@@ -223,7 +220,7 @@ fn a_long_list_page_draws_the_rows_in_view(cx: &mut TestAppContext) {
     let dir = root.join("Long");
     fs::create_dir(&dir).unwrap();
     for i in 0..300 {
-        fs::write(dir.join(format!("Note {i:03}.md")), format!("---\nrang: {i}\n---\n# Note {i}\n")).unwrap();
+        fs::write(dir.join(format!("Note {i:03}.md")), format!("---\nrank: {i}\n---\n# Note {i}\n")).unwrap();
     }
     shell.update(cx, |s, cx| s.rescan(cx));
     shell.update_in(cx, |s, window, cx| s.open_listing(dir.clone(), window, cx));
@@ -296,7 +293,7 @@ fn an_empty_panel_says_so(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_panel_with_notes_says_nothing(cx: &mut TestAppContext) {
     let root = TempDir::new("full-panel");
-    fs::write(root.join("Une.md"), "# Une\n\n#tag [[Une]]\n").unwrap();
+    fs::write(root.join("One.md"), "# One\n\n#tag [[One]]\n").unwrap();
     let _config = isolated_config(&root);
     cx.update(bind_keys);
     cx.update(init_fonts);
@@ -316,8 +313,8 @@ fn a_panel_with_notes_says_nothing(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_palette_says_when_nothing_matches(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "palette-empty");
-    fs::write(root.join("Courses.md"), "# Courses\n\nlait\n").unwrap();
-    shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load("# Courses\n\nlait\n".into(), 0, cx)));
+    fs::write(root.join("Shopping.md"), "# Shopping\n\nmilk\n").unwrap();
+    shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load("# Shopping\n\nmilk\n".into(), 0, cx)));
     watch(cx);
     cx.simulate_keystrokes("secondary-p");
     cx.run_until_parked();
@@ -333,8 +330,8 @@ fn the_palette_says_when_nothing_matches(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_empty_list_page_says_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "empty-list");
-    fs::create_dir(root.join("Vide")).unwrap();
-    let dir = root.join("Vide");
+    fs::create_dir(root.join("Empty")).unwrap();
+    let dir = root.join("Empty");
     shell.update_in(cx, |s, window, cx| s.open_listing(dir, window, cx));
     settle(cx);
     assert!(cx.debug_bounds("list-empty").is_some(), "a folder with no note");
@@ -343,8 +340,8 @@ fn an_empty_list_page_says_so(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_empty_board_says_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "empty-board");
-    let board = root.join("Kanban vide.md");
-    fs::write(&board, "---\nkanban: true\n---\n# Kanban vide").unwrap();
+    let board = root.join("Empty board.md");
+    fs::write(&board, "---\nkanban: true\n---\n# Empty board").unwrap();
     shell.update(cx, |s, cx| {
         s.open_note(&board, cx);
     });
@@ -355,19 +352,16 @@ fn an_empty_board_says_so(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.pane().board.field().is_none()));
     cx.simulate_click(gpui::point(said.center().x, said.center().y + px(14.)), gpui::Modifiers::none());
     settle(cx);
-    assert!(
-        shell.read_with(cx, |s, _| s.pane().board.field().is_some()),
-        "a click on « Add a column » asks for its name"
-    );
+    assert!(shell.read_with(cx, |s, _| s.pane().board.field().is_some()), "a click on Add a column asks for its name");
 }
 
 #[gpui::test]
 fn a_filter_that_keeps_nothing_says_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "filtered-list");
-    fs::create_dir(root.join("Livres")).unwrap();
-    fs::write(root.join("Livres/Dune.md"), "---\nauteur: Herbert\n---\n# Dune\n").unwrap();
+    fs::create_dir(root.join("Books")).unwrap();
+    fs::write(root.join("Books/Dune.md"), "---\nauthor: Herbert\n---\n# Dune\n").unwrap();
     watch(cx);
-    let dir = root.join("Livres");
+    let dir = root.join("Books");
     shell.update_in(cx, |s, window, cx| s.open_listing(dir, window, cx));
     settle(cx);
     assert!(cx.debug_bounds("list-empty").is_none(), "one note, one row");
@@ -385,16 +379,15 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     struct GiveBack(PathBuf);
     impl Drop for GiveBack {
         fn drop(&mut self) {
-            for dir in [self.0.clone(), self.0.join("Interdit"), self.0.join("Comptes rendus des réunions de l'année")]
-            {
+            for dir in [self.0.clone(), self.0.join("Private"), self.0.join("Accounts of this year's café meetings")] {
                 let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o755));
             }
         }
     }
     let _give_back = GiveBack(root.clone());
     fs::write(root.join("Note.md"), "# Note\n").unwrap();
-    fs::create_dir(root.join("Interdit")).unwrap();
-    fs::write(root.join("Interdit/Cachée.md"), "x").unwrap();
+    fs::create_dir(root.join("Private")).unwrap();
+    fs::write(root.join("Private/Hidden.md"), "x").unwrap();
     mode(&root, 0o000);
     if fs::read_dir(&root).is_ok() {
         mode(&root, 0o755);
@@ -439,9 +432,9 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(reason(cx).is_empty());
     assert!(shell.read_with(cx, |s, _| s.nav.rows().iter().any(|r| r.name == "Note")));
-    let long = "Comptes rendus des réunions de l'année";
+    let long = "Accounts of this year's café meetings";
     fs::create_dir(root.join(long)).unwrap();
-    mode(&root.join("Interdit"), 0o000);
+    mode(&root.join("Private"), 0o000);
     mode(&root.join(long), 0o000);
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
@@ -451,10 +444,10 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
         closed,
         [
             (root.join(long), std::io::ErrorKind::PermissionDenied),
-            (root.join("Interdit"), std::io::ErrorKind::PermissionDenied)
+            (root.join("Private"), std::io::ErrorKind::PermissionDenied)
         ]
     );
-    assert!(shell.read_with(cx, |s, _| s.nav.rows().iter().any(|r| r.name == "Interdit")
+    assert!(shell.read_with(cx, |s, _| s.nav.rows().iter().any(|r| r.name == "Private")
         && s.nav.rows().iter().any(|r| r.name == "Note")));
     let mut full = None;
     for width in [1600., 860., 420.] {
@@ -462,7 +455,7 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
         let panel = cx.debug_bounds("nav-panel").unwrap();
-        for name in ["Interdit", long] {
+        for name in ["Private", long] {
             let (row, why) = (
                 cx.debug_bounds(leak(format!("nav-row-{name}"))).expect("the folder's row"),
                 cx.debug_bounds(leak(format!("nav-why-{name}"))).unwrap(),
@@ -476,7 +469,7 @@ fn an_unreadable_vault_or_folder_says_so(cx: &mut TestAppContext) {
             );
         }
     }
-    mode(&root.join("Interdit"), 0o755);
+    mode(&root.join("Private"), 0o755);
     mode(&root.join(long), 0o755);
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();

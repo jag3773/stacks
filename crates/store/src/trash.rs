@@ -73,22 +73,22 @@ mod tests {
     #[test]
     fn restores_from_the_trash() {
         let root = TempDir::new("restore");
-        fs::create_dir_all(root.join("Dossier")).unwrap();
+        fs::create_dir_all(root.join("Folder")).unwrap();
         assert!(trashed(&root).is_empty());
-        for (name, text) in [("A.md", "premier"), ("Dossier/b.md", "dedans")] {
+        for (name, text) in [("A.md", "first"), ("Folder/b.md", "inside")] {
             fs::write(root.join(name), text).unwrap();
         }
         trash(&root, &root.join("A.md")).unwrap();
-        trash(&root, &root.join("Dossier")).unwrap();
+        trash(&root, &root.join("Folder")).unwrap();
         fs::write(root.join("A.md"), "second").unwrap();
         let mut names: Vec<String> = trashed(&root).iter().map(|p| stem(p)).collect();
         names.sort();
-        assert_eq!(names, ["A", "Dossier"]);
+        assert_eq!(names, ["A", "Folder"]);
         assert_eq!(restore(&root, &root.join(".trash/A.md")).unwrap(), root.join("A 2.md"));
-        assert_eq!(restore(&root, &root.join(".trash/Dossier")).unwrap(), root.join("Dossier"));
+        assert_eq!(restore(&root, &root.join(".trash/Folder")).unwrap(), root.join("Folder"));
         assert_eq!(fs::read_to_string(root.join("A.md")).unwrap(), "second");
-        assert_eq!(fs::read_to_string(root.join("A 2.md")).unwrap(), "premier");
-        assert_eq!(fs::read_to_string(root.join("Dossier/b.md")).unwrap(), "dedans");
+        assert_eq!(fs::read_to_string(root.join("A 2.md")).unwrap(), "first");
+        assert_eq!(fs::read_to_string(root.join("Folder/b.md")).unwrap(), "inside");
         assert!(trashed(&root).is_empty());
     }
 

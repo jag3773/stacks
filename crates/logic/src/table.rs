@@ -825,12 +825,12 @@ mod tests {
 
     #[test]
     fn says_which_encoding_loses_something() {
-        let accented = "Zoé,€\n";
+        let accented = "Zoë,€\n";
         for enc in Encoding::ALL.into_iter().filter(|enc| *enc != Encoding::Latin1) {
             assert!(!loses(&encode(accented, enc).unwrap(), enc), "{}", enc.label());
         }
         for (bytes, enc) in [
-            (&b"Zo\xe9,X"[..], Encoding::Utf8),
+            (&b"Zo\xeb,X"[..], Encoding::Utf8),
             (b"\xff\xfea\0,", Encoding::Utf16Le),
             (b"\xff\xfe\x00\xd8a\0", Encoding::Utf16Le),
             (b"\xfe\xff\xd8\x00\0a", Encoding::Utf16Be),
@@ -847,7 +847,7 @@ mod tests {
         assert_eq!(detect_encoding(b"\xFE\xFF\0a"), Encoding::Utf16Be);
         assert_eq!(detect_encoding("é€".as_bytes()), Encoding::Utf8);
         assert_eq!(detect_encoding(b"caf\xE9"), Encoding::Windows1252);
-        assert_eq!(detect_encoding(b"prix \x80 5"), Encoding::Windows1252);
+        assert_eq!(detect_encoding(b"cost \x80 5"), Encoding::Windows1252);
         assert_eq!(detect_encoding(b""), Encoding::Utf8);
     }
 
@@ -921,7 +921,7 @@ mod tests {
         assert_eq!(detect_delimiter("n;note\nx;\"a,b,c,d\"\ny;\"e,f\"\n"), b';');
         assert_eq!(
             detect_delimiter(
-                "rien
+                "nothing
 special
 "
             ),
@@ -932,18 +932,18 @@ special
 
     #[test]
     fn header_detection() {
-        let t = table("nom,age\nbob,3\n", b',');
+        let t = table("name,age\nbob,3\n", b',');
         assert!(detect_header(&t));
         assert!(!detect_header(&table("bob,3\nann,4\n", b',')));
-        assert!(!detect_header(&table("nom,age\n", b',')), "a single line");
+        assert!(!detect_header(&table("name,age\n", b',')), "a single line");
         assert!(!detect_header(&table("1,5;2\nx,y\n", b';')), "decimal comma");
     }
 
     #[test]
     fn detect_whole_format() {
-        let bytes = "nom;ville\nzoé;Orléans\n".as_bytes();
+        let bytes = "name;town\nzoë;Málaga\n".as_bytes();
         assert_eq!(detect(bytes), Format { encoding: Encoding::Utf8, delimiter: b';', header: true });
-        let latin = b"nom;ville\nzo\xE9;Orl\xE9ans\n";
+        let latin = b"name;town\nzo\xEB;M\xE1laga\n";
         assert_eq!(detect(latin).encoding, Encoding::Windows1252);
         let utf16 = encode("a\tb\n1\t2\n", Encoding::Utf16Le).unwrap();
         let f = detect(&utf16);
@@ -1069,7 +1069,7 @@ special
         let text: String = std::iter::once("id,name,score\n".to_string())
             .chain((0..rows).map(|i| {
                 format!(
-                    "{},nom{},{}\n",
+                    "{},name{},{}\n",
                     (i * 7919) % rows,
                     i,
                     if i % 50 == 0 { String::new() } else { (i % 97).to_string() }
@@ -1142,18 +1142,18 @@ special
 
     #[test]
     fn text_range_each_style() {
-        let t = table("nom,note\nbob,\"a|b\"\nann,\"x\ny\"\n", b',');
+        let t = table("name,note\nbob,\"a|b\"\nann,\"x\ny\"\n", b',');
         assert_eq!(t.text_range(1..3, 0..2, Style::Tsv), "bob\ta|b\nann\t\"x\ny\"");
-        assert_eq!(t.text_range(0..1, 0..2, Style::Tsv), "nom\tnote");
-        assert_eq!(t.text_range(0..2, 0..2, Style::Csv(b';')), "nom;note\nbob;a|b");
+        assert_eq!(t.text_range(0..1, 0..2, Style::Tsv), "name\tnote");
+        assert_eq!(t.text_range(0..2, 0..2, Style::Csv(b';')), "name;note\nbob;a|b");
         assert_eq!(t.text_range(1..2, 1..2, Style::Csv(b'|')), "\"a|b\"");
         assert_eq!(
             t.text_range(0..3, 0..2, Style::Markdown),
-            "| nom | note |\n| --- | --- |\n| bob | a\\|b |\n| ann | x y |"
+            "| name | note |\n| --- | --- |\n| bob | a\\|b |\n| ann | x y |"
         );
         assert_eq!(
             t.text_range(0..3, 0..2, Style::Json),
-            "[\n  {\"nom\": \"bob\", \"note\": \"a|b\"},\n  {\"nom\": \"ann\", \"note\": \"x\\ny\"}\n]"
+            "[\n  {\"name\": \"bob\", \"note\": \"a|b\"},\n  {\"name\": \"ann\", \"note\": \"x\\ny\"}\n]"
         );
         assert_eq!(t.text_range(0..1, 0..2, Style::Json), "[]");
         assert_eq!(t.text_range(0..0, 0..2, Style::Tsv), "");
@@ -1174,16 +1174,16 @@ special
         assert_eq!(parse_grid("a\tb\r\nc\td\r\n"), vec![vec!["a", "b"], vec!["c", "d"]]);
         assert_eq!(parse_grid("a,b\nc,\"d,e\"\n"), vec![vec!["a", "b"], vec!["c", "d,e"]]);
         assert_eq!(parse_grid("a;b;c\n1;2;3"), vec![vec!["a", "b", "c"], vec!["1", "2", "3"]]);
-        assert_eq!(parse_grid("bonjour"), vec![vec!["bonjour"]]);
-        assert_eq!(parse_grid("une phrase, avec virgule"), vec![vec!["une phrase, avec virgule"]]);
-        assert_eq!(parse_grid("deux mots\n"), vec![vec!["deux mots"]]);
+        assert_eq!(parse_grid("hello"), vec![vec!["hello"]]);
+        assert_eq!(parse_grid("one phrase, with comma"), vec![vec!["one phrase, with comma"]]);
+        assert_eq!(parse_grid("two words\n"), vec![vec!["two words"]]);
         assert!(parse_grid("").is_empty());
     }
 
     #[test]
     fn delimiter_labels_cover_all() {
         for d in DELIMITERS {
-            assert_ne!(delimiter_label(d), tr("Other", "Autre"));
+            assert_ne!(delimiter_label(d), "Other");
         }
     }
 
@@ -1205,7 +1205,7 @@ special
         let t0 = Instant::now();
         let mut s = String::with_capacity(48_000_000);
         for i in 0..1_000_000u32 {
-            writeln!(s, "{i},nom{},{}.5,\"a, b\",x{},ligne {},{},fin", i % 977, i % 31, i % 13, i % 7, i * 3).unwrap();
+            writeln!(s, "{i},name{},{}.5,\"a, b\",x{},line {},{},end", i % 977, i % 31, i % 13, i % 7, i * 3).unwrap();
         }
         let mb = s.len() as f64 / 1_048_576.0;
         println!("generation: {:?}, text {mb:.1} MB, RSS {:.0} MB", t0.elapsed(), rss_mb());
@@ -1258,14 +1258,14 @@ special
     #[test]
     fn a_column_of_codes_is_monospace_the_rest_is_text() {
         let t = table(
-            "id,name,amount,mixed,date,mail,empty,one\nA-1,Léa,\"-1,5\",12,2026-01-31,a@b.c,,x\nA-2,Zoé,3.25,mot,08:30,b@b.c,,\n,李雷,1000000,3,2026/2/3,c@b.c,,\n",
+            "id,name,amount,mixed,date,mail,empty,one\nA-1,Chloë,\"-1,5\",12,2026-01-31,a@b.c,,x\nA-2,Zoë,3.25,word,08:30,b@b.c,,\n,李雷,1000000,3,2026/2/3,c@b.c,,\n",
             b',',
         );
         let codes = t.code_columns(1, 200);
         assert_eq!(codes, [true, false, true, false, true, false, false, false]);
         assert_eq!(t.code_columns(0, 200), [false; 8]);
         assert!(!t.code_columns(1, 2)[3]);
-        let long: String = (0..300).map(|i| format!("{i}\n")).chain(["mot\n".to_string()]).collect();
+        let long: String = (0..300).map(|i| format!("{i}\n")).chain(["word\n".to_string()]).collect();
         assert_eq!(table(&long, b',').code_columns(0, 200), [true]);
         assert_eq!(table(&long, b',').code_columns(0, 301), [false]);
         assert_eq!(table("a,b\n", b',').code_columns(1, 200), [false, false]);

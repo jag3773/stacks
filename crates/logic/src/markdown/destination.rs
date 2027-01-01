@@ -201,7 +201,7 @@ mod tests {
 
     #[test]
     fn an_address_is_read_and_written_the_same_way() {
-        assert_eq!(decode("../a%20b/caf%C3%A9.md#Un%20titre"), ("../a b/café.md".into(), Some("Un titre".into())));
+        assert_eq!(decode("../a%20b/caf%C3%A9.md#A%20title"), ("../a b/café.md".into(), Some("A title".into())));
         assert_eq!(decode("a\\(b%23.md"), ("a(b#.md".into(), None));
         assert_eq!(decode("100%.md").0, "100%.md");
         assert_eq!(decode("a%FF.md").0, "a%FF.md");

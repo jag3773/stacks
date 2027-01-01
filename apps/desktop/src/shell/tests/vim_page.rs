@@ -6,8 +6,8 @@ use crate::views::editor::Shown as Front;
 #[gpui::test]
 fn the_card_is_out_of_reach(cx: &mut TestAppContext) {
     let mut w = vim(cx, "vim-card", NOTE);
-    let title = NOTE.find("# Titre").unwrap();
-    place(&mut w, NOTE.find("Texte").unwrap());
+    let title = NOTE.find("# Title").unwrap();
+    place(&mut w, NOTE.find("Prose").unwrap());
     w.typed("gg");
     assert_eq!((w.caret(), w.front()), (title, Front::Card));
     w.typed("/year");
@@ -24,14 +24,14 @@ fn the_card_is_out_of_reach(cx: &mut TestAppContext) {
     w.typed("x");
     w.keys("enter escape");
     assert!(w.cell().is_none());
-    assert!(w.text().contains('x') && w.text().ends_with("# Titre\n\nTexte\n"));
+    assert!(w.text().contains('x') && w.text().ends_with("# Title\n\nProse\n"));
     assert_eq!(w.saved(), w.text());
 }
 
 #[gpui::test]
 fn gj_and_gk_follow_the_page(cx: &mut TestAppContext) {
-    let long = "mot ".repeat(200);
-    let mut w = vim(cx, "vim-gj", &format!("{long}\ncourt\n{long}\n"));
+    let long = "cat ".repeat(200);
+    let mut w = vim(cx, "vim-gj", &format!("{long}\nshort\n{long}\n"));
     let place_of = |w: &mut Window| {
         let at = w.caret();
         w.shell.read_with(w.cx, |s, cx| s.pane().editor.read(cx).glyph_at(at)).unwrap()
@@ -84,17 +84,17 @@ fn gj_and_gk_follow_the_page(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_cursor_stays_in_the_cells_of_a_table(cx: &mut TestAppContext) {
-    let table = "avant\n\n| a   | b   |\n| --- | --- |\n| un  | deux |\n";
+    let table = "above\n\n| a   | b   |\n| --- | --- |\n| go  | stop |\n";
     let mut w = vim(cx, "vim-table", table);
     w.typed("jj");
     assert_eq!(&w.text()[w.caret()..w.caret() + 1], "a");
     w.typed("j");
-    assert_eq!(&w.text()[w.caret()..w.caret() + 2], "un", "over the dashes, which are not shown");
+    assert_eq!(&w.text()[w.caret()..w.caret() + 2], "go", "over the dashes, which are not shown");
     w.typed("k");
     assert_eq!(&w.text()[w.caret()..w.caret() + 1], "a");
-    w.typed("jcwquatre");
+    w.typed("jcwfourth");
     w.keys("escape");
-    assert!(w.text().contains("| quatre |"), "{}", w.text());
+    assert!(w.text().contains("| fourth |"), "{}", w.text());
     let typed = w.text();
     w.typed("u");
     assert_eq!(w.text(), table, "the typing and the columns lined up around it are one step");

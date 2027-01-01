@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let (shell, root) = (&j.shell, &j.root);
     let cols = root.join("cols.csv");
-    let original = "id,name,score\n3,Zoé,10\n1,Max,\n2,Léa,9\n";
+    let original = "id,name,score\n3,Zoë,10\n1,Max,\n2,Ada,9\n";
     fs::write(&cols, original).unwrap();
     shell.update(cx, |s, cx| {
         let (notes, dirs, images) = vault::rescan(root, &[]);
@@ -23,64 +23,64 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         fs::read_to_string(&cols).unwrap()
     };
     let table_op = |cx: &mut gpui::VisualTestContext, op| sheet.update(cx, |sheet, cx| sheet.table_op(op, cx));
-    assert_eq!(all(cx), "id|name|score/3|Zoé|10/1|Max|/2|Léa|9");
+    assert_eq!(all(cx), "id|name|score/3|Zoë|10/1|Max|/2|Ada|9");
     cx.simulate_keystrokes("down right right");
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("de A à Z");
+    cx.simulate_input("sort A to Z");
     cx.simulate_keystrokes("enter");
-    assert_eq!(all(cx), "id|name|score/2|Léa|9/3|Zoé|10/1|Max|");
+    assert_eq!(all(cx), "id|name|score/2|Ada|9/3|Zoë|10/1|Max|");
     table_op(cx, editor::TableOp::SortDesc);
-    assert_eq!(all(cx), "id|name|score/3|Zoé|10/2|Léa|9/1|Max|");
+    assert_eq!(all(cx), "id|name|score/3|Zoë|10/2|Ada|9/1|Max|");
     let undo_len = sheet.read_with(cx, |sheet, _| sheet.undo_len());
     table_op(cx, editor::TableOp::SortDesc);
     assert_eq!(sheet.read_with(cx, |sheet, _| sheet.undo_len()), undo_len);
-    assert_eq!(on_disk(cx), "id,name,score\n3,Zoé,10\n2,Léa,9\n1,Max,\n");
+    assert_eq!(on_disk(cx), "id,name,score\n3,Zoë,10\n2,Ada,9\n1,Max,\n");
     cx.simulate_keystrokes("secondary-z secondary-z");
-    assert_eq!(all(cx), "id|name|score/3|Zoé|10/1|Max|/2|Léa|9");
+    assert_eq!(all(cx), "id|name|score/3|Zoë|10/1|Max|/2|Ada|9");
     assert_eq!(on_disk(cx), original, "undone, the file gets its bytes back");
     let width = |cx: &mut gpui::VisualTestContext| sheet.read_with(cx, |sheet, _| sheet.table().cols());
     table_op(cx, editor::TableOp::ColRight);
-    assert_eq!((width(cx), all(cx)), (4, "id|name|score/3|Zoé|10/1|Max|/2|Léa|9".to_string()));
+    assert_eq!((width(cx), all(cx)), (4, "id|name|score/3|Zoë|10/1|Max|/2|Ada|9".to_string()));
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(width(cx), 3);
     cx.simulate_keystrokes("secondary-home right");
     table_op(cx, editor::TableOp::ColLeft);
-    assert_eq!(all(cx), "id||name|score/3||Zoé|10/1||Max|/2||Léa|9");
-    assert_eq!(on_disk(cx), "id,,name,score\n3,,Zoé,10\n1,,Max,\n2,,Léa,9\n");
+    assert_eq!(all(cx), "id||name|score/3||Zoë|10/1||Max|/2||Ada|9");
+    assert_eq!(on_disk(cx), "id,,name,score\n3,,Zoë,10\n1,,Max,\n2,,Ada,9\n");
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!(all(cx), "id|name|score/3|Zoé|10/1|Max|/2|Léa|9");
+    assert_eq!(all(cx), "id|name|score/3|Zoë|10/1|Max|/2|Ada|9");
     assert_eq!(on_disk(cx), original);
     table_op(cx, editor::TableOp::DuplicateCol);
-    assert_eq!(all(cx), "id|name|name|score/3|Zoé|Zoé|10/1|Max|Max|/2|Léa|Léa|9");
+    assert_eq!(all(cx), "id|name|name|score/3|Zoë|Zoë|10/1|Max|Max|/2|Ada|Ada|9");
     cx.simulate_keystrokes("secondary-z");
     table_op(cx, editor::TableOp::MoveColLeft);
-    assert_eq!(all(cx), "id|score|name/3|10|Zoé/1||Max/2|9|Léa");
+    assert_eq!(all(cx), "id|score|name/3|10|Zoë/1||Max/2|9|Ada");
     assert_eq!(sheet.read_with(cx, |sheet, _| sheet.whereabouts().0), (0, 1));
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!(all(cx), "id|name|score/3|Zoé|10/1|Max|/2|Léa|9");
+    assert_eq!(all(cx), "id|name|score/3|Zoë|10/1|Max|/2|Ada|9");
     cx.simulate_keystrokes("secondary-home");
     table_op(cx, editor::TableOp::MoveColLeft);
     table_op(cx, editor::TableOp::MoveRowUp);
-    assert_eq!(all(cx), "id|name|score/3|Zoé|10/1|Max|/2|Léa|9");
+    assert_eq!(all(cx), "id|name|score/3|Zoë|10/1|Max|/2|Ada|9");
     cx.simulate_keystrokes("down");
     table_op(cx, editor::TableOp::MoveRowDown);
-    assert_eq!(all(cx), "id|name|score/1|Max|/3|Zoé|10/2|Léa|9");
+    assert_eq!(all(cx), "id|name|score/1|Max|/3|Zoë|10/2|Ada|9");
     table_op(cx, editor::TableOp::DeleteCol);
-    assert_eq!(all(cx), "name|score/Max|/Zoé|10/Léa|9");
+    assert_eq!(all(cx), "name|score/Max|/Zoë|10/Ada|9");
     cx.simulate_keystrokes("secondary-a");
     table_op(cx, editor::TableOp::DeleteCol);
-    assert_eq!(all(cx), "name|score/Max|/Zoé|10/Léa|9", "not every column can be deleted");
+    assert_eq!(all(cx), "name|score/Max|/Zoë|10/Ada|9", "not every column can be deleted");
     cx.simulate_keystrokes("secondary-z secondary-z");
-    assert_eq!(all(cx), "id|name|score/3|Zoé|10/1|Max|/2|Léa|9");
+    assert_eq!(all(cx), "id|name|score/3|Zoë|10/1|Max|/2|Ada|9");
     assert_eq!(on_disk(cx), original);
     sheet.update(cx, |sheet, cx| sheet.toggle_header(cx));
     cx.simulate_keystrokes("secondary-home");
     table_op(cx, editor::TableOp::SortAsc);
-    assert_eq!(all(cx), "1|Max|/2|Léa|9/3|Zoé|10/id|name|score");
+    assert_eq!(all(cx), "1|Max|/2|Ada|9/3|Zoë|10/id|name|score");
     cx.simulate_keystrokes("secondary-z");
     sheet.update(cx, |sheet, cx| sheet.toggle_header(cx));
-    assert_eq!(all(cx), "id|name|score/3|Zoé|10/1|Max|/2|Léa|9");
-    let one = root.join("une.csv");
+    assert_eq!(all(cx), "id|name|score/3|Zoë|10/1|Max|/2|Ada|9");
+    let one = root.join("one.csv");
     fs::write(&one, "a,b\n").unwrap();
     shell.update(cx, |s, cx| {
         let (notes, dirs, images) = vault::rescan(root, &[]);
@@ -103,7 +103,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(sheet.read_with(cx, |sheet, _| sheet.undo_len()), undone + 1);
 
     let csv = root.join("data.csv");
-    fs::write(&csv, b"nom;age\nAna\xefs;31\nBob;27\n").unwrap();
+    fs::write(&csv, b"name;age\nZo\xeb;31\nBob;27\n").unwrap();
     shell.update(cx, |s, cx| {
         let (notes, dirs, images) = vault::rescan(root, &[]);
         s.sync(notes, dirs, images, cx);
@@ -112,7 +112,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().expect("the table is shown"));
     let format = sheet.read_with(cx, |sheet, _| sheet.format());
     assert_eq!((format.delimiter, format.encoding, format.header), (b';', table::Encoding::Windows1252, true));
-    assert_eq!(sheet.read_with(cx, |sheet, _| sheet.table().cell(1, 0).to_string()), "Anaïs");
+    assert_eq!(sheet.read_with(cx, |sheet, _| sheet.table().cell(1, 0).to_string()), "Zoë");
     let (lines, columns) = sheet.update(cx, |sheet, _| sheet.unmeasured());
     assert_eq!((lines, columns), (1..3, 0..2));
     shell.update_in(cx, |s, window, cx| {
@@ -123,28 +123,28 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         |cx: &mut gpui::VisualTestContext, r, c| sheet.read_with(cx, |sheet, _| sheet.table().cell(r, c).to_string());
     let word = if cfg!(target_os = "macos") { "alt" } else { "ctrl" };
     cx.simulate_keystrokes("down right");
-    cx.simulate_input("zéro 2");
+    cx.simulate_input("café 2");
     cx.simulate_keystrokes(&format!("home {word}-shift-right"));
     cx.simulate_input("3");
     cx.simulate_keystrokes("delete enter");
     assert_eq!(cell(cx, 1, 1), "32");
     cx.simulate_keystrokes("up shift-left shift-down");
     cx.simulate_keystrokes("secondary-c");
-    assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("Anaïs\t32\nBob\t27"));
+    assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("Zoë\t32\nBob\t27"));
     cx.simulate_keystrokes("down");
     cx.simulate_keystrokes("secondary-v");
-    assert_eq!((cell(cx, 2, 0), cell(cx, 3, 1)), ("Anaïs".into(), "27".into()));
+    assert_eq!((cell(cx, 2, 0), cell(cx, 3, 1)), ("Zoë".into(), "27".into()));
     assert_eq!(sheet.read_with(cx, |sheet, _| sheet.table().rows()), 4);
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(sheet.read_with(cx, |sheet, _| sheet.table().rows()), 3);
     cx.executor().advance_clock(Duration::from_secs(1));
     cx.run_until_parked();
-    assert_eq!(fs::read(&csv).unwrap(), b"nom;age\nAna\xefs;32\nBob;27\n");
+    assert_eq!(fs::read(&csv).unwrap(), b"name;age\nZo\xeb;32\nBob;27\n");
     cx.simulate_keystrokes("secondary-home");
     sheet.update(cx, |sheet, cx| sheet.copy_as(table::Style::Markdown, cx));
     assert_eq!(
         cx.read_from_clipboard().and_then(|c| c.text()).as_deref().map(|t| t.lines().next().unwrap_or("").to_string()),
-        Some("| nom | age |".to_string())
+        Some("| name | age |".to_string())
     );
     sheet.update(cx, |sheet, cx| sheet.export(table::Style::Json, cx));
     assert!(root.join("data.json").is_file());
@@ -156,11 +156,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_click(second, secondary_key());
     assert_eq!(picked(cx), [(1..2, 0..1), (2..3, 1..2)]);
     cx.simulate_keystrokes("secondary-c");
-    assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("Anaïs\n27"));
+    assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("Zoë\n27"));
     cx.simulate_keystrokes("delete");
     assert_eq!((cell(cx, 1, 0), cell(cx, 2, 1), cell(cx, 1, 1)), (String::new(), String::new(), "32".to_string()));
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!((cell(cx, 1, 0), cell(cx, 2, 1)), ("Anaïs".to_string(), "27".to_string()));
+    assert_eq!((cell(cx, 1, 0), cell(cx, 2, 1)), ("Zoë".to_string(), "27".to_string()));
     cx.simulate_click(first, gpui::Modifiers::none());
     assert_eq!(picked(cx), [(1..2, 0..1)]);
     let size =
@@ -175,14 +175,14 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("ctrl-space secondary-delete");
     assert_eq!((size(cx), cell(cx, 0, 0), cell(cx, 1, 0)), ((3, 1), "age".to_string(), "32".to_string()));
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!((size(cx), cell(cx, 0, 0)), ((3, 2), "nom".to_string()));
+    assert_eq!((size(cx), cell(cx, 0, 0)), ((3, 2), "name".to_string()));
     cx.simulate_click(first, gpui::Modifiers::none());
     cx.simulate_keystrokes("shift-space");
     assert_eq!(picked(cx), [(1..2, 0..2)]);
     cx.simulate_keystrokes("secondary-shift-backspace");
     assert_eq!((size(cx), cell(cx, 1, 0)), ((2, 2), "Bob".to_string()));
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!((size(cx), cell(cx, 1, 0)), ((3, 2), "Anaïs".to_string()));
+    assert_eq!((size(cx), cell(cx, 1, 0)), ((3, 2), "Zoë".to_string()));
     let long = root.join("long.csv");
     fs::write(&long, (0..400).map(|i| format!("{i};a{i};b{i};c{i}\n")).collect::<String>()).unwrap();
     shell.update(cx, |s, cx| {
@@ -206,16 +206,16 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
 
     sheet.update(cx, |sheet, cx| sheet.reformat(Some(table::Format { delimiter: b',', ..sheet.format() }), cx));
     assert_eq!(sheet.read_with(cx, |sheet, _| sheet.table().cols()), 1);
-    assert_eq!(sheet.read_with(cx, |sheet, _| sheet.table().cell(0, 0).to_string()), "nom;age");
+    assert_eq!(sheet.read_with(cx, |sheet, _| sheet.table().cell(0, 0).to_string()), "name;age");
     shell.update(cx, |s, cx| {
-        s.open_note(&root.join("Racine.md"), cx);
+        s.open_note(&root.join("Topmost.md"), cx);
     });
     shell.update(cx, |s, cx| s.open_note(&csv, cx));
     let delimiter = shell.read_with(cx, |s, cx| s.shown_sheet().unwrap().read(cx).format().delimiter);
     assert_eq!(delimiter, b',');
 
     let fonts = root.join("fonts.csv");
-    fs::write(&fonts, "id,ville,age\nA-1,Saint-Rémy-de-Provence,30\nA-2,Lyon,-4\n").unwrap();
+    fs::write(&fonts, "id,town,age\nA-1,Berwick-upon-Tweed,30\nA-2,York,-4\n").unwrap();
     shell.update(cx, |s, cx| {
         let (notes, dirs, images) = vault::rescan(root, &[]);
         s.sync(notes, dirs, images, cx);
@@ -229,9 +229,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(mono(cx), [true, false, true, false]);
     shell.update_in(cx, |s, window, cx| window.focus(&s.shown_sheet().unwrap().focus_handle(cx), cx));
     cx.simulate_keystrokes("down right right");
-    cx.simulate_input("trente");
+    cx.simulate_input("thirty");
     cx.simulate_keystrokes("enter");
-    assert_eq!(sheet.read_with(cx, |sheet, _| sheet.table().cell(1, 2).to_string()), "trente");
+    assert_eq!(sheet.read_with(cx, |sheet, _| sheet.table().cell(1, 2).to_string()), "thirty");
     assert_eq!(mono(cx), [true, false, true, false]);
     sheet.update(cx, |sheet, cx| sheet.table_op(editor::TableOp::ColRight, cx));
     assert_eq!(mono(cx), [true, false, false, false]);
@@ -246,10 +246,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         Some("| a   | b   |\n| --- | --- |\n| 1   | 2   |")
     );
     shell.update_in(cx, |s, window, cx| {
-        s.new_note("autre\n\n".into(), cx);
+        s.new_note("other\n\n".into(), cx);
         window.focus(&s.pane().editor.focus_handle(cx), cx);
     });
     cx.simulate_keystrokes("secondary-end secondary-v");
     let pasted = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
-    assert_eq!(pasted, "autre\n\n| a   | b   |\n| --- | --- |\n| 1   | 2   |");
+    assert_eq!(pasted, "other\n\n| a   | b   |\n| --- | --- |\n| 1   | 2   |");
 }

@@ -396,7 +396,7 @@ mod tests {
         assert!(trusted(&format!("{repo}/releases/download/v0.2.2/stacks-macos.dmg")));
         assert!(!trusted("http://github.com/jag3773/stacks/releases/download/v1/a"));
         assert!(!trusted(&format!("{repo}-evil/releases/download/v1/a")));
-        assert!(!trusted("https://github.com/autre/stacks/releases/download/v1/a"));
+        assert!(!trusted("https://github.com/other/stacks/releases/download/v1/a"));
         assert!(!trusted("file:///tmp/a.pkg.tar.zst"));
     }
 
@@ -443,7 +443,7 @@ mod tests {
         assert_eq!(parse_state(&state_text(5, &bare)), (5, bare));
         assert_eq!(parse_state("1730000000\n0.2.0\n").1.version, "0.2.0");
         assert_eq!(parse_state(""), (0, Release::default()));
-        assert_eq!(parse_state("pas un nombre\n0.2.0").0, 0);
+        assert_eq!(parse_state("not a number\n0.2.0").0, 0);
     }
 
     #[cfg(target_os = "macos")]
@@ -457,21 +457,21 @@ mod tests {
             fs::create_dir_all(program(root).parent().unwrap()).unwrap();
             fs::write(program(root), text).unwrap();
         };
-        write(&dir.join("image"), "nouvelle");
+        write(&dir.join("image"), "new one");
         let dmg = dir.join("new.dmg");
         run(Command::new("hdiutil")
             .args(["create", "-volname", "Stacks", "-format", "UDZO", "-srcfolder"])
             .arg(dir.join("image"))
             .arg(&dmg))
         .unwrap();
-        write(&dir.join("Applications"), "ancienne");
+        write(&dir.join("Applications"), "old one");
         let installed = dir.join("Applications/Stacks.app");
         replace_app(&dmg, &installed).unwrap();
-        assert_eq!(fs::read_to_string(program(&dir.join("Applications"))).unwrap(), "nouvelle");
+        assert_eq!(fs::read_to_string(program(&dir.join("Applications"))).unwrap(), "new one");
         let left: Vec<_> = fs::read_dir(dir.join("Applications")).unwrap().flatten().collect();
         assert_eq!(left.len(), 1, "neither .new nor .old may be left");
-        fs::write(dir.join("bad.dmg"), "pas un disque").unwrap();
+        fs::write(dir.join("bad.dmg"), "not a disk").unwrap();
         assert!(replace_app(&dir.join("bad.dmg"), &installed).is_err());
-        assert_eq!(fs::read_to_string(program(&dir.join("Applications"))).unwrap(), "nouvelle");
+        assert_eq!(fs::read_to_string(program(&dir.join("Applications"))).unwrap(), "new one");
     }
 }

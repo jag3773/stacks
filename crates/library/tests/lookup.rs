@@ -148,7 +148,7 @@ fn a_pmid_is_completed_through_its_doi() {
     assert_eq!(r.authors[0], "Fernando P. Polack", "Crossref's full names lead");
     assert_eq!(r.journal.as_deref(), Some("New England Journal of Medicine"));
     assert_eq!(r.pages.as_deref(), Some("2603-2615"), "PubMed fills what Crossref lacks");
-    assert_eq!((r.pmid.as_deref(), r.source.as_str()), (Some("33301246"), "Crossref et PubMed"));
+    assert_eq!((r.pmid.as_deref(), r.source.as_str()), (Some("33301246"), "Crossref and PubMed"));
     assert_eq!(r.accessed, None);
 }
 

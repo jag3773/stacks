@@ -12,7 +12,6 @@ use library::{
 };
 use logic::{
     front::{PropertyValue, set_property},
-    lang::in_english,
     path::VaultPath,
 };
 
@@ -48,7 +47,7 @@ impl Vault {
             self.files.keys().find(|p| p.rsplit('/').next() == Some(name)).map(|p| path(p))
         };
         let options = ImportOptions { settings: &self.settings, choices, find_attachment: &find };
-        in_english(|| plan_import(importer, importer.parse(bytes).unwrap(), &self.notes(), &options)).unwrap()
+        plan_import(importer, importer.parse(bytes).unwrap(), &self.notes(), &options).unwrap()
     }
 
     pub fn apply(&mut self, plan: &ImportPlan, most: usize) {

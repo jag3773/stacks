@@ -549,10 +549,10 @@ mod tests {
         assert_eq!(counts("2\t1\n"), Some((2, 1)));
         assert_eq!(counts("0\t0"), Some((0, 0)));
         assert_eq!(counts("fatal: no upstream"), None);
-        let listed = "100644 f0f2 1\tNé.md\x00100644 3b18 2\tNé.md\x00100644 c995 3\tNé.md\x00100644 587b 1\tdir/gone.md\x00100644 cf76 3\tdir/gone.md\0";
+        let listed = "100644 f0f2 1\tCafé.md\x00100644 3b18 2\tCafé.md\x00100644 c995 3\tCafé.md\x00100644 587b 1\tdir/gone.md\x00100644 cf76 3\tdir/gone.md\0";
         assert_eq!(
             unmerged(listed),
-            [("Né.md".to_string(), [true, true, true]), ("dir/gone.md".to_string(), [true, false, true])]
+            [("Café.md".to_string(), [true, true, true]), ("dir/gone.md".to_string(), [true, false, true])]
         );
         assert!(unmerged("").is_empty());
     }
@@ -581,10 +581,10 @@ mod tests {
         );
         assert_eq!(conflict_path(Path::new("Note.md"), "2026-10-09", ""), Path::new("Note (conflict 2026-10-09).md"));
         assert_eq!(
-            conflict_path(Path::new("sans extension"), "2026-10-09", "pc"),
-            Path::new("sans extension (conflict 2026-10-09 pc)")
+            conflict_path(Path::new("no extension"), "2026-10-09", "pc"),
+            Path::new("no extension (conflict 2026-10-09 pc)")
         );
-        for (host, stem) in [("laptop", "Note"), ("", "Mon (projet)")] {
+        for (host, stem) in [("laptop", "Note"), ("", "My (project)")] {
             let copy = conflict_path(&Path::new("dir").join(format!("{stem}.md")), "2026-10-09", host);
             let copy = copy.file_stem().unwrap().to_string_lossy();
             assert_eq!(logic::health::conflict_of(&copy), Some(stem));
@@ -625,9 +625,9 @@ mod tests {
     #[test]
     fn names_the_folder_of_a_clone() {
         assert_eq!(folder_of("git@github.com:me/notes.git"), "notes");
-        assert_eq!(folder_of("https://example.org/me/Mes notes/"), "Mes notes");
+        assert_eq!(folder_of("https://example.org/me/My notes/"), "My notes");
         assert_eq!(folder_of("/srv/git/vault.git"), "vault");
-        assert_eq!(folder_of(r"C:\Users\moi\dépôts\notes.git"), "notes");
+        assert_eq!(folder_of(r"C:\Users\me\café\notes.git"), "notes");
         assert_eq!(folder_of(""), "vault");
     }
 
@@ -644,9 +644,9 @@ mod tests {
             fs::create_dir_all(&remote).unwrap();
             fs::create_dir_all(&a).unwrap();
             run(&remote, &["init", "--bare", "-b", "main"]).unwrap();
-            fs::write(a.join("Note.md"), "# Note\n\nun\ndeux\ntrois\n").unwrap();
+            fs::write(a.join("Note.md"), "# Note\n\none\ntwo\nthree\n").unwrap();
             fs::create_dir_all(a.join(".trash")).unwrap();
-            fs::write(a.join(".trash/Vieille.md"), "jetée").unwrap();
+            fs::write(a.join(".trash/Old.md"), "thrown away").unwrap();
             assert_eq!(linked(&a), Ok(false));
             connect(&a, remote.to_str().unwrap()).unwrap();
             assert_eq!(linked(&a), Ok(true));
@@ -687,10 +687,10 @@ mod tests {
         assert!(lab.b.join("Note.md").is_file() && !lab.b.join(".trash").exists());
         let idle = lab.sync(&lab.a);
         assert_eq!((idle.sent, idle.received, idle.conflicts.len()), (0, 0, 0));
-        fs::write(lab.a.join("Note.md"), "# Note\n\nUN\ndeux\ntrois\n").unwrap();
-        fs::write(lab.a.join("Chez A.md"), "a").unwrap();
-        fs::write(lab.b.join("Note.md"), "# Note\n\nun\ndeux\nTROIS\n").unwrap();
-        fs::write(lab.b.join("Né chez B.md"), "b").unwrap();
+        fs::write(lab.a.join("Note.md"), "# Note\n\nONE\ntwo\nthree\n").unwrap();
+        fs::write(lab.a.join("From A.md"), "a").unwrap();
+        fs::write(lab.b.join("Note.md"), "# Note\n\none\ntwo\nTHREE\n").unwrap();
+        fs::write(lab.b.join("Café from B.md"), "b").unwrap();
         let sent = lab.sync(&lab.a);
         assert_eq!((sent.sent, sent.received), (2, 0));
         let both = lab.sync(&lab.b);
@@ -698,27 +698,27 @@ mod tests {
         let last = lab.sync(&lab.a);
         assert_eq!((last.sent, last.received), (0, 2));
         assert_eq!(lab.files(&lab.a), lab.files(&lab.b));
-        assert_eq!(fs::read_to_string(lab.a.join("Note.md")).unwrap(), "# Note\n\nUN\ndeux\nTROIS\n");
-        assert!(lab.a.join("Né chez B.md").is_file());
+        assert_eq!(fs::read_to_string(lab.a.join("Note.md")).unwrap(), "# Note\n\nONE\ntwo\nTHREE\n");
+        assert!(lab.a.join("Café from B.md").is_file());
     }
 
     #[test]
     fn a_conflict_keeps_both_versions() {
         let lab = Lab::new("conflict");
-        fs::write(lab.b.join("Autre.md"), "x\n").unwrap();
+        fs::write(lab.b.join("Other.md"), "x\n").unwrap();
         lab.sync(&lab.b);
         lab.sync(&lab.a);
-        fs::write(lab.a.join("Note.md"), "# Note\n\nun\nA\ntrois\n").unwrap();
-        fs::remove_file(lab.a.join("Autre.md")).unwrap();
-        fs::write(lab.b.join("Note.md"), "# Note\n\nun\nB\ntrois\n").unwrap();
-        fs::write(lab.b.join("Autre.md"), "x\nécrit chez B\n").unwrap();
+        fs::write(lab.a.join("Note.md"), "# Note\n\none\nA\nthree\n").unwrap();
+        fs::remove_file(lab.a.join("Other.md")).unwrap();
+        fs::write(lab.b.join("Note.md"), "# Note\n\none\nB\nthree\n").unwrap();
+        fs::write(lab.b.join("Other.md"), "x\nwritten at café B\n").unwrap();
         lab.sync(&lab.a);
         let merged = lab.sync(&lab.b);
         let other = lab.b.join("Note (conflict 2026-10-09 pc).md");
         assert_eq!(merged.conflicts, std::slice::from_ref(&other));
-        assert_eq!(fs::read_to_string(lab.b.join("Note.md")).unwrap(), "# Note\n\nun\nB\ntrois\n");
-        assert_eq!(fs::read_to_string(&other).unwrap(), "# Note\n\nun\nA\ntrois\n");
-        assert_eq!(fs::read_to_string(lab.b.join("Autre.md")).unwrap(), "x\nécrit chez B\n");
+        assert_eq!(fs::read_to_string(lab.b.join("Note.md")).unwrap(), "# Note\n\none\nB\nthree\n");
+        assert_eq!(fs::read_to_string(&other).unwrap(), "# Note\n\none\nA\nthree\n");
+        assert_eq!(fs::read_to_string(lab.b.join("Other.md")).unwrap(), "x\nwritten at café B\n");
         lab.sync(&lab.a);
         assert_eq!(lab.files(&lab.a), lab.files(&lab.b));
         assert!(lab.files(&lab.a).iter().all(|(_, text)| !text.contains("<<<<<<<")));
@@ -727,7 +727,7 @@ mod tests {
         lab.sync(&lab.a);
         let again = lab.sync(&lab.b);
         assert_eq!(again.conflicts, [lab.b.join("Note (conflict 2026-10-09 pc) 2.md")]);
-        assert_eq!(fs::read_to_string(&other).unwrap(), "# Note\n\nun\nA\ntrois\n");
+        assert_eq!(fs::read_to_string(&other).unwrap(), "# Note\n\none\nA\nthree\n");
     }
 
     #[test]
@@ -768,14 +768,14 @@ mod tests {
     #[test]
     fn what_is_typed_while_fetching_is_merged_too() {
         let lab = Lab::new("typing");
-        fs::write(lab.b.join("Reçue.md"), "de B").unwrap();
+        fs::write(lab.b.join("Façade.md"), "from B").unwrap();
         lab.sync(&lab.b);
         save(&lab.a).unwrap();
         fetch(&lab.a).unwrap();
-        fs::write(lab.a.join("Note.md"), "# Note\n\ntapé pendant la réception\n").unwrap();
+        fs::write(lab.a.join("Note.md"), "# Note\n\ntyped while receiving\n").unwrap();
         let merged = merge(&lab.a, "2026-10-09", "pc").unwrap();
         assert_eq!((merged.received, merged.ahead), (1, true));
-        assert_eq!(fs::read_to_string(lab.a.join("Note.md")).unwrap(), "# Note\n\ntapé pendant la réception\n");
+        assert_eq!(fs::read_to_string(lab.a.join("Note.md")).unwrap(), "# Note\n\ntyped while receiving\n");
         assert_eq!(push(&lab.a), Ok(Pushed::Done));
     }
 
@@ -784,15 +784,15 @@ mod tests {
         let lab = Lab::new("odd");
         let head = run(&lab.a, &["rev-parse", "HEAD"]).unwrap();
         run(&lab.a, &["checkout", "--detach", "-q"]).unwrap();
-        fs::write(lab.a.join("Note.md"), "en cours").unwrap();
+        fs::write(lab.a.join("Note.md"), "in progress").unwrap();
         assert_eq!(save(&lab.a), Err(Fail::Odd(Odd::Detached)));
         assert_eq!(run(&lab.a, &["rev-parse", "HEAD"]).unwrap(), head);
-        assert_eq!(fs::read_to_string(lab.a.join("Note.md")).unwrap(), "en cours");
+        assert_eq!(fs::read_to_string(lab.a.join("Note.md")).unwrap(), "in progress");
         let lock = lab.b.join(".git/index.lock");
         fs::write(&lock, "").unwrap();
         assert_eq!(save(&lab.b), Err(Fail::Odd(Odd::Locked)));
         fs::remove_file(lock).unwrap();
-        let inner = lab.b.join("sous-dossier");
+        let inner = lab.b.join("subfolder");
         fs::create_dir_all(&inner).unwrap();
         assert_eq!(linked(&inner), Err(Fail::Odd(Odd::Inside)));
         let plain = lab.base.join("plain");
@@ -808,7 +808,7 @@ mod tests {
         let base = TempDir::new("git-ignore");
         let file = base.join(".gitignore");
         for (known, after) in [
-            (&b"priv\xe9/\nkeys"[..], Some(&b"priv\xe9/\nkeys\n.trash/\n"[..])),
+            (&b"caf\xe9/\nkeys"[..], Some(&b"caf\xe9/\nkeys\n.trash/\n"[..])),
             (b"a/\r\nb/\r\n", Some(b"a/\r\nb/\r\n.trash/\r\n")),
             (b"", Some(b".trash/\n")),
             (b"a\n.trash/\r\nb", None),

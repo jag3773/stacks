@@ -69,7 +69,7 @@ mod tests {
         assert_eq!(ellipsize("é🎉 漢字 x", 4., width), "é🎉…");
         assert_eq!(ellipsize("aa  bbbb", 5., width), "aa…");
         for room in 0..12 {
-            let cut = ellipsize("Profonde note à é🎉漢", room as f32, width);
+            let cut = ellipsize("Deeper note, à é🎉漢", room as f32, width);
             assert!(width(&cut) <= room as f32, "{room}: {cut}");
         }
     }
@@ -80,8 +80,8 @@ mod tests {
         assert_eq!(split_ext("photo.PNG"), ("photo", ".PNG"));
         assert_eq!(split_ext("archive.tar.gz"), ("archive.tar", ".gz"));
         assert_eq!(split_ext(".gitignore"), (".gitignore", ""));
-        assert_eq!(split_ext("sans extension"), ("sans extension", ""));
-        assert_eq!(split_ext("fin."), ("fin.", ""));
+        assert_eq!(split_ext("no extension"), ("no extension", ""));
+        assert_eq!(split_ext("end."), ("end.", ""));
         assert_eq!(split_ext(""), ("", ""));
         assert_eq!(split_ext("é 漢字 🎉.pdf"), ("é 漢字 🎉", ".pdf"));
     }

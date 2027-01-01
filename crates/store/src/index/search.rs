@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn letters_without_spaces_are_set_apart() {
-        assert_eq!(spread("Jean 3:16 été"), "Jean 3:16 été");
+        assert_eq!(spread("John 3:16 café"), "John 3:16 café");
         assert_eq!(spread("起初神"), " 起 初 神");
         assert_eq!(spread("ព្រះ").matches(' ').count(), 2);
     }

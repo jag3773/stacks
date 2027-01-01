@@ -536,80 +536,80 @@ mod tests {
     fn finds_broken_links_with_their_line_and_closest_name() {
         let notes = [
             note(
-                "/v/Recettes.md",
-                "---\ntags: [x]\n---\n# Recettes\n\nvoir [[Recetes]] et [[Courses]]\n```\n[[Dans du code]]\n```\n[[Rien du tout|là]]\n",
+                "/v/Recipes.md",
+                "---\ntags: [x]\n---\n# Recipes\n\nsee [[Recpes]] and [[Groceries]]\n```\n[[Inside code]]\n```\n[[Nothing here|there]]\n",
             ),
-            note("/v/Courses.md", "# Courses\n[[Recettes]]\n"),
-            note("/v/Thème.md", "# Thème\n[[thème sombre]] [[Projets]] [[photo.png]] [[Recettes#Desserts]]\n"),
-            note("/v/Thème sombre.md", "x [[Thème]]"),
+            note("/v/Groceries.md", "# Groceries\n[[Recipes]]\n"),
+            note("/v/Café.md", "# Café\n[[café menu]] [[Projects]] [[photo.png]] [[Recipes#Desserts]]\n"),
+            note("/v/Café menu.md", "x [[Café]]"),
         ];
         let files = [file("/v/img/photo.png", 10, FileKind::Picture)];
-        let dirs = [PathBuf::from("/v/Projets")];
+        let dirs = [PathBuf::from("/v/Projects")];
         let broken = of(&scan_of(&notes, &files, &dirs), Kind::BrokenLink);
         assert_eq!(
             broken,
             [
                 Finding::BrokenLink {
-                    note: "/v/Recettes.md".into(),
+                    note: "/v/Recipes.md".into(),
                     row: 5,
-                    target: "Recetes".into(),
-                    closest: vec!["Recettes".into()]
+                    target: "Recpes".into(),
+                    closest: vec!["Recipes".into()]
                 },
                 Finding::BrokenLink {
-                    note: "/v/Recettes.md".into(),
+                    note: "/v/Recipes.md".into(),
                     row: 9,
-                    target: "Rien du tout".into(),
+                    target: "Nothing here".into(),
                     closest: vec![]
                 },
             ]
         );
-        assert!(broken.iter().all(|f| matches!(f, Finding::BrokenLink { note, .. } if note.ends_with("Recettes.md"))));
+        assert!(broken.iter().all(|f| matches!(f, Finding::BrokenLink { note, .. } if note.ends_with("Recipes.md"))));
     }
 
     #[test]
     fn closest_names_fold_case_and_accents_and_keep_ties() {
-        let names = ["Réunion", "Reunions", "Projet", "Projets", "Journal"];
-        assert_eq!(closest("reunion", names), ["Réunion"]);
-        assert_eq!(closest("Projt", names), ["Projet"]);
-        assert_eq!(closest("Projetz", names), ["Projet", "Projets"]);
-        assert!(closest("Zèbre", names).is_empty());
+        let names = ["Résumé", "Resumes", "Project", "Projects", "Journal"];
+        assert_eq!(closest("resume", names), ["Résumé"]);
+        assert_eq!(closest("Projct", names), ["Project"]);
+        assert_eq!(closest("Projectz", names), ["Project", "Projects"]);
+        assert!(closest("Naïve", names).is_empty());
         assert!(closest("ab", ["xy"]).is_empty());
-        assert_eq!(edits("chat", "chats"), 1);
+        assert_eq!(edits("cat", "cats"), 1);
         assert_eq!(edits("kitten", "sitting"), 3);
     }
 
     #[test]
     fn a_link_to_a_template_is_its_own_finding() {
-        let notes = [note("/v/Templates/Réunion.md", "# {{title}}"), note("/v/Lundi.md", "# Lundi\n[[Réunion]]\n")];
+        let notes = [note("/v/Templates/Meeting.md", "# {{title}}"), note("/v/Monday.md", "# Monday\n[[Meeting]]\n")];
         let found = scan_of(&notes, &[], &[]);
         assert_eq!(
             of(&found, Kind::TemplateLink),
             [Finding::TemplateLink {
-                note: "/v/Lundi.md".into(),
+                note: "/v/Monday.md".into(),
                 row: 1,
-                target: "Réunion".into(),
-                template: "/v/Templates/Réunion.md".into()
+                target: "Meeting".into(),
+                template: "/v/Templates/Meeting.md".into()
             }]
         );
         assert!(of(&found, Kind::BrokenLink).is_empty());
-        assert!(found.iter().all(|f| place(f).0 != Path::new("/v/Templates/Réunion.md")));
+        assert!(found.iter().all(|f| place(f).0 != Path::new("/v/Templates/Meeting.md")));
     }
 
     #[test]
     fn same_name_or_alias_in_several_notes() {
         let notes = [
-            note("/v/a/Idées.md", "# Idées\n[[b]]"),
-            note("/v/b/idées.md", "# idées\n"),
-            note("/v/Appli.md", "---\naliases: [Stacks, App]\n---\n# Appli\n"),
+            note("/v/a/Cafés.md", "# Cafés\n[[b]]"),
+            note("/v/b/cafés.md", "# cafés\n"),
+            note("/v/Applet.md", "---\naliases: [Stacks, App]\n---\n# Applet\n"),
             note("/v/App.md", "# App\n"),
-            note("/v/Seule.md", "---\naliases: [Seule]\n---\n"),
+            note("/v/Alone.md", "---\naliases: [Alone]\n---\n"),
         ];
         assert_eq!(
             of(&scan_of(&notes, &[], &[]), Kind::SameName),
             [
-                Finding::SameName { name: "app".into(), notes: vec!["/v/App.md".into(), "/v/Appli.md".into()] },
+                Finding::SameName { name: "app".into(), notes: vec!["/v/App.md".into(), "/v/Applet.md".into()] },
                 Finding::SameName {
-                    name: "idées".into(), notes: vec!["/v/a/Idées.md".into(), "/v/b/idées.md".into()]
+                    name: "cafés".into(), notes: vec!["/v/a/Cafés.md".into(), "/v/b/cafés.md".into()]
                 },
             ]
         );
@@ -620,14 +620,14 @@ mod tests {
         assert_eq!(conflict_of("Note (conflict 2026-10-09 laptop)"), Some("Note"));
         assert_eq!(conflict_of("Note (conflict 2026-10-09)"), Some("Note"));
         assert_eq!(conflict_of("Note (conflict 2026-10-09 pc) 2"), Some("Note"));
-        assert_eq!(conflict_of("Mon (projet) (conflict 2026-10-09 pc)"), Some("Mon (projet)"));
-        assert_eq!(conflict_of("Note (conflict hier)"), None);
-        assert_eq!(conflict_of("Note (conflict 2026-10-09) bis"), None);
+        assert_eq!(conflict_of("My (project) (conflict 2026-10-09 pc)"), Some("My (project)"));
+        assert_eq!(conflict_of("Note (conflict yesterday)"), None);
+        assert_eq!(conflict_of("Note (conflict 2026-10-09) again"), None);
         assert_eq!(conflict_of(" (conflict 2026-10-09)"), None);
         let notes = [
             note("/v/Note.md", "# Note\n"),
             note("/v/Note (conflict 2026-10-09 pc).md", "# Note\n"),
-            note("/v/Partie (conflict 2026-10-09).md", ""),
+            note("/v/Part (conflict 2026-10-09).md", ""),
         ];
         let files = [file("/v/a (conflict 2026-10-09 pc).png", 1, FileKind::Picture)];
         assert_eq!(
@@ -637,7 +637,7 @@ mod tests {
                     copy: "/v/Note (conflict 2026-10-09 pc).md".into(),
                     original: Some("/v/Note.md".into())
                 },
-                Finding::Conflict { copy: "/v/Partie (conflict 2026-10-09).md".into(), original: None },
+                Finding::Conflict { copy: "/v/Part (conflict 2026-10-09).md".into(), original: None },
                 Finding::Conflict { copy: "/v/a (conflict 2026-10-09 pc).png".into(), original: None },
             ]
         );
@@ -645,14 +645,14 @@ mod tests {
 
     #[test]
     fn front_matter_that_cannot_be_read() {
-        assert_eq!(bad_front_matter("# Pas de front matter\n"), None);
-        assert_eq!(bad_front_matter("---\ntags: [a]\naliases:\n  - b\n- c\n# note\n\n---\ntexte"), None);
-        assert_eq!(bad_front_matter("---\ntags: [a]\npas de clé\n---\n"), Some(2));
-        assert_eq!(bad_front_matter("---\ntags: a\n\nfin sans fermeture\n"), Some(0));
-        let notes = [note("/v/Cassée.md", "---\ntitre: a\noups\n---\n# Cassée\ntexte [[Cassée]]")];
+        assert_eq!(bad_front_matter("# No front matter\n"), None);
+        assert_eq!(bad_front_matter("---\ntags: [a]\naliases:\n  - b\n- c\n# note\n\n---\ntext"), None);
+        assert_eq!(bad_front_matter("---\ntags: [a]\nno key\n---\n"), Some(2));
+        assert_eq!(bad_front_matter("---\ntags: a\n\nend without closing\n"), Some(0));
+        let notes = [note("/v/Broken.md", "---\ntitle: a\noops\n---\n# Broken\ntext [[Broken]]")];
         assert_eq!(
             of(&scan_of(&notes, &[], &[]), Kind::BadFrontMatter),
-            [Finding::BadFrontMatter { note: "/v/Cassée.md".into(), row: 2 }]
+            [Finding::BadFrontMatter { note: "/v/Broken.md".into(), row: 2 }]
         );
     }
 
@@ -660,10 +660,10 @@ mod tests {
     fn empty_means_nothing_past_the_title() {
         assert!(is_empty(""));
         assert!(is_empty("\n\n  \n"));
-        assert!(is_empty("# Titre\n\n"));
-        assert!(is_empty("---\ntags: [a]\n---\n## Titre\n"));
-        assert!(!is_empty("# Titre\nune ligne\n"));
-        assert!(!is_empty("une ligne sans titre"));
+        assert!(is_empty("# Title\n\n"));
+        assert!(is_empty("---\ntags: [a]\n---\n## Title\n"));
+        assert!(!is_empty("# Title\none line\n"));
+        assert!(!is_empty("one line without a title"));
         assert!(!is_empty("#tag"));
     }
 
@@ -672,7 +672,7 @@ mod tests {
         let text = "---\ncitekey: clark1998\ntitle: The Extended Mind\nauthors: [Andy Clark]\nyear: 1998\n---\n";
         let found = scan_of(&[note("/v/References/clark1998.md", text)], &[], &[]);
         assert!(of(&found, Kind::Empty).is_empty(), "{found:?}");
-        assert!(!is_empty("---\nauteur: Clark\n---\n# Titre\n"));
+        assert!(!is_empty("---\nauthor: Clark\n---\n# Title\n"));
         assert!(!is_empty("---\nsource: \"[[Clark\n---\n"), "properties that cannot be read may say something");
         assert!(is_empty("---\nTitle: x\nTags: [a]\nalias: y\ncreated: 2026-01-02\nsource:\nauthors: []\n---\n"));
         assert!(is_empty("---\n---\n"));
@@ -681,21 +681,21 @@ mod tests {
     #[test]
     fn unused_and_heavy_files() {
         let notes = [
-            note("/v/Album.md", "# Album\n![](img/vue%20mer.png)\n![[plan.pdf]]\n"),
+            note("/v/Album.md", "# Album\n![](img/sea%20view.png)\n![[plan.pdf]]\n"),
             note(
-                "/v/Bilan.md",
-                "# Bilan\nVoir [le rapport](docs/Rapport.pdf \"titre\") et [le site](https://x.org/a.zip).\n",
+                "/v/Review.md",
+                "# Review\nSee [the report](docs/Report.pdf \"title\") and [the site](https://x.org/a.zip).\n",
             ),
         ];
         let files = [
-            file("/v/img/vue mer.png", HEAVY + 1, FileKind::Picture),
-            file("/v/img/oubliée.jpg", 10, FileKind::Picture),
+            file("/v/img/sea view.png", HEAVY + 1, FileKind::Picture),
+            file("/v/img/forgotten.jpg", 10, FileKind::Picture),
             file("/v/plan.pdf", HEAVY * 10, FileKind::Attachment),
             file("/v/doc.zip", 1, FileKind::Attachment),
             file("/v/a.zip", 1, FileKind::Attachment),
-            file("/v/docs/rapport.pdf", 1, FileKind::Attachment),
+            file("/v/docs/report.pdf", 1, FileKind::Attachment),
             file("/v/budget.csv", 1, FileKind::Document),
-            file("/v/Schéma.svg", 1, FileKind::Document),
+            file("/v/Diagram.svg", 1, FileKind::Document),
         ];
         let found = scan_of(&notes, &files, &[]);
         assert_eq!(
@@ -703,10 +703,10 @@ mod tests {
             [
                 Finding::Unused { path: "/v/a.zip".into() },
                 Finding::Unused { path: "/v/doc.zip".into() },
-                Finding::Unused { path: "/v/img/oubliée.jpg".into() }
+                Finding::Unused { path: "/v/img/forgotten.jpg".into() }
             ]
         );
-        assert_eq!(of(&found, Kind::Heavy), [Finding::Heavy { path: "/v/img/vue mer.png".into(), bytes: HEAVY + 1 }]);
+        assert_eq!(of(&found, Kind::Heavy), [Finding::Heavy { path: "/v/img/sea view.png".into(), bytes: HEAVY + 1 }]);
     }
 
     #[test]
@@ -715,29 +715,29 @@ mod tests {
             note("/v/A.md", "# A\n[[B]]\n"),
             note("/v/B.md", "# B\n"),
             note("/v/C.md", "# C\n![[c.png]]\n"),
-            note("/v/Alias.md", "---\naliases: [Surnom]\n---\n# Alias\n"),
-            note("/v/D.md", "# D\n[[surnom]] [[D]] [[nulle part]]\n"),
-            note("/v/Seule.md", "# Seule\n[[Seule]]\n"),
+            note("/v/Alias.md", "---\naliases: [Nickname]\n---\n# Alias\n"),
+            note("/v/D.md", "# D\n[[nickname]] [[D]] [[nowhere at all]]\n"),
+            note("/v/Alone.md", "# Alone\n[[Alone]]\n"),
             note("/v/2026-10-09.md", "# 2026-10-09\n"),
-            note("/v/Vide.md", "# Vide\n"),
-            note("/v/B (conflict 2026-10-09 pc).md", "# B\nautre\n"),
+            note("/v/Empty.md", "# Empty\n"),
+            note("/v/B (conflict 2026-10-09 pc).md", "# B\nother\n"),
         ];
         let files = [file("/v/c.png", 1, FileKind::Picture)];
-        assert_eq!(of(&scan_of(&notes, &files, &[]), Kind::Orphan), [Finding::Orphan { note: "/v/Seule.md".into() }]);
+        assert_eq!(of(&scan_of(&notes, &files, &[]), Kind::Orphan), [Finding::Orphan { note: "/v/Alone.md".into() }]);
     }
 
     #[test]
     fn reads_the_files_of_plain_markdown_links() {
-        let text = "---\nlien: [x](front.pdf)\n---\n[a](Dossier/Mon%20Fichier.PDF) [b](<avec espaces.zip>) [c](c.txt#part)\n```\n[d](code.pdf)\n```\n[e](https://site.org/e.pdf) [f](mailto:a@b.c) ![g](img/g.png)\n";
-        assert_eq!(local_links(text), ["mon fichier.pdf", "avec espaces.zip", "c.txt", "g.png"]);
+        let text = "---\nlink: [x](front.pdf)\n---\n[a](Folder/My%20File.PDF) [b](<with spaces.zip>) [c](c.txt#part)\n```\n[d](code.pdf)\n```\n[e](https://site.org/e.pdf) [f](mailto:a@b.c) ![g](img/g.png)\n";
+        assert_eq!(local_links(text), ["my file.pdf", "with spaces.zip", "c.txt", "g.png"]);
     }
 
     #[test]
     fn counts_broken_links_from_the_index() {
         let notes = [
-            note("/v/A.md", "# A\n[[B]] [[Absente]] [[absente]] [[Modèle]] [[photo.png]]\n"),
-            note("/v/B.md", "# B\n[[Autre absente]]\n"),
-            note("/v/Templates/Modèle.md", "# {{title}}\n"),
+            note("/v/A.md", "# A\n[[B]] [[Missing]] [[missing]] [[Meeting]] [[photo.png]]\n"),
+            note("/v/B.md", "# B\n[[Other missing]]\n"),
+            note("/v/Templates/Meeting.md", "# {{title}}\n"),
         ];
         let files = [file("/v/photo.png", 1, FileKind::Picture)];
         let vault = Vault { notes: &notes, files: &files, dirs: &[], template: &templates };
@@ -747,7 +747,7 @@ mod tests {
 
     #[test]
     fn findings_come_by_kind_with_their_counts() {
-        let notes = [note("/v/Vide.md", ""), note("/v/Lien.md", "# Lien\n[[Vide]] [[Absente]] [[Autre absente]]")];
+        let notes = [note("/v/Empty.md", ""), note("/v/Link.md", "# Link\n[[Empty]] [[Missing]] [[Other missing]]")];
         let found = scan_of(&notes, &[], &[]);
         assert_eq!(counts(&found), [(Kind::BrokenLink, 2), (Kind::Empty, 1)]);
     }
@@ -755,35 +755,35 @@ mod tests {
     #[test]
     fn fix_all_relinks_once_per_note() {
         let notes = [
-            note("/v/Recettes.md", "# Recettes\n"),
-            note("/v/Projet.md", "# Projet\n"),
-            note("/v/Projets.md", "# Projets\n"),
-            note("/v/Lundi.md", "# Lundi\n[[Recetes|à cuisiner]] puis [[Recetes]]\n[[Projetz]]\n[[recetes#Dessert]]\n"),
+            note("/v/Recipes.md", "# Recipes\n"),
+            note("/v/Project.md", "# Project\n"),
+            note("/v/Projects.md", "# Projects\n"),
+            note("/v/Monday.md", "# Monday\n[[Recpes|to cook]] then [[Recpes]]\n[[Projectz]]\n[[recpes#Dessert]]\n"),
         ];
         let found = scan_of(&notes, &[], &[]);
         let relinks = safe_relinks(&found);
         assert_eq!(
             relinks,
             [(
-                PathBuf::from("/v/Lundi.md"),
-                vec![("Recetes".into(), "Recettes".into()), ("recetes".into(), "Recettes".into())]
+                PathBuf::from("/v/Monday.md"),
+                vec![("Recpes".into(), "Recipes".into()), ("recpes".into(), "Recipes".into())]
             )]
         );
         assert_eq!(
             apply_relinks(notes[3].text().unwrap(), &relinks[0].1).as_deref(),
-            Some("# Lundi\n[[Recettes|à cuisiner]] puis [[Recettes]]\n[[Projetz]]\n[[Recettes#Dessert]]\n")
+            Some("# Monday\n[[Recipes|to cook]] then [[Recipes]]\n[[Projectz]]\n[[Recipes#Dessert]]\n")
         );
-        assert_eq!(apply_relinks("rien", &relinks[0].1), None);
+        assert_eq!(apply_relinks("nothing", &relinks[0].1), None);
     }
 
     #[test]
     fn removing_the_brackets_keeps_what_was_shown() {
-        let text = "# N\n[[Absente|vue ici]], [[absente#Partie]] et [[Autre]]\n![[Absente]]\n";
+        let text = "# N\n[[Missing|seen here]], [[missing#Part]] and [[Other]]\n![[Missing]]\n";
         assert_eq!(
-            unbracket(text, 1, "Absente").as_deref(),
-            Some("# N\nvue ici, absente#Partie et [[Autre]]\n![[Absente]]\n")
+            unbracket(text, 1, "Missing").as_deref(),
+            Some("# N\nseen here, missing#Part and [[Other]]\n![[Missing]]\n")
         );
-        assert_eq!(unbracket(text, 2, "Absente"), None);
-        assert_eq!(unbracket(text, 0, "Absente"), None);
+        assert_eq!(unbracket(text, 2, "Missing"), None);
+        assert_eq!(unbracket(text, 0, "Missing"), None);
     }
 }

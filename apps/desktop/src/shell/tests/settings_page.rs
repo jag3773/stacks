@@ -20,7 +20,7 @@ fn the_settings_are_a_tab_walked_by_keyboard(cx: &mut TestAppContext) {
     assert_eq!((tabs, on_page), (2, true), "the settings open as a second tab");
     assert!(cx.update(|window, cx| shell.read(cx).settings.focus.is_focused(window)), "the page has the keys");
     assert!(cx.debug_bounds("settings-row-theme").is_some(), "Appearance first, with the theme");
-    assert_eq!(shell.read_with(cx, |s, cx| s.tab_name(s.active, cx)), "Réglages");
+    assert_eq!(shell.read_with(cx, |s, cx| s.tab_name(s.active, cx)), "Settings");
     shell.update_in(cx, |s, window, cx| {
         let note = s.groups[0].tabs[0];
         s.focus_pane(note, window, cx);

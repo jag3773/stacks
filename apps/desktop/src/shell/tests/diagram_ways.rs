@@ -8,7 +8,7 @@ fn over_a_note<'a>(
     name: &str,
 ) -> (TempDir, Entity<Shell>, Entity<Canvas>, &'a mut Cx, platform::config::Isolated) {
     let (root, shell, cx, config) = start(cx, name);
-    fs::write(root.join("Note.md"), "# Dessous\n").unwrap();
+    fs::write(root.join("Note.md"), "# Beneath\n").unwrap();
     let mut diagram = Diagram::blank();
     diagram.add_shape(diagram::Form::Rect, 200., 200., 200., 100.);
     fs::write(root.join("Plan.svg"), diagram.to_svg(diagram::COLORS[0])).unwrap();
@@ -32,13 +32,13 @@ fn escape_stays_in_the_diagram(cx: &mut TestAppContext) {
         shell.update_in(cx, |s, window, cx| {
             assert_eq!(s.pane().drawing(), Some(&canvas), "the tab still shows the diagram");
             assert!(canvas.focus_handle(cx).is_focused(window), "it has the keys");
-            assert_eq!(s.pane().editor.read(cx).text(), "# Dessous\n");
+            assert_eq!(s.pane().editor.read(cx).text(), "# Beneath\n");
         });
     };
     cx.simulate_keystrokes("escape escape");
     stays(cx);
     cx.simulate_keystrokes("secondary-a enter");
-    cx.simulate_input("mot");
+    cx.simulate_input("cat");
     assert!(canvas.read_with(cx, |c, _| c.label().is_some()));
     cx.simulate_keystrokes("escape");
     assert!(canvas.read_with(cx, |c, _| c.label().is_none() && c.selected_ids().len() == 1));
@@ -74,7 +74,7 @@ fn exported(shell: &Entity<Shell>, cx: &mut Cx) -> (Bounds<Pixels>, Bounds<Pixel
     cx.simulate_click(button.center(), gpui::Modifiers::none());
     settle(cx);
     let labels = shell.read_with(cx, |s, cx| s.menu_groups(cx).concat().iter().map(|e| e.0).collect::<Vec<_>>());
-    assert!(labels.contains(&"Exporter en PNG"), "{labels:?}");
+    assert!(labels.contains(&"Export as PNG"), "{labels:?}");
     let menu = cx.debug_bounds("menu").unwrap();
     (button, menu)
 }
@@ -106,11 +106,11 @@ fn the_export_menu_opens_at_the_button_of_the_diagram(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("escape");
     }
     cx.simulate_resize(size(px(1400.), px(800.)));
-    fs::write(root.join("Autre.md"), "# Autre\n").unwrap();
+    fs::write(root.join("Other.md"), "# Other\n").unwrap();
     for side in [Side::Right, Side::Left] {
         shell.update_in(cx, |s, window, cx| {
             assert!(s.add_pane(side, window, cx));
-            s.open_note(&root.join("Autre.md"), cx);
+            s.open_note(&root.join("Other.md"), cx);
             window.focus(&s.pane().editor.focus_handle(cx), cx);
         });
         settle(cx);

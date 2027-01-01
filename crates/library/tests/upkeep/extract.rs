@@ -6,7 +6,6 @@ use library::{
     pdf::{AnnotatedPage, AnnotatedPdf, Opening, PdfReadError, PdfReader, RawAnnotation, TextItem},
     traits::LibraryError,
 };
-use logic::lang::in_english;
 
 use super::*;
 
@@ -140,9 +139,9 @@ fn a_pdf_without_annotations_leaves_a_note_without_a_section_untouched() {
 fn a_note_without_a_pdf_and_a_pdf_that_cannot_be_read_say_so() {
     let s = reference();
     s.vault.disk.put("References/bare.md", "---\ncitekey: bare\n---\n");
-    let bare = in_english(|| extract(&s.library, &Reader::new(two()), &path("References/bare.md"), None));
+    let bare = extract(&s.library, &Reader::new(two()), &path("References/bare.md"), None);
     assert_eq!(bare, Err(LibraryError::Invalid("bare has no PDF in its attachments property.".into())));
-    let why = in_english(|| go(&s, Err(PdfReadError::Encrypted))).unwrap_err().to_string();
+    let why = go(&s, Err(PdfReadError::Encrypted)).unwrap_err().to_string();
     assert_eq!(why, "smith2020.pdf is password-protected; remove the password to extract annotations.");
     assert_eq!(s.text(NOTE), TEXT);
 }
@@ -223,15 +222,14 @@ fn what_extraction_did_is_said_in_one_line() {
         skipped: 0,
         pages_without_text: Vec::new(),
     };
-    let say = |r: ExtractSummary| in_english(|| describe_extraction(&r));
+    let say = |r: ExtractSummary| describe_extraction(&r);
     assert_eq!(say(summary(0, false)), "no highlights or comments found in smith2020.pdf.");
     assert_eq!(say(summary(1, true)), "1 annotation written to smith2020.");
     assert_eq!(say(summary(2, false)), "smith2020 is up to date (2 annotations).");
     let scan = ExtractSummary { skipped: 1, pages_without_text: vec![2, 5], ..summary(2, true) };
     assert_eq!(
-        say(scan.clone()),
+        say(scan),
         "2 annotations written to smith2020; pages 2, 5 have no text layer (scanned?), so those highlights are \
          embedded as page images; 1 other annotation (drawings, shapes, or replies to them) skipped."
     );
-    assert!(describe_extraction(&scan).starts_with("2 annotations écrites dans smith2020 ; "));
 }

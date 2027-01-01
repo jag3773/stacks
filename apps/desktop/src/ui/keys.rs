@@ -382,36 +382,33 @@ mod tests {
 
     fn sample() -> Sections {
         vec![
-            (
-                "Notes",
-                vec![Row::text("Ctrl+P", "Chercher, créer"), Row::text("Ctrl+Shift+F", "Chercher dans le texte")],
-            ),
+            ("Notes", vec![Row::text("Ctrl+P", "Find, create"), Row::text("Ctrl+Shift+F", "Find in the text")]),
             (
                 "Navigation",
-                vec![Row::text("Ctrl+G", "Graphe des notes"), Row::text("Ctrl+clic", "Sélection à étendre")],
+                vec![Row::text("Ctrl+G", "Graph of the notes"), Row::text("Ctrl+click", "Résumé the selection")],
             ),
         ]
     }
 
     #[test]
     fn fold_ignores_case_and_accents() {
-        assert_eq!(fold("Créer À la FRAPPE"), "creer a la frappe");
-        assert_eq!(fold("cœur, Çà, où"), "coeur, ca, ou");
-        assert_eq!(fold("l’aide"), "l'aide");
+        assert_eq!(fold("Café À la CARTE"), "cafe a la carte");
+        assert_eq!(fold("Œuvre, Çedilla, ù"), "oeuvre, cedilla, u");
+        assert_eq!(fold("o’clock"), "o'clock");
     }
 
     #[test]
     fn filter_matches_keys_and_text() {
         let all = sample();
         assert_eq!(filter(all.clone(), "  "), all);
-        assert_eq!(filter(all.clone(), "ctrl+p"), vec![("Notes", vec![Row::text("Ctrl+P", "Chercher, créer")])]);
+        assert_eq!(filter(all.clone(), "ctrl+p"), vec![("Notes", vec![Row::text("Ctrl+P", "Find, create")])]);
         assert_eq!(
-            filter(all.clone(), "selection"),
-            vec![("Navigation", vec![Row::text("Ctrl+clic", "Sélection à étendre")])]
+            filter(all.clone(), "resume"),
+            vec![("Navigation", vec![Row::text("Ctrl+click", "Résumé the selection")])]
         );
         assert_eq!(
-            filter(all.clone(), "ctrl graphe"),
-            vec![("Navigation", vec![Row::text("Ctrl+G", "Graphe des notes")])]
+            filter(all.clone(), "ctrl graph"),
+            vec![("Navigation", vec![Row::text("Ctrl+G", "Graph of the notes")])]
         );
         assert!(filter(all, "zzz").is_empty());
     }
@@ -465,11 +462,11 @@ mod tests {
             assert_eq!(show("cmd-ctrl-alt-shift-f1"), "⌃⌥⇧⌘F1");
             assert_eq!((show("alt-enter"), show("escape"), show("tab")), ("⌥↩".into(), "⎋".into(), "⇥".into()));
             assert_eq!((show("cmd-backspace"), show("delete")), ("⌘⌫".into(), "⌦".into()));
-            assert_eq!((show("cmd-alt-left"), show("secondary-home")), ("⌥⌘←".into(), "⌘Début".into()));
+            assert_eq!((show("cmd-alt-left"), show("secondary-home")), ("⌥⌘←".into(), "⌘Home".into()));
             assert_eq!((show("secondary--"), show("secondary-+")), ("⌘-".into(), "⌘+".into()));
         } else {
-            assert_eq!(show("secondary-shift-p"), "Ctrl+Maj+P");
-            assert_eq!(show("alt-enter"), "Alt+Entrée");
+            assert_eq!(show("secondary-shift-p"), "Ctrl+Shift+P");
+            assert_eq!(show("alt-enter"), "Alt+Enter");
             assert_eq!(show("secondary--"), "Ctrl+-");
         }
     }
@@ -478,18 +475,18 @@ mod tests {
     fn signs_are_searched_in_words() {
         let all: Sections = vec![(
             "Notes",
-            vec![Row::text("⇧⌘P", "Palette"), Row::text("⌥⌘⌫ / F3", "Autre"), Row::text("⌘ + clic", "Souris")],
+            vec![Row::text("⇧⌘P", "Palette"), Row::text("⌥⌘⌫ / F3", "Other"), Row::text("⌘ + click", "Mouse")],
         )];
         let found = |query: &str| {
             let rows = filter(all.clone(), query).into_iter().flat_map(|(_, rows)| rows);
             rows.map(|row| row.effect).collect::<Vec<_>>()
         };
-        assert_eq!(found("cmd+maj+p"), ["Palette"]);
+        assert_eq!(found("cmd+shift+p"), ["Palette"]);
         assert_eq!(found("⇧⌘p"), ["Palette"]);
         assert_eq!(found("shift"), ["Palette"]);
-        assert_eq!(found("option"), ["Autre"]);
-        assert_eq!(found("cmd+alt+retour"), ["Autre"]);
-        assert_eq!(found("command"), ["Palette", "Autre", "Souris"]);
+        assert_eq!(found("option"), ["Other"]);
+        assert_eq!(found("cmd+alt+back"), ["Other"]);
+        assert_eq!(found("command"), ["Palette", "Other", "Mouse"]);
         assert_eq!(spoken("Ctrl+P / F3"), "", "keys in words need no other");
     }
 
@@ -613,7 +610,7 @@ mod tests {
         assert_eq!(read(&text, &base, &open), (changes.clone(), Vec::new()));
         let (swap, faults) = read("app::Palette=secondary-g\nnav::Graph=secondary-p\n", &base, &open);
         assert_eq!((swap.len(), faults.len()), (2, 0));
-        let text = "# à la main\n\napp::Help=f9\nno::Such=f8\neditor::Type=f7\napp::Palette=ctrl-foo\nnav::Graph=a\nsans égal\neditor::Find=enter\nsheet::Undo=f9\n";
+        let text = "# by hand\n\napp::Help=f9\nno::Such=f8\neditor::Type=f7\napp::Palette=ctrl-foo\nnav::Graph=a\nno equals\neditor::Find=enter\nsheet::Undo=f9\n";
         let (kept, faults) = read(text, &base, &open);
         assert_eq!(kept, Changes::from([("app::Help".to_string(), "f9".to_string())]));
         assert_eq!(
@@ -623,7 +620,7 @@ mod tests {
                 "editor::Type=f7",
                 "app::Palette=ctrl-foo",
                 "nav::Graph=a",
-                "sans égal",
+                "no equals",
                 "editor::Find=enter",
                 "sheet::Undo=f9"
             ]

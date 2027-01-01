@@ -165,13 +165,13 @@ mod tests {
         let list = vec![
             Known {
                 id: 3,
-                path: "/home/a/Travail".into(),
-                name: Some("Boulot".into()),
+                path: "/home/a/Work".into(),
+                name: Some("Day job".into()),
                 color: Some(2),
                 used: 1_790_000_000,
                 notes: Some(1250),
             },
-            known(1, "/media/clé/Perso"),
+            known(1, "/media/café/Home"),
         ];
         assert_eq!(read(&write(&list)), list);
         let odd = vec![Known { name: Some("a\tb".into()), ..known(1, "/v") }];
@@ -209,8 +209,8 @@ mod tests {
 
     #[test]
     fn labels_by_name_then_folder() {
-        assert_eq!(known(1, "/home/a/Notes perso").label(), "Notes perso");
-        assert_eq!(Known { name: Some("Perso".into()), ..known(1, "/x") }.label(), "Perso");
+        assert_eq!(known(1, "/home/a/My notes").label(), "My notes");
+        assert_eq!(Known { name: Some("Personal".into()), ..known(1, "/x") }.label(), "Personal");
     }
 
     #[test]
@@ -218,14 +218,14 @@ mod tests {
         let session = Session {
             panel: "tree".into(),
             recent: vec!["/v/Notes/A.md".into(), "/v/Notes-archive/B.md".into()],
-            panes: "v3 row 0.5\n*/v/Notes/A.md\t/v/Notes-archive/B.md\n@graph\t*/v/Notes/sous/C.md\n".into(),
+            panes: "v3 row 0.5\n*/v/Notes/A.md\t/v/Notes-archive/B.md\n@graph\t*/v/Notes/sub/C.md\n".into(),
         };
-        let moved = relocate(session, Path::new("/v/Notes"), Path::new("/w/Perso"));
-        assert_eq!(moved.recent, [PathBuf::from("/w/Perso/A.md"), PathBuf::from("/v/Notes-archive/B.md")]);
-        let new = |rest: &str| Path::new("/w/Perso").join(rest).display().to_string();
+        let moved = relocate(session, Path::new("/v/Notes"), Path::new("/w/Personal"));
+        assert_eq!(moved.recent, [PathBuf::from("/w/Personal/A.md"), PathBuf::from("/v/Notes-archive/B.md")]);
+        let new = |rest: &str| Path::new("/w/Personal").join(rest).display().to_string();
         assert_eq!(
             moved.panes,
-            format!("v3 row 0.5\n*{}\t/v/Notes-archive/B.md\n@graph\t*{}\n", new("A.md"), new("sous/C.md"))
+            format!("v3 row 0.5\n*{}\t/v/Notes-archive/B.md\n@graph\t*{}\n", new("A.md"), new("sub/C.md"))
         );
         assert_eq!(moved.panel, "tree");
     }
@@ -234,7 +234,7 @@ mod tests {
     fn a_session_reads_back_what_it_wrote() {
         let session = Session {
             panel: "tree split 260 0 right=graph width=300".into(),
-            recent: vec!["/v/A.md".into(), "/v/sous dossier/B.md".into()],
+            recent: vec!["/v/A.md".into(), "/v/sub folder/B.md".into()],
             panes: "v3 row 0.5\n*/v/A.md\t/v/B.md\n@graph\n".into(),
         };
         assert_eq!(read_session(&write_session(&session)), session);

@@ -11,8 +11,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let clipboard = |cx: &mut gpui::VisualTestContext| cx.read_from_clipboard().and_then(|item| item.text());
     cx.simulate_keystrokes("secondary-shift-c");
     assert_eq!(clipboard(cx).as_deref(), Some("let x = 1;"));
+    let heading = text(cx).lines().next().unwrap().to_string();
     cx.simulate_keystrokes("secondary-home secondary-shift-c");
-    assert!(clipboard(cx).unwrap().starts_with("# Titre"));
+    assert!(heading.starts_with("# ") && clipboard(cx).unwrap().starts_with(&heading));
     let button = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).copy_button().unwrap());
     cx.simulate_click(button, gpui::Modifiers::none());
     assert_eq!(clipboard(cx).as_deref(), Some("let x = 1;"));
@@ -46,8 +47,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         }
         for (note, probe, want) in [
             ("```", "```", false),
-            ("```\nsuite", "suite", false),
-            ("a\n  ```\nsuite", "suite", false),
+            ("```\nafter", "after", false),
+            ("a\n  ```\nafter", "after", false),
             ("> ```\n> x\n> ```\ny", "y", false),
             ("- ```\n- x", "x", false),
         ] {
@@ -101,16 +102,16 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     }
 
     let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>"#;
-    fs::write(root.join("carré.svg"), svg).unwrap();
+    fs::write(root.join("café.svg"), svg).unwrap();
     cx.simulate_keystrokes("secondary-end enter");
-    cx.simulate_input("a -> b ![](carré.svg)");
+    cx.simulate_input("a -> b ![](café.svg)");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    cx.simulate_input("fin");
+    cx.simulate_input("end");
     cx.run_until_parked();
     let (signs, image) = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).decorations("a -> b"));
     assert_eq!((signs, image), (1, Some((40., 20.))));
-    assert!(text(cx).ends_with("a -> b ![](carré.svg)\nfin"));
+    assert!(text(cx).ends_with("a -> b ![](café.svg)\nend"));
 
     let image = gpui::Image::from_bytes(gpui::ImageFormat::Svg, svg.as_bytes().to_vec());
     cx.write_to_clipboard(ClipboardItem::new_image(&image));
@@ -127,14 +128,14 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("enter");
     cx.simulate_input("A --> B");
     cx.simulate_keystrokes("secondary-end enter");
-    cx.simulate_input("soit $x^2$");
+    cx.simulate_input("with $x^2$");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    cx.simulate_input("fin");
+    cx.simulate_input("end");
     cx.run_until_parked();
     let figures = shell.read_with(cx, |s, cx| {
         let editor = s.pane().editor.read(cx);
-        ["![](image-", "```\nsoit", "soit $x^2$"].map(|line| editor.decorations(line).1.is_some())
+        ["![](image-", "```\nwith", "with $x^2$"].map(|line| editor.decorations(line).1.is_some())
     });
     assert_eq!(figures, [true, true, true]);
 
@@ -144,43 +145,43 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let (images, notes, nodes) =
         shell.read_with(cx, |s, cx| (s.images.len(), s.notes.len(), s.graph.read(cx).size().0));
     assert_eq!((images, nodes), (2, notes + 2));
-    fs::write(root.join("seule.svg"), svg).unwrap();
+    fs::write(root.join("alone.svg"), svg).unwrap();
     watch(cx);
     assert_eq!(shell.read_with(cx, |s, cx| s.graph.read(cx).size().0), notes + 3);
     let note = shell.read_with(cx, |s, _| s.pane().path.clone().unwrap());
-    shell.update_in(cx, |s, window, cx| s.preview_note(&root.join("carré.svg"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.preview_note(&root.join("café.svg"), window, cx));
     assert_eq!(
         shell.read_with(cx, |s, _| (s.pane().file_path().cloned(), s.pane().path.clone())),
-        (Some(root.join("carré.svg")), None)
+        (Some(root.join("café.svg")), None)
     );
     shell.update_in(cx, |s, window, cx| {
         s.preview_note(&note, window, cx);
         assert_eq!(s.pane().file_path(), None);
-        s.preview_note(&root.join("carré.svg"), window, cx);
+        s.preview_note(&root.join("café.svg"), window, cx);
         s.focus_pane(s.active, window, cx);
     });
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
-    assert_eq!(shell.read_with(cx, |s, _| s.pane().file_path().cloned()), Some(root.join("carré.svg")));
+    assert_eq!(shell.read_with(cx, |s, _| s.pane().file_path().cloned()), Some(root.join("café.svg")));
     cx.simulate_keystrokes("secondary-w");
     assert_eq!(shell.read_with(cx, |s, _| (s.pane().file_path().cloned(), s.pane().path.clone())), (None, Some(note)));
-    assert!(text(cx).ends_with("fin"));
+    assert!(text(cx).ends_with("end"));
 
-    let drawio = r##"<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120" style="background: light-dark(#fff, #121212)"><rect width="400" height="120" style="fill: light-dark(#ffffff, #121212)"/><switch><foreignObject width="100%" height="100%" requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe center; justify-content: unsafe center; width: 200px; height: 1px; padding-top: 60px; margin-left: 100px;"><div style="text-align: center;"><div style="display: inline-block; font-size: 12px; color: light-dark(#000, #fff); white-space: normal;"><b>Étape</b><br/>texte</div></div></div></foreignObject><text x="200" y="64">Text is not SVG - cannot display</text></switch></svg>"##;
+    let drawio = r##"<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120" style="background: light-dark(#fff, #121212)"><rect width="400" height="120" style="fill: light-dark(#ffffff, #121212)"/><switch><foreignObject width="100%" height="100%" requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe center; justify-content: unsafe center; width: 200px; height: 1px; padding-top: 60px; margin-left: 100px;"><div style="text-align: center;"><div style="display: inline-block; font-size: 12px; color: light-dark(#000, #fff); white-space: normal;"><b>Café</b><br/>text</div></div></div></foreignObject><text x="200" y="64">Text is not SVG - cannot display</text></switch></svg>"##;
     fs::write(root.join("drawio.svg"), drawio).unwrap();
-    fs::write(root.join("cassé.svg"), "<svg pas fermé").unwrap();
+    fs::write(root.join("broken.svg"), "<svg not closed").unwrap();
     cx.simulate_keystrokes("secondary-end enter");
     cx.simulate_input("![](drawio.svg)");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("![](cassé.svg)");
+    cx.simulate_input("![](broken.svg)");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    cx.simulate_input("fin");
+    cx.simulate_input("end");
     cx.run_until_parked();
     let seen = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, cx| {
             let editor = s.pane().editor.read(cx);
-            (editor.decorations("![](drawio").1, editor.decorations("![](cassé").1, editor.figure_count())
+            (editor.decorations("![](drawio").1, editor.decorations("![](broken").1, editor.figure_count())
         })
     };
     let (drawn, broken, (count, waiting)) = seen(cx);
@@ -244,7 +245,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.run_until_parked();
     assert!(shell.read_with(cx, |s, _| s.pane().figure().is_none()));
     shell.update_in(cx, |s, window, cx| {
-        s.preview_note(&root.join("cassé.svg"), window, cx);
+        s.preview_note(&root.join("broken.svg"), window, cx);
         s.focus_pane(s.active, window, cx);
     });
     settle(cx);

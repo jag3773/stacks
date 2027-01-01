@@ -85,7 +85,7 @@ mod tests {
     fn note(name: &str, age: u32, now: SystemTime) -> Note {
         Note {
             name: name.into(),
-            path: PathBuf::from(format!("/coffre/{name}.md")),
+            path: PathBuf::from(format!("/vault/{name}.md")),
             tags: Default::default(),
             links: Default::default(),
             aliases: Default::default(),
@@ -112,12 +112,12 @@ mod tests {
     #[test]
     fn recall_draws_one_old_note_and_keeps_it_for_the_day() {
         let now = SystemTime::now();
-        let mut notes: Vec<Note> = (0..40).map(|i| note(&format!("Ancienne {i}"), 90 + i, now)).collect();
-        notes.push(note("Récente", 3, now));
-        notes.push(Note { blank: true, ..note("Vide", 400, now) });
+        let mut notes: Vec<Note> = (0..40).map(|i| note(&format!("Older {i}"), 90 + i, now)).collect();
+        notes.push(note("Recent", 3, now));
+        notes.push(Note { blank: true, ..note("Empty", 400, now) });
         let today = recalled(&notes, (2026, 10, 10), now);
         assert_eq!(today.len(), 1);
-        assert!(today[0].name.starts_with("Ancienne") && today[0].days >= 90, "{today:?}");
+        assert!(today[0].name.starts_with("Older") && today[0].days >= 90, "{today:?}");
         notes.reverse();
         assert_eq!(recalled(&notes, (2026, 10, 10), now), today);
         let drawn: std::collections::HashSet<String> =
@@ -128,7 +128,7 @@ mod tests {
     #[test]
     fn recall_is_empty_for_a_young_vault() {
         let now = SystemTime::now();
-        assert!(recalled(&[note("Hier", 1, now)], (2026, 10, 10), now).is_empty());
+        assert!(recalled(&[note("Yesterday", 1, now)], (2026, 10, 10), now).is_empty());
         assert!(recalled(&[], (2026, 10, 10), now).is_empty());
     }
 
@@ -138,25 +138,25 @@ mod tests {
         assert_eq!(
             said,
             [
-                "aujourd'hui",
-                "hier",
-                "il y a 3 jours",
-                "il y a une semaine",
-                "il y a 2 semaines",
-                "il y a un mois",
-                "il y a un mois",
-                "il y a 2 mois",
-                "il y a 12 mois",
-                "il y a un an",
-                "il y a 2 ans"
+                "today",
+                "yesterday",
+                "3 days ago",
+                "a week ago",
+                "2 weeks ago",
+                "a month ago",
+                "a month ago",
+                "2 months ago",
+                "12 months ago",
+                "a year ago",
+                "2 years ago"
             ]
         );
     }
 
     #[test]
     fn long_date_spells_the_day() {
-        assert_eq!(long_date((2026, 10, 10)), "samedi 10 octobre");
-        assert_eq!(long_date((2026, 10, 1)), "jeudi 1er octobre");
-        assert_eq!(long_date((1970, 1, 1)), "jeudi 1er janvier");
+        assert_eq!(long_date((2026, 10, 10)), "Saturday, October 10");
+        assert_eq!(long_date((2026, 10, 1)), "Thursday, October 1");
+        assert_eq!(long_date((1970, 1, 1)), "Thursday, January 1");
     }
 }

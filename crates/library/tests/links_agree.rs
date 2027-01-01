@@ -28,7 +28,7 @@ fn theirs(text: &str) -> Vec<Link> {
 
 const INLINE: &[&str] = &[
     "word",
-    "été",
+    "café",
     "[[a]]",
     "[[F/b c]]",
     "![[p.png]]",

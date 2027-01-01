@@ -111,15 +111,15 @@ mod tests {
 
     #[test]
     fn a_place_follows_its_line() {
-        let old = "---\nstatus: unread\n---\nTexte.\nFin";
+        let old = "---\nstatus: unread\n---\nText.\nEnd";
         let follows = |new: &str| {
-            for (at, part) in [(old.find("xte").unwrap(), "xte"), (old.find("Fin").unwrap(), "Fin")] {
+            for (at, part) in [(old.find("xt").unwrap(), "xt"), (old.find("End").unwrap(), "End")] {
                 assert!(new[follow(old, new, at)..].starts_with(part), "{part} in {new}");
             }
         };
-        follows("---\nstatus: reading\n---\nTexte.\nFin");
-        follows("---\n---\nTexte.\nFin\n\n## Added\n");
-        follows("---\nstatus: unread\nplus: 1\n---\nune\nTexte.\nFin\n\n## Added\n");
+        follows("---\nstatus: reading\n---\nText.\nEnd");
+        follows("---\n---\nText.\nEnd\n\n## Added\n");
+        follows("---\nstatus: unread\nplus: 1\n---\none\nText.\nEnd\n\n## Added\n");
         let new = format!("{old}\n\n## Added\n");
         assert_eq!(follow(old, &new, old.len()), old.len());
         assert_eq!(follow("a\n", "a\nb\n", 2), 2);

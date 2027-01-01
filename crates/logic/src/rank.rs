@@ -122,17 +122,17 @@ mod tests {
 
     #[test]
     fn finds_text_with_all_the_words() {
-        let text = "# Courses\n\n- Lait et PÂTES au Citron\n";
-        assert!(Words::of("pâtes citron").all_in(text));
-        assert!(Words::of("Pâtes CITRON").all_in(text));
-        assert!(!Words::of("pâtes beurre").all_in(text));
-        assert!(Words::of("c++ (a|b)").all_in("du C++ et (a|b)"));
-        assert!(!Words::of("a|b").all_in("a ou b"));
+        let text = "# Groceries\n\n- Milk and PÂTÉ with Lemon\n";
+        assert!(Words::of("pâté lemon").all_in(text));
+        assert!(Words::of("Pâté LEMON").all_in(text));
+        assert!(!Words::of("pâté butter").all_in(text));
+        assert!(Words::of("c++ (a|b)").all_in("some C++ and (a|b)"));
+        assert!(!Words::of("a|b").all_in("a or b"));
         assert!(!Words::of("a{b").all_in("A[B") && !Words::of("a@b").all_in("a`b") && !Words::of("÷").all_in("×"));
         assert!(Words::of("  ").all_in(text) && Words::of("  ").snippet(text).is_empty());
-        assert!(!Words::of("citronnade").all_in("Citron"));
+        assert!(!Words::of("lemonade").all_in("Lemon"));
         assert!(
-            Words::of("citron").all_in("CITRON") && Words::of("à").all_in("À") && Words::of("fin").all_in("à la FIN")
+            Words::of("lemon").all_in("LEMON") && Words::of("à").all_in("À") && Words::of("end").all_in("à THE END")
         );
     }
 
@@ -140,7 +140,7 @@ mod tests {
     fn finds_words_of_any_alphabet() {
         assert!(Words::of("日本").all_in("これは日本語です") && !Words::of("日本").all_in("これは本日です"));
         assert!(Words::of("ωμέγα").all_in("Το ΩΜΈΓΑ") && Words::of("привет").all_in("ПРИВЕТ, мир"));
-        assert!(Words::of("œuvre").all_in("Une ŒUVRE") && Words::of("straße").all_in("Die Straße"));
+        assert!(Words::of("œuvre").all_in("An ŒUVRE") && Words::of("straße").all_in("Die Straße"));
         assert_eq!(Words::of("мир").snippet("Раз\nПривет, МИР\n"), "Привет, МИР");
     }
 
@@ -171,18 +171,18 @@ mod tests {
 
     #[test]
     fn snippet_keeps_the_case_and_trims() {
-        let body = "# Courses\n\n- Lait et Pâtes au Citron\n";
-        assert_eq!(Words::of("pâtes").snippet(body), "- Lait et Pâtes au Citron");
-        assert_eq!(Words::of("lait cru").snippet("Rien\nLe LAIT cru\net du lait\n"), "Le LAIT cru");
-        assert_eq!(Words::of("beurre").snippet(body), "");
-        let long = format!("{}Citron{}", "a".repeat(100), "b".repeat(100));
-        let cut = Words::of("citron").snippet(&long);
-        assert!(cut.starts_with('…') && cut.ends_with('…') && cut.contains("Citron"));
+        let body = "# Groceries\n\n- Milk and Pâté with Lemon\n";
+        assert_eq!(Words::of("pâté").snippet(body), "- Milk and Pâté with Lemon");
+        assert_eq!(Words::of("raw milk").snippet("Nothing\nThe RAW milk\nand some milk\n"), "The RAW milk");
+        assert_eq!(Words::of("butter").snippet(body), "");
+        let long = format!("{}Lemon{}", "a".repeat(100), "b".repeat(100));
+        let cut = Words::of("lemon").snippet(&long);
+        assert!(cut.starts_with('…') && cut.ends_with('…') && cut.contains("Lemon"));
     }
 
     #[test]
     fn ranks_matches() {
-        assert!(fuzzy("cou", "courses") > fuzzy("cou", "les courses"));
+        assert!(fuzzy("cou", "courses") > fuzzy("cou", "the courses"));
         assert!(fuzzy("crs", "courses").is_some());
         assert!(fuzzy("crs", "courses") < fuzzy("ours", "courses"));
         assert_eq!(fuzzy("xyz", "courses"), None);

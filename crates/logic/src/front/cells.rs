@@ -122,7 +122,7 @@ mod tests {
         for items in [
             list(&["mind", "cognition"]),
             list(&["[[Clark, Andy]]", "[[Chalmers|David, the other]]", "x [[a, b]] y"]),
-            list(&["Clark, Andy", "say \"hi\"", "\"quoted\"", "back\\slash, comma", "été 🙂"]),
+            list(&["Clark, Andy", "say \"hi\"", "\"quoted\"", "back\\slash, comma", "café 🙂"]),
             list(&["[[open", "a]], b"]),
             list(&["\"", "\",\"", "\\"]),
             list(&[]),
@@ -150,7 +150,7 @@ mod tests {
 
     #[test]
     fn a_line_does_not_hold_everything() {
-        let note = "---\na: x\nb:\n  c: 1\nd: [[A]]\ne: |\n  un\n  deux\nf: [x, {y: 1}]\ng: [[1, 2], 3]\nh: \"[1, 2]\"\ni: [x, \"[[B]]\"]\nj: {}\n---\n";
+        let note = "---\na: x\nb:\n  c: 1\nd: [[A]]\ne: |\n  one\n  two\nf: [x, {y: 1}]\ng: [[1, 2], 3]\nh: \"[1, 2]\"\ni: [x, \"[[B]]\"]\nj: {}\n---\n";
         let lines: String = cells(note).iter().filter(|cell| cell.one_line).map(|cell| cell.name.as_str()).collect();
         assert_eq!(lines, "adhi");
         assert_eq!(cells("---\na: [\n---\n"), []);
@@ -166,7 +166,7 @@ mod tests {
             ("2026-1-25", false),
             ("26-12-2025", false),
             ("2026-12-25x", false),
-            ("été-12-25", false),
+            ("café-12-25", false),
             ("", false),
         ] {
             assert_eq!(is_date(day), is, "{day}");

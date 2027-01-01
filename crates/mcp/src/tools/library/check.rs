@@ -4,7 +4,6 @@ mod server;
 use std::{fs, path::Path, sync::Arc};
 
 use host::VaultIndex;
-use logic::lang::in_english;
 use platform::scratch::TempDir;
 use serde_json::{Value, json};
 use server::{json as answer, not_found, serve};
@@ -46,14 +45,14 @@ fn files(dir: &Path) -> Vec<String> {
 
 #[track_caller]
 fn ok(server: &mut Server, tool: &str, args: Value) -> Value {
-    let done = in_english(|| tools::call(server, tool, &args));
+    let done = tools::call(server, tool, &args);
     assert!(!done.is_error, "{}", done.structured);
     done.structured
 }
 
 #[track_caller]
 fn err(server: &mut Server, tool: &str, args: Value) -> String {
-    let done = in_english(|| tools::call(server, tool, &args));
+    let done = tools::call(server, tool, &args);
     assert!(done.is_error, "{}", done.structured);
     done.structured["error"].as_str().unwrap().to_string()
 }

@@ -17,7 +17,7 @@ fn all(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 }
 
 fn wants(root: &Path, on: bool) -> String {
-    let tablet = serde_json::to_string(root.join("Tablette").to_str().unwrap()).unwrap();
+    let tablet = serde_json::to_string(root.join("Tablet").to_str().unwrap()).unwrap();
     format!(
         r#"{{"app": {{"automations": {on}}}, "tabletFolder": {tablet}, "sendStatus": "reading", "extractOnPdfSave": true,
         "processInboxAutomatically": true, "completeOnIdentifier": true, "autoExport": true, "exportPath": "biblio.json"}}"#
@@ -25,19 +25,19 @@ fn wants(root: &Path, on: bool) -> String {
 }
 
 fn source(status: &str) -> String {
-    format!("---\ncitekey: a\ntitle: A\nstatus: {status}\nattachments: [\"[[a.pdf]]\"]\n---\nMoi.\n")
+    format!("---\ncitekey: a\ntitle: A\nstatus: {status}\nattachments: [\"[[a.pdf]]\"]\n---\nMe.\n")
 }
 
 #[gpui::test]
 fn off_means_that_nothing_changes(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "unasked");
-    let vault = root.join("Coffre");
+    let vault = root.join("Vault");
     write(&vault, ".obsidian/app.json", "{}");
     write(&vault, "References/a.md", &source("queued"));
     write(&vault, "References/attachments/a.pdf", "x");
     fs::write(vault.join("References/attachments/a.pdf"), paper(false)).unwrap();
-    write(&vault, "Tablette/a.pdf", "x");
-    fs::write(vault.join("Tablette/a.pdf"), paper(true)).unwrap();
+    write(&vault, "Tablet/a.pdf", "x");
+    fs::write(vault.join("Tablet/a.pdf"), paper(true)).unwrap();
     write(&vault, SETTINGS_PATH, &wants(&vault, false));
     shell.update_in(cx, |s, window, cx| s.set_vault(vault.clone(), window, cx));
     settle(cx);
@@ -45,8 +45,8 @@ fn off_means_that_nothing_changes(cx: &mut TestAppContext) {
     ask(&shell, &server, cx);
     pass(1000, cx);
     assert!(!shell.read_with(cx, |s, _| s.may_automate()));
-    write(&vault, "Inbox/clip.md", "---\nurl: https://quiet.example/page\ndoi: 10.5555/quiet\n---\nLu.\n");
-    write(&vault, "Inbox/livre.epub", "pas un livre");
+    write(&vault, "Inbox/clip.md", "---\nurl: https://quiet.example/page\ndoi: 10.5555/quiet\n---\nRead.\n");
+    write(&vault, "Inbox/book.epub", "not a book");
     write(&vault, "Inbox/article.pdf", "x");
     fs::write(vault.join("Inbox/article.pdf"), paper(true)).unwrap();
     write(&vault, "Inbox/9780141439518.txt", "9780141439518");

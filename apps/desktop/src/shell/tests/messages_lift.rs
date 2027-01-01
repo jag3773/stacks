@@ -2,7 +2,7 @@ use super::bases::list;
 use super::properties::{Window, open};
 use super::*;
 
-const BASE: &str = "views:\n  - name: Tout\n    order: [file.name]\n";
+const BASE: &str = "views:\n  - name: All\n    order: [file.name]\n";
 
 fn height(w: &mut Window) -> Pixels {
     w.settle();
@@ -17,9 +17,9 @@ fn split(w: &mut Window, side: Side) {
 }
 
 fn ticked<'a>(cx: &'a mut TestAppContext, name: &str) -> (Window<'a>, Pixels) {
-    let mut w = open(cx, name, "# Fiche\n");
+    let mut w = open(cx, name, "# Folio\n");
     w.cx.simulate_resize(size(px(1000.), px(900.)));
-    w.shell.update(w.cx, |s, cx| s.say_with(Tone::Done, "fait", Some(Undo::Import), cx));
+    w.shell.update(w.cx, |s, cx| s.say_with(Tone::Done, "done", Some(Undo::Import), cx));
     let usual = height(&mut w);
     list(&mut w, "B.base", BASE);
     w.keys("space");

@@ -4,8 +4,8 @@ use platform::config;
 #[gpui::test]
 fn fades_never_move_or_delay_anything(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "motion");
-    fs::create_dir_all(root.join("Dossier")).unwrap();
-    fs::write(root.join("Dossier").join("Dedans.md"), "# Dedans\n").unwrap();
+    fs::create_dir_all(root.join("Folder")).unwrap();
+    fs::write(root.join("Folder").join("Inside.md"), "# Inside\n").unwrap();
     fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
@@ -49,18 +49,18 @@ fn fades_never_move_or_delay_anything(cx: &mut TestAppContext) {
     choose(cx, "up enter");
     assert!(shell.read_with(cx, |s, _| s.theme.motion && s.prefs.motion == "on"));
 
-    let (dir, other) = (root.join("Dossier"), root.join("Alpha.md"));
+    let (dir, other) = (root.join("Folder"), root.join("Alpha.md"));
     let fading = |cx: &mut gpui::VisualTestContext, path: &Path| shell.read_with(cx, |s, _| s.nav.fading(path));
     shell.update(cx, |s, _| s.nav.unfold(dir.clone()));
-    assert_eq!(fading(cx, &dir.join("Dedans.md")), Some(0));
+    assert_eq!(fading(cx, &dir.join("Inside.md")), Some(0));
     assert_eq!((fading(cx, &dir), fading(cx, &other)), (None, None));
     shell.update(cx, |s, _| s.nav.unfold(dir.clone()));
-    assert_eq!(fading(cx, &dir.join("Dedans.md")), Some(1));
+    assert_eq!(fading(cx, &dir.join("Inside.md")), Some(1));
     let deadline = std::time::Instant::now() + 50 * crate::ui::widgets::FADE;
-    while fading(cx, &dir.join("Dedans.md")).is_some() && std::time::Instant::now() < deadline {
+    while fading(cx, &dir.join("Inside.md")).is_some() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    assert_eq!(fading(cx, &dir.join("Dedans.md")), None);
+    assert_eq!(fading(cx, &dir.join("Inside.md")), None);
     cx.run_until_parked();
 }
 

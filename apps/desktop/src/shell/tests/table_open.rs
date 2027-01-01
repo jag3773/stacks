@@ -188,33 +188,33 @@ fn write_first_cell(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, tex
 
 #[gpui::test]
 fn a_table_written_again_in_another_encoding_keeps_its_accents(cx: &mut TestAppContext) {
-    let (root, shell, cx, _config) = window(cx, "encoding", &[("data.csv", "nom,ville\nRené,X\n".as_bytes())]);
+    let (root, shell, cx, _config) = window(cx, "encoding", &[("data.csv", "name,town\nZoë,X\n".as_bytes())]);
     open(&shell, cx, &root, "data.csv");
     for chosen in [false, true] {
-        fs::write(root.join("data.csv"), "nom,ville\nRené,X\n").unwrap();
+        fs::write(root.join("data.csv"), "name,town\nZoë,X\n").unwrap();
         shell.update(cx, |s, cx| s.reread_panes(cx));
         let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap().clone());
         if chosen {
             sheet.update(cx, |s, cx| s.reformat(Some(s.format()), cx));
         }
-        fs::write(root.join("data.csv"), b"nom,ville\nRen\xe9,Orl\xe9ans\nZo\xeb,X\n").unwrap();
+        fs::write(root.join("data.csv"), b"name,town\nZo\xeb,Caf\xe9\nChlo\xeb,X\n").unwrap();
         shell.update(cx, |s, cx| s.reread_panes(cx));
         frames(cx);
         sheet.update(cx, |s, cx| s.set_view((0, 0), (0., 0.), cx));
         write_first_cell(&shell, cx, "Y");
-        assert_eq!(fs::read(root.join("data.csv")).unwrap(), b"Y,ville\nRen\xe9,Orl\xe9ans\nZo\xeb,X\n", "{chosen}");
+        assert_eq!(fs::read(root.join("data.csv")).unwrap(), b"Y,town\nZo\xeb,Caf\xe9\nChlo\xeb,X\n", "{chosen}");
     }
 }
 
 #[gpui::test]
 fn an_encoding_that_loses_characters_only_reads(cx: &mut TestAppContext) {
-    let bytes = b"nom,ville\nZo\xeb,X\n";
+    let bytes = b"name,town\nZo\xeb,X\n";
     let (root, shell, cx, _config) = window(cx, "lossy", &[("data.csv", bytes)]);
     open(&shell, cx, &root, "data.csv");
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap().clone());
     let utf8 = |s: &crate::views::sheet::Sheet| table::Format { encoding: table::Encoding::Utf8, ..s.format() };
     sheet.update(cx, |s, cx| s.reformat(Some(utf8(s)), cx));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "ne se modifie pas")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "can be read, not changed")));
     write_first_cell(&shell, cx, "Y");
     cx.simulate_keystrokes("up delete");
     sheet.update(cx, |s, cx| assert!(s.flush(cx)));
@@ -222,5 +222,5 @@ fn an_encoding_that_loses_characters_only_reads(cx: &mut TestAppContext) {
     sheet.update(cx, |s, cx| s.reformat(None, cx));
     sheet.update(cx, |s, cx| s.set_view((0, 0), (0., 0.), cx));
     write_first_cell(&shell, cx, "Y");
-    assert_eq!(fs::read(root.join("data.csv")).unwrap(), b"Y,ville\nZo\xeb,X\n");
+    assert_eq!(fs::read(root.join("data.csv")).unwrap(), b"Y,town\nZo\xeb,X\n");
 }

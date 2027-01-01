@@ -30,7 +30,7 @@ fn archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 fn refusal(read: impl Fn() -> Result<FileInfo, LibraryError>) -> String {
-    match logic::lang::in_english(read) {
+    match read() {
         Err(LibraryError::Invalid(why)) => why,
         other => panic!("{other:?}"),
     }

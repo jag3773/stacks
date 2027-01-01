@@ -129,7 +129,7 @@ impl LinkResolver for OneByOne {
 #[test]
 fn a_merge_misses_no_link_whatever_it_is_written_with() {
     let note = |alias: &str| format!("---\naliases: [{alias}]\ndoi: 10.1000/x\n---\n# T\n");
-    let (kept, drop) = (note("Kept"), note("\"ΟΔΟΣ/Été\""));
+    let (kept, drop) = (note("Kept"), note("\"ΟΔΟΣ/Élan\""));
     let d = disk(&[
         ("References/kept.md", kept.as_str()),
         ("References/Smith's café.md", drop.as_str()),
@@ -137,7 +137,7 @@ fn a_merge_misses_no_link_whatever_it_is_written_with() {
         ("d/1.md", "[[smith's CAFE\u{301}]]"),
         ("d/2.md", "[a](../References/Smith's%20caf%C3%A9.md)"),
         ("d/3.md", "[a](<References/Smith\\'s café.md>)"),
-        ("d/4.md", "[[οδοσ/été|x]] <!-- [[οδος/ÉTÉ]] -->"),
+        ("d/4.md", "[[οδοσ/élan|x]] <!-- [[οδος/ÉLAN]] -->"),
         ("d/5.md", "[[References/Smith's café.md#T]] `[[Smith's café]]`"),
         ("d/6.md", "[[Smith]] and [[café]]"),
         ("d/7.md", "---\nsee: \"[[Smith's café]]\"\n---\n"),

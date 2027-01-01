@@ -30,8 +30,8 @@ fn step(shell: &Entity<Shell>, cx: &mut Cx) -> String {
 fn a_file_of_another_folder_is_imported_and_only_read(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "import-outside");
     let downloads = TempDir::new("import-downloads");
-    write(&downloads, "Mes références.bib", BIB);
-    let file = downloads.join("Mes références.bib");
+    write(&downloads, "My café list.bib", BIB);
+    let file = downloads.join("My café list.bib");
     let when = fs::metadata(&file).unwrap().modified().unwrap();
     write(&root, "refs.bib", "@book{quist2020, title={Quiet Harbours}, year={2020}}\n");
     watch(cx);
@@ -45,29 +45,29 @@ fn a_file_of_another_folder_is_imported_and_only_read(cx: &mut TestAppContext) {
     click("dialog-confirm", cx);
     shows("import-preview", cx);
     click("dialog-confirm", cx);
-    message(&shell, Tone::Done, "1 créée", cx);
+    message(&shell, Tone::Done, "1 created", cx);
     let made = fs::read_to_string(root.join("References/ong1982.md")).unwrap();
     assert!(made.contains("Orality and Literacy"), "{made}");
     settle(cx);
     let report = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
-    assert!(report.contains("From `Mes références.bib`"), "{report}");
+    assert!(report.contains("From `My café list.bib`"), "{report}");
     let kept = fs::read_to_string(root.join(::library::settings::SETTINGS_PATH)).unwrap();
-    assert!(!kept.contains("références.bib") && !kept.contains("import-downloads"), "{kept}");
+    assert!(!kept.contains("list.bib") && !kept.contains("import-downloads"), "{kept}");
     assert_eq!(fs::read_to_string(&file).unwrap(), BIB);
     assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), when);
     assert_eq!(fs::read_dir(&*downloads).unwrap().count(), 1);
-    assert!(files(&root).iter().all(|f| !f.ends_with("Mes références.bib")));
+    assert!(files(&root).iter().all(|f| !f.ends_with("My café list.bib")));
 }
 
 #[gpui::test]
 fn a_name_typed_takes_the_place_of_the_chosen_file(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "import-either");
     let downloads = TempDir::new("import-either-downloads");
-    write(&downloads, "ailleurs.bib", BIB);
+    write(&downloads, "elsewhere.bib", BIB);
     write(&root, "Bib/refs.bib", "@book{quist2020, title={Quiet Harbours}, year={2020}}\n");
     watch(cx);
     act(ImportFile, cx);
-    choose(Some(downloads.join("ailleurs.bib")), cx);
+    choose(Some(downloads.join("elsewhere.bib")), cx);
     shows("import-chosen", cx);
     let typed = |cx: &mut Cx| shell.read_with(cx, |s, cx| s.dialog_of::<Import>().unwrap().read(cx).typed_file(cx));
     assert_eq!(typed(cx), "");
@@ -86,15 +86,15 @@ fn a_name_typed_takes_the_place_of_the_chosen_file(cx: &mut TestAppContext) {
 fn a_chosen_file_that_cannot_be_used_says_why(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "import-refused");
     let downloads = TempDir::new("import-refused-downloads");
-    write(&downloads, "photo.jpg", "\u{1}\u{2}rien de tel");
+    write(&downloads, "photo.jpg", "\u{1}\u{2}nothing of the kind");
     write(&downloads, "refs.bib", BIB);
     let zotero = r#"{"items":[{"itemType":"book","key":"ABCD2345","title":"Ports"}]}"#;
     write(&downloads, "zotero.json", zotero);
     act(ImportFile, cx);
     for (name, why) in [
-        ("photo.jpg", "photo.jpg n'est ni du CSL-JSON, ni du BibTeX, ni du RIS"),
-        ("parti.bib", "parti.bib n'a pas pu être lu : introuvable"),
-        ("zotero.json", "Utilisez l'import depuis Zotero"),
+        ("photo.jpg", "photo.jpg isn't CSL-JSON, BibTeX or RIS"),
+        ("gone.bib", "gone.bib could not be read: not found"),
+        ("zotero.json", "Use Import from Zotero"),
     ] {
         choose(Some(downloads.join(name)), cx);
         cx.simulate_keystrokes("enter");
@@ -107,5 +107,5 @@ fn a_chosen_file_that_cannot_be_used_says_why(cx: &mut TestAppContext) {
     click("import-back", cx);
     choose(Some(downloads.join("refs.bib")), cx);
     click("dialog-confirm", cx);
-    until("not of Zotero", cx, |cx| step(&shell, cx).contains("refs.bib n'est pas un export Better BibTeX JSON"));
+    until("not of Zotero", cx, |cx| step(&shell, cx).contains("refs.bib isn't a Better BibTeX JSON export"));
 }

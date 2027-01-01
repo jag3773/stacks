@@ -120,25 +120,25 @@ mod tests {
     #[test]
     fn backs_up_the_vault() {
         let base = TempDir::new("backup");
-        let (root, out) = (base.join("Mon coffre"), base.join("sauvegardes"));
+        let (root, out) = (base.join("My vault"), base.join("backups"));
         fs::create_dir_all(root.join(".trash")).unwrap();
         fs::create_dir_all(&out).unwrap();
         fs::write(root.join("A.md"), "# A\n").unwrap();
-        fs::write(root.join(".trash/Vieux.md"), "jeté").unwrap();
+        fs::write(root.join(".trash/Old.md"), "thrown away").unwrap();
         fs::write(root.join("abz文cd.md"), "# abz文cd\n").unwrap();
         let first = backup(&root, &out, "2026-10-09").unwrap();
-        assert_eq!(first, out.join("Mon coffre 2026-10-09.tar.gz"));
-        assert_eq!(backup(&root, &out, "2026-10-09").unwrap(), out.join("Mon coffre 2026-10-09 2.tar.gz"));
+        assert_eq!(first, out.join("My vault 2026-10-09.tar.gz"));
+        assert_eq!(backup(&root, &out, "2026-10-09").unwrap(), out.join("My vault 2026-10-09 2.tar.gz"));
         let mut listed = Vec::new();
         io::Read::read_to_end(&mut flate2::read::GzDecoder::new(fs::File::open(&first).unwrap()), &mut listed).unwrap();
         let listed = String::from_utf8_lossy(&listed);
         assert!(
-            listed.contains("Mon coffre/A.md")
-                && listed.contains("Mon coffre/.trash/Vieux.md")
-                && listed.contains("jeté"),
+            listed.contains("My vault/A.md")
+                && listed.contains("My vault/.trash/Old.md")
+                && listed.contains("thrown away"),
             "{listed}"
         );
-        assert!(listed.contains("path=Mon coffre/abz文cd.md\n"), "{listed}");
+        assert!(listed.contains("path=My vault/abz文cd.md\n"), "{listed}");
         assert!(backup(&root, &root.join(".trash"), "2026-10-09").is_err());
         assert_eq!(fs::read_dir(root.join(".trash")).unwrap().count(), 1);
     }
@@ -155,14 +155,14 @@ mod linked {
         let (real, link, out) = (base.join("real"), base.join("vault"), base.join("out"));
         fs::create_dir_all(real.join("sub")).unwrap();
         fs::create_dir_all(&out).unwrap();
-        fs::write(real.join("A.md"), "précieux").unwrap();
+        fs::write(real.join("A.md"), "precious").unwrap();
         std::os::unix::fs::symlink(&real, &link).unwrap();
         let made = backup(&link, &out, "2026-12-25").unwrap();
         assert_eq!(made, out.join("vault 2026-12-25.tar.gz"));
         let mut text = Vec::new();
         io::Read::read_to_end(&mut flate2::read::GzDecoder::new(fs::File::open(made).unwrap()), &mut text).unwrap();
         let text = String::from_utf8_lossy(&text);
-        assert!(text.contains("précieux") && text.contains("vault/A.md"), "the note is not in the archive");
+        assert!(text.contains("precious") && text.contains("vault/A.md"), "the note is not in the archive");
         for inside in [link.join("sub"), real.join("sub")] {
             assert!(backup(&link, &inside, "2026-12-25").is_err(), "{}", inside.display());
         }

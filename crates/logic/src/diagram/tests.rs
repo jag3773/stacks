@@ -17,10 +17,10 @@ fn round_trips_through_its_file() {
     let mut d = Diagram::default();
     let a = d.add_shape(Form::Rect, 0., 0., 120., 60.);
     let b = d.add_shape(Form::Ellipse, 300., 0., 100., 100.);
-    d.shape_mut(a).unwrap().text = "Compte\n---\n+ solde: f32 <€>\n\\n & fin".into();
+    d.shape_mut(a).unwrap().text = "Ledger\n---\n+ funds: f32 <€>\n\\n & end".into();
     d.shape_mut(b).unwrap().fill = true;
     let link = d.add_link(End::Shape(a), End::Shape(b), Head::Triangle, Route::Straight);
-    d.link_mut(link).unwrap().text = "hérite".into();
+    d.link_mut(link).unwrap().text = "extend".into();
     d.add_link(End::Point(5.5, -20.), End::Pin(a, 0.25, 0.), Head::Arrow, Route::Elbow);
     let svg = d.to_svg(COLORS[0]);
     assert!(svg.starts_with("<svg") && svg.contains("font-weight=\"bold\"") && svg.contains("&lt;€&gt;"));
@@ -58,7 +58,7 @@ fn lays_out_text_and_borders() {
     };
     let (lines, rules) = shape.text_lines();
     assert!(rules.is_empty() && lines[0].centered && (lines[0].x, lines[0].y, lines[1].y) == (50., 22., 40.));
-    shape.text = "Nom\n---\nchamp".into();
+    shape.text = "Name\n---\nfield".into();
     let (lines, rules) = shape.text_lines();
     assert!(lines[0].bold && !lines[1].centered && lines[1].x == 8. && rules == [28.]);
     assert_eq!(shape.border((200., 40.)), (100., 40.));

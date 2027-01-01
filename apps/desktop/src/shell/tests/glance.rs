@@ -7,8 +7,8 @@ fn setup<'a>(
 ) -> (TempDir, Entity<Shell>, &'a mut gpui::VisualTestContext, platform::config::Isolated) {
     let (root, shell, cx, config) = start(cx, name);
     fs::create_dir(root.join("A")).unwrap();
-    fs::write(root.join("A/Cible.md"), "---\nx: 1\n---\n# Cible\n\nPremière ligne.\n\n## Partie\n\nSuite.\n").unwrap();
-    fs::write(root.join("Note.md"), "# Note\n\n[[Cible]]\n\n[[Cible#Partie]]\n\n[[Absente]]\n").unwrap();
+    fs::write(root.join("A/Target.md"), "---\nx: 1\n---\n# Target\n\nFirst line.\n\n## Part\n\nMore.\n").unwrap();
+    fs::write(root.join("Note.md"), "# Note\n\n[[Target]]\n\n[[Target#Part]]\n\n[[Missing]]\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     settle(cx);
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Note.md"), window, cx));
@@ -41,13 +41,13 @@ fn wait(cx: &mut gpui::VisualTestContext, ms: u64) {
 fn the_pointer_resting_on_a_link_shows_its_note(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = setup(cx, "glance");
     let none = gpui::Modifiers::none();
-    let link = on(&shell, "[[Cible]]", cx);
+    let link = on(&shell, "[[Target]]", cx);
     cx.simulate_mouse_move(link, None, none);
     wait(cx, 100);
     assert_eq!(card(&shell, cx), None, "not at once");
     wait(cx, 300);
-    let shown = "# Cible\n\nPremière ligne.\n\n## Partie\n\nSuite.";
-    assert_eq!(card(&shell, cx), Some(("Cible".into(), Some(shown.into()))));
+    let shown = "# Target\n\nFirst line.\n\n## Part\n\nMore.";
+    assert_eq!(card(&shell, cx), Some(("Target".into(), Some(shown.into()))));
 
     let area = cx.debug_bounds("glance").unwrap();
     assert!(area.top() > link.y && area.size.height > px(100.), "{area:?}");
@@ -59,14 +59,14 @@ fn the_pointer_resting_on_a_link_shows_its_note(cx: &mut TestAppContext) {
     cx.simulate_click(area.center(), none);
     settle(cx);
     assert!(card(&shell, cx).is_none());
-    assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("A/Cible.md")));
+    assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("A/Target.md")));
 }
 
 #[gpui::test]
 fn the_card_goes_with_the_pointer_and_a_link_only_crossed_shows_nothing(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = setup(cx, "glance-away");
     let none = gpui::Modifiers::none();
-    let (link, title) = (on(&shell, "[[Cible#", cx), on(&shell, "# Note", cx));
+    let (link, title) = (on(&shell, "[[Target#", cx), on(&shell, "# Note", cx));
     cx.simulate_mouse_move(link, None, none);
     wait(cx, 100);
     cx.simulate_mouse_move(title, None, none);
@@ -75,7 +75,7 @@ fn the_card_goes_with_the_pointer_and_a_link_only_crossed_shows_nothing(cx: &mut
 
     cx.simulate_mouse_move(link, None, none);
     wait(cx, 400);
-    assert_eq!(card(&shell, cx), Some(("Cible".into(), Some("## Partie\n\nSuite.".into()))));
+    assert_eq!(card(&shell, cx), Some(("Target".into(), Some("## Part\n\nMore.".into()))));
     cx.simulate_mouse_move(title, None, none);
     wait(cx, 400);
     assert_eq!(card(&shell, cx), None);
@@ -101,17 +101,17 @@ fn the_command_previews_the_link_under_the_cursor(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("secondary-shift-i");
         card(&shell, cx)
     };
-    assert_eq!(at("[[Cible#", cx), Some(("Cible".into(), Some("## Partie\n\nSuite.".into()))));
+    assert_eq!(at("[[Target#", cx), Some(("Target".into(), Some("## Part\n\nMore.".into()))));
     cx.simulate_keystrokes("escape");
     assert_eq!(card(&shell, cx), None);
-    assert!(at("[[Cible]]", cx).is_some());
+    assert!(at("[[Target]]", cx).is_some());
     cx.dispatch_action(PreviewLink);
     assert_eq!(card(&shell, cx), None);
-    assert_eq!(at("[[Absente]]", cx), Some(("Absente".into(), None)), "said not to exist yet, and not created");
+    assert_eq!(at("[[Missing]]", cx), Some(("Missing".into(), None)), "said not to exist yet, and not created");
     cx.simulate_keystrokes("escape");
     assert_eq!(at("# Note", cx), None);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Placez le curseur sur un lien")));
-    assert!(!root.join("Absente.md").exists());
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Put the cursor on a link")));
+    assert!(!root.join("Missing.md").exists());
 }
 
 #[gpui::test]

@@ -10,11 +10,11 @@ fn the_table_head_stays_above_the_grid(cx: &mut TestAppContext) {
     fs::write(&note, "# Note\n").unwrap();
     let long = root.join(format!("{}.csv", "Contacts".repeat(16)));
     fs::write(&long, "a,b\n1,2\n").unwrap();
-    let empty = root.join("vide.csv");
+    let empty = root.join("empty.csv");
     fs::write(&empty, "a,b,c\n").unwrap();
-    let one = root.join("une.csv");
+    let one = root.join("one.csv");
     fs::write(&one, "x\n").unwrap();
-    let wide = root.join("large.csv");
+    let wide = root.join("wide.csv");
     fs::write(
         &wide,
         format!(

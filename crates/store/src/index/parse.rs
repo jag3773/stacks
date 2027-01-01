@@ -119,9 +119,9 @@ mod tests {
 
     #[test]
     fn a_long_line_is_cut_around_its_link() {
-        let line = format!("{} [[Cible]] {}", "é".repeat(500), "à".repeat(500));
+        let line = format!("{} [[Target]] {}", "é".repeat(500), "à".repeat(500));
         let text = &parse(&line, "x", false).links[0].text;
-        assert!(text.contains("[[Cible]]") && text.chars().count() <= LINE + 2, "{text}");
+        assert!(text.contains("[[Target]]") && text.chars().count() <= LINE + 2, "{text}");
         assert!(text.starts_with('…') && text.ends_with('…'));
     }
 
@@ -134,7 +134,7 @@ mod tests {
         assert_eq!(of("aliases: One name, Two").aliases, ["One name", "Two"]);
         assert_eq!(of("alias: One name").aliases, ["One name"]);
         assert_eq!(of("tags: [a, b]\nx: 1\nx: 2").tags, ["a", "b"]);
-        assert_eq!(parse("\u{feff}---\ntags: a\n---\n#A et #Été `#code`\n# Titre", "x", false).tags, ["a", "Été"]);
+        assert_eq!(parse("\u{feff}---\ntags: a\n---\n#A and #Élan `#code`\n# Title", "x", false).tags, ["a", "Élan"]);
     }
 
     #[test]

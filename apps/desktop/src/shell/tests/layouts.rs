@@ -54,7 +54,7 @@ fn a_layout_is_kept_brought_back_and_deleted(cx: &mut TestAppContext) {
 
     save(cx, "reading");
     assert_eq!(names(&shell, cx), ["reading", "One"]);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Disposition remplacée")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Layout replaced")));
     cx.dispatch_action(crate::actions::Layouts);
     cx.simulate_keystrokes("shift-delete");
     settle(cx);

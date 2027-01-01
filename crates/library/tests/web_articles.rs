@@ -165,6 +165,6 @@ fn a_linked_graph_is_resolved_by_id_and_its_cycles_do_not_loop() {
 #[test]
 fn the_source_names_the_layers_that_supplied_metadata() {
     let html = with_ld(r#"{"@type":"Article","headline":"H"}"#) + r#"<meta name="author" content="Ana Lima">"#;
-    assert_eq!(parse_webpage(&html, "https://example.com/h").source, "page web (schema.org, balises meta)");
-    assert_eq!(parse_webpage("", "https://example.com/h").source, "page web");
+    assert_eq!(parse_webpage(&html, "https://example.com/h").source, "web page (schema.org, meta tags)");
+    assert_eq!(parse_webpage("", "https://example.com/h").source, "web page");
 }

@@ -165,14 +165,14 @@ fn the_command_on_a_kindle_note_outside_the_library_says_what_the_kindle_plugin_
     let s = with(&[(REF, known), ("Kindle/Accelerate.md", &kindle(""))]);
     let settings = s.library.settings();
     let merged = complete(&s, "Kindle/Accelerate.md", Mode::Asked);
-    let message = logic::lang::in_english(|| merged.message(&settings)).unwrap();
+    let message = merged.message(&settings).unwrap();
     assert!(message.contains("outside References") && message.contains("won't find it"), "{message}");
     assert_eq!(s.paths(), [REF], "the reference stays in the library");
     assert_eq!(s.prop(REF, "kindle-bookId"), "B07B9F83WM-1");
 
     let s = with(&[("Kindle/Accelerate.md", &kindle(""))]);
     let completed = complete(&s, "Kindle/Accelerate.md", Mode::Asked);
-    let message = logic::lang::in_english(|| completed.message(&settings)).unwrap();
+    let message = completed.message(&settings).unwrap();
     assert!(message.contains("out of the Kindle plugin's folder"), "{message}");
     assert!(done(completed).starts_with("References/forsgrenAccelerate"));
 }
@@ -249,7 +249,7 @@ fn completing_metadata_in_a_batch_puts_the_highlights_in_the_reference_there_is(
 fn completing_metadata_in_a_batch_leaves_a_kindle_note_offline() {
     let s = off(&[(NOTE, &kindle(""))]);
     s.offline();
-    let (skipped, done) = logic::lang::in_english(|| batch(&s, &*s.net));
+    let (skipped, done) = batch(&s, &*s.net);
     assert!(matches!(&done[..], [Err(why)] if why.to_string().contains("offline")), "{done:?}");
     assert_eq!((skipped, s.text(NOTE)), (0, kindle("")));
 }

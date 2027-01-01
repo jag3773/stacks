@@ -102,7 +102,7 @@ impl Note {
 mod tests {
     use super::*;
 
-    const TEXT: &str = "---\naliases: [Pseudo]\n---\n# A\n#étiquette [[Cible]]\n";
+    const TEXT: &str = "---\naliases: [Nick]\n---\n# A\n#café [[Target]]\n";
 
     fn note(text: &str, template: bool) -> Note {
         Note::from_text("A".into(), "/v/A.md".into(), SystemTime::UNIX_EPOCH, Arc::from(text), template)
@@ -113,7 +113,7 @@ mod tests {
         let n = note(TEXT, false);
         assert_eq!(
             (&n.tags[..], &n.links[..], &n.aliases[..]),
-            (&["étiquette".to_string()][..], &[NoteKey::of("cible")][..], &["Pseudo".to_string()][..])
+            (&["café".to_string()][..], &[NoteKey::of("target")][..], &["Nick".to_string()][..])
         );
         let t = note(TEXT, true);
         assert!(t.tags.is_empty() && t.links.is_empty() && t.aliases.is_empty() && t.text() == Some(TEXT));
@@ -124,14 +124,14 @@ mod tests {
     #[test]
     fn set_text_leaves_nothing_stale() {
         let mut n = note(TEXT, false);
-        let old = n.set_text(Arc::from("# A\nMOT\n"), false);
+        let old = n.set_text(Arc::from("# A\nWORD\n"), false);
         assert_eq!(old.as_deref(), Some(TEXT));
         assert!(n.tags.is_empty() && n.links.is_empty() && n.aliases.is_empty());
-        assert_eq!(n.text(), Some("# A\nMOT\n"));
+        assert_eq!(n.text(), Some("# A\nWORD\n"));
         n.set_text(Arc::from(TEXT), true);
         assert!(n.tags.is_empty() && n.links.is_empty() && n.aliases.is_empty());
         n.set_text(Arc::from(TEXT), false);
-        assert_eq!(n.aliases[..], ["Pseudo".to_string()]);
+        assert_eq!(n.aliases[..], ["Nick".to_string()]);
     }
 
     #[test]

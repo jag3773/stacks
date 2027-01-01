@@ -4,7 +4,6 @@ use library::{
     traits::LibraryError,
 };
 use logic::base::{BaseFilter, base_folder, parse_base};
-use logic::lang::in_english;
 
 use super::*;
 
@@ -82,7 +81,7 @@ fn a_file_that_is_yaml_but_no_base_says_what_is_wrong() {
         ("filters:\n  maybe: []\n", "exactly one of"),
     ] {
         let s = with(&[("X.base", text)]);
-        let why = in_english(|| read_library_base(&s.library, &path("X.base"))).unwrap_err().to_string();
+        let why = read_library_base(&s.library, &path("X.base")).unwrap_err().to_string();
         assert!(why.contains(reason), "{text:?}: {why}");
     }
 }

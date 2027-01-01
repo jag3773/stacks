@@ -42,15 +42,15 @@ mod tests {
     #[test]
     fn picks_the_terminal_of_the_system() {
         let programs =
-            |os, preferred| terminals(os, "/coffre", preferred).into_iter().map(|(p, _)| p).collect::<Vec<_>>();
+            |os, preferred| terminals(os, "/vault", preferred).into_iter().map(|(p, _)| p).collect::<Vec<_>>();
         assert_eq!(
-            terminals("macos", "/coffre", None),
-            [("open".to_string(), vec!["-a".to_string(), "Terminal".into(), "/coffre".into()])]
+            terminals("macos", "/vault", None),
+            [("open".to_string(), vec!["-a".to_string(), "Terminal".into(), "/vault".into()])]
         );
         assert_eq!(programs("windows", Some("kitty")), ["wt", "cmd"]);
         assert_eq!(programs("linux", Some("foot"))[..2], ["foot", "xdg-terminal-exec"]);
         assert_eq!(programs("linux", None)[0], "xdg-terminal-exec");
-        let gnome = terminals("linux", "/coffre", None).into_iter().find(|(p, _)| p == "gnome-terminal").unwrap();
-        assert_eq!(gnome.1, ["--working-directory", "/coffre"]);
+        let gnome = terminals("linux", "/vault", None).into_iter().find(|(p, _)| p == "gnome-terminal").unwrap();
+        assert_eq!(gnome.1, ["--working-directory", "/vault"]);
     }
 }

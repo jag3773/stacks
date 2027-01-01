@@ -146,7 +146,7 @@ fn a_merge_that_fails_at_any_step_loses_nothing_and_ends_the_same_once_done_agai
             assert_no_link_is_lost(&vault, step);
             let changed = vault.disk.log().iter().filter(|(op, _)| *op == Op::Write).count() > 0;
             if changed && r.merged == 0 {
-                assert!(why.contains("a contient déjà tout"), "step {step}: {why}");
+                assert!(why.contains("a already has everything"), "step {step}: {why}");
             }
 
             vault.refuse(0, 0);

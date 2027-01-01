@@ -61,7 +61,7 @@ fn tools_move_between_docks_and_tabs(cx: &mut TestAppContext) {
     let tab = shell.read_with(cx, |s, _| s.tool_tab(Mode::Graph)).expect("a tab shows the graph");
     assert_eq!(
         shell.read_with(cx, |s, cx| (s.active, s.tab_name(tab, cx), s.left_open())),
-        (tab, "Graphe".into(), false)
+        (tab, "Graph".into(), false)
     );
     assert!(shell.read_with(cx, |s, _| s.tool_shown(Mode::Graph)));
     shell.update_in(cx, |s, window, cx| {
@@ -105,7 +105,7 @@ fn tools_move_between_docks_and_tabs(cx: &mut TestAppContext) {
 fn tools_stacked_folded_and_dragged(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "docks-stack");
     let note = |name: &str| root.join(format!("{name}.md"));
-    fs::write(note("Alpha"), "# Alpha\n\n[[Beta]] #projet\n").unwrap();
+    fs::write(note("Alpha"), "# Alpha\n\n[[Beta]] #project\n").unwrap();
     fs::write(note("Beta"), "# Beta\n\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_resize(size(px(1600.), px(720.)));

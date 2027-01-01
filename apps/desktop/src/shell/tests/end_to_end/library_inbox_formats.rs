@@ -40,8 +40,8 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     let (inbox, attached) = (root.join("Inbox"), root.join("References/attachments"));
     fs::create_dir_all(&inbox).unwrap();
     let dropped = [
-        ("rapport final v2.docx", fixture("water-report.docx"), "mbeki"),
-        ("livre.epub", fixture("orchard.epub"), "okaforQuietOrchard2019"),
+        ("final report v2.docx", fixture("water-report.docx"), "mbeki"),
+        ("book.epub", fixture("orchard.epub"), "okaforQuietOrchard2019"),
         ("kindle.azw3", fixture("harbour-lights.azw3"), "Harbour"),
         ("article.pdf", paper(true), "quistQuietHarbours2020"),
     ];
@@ -71,12 +71,12 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     press_button(3, cx);
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<NewReference>().is_some()));
     cx.simulate_keystrokes("secondary-a");
-    cx.simulate_input("Ports numérisés");
+    cx.simulate_input("Café ports");
     cx.simulate_keystrokes("secondary-enter");
     until("filed by hand", cx, |_| names(&inbox).is_empty());
     let note = names(&root.join("References")).into_iter().find(|note| note.contains("orts")).expect("its note");
     let text = fs::read_to_string(root.join("References").join(&note)).unwrap();
-    assert!(text.contains("Ports numérisés") && text.contains(".pdf]]"), "{text}");
+    assert!(text.contains("Café ports") && text.contains(".pdf]]"), "{text}");
     assert_eq!(names(&attached).len(), 5);
     until("shown", cx, |cx| shell.read_with(cx, |s, _| s.pane().path == Some(root.join("References").join(&note))));
 

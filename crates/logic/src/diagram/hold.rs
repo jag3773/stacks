@@ -469,8 +469,7 @@ mod tests {
         assert_eq!(d.shape(a).unwrap().parent, Some(row));
         let (lines, _) = d.lines(d.shape(row).unwrap());
         assert_eq!((lines[0].centered, lines[0].x, lines[0].y + LINE / 2.), (true, ROW / 2., 60.));
-        for name in
-            ["", "Département des commandes internationales", &"x".repeat(300), "日本語日本語日本語日本語", "😀"]
+        for name in ["", "Department of international café orders", &"x".repeat(300), "日本語日本語日本語日本語", "😀"]
         {
             d.shape_mut(row).unwrap().text = name.to_string();
             let shape = d.shape(row).unwrap();

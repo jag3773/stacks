@@ -26,8 +26,8 @@ fn job(shell: &Entity<Shell>, label: &'static str, cx: &mut Cx) -> (bool, onesho
             },
             |_, done, _, _| {
                 Some(match done {
-                    Ok(_) => Finished::said(Tone::Done, "fini"),
-                    Err(why) => Finished::said(Tone::Info, format!("arrêté : {why}")),
+                    Ok(_) => Finished::said(Tone::Done, "done"),
+                    Err(why) => Finished::said(Tone::Info, format!("stopped: {why}")),
                 })
             },
         )
@@ -41,12 +41,12 @@ fn jobs_follow_each_other_and_say_how_far_they_are(cx: &mut TestAppContext) {
     let (_, first) = job(&shell, "Import", cx);
     let (_, second) = job(&shell, "Export", cx);
     cx.executor().advance_clock(Duration::from_millis(150));
-    assert_eq!(said(&shell, cx), ["Import : 40 sur 214", "Export : attend son tour"]);
+    assert_eq!(said(&shell, cx), ["Import: 40 of 214", "Export: waiting for its turn"]);
     shell.update(cx, |s, cx| {
-        s.say(Tone::Busy, "Recherche…", cx);
-        s.say(Tone::Info, "trouvé", cx);
+        s.say(Tone::Busy, "Searching…", cx);
+        s.say(Tone::Info, "found", cx);
     });
-    assert_eq!(said(&shell, cx), ["Import : 40 sur 214", "Export : attend son tour", "trouvé"]);
+    assert_eq!(said(&shell, cx), ["Import: 40 of 214", "Export: waiting for its turn", "found"]);
     cx.simulate_keystrokes("escape");
     cx.executor().advance_clock(Duration::from_secs(20));
     assert_eq!(said(&shell, cx).len(), 2);
@@ -54,25 +54,25 @@ fn jobs_follow_each_other_and_say_how_far_they_are(cx: &mut TestAppContext) {
     settle(cx);
     cx.executor().advance_clock(Duration::from_millis(150));
     let now = said(&shell, cx);
-    assert!(now.contains(&"fini".to_string()) && now.contains(&"Export : 40 sur 214".to_string()), "{now:?}");
+    assert!(now.contains(&"done".to_string()) && now.contains(&"Export: 40 of 214".to_string()), "{now:?}");
     click("toast-stop", cx);
-    assert!(said(&shell, cx).contains(&"Export : arrêt après cette note".to_string()));
+    assert!(said(&shell, cx).contains(&"Export: stopping after this note".to_string()));
     second.send(()).unwrap();
     let now = said(&shell, cx);
-    assert!(now.iter().any(|text| text.starts_with("arrêté")) && now.len() == 2, "{now:?}");
+    assert!(now.iter().any(|text| text.starts_with("stopped")) && now.len() == 2, "{now:?}");
 }
 
 #[gpui::test]
 fn too_many_jobs_are_refused(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "jobs-many");
-    let mut ends: Vec<_> = (0..9).map(|_| job(&shell, "Travail", cx)).collect();
+    let mut ends: Vec<_> = (0..9).map(|_| job(&shell, "Work", cx)).collect();
     assert!(ends.iter().all(|(began, _)| *began));
-    assert!(!job(&shell, "De trop", cx).0);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "Trop de travaux")));
+    assert!(!job(&shell, "One too many", cx).0);
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "Too much is waiting")));
     let last = shell.read_with(cx, |s, _| s.toasts.iter().filter_map(|t| t.job).next_back()).unwrap();
     shell.update_in(cx, |s, window, cx| s.stop_job(last, window, cx));
     settle(cx);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "arrêté")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "stopped")));
     ends.pop();
     for (_, end) in ends {
         end.send(()).unwrap();
@@ -85,20 +85,20 @@ fn too_many_jobs_are_refused(cx: &mut TestAppContext) {
 fn a_job_ends_with_its_vault(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "jobs-vault");
     let (_, end) = job(&shell, "Import", cx);
-    let other = root.join("Autre");
+    let other = root.join("Other");
     fs::create_dir(&other).unwrap();
     shell.update_in(cx, |s, window, cx| s.set_vault(other, window, cx));
     settle(cx);
     end.send(()).ok();
-    assert!(said(&shell, cx).iter().all(|text| text != "fini" && !text.starts_with("Import")));
+    assert!(said(&shell, cx).iter().all(|text| text != "done" && !text.starts_with("Import")));
 }
 
 #[gpui::test]
 fn a_note_typed_in_while_it_is_renamed_stays_one(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "jobs-rename");
-    write(&root, "References/vieux.md", "---\ncitekey: vieux\n---\nTexte\n");
+    write(&root, "References/old.md", "---\ncitekey: old\n---\nText\n");
     watch(cx);
-    let note = root.join("References/vieux.md");
+    let note = root.join("References/old.md");
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note, window, cx));
     settle(cx);
     let (renamed, wait) = oneshot::channel::<()>();
@@ -106,14 +106,14 @@ fn a_note_typed_in_while_it_is_renamed_stays_one(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| {
         assert!(s.ready_for_library(None, cx));
         s.start_job(
-            "Clé",
+            "Key",
             window,
             cx,
             |shelf, _| {
                 Box::pin(async move {
                     let inputs =
-                        KeyInputs { title: "Le port".into(), family_names: vec!["Quist".into()], year: Some(2020) };
-                    let from = VaultPath::new("References/vieux.md").unwrap();
+                        KeyInputs { title: "The port".into(), family_names: vec!["Quist".into()], year: Some(2020) };
+                    let from = VaultPath::new("References/old.md").unwrap();
                     let turn = shelf.library.exclusive().await?;
                     let key = turn.make_citekey(&inputs, None)?;
                     let to = VaultPath::new(&format!("References/{key}.md")).unwrap();
@@ -130,13 +130,13 @@ fn a_note_typed_in_while_it_is_renamed_stays_one(cx: &mut TestAppContext) {
     drop(wait);
     assert!(!note.exists());
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input("Tapé");
+    cx.simulate_input("Café");
     cx.executor().advance_clock(SAVED);
     settle(cx);
     assert!(!note.exists(), "the old file is not made again");
     let moved = |cx: &mut Cx| shell.read_with(cx, |s, _| s.whereabouts(&note));
     assert_ne!(moved(cx), note);
-    fs::write(&note, "Autre").unwrap();
+    fs::write(&note, "Other").unwrap();
     assert_eq!(moved(cx), note);
     fs::remove_file(&note).unwrap();
     go.send(()).unwrap();
@@ -144,7 +144,7 @@ fn a_note_typed_in_while_it_is_renamed_stays_one(cx: &mut TestAppContext) {
     watch(cx);
     let files = files(&root.join("References"));
     assert_eq!(files.len(), 1, "{files:?}");
-    assert!(fs::read_to_string(&files[0]).unwrap().contains("Tapé"));
+    assert!(fs::read_to_string(&files[0]).unwrap().contains("Café"));
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(files[0].clone()));
 }
 
@@ -152,18 +152,18 @@ fn a_note_typed_in_while_it_is_renamed_stays_one(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_library_waits_for_what_is_typed(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "jobs-unsaved");
-    write(&root, "References/a.md", "Texte\n");
+    write(&root, "References/a.md", "Text\n");
     watch(cx);
     let note = root.join("References/a.md");
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&note, window, cx));
     settle(cx);
-    cx.simulate_input("Tapé ");
+    cx.simulate_input("Café ");
     let own = [VaultPath::new("References/a.md").unwrap()];
     assert!(shell.update(cx, |s, cx| s.ready_for_library(Some(&own), cx)));
-    assert!(fs::read_to_string(&note).unwrap().contains("Tapé"));
+    assert!(fs::read_to_string(&note).unwrap().contains("Café"));
     fs::remove_file(&note).unwrap();
     fs::create_dir(&note).unwrap();
-    cx.simulate_input("encore ");
+    cx.simulate_input("again ");
     assert!(!shell.update(cx, |s, cx| s.ready_for_library(Some(&own), cx)));
     let elsewhere = [VaultPath::new("References/b.md").unwrap()];
     assert!(shell.update(cx, |s, cx| s.ready_for_library(Some(&elsewhere), cx)));

@@ -7,7 +7,7 @@ use futures::future::BoxFuture;
 use host::VaultIndex;
 
 const NOTE: &str = "References/quistQuietHarbours2020.md";
-const CLIP: &str = "---\nurl: https://quiet.example/page\ndoi: 10.5555/quiet\n---\nLu en mer.\n";
+const CLIP: &str = "---\nurl: https://quiet.example/page\ndoi: 10.5555/quiet\n---\nRead at sea.\n";
 
 const ON: &str = r#"{"app": {"automations": true}}"#;
 const OFF: &str = r#"{"app": {"automations": false}}"#;
@@ -20,7 +20,7 @@ fn a_dropped_clip_is_filed_by_itself(cx: &mut TestAppContext) {
     write(&root, "Inbox/clip.md", CLIP);
     by_itself("filed", cx, |_| root.join(NOTE).exists());
     let text = fs::read_to_string(root.join(NOTE)).unwrap();
-    assert!(text.contains("citekey: quistQuietHarbours2020") && text.contains("Lu en mer."), "{text}");
+    assert!(text.contains("citekey: quistQuietHarbours2020") && text.contains("Read at sea."), "{text}");
     by_itself("told", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Done, "quistQuietHarbours2020")));
     for _ in 0..20 {
         pass(1000, cx);
@@ -29,17 +29,17 @@ fn a_dropped_clip_is_filed_by_itself(cx: &mut TestAppContext) {
     assert_eq!(fs::read_dir(root.join("References")).unwrap().count(), 1);
     assert_eq!(server.asked().iter().filter(|path| path.contains("crossref")).count(), 1);
     settings(&root, OFF, cx);
-    write(&root, "Inbox/autre.md", CLIP);
+    write(&root, "Inbox/other.md", CLIP);
     for _ in 0..10 {
         pass(1000, cx);
     }
-    assert!(root.join("Inbox/autre.md").exists());
+    assert!(root.join("Inbox/other.md").exists());
     settings(&root, ON, cx);
     by_itself("told that it is there", cx, |cx| cx.debug_bounds("toast-offer").is_some());
     click("toast-offer", cx);
     let list = shell.read_with(cx, |s, _| s.dialog_of::<InboxList>()).expect("the inbox");
     let items = list.read_with(cx, |list, _| list.items().to_vec());
-    assert!(items[0].0.name() == "autre.md" && items[0].1.is_some(), "{items:?}");
+    assert!(items[0].0.name() == "other.md" && items[0].1.is_some(), "{items:?}");
     assert_eq!(fs::read_dir(root.join("References")).unwrap().count(), 1);
 }
 
@@ -55,14 +55,14 @@ impl Http for Cable {
             return self.network.send(request);
         }
         self.refused.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async { Err(HttpError::Offline("débranché".into())) })
+        Box::pin(async { Err(HttpError::Offline("unplugged".into())) })
     }
 }
 
 #[gpui::test]
 fn without_the_network_it_waits_and_says_so(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "auto-offline");
-    let other = root.join("Coffre");
+    let other = root.join("Vault");
     write(&other, "Inbox/clip.md", CLIP);
     shell.update_in(cx, |s, window, cx| s.set_vault(other.clone(), window, cx));
     settle(cx);
@@ -76,14 +76,14 @@ fn without_the_network_it_waits_and_says_so(cx: &mut TestAppContext) {
     });
     by_itself("tried", cx, |cx| shell.read_with(cx, |s, _| !s.library.stayed.is_empty()));
     assert!(other.join("Inbox/clip.md").exists());
-    by_itself("said", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Info, "Réseau injoignable")));
+    by_itself("said", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Info, "Couldn't reach the network")));
     let before = refused.load(Ordering::SeqCst);
     shell.update(cx, |s, _| s.toasts.clear());
     by_itself("tried again", cx, |_| refused.load(Ordering::SeqCst) > before);
     for _ in 0..20 {
         cx.executor().advance_clock(Duration::from_millis(500));
         settle(cx);
-        assert!(!shell.read_with(cx, |s, _| s.told(Tone::Info, "Réseau injoignable")));
+        assert!(!shell.read_with(cx, |s, _| s.told(Tone::Info, "Couldn't reach the network")));
     }
     cx.simulate_keystrokes("secondary-alt-i");
     settle(cx);
@@ -127,12 +127,12 @@ fn one_copy_of_the_app_works_by_itself(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_property_that_is_being_typed_waits(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "auto-complete");
-    write(&root, "References/brouillon.md", "---\ntitle: Ports\n---\nMoi.\n");
+    write(&root, "References/draft.md", "---\ntitle: Ports\n---\nMe.\n");
     watch(cx);
     let server = crossref();
     ask(&shell, &server, cx);
     pass(1000, cx);
-    let note = root.join("References/brouillon.md");
+    let note = root.join("References/draft.md");
     shell.update_in(cx, |s, window, cx| s.open(&note, window, cx));
     settle(cx);
     cx.simulate_keystrokes("secondary-;");
@@ -143,7 +143,7 @@ fn a_property_that_is_being_typed_waits(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.simulate_keystrokes("secondary-;");
     settle(cx);
-    cx.simulate_input("lieu");
+    cx.simulate_input("spot");
     for _ in 0..10 {
         pass(1000, cx);
     }
@@ -157,5 +157,5 @@ fn a_property_that_is_being_typed_waits(cx: &mut TestAppContext) {
         })
     });
     let text = fs::read_to_string(root.join(NOTE)).unwrap();
-    assert!(text.contains("[[Ada Quist]]") && text.ends_with("Moi.\n"), "{text}");
+    assert!(text.contains("[[Ada Quist]]") && text.ends_with("Me.\n"), "{text}");
 }

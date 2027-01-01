@@ -554,10 +554,10 @@ mod tests {
 
     #[test]
     fn the_summary_counts_rows_and_columns() {
-        assert_eq!(summary(6, 5), "6 lignes · 5 colonnes");
-        assert_eq!(summary(0, 0), "0 ligne · 0 colonne");
-        assert_eq!(summary(1, 1), "1 ligne · 1 colonne");
-        assert_eq!(summary(2, 2), "2 lignes · 2 colonnes");
-        assert_eq!(summary(300_000, 1_000), "300\u{202f}000 lignes · 1\u{202f}000 colonnes");
+        assert_eq!(summary(6, 5), "6 rows · 5 columns");
+        assert_eq!(summary(0, 0), "0 rows · 0 columns");
+        assert_eq!(summary(1, 1), "1 row · 1 column");
+        assert_eq!(summary(2, 2), "2 rows · 2 columns");
+        assert_eq!(summary(300_000, 1_000), "300,000 rows · 1,000 columns");
     }
 }

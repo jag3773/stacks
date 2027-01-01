@@ -279,7 +279,7 @@ mod tests {
         ranges.iter().map(|r| &text[r.clone()]).collect()
     }
 
-    const NOTE: &str = "# Titre\n\nUn paragraphe.\n\n- un\n    - sous\n- deux\n\n```\ncode\n\nencore\n```\n\n| a | b |\n| - | - |\n\n> cité\n> encore\n\n---\n";
+    const NOTE: &str = "# Title\n\nA paragraph.\n\n- one\n    - under\n- two\n\n```\ncode\n\nagain\n```\n\n| a | b |\n| - | - |\n\n> quoted\n> again\n\n---\n";
 
     #[test]
     fn cuts_a_note_into_blocks() {
@@ -287,18 +287,18 @@ mod tests {
         assert_eq!(
             named(NOTE, &top),
             [
-                "# Titre",
-                "Un paragraphe.",
-                "- un\n    - sous",
-                "- deux",
-                "```\ncode\n\nencore\n```",
+                "# Title",
+                "A paragraph.",
+                "- one\n    - under",
+                "- two",
+                "```\ncode\n\nagain\n```",
                 "| a | b |\n| - | - |",
-                "> cité\n> encore",
+                "> quoted\n> again",
                 "---"
             ]
         );
-        let front = "---\ntags: a\n---\ntexte\n```\nouvert\n\nfin";
-        assert_eq!(named(front, &blocks(front)), ["texte", "```\nouvert\n\nfin"]);
+        let front = "---\ntags: a\n---\ntext\n```\nopen\n\nend";
+        assert_eq!(named(front, &blocks(front)), ["text", "```\nopen\n\nend"]);
     }
 
     #[test]
@@ -306,15 +306,15 @@ mod tests {
         let top = blocks(NOTE);
         let line = |needle: &str| NOTE.find(needle).unwrap();
         let of = |needle: &str| at(NOTE, &top, line(needle)).map(|r| &NOTE[r]);
-        assert_eq!(of("- un"), Some("- un\n    - sous"));
-        assert_eq!(of("    - sous"), Some("    - sous"));
-        assert_eq!(of("- deux"), Some("- deux"));
-        assert_eq!(of("encore\n```"), Some("```\ncode\n\nencore\n```"));
+        assert_eq!(of("- one"), Some("- one\n    - under"));
+        assert_eq!(of("    - under"), Some("    - under"));
+        assert_eq!(of("- two"), Some("- two"));
+        assert_eq!(of("again\n```"), Some("```\ncode\n\nagain\n```"));
         assert_eq!(of("| - |"), Some("| a | b |\n| - | - |"));
-        assert_eq!(at(NOTE, &top, line("\n\nUn") + 1), None, "a blank line is outside the blocks");
+        assert_eq!(at(NOTE, &top, line("\n\nA p") + 1), None, "a blank line is outside the blocks");
         let targets = targets(NOTE, &top);
         assert!(
-            targets.contains(&line("- deux")) && targets.contains(&line("    - sous")) && targets.contains(&NOTE.len())
+            targets.contains(&line("- two")) && targets.contains(&line("    - under")) && targets.contains(&NOTE.len())
         );
     }
 
@@ -331,16 +331,16 @@ mod tests {
         let list = "- a\n- b\n- c";
         assert_eq!(moved(list, 0..3, list.len()).unwrap().0, "- b\n- c\n- a");
         assert_eq!(moved(list, 8..11, 0).unwrap().0, "- c\n- a\n- b");
-        assert_eq!(moved("seul\n", 0..4, 5), None);
-        let list = "Titre\n\n- a\n- b\n- c\n\n> note\n";
+        assert_eq!(moved("only\n", 0..4, 5), None);
+        let list = "Title\n\n- a\n- b\n- c\n\n> note\n";
         let c = list.find("- c").unwrap();
-        assert_eq!(moved(list, c..c + 3, list.find("- a").unwrap()).unwrap().0, "Titre\n\n- c\n- a\n- b\n\n> note\n");
+        assert_eq!(moved(list, c..c + 3, list.find("- a").unwrap()).unwrap().0, "Title\n\n- c\n- a\n- b\n\n> note\n");
         let a = list.find("- a").unwrap();
         assert_eq!(
             moved(list, a..a + 3, list.find("> note").unwrap()).unwrap().0,
-            "Titre\n\n- b\n- c\n\n- a\n\n> note\n"
+            "Title\n\n- b\n- c\n\n- a\n\n> note\n"
         );
-        assert_eq!(moved(list, a..a + 3, list.len()).unwrap().0, "Titre\n\n- b\n- c\n\n> note\n\n- a\n");
+        assert_eq!(moved(list, a..a + 3, list.len()).unwrap().0, "Title\n\n- b\n- c\n\n> note\n\n- a\n");
     }
 
     #[test]
@@ -352,20 +352,20 @@ mod tests {
         assert_eq!(duplicated("- a\n- b\n\nP", 4..7).0, "- a\n- b\n- b\n\nP");
         assert_eq!(removed(text, 0..1), ("B\n".to_string(), 0));
         assert_eq!(removed(text, 3..4), ("A\n".to_string(), 1));
-        assert_eq!(removed("seul", 0..4), (String::new(), 0));
+        assert_eq!(removed("only", 0..4), (String::new(), 0));
     }
 
     #[test]
     fn turns_blocks_into_others() {
-        assert_eq!(turned("Texte", Turn::Heading(2)), "## Texte");
-        assert_eq!(turned("# Titre", Turn::Text), "Titre");
-        assert_eq!(turned("# Titre", Turn::Bullet), "- Titre");
-        assert_eq!(turned("un\ndeux", Turn::Ordered), "1. un\n2. deux");
-        assert_eq!(turned("- un", Turn::Bullet), "- un", "a bullet list stays one");
-        assert_eq!(turned("- un", Turn::Task), "- [ ] un");
-        assert_eq!(turned("- [x] fait", Turn::Text), "fait");
-        assert_eq!(turned("> cité", Turn::Text), "cité");
-        assert_eq!(turned("ligne", Turn::Quote), "> ligne");
+        assert_eq!(turned("Text", Turn::Heading(2)), "## Text");
+        assert_eq!(turned("# Title", Turn::Text), "Title");
+        assert_eq!(turned("# Title", Turn::Bullet), "- Title");
+        assert_eq!(turned("one\ntwo", Turn::Ordered), "1. one\n2. two");
+        assert_eq!(turned("- one", Turn::Bullet), "- one", "a bullet list stays one");
+        assert_eq!(turned("- one", Turn::Task), "- [ ] one");
+        assert_eq!(turned("- [x] done", Turn::Text), "done");
+        assert_eq!(turned("> quoted", Turn::Text), "quoted");
+        assert_eq!(turned("line", Turn::Quote), "> line");
         assert_eq!(turned("a\nb", Turn::Code), "```\na\nb\n```");
         assert_eq!(turned("```\na\n```", Turn::Text), "a");
         assert_eq!(turned("```\na\n```", Turn::Code), "```\na\n```");
@@ -374,7 +374,7 @@ mod tests {
     #[test]
     fn diffs_to_the_smallest_change() {
         assert_eq!(diff("abcdef", "abXYef"), (2..4, "XY".to_string()));
-        assert_eq!(diff("été", "étté"), (3..3, "t".to_string()));
+        assert_eq!(diff("étude", "éttude"), (3..3, "t".to_string()));
         assert_eq!(diff("aé", "aè"), (1..3, "è".to_string()));
         assert_eq!(diff("same", "same"), (4..4, String::new()));
     }

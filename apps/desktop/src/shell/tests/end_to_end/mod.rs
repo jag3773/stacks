@@ -88,20 +88,20 @@ fn report(failed: &[(&'static str, String)]) -> Option<String> {
 fn a_failed_chapter_does_not_hide_the_next() {
     let mut failed = Vec::new();
     let mut ran = Vec::new();
-    chapter(&mut failed, "un", || panic!("formatted {}", 1));
-    chapter(&mut failed, "deux", || ran.push("deux"));
-    chapter(&mut failed, "trois", || panic!("plain"));
-    assert_eq!(ran, ["deux"]);
-    assert_eq!(report(&failed).as_deref(), Some("2 chapter(s) failed:\n- un: formatted 1\n- trois: plain"));
+    chapter(&mut failed, "one", || panic!("formatted {}", 1));
+    chapter(&mut failed, "two", || ran.push("two"));
+    chapter(&mut failed, "three", || panic!("plain"));
+    assert_eq!(ran, ["two"]);
+    assert_eq!(report(&failed).as_deref(), Some("2 chapter(s) failed:\n- one: formatted 1\n- three: plain"));
     assert_eq!(report(&[]), None);
 }
 
 #[gpui::test]
 fn end_to_end(cx: &mut TestAppContext) {
     let root = TempDir::new("e2e");
-    fs::write(root.join("Courses.md"), "# Courses\n\n- lait #maison\n").unwrap();
-    fs::create_dir(root.join("Projets")).unwrap();
-    fs::write(root.join("Projets/Plan.md"), "# Plan\n\n[[Courses]]\n").unwrap();
+    fs::write(root.join("Courses.md"), "# Courses\n\n- math #campus\n").unwrap();
+    fs::create_dir(root.join("Project")).unwrap();
+    fs::write(root.join("Project/Plan.md"), "# Plan\n\n[[Courses]]\n").unwrap();
     let _config = isolated_config(&root);
     fs::create_dir_all(config::path(config::File::Config).parent().unwrap()).unwrap();
     config::save_config(&root, &[]);

@@ -24,7 +24,7 @@ fn a_damaged_index_mends_itself(cx: &mut TestAppContext) {
     let root = TempDir::new("damaged-index");
     let _config = isolated_config(&root);
     for n in 0..300 {
-        fs::write(root.join(format!("n{n}.md")), format!("[[n{}]] {}\n", (n + 1) % 300, "mot ".repeat(40))).unwrap();
+        fs::write(root.join(format!("n{n}.md")), format!("[[n{}]] {}\n", (n + 1) % 300, "word ".repeat(40))).unwrap();
     }
     let file = {
         let index = VaultIndex::open(&root).unwrap();
@@ -55,13 +55,13 @@ fn a_damaged_index_mends_itself(cx: &mut TestAppContext) {
 fn what_others_tell_the_index_reaches_the_lists(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "others-index");
     let ours = index(&shell, cx);
-    IndexedVault::new(ours).create(&place("Bibliothèque.md"), b"# B\n").unwrap();
+    IndexedVault::new(ours).create(&place("Library.md"), b"# L\n").unwrap();
     watch(cx);
-    assert_eq!(names(&shell, cx), ["Bibliothèque"]);
+    assert_eq!(names(&shell, cx), ["Library"]);
     let other = Arc::new(VaultIndex::open(&root).unwrap());
-    IndexedVault::new(other).create(&place("Copie.md"), b"# C\n").unwrap();
+    IndexedVault::new(other).create(&place("Copy.md"), b"# C\n").unwrap();
     watch(cx);
-    assert_eq!(names(&shell, cx), ["Bibliothèque", "Copie"]);
+    assert_eq!(names(&shell, cx), ["Copy", "Library"]);
     let state = shell.read_with(cx, |s, _| s.indexing.state);
     watch(cx);
     assert_eq!(shell.read_with(cx, |s, _| s.indexing.state), state);
@@ -70,9 +70,9 @@ fn what_others_tell_the_index_reaches_the_lists(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_look_is_timed_by_the_clock_that_waits(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "look-timed");
-    fs::write(root.join("Un.md"), "# Un\n").unwrap();
+    fs::write(root.join("One.md"), "# One\n").unwrap();
     watch(cx);
-    assert_eq!(names(&shell, cx), ["Un"], "the vault was looked at");
+    assert_eq!(names(&shell, cx), ["One"], "the vault was looked at");
     assert_eq!(shell.read_with(cx, |s, _| s.indexing.took), Duration::ZERO);
 }
 
@@ -121,17 +121,17 @@ fn the_library_opens_with_the_vault_and_follows_its_settings(cx: &mut TestAppCon
     write("{\"referencesFolder\"");
     watch(cx);
     watch(cx);
-    let said = |s: &Shell| s.toasts.iter().filter(|t| t.text.contains("réglages de la bibliothèque")).count();
+    let said = |s: &Shell| s.toasts.iter().filter(|t| t.text.contains("library's settings")).count();
     assert_eq!((folder(cx), shell.read_with(cx, |s, _| said(s))), ("Sources".into(), 1));
-    write(r#"{"referencesFolder": "Lectures"}"#);
+    write(r#"{"referencesFolder": "Readings"}"#);
     watch(cx);
-    assert_eq!(folder(cx), "Lectures");
+    assert_eq!(folder(cx), "Readings");
 }
 
 #[gpui::test]
 fn a_library_whose_settings_are_broken_opens_once_mended(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "library-broken");
-    let other = root.join("Autre");
+    let other = root.join("Other");
     fs::create_dir_all(other.join(".stacks")).unwrap();
     fs::write(other.join("Note.md"), "# Note\n").unwrap();
     fs::write(other.join(SETTINGS_PATH), "{").unwrap();

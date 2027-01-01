@@ -17,7 +17,7 @@ fn a_view_of_21_000_notes_stays_within_the_budget() {
     for n in 0..NOTES {
         let status = ["queued", "reading", "read", "shelved"][n % 4];
         let text = format!(
-            "---\ntitle: Étude numéro {n}\nauthors: [\"[[Author {}]]\", Other {}]\nyear: {}\ntype: article\nstatus: {status}\ncitekey: key{n}\nattachments: [\"[[Note {}]]\"]\nadded: 2026-0{}-11\ntags: [t{}, library]\n---\n# {n}\n",
+            "---\ntitle: Café number {n}\nauthors: [\"[[Author {}]]\", Other {}]\nyear: {}\ntype: article\nstatus: {status}\ncitekey: key{n}\nattachments: [\"[[Note {}]]\"]\nadded: 2026-0{}-11\ntags: [t{}, library]\n---\n# {n}\n",
             n % 900,
             n % 77,
             1900 + n % 126,
@@ -55,7 +55,7 @@ views:
             found = rows;
         }
         let start = Instant::now();
-        let lines = found.lines("etude 77").len();
+        let lines = found.lines("cafe 77").len();
         let filtering = start.elapsed().as_secs_f64() * 1000.;
         println!("{:<8} {:>6} rows {times:>6.1?} ms, typed filter {filtering:.1} ms ({lines})", view.name, found.total);
         assert!(times[1..].iter().copied().fold(f64::MAX, f64::min) < BUDGET);

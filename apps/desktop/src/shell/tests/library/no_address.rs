@@ -1,7 +1,7 @@
 use super::*;
 use crate::views::library::inbox::InboxList;
 
-const SAID: &str = "Aucune adresse web dans clip.md";
+const SAID: &str = "No web address in clip.md";
 
 fn typing(shell: &Entity<Shell>, cx: &mut Cx) -> bool {
     settle(cx);
@@ -18,20 +18,20 @@ fn the_message_leads_to_the_address_to_type(cx: &mut TestAppContext) {
     settings(&root, r#"{"app": {"automations": false}}"#, cx);
     let server = crossref();
     ask(&shell, &server, cx);
-    write(&root, "Inbox/clip.md", "Lu en mer.\n");
+    write(&root, "Inbox/clip.md", "Read at sea.\n");
     watch(cx);
     cx.simulate_keystrokes("secondary-alt-i");
     settle(cx);
     cx.simulate_keystrokes("enter");
     message(&shell, Tone::Info, SAID, cx);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Ouvrez-le pour ajouter son adresse")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Open it to add its address")));
     click("toast-offer", cx);
     assert!(shell.read_with(cx, |s, _| s.dialog.is_none()));
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("Inbox/clip.md")));
     assert!(typing(&shell, cx), "the address can be typed at once");
     cx.simulate_keystrokes("escape");
     settle(cx);
-    assert_eq!(text(&shell, cx), "Lu en mer.\n");
+    assert_eq!(text(&shell, cx), "Read at sea.\n");
     cx.simulate_keystrokes("secondary-alt-i");
     settle(cx);
     assert!(cx.debug_bounds("inbox-why-0").is_some());
@@ -40,12 +40,12 @@ fn the_message_leads_to_the_address_to_type(cx: &mut TestAppContext) {
     cx.simulate_input("https://quiet.example/page");
     cx.simulate_keystrokes("enter");
     settle(cx);
-    assert_eq!(text(&shell, cx), "---\nurl: https://quiet.example/page\n---\nLu en mer.\n");
+    assert_eq!(text(&shell, cx), "---\nurl: https://quiet.example/page\n---\nRead at sea.\n");
     assert!(server.asked().is_empty(), "nothing goes out before it is filed again: {:?}", server.asked());
     cx.simulate_keystrokes("secondary-alt-i");
     settle(cx);
     cx.simulate_keystrokes("enter");
-    message(&shell, Tone::Done, "Classé", cx);
+    message(&shell, Tone::Done, "Filed", cx);
     assert!(!root.join("Inbox/clip.md").exists());
 }
 
@@ -54,7 +54,7 @@ fn a_clip_tried_by_itself_offers_it_too(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "clip-itself");
     let server = crossref();
     ask(&shell, &server, cx);
-    let was = "---\ntitle: Ports\nurl: quiet.example\n---\nLu en mer.\n";
+    let was = "---\ntitle: Ports\nurl: quiet.example\n---\nRead at sea.\n";
     write(&root, "Inbox/clip.md", was);
     by_itself("told", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Info, SAID)));
     click("toast-offer", cx);
@@ -70,7 +70,7 @@ fn a_clip_tried_by_itself_offers_it_too(cx: &mut TestAppContext) {
 fn a_clip_that_was_not_tried_just_opens(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "clip-plain");
     settings(&root, r#"{"app": {"automations": false}}"#, cx);
-    write(&root, "Inbox/clip.md", "Lu en mer.\n");
+    write(&root, "Inbox/clip.md", "Read at sea.\n");
     watch(cx);
     cx.simulate_keystrokes("secondary-alt-i");
     settle(cx);
@@ -94,18 +94,18 @@ fn led_to_it(was: &str, shell: &Entity<Shell>, root: &Path, cx: &mut Cx) {
 #[gpui::test]
 fn the_address_takes_the_place_of_nothing(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "clip-source");
-    led_to_it("---\nsource: The Economist\n---\nLu en mer.\n", &shell, &root, cx);
+    led_to_it("---\nsource: The Economist\n---\nRead at sea.\n", &shell, &root, cx);
     cx.simulate_input("https://quiet.example/page");
     cx.simulate_keystrokes("enter");
     settle(cx);
-    let now = "---\nsource: The Economist\nurl: https://quiet.example/page\n---\nLu en mer.\n";
+    let now = "---\nsource: The Economist\nurl: https://quiet.example/page\n---\nRead at sea.\n";
     assert_eq!(text(&shell, cx), now);
 }
 
 #[gpui::test]
 fn a_box_asked_for_is_not_checked(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "clip-box");
-    let was = "---\nsource: true\n---\nLu en mer.\n";
+    let was = "---\nsource: true\n---\nRead at sea.\n";
     write(&root, "clip.md", was);
     watch(cx);
     shell.update_in(cx, |s, window, cx| {
@@ -130,8 +130,8 @@ fn a_box_asked_for_is_not_checked(cx: &mut TestAppContext) {
 fn a_clip_that_ends_with_its_properties_has_a_place_for_it(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "clip-bare");
     for (name, was, now) in [
-        ("nouvelle", "---\ntitle: Ports\n---", "---\ntitle: Ports\nurl: https://quiet.example/page\n---"),
-        ("vide", "---\nurl:\n---", "---\nurl: https://quiet.example/page\n---"),
+        ("new", "---\ntitle: Ports\n---", "---\ntitle: Ports\nurl: https://quiet.example/page\n---"),
+        ("empty", "---\nurl:\n---", "---\nurl: https://quiet.example/page\n---"),
     ] {
         let file = root.join(format!("{name}.md"));
         fs::write(&file, was).unwrap();

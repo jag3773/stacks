@@ -40,11 +40,11 @@ paper=crates/pdf/tests/fixtures/mimic-macos-preview-yellow.pdf
 [ -s "$work/expanded.pdf" ] && ! cmp -s "$paper" "$work/expanded.pdf" || fail "Parabloom expanded nothing"
 echo "Parabloom expands a highlight"
 
-printf '# Bonjour\n\nA note.\n' >"$work/vault/Bonjour.md"
+printf '# Hello\n\nA note.\n' >"$work/vault/Hello.md"
 said=$(printf '%s\n' \
     '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"try","version":"1"}}}' \
     '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-    '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_note","arguments":{"note":"Bonjour"}}}' |
+    '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_note","arguments":{"note":"Hello"}}}' |
     HOME="$work" "$app/MacOS/stacks" mcp --vault "$work/vault")
 grep -q 'A note\.' <<<"$said" || fail "the app did not read a note: $said"
 echo "the app answers"

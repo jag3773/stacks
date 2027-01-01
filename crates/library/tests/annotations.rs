@@ -192,7 +192,7 @@ fn two_marks_at_one_place_have_two_ids() {
 #[test]
 fn a_pdf_that_cannot_be_read_says_why_with_its_name() {
     let locked = PdfReadError::Encrypted.message("locked.pdf");
-    assert!(locked.starts_with("locked.pdf est protégé par un mot de passe"), "{locked}");
-    let english = logic::lang::in_english(|| PdfReadError::Unreadable("cut short".into()).message("bad.pdf"));
+    assert!(locked.starts_with("locked.pdf is password-protected"), "{locked}");
+    let english = PdfReadError::Unreadable("cut short".into()).message("bad.pdf");
     assert_eq!(english, "bad.pdf couldn't be read as a PDF (cut short).");
 }

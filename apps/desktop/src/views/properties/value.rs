@@ -122,8 +122,8 @@ mod tests {
         assert_eq!(shown("[site](https://a.org)"), one("site", true));
         assert_eq!(shown("[the paper](a%20b/c.md)"), one("the paper", true));
         assert_eq!(
-            shown("voir [[É]] et https://a.org/x ici"),
-            [("voir ", false), ("É", true), (" et ", false), ("https://a.org/x", true), (" ici", false)]
+            shown("see [[É]] and https://a.org/x here"),
+            [("see ", false), ("É", true), (" and ", false), ("https://a.org/x", true), (" here", false)]
                 .map(|(text, link)| (text.to_string(), link))
         );
     }

@@ -630,7 +630,7 @@ mod tests {
         let built = || templates().iter().map(|t| (t.make)().shapes.len()).sum::<usize>();
         MISSED.with(|m| m.set(0));
         assert!(built() > 0);
-        assert!(crate::lang::in_english(built) > 0);
+        assert!(crate::lang::in_french(built) > 0);
         assert_eq!(MISSED.with(|m| m.get()), 0, "a template names a preset that is not in the library");
     }
 
@@ -641,10 +641,11 @@ mod tests {
         sorted.sort();
         sorted.dedup();
         assert_eq!(sorted.len(), keys.len());
-        let english = crate::lang::in_english(|| templates().iter().map(|t| t.key).collect::<Vec<_>>());
-        assert_eq!(keys, english);
+        let french = crate::lang::in_french(|| templates().iter().map(|t| t.key).collect::<Vec<_>>());
+        assert_eq!(keys, french);
         let family_keys: Vec<&str> = presets().iter().map(|p| p.family_key).collect();
-        assert_eq!(family_keys, crate::lang::in_english(|| presets().iter().map(|p| p.family_key).collect::<Vec<_>>()));
+        let french = crate::lang::in_french(|| presets().iter().map(|p| p.family_key).collect::<Vec<_>>());
+        assert_eq!(family_keys, french);
         assert!(family_keys.iter().all(|k| !k.is_empty() && k.is_ascii()));
     }
 
@@ -662,14 +663,11 @@ mod tests {
             && p.icon.ends_with(".svg")));
         let found = |q: &str| all.iter().filter(|p| p.matches(q)).map(|p| p.name).collect::<Vec<_>>();
         assert_eq!(found("").len(), all.len());
-        assert_eq!(found(tr("interface", "interface")), [tr("Interface", "Interface")]);
-        assert_eq!(found(tr("ENUM", "ÉNUM")), [tr("Enumeration", "Énumération")]);
-        let use_case = tr("use case", "cas d'utilisation");
-        assert!(
-            found(use_case).contains(&tr("Actor", "Acteur"))
-                && found(use_case).contains(&tr("Use case", "Cas d'utilisation"))
-        );
-        assert_eq!(found(tr("class abstract", "abstraite classe")), [tr("Abstract class", "Classe abstraite")]);
+        assert_eq!(found("interface"), ["Interface"]);
+        assert_eq!(found("ENUM"), ["Enumeration"]);
+        let use_case = "use case";
+        assert!(found(use_case).contains(&"Actor") && found(use_case).contains(&"Use case"));
+        assert_eq!(found("class abstract"), ["Abstract class"]);
         assert!(found("zzz").is_empty() && found("  ").len() == all.len());
         for q in ["|", "\\", "é", "日本語", &"x".repeat(1000), "😀"] {
             let _ = found(q);
@@ -688,17 +686,9 @@ mod tests {
             assert_eq!(Diagram::from_svg(&svg).unwrap().to_svg(COLORS[0]), svg);
             assert!(d.bounds().is_some());
         }
-        let package = (templates()
-            .into_iter()
-            .find(|t| t.name == tr("Package diagram", "Diagramme de paquetages"))
-            .unwrap()
-            .make)();
+        let package = (templates().into_iter().find(|t| t.name == "Package diagram").unwrap().make)();
         assert_eq!(Relation::of(&package.links[0]), Some(Relation::Import));
-        let use_case = (templates()
-            .into_iter()
-            .find(|t| t.name == tr("Use case diagram", "Diagramme de cas d'utilisation"))
-            .unwrap()
-            .make)();
+        let use_case = (templates().into_iter().find(|t| t.name == "Use case diagram").unwrap().make)();
         let by = |form: Form| use_case.shapes.iter().find(|s| s.form == form).unwrap();
         assert_eq!((by(Form::Ellipse).parent, by(Form::Actor).parent), (Some(by(Form::Frame).id), None));
     }

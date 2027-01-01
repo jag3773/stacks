@@ -269,7 +269,7 @@ mod tests {
             {"id":"t","type":"text","x":0,"y":0,"width":10,"height":10,"text":"Client","containerId":"a"},
             {"id":"gone","type":"diamond","x":0,"y":0,"width":10,"height":10,"isDeleted":true},
             {"id":"l","type":"arrow","x":110,"y":45,"points":[[0,0],[190,15]],"startBinding":{"elementId":"a"},"endBinding":null,"endArrowhead":"triangle","startArrowhead":null,"strokeColor":"#1971c2","strokeStyle":"solid"},
-            {"id":"lt","type":"text","x":0,"y":0,"width":1,"height":1,"text":"appelle","containerId":"l"}
+            {"id":"lt","type":"text","x":0,"y":0,"width":1,"height":1,"text":"calls","containerId":"l"}
             ]}"##,
         )
         .unwrap();
@@ -284,7 +284,7 @@ mod tests {
         let l = &d.links[0];
         assert_eq!(
             (l.from, l.to, l.end, l.color, l.text.as_str()),
-            (End::Shape(a.id), End::Point(300., 60.), Head::Triangle, 4, "appelle")
+            (End::Shape(a.id), End::Point(300., 60.), Head::Triangle, 4, "calls")
         );
         assert!(excalidraw("{}").is_err());
     }
@@ -298,7 +298,7 @@ mod tests {
             {"id":"fr","type":"frame","x":0,"y":0,"width":50,"height":50},
             {"id":"d","type":"freedraw","isDeleted":true},
             {"id":"l","type":"arrow","x":0,"y":0,"points":[],"startBinding":null,"endBinding":null},
-            {"id":"t","type":"text","x":0,"y":0,"text":"seul","containerId":"nulle part"}
+            {"id":"t","type":"text","x":0,"y":0,"text":"alone","containerId":"nowhere"}
             ]}"##;
         let got = excalidraw(json).unwrap();
         assert_eq!((got.diagram.shapes.len(), got.skipped), (1, 5));
@@ -315,7 +315,7 @@ mod tests {
     fn counts_the_drawio_cells_it_leaves_out() {
         let xml = r##"<mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
             <mxCell id="a" value="A" style="rounded=1;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="40" height="20" as="geometry"/></mxCell>
-            <mxCell id="n" value="sans forme" vertex="1" parent="1"/>
+            <mxCell id="n" value="no shape" vertex="1" parent="1"/>
             <mxCell id="e" edge="1" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
             </root></mxGraphModel></diagram></mxfile>"##;
         let got = drawio(xml).unwrap();
@@ -326,12 +326,12 @@ mod tests {
     fn imports_drawio() {
         let d = drawio(
             r##"<mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
-            <mxCell id="c" value="Compte" style="swimlane;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="160" height="90" as="geometry"/></mxCell>
-            <mxCell id="f" value="+ solde: f32" style="text;align=left;" vertex="1" parent="c"><mxGeometry y="26" width="160" height="26" as="geometry"/></mxCell>
+            <mxCell id="c" value="Account" style="swimlane;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="160" height="90" as="geometry"/></mxCell>
+            <mxCell id="f" value="+ balance: f32" style="text;align=left;" vertex="1" parent="c"><mxGeometry y="26" width="160" height="26" as="geometry"/></mxCell>
             <mxCell id="s" value="" style="line;strokeWidth=1;" vertex="1" parent="c"><mxGeometry y="52" width="160" height="8" as="geometry"/></mxCell>
-            <mxCell id="m" value="+ cr&amp;eacute;diter()" style="text;" vertex="1" parent="c"><mxGeometry y="60" width="160" height="26" as="geometry"/></mxCell>
+            <mxCell id="m" value="+ saut&amp;eacute;()" style="text;" vertex="1" parent="c"><mxGeometry y="60" width="160" height="26" as="geometry"/></mxCell>
             <object label="&lt;b&gt;Base&lt;/b&gt;&lt;br&gt;clients" id="db"><mxCell style="shape=cylinder3;whiteSpace=wrap;html=1;strokeColor=#82b366;fillColor=#d5e8d4;" vertex="1" parent="1"><mxGeometry x="300" y="40" width="60" height="80" as="geometry"/></mxCell></object>
-            <mxCell id="e" value="lit" style="endArrow=block;endFill=0;dashed=1;" edge="1" source="f" target="db" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+            <mxCell id="e" value="reads" style="endArrow=block;endFill=0;dashed=1;" edge="1" source="f" target="db" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
             <mxCell id="p" style="endArrow=none;" edge="1" target="c" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="10" y="200" as="sourcePoint"/></mxGeometry></mxCell>
             </root></mxGraphModel></diagram></mxfile>"##,
         )
@@ -341,7 +341,7 @@ mod tests {
         assert_eq!(d.shapes.len(), 2);
         assert_eq!(
             (d.shapes[0].form, d.shapes[0].text.as_str()),
-            (Form::Rect, "Compte\n---\n+ solde: f32\n---\n+ cr&eacute;diter()")
+            (Form::Rect, "Account\n---\n+ balance: f32\n---\n+ saut&eacute;()")
         );
         let db = &d.shapes[1];
         assert_eq!(
@@ -351,10 +351,10 @@ mod tests {
         let e = &d.links[0];
         assert_eq!(
             (e.from, e.to, e.end, e.dashed, e.text.as_str()),
-            (End::Shape(d.shapes[0].id), End::Shape(db.id), Head::Triangle, true, "lit")
+            (End::Shape(d.shapes[0].id), End::Shape(db.id), Head::Triangle, true, "reads")
         );
         assert_eq!((d.links[1].from, d.links[1].end), (End::Point(10., 200.), Head::None));
         assert!(drawio("<mxfile><diagram>dVHBcoMg</diagram></mxfile>").err().unwrap().contains("compress"));
-        assert!(drawio("pas du xml").is_err());
+        assert!(drawio("not xml").is_err());
     }
 }

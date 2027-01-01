@@ -146,15 +146,15 @@ mod tests {
 
     #[test]
     fn splits_keys_into_caps() {
-        assert_eq!(keycaps("Ctrl+Maj+C"), ["Ctrl", "Maj", "C"]);
+        assert_eq!(keycaps("Ctrl+Shift+C"), ["Ctrl", "Shift", "C"]);
         assert_eq!(keycaps("Ctrl++"), ["Ctrl", "+"]);
         assert_eq!(keycaps("F10"), ["F10"]);
         assert_eq!(keycaps("Alt+Haut"), ["Alt", "↑"]);
         assert!(keycaps("").is_empty());
         assert_eq!(keycaps("⇧⌘C"), ["⇧", "⌘", "C"]);
         assert_eq!(keycaps("⌘+"), ["⌘", "+"]);
-        assert_eq!(keycaps("⌘+clic"), ["⌘", "clic"]);
-        assert_eq!(keycaps("⌘+⇧+clic"), ["⌘", "⇧", "clic"]);
+        assert_eq!(keycaps("⌘+click"), ["⌘", "click"]);
+        assert_eq!(keycaps("⌘+⇧+click"), ["⌘", "⇧", "click"]);
         assert_eq!(keycaps("⌥⌘Début"), ["⌥", "⌘", "Début"]);
         assert_eq!(keycaps("⌫"), ["⌫"]);
     }

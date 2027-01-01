@@ -17,7 +17,7 @@ fn typed(sheet: &Entity<Sheet>, cx: &mut Cx) -> Option<String> {
 
 #[gpui::test]
 fn a_click_in_the_cell_being_typed_places_the_caret(cx: &mut TestAppContext) {
-    let (root, shell, cx, _config) = window(cx, "typing-click", &[("data.csv", b"nom,ville\nbonjour monde,X\n")]);
+    let (root, shell, cx, _config) = window(cx, "typing-click", &[("data.csv", b"name,city\ngoodbye world,X\n")]);
     open(&shell, cx, &root, "data.csv");
     let sheet = sheet(&shell, cx);
     let spot = sheet.read_with(cx, |s, _| s.spot(1, 0));
@@ -49,19 +49,19 @@ fn a_click_in_the_cell_being_typed_places_the_caret(cx: &mut TestAppContext) {
     let first = point(start.left() + px(9.), start.center().y);
     click(cx, first, 1);
     cx.simulate_input("Z");
-    assert_eq!(typed(&sheet, cx).as_deref(), Some("Zbonjour monde"));
+    assert_eq!(typed(&sheet, cx).as_deref(), Some("Zgoodbye world"));
     click(cx, first, 2);
-    cx.simulate_input("salut");
-    assert_eq!(typed(&sheet, cx).as_deref(), Some("salut monde"));
+    cx.simulate_input("hello");
+    assert_eq!(typed(&sheet, cx).as_deref(), Some("hello world"));
     let other = sheet.read_with(cx, |s, _| s.spot(1, 1));
     click(cx, other, 1);
     assert_eq!(typed(&sheet, cx), None);
-    assert_eq!(sheet.read_with(cx, |s, _| s.table().cell(1, 0).to_string()), "salut monde");
+    assert_eq!(sheet.read_with(cx, |s, _| s.table().cell(1, 0).to_string()), "hello world");
 }
 
 #[gpui::test]
 fn a_long_text_never_leaves_the_grid(cx: &mut TestAppContext) {
-    let long = "mot ".repeat(200);
+    let long = "map ".repeat(200);
     let text = format!("a,b,c,d,e\n{long},2,3,4,{long}\n");
     let (root, shell, cx, _config) = window(cx, "typing-long", &[("data.csv", text.as_bytes())]);
     cx.simulate_resize(size(px(860.), px(720.)));
@@ -75,13 +75,13 @@ fn a_long_text_never_leaves_the_grid(cx: &mut TestAppContext) {
         let (grid, edit) = (cx.debug_bounds("sheet-body").unwrap(), cx.debug_bounds("sheet-edit").unwrap());
         assert!(edit.left() >= grid.left() && edit.right() <= grid.right() + px(0.5), "{column}: {edit:?} in {grid:?}");
         cx.simulate_click(point(edit.right() - px(4.), edit.center().y), gpui::Modifiers::none());
-        cx.simulate_input("FIN");
-        assert!(typed(&sheet, cx).unwrap().trim_end().ends_with("FIN"), "{column}");
+        cx.simulate_input("END");
+        assert!(typed(&sheet, cx).unwrap().trim_end().ends_with("END"), "{column}");
         cx.simulate_keystrokes("home");
         frames(cx);
         cx.simulate_click(point(edit.left() + px(9.), edit.center().y), gpui::Modifiers::none());
-        cx.simulate_input("DEBUT");
-        assert!(typed(&sheet, cx).unwrap().starts_with("DEBUT"), "{column}");
+        cx.simulate_input("START");
+        assert!(typed(&sheet, cx).unwrap().starts_with("START"), "{column}");
         cx.simulate_keystrokes("escape");
         frames(cx);
     }
@@ -89,7 +89,7 @@ fn a_long_text_never_leaves_the_grid(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_long_text_slides_with_each_key(cx: &mut TestAppContext) {
-    let text = format!("a,b\n{},2\n", "mot ".repeat(200));
+    let text = format!("a,b\n{},2\n", "map ".repeat(200));
     let (root, shell, cx, _config) = window(cx, "typing-slide", &[("data.csv", text.as_bytes())]);
     cx.simulate_resize(size(px(860.), px(720.)));
     open(&shell, cx, &root, "data.csv");
@@ -113,7 +113,7 @@ fn a_long_text_slides_with_each_key(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_table_that_only_reads_refuses_a_paste(cx: &mut TestAppContext) {
-    let (root, shell, cx, _config) = window(cx, "typing-lossy", &[("data.csv", b"nom,ville\nZo\xeb,X\n")]);
+    let (root, shell, cx, _config) = window(cx, "typing-lossy", &[("data.csv", b"name,city\nZo\xeb,X\n")]);
     open(&shell, cx, &root, "data.csv");
     let sheet = sheet(&shell, cx);
     let utf8 = |s: &Sheet| table::Format { encoding: table::Encoding::Utf8, ..s.format() };
@@ -132,21 +132,21 @@ fn a_table_that_only_reads_refuses_a_paste(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("right down left up");
     let (rows, cols) = sheet.read_with(cx, |s, _| s.view_state().1);
     assert!(rows.end <= 2 && cols.end <= 2, "{rows:?} {cols:?}");
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "ne se modifie pas")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "can be read, not changed")));
 }
 
 #[gpui::test]
 fn the_only_column_is_not_deleted_with_its_rows(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) =
-        window(cx, "typing-one", &[("une.csv", b"nom\nun\ndeux\n"), ("b.csv", b"a,b\nx,y\n")]);
-    open(&shell, cx, &root, "une.csv");
+        window(cx, "typing-one", &[("one.csv", b"name\none\ntwo\n"), ("b.csv", b"a,b\nx,y\n")]);
+    open(&shell, cx, &root, "one.csv");
     let one = sheet(&shell, cx);
     let shape = |sheet: &Entity<Sheet>, cx: &mut Cx| sheet.read_with(cx, |s, _| (s.table().rows(), s.table().cols()));
     one.update(cx, |s, cx| s.pick("col", 0, cx));
     cx.simulate_keystrokes("secondary-delete");
     frames(cx);
     assert_eq!(shape(&one, cx), (3, 1));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "dernière colonne")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "last column")));
     cx.simulate_keystrokes("down ctrl-space secondary-delete");
     assert_eq!(shape(&one, cx), (3, 1));
     one.update(cx, |s, cx| s.pick("row", 1, cx));
@@ -163,7 +163,7 @@ fn the_only_column_is_not_deleted_with_its_rows(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_name_of_a_table_is_whole_where_it_has_room(cx: &mut TestAppContext) {
-    let (root, shell, cx, _config) = window(cx, "typing-name", &[("contacts-2026.csv", b"nom,ville\nun,deux\n")]);
+    let (root, shell, cx, _config) = window(cx, "typing-name", &[("contacts-2026.csv", b"name,city\none,two\n")]);
     open(&shell, cx, &root, "contacts-2026.csv");
     let mut wide = |to: f32| {
         cx.simulate_resize(size(px(to), px(720.)));

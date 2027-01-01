@@ -224,7 +224,7 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     assert_eq!(sheet.read_with(cx, |s, _| s.col_widths().1), vec![chars[0], chars[1], None, None]);
 
     cx.simulate_keystrokes("f10");
-    cx.simulate_input("remettre les largeurs");
+    cx.simulate_input("reset the column widths");
     cx.simulate_keystrokes("enter");
     let (now, chosen) = sheet.read_with(cx, |s, _| s.col_widths());
     assert_eq!(chosen, vec![None; 4]);

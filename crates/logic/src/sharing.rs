@@ -218,15 +218,15 @@ mod tests {
     fn sharing_plain_text_rules() {
         for (source, expected) in [
             ("", ""),
-            ("# Été 😀\n\n**bold** _word_ ~~old~~ ==bright== <u>under</u>", "Été 😀\n\nbold word old bright under"),
+            ("# Élan 😀\n\n**bold** _word_ ~~old~~ ==bright== <u>under</u>", "Élan 😀\n\nbold word old bright under"),
             ("- [ ] do\n  - [x] done\n7. seven\n> quote", "- [ ] do\n  - [x] done\n7. seven\nquote"),
             (
                 "[site](https://example.org/a(b)) [[Note#Title|Alias]]",
                 "site (https://example.org/a(b)) Alias (Note#Title)",
             ),
             (
-                "![été](../été.png) ![[Note#Part]] ![](x.png)",
-                "[image: été (../été.png)] [embed: Note#Part] [image: x.png]",
+                "![café](../café.png) ![[Note#Part]] ![](x.png)",
+                "[image: café (../café.png)] [embed: Note#Part] [image: x.png]",
             ),
             ("| Name | Count |\n| :--- | ---: |\n| **é** | `a|b` |\n", "Name\tCount\né\ta|b\n"),
             (

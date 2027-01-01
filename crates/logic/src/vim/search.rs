@@ -125,9 +125,9 @@ mod tests {
     fn a_pattern_is_an_expression_or_else_plain_text() {
         assert!(matcher("a.c").unwrap().is_match("abc"));
         assert!(matcher("(").unwrap().is_match("f(x)"));
-        assert!(matcher(r"\<été\>").unwrap().is_match("un été."));
-        assert!(!matcher(r"\<été\>").unwrap().is_match("étés"));
-        assert!(matcher("fin$").unwrap().is_match("la fin\r\nsuite"));
+        assert!(matcher(r"\<élan\>").unwrap().is_match("an élan."));
+        assert!(!matcher(r"\<élan\>").unwrap().is_match("élans"));
+        assert!(matcher("end$").unwrap().is_match("the end\r\nafter"));
     }
 
     #[test]

@@ -25,8 +25,8 @@ fn act(action: impl gpui::Action, cx: &mut Cx) {
 fn library<'a>(cx: &'a mut TestAppContext, name: &str) -> (TempDir, Entity<Shell>, &'a mut Cx, impl Sized) {
     let (root, shell, cx, config) = start(cx, name);
     source(&root, "quist2020", "Quiet Harbours", "Ada Quist", 2020);
-    source(&root, "vendel1998", "Winds", "Noé Vendel", 1998);
-    write(&root, "Courses.md", "du pain\n");
+    source(&root, "vendel1998", "Winds", "Zoë Vendel", 1998);
+    write(&root, "Shopping.md", "some bread\n");
     pass(1000, cx);
     (root, shell, cx, config)
 }
@@ -36,41 +36,41 @@ fn a_reference_is_copied_as_a_citation_an_entry_and_a_key(cx: &mut TestAppContex
     let (root, shell, cx, _config) = library(cx, "copy-one");
     open(&shell, &root, "References/quist2020.md", cx);
     act(CopyCitation, cx);
-    said(&shell, Tone::Done, "Citation copiée (Chicago", cx);
+    said(&shell, Tone::Done, "Copied citation (Chicago", cx);
     assert_eq!(copied(cx), "(Quist 2020)");
     act(CopyBibliography, cx);
-    said(&shell, Tone::Done, "Bibliographie copiée : 1 référence", cx);
+    said(&shell, Tone::Done, "Copied bibliography of 1 reference", cx);
     assert_eq!(copied(cx).trim(), "Quist, Ada. 2020. “Quiet Harbours.”");
     act(CopyPandoc, cx);
     assert_eq!(copied(cx), "[@quist2020]");
     act(CopyEntry, cx);
-    said(&shell, Tone::Done, "Entrée copiée", cx);
+    said(&shell, Tone::Done, "Entry copied", cx);
     assert!(copied(cx).contains("\"id\": \"quist2020\""), "{}", copied(cx));
-    open(&shell, &root, "Courses.md", cx);
+    open(&shell, &root, "Shopping.md", cx);
     act(CopyCitation, cx);
-    said(&shell, Tone::Info, "Ouvrez d'abord une note de référence", cx);
+    said(&shell, Tone::Info, "Open a reference note first", cx);
     assert!(copied(cx).contains("quist2020"));
 }
 
 #[gpui::test]
 fn the_bibliography_of_a_note_is_what_it_cites_as_typed(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = library(cx, "copy-draft");
-    write(&root, "Brouillon.md", "Vu [@vendel1998] et [@perdu]");
+    write(&root, "Draft.md", "See [@vendel1998] and [@lost]");
     pass(1000, cx);
-    open(&shell, &root, "Brouillon.md", cx);
+    open(&shell, &root, "Draft.md", cx);
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input(" puis [[quist2020]].");
+    cx.simulate_input(" then [[quist2020]].");
     act(CopyBibliographyMarkdown, cx);
-    said(&shell, Tone::Info, "Absentes de votre bibliothèque : perdu", cx);
+    said(&shell, Tone::Info, "Not in your library: lost", cx);
     let text = copied(cx);
-    assert!(text.contains("Quist, Ada") && text.contains("Vendel, Noé"), "what is not saved yet counts: {text}");
+    assert!(text.contains("Quist, Ada") && text.contains("Vendel, Zoë"), "what is not saved yet counts: {text}");
 
     let note = |cx: &mut Cx| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     let before = note(cx);
     act(InsertBibliography, cx);
     until("the bibliography", cx, |cx| note(cx) != before);
     let once = note(cx);
-    assert!(once.starts_with(&before) && once.contains("## Bibliographie\n"), "{once}");
+    assert!(once.starts_with(&before) && once.contains("## Bibliography\n"), "{once}");
     assert_eq!(once.matches("Quist, Ada").count(), 1);
     cx.simulate_input("!");
     assert!(note(cx).starts_with(&format!("{before}!")), "the cursor stayed where it was");
@@ -84,11 +84,11 @@ fn the_bibliography_of_a_note_is_what_it_cites_as_typed(cx: &mut TestAppContext)
 #[gpui::test]
 fn a_folder_a_list_and_a_selection_have_a_bibliography(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = library(cx, "copy-many");
-    write(&root, "Sources.base", "filters: file.inFolder(\"References\")\nviews:\n  - type: table\n    name: Tout\n");
+    write(&root, "Sources.base", "filters: file.inFolder(\"References\")\nviews:\n  - type: table\n    name: All\n");
     pass(1000, cx);
     open(&shell, &root, "Sources.base", cx);
     act(CopyBibliography, cx);
-    said(&shell, Tone::Done, "2 références", cx);
+    said(&shell, Tone::Done, "2 references", cx);
     let entries = |target: &str, cx: &mut Cx| {
         let target = root.join(target);
         shell.update_in(cx, |s, window, cx| {
@@ -99,13 +99,13 @@ fn a_folder_a_list_and_a_selection_have_a_bibliography(cx: &mut TestAppContext) 
             there
         })
     };
-    assert!(entries("References", cx) && entries("Sources.base", cx) && entries("Courses.md", cx));
-    let files = [root.join("References/quist2020.md"), root.join("Courses.md"), root.join("References/vendel1998.md")];
+    assert!(entries("References", cx) && entries("Sources.base", cx) && entries("Shopping.md", cx));
+    let files = [root.join("References/quist2020.md"), root.join("Shopping.md"), root.join("References/vendel1998.md")];
     let of = shell.read_with(cx, |s, _| s.with_bibliography(&files));
     assert_eq!(of.len(), 2);
     let text = ::library::citations::Kind::Citation;
     shell.update_in(cx, |s, window, cx| s.copy_formatted(of, text, library_citations::Form::Text, window, cx));
-    said(&shell, Tone::Done, "Citation copiée", cx);
+    said(&shell, Tone::Done, "Copied citation", cx);
     assert_eq!(copied(cx), "(Quist 2020; Vendel 1998)");
 }
 
@@ -129,18 +129,18 @@ fn the_bibliography_file_is_written_when_asked(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = library(cx, "export");
     settings(&root, r#"{"exportPath": ""}"#, cx);
     act(ExportBibliography, cx);
-    said(&shell, Tone::Failed, "Choisissez d'abord un fichier de bibliographie", cx);
+    said(&shell, Tone::Failed, "Set a bibliography file", cx);
     settings(&root, r#"{"exportPath": "out/library.bib", "exportFormat": "bibtex"}"#, cx);
     act(ExportBibliography, cx);
-    said(&shell, Tone::Done, "2 références écrites dans out/library.bib (BibTeX)", cx);
+    said(&shell, Tone::Done, "2 references written to out/library.bib (BibTeX)", cx);
     let file = fs::read_to_string(root.join("out/library.bib")).unwrap();
     assert!(file.contains("{quist2020,") && file.contains("{vendel1998,"), "{file}");
     act(ExportBibliography, cx);
-    said(&shell, Tone::Done, "déjà à jour", cx);
-    write(&root, "References/sans.md", "---\ntitle: Sans clé\nyear: 1998\n---\n");
+    said(&shell, Tone::Done, "already up to date", cx);
+    write(&root, "References/bare.md", "---\ntitle: No key\nyear: 1998\n---\n");
     settings(&root, r#"{"exportPath": "out/library.json", "exportFilter": "year: 1998"}"#, cx);
     act(ExportBibliography, cx);
-    said(&shell, Tone::Done, "1 laissées de côté par le filtre", cx);
+    said(&shell, Tone::Done, "1 left out by the filter", cx);
     assert!(cx.debug_bounds("dialog-report").is_some());
     let file = fs::read_to_string(root.join("out/library.json")).unwrap();
     assert!(file.contains("vendel1998") && !file.contains("quist2020"), "{file}");
@@ -156,7 +156,7 @@ fn a_file_of_another_program_is_not_replaced_unasked(cx: &mut TestAppContext) {
     pass(6000, cx);
     source(&root, "ong1982", "Orality", "Walter Ong", 1982);
     by_itself("said", cx, |cx| {
-        shell.read_with(cx, |s, _| s.told(Tone::Failed, "library.json est peut-être le fichier d'un autre programme"))
+        shell.read_with(cx, |s, _| s.told(Tone::Failed, "library.json may be the file of another program"))
     });
     assert_eq!(fs::read_to_string(&file).unwrap(), theirs);
     click("toast-offer", cx);
@@ -167,7 +167,7 @@ fn a_file_of_another_program_is_not_replaced_unasked(cx: &mut TestAppContext) {
     act(ExportBibliography, cx);
     until("the question", cx, |cx| cx.debug_bounds("dialog-ask").is_some());
     cx.simulate_keystrokes("enter");
-    said(&shell, Tone::Done, "3 références écrites dans library.json", cx);
+    said(&shell, Tone::Done, "3 references written to library.json", cx);
     assert!(fs::read_to_string(&file).unwrap().contains("ong1982"));
     source(&root, "ong1983", "Orality", "Walter Ong", 1983);
     by_itself("the file", cx, |_| fs::read_to_string(&file).is_ok_and(|text| text.contains("ong1983")));
@@ -181,12 +181,12 @@ fn choose(shell: &Entity<Shell>, root: &Path, json: &str, seen: impl Fn(&Setting
 #[gpui::test]
 fn a_yes_to_replace_is_for_the_file_asked_about(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = library(cx, "export-agreed");
-    let (first, second) = (root.join("library.json"), root.join("autre.json"));
+    let (first, second) = (root.join("library.json"), root.join("other.json"));
     write(&root, "library.json", "[1]");
-    write(&root, "autre.json", "[2]");
+    write(&root, "other.json", "[2]");
     settings(&root, r#"{"exportPath": "library.json"}"#, cx);
     let asked = |name: &str, cx: &mut Cx| {
-        let title = format!("Remplacer {name} ?");
+        let title = format!("Replace {name}?");
         until(&title, cx, |cx| {
             shell.read_with(cx, |s, cx| s.dialog_of::<Ask>().is_some_and(|ask| ask.read(cx).title() == title))
         });
@@ -198,13 +198,13 @@ fn a_yes_to_replace_is_for_the_file_asked_about(cx: &mut TestAppContext) {
     settle(cx);
     asked("library.json", cx);
     assert_eq!(fs::read_to_string(&first).unwrap(), "[1, 1]");
-    choose(&shell, &root, r#"{"exportPath": "autre.json"}"#, |s| s.export_path == "autre.json", cx);
+    choose(&shell, &root, r#"{"exportPath": "other.json"}"#, |s| s.export_path == "other.json", cx);
     cx.simulate_keystrokes("enter");
-    asked("autre.json", cx);
+    asked("other.json", cx);
     assert_eq!(fs::read_to_string(&first).unwrap(), "[1, 1]");
     assert_eq!(fs::read_to_string(&second).unwrap(), "[2]");
     cx.simulate_keystrokes("enter");
-    said(&shell, Tone::Done, "écrites dans autre.json", cx);
+    said(&shell, Tone::Done, "written to other.json", cx);
     assert_eq!(fs::read_to_string(&first).unwrap(), "[1, 1]");
 }
 
@@ -214,7 +214,7 @@ fn the_settings_change_once_however_many_exports(cx: &mut TestAppContext) {
     let (file, kept) = (root.join("library.json"), root.join(::library::settings::SETTINGS_PATH));
     choose(&shell, &root, r#"{"exportPath": "library.json", "autoExport": true}"#, |s| s.auto_export, cx);
     act(ExportBibliography, cx);
-    said(&shell, Tone::Done, "écrites dans library.json", cx);
+    said(&shell, Tone::Done, "written to library.json", cx);
     let once = fs::read_to_string(&kept).unwrap();
     source(&root, "ong1982", "Orality", "Walter Ong", 1982);
     by_itself("the file", cx, |_| fs::read_to_string(&file).is_ok_and(|text| text.contains("ong1982")));
@@ -235,11 +235,11 @@ fn a_file_of_an_earlier_version_is_asked_about_once(cx: &mut TestAppContext) {
         act(ExportBibliography, cx);
         until("the question", cx, |cx| cx.debug_bounds("dialog-ask").is_some());
         cx.simulate_keystrokes("enter");
-        said(&shell, Tone::Done, "écrites dans library.json", cx);
+        said(&shell, Tone::Done, "written to library.json", cx);
         shell.update(cx, |s, _| s.toasts.clear());
         write(&root, "library.json", "[2]");
         act(ExportBibliography, cx);
-        said(&shell, Tone::Done, "écrites dans library.json", cx);
+        said(&shell, Tone::Done, "written to library.json", cx);
         assert!(cx.debug_bounds("dialog-ask").is_none());
         shell.update(cx, |s, _| s.toasts.clear());
     }
@@ -262,7 +262,7 @@ fn the_file_follows_the_sources_when_the_settings_say_so(cx: &mut TestAppContext
     pass(1000, cx);
     by_itself("one less", cx, |_| fs::read_to_string(&file).is_ok_and(|text| !text.contains("quist2020")));
     fs::remove_file(&file).unwrap();
-    write(&root, "Courses.md", "du lait\n");
+    write(&root, "Shopping.md", "some milk\n");
     pass(1000, cx);
     pass(6000, cx);
     assert!(!file.exists());
@@ -283,7 +283,7 @@ fn the_question_of_the_export_leaves_an_open_form_alone(cx: &mut TestAppContext)
     shell.update_in(cx, |s, window, cx| s.new_reference("", "", window, cx));
     settle(cx);
     let form = shell.read_with(cx, |s, _| s.dialog_of::<NewReference>()).unwrap().entity_id();
-    let theirs = "Bibliographie non exportée : library.json est peut-être le fichier d'un autre programme";
+    let theirs = "Bibliography not exported: library.json may be the file of another program";
     held.send(()).unwrap();
     said(&shell, Tone::Failed, theirs, cx);
     assert!(shell.read_with(cx, |s, _| s.shows_dialog(form)), "the form went");
@@ -298,10 +298,10 @@ fn the_question_of_the_export_leaves_an_open_form_alone(cx: &mut TestAppContext)
 #[gpui::test]
 fn a_bibliography_leaves_the_card_being_written_alone(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = library(cx, "copy-board");
-    let board = "---\nkanban: true\n---\n# Projet\n\n## Un\n\n- [ ] a\n- [ ] Vu [@vendel1998]\n";
-    write(&root, "Projet.md", board);
+    let board = "---\nkanban: true\n---\n# Project\n\n## One\n\n- [ ] a\n- [ ] See [@vendel1998]\n";
+    write(&root, "Project.md", board);
     pass(1000, cx);
-    open(&shell, &root, "Projet.md", cx);
+    open(&shell, &root, "Project.md", cx);
     let note = |cx: &mut Cx| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     shell.update_in(cx, |s, window, cx| s.board_write(crate::views::kanban::Slot::Card(0, 0), window, cx));
     settle(cx);
@@ -309,7 +309,7 @@ fn a_bibliography_leaves_the_card_being_written_alone(cx: &mut TestAppContext) {
     act(InsertBibliography, cx);
     until("the bibliography", cx, |cx| note(cx) != board);
     let written = note(cx);
-    assert!(written.starts_with(board) && written.contains("## Bibliographie\n"), "{written}");
+    assert!(written.starts_with(board) && written.contains("## Bibliography\n"), "{written}");
     cx.simulate_input("!");
     cx.simulate_keystrokes("enter");
     assert_eq!(note(cx), written.replace("- [ ] a\n", "- [ ] ah!\n"));

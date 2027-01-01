@@ -143,7 +143,7 @@ fn a_kill_between_the_exchange_and_the_look_loses_no_save() {
 
 #[test]
 fn a_save_whose_file_is_gone_since_the_kill_still_comes_back() {
-    for (bytes, name) in [("theirs", "Fichier récupéré.md"), ("%PDF-1.7", "Fichier récupéré.pdf")] {
+    for (bytes, name) in [("theirs", "Recovered file.md"), ("%PDF-1.7", "Recovered file.pdf")] {
         let p = place("killed-renamed");
         p.killed_at(2, Some(bytes));
         fs::rename(&p.real, p.dir.join("b.md")).unwrap();

@@ -99,7 +99,7 @@ fn a_robot_check_is_reported_and_not_taken_for_the_page() {
         r#"<title>Amazon</title><form action="/errors/validateCaptcha">"#,
     ] {
         let r = look(&FakeHttp::routes(vec![("shop.example", Reply::html(wall))]), Url, "https://shop.example/x");
-        assert_eq!((r.data.clone(), failures(&r)), (None, vec![("page web", SourceError::Blocked)]), "{wall}");
+        assert_eq!((r.data.clone(), failures(&r)), (None, vec![("web page", SourceError::Blocked)]), "{wall}");
     }
 }
 
@@ -110,11 +110,11 @@ fn a_portal_page_is_not_an_arxiv_answer() {
 }
 
 #[test]
-fn failures_are_told_in_the_language_of_the_interface() {
+fn failures_are_told_in_plain_words() {
     let told = |why: SourceError| why.to_string();
-    assert_eq!(told(SourceError::Http(HttpError::Timeout)), "pas de réponse à temps");
-    assert_eq!(told(SourceError::Http(HttpError::Offline("dns".into()))), "injoignable (dns)");
-    assert_eq!(told(SourceError::Status(500)), "le serveur a répondu 500");
+    assert_eq!(told(SourceError::Http(HttpError::Timeout)), "no answer in time");
+    assert_eq!(told(SourceError::Http(HttpError::Offline("dns".into()))), "it can't be reached (dns)");
+    assert_eq!(told(SourceError::Status(500)), "the server answered 500");
 }
 
 #[test]

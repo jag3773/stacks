@@ -36,9 +36,9 @@ fn the_form_takes_names_in_any_form_a_date_or_year_and_an_optional_identifier() 
 
 #[test]
 fn the_form_says_what_is_missing_or_wrong() {
-    assert_eq!(form("book", " ", "", "").unwrap_err(), "Donnez un titre à la référence.");
-    assert_eq!(form("book", "T", "someday", "").unwrap_err(), "« someday » n'est pas une date ni une année.");
-    assert!(form("book", "T", "", "not one").unwrap_err().contains("« not one »"));
+    assert_eq!(form("book", " ", "", "").unwrap_err(), "Give the reference a title.");
+    assert_eq!(form("book", "T", "someday", "").unwrap_err(), "\"someday\" isn't a date or year.");
+    assert!(form("book", "T", "", "not one").unwrap_err().contains("\"not one\""));
 }
 
 #[test]

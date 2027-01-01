@@ -25,8 +25,8 @@ fn unpaywall_gives_pdf_places_best_first_without_repeats_or_other_links() {
     let urls: Vec<&str> = found.iter().map(|c| c.url.as_str()).collect();
     let harvard = "https://dash.harvard.edu/bitstream/handle/1/12285462/Nanometer-Scale%20Thermometry.pdf";
     assert_eq!(urls, ["https://europepmc.org/articles/pmc4221854?pdf=render", harvard]);
-    assert_eq!(describe_candidate(&found[0]), "Unpaywall : archive ouverte, manuscrit accepté, cc-by (PubMed Central)");
-    assert!(describe_candidate(&found[1]).contains("manuscrit soumis"));
+    assert_eq!(describe_candidate(&found[0]), "Unpaywall: repository, accepted manuscript, cc-by (PubMed Central)");
+    assert!(describe_candidate(&found[1]).contains("submitted manuscript"));
     assert_eq!(parse_unpaywall(&json!({ "is_oa": false, "best_oa_location": null, "oa_locations": [] })), []);
     assert_eq!(parse_unpaywall(&json!("nonsense")), []);
 }
@@ -45,7 +45,7 @@ fn a_landing_pages_pdf_must_be_a_whole_web_address() {
         license: None,
         host: None,
     };
-    assert_eq!(describe_candidate(&c), "Page de l'article (arxiv.org)");
+    assert_eq!(describe_candidate(&c), "Landing page (arxiv.org)");
 }
 
 #[test]
@@ -58,9 +58,9 @@ fn a_download_is_a_pdf_only_by_its_type_and_its_bytes() {
     assert_eq!(why(200, None, PDF), None, "no content type, but the bytes of a PDF");
     assert_eq!(
         why(200, Some("text/html; charset=utf-8"), b"<html>sign in</html>").unwrap(),
-        "le serveur a envoyé text/html, pas un PDF"
+        "the server sent text/html, not a PDF"
     );
-    assert_eq!(why(200, Some("application/pdf"), b"<html>").unwrap(), "le fichier n'est pas un PDF");
+    assert_eq!(why(200, Some("application/pdf"), b"<html>").unwrap(), "the file isn't a PDF");
     assert!(why(403, None, PDF).unwrap().contains("403"));
 }
 
@@ -75,10 +75,10 @@ fn downloads_follow_redirects_to_the_web_only_and_five_at_most() {
     assert_eq!(http.urls(), ["https://a.example/start", "https://a.example/next"]);
     let error = |http: &FakeHttp| run(download_pdf(http, "https://a.example/x")).unwrap_err();
     let endless = FakeHttp::routes(vec![("a.example", to("https://a.example/x"))]);
-    assert_eq!((error(&endless).as_str(), endless.calls().len()), ("trop de redirections", 6));
+    assert_eq!((error(&endless).as_str(), endless.calls().len()), ("too many redirects", 6));
     let file = FakeHttp::routes(vec![("a.example", to("file:///etc/passwd"))]);
-    assert_eq!((error(&file).as_str(), file.calls().len()), ("une redirection hors du web", 1));
-    assert_eq!(error(&FakeHttp::routes(vec![("a", to("http://["))])), "une redirection vers une adresse non valide");
+    assert_eq!((error(&file).as_str(), file.calls().len()), ("a redirect away from the web", 1));
+    assert_eq!(error(&FakeHttp::routes(vec![("a", to("http://["))])), "a redirect to an invalid address");
     let down = FakeHttp::routes(vec![("a", Reply::error(HttpError::Other("offline".into())))]);
     assert_eq!(error(&down), "offline");
 }
@@ -103,11 +103,11 @@ fn unpaywall_is_asked_only_with_a_doi_and_an_email() {
     let found = run(find_pdf_candidates(&http, doi, None, ""));
     assert_eq!(http.urls(), ["https://doi.org/10.1038/nature12373"]);
     assert_eq!(sources(&found.candidates), [PdfSource::LandingPage]);
-    assert!(found.notes.join(" ").contains("adresse de contact"));
+    assert!(found.notes.join(" ").contains("contact email"));
 
     let nothing =
         run(find_pdf_candidates(&FakeHttp::routes(vec![]), None, Some("https://example.com/post"), "me@example.org"));
-    assert_eq!((nothing.candidates.len(), nothing.notes), (0, vec!["La page de l'article a répondu 404.".to_string()]));
+    assert_eq!((nothing.candidates.len(), nothing.notes), (0, vec!["The landing page answered 404.".to_string()]));
 }
 
 #[test]
@@ -119,18 +119,18 @@ fn each_place_that_has_nothing_says_so() {
         found.notes
     };
     let empty = || Reply::html("<title>Paper</title>");
-    let no_link = "La page de l'article ne mène à aucun PDF.";
-    assert_eq!(notes(Reply::status(404), empty()), ["Unpaywall ne connaît pas ce DOI.", no_link]);
-    assert_eq!(notes(Reply::json("{}"), empty())[0], "Unpaywall ne connaît aucun PDF en libre accès pour ce DOI.");
+    let no_link = "The landing page links no PDF.";
+    assert_eq!(notes(Reply::status(404), empty()), ["Unpaywall doesn't know this DOI.", no_link]);
+    assert_eq!(notes(Reply::json("{}"), empty())[0], "Unpaywall knows no open-access PDF for this DOI.");
     assert_eq!(
         notes(Reply::status(500), Reply::html("<title>Just a moment...</title>")),
-        ["Unpaywall a répondu 500.", no_link]
+        ["Unpaywall answered 500.", no_link]
     );
     assert_eq!(
         notes(Reply::html("<p>"), Reply::never()),
         [
-            "Unpaywall n'a pas pu être interrogé (réponse illisible).",
-            "La page de l'article n'a pas pu être lue (pas de réponse à temps)."
+            "Unpaywall couldn't be reached (its answer can't be read).",
+            "The landing page couldn't be read (no answer in time)."
         ]
     );
 }

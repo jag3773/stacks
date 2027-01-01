@@ -5,7 +5,7 @@ use logic::diagram::{Diagram, End, Head, Route, Slot};
 #[gpui::test]
 fn label_editing_goes_by_displayed_character(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "canvas-text");
-    let file = root.join("Schéma.svg");
+    let file = root.join("Diagram.svg");
     fs::write(&file, "<svg><metadata id=\"bref-diagram\">\nversion 1\n</metadata></svg>\n").unwrap();
     let canvas = shell.update_in(cx, |s, window, cx| {
         s.load_note(&file, cx);
@@ -177,10 +177,10 @@ fn the_cursor_follows_the_glyphs_in_classes_arrows_and_at_any_zoom(cx: &mut Test
     let mut drawing = Diagram::blank();
     drawing.rich = true;
     let class = drawing.add_shape(diagram::Form::Rect, 0., 0., 200., 120.);
-    drawing.shape_mut(class).unwrap().text = "Client\n---\n+ nom: Texte\n---\n+ payer()".into();
+    drawing.shape_mut(class).unwrap().text = "Client\n---\n+ name: Text\n---\n+ close()".into();
     let other = drawing.add_shape(diagram::Form::Rect, 400., 0., 120., 60.);
     let link = drawing.add_link(End::Shape(class), End::Shape(other), Head::Arrow, Route::Straight);
-    drawing.link_mut(link).unwrap().text = "paie\nchaque mois".into();
+    drawing.link_mut(link).unwrap().text = "pays\nevery month".into();
     drawing.link_mut(link).unwrap().start_text = "1".into();
     let path = root.join("Classes.svg");
     fs::write(&path, drawing.to_svg(diagram::COLORS[0])).unwrap();
@@ -206,7 +206,7 @@ fn the_cursor_follows_the_glyphs_in_classes_arrows_and_at_any_zoom(cx: &mut Test
         press(cx, canvas.read_with(cx, |c, _| c.spot(100., 60.)), gpui::Modifiers::none(), 2);
         assert_eq!(
             writing(cx).map(|(t, _)| t),
-            Some("Client\n---\n+ nom: Texte\n---\n+ payer()".into()),
+            Some("Client\n---\n+ name: Text\n---\n+ close()".into()),
             "zoom {scale}"
         );
         let (left, right, middle) = (byte(cx, 0), byte(cx, 6), canvas.read_with(cx, |c, _| c.spot(100., 0.)));
@@ -222,8 +222,8 @@ fn the_cursor_follows_the_glyphs_in_classes_arrows_and_at_any_zoom(cx: &mut Test
         cx.simulate_keystrokes("up");
         assert!(writing(cx).unwrap().1.end <= 6, "zoom {scale}");
         cx.simulate_keystrokes("down end enter");
-        cx.simulate_input("+ age: Entier");
-        assert_eq!(writing(cx).unwrap().0, "Client\n---\n+ nom: Texte\n+ age: Entier\n---\n+ payer()");
+        cx.simulate_input("+ age: Number");
+        assert_eq!(writing(cx).unwrap().0, "Client\n---\n+ name: Text\n+ age: Number\n---\n+ close()");
         cx.simulate_keystrokes("escape secondary-z");
     }
 
@@ -231,15 +231,15 @@ fn the_cursor_follows_the_glyphs_in_classes_arrows_and_at_any_zoom(cx: &mut Test
     cx.run_until_parked();
     canvas.update(cx, |c, cx| c.write_in(link, Slot::Middle, cx));
     cx.run_until_parked();
-    assert_eq!(writing(cx).map(|(t, _)| t), Some("paie\nchaque mois".into()));
+    assert_eq!(writing(cx).map(|(t, _)| t), Some("pays\nevery month".into()));
     let at = byte(cx, 7) + point(px(0.), px(6.));
     press(cx, at, gpui::Modifiers::none(), 1);
     assert_eq!(writing(cx).unwrap().1, 7..7);
     cx.simulate_keystrokes("up");
     assert!(writing(cx).unwrap().1.end <= 4);
     cx.simulate_keystrokes("end enter");
-    cx.simulate_input("ou");
-    assert_eq!(writing(cx).unwrap().0, "paie\nou\nchaque mois");
+    cx.simulate_input("or");
+    assert_eq!(writing(cx).unwrap().0, "pays\nor\nevery month");
     cx.simulate_keystrokes("tab");
     assert_eq!(writing(cx), Some(("".into(), 0..0)));
     cx.simulate_keystrokes("tab");
@@ -251,7 +251,7 @@ fn the_cursor_follows_the_glyphs_in_classes_arrows_and_at_any_zoom(cx: &mut Test
     cx.simulate_keystrokes("escape");
     let saved = Diagram::from_svg(&fs::read_to_string(&path).unwrap()).unwrap();
     let saved = saved.link(link).unwrap();
-    assert_eq!((saved.text.as_str(), saved.start_text.as_str()), ("paie\nou\nchaque mois", "0..1"));
+    assert_eq!((saved.text.as_str(), saved.start_text.as_str()), ("pays\nor\nevery month", "0..1"));
 }
 
 #[gpui::test]

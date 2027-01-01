@@ -322,7 +322,7 @@ mod tests {
         let mut dice = Dice(7);
         let names = [
             "x",
-            "solde",
+            "total",
             "Ünï",
             "日本語",
             "名前😀",

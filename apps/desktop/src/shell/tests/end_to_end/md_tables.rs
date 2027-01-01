@@ -3,8 +3,8 @@ use super::*;
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let shell = &j.shell;
     let text = |cx: &mut gpui::VisualTestContext| j.text(cx);
-    let long = "mot ".repeat(120);
-    let note = format!("avant\n\n| A | B |\n| --- | --- |\n| {long}| fin |\n\napres\n");
+    let long = "box ".repeat(120);
+    let note = format!("start\n\n| A | B |\n| --- | --- |\n| {long}| end |\n\nlater\n");
     let state =
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).table_state().unwrap());
     let set_wide = |cx: &mut gpui::VisualTestContext, wide: Wide| {
@@ -15,18 +15,18 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         });
     };
     set_wide(cx, Wide::Column);
-    j.load(cx, &note, note.find("fin").unwrap());
+    j.load(cx, &note, note.find("end").unwrap());
     let (dx, tall, frame, page, _) = state(cx);
     assert!(dx == px(0.) && tall > 3 && frame.size.width <= page, "{dx:?} {tall} {frame:?} {page:?}");
     let cols = 30;
-    let head = format!("|{}\n|{}\n|{}\n", " colonne |".repeat(cols), " --- |".repeat(cols), " texte |".repeat(cols));
-    j.load(cx, &head, head.rfind("texte").unwrap());
+    let head = format!("|{}\n|{}\n|{}\n", " column |".repeat(cols), " --- |".repeat(cols), " words |".repeat(cols));
+    j.load(cx, &head, head.rfind("words").unwrap());
     let (dx, tall, frame, page, _) = state(cx);
     assert!(dx > px(0.) && frame.size.width <= page, "{dx:?} {tall} {frame:?} {page:?}");
     j.load(cx, &head, 0);
     assert_eq!(state(cx).0, px(0.));
     let on_table =
-        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(head.find("colonne").unwrap()).unwrap());
+        shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(head.find("column").unwrap()).unwrap());
     cx.simulate_event(gpui::ScrollEvent {
         position: on_table,
         delta: gpui::ScrollDelta::Pixels(gpui::point(px(-90.), px(0.))),
@@ -37,7 +37,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.run_until_parked();
     assert_eq!(state(cx).0, px(90.));
     set_wide(cx, Wide::Centered);
-    j.load(cx, &note, note.find("fin").unwrap());
+    j.load(cx, &note, note.find("end").unwrap());
     let (dx, _, frame, page, view) = state(cx);
     assert!(
         dx == px(0.) && frame.size.width > page && frame.size.width <= view.size.width - px(48.),
@@ -62,9 +62,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             let theme = s.theme;
             s.pane().editor.update(cx, |e, cx| e.set_theme(theme, cx));
         });
-        j.load(cx, &note, note.find("fin").unwrap());
+        j.load(cx, &note, note.find("end").unwrap());
         let (_, _, frame, text, view) = state(cx);
-        let what = format!("fenêtre {width}, {page:?}, corps {zoom} : cadre {frame:?}, texte {text:?}, vue {view:?}");
+        let what = format!("window {width}, {page:?}, zoom {zoom}: frame {frame:?}, text {text:?}, view {view:?}");
         assert!(
             frame.left() >= view.left() + px(23.) && frame.right() <= view.right() - px(23.)
                 || frame.size.width <= text,
@@ -84,27 +84,27 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(frame.size.width < page / 2., "{frame:?} {page:?}");
     set_wide(cx, Wide::Centered);
 
-    let small = "| Nom | Âge |\n| --- | --- |\n| Léa | 31 |\n";
+    let small = "| Who | Öre |\n| --- | --- |\n| Noë | 31 |\n";
     let paste = |cx: &mut gpui::VisualTestContext, clip: &str| {
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(clip.to_string()));
         cx.simulate_keystrokes("secondary-v");
     };
-    let cell = small.find("Léa").unwrap();
+    let cell = small.find("Noë").unwrap();
     j.load(cx, small, cell);
-    paste(cx, "Zoé\nBob |x");
-    assert_eq!(text(cx), "| Nom            | Âge |\n| -------------- | --- |\n| Zoé Bob \\|xLéa | 31  |\n");
+    paste(cx, "Zoë\nBob |x");
+    assert_eq!(text(cx), "| Who            | Öre |\n| -------------- | --- |\n| Zoë Bob \\|xNoë | 31  |\n");
     j.load(cx, small, cell);
     paste(cx, "x\ty\nz\tw\n");
-    assert_eq!(text(cx), "| Nom | Âge |\n| --- | --- |\n| x   | y   |\n| z   | w   |\n");
+    assert_eq!(text(cx), "| Who | Öre |\n| --- | --- |\n| x   | y   |\n| z   | w   |\n");
     j.load(cx, small, small.find("31").unwrap());
     paste(cx, "1\t2\t3");
-    assert_eq!(text(cx), "| Nom | Âge |     |     |\n| --- | --- | --- | --- |\n| Léa | 1   | 2   | 3   |\n");
+    assert_eq!(text(cx), "| Who | Öre |     |     |\n| --- | --- | --- | --- |\n| Noë | 1   | 2   | 3   |\n");
     j.load(cx, small, cell);
     paste(cx, "| a | b |\n| :-- | --: |\n| c | d |");
-    assert_eq!(text(cx), "| Nom | Âge |\n| --- | --- |\n| a   | b   |\n| c   | d   |\n");
+    assert_eq!(text(cx), "| Who | Öre |\n| --- | --- |\n| a   | b   |\n| c   | d   |\n");
     j.load(cx, small, cell);
     cx.simulate_keystrokes("shift-right shift-right secondary-x");
-    assert_eq!(text(cx), "| Nom | Âge |\n| --- | --- |\n| a   | 31  |\n");
+    assert_eq!(text(cx), "| Who | Öre |\n| --- | --- |\n| ë   | 31  |\n");
 
     let clips = [
         "",
@@ -117,8 +117,8 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         "日本語\t😀",
         "  \n",
         "\t\t",
-        "ligne1\r\nligne2",
-        &"très long ".repeat(12),
+        "line1\r\nline2",
+        &"naïve one ".repeat(12),
         "[[a|b]]",
         "`x|y`",
         "\\|",
@@ -128,9 +128,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         "a\tb\t\n",
         "\n\n\n",
         "| a | b | c | d |",
-        "# titre\n- liste\n> citation",
+        "# title\n- list\n> quote",
     ];
-    let grid = "| Nom | Âge |\n| --- | --- |\n| Léa | 31 |\n| Max |  |\n";
+    let grid = "| Who | Öre |\n| --- | --- |\n| Noë | 31 |\n| Sam |  |\n";
     let mut cases = 0;
     for at in (0..grid.len()).step_by(2).filter(|&i| grid.is_char_boundary(i)) {
         for clip in clips {
@@ -148,9 +148,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(cases > 500);
 
     let caret = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).caret());
-    let t = "| Nom | Âge  |\n| --- | ---- |\n| Léa | a\\|b |\n| Max | 7    |\n";
+    let t = "| Who | Öre  |\n| --- | ---- |\n| Noë | a\\|b |\n| Sam | 7    |\n";
     let at = |needle: &str| t.find(needle).unwrap();
-    j.load(cx, t, at("Léa") + "Léa".len());
+    j.load(cx, t, at("Noë") + "Noë".len());
     cx.simulate_keystrokes("right");
     assert_eq!(caret(cx), at("a\\|b"));
     cx.simulate_keystrokes("right right");
@@ -160,12 +160,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("end");
     assert_eq!(caret(cx), at("a\\|b") + 4);
     cx.simulate_keystrokes("right");
-    assert_eq!(caret(cx), at("Max"));
+    assert_eq!(caret(cx), at("Sam"));
     cx.simulate_keystrokes("home left");
     assert_eq!(caret(cx), at("a\\|b") + 4);
-    j.load(cx, t, at("Léa"));
+    j.load(cx, t, at("Noë"));
     cx.simulate_keystrokes("left");
-    assert_eq!(caret(cx), at("Âge") + "Âge".len(), "the dash row is skipped");
+    assert_eq!(caret(cx), at("Öre") + "Öre".len(), "the dash row is skipped");
     cx.simulate_keystrokes("down");
     assert!(
         (at("a\\|b")..=at("a\\|b") + 4).contains(&caret(cx)),
@@ -175,19 +175,19 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     j.load(cx, t, t.len() - 1);
     cx.simulate_keystrokes("end right");
     assert_eq!(caret(cx), t.len());
-    j.load(cx, t, at("Léa"));
+    j.load(cx, t, at("Noë"));
     cx.simulate_keystrokes("backspace");
     assert_eq!(text(cx), t);
     j.load(cx, t, at("a\\|b") + 3);
     cx.simulate_keystrokes("backspace");
-    assert_eq!(text(cx), "| Nom | Âge |\n| --- | --- |\n| Léa | ab  |\n| Max | 7   |\n");
-    j.load(cx, t, at("Léa") + "Léa".len());
+    assert_eq!(text(cx), "| Who | Öre |\n| --- | --- |\n| Noë | ab  |\n| Sam | 7   |\n");
+    j.load(cx, t, at("Noë") + "Noë".len());
     cx.simulate_keystrokes("delete");
     assert_eq!(text(cx), t);
 
     set_wide(cx, Wide::Column);
     let long = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega ".repeat(3);
-    let wrapped = format!("| A | B |\n| --- | --- |\n| {long}| fin |\n| z | z |\n");
+    let wrapped = format!("| A | B |\n| --- | --- |\n| {long}| end |\n| z | z |\n");
     let start = wrapped.find("alpha").unwrap();
     j.load(cx, &wrapped, start);
     let rows_of = |cx: &mut gpui::VisualTestContext, i: usize| {
@@ -204,36 +204,36 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let spot = rows_of(cx, start + 140) + gpui::point(px(2.), px(0.));
     cx.simulate_click(spot, gpui::Modifiers::none());
     assert!(caret(cx).abs_diff(start + 140) <= 1, "{} {}", caret(cx), start + 140);
-    j.load(cx, t, at("Léa"));
+    j.load(cx, t, at("Noë"));
     cx.simulate_keystrokes("shift-right shift-right shift-right shift-right shift-right");
-    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected().to_string()), "Léa | a");
+    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected().to_string()), "Noë | a");
 
     let hidden = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).hidden_rows());
-    let small = "| Nom | Âge |\n| --- | --- |\n| Léa | 31  |\n";
+    let small = "| Who | Öre |\n| --- | --- |\n| Noë | 31  |\n";
     j.load(cx, small, 0);
     assert_eq!(hidden(cx), 1);
     j.load(cx, small, small.find("---").unwrap());
     assert_eq!(hidden(cx), 0);
-    j.load(cx, small, small.find("Âge").unwrap());
+    j.load(cx, small, small.find("Öre").unwrap());
     cx.simulate_keystrokes("secondary-shift-r");
-    assert_eq!(text(cx), "| Nom | Âge |\n| --- | --: |\n| Léa | 31  |\n");
+    assert_eq!(text(cx), "| Who | Öre |\n| --- | --: |\n| Noë | 31  |\n");
     cx.simulate_keystrokes("secondary-shift-e");
-    assert_eq!(text(cx), "| Nom | Âge |\n| --- | :-: |\n| Léa | 31  |\n");
+    assert_eq!(text(cx), "| Who | Öre |\n| --- | :-: |\n| Noë | 31  |\n");
     cx.simulate_keystrokes("secondary-shift-l");
-    assert_eq!(text(cx), "| Nom | Âge |\n| --- | :-- |\n| Léa | 31  |\n");
+    assert_eq!(text(cx), "| Who | Öre |\n| --- | :-- |\n| Noë | 31  |\n");
 
     j.load(cx, "| a |\n| --- |\n| 日本語 |\n", 3);
     cx.simulate_input("x");
     assert_eq!(text(cx), "| ax     |\n| ------ |\n| 日本語 |\n");
 
-    let clip = "| a | b |\n|:--|--:|\n| longue cellule | 2 |";
-    let table = "| a              | b   |\n| :------------- | --: |\n| longue cellule | 2   |";
-    j.load(cx, "avant\n\napres\n", 7);
+    let clip = "| a | b |\n|:--|--:|\n| one wider cell | 2 |";
+    let table = "| a              | b   |\n| :------------- | --: |\n| one wider cell | 2   |";
+    j.load(cx, "start\n\nlater\n", 7);
     paste(cx, clip);
-    assert_eq!(text(cx), format!("avant\n\n{table}\n\napres\n"), "{}", text(cx));
-    j.load(cx, "avant", 5);
-    paste(cx, "Nom\tÂge\nLéa\t31\n");
-    assert_eq!(text(cx), "avant\n\n| Nom | Âge |\n| --- | --- |\n| Léa | 31  |", "{}", text(cx));
+    assert_eq!(text(cx), format!("start\n\n{table}\n\nlater\n"), "{}", text(cx));
+    j.load(cx, "start", 5);
+    paste(cx, "Who\tÖre\nNoë\t31\n");
+    assert_eq!(text(cx), "start\n\n| Who | Öre |\n| --- | --- |\n| Noë | 31  |", "{}", text(cx));
     j.load(cx, "", 0);
     paste(cx, "\tfn a()\n\t\tx");
     assert_eq!(text(cx), "\tfn a()\n\t\tx");
@@ -247,11 +247,11 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     };
     let starts = [
         "| a | b |\n| --- | --- |\n| c | d |\n",
-        "avant\n\n| 日本語 | 😀 émoji |\n| :-: | --: |\n| a \\| b | `x` **y** |\n\napres",
+        "start\n\n| 日本語 | 😀 naïve |\n| :-: | --: |\n| a \\| b | `x` **y** |\n\nlater",
         "|\n| a\n| a | b | c\n",
-        "| seul |\n",
-        "| H1 | H2 |\n| --- | --- |\n| texte très long qui passe à la ligne dans sa cellule étroite | 1 |\n| | |\n",
-        "```\n| pas | un tableau |\n```\n| mais | si |\n",
+        "| lone |\n",
+        "| H1 | H2 |\n| --- | --- |\n| naïvely long text that wraps to the next line in its narrow cell | 1 |\n| | |\n",
+        "```\n| not | a table |\n```\n| this | is |\n",
     ];
     let keys = [
         "left",
@@ -298,17 +298,17 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
                     0..=4 => {
                         let key = keys[roll(keys.len())];
                         cx.simulate_keystrokes(key);
-                        format!("touche {key}")
+                        format!("key {key}")
                     }
                     5..=7 => {
                         let input = typed[roll(typed.len())];
                         cx.simulate_input(input);
-                        format!("saisie {input:?}")
+                        format!("typed {input:?}")
                     }
                     _ => {
                         let clip = clips[roll(clips.len())];
                         paste(cx, clip);
-                        format!("collage {clip:?}")
+                        format!("pasted {clip:?}")
                     }
                 };
                 gestures += 1;
@@ -352,16 +352,16 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     }
     assert!(gestures > 500);
 
-    j.load(cx, "# Titre\n\ntexte ", "# Titre\n\ntexte ".len());
+    j.load(cx, "# Title\n\nwords ", "# Title\n\nwords ".len());
     cx.simulate_input("/tags");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("projet");
-    assert_eq!(text(cx), "---\ntags: [projet]\naliases: []\n---\n# Titre\n\ntexte ");
+    cx.simulate_input("project");
+    assert_eq!(text(cx), "---\ntags: [project]\naliases: []\n---\n# Title\n\nwords ");
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input("/meta");
     cx.simulate_keystrokes("enter");
     cx.simulate_input("x");
-    assert_eq!(text(cx), "---\ntags: [xprojet]\naliases: []\n---\n# Titre\n\ntexte ");
+    assert_eq!(text(cx), "---\ntags: [xproject]\naliases: []\n---\n# Title\n\nwords ");
 
     j.load(cx, "---\na: 1\n", 9);
     assert_eq!(j.kind(cx, 0), Some(markdown::Kind::Rule));

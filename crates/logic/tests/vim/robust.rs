@@ -43,10 +43,10 @@ fn any_keys_on_any_text() {
     }
 }
 
-const TIMED: &str = "jjkwwbe$0^fe;,%}{ci(neuf\u{1b}.dwP.>>uJ~vawywVjd*nN/lien\nGgg2500GyypviwpDx";
+const TIMED: &str = "jjkwwbe$0^fe;,%}{ci(nine\u{1b}.dwP.>>uJ~vawywVjd*nN/link\nGgg2500GyypviwpDx";
 
 fn thousand_keys() -> Vec<(char, Duration)> {
-    let line = "- une ligne (avec \"des mots\") et [[un lien]], assez longue pour compter\n";
+    let line = "- this line (with \"some word\") and [[my link]], long enough to be timed\n";
     let mut text = line.repeat(5000);
     let mut cursor = text.len() / 2;
     let mut state = VimState::new();

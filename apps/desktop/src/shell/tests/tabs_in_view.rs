@@ -9,10 +9,10 @@ fn crowded<'a>(
     let (root, shell, cx, config) = start(cx, name);
     cx.simulate_resize(size(px(1000.), px(700.)));
     fold_panel(&shell, cx);
-    let names = (0..14).map(|n| format!("Note numéro {n}")).chain(["abc".to_string()]);
+    let names = (0..14).map(|n| format!("Note number {n}")).chain(["abc".to_string()]);
     let notes: Vec<PathBuf> = names.map(|name| root.join(format!("{name}.md"))).collect();
     for note in &notes {
-        fs::write(note, "texte\n").unwrap();
+        fs::write(note, "text\n").unwrap();
     }
     shell.update(cx, |s, cx| s.rescan(cx));
     for note in &notes {
@@ -39,17 +39,17 @@ fn the_tab_shown_stays_whole_when_its_name_changes(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = crowded(cx, "tabs-named");
     whole(&shell, "abc", cx);
     shell.update(cx, |s, cx| s.trash(&root, &root.join("abc.md"), cx));
-    whole(&shell, "Nouvelle note", cx);
+    whole(&shell, "New note", cx);
     shell.update_in(cx, |s, window, cx| s.focus_pane(s.active, window, cx));
-    cx.simulate_input("Un titre long écrit ici");
-    whole(&shell, "Un titre long écrit ici", cx);
+    cx.simulate_input("A long title typed here");
+    whole(&shell, "A long title typed here", cx);
 }
 
 #[gpui::test]
 fn the_tab_shown_stays_whole_when_its_file_is_renamed(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = crowded(cx, "tabs-renamed");
     let short = root.join("abc.md");
-    for name in ["abcd efgh", "Un nom bien plus long que la place"] {
+    for name in ["abcd efgh", "A name much longer than its place"] {
         let long = root.join(format!("{name}.md"));
         for (from, to, name) in [(&short, &long, name), (&long, &short, "abc")] {
             fs::rename(from, to).unwrap();
@@ -101,7 +101,7 @@ fn the_wheel_moves_the_row_of_tabs_freely(cx: &mut TestAppContext) {
     assert!(there > end, "the wheel moved the row");
     settle(cx);
     assert_eq!(offset(cx), there);
-    cx.simulate_input("encore");
+    cx.simulate_input("again");
     settle(cx);
     assert_eq!(offset(cx), there);
 }

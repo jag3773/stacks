@@ -7,7 +7,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.run_until_parked();
     let (file, canvas) =
         shell.read_with(cx, |s, _| (s.pane().file_path().cloned().unwrap(), s.pane().drawing().cloned().unwrap()));
-    assert_eq!(file.file_name().unwrap(), "Schéma.svg");
+    assert_eq!(file.file_name().unwrap(), "Diagram.svg");
     let drag = |cx: &mut gpui::VisualTestContext, from: (f32, f32), to: (f32, f32)| {
         let (from, to) = canvas.read_with(cx, |c, _| (c.spot(from.0, from.1), c.spot(to.0, to.1)));
         cx.simulate_mouse_down(from, MouseButton::Left, gpui::Modifiers::none());
@@ -66,46 +66,46 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(shell.read_with(cx, |s, _| s.pane().file().is_none() && s.pane().drawing().is_none()));
 
     cx.simulate_keystrokes("secondary-end enter");
-    cx.simulate_input("![[sch");
+    cx.simulate_input("![[dia");
     cx.simulate_keystrokes("enter");
-    assert!(text(cx).ends_with("![[Schéma.svg]]"));
+    assert!(text(cx).ends_with("![[Diagram.svg]]"));
     cx.executor().advance_clock(SAVED);
     cx.run_until_parked();
 
     cx.simulate_keystrokes("enter");
     cx.simulate_input("/pan");
     cx.simulate_keystrokes("down enter");
-    cx.simulate_input("vu");
-    assert!(text(cx).ends_with("\n> [!TIP]\n> vu"));
+    cx.simulate_input("ok");
+    assert!(text(cx).ends_with("\n> [!TIP]\n> ok"));
     cx.simulate_keystrokes("enter enter");
-    cx.simulate_input("/tableau");
+    cx.simulate_input("/table");
     cx.simulate_keystrokes("enter left down enter");
-    cx.simulate_input("Nom");
+    cx.simulate_input("Who");
     cx.simulate_keystrokes("tab");
-    cx.simulate_input("Âge");
+    cx.simulate_input("Age");
     cx.simulate_keystrokes("tab");
-    cx.simulate_input("Élodie");
+    cx.simulate_input("Amélie");
     cx.simulate_keystrokes("tab");
     cx.simulate_input("31");
     cx.simulate_keystrokes("tab");
     let empty = "|        |     |";
-    let table = format!("| Nom    | Âge |\n| ------ | --- |\n| Élodie | 31  |\n{empty}\n{empty}");
+    let table = format!("| Who    | Age |\n| ------ | --- |\n| Amélie | 31  |\n{empty}\n{empty}");
     assert!(text(cx).ends_with(&format!("\n\n{table}")), "{}", text(cx));
     cx.simulate_keystrokes("enter");
     assert!(text(cx).ends_with(&format!("{table}\n{empty}")));
     cx.run_until_parked();
     let [_, column] = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).plus_buttons().unwrap());
     cx.simulate_click(column, gpui::Modifiers::none());
-    cx.simulate_input("Ville");
+    cx.simulate_input("Place");
     assert!(
-        text(cx).contains("| Nom    | Âge | Ville |\n| ------ | --- | ----- |\n| Élodie | 31  |       |"),
+        text(cx).contains("| Who    | Age | Place |\n| ------ | --- | ----- |\n| Amélie | 31  |       |"),
         "{}",
         text(cx)
     );
     cx.simulate_input("s x");
     cx.simulate_keystrokes("backspace backspace backspace");
     assert!(
-        text(cx).contains("| Nom    | Âge | Ville |\n| ------ | --- | ----- |\n| Élodie | 31  |       |"),
+        text(cx).contains("| Who    | Age | Place |\n| ------ | --- | ----- |\n| Amélie | 31  |       |"),
         "{}",
         text(cx)
     );
@@ -113,19 +113,19 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let [row, _] = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).plus_buttons().unwrap());
     cx.simulate_click(row, gpui::Modifiers::none());
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("fin");
+    cx.simulate_input("end");
     let empty = "|        |     |       |";
     let table = format!(
-        "| Nom    | Âge | Ville |\n| ------ | --- | ----- |\n| Élodie | 31  |       |\n{empty}\n{empty}\n{empty}"
+        "| Who    | Age | Place |\n| ------ | --- | ----- |\n| Amélie | 31  |       |\n{empty}\n{empty}\n{empty}"
     );
-    assert!(text(cx).ends_with(&format!("\n\n{table}\nfin")), "{}", text(cx));
+    assert!(text(cx).ends_with(&format!("\n\n{table}\nend")), "{}", text(cx));
     cx.simulate_keystrokes("enter");
     cx.simulate_input("/table");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let cell = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).grid_cell(2, 1).unwrap());
     cx.simulate_click(cell, gpui::Modifiers::none());
-    assert!(text(cx).ends_with("fin\n\n|     |     |\n| --- | --- |"), "{}", text(cx));
+    assert!(text(cx).ends_with("end\n\n|     |     |\n| --- | --- |"), "{}", text(cx));
     cx.simulate_keystrokes("secondary-end enter enter");
     cx.simulate_input("/table");
     cx.simulate_keystrokes("enter");
@@ -137,7 +137,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert!(text(cx).ends_with(&format!("| --- | --- |\n\n{wide}")), "{}", text(cx));
 
     let future = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 60\"><rect width=\"100\" height=\"60\"/><metadata id=\"bref-diagram\">\nversion 99\nshape 1 hexagon 0 0 100 60 0 0 0 A\n</metadata></svg>\n";
-    let newer = j.root.join("Futur.svg");
+    let newer = j.root.join("Future.svg");
     fs::write(&newer, future).unwrap();
     shell.update_in(cx, |s, window, cx| {
         s.toasts.clear();
@@ -148,10 +148,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.run_until_parked();
     assert!(shell.read_with(cx, |s, _| s.pane().drawing().is_none()
         && s.pane().viewer().is_some()
-        && s.told(Tone::Info, "Stacks plus récent")));
+        && s.told(Tone::Info, "newer Stacks")));
     cx.simulate_keystrokes("+ - 0 delete secondary-z secondary-a backspace");
     assert_eq!(fs::read_to_string(&newer).unwrap(), future);
-    let mixed = j.root.join("Mixte.svg");
+    let mixed = j.root.join("Mixed.svg");
     let unknown = "shape 9 hexagon 0 0 10 10 0 0 0 H";
     fs::write(&mixed, format!("<svg><metadata id=\"bref-diagram\">\nversion 1\n{unknown}\nshape 1 rect 0 0 100 60 0 0 0 \n</metadata></svg>\n")).unwrap();
     let canvas = shell.update_in(cx, |s, window, cx| {
@@ -204,7 +204,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         "{svg}"
     );
     assert!(!svg.contains(">*abstract()*"));
-    let old = j.root.join("Ancien.svg");
+    let old = j.root.join("Older.svg");
     fs::write(
         &old,
         "<svg><metadata id=\"bref-diagram\">\nversion 1\nshape 1 rect 0 0 200 60 0 0 0 a *b* c\n</metadata></svg>\n",
@@ -663,13 +663,13 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.simulate_input("ar");
         assert_eq!((query(cx), tool(cx)), (Some("ar".into()), canvas::Tool::Select));
         cx.simulate_keystrokes("backspace backspace backspace");
-        let interface = library::presets().iter().position(|p| p.matches(tr("interface", "interface"))).unwrap();
-        cx.simulate_input(tr("interface", "interface"));
+        let interface = library::presets().iter().position(|p| p.matches("interface")).unwrap();
+        cx.simulate_input("interface");
         cx.simulate_keystrokes("escape");
         assert_eq!(query(cx), None);
         cx.simulate_input("s");
         assert_eq!(query(cx), Some(String::new()));
-        cx.simulate_input(tr("interface", "interface"));
+        cx.simulate_input("interface");
         cx.simulate_keystrokes("enter");
         assert_eq!((query(cx), tool(cx)), (None, canvas::Tool::Preset(interface)));
         let at = canvas.read_with(cx, |c, _| c.spot(100., 100.));
@@ -679,7 +679,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         assert_eq!((d.shapes[0].w, d.shapes[0].h, d.shapes[0].text.as_str()), (preset.w, preset.h, preset.text));
         assert!(saved(&lib).contains("«interface»"), "{}", saved(&lib));
         cx.simulate_input("s");
-        cx.simulate_input(tr("package", "paquetage"));
+        cx.simulate_input("package");
         cx.simulate_keystrokes("enter");
         rows(cx, &canvas, (300., 0.), (500., 100.));
         let d = canvas.read_with(cx, |c, _| c.diagram().clone());

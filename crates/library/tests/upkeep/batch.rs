@@ -3,7 +3,6 @@ use library::{
     batch_actions::{BatchActions, BatchScope},
     traits::{HttpError, LibraryError},
 };
-use logic::lang::in_english;
 
 use super::*;
 
@@ -33,7 +32,7 @@ fn each_scope_covers_the_references_it_names() {
     let batch = BatchActions::new(&s.library, &http);
     let all = batch.all_references().unwrap();
     assert_eq!(names(&all), ["Topic", "a", "b"]);
-    assert_eq!(in_english(|| batch.all_references().unwrap().label), "All references in References");
+    assert_eq!(batch.all_references().unwrap().label, "All references in References");
     assert_eq!(names(&batch.in_folder(&path("References/sub")).unwrap()), ["b"]);
     assert_eq!(names(&batch.linked_from(&path("References/Topic.md")).unwrap()), ["a", "b"]);
     assert_eq!(names(&batch.linked_from(&path("Elsewhere.md")).unwrap()), ["a", "Topic"]);
@@ -47,7 +46,7 @@ fn a_plan_says_which_notes_are_left_alone_and_why() {
     let batch = BatchActions::new(&s.library, &http);
     let files = vec![path(A), path("References/sub/b.md"), path("Elsewhere.md")];
     let why = |action| {
-        let plan = in_english(|| batch.plan(files.clone(), &action));
+        let plan = batch.plan(files.clone(), &action);
         plan.items.into_iter().map(|p| p.skip.unwrap_or_default()).collect::<Vec<_>>()
     };
     let outside = "not in the references folder";
@@ -104,7 +103,7 @@ fn a_note_is_completed_from_its_identifier() {
 fn a_lookup_that_finds_nothing_tells_a_network_that_is_down_from_an_unknown_source() {
     let s = with(&[("References/n.md", DOI)]);
     let ask = |http: FakeHttp| {
-        in_english(|| run(BatchActions::new(&s.library, &http).apply(&path("References/n.md"), &BatchAction::Complete)))
+        run(BatchActions::new(&s.library, &http).apply(&path("References/n.md"), &BatchAction::Complete))
             .unwrap_err()
             .to_string()
     };
@@ -128,8 +127,8 @@ fn a_note_given_another_identifier_or_removed_during_the_lookup_is_not_written()
             Reply::json(WORK)
         });
         let batch = BatchActions::new(&s.library, &http);
-        let why = in_english(|| run(batch.apply(&path("References/n.md"), &BatchAction::Complete))).unwrap_err();
-        assert_eq!(in_english(|| why.to_string()), wanted);
+        let why = run(batch.apply(&path("References/n.md"), &BatchAction::Complete)).unwrap_err();
+        assert_eq!(why.to_string(), wanted);
         assert_eq!(s.vault.disk.text("References/n.md").as_deref(), after);
     }
 }
@@ -151,7 +150,7 @@ fn a_kindle_note_is_completed_by_whoever_knows_how() {
     let s = with(&[("References/k.md", kindle), ("References/a.md", "")]);
     let http = none();
     let plain = BatchActions::new(&s.library, &http);
-    let skip = in_english(|| plain.skip_reason(&path("References/k.md"), &BatchAction::Complete));
+    let skip = plain.skip_reason(&path("References/k.md"), &BatchAction::Complete);
     assert_eq!(skip.as_deref(), Some("no ISBN, DOI, URL or title"));
     let asked = std::sync::Mutex::new(Vec::new());
     let complete = |note: &logic::path::VaultPath| -> futures::future::BoxFuture<'_, Result<bool, LibraryError>> {

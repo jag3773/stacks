@@ -120,33 +120,33 @@ mod tests {
     #[test]
     fn lists_backlinks() {
         let mut notes =
-            vec![note("Cible", &[]), note("b", &["cible"]), note("A", &["cible", "b"]), note("Seule", &["cible"])];
-        notes[3].path = PathBuf::from("/v/sous/Cible.md");
-        notes[3].name = "Cible".into();
+            vec![note("Target", &[]), note("b", &["target"]), note("A", &["target", "b"]), note("Alone", &["target"])];
+        notes[3].path = PathBuf::from("/v/sub/Target.md");
+        notes[3].name = "Target".into();
         let names =
             |target: &str| backlinks(&notes, Path::new(target)).iter().map(|n| n.name.clone()).collect::<Vec<_>>();
-        assert_eq!(names("/v/Cible.md"), ["A", "b", "Cible"]);
+        assert_eq!(names("/v/Target.md"), ["A", "b", "Target"]);
         assert_eq!(names("/v/b.md"), ["A"]);
-        assert!(names("/v/sous/Cible.md").is_empty() && names("/v/absente.md").is_empty());
-        let body = "# A\n[[autre]] et [[Cible]]x\n| t | [[cible|alias]] |\n";
-        assert_eq!(link_line(body, &notes[0]), Some("[[autre]] et [[Cible]]x"));
-        assert_eq!(link_line("un [[Cible|alias]] là", &notes[0]), Some("un [[Cible|alias]] là"));
+        assert!(names("/v/sub/Target.md").is_empty() && names("/v/absent.md").is_empty());
+        let body = "# A\n[[other]] and [[Target]]x\n| t | [[target|alias]] |\n";
+        assert_eq!(link_line(body, &notes[0]), Some("[[other]] and [[Target]]x"));
+        assert_eq!(link_line("a [[Target|alias]] there", &notes[0]), Some("a [[Target|alias]] there"));
         assert_eq!(link_line(body, &notes[1]), None);
-        let mut notes = vec![note("Appli", &[]), note("Journal", &["stacks app"])];
+        let mut notes = vec![note("App", &[]), note("Journal", &["stacks app"])];
         notes[0].aliases = vec!["Stacks App".into()].into();
-        assert_eq!(backlinks(&notes, Path::new("/v/Appli.md")).len(), 1);
-        assert_eq!(link_line("vu [[stacks app]]", &notes[0]), Some("vu [[stacks app]]"));
+        assert_eq!(backlinks(&notes, Path::new("/v/App.md")).len(), 1);
+        assert_eq!(link_line("seen [[stacks app]]", &notes[0]), Some("seen [[stacks app]]"));
     }
 
     #[test]
     fn keys_follow_resolve_order() {
-        let mut notes = vec![note("Autre", &[]), note("Cible", &[]), note("Cible", &[])];
-        notes[0].aliases = vec!["Cible".into(), "Pseudo".into()].into();
-        notes[1].aliases = vec!["pseudo".into()].into();
+        let mut notes = vec![note("Other", &[]), note("Target", &[]), note("Target", &[])];
+        notes[0].aliases = vec!["Target".into(), "Nick".into()].into();
+        notes[1].aliases = vec!["nick".into()].into();
         let keys = by_key(notes.iter());
-        assert_eq!(keys[&NoteKey::of("cible")], 1);
-        assert_eq!(keys[&NoteKey::of("pseudo")], 0);
-        for key in ["cible", "pseudo", "autre"] {
+        assert_eq!(keys[&NoteKey::of("target")], 1);
+        assert_eq!(keys[&NoteKey::of("nick")], 0);
+        for key in ["target", "nick", "other"] {
             assert_eq!(
                 resolve(&notes, key, |_| false).map(|n| &n.path),
                 Some(&notes[keys[&NoteKey::of(key)]].path),
@@ -158,65 +158,65 @@ mod tests {
 
     #[test]
     fn resolves_name_then_alias_and_skips_templates() {
-        let mut notes = vec![note("Réunion", &[]), note("Journal", &[]), note("Modèle", &[])];
-        notes[2].path = PathBuf::from("/v/Templates/Réunion.md");
-        notes[2].name = "Réunion".into();
-        notes[2].aliases = vec!["modele".into()].into();
+        let mut notes = vec![note("Résumé", &[]), note("Journal", &[]), note("Sample", &[])];
+        notes[2].path = PathBuf::from("/v/Templates/Résumé.md");
+        notes[2].name = "Résumé".into();
+        notes[2].aliases = vec!["sample".into()].into();
         let template = |n: &Note| n.path.starts_with("/v/Templates");
-        assert_eq!(resolve(&notes, "réunion", template).map(|n| n.path.clone()), Some(PathBuf::from("/v/Réunion.md")));
-        assert!(resolve(&notes, "modele", template).is_none());
-        notes[1].aliases = vec!["carnet".into()].into();
-        assert_eq!(resolve(&notes, "carnet", template).unwrap().name, "Journal");
-        notes[0].aliases = vec!["autre".into()].into();
-        assert_eq!(resolve(&notes, "Réunion", template).unwrap().name, "Réunion");
-        assert_eq!(resolve(&notes, "autre", |_| false).unwrap().name, "Réunion");
-        assert!(resolve(&notes, "absente", template).is_none());
+        assert_eq!(resolve(&notes, "résumé", template).map(|n| n.path.clone()), Some(PathBuf::from("/v/Résumé.md")));
+        assert!(resolve(&notes, "sample", template).is_none());
+        notes[1].aliases = vec!["logbook".into()].into();
+        assert_eq!(resolve(&notes, "logbook", template).unwrap().name, "Journal");
+        notes[0].aliases = vec!["other".into()].into();
+        assert_eq!(resolve(&notes, "Résumé", template).unwrap().name, "Résumé");
+        assert_eq!(resolve(&notes, "other", |_| false).unwrap().name, "Résumé");
+        assert!(resolve(&notes, "absent", template).is_none());
         let only = vec![notes.pop().unwrap()];
-        assert!(resolve(&only, "Réunion", template).is_none());
+        assert!(resolve(&only, "Résumé", template).is_none());
     }
 
     #[test]
     fn a_path_picks_one_of_two_namesakes() {
         let mut notes = vec![
-            note("Cible", &[]),
-            note("Cible", &[]),
-            note("Vers b", &["b/cible"]),
-            note("Vers le nom", &["Cible.md"]),
+            note("Target", &[]),
+            note("Target", &[]),
+            note("To b", &["b/target"]),
+            note("To the name", &["Target.md"]),
         ];
-        notes[0].path = PathBuf::from("/v/deep/b/Cible.md");
-        notes[1].path = PathBuf::from("/v/a/Cible.md");
+        notes[0].path = PathBuf::from("/v/deep/b/Target.md");
+        notes[1].path = PathBuf::from("/v/a/Target.md");
         let to = |name: &str| resolve(&notes, name, |_| false).map(|n| n.path.to_string_lossy().to_string());
-        assert_eq!(to("Cible").as_deref(), Some("/v/a/Cible.md"));
-        assert_eq!(by_key(notes.iter())[&NoteKey::of("cible")], 1);
-        for path in ["b/Cible", "deep/b/cible.md", "/deep/b/Cible"] {
-            assert_eq!(to(path).as_deref(), Some("/v/deep/b/Cible.md"), "{path}");
+        assert_eq!(to("Target").as_deref(), Some("/v/a/Target.md"));
+        assert_eq!(by_key(notes.iter())[&NoteKey::of("target")], 1);
+        for path in ["b/Target", "deep/b/target.md", "/deep/b/Target"] {
+            assert_eq!(to(path).as_deref(), Some("/v/deep/b/Target.md"), "{path}");
         }
-        assert_eq!((to("c/Cible"), to("eep/b/Cible")), (None, None));
+        assert_eq!((to("c/Target"), to("eep/b/Target")), (None, None));
         let from = |name: &str| {
             let found = resolve_from(&notes, name, Some(Path::new("/v/deep/x.md")), |_| false);
             found.map(|n| n.path.to_string_lossy().to_string())
         };
-        assert_eq!(from("../a/Cible.md"), to("Cible"));
-        assert_eq!(from("./b/cible"), to("b/Cible"));
-        assert_eq!((from("./Cible"), from("Cible")), (None, to("Cible")));
+        assert_eq!(from("../a/Target.md"), to("Target"));
+        assert_eq!(from("./b/target"), to("b/Target"));
+        assert_eq!((from("./Target"), from("Target")), (None, to("Target")));
         let back = |path: &str| backlinks(&notes, Path::new(path)).iter().map(|n| n.name.clone()).collect::<Vec<_>>();
         assert_eq!(
-            (back("/v/deep/b/Cible.md"), back("/v/a/Cible.md")),
-            (vec!["Vers b".into()], vec!["Vers le nom".into()])
+            (back("/v/deep/b/Target.md"), back("/v/a/Target.md")),
+            (vec!["To b".into()], vec!["To the name".into()])
         );
-        assert_eq!(link_line("x\n[t](b/Cible.md#y)", &notes[0]), Some("[t](b/Cible.md#y)"));
-        assert_eq!(relink_set(&notes[2..], "Cible", "Neuf").unwrap().len(), 2);
+        assert_eq!(link_line("x\n[t](b/Target.md#y)", &notes[0]), Some("[t](b/Target.md#y)"));
+        assert_eq!(relink_set(&notes[2..], "Target", "New").unwrap().len(), 2);
     }
 
     #[test]
     fn leaves_links_when_the_old_name_remains() {
-        let notes = vec![note("Nouveau", &[]), note("Ancien", &[]), note("Autre", &["ancien"])];
-        assert!(relink_set(&notes, "Ancien", "Nouveau").is_none());
-        assert!(relink_set(&notes, "Nouveau", "nouveau").is_none());
-        let notes = vec![note("Nouveau", &[]), note("Autre", &["ancien"])];
-        let set = relink_set(&notes, "Ancien", "Nouveau").unwrap();
+        let notes = vec![note("New", &[]), note("Old", &[]), note("Other", &["old"])];
+        assert!(relink_set(&notes, "Old", "New").is_none());
+        assert!(relink_set(&notes, "New", "new").is_none());
+        let notes = vec![note("New", &[]), note("Other", &["old"])];
+        let set = relink_set(&notes, "Old", "New").unwrap();
         assert_eq!(set.len(), 1);
-        assert_eq!(set[0].name, "Autre");
+        assert_eq!(set[0].name, "Other");
     }
 
     #[test]

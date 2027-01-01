@@ -4,7 +4,7 @@ use platform::config;
 #[gpui::test]
 fn commands_are_found(cx: &mut TestAppContext) {
     let root = TempDir::new("commands");
-    fs::write(root.join("data.csv"), "nom;age\nAna;31\nBob;27\n").unwrap();
+    fs::write(root.join("data.csv"), "name;age\nAna;31\nBob;27\n").unwrap();
     let _config = isolated_config(&root);
     cx.update(bind_keys);
     cx.update(init_fonts);
@@ -16,7 +16,7 @@ fn commands_are_found(cx: &mut TestAppContext) {
     let text =
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
-    cx.simulate_input("mot");
+    cx.simulate_input("dog");
     let runs = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).runs()).unwrap_or_default())
     };
@@ -32,29 +32,29 @@ fn commands_are_found(cx: &mut TestAppContext) {
     assert_eq!(mode(cx), None);
     assert!(shell.update_in(cx, |s, window, cx| s.pane().editor.focus_handle(cx).is_focused(window)));
     cx.simulate_keystrokes("secondary-a f10");
-    cx.simulate_input("gras");
+    cx.simulate_input("bold");
     assert_eq!(runs(cx), ["editor::Bold"]);
     cx.simulate_keystrokes("enter");
     assert_eq!(mode(cx), None);
-    assert_eq!(text(cx), "**mot**");
+    assert_eq!(text(cx), "**dog**");
     let at = cx.debug_bounds("nav-commands").expect("the rail button").center();
     cx.simulate_click(at, gpui::Modifiers::none());
     assert_eq!(mode(cx).map(|m| m.0), Some(true));
-    cx.simulate_input("raccourcis");
+    cx.simulate_input("shortcuts");
     let at = cx.debug_bounds("command-app::ToggleHelp").expect("the command is shown").center();
     cx.simulate_click(at, gpui::Modifiers::none());
     assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.help.open));
     shell.update_in(cx, |s, window, cx| s.set_help(false, window, cx));
 
     cx.simulate_keystrokes("secondary-z secondary-a secondary-p");
-    cx.simulate_input("italique");
+    cx.simulate_input("italic");
     assert_eq!(runs(cx), ["editor::Italic"]);
     cx.simulate_keystrokes("home");
     cx.simulate_input(">");
     assert_eq!(mode(cx), Some((true, "Note")));
     assert_eq!(shell.read_with(cx, |s, cx| s.palette.as_ref().unwrap().read(cx).listed()), 1);
     cx.simulate_keystrokes("enter");
-    assert_eq!(text(cx), "*mot*");
+    assert_eq!(text(cx), "*dog*");
 
     shell.update(cx, |s, cx| {
         let (notes, dirs, images) = vault::rescan(&root, &[]);
@@ -71,11 +71,11 @@ fn commands_are_found(cx: &mut TestAppContext) {
     );
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap());
     cx.simulate_keystrokes("f10");
-    assert_eq!(mode(cx), Some((true, "Tableau CSV")));
+    assert_eq!(mode(cx), Some((true, "CSV table")));
     let first = runs(cx)[0];
     assert!(first.starts_with("editor::Table") || first.starts_with("sheet::"), "{first}");
     cx.simulate_keystrokes("escape f1");
-    assert_eq!(shell.read_with(cx, |s, cx| s.help_rows(cx)[0].0), "Tableaux CSV");
+    assert_eq!(shell.read_with(cx, |s, cx| s.help_rows(cx)[0].0), "CSV tables");
     cx.simulate_keystrokes("f1");
     cx.run_until_parked();
     let on_sheet = |cx: &mut gpui::VisualTestContext| {
@@ -117,7 +117,7 @@ fn block_handles(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    let note = "# Titre\n\nUn\n\nDeux\n\n- a\n    - sous\n- b\n";
+    let note = "# Title\n\nOne\n\nTwo\n\n- a\n    - nest\n- b\n";
     let text =
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     let load = |cx: &mut gpui::VisualTestContext, text: &str| {
@@ -142,14 +142,14 @@ fn block_handles(cx: &mut TestAppContext) {
         shell.read_with(cx, |s, cx| s.pane().editor.read(cx).block_handle()).expect("the handle is there")
     };
 
-    assert_eq!(hover(cx, "Titre"), None);
-    assert_eq!(hover(cx, "Un").as_deref(), Some("Un"));
-    assert_eq!(hover(cx, "- a").as_deref(), Some("- a\n    - sous"));
-    assert_eq!(hover(cx, "sous").as_deref(), Some("    - sous"));
+    assert_eq!(hover(cx, "Title"), None);
+    assert_eq!(hover(cx, "One").as_deref(), Some("One"));
+    assert_eq!(hover(cx, "- a").as_deref(), Some("- a\n    - nest"));
+    assert_eq!(hover(cx, "nest").as_deref(), Some("    - nest"));
     let inner = handle(cx).0;
     hover(cx, "- b");
     assert!(inner.left() > handle(cx).0.left() + px(10.), "{inner:?}");
-    hover(cx, "Un");
+    hover(cx, "One");
     let (grip, plus) = handle(cx);
     assert!(plus.is_some_and(|plus| plus.right() <= grip.left()));
     let to = spot(cx, "- a") - gpui::point(px(0.), px(8.));
@@ -157,7 +157,7 @@ fn block_handles(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(grip.center() + gpui::point(px(0.), px(10.)), MouseButton::Left, none);
     cx.simulate_mouse_move(to, MouseButton::Left, none);
     cx.simulate_mouse_up(to, MouseButton::Left, none);
-    assert_eq!(text(cx), "# Titre\n\nDeux\n\nUn\n\n- a\n    - sous\n- b\n");
+    assert_eq!(text(cx), "# Title\n\nTwo\n\nOne\n\n- a\n    - nest\n- b\n");
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), note);
     hover(cx, "- b");
@@ -166,20 +166,20 @@ fn block_handles(cx: &mut TestAppContext) {
     cx.simulate_mouse_down(grip.center(), MouseButton::Left, none);
     cx.simulate_mouse_move(to, MouseButton::Left, none);
     cx.simulate_mouse_up(to, MouseButton::Left, none);
-    assert_eq!(text(cx), "# Titre\n\nUn\n\nDeux\n\n- b\n- a\n    - sous\n");
+    assert_eq!(text(cx), "# Title\n\nOne\n\nTwo\n\n- b\n- a\n    - nest\n");
     cx.simulate_keystrokes("secondary-z");
 
-    hover(cx, "Deux");
+    hover(cx, "Two");
     let (grip, _) = handle(cx);
     cx.simulate_click(grip.center(), none);
     assert!(shell.read_with(cx, |s, _| s.menu.as_ref().is_some_and(|m| m.block())));
-    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected().to_string()), "Deux");
+    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected().to_string()), "Two");
     shell.update_in(cx, |s, window, cx| {
         s.menu_do(nav::Do::Block(editor::BlockOp::Turn(block::Turn::Heading(2))), None, window, cx)
     });
-    assert_eq!(text(cx), "# Titre\n\nUn\n\n## Deux\n\n- a\n    - sous\n- b\n");
+    assert_eq!(text(cx), "# Title\n\nOne\n\n## Two\n\n- a\n    - nest\n- b\n");
     shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::Block(editor::BlockOp::Duplicate), None, window, cx));
-    assert_eq!(text(cx), "# Titre\n\nUn\n\n## Deux\n\n## Deux\n\n- a\n    - sous\n- b\n");
+    assert_eq!(text(cx), "# Title\n\nOne\n\n## Two\n\n## Two\n\n- a\n    - nest\n- b\n");
     shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::Block(editor::BlockOp::Delete), None, window, cx));
     cx.simulate_keystrokes("secondary-z secondary-z secondary-z");
     assert_eq!(text(cx), note);
@@ -189,31 +189,31 @@ fn block_handles(cx: &mut TestAppContext) {
         let at = note.find(needle).unwrap();
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.place_cursor(at, cx)));
     };
-    place(cx, "Un");
+    place(cx, "One");
     cx.simulate_keystrokes("alt-down");
-    assert_eq!(text(cx), "# Titre\n\nDeux\n\nUn\n\n- a\n    - sous\n- b\n");
+    assert_eq!(text(cx), "# Title\n\nTwo\n\nOne\n\n- a\n    - nest\n- b\n");
     cx.simulate_keystrokes("alt-up");
     assert_eq!(text(cx), note);
     cx.simulate_keystrokes("alt-up");
     assert_eq!(text(cx), note, "nothing goes above the title");
     place(cx, "- a");
     cx.simulate_keystrokes("alt-down");
-    assert_eq!(text(cx), "# Titre\n\nUn\n\nDeux\n\n- b\n- a\n    - sous\n");
+    assert_eq!(text(cx), "# Title\n\nOne\n\nTwo\n\n- b\n- a\n    - nest\n");
 
     load(cx, note);
-    hover(cx, "Un");
+    hover(cx, "One");
     let (_, plus) = handle(cx);
     cx.simulate_click(plus.unwrap().center(), none);
-    assert_eq!(text(cx), "# Titre\n\nUn\n\n/\n\nDeux\n\n- a\n    - sous\n- b\n");
+    assert_eq!(text(cx), "# Title\n\nOne\n\n/\n\nTwo\n\n- a\n    - nest\n- b\n");
     cx.simulate_input("h1");
     cx.simulate_keystrokes("enter");
-    assert!(text(cx).starts_with("# Titre\n\nUn\n\n# "), "{}", text(cx));
+    assert!(text(cx).starts_with("# Title\n\nOne\n\n# "), "{}", text(cx));
 }
 
 #[gpui::test]
 fn templates_journey(cx: &mut TestAppContext) {
     let root = TempDir::new("tpl");
-    fs::write(root.join("Courses.md"), "# Courses\n\n- lait #maison\n").unwrap();
+    fs::write(root.join("Groceries.md"), "# Groceries\n\n- milk #home\n").unwrap();
     let _config = isolated_config(&root);
     cx.update(bind_keys);
     cx.update(init_fonts);
@@ -242,45 +242,45 @@ fn templates_journey(cx: &mut TestAppContext) {
         });
         cx.run_until_parked();
     };
-    palette(cx, "nouvelle note depuis");
-    assert!(told(cx, Tone::Info, "Aucun modèle"));
+    palette(cx, "new note from");
+    assert!(told(cx, Tone::Info, "No template"));
     assert!(!root.join("Templates").exists());
-    fs::create_dir_all(root.join("Modèles/Sous")).unwrap();
+    fs::create_dir_all(root.join("Modèles/Nested")).unwrap();
     fs::write(
-        root.join("Modèles/Réunion.md"),
-        "# {{title}}\n\nLe {{date}} à {{time}} #modele [[{{title}}]]\n\n## Notes\n\n{{cursor}}\n",
+        root.join("Modèles/Meeting.md"),
+        "# {{title}}\n\nOn {{date}} at {{time}} #model [[{{title}}]]\n\n## Notes\n\n{{cursor}}\n",
     )
     .unwrap();
-    fs::write(root.join("Modèles/Sous/Idée.md"), "idée {{inconnu}}").unwrap();
+    fs::write(root.join("Modèles/Nested/Idea.md"), "idea {{unknown}}").unwrap();
     rescan(cx);
     let kept = shell.read_with(cx, |s, _| {
         s.notes
             .iter()
-            .filter(|n| n.name == "Réunion" || n.name == "Idée")
+            .filter(|n| n.name == "Meeting" || n.name == "Idea")
             .map(|n| (n.tags.len(), n.links.len()))
             .collect::<Vec<_>>()
     });
     assert_eq!(kept, [(0, 0), (0, 0)]);
     assert!(
-        shell.read_with(cx, |s, _| s.wiki_path("Réunion").is_none() && s.wiki_path("modele").is_none()),
+        shell.read_with(cx, |s, _| s.wiki_path("Meeting").is_none() && s.wiki_path("model").is_none()),
         "a link does not target a template"
     );
-    palette(cx, "nouvelle note depuis");
-    cx.simulate_input("Réu");
+    palette(cx, "new note from");
+    cx.simulate_input("Mee");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("Lundi 3");
+    cx.simulate_input("Monday 3");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let made = shell.read_with(cx, |s, _| s.pane().path.clone().unwrap());
-    assert_eq!(made.file_name().unwrap(), "Lundi 3.md");
+    assert_eq!(made.file_name().unwrap(), "Monday 3.md");
     let day = date_name(today());
     let body = fs::read_to_string(&made).unwrap();
-    let stamp = body.split(&format!("Le {day} à ")).nth(1).map(|rest| rest[..5].to_string()).unwrap_or_default();
+    let stamp = body.split(&format!("On {day} at ")).nth(1).map(|rest| rest[..5].to_string()).unwrap_or_default();
     assert!(
         stamp.len() == 5 && stamp.as_bytes()[2] == b':' && stamp.bytes().filter(u8::is_ascii_digit).count() == 4,
         "time: {stamp:?} in {body}"
     );
-    assert!(body.starts_with("# Lundi 3\n\nLe ") && body.contains("[[Lundi 3]]") && !body.contains("{{"), "{body}");
+    assert!(body.starts_with("# Monday 3\n\nOn ") && body.contains("[[Monday 3]]") && !body.contains("{{"), "{body}");
     assert_eq!(text(cx), body);
     assert_eq!(
         shell.read_with(cx, |s, cx| s.pane().editor.read(cx).position()),
@@ -291,60 +291,60 @@ fn templates_journey(cx: &mut TestAppContext) {
     assert!(text(cx).ends_with("## Notes\n\n!\n"), "{}", text(cx));
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), body);
-    fs::write(&made, "# Lundi 3\n\nécrit à la main\n").unwrap();
+    fs::write(&made, "# Monday 3\n\nwritten by hand\n").unwrap();
     start(cx, TemplateAct::New);
-    cx.simulate_input("Réu");
+    cx.simulate_input("Mee");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("Lundi 3");
+    cx.simulate_input("Monday 3");
     cx.simulate_keystrokes("enter");
-    assert!(told(cx, Tone::Failed, "porte déjà le nom"));
-    assert_eq!(fs::read_to_string(&made).unwrap(), "# Lundi 3\n\nécrit à la main\n");
+    assert!(told(cx, Tone::Failed, "already has the name"));
+    assert_eq!(fs::read_to_string(&made).unwrap(), "# Monday 3\n\nwritten by hand\n");
     let files = |root: &Path| fs::read_dir(root).unwrap().count();
     let before = files(&root);
     start(cx, TemplateAct::New);
-    cx.simulate_input("Idée");
+    cx.simulate_input("Idea");
     cx.simulate_keystrokes("enter enter");
     assert_eq!(files(&root), before, "an empty name creates nothing");
     start(cx, TemplateAct::New);
-    cx.simulate_input("Idée");
+    cx.simulate_input("Idea");
     cx.simulate_keystrokes("enter");
     cx.simulate_input("a/b:c");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(root.join("abc.md")).unwrap(), "idée {{inconnu}}");
-    fs::write(root.join("Modèles/Cassé.md"), [0xff, 0xfe, 0x00]).unwrap();
-    fs::write(root.join("Modèles/Vide.md"), "").unwrap();
+    assert_eq!(fs::read_to_string(root.join("abc.md")).unwrap(), "idea {{unknown}}");
+    fs::write(root.join("Modèles/Broken.md"), [0xff, 0xfe, 0x00]).unwrap();
+    fs::write(root.join("Modèles/Empty.md"), "").unwrap();
     rescan(cx);
     start(cx, TemplateAct::New);
-    cx.simulate_input("Cassé");
+    cx.simulate_input("Broken");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("Rien");
+    cx.simulate_input("Nothing");
     cx.simulate_keystrokes("enter");
-    assert!(told(cx, Tone::Failed, "Modèle illisible") && !root.join("Rien.md").exists());
+    assert!(told(cx, Tone::Failed, "Template not read") && !root.join("Nothing.md").exists());
     start(cx, TemplateAct::New);
-    cx.simulate_input("Vide");
+    cx.simulate_input("Empty");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("Blanc");
+    cx.simulate_input("Blank");
     cx.simulate_keystrokes("enter");
-    assert_eq!(fs::read(root.join("Blanc.md")).unwrap(), b"");
+    assert_eq!(fs::read(root.join("Blank.md")).unwrap(), b"");
     shell.update(cx, |s, cx| s.open_note(&made, cx));
     let before = text(cx);
     shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     cx.simulate_keystrokes("secondary-end");
     start(cx, TemplateAct::Insert);
-    cx.simulate_input("Réu");
+    cx.simulate_input("Mee");
     cx.simulate_keystrokes("enter");
-    assert!(text(cx).starts_with(&format!("{before}# Lundi 3\n\nLe ")), "{}", text(cx));
-    assert_eq!(text(cx).matches("[[Lundi 3]]").count(), before.matches("[[Lundi 3]]").count() + 1);
+    assert!(text(cx).starts_with(&format!("{before}# Monday 3\n\nOn ")), "{}", text(cx));
+    assert_eq!(text(cx).matches("[[Monday 3]]").count(), before.matches("[[Monday 3]]").count() + 1);
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), before);
     start(cx, TemplateAct::Save);
     cx.simulate_keystrokes("secondary-a");
-    cx.simulate_input("Copie");
+    cx.simulate_input("Copy");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(root.join("Modèles/Copie.md")).unwrap(), markdown::templatize(&before));
-    assert!(fs::read_to_string(root.join("Modèles/Copie.md")).unwrap().starts_with("# {{title}}\n"));
+    assert_eq!(fs::read_to_string(root.join("Modèles/Copy.md")).unwrap(), markdown::templatize(&before));
+    assert!(fs::read_to_string(root.join("Modèles/Copy.md")).unwrap().starts_with("# {{title}}\n"));
     assert!(!root.join("Templates").exists());
     let name = date_name(today());
     if let Some(old) = shell.read_with(cx, |s, _| s.wiki_path(&name)) {
@@ -392,34 +392,34 @@ fn formatting_journey(cx: &mut TestAppContext) {
     let styles =
         |cx: &mut gpui::VisualTestContext| shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, _| e.styles()));
     for (key, shown, flag) in [
-        ("secondary-b", "un **mot** ici", markdown::BOLD),
-        ("secondary-i", "un *mot* ici", markdown::ITALIC),
-        ("secondary-u", "un <u>mot</u> ici", markdown::UNDER),
-        ("secondary-shift-x", "un ~~mot~~ ici", markdown::STRIKE),
-        ("secondary-shift-h", "un ==mot== ici", markdown::HIGHLIGHT),
-        ("secondary-shift-k", "un `mot` ici", markdown::CODE),
+        ("secondary-b", "my **dog** ran", markdown::BOLD),
+        ("secondary-i", "my *dog* ran", markdown::ITALIC),
+        ("secondary-u", "my <u>dog</u> ran", markdown::UNDER),
+        ("secondary-shift-x", "my ~~dog~~ ran", markdown::STRIKE),
+        ("secondary-shift-h", "my ==dog== ran", markdown::HIGHLIGHT),
+        ("secondary-shift-k", "my `dog` ran", markdown::CODE),
     ] {
-        pick(cx, "un mot ici", 3, 3);
+        pick(cx, "my dog ran", 3, 3);
         assert_eq!(styles(cx), 0, "{key}");
         cx.simulate_keystrokes(key);
-        assert_eq!((text(cx), selected(cx).as_str()), (shown.to_string(), "mot"), "{key}");
+        assert_eq!((text(cx), selected(cx).as_str()), (shown.to_string(), "dog"), "{key}");
         assert_eq!(styles(cx), flag, "{key}: the button lights up");
         cx.simulate_keystrokes(key);
-        assert_eq!((text(cx), selected(cx).as_str()), ("un mot ici".to_string(), "mot"), "{key} removed");
+        assert_eq!((text(cx), selected(cx).as_str()), ("my dog ran".to_string(), "dog"), "{key} removed");
         cx.simulate_keystrokes(key);
         cx.simulate_keystrokes("secondary-z");
-        assert_eq!(text(cx), "un mot ici", "{key} undone");
+        assert_eq!(text(cx), "my dog ran", "{key} undone");
         cx.simulate_keystrokes("secondary-shift-z");
         assert_eq!(text(cx), shown, "{key} redone");
     }
-    pick(cx, "un mot ici", 3, 3);
+    pick(cx, "my dog ran", 3, 3);
     cx.simulate_keystrokes("secondary-b secondary-u secondary-shift-h");
-    assert_eq!(text(cx), "un **<u>==mot==</u>** ici");
+    assert_eq!(text(cx), "my **<u>==dog==</u>** ran");
     assert_eq!(styles(cx), markdown::BOLD | markdown::UNDER | markdown::HIGHLIGHT);
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "un <u>==mot==</u> ici");
+    assert_eq!(text(cx), "my <u>==dog==</u> ran");
     cx.simulate_keystrokes("secondary-u");
-    assert_eq!((text(cx), selected(cx).as_str()), ("un ==mot== ici".to_string(), "mot"));
+    assert_eq!((text(cx), selected(cx).as_str()), ("my ==dog== ran".to_string(), "dog"));
     pick(cx, "**a *b* c**", 5, 0);
     cx.simulate_keystrokes("secondary-b");
     assert_eq!(text(cx), "a *b* c");
@@ -433,15 +433,15 @@ fn formatting_journey(cx: &mut TestAppContext) {
     pick(cx, "ab", 1, 0);
     cx.simulate_keystrokes("secondary-b secondary-b");
     assert_eq!(text(cx), "ab");
-    pick(cx, "un mot ici", 3, 4);
+    pick(cx, "my dog ran", 3, 4);
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "un **mot** ici");
-    pick(cx, "- liste", 0, 7);
+    assert_eq!(text(cx), "my **dog** ran");
+    pick(cx, "- lists", 0, 7);
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "- **liste**");
-    pick(cx, "# Titre", 2, 5);
+    assert_eq!(text(cx), "- **lists**");
+    pick(cx, "# Title", 2, 5);
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "# **Titre**");
+    assert_eq!(text(cx), "# **Title**");
     pick(cx, "a   b", 1, 3);
     cx.simulate_keystrokes("secondary-b");
     assert_eq!(text(cx), "a   b");
@@ -452,17 +452,17 @@ fn formatting_journey(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("secondary-shift-h secondary-b");
         assert_eq!(text(cx), note, "{note}");
     }
-    let note = "- un\n- deux\n\n```\ncode\n```\nfin";
+    let note = "- one\n- two\n\n```\ncode\n```\nend";
     pick(cx, note, 0, note.chars().count());
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "- **un**\n- **deux**\n\n```\ncode\n```\n**fin**");
+    assert_eq!(text(cx), "- **one**\n- **two**\n\n```\ncode\n```\n**end**");
     cx.simulate_keystrokes("secondary-b");
     assert_eq!(text(cx), note);
     cx.simulate_keystrokes("secondary-b secondary-z");
     assert_eq!(text(cx), note);
-    pick(cx, "```\nsuite", 4, 5);
+    pick(cx, "```\nafter", 4, 5);
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "```\n**suite**");
+    assert_eq!(text(cx), "```\n**after**");
     pick(cx, "```\ncode\n```", 5, 4);
     cx.simulate_keystrokes("secondary-b secondary-u");
     assert_eq!(text(cx), "```\ncode\n```");
@@ -472,14 +472,14 @@ fn formatting_journey(cx: &mut TestAppContext) {
     pick(cx, "| a | b |\n| --- | --- |\n| c | d |", 26, 1);
     cx.simulate_keystrokes("secondary-b");
     assert!(text(cx).contains("| **c** |"), "{}", text(cx));
-    pick(cx, "un chat\nun chien", 0, 0);
+    pick(cx, "my cat\nmy horse", 0, 0);
     cx.simulate_keystrokes("secondary-d secondary-d secondary-u");
-    assert_eq!(text(cx), "<u>un</u> chat\n<u>un</u> chien");
+    assert_eq!(text(cx), "<u>my</u> cat\n<u>my</u> horse");
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!(text(cx), "un chat\nun chien");
+    assert_eq!(text(cx), "my cat\nmy horse");
     cx.simulate_keystrokes("escape");
 
-    pick(cx, "un mot ici", 3, 3);
+    pick(cx, "my dog ran", 3, 3);
     let (bar, counts, pane) = (
         cx.debug_bounds("format-bar").unwrap(),
         cx.debug_bounds("counts").unwrap(),
@@ -505,7 +505,7 @@ fn formatting_journey(cx: &mut TestAppContext) {
         "format-10",
     ];
     let buttons = |cx: &mut gpui::VisualTestContext| {
-        NAMES.iter().map(|name| cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} absent"))).collect::<Vec<_>>()
+        NAMES.iter().map(|name| cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"))).collect::<Vec<_>>()
     };
     let all = buttons(cx);
     assert!(
@@ -517,7 +517,7 @@ fn formatting_journey(cx: &mut TestAppContext) {
     zooms.extend(["secondary-="; 21]);
     for key in zooms {
         cx.simulate_keystrokes(key);
-        pick(cx, "un mot ici", 3, 3);
+        pick(cx, "my dog ran", 3, 3);
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
         let zoom = shell.read_with(cx, |s, _| s.theme.size);
@@ -539,7 +539,7 @@ fn formatting_journey(cx: &mut TestAppContext) {
     }
     cx.simulate_resize(size(px(900.), px(600.)));
     cx.simulate_keystrokes("secondary-0");
-    pick(cx, "un mot ici", 3, 3);
+    pick(cx, "my dog ran", 3, 3);
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     let click = |cx: &mut gpui::VisualTestContext, i: usize| {
@@ -547,19 +547,19 @@ fn formatting_journey(cx: &mut TestAppContext) {
         cx.simulate_click(at, gpui::Modifiers::none());
     };
     click(cx, 0);
-    assert_eq!((text(cx), selected(cx).as_str()), ("un **mot** ici".to_string(), "mot"));
+    assert_eq!((text(cx), selected(cx).as_str()), ("my **dog** ran".to_string(), "dog"));
     assert_eq!(styles(cx), markdown::BOLD);
     click(cx, 2);
     click(cx, 4);
-    assert_eq!((text(cx), selected(cx).as_str()), ("un **<u>==mot==</u>** ici".to_string(), "mot"));
+    assert_eq!((text(cx), selected(cx).as_str()), ("my **<u>==dog==</u>** ran".to_string(), "dog"));
     click(cx, 0);
     click(cx, 2);
     click(cx, 4);
-    assert_eq!(text(cx), "un mot ici");
+    assert_eq!(text(cx), "my dog ran");
     click(cx, 3);
     click(cx, 5);
-    assert_eq!(text(cx), "un ~~`mot`~~ ici");
-    pick(cx, "un mot ici", 3, 3);
+    assert_eq!(text(cx), "my ~~`dog`~~ ran");
+    pick(cx, "my dog ran", 3, 3);
     let open_swatches = |cx: &mut gpui::VisualTestContext| {
         let at = cx.debug_bounds("format-colors").unwrap().center();
         cx.simulate_click(at, gpui::Modifiers::none());
@@ -579,21 +579,21 @@ fn formatting_journey(cx: &mut TestAppContext) {
         "{pops:?} {bar:?}"
     );
     swatch(cx, 1);
-    assert_eq!((text(cx), selected(cx).as_str()), ("un <mark class=\"green\">mot</mark> ici".to_string(), "mot"));
+    assert_eq!((text(cx), selected(cx).as_str()), ("my <mark class=\"green\">dog</mark> ran".to_string(), "dog"));
     assert_eq!(styles(cx), markdown::HIGHLIGHT);
     open_swatches(cx);
     swatch(cx, 3);
-    assert_eq!(text(cx), "un <mark class=\"pink\">mot</mark> ici");
+    assert_eq!(text(cx), "my <mark class=\"pink\">dog</mark> ran");
     open_swatches(cx);
     swatch(cx, 3);
-    assert_eq!((text(cx), selected(cx).as_str()), ("un mot ici".to_string(), "mot"));
+    assert_eq!((text(cx), selected(cx).as_str()), ("my dog ran".to_string(), "dog"));
     open_swatches(cx);
     swatch(cx, 0);
-    assert_eq!(text(cx), "un ==mot== ici");
+    assert_eq!(text(cx), "my ==dog== ran");
     open_swatches(cx);
     swatch(cx, 4);
     click(cx, 4);
-    assert_eq!(text(cx), "un mot ici");
+    assert_eq!(text(cx), "my dog ran");
     pick(cx, "- a\n- b", 0, 7);
     open_swatches(cx);
     swatch(cx, 2);
@@ -606,23 +606,23 @@ fn formatting_journey(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(shell.read_with(cx, |s, cx| !s.pane().editor.read(cx).swatches_open()));
     assert_eq!(text(cx), "- a\n- b");
-    pick(cx, "un mot ici", 3, 3);
+    pick(cx, "my dog ran", 3, 3);
     click(cx, 6);
-    assert_eq!(text(cx), "un [mot]() ici");
-    pick(cx, "un mot ici\ndeux", 0, 14);
+    assert_eq!(text(cx), "my [dog]() ran");
+    pick(cx, "my dog ran\nmore", 0, 14);
     click(cx, 7);
-    assert_eq!(text(cx), "- un mot ici\n- deux");
+    assert_eq!(text(cx), "- my dog ran\n- more");
     click(cx, 7);
-    assert_eq!(text(cx), "un mot ici\ndeux");
+    assert_eq!(text(cx), "my dog ran\nmore");
     click(cx, 8);
-    assert_eq!(text(cx), "1. un mot ici\n2. deux");
+    assert_eq!(text(cx), "1. my dog ran\n2. more");
     click(cx, 9);
-    assert_eq!(text(cx), "- [ ] un mot ici\n- [ ] deux");
+    assert_eq!(text(cx), "- [ ] my dog ran\n- [ ] more");
     click(cx, 7);
-    assert_eq!(text(cx), "- un mot ici\n- deux");
+    assert_eq!(text(cx), "- my dog ran\n- more");
     cx.simulate_keystrokes("secondary-z secondary-z secondary-z secondary-z secondary-z");
-    assert_eq!(text(cx), "un mot ici\ndeux");
-    pick(cx, "avant", 5, 0);
+    assert_eq!(text(cx), "my dog ran\nmore");
+    pick(cx, "above", 5, 0);
     click(cx, 10);
     cx.simulate_keystrokes("enter");
     assert!(text(cx).contains("|  |  |  |\n| --- | --- | --- |") || text(cx).contains("| --- |"), "{}", text(cx));
@@ -678,7 +678,7 @@ fn formatting_journey(cx: &mut TestAppContext) {
                 (toggle.center().x - pane.center().x).abs() <= px(1.),
                 "{width}: the button is centred {toggle:?} {pane:?}"
             );
-            pick(cx, "un mot ici", 3, 3);
+            pick(cx, "my dog ran", 3, 3);
             let at = cx.debug_bounds("format-toggle").unwrap().center();
             cx.simulate_click(at, gpui::Modifiers::none());
             cx.run_until_parked();
@@ -712,9 +712,9 @@ fn formatting_journey(cx: &mut TestAppContext) {
                 );
             }
             click(cx, 0);
-            assert_eq!((text(cx), selected(cx).as_str()), ("un **mot** ici".to_string(), "mot"), "{width}");
+            assert_eq!((text(cx), selected(cx).as_str()), ("my **dog** ran".to_string(), "dog"), "{width}");
             click(cx, 0);
-            assert_eq!(text(cx), "un mot ici", "{width}");
+            assert_eq!(text(cx), "my dog ran", "{width}");
             let chevron = cx.debug_bounds("format-colors").unwrap().center();
             cx.simulate_click(chevron, gpui::Modifiers::none());
             cx.update(|window, _| window.refresh());
@@ -726,9 +726,9 @@ fn formatting_journey(cx: &mut TestAppContext) {
             );
             let green = cx.debug_bounds("swatch-1").unwrap().center();
             cx.simulate_click(green, gpui::Modifiers::none());
-            assert_eq!(text(cx), "un <mark class=\"green\">mot</mark> ici", "{width}");
+            assert_eq!(text(cx), "my <mark class=\"green\">dog</mark> ran", "{width}");
             click(cx, 4);
-            assert_eq!(text(cx), "un mot ici", "{width}");
+            assert_eq!(text(cx), "my dog ran", "{width}");
             cx.simulate_keystrokes("escape");
             cx.update(|window, _| window.refresh());
             cx.run_until_parked();
@@ -737,7 +737,7 @@ fn formatting_journey(cx: &mut TestAppContext) {
                     && s.pane().editor.read(cx).bar_folded()),
                 "{width}"
             );
-            assert_eq!(text(cx), "un mot ici");
+            assert_eq!(text(cx), "my dog ran");
         }
         seen.push(shown);
     }
@@ -786,17 +786,17 @@ fn formatting_journey(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_tool_tab_ignores_template_inserts(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "tpl-tool");
-    fs::write(root.join("Carnet.md"), "# Carnet\n").unwrap();
-    fs::write(root.join("Modele.md"), "ajout").unwrap();
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("Carnet.md"), window, cx));
+    fs::write(root.join("Notebook.md"), "# Notebook\n").unwrap();
+    fs::write(root.join("Template.md"), "added").unwrap();
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Notebook.md"), window, cx));
     cx.run_until_parked();
     let text =
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
-    shell.update(cx, |s, cx| s.insert_template(&root.join("Modele.md"), cx));
-    assert!(text(cx).contains("ajout"), "a note takes the template");
+    shell.update(cx, |s, cx| s.insert_template(&root.join("Template.md"), cx));
+    assert!(text(cx).contains("added"), "a note takes the template");
     let before = text(cx);
     shell.update(cx, |s, _| s.pane_mut().set_tool(Mode::Graph));
-    shell.update(cx, |s, cx| s.insert_template(&root.join("Modele.md"), cx));
+    shell.update(cx, |s, cx| s.insert_template(&root.join("Template.md"), cx));
     assert_eq!(text(cx), before, "a tool tab ignores it");
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("Carnet.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Notebook.md"), window, cx));
 }

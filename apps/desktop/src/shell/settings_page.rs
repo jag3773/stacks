@@ -1296,8 +1296,7 @@ mod tests {
 
     #[test]
     fn search_finds_by_name_line_and_value() {
-        let found =
-            |q: &str| logic::lang::in_english(|| Row::ALL.into_iter().filter(|row| row.matches(q)).collect::<Vec<_>>());
+        let found = |q: &str| Row::ALL.into_iter().filter(|row| row.matches(q)).collect::<Vec<_>>();
         assert_eq!(found("dracula"), vec![Row::Theme]);
         assert!(found("font").contains(&Row::Font) && found("font").contains(&Row::Mono));
         assert!(found("MCP").contains(&Row::Server));

@@ -2,26 +2,26 @@ use super::*;
 use gpui::{Bounds, Pixels};
 
 fn bounds_of(cx: &mut gpui::VisualTestContext, name: &'static str) -> Bounds<Pixels> {
-    cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} absent"))
+    cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} is missing"))
 }
 
 #[gpui::test]
 fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "floating");
-    let deep = root.join("Un dossier au nom assez long pour ne pas tenir").join("et un sous-dossier");
+    let deep = root.join("A folder with a name rather too long to fit in").join("and a folder in it");
     fs::create_dir_all(&deep).unwrap();
     let long = "x".repeat(120);
     for (dir, name) in [
-        (&*root, "Liste".to_string()),
+        (&*root, "List".to_string()),
         (&*root, long.clone()),
         (&*root, "列表 日本語 のノート".into()),
-        (&*root, "Liste 🎉 émoji".into()),
-        (&deep, "Liste profonde".into()),
+        (&*root, "List 🎉 café".into()),
+        (&deep, "List far below".into()),
     ] {
-        fs::write(dir.join(format!("{name}.md")), format!("# {name}\n\n#etiquette\n")).unwrap();
+        fs::write(dir.join(format!("{name}.md")), format!("# {name}\n\n#label\n")).unwrap();
     }
     for i in 0..30 {
-        fs::write(root.join(format!("Liste {i}.md")), "# n\n").unwrap();
+        fs::write(root.join(format!("List {i}.md")), "# n\n").unwrap();
     }
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.run_until_parked();
@@ -39,7 +39,7 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
         let t = shell.read_with(cx, |s, _| s.theme);
         for width in [420., 860., 1600.] {
             cx.simulate_resize(size(px(width), px(720.)));
-            for query in ["list", "#etiquette", ">qqqqzzzz", "xxxxxxxx"] {
+            for query in ["list", "#label", ">qqqqzzzz", "xxxxxxxx"] {
                 cx.simulate_keystrokes("secondary-p");
                 cx.simulate_input(query);
                 settle(cx);
@@ -85,7 +85,7 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
                 cx.simulate_keystrokes("escape");
                 settle(cx);
             }
-            let note = root.join("Liste.md");
+            let note = root.join("List.md");
             shell.update(cx, |s, cx| {
                 s.menu = Some(nav::Menu::on_entry(point(px(width - 20.), px(500.)), Some(note.clone())));
                 cx.notify();
@@ -94,7 +94,7 @@ fn the_palette_and_the_menu_keep_their_rows(cx: &mut TestAppContext) {
             let menu = bounds_of(cx, "menu");
             assert!(menu.left() >= px(0.) && menu.right() <= px(width) + px(0.5), "{menu:?} in {width}");
             assert!(menu.top() >= px(0.) && menu.bottom() <= px(720.) + px(0.5), "{menu:?} in {width}");
-            let entry = bounds_of(cx, leak(format!("menu-entry-{}", tr("Rename", "Renommer"))));
+            let entry = bounds_of(cx, "menu-entry-Rename");
             assert!((entry.size.height - t.px(30.)).abs() < px(0.5), "{entry:?}");
             shell.update(cx, |s, cx| {
                 s.menu = None;

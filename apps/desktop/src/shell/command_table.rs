@@ -1315,11 +1315,7 @@ mod tests {
             label::<nav::NewFolder>(),
         ];
         assert!(labels.iter().all(|label| !label.is_empty()));
-        assert_eq!(
-            label::<editor::Highlight>(),
-            tr("Highlight", "Surligner"),
-            "one word for the toolbar's and the menu's command"
-        );
+        assert_eq!(label::<editor::Highlight>(), "Highlight", "one word for the toolbar's and the menu's command");
     }
 
     #[test]

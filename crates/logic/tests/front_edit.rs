@@ -278,7 +278,7 @@ fn what_is_wrong_with_the_properties_is_said_plainly() {
         ("\u{feff}---\r\na: 1\r\nb: \"never closed\r\nc: 2\r\n---\r\n", 3),
     ] {
         for said in [front_matter_problem(note).unwrap(), read_problem(note).unwrap()] {
-            assert!(said.contains(&format!("ligne {line},")), "{said}");
+            assert!(said.contains(&format!("line {line},")), "{said}");
             assert!(!said.contains("scalar") && !said.contains("byte"), "{said}");
         }
     }

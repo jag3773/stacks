@@ -139,15 +139,15 @@ mod tests {
         let notes = [note("b.md"), note("Z/x.md"), note("a/c/d.md"), note("a/B.md"), note("A.md")];
         let shown = |open: &[&str]| -> Vec<String> {
             let open = open.iter().map(|d| root.join(d)).collect();
-            tree_rows(root, &notes, &[root.join("a/vide"), root.join("a")], &[root.join("a/Photo.png")], &open)
+            tree_rows(root, &notes, &[root.join("a/void"), root.join("a")], &[root.join("a/Photo.png")], &open)
                 .iter()
                 .map(|r| format!("{}{}{}", "  ".repeat(r.depth), r.name, if r.dir.is_some() { "/" } else { "" }))
                 .collect()
         };
         assert_eq!(shown(&[]), ["a/", "Z/", "A", "b"]);
-        assert_eq!(shown(&["a"]), ["a/", "  c/", "  vide/", "  B", "  Photo.png", "Z/", "A", "b"]);
+        assert_eq!(shown(&["a"]), ["a/", "  c/", "  void/", "  B", "  Photo.png", "Z/", "A", "b"]);
         assert_eq!(shown(&["a/c", "Z"]), ["a/", "Z/", "  x", "A", "b"]);
-        assert_eq!(shown(&["a", "a/c"]), ["a/", "  c/", "    d", "  vide/", "  B", "  Photo.png", "Z/", "A", "b"]);
+        assert_eq!(shown(&["a", "a/c"]), ["a/", "  c/", "    d", "  void/", "  B", "  Photo.png", "Z/", "A", "b"]);
 
         let tagged =
             |rel: &str, tags: &[&str]| Note { tags: tags.iter().map(|t| t.to_string()).collect(), ..note(rel) };

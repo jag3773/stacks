@@ -36,54 +36,54 @@ fn click(cx: &mut Cx, name: &str) {
 #[gpui::test]
 fn the_vault_search(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-find");
-    fs::write(root.join("Alpha.md"), "# Alpha\n\nun zèbre\ndeux zèbres\n").unwrap();
-    fs::write(root.join("Beta.md"), "# Beta\n\nle Zèbre\n").unwrap();
-    fs::write(root.join("Gamma.md"), "# Gamma\n\nrien\n").unwrap();
+    fs::write(root.join("Alpha.md"), "# Alpha\n\na séance\ntwo séances\n").unwrap();
+    fs::write(root.join("Beta.md"), "# Beta\n\nthe Séance\n").unwrap();
+    fs::write(root.join("Gamma.md"), "# Gamma\n\nnone\n").unwrap();
     shell.update(cx, |s, cx| {
         s.rescan(cx);
         s.open_note(&root.join("Gamma.md"), cx);
     });
     cx.run_until_parked();
     cx.simulate_keystrokes("secondary-f");
-    cx.simulate_input("zèbre");
+    cx.simulate_input("séance");
     cx.simulate_keystrokes("secondary-shift-f");
     assert_eq!(shell.read_with(cx, |s, _| s.panel_view()), (nav::Mode::Search, nav::Panel::Split));
     assert_eq!(keys_in(&shell, cx), "query");
-    assert_eq!(state(&shell, cx), Some(("zèbre".into(), 3, 2, 5, 0)));
+    assert_eq!(state(&shell, cx), Some(("séance".into(), 3, 2, 5, 0)));
     cx.simulate_keystrokes("down down enter");
     let open = shell.read_with(cx, |s, cx| (s.pane().path.clone(), s.pane().editor.read(cx).finding(cx)));
-    assert_eq!(open, (Some(root.join("Alpha.md")), Some(("zèbre".into(), 2, 2))));
+    assert_eq!(open, (Some(root.join("Alpha.md")), Some(("séance".into(), 2, 2))));
     assert_eq!(keys_in(&shell, cx), "note");
     cx.simulate_keystrokes("secondary-shift-f");
-    cx.simulate_input("Zèbre");
+    cx.simulate_input("Séance");
     cx.simulate_keystrokes("alt-c");
-    assert_eq!(state(&shell, cx), Some(("Zèbre".into(), 1, 1, 2, 0)));
+    assert_eq!(state(&shell, cx), Some(("Séance".into(), 1, 1, 2, 0)));
     cx.simulate_keystrokes("alt-c");
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2)), Some((3, 2)));
     cx.simulate_keystrokes("secondary-r");
     assert_eq!(keys_in(&shell, cx), "with");
-    cx.simulate_input("okapi");
+    cx.simulate_input("concert");
     click(cx, "vault-dismiss-1");
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2, s.3)), Some((2, 2, 4)));
     cx.simulate_keystrokes("secondary-enter");
     assert!(shell.read_with(cx, |s, _| s.palette.is_some()), "the count is shown first");
-    assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nle Zèbre\n");
+    assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nthe Séance\n");
     cx.simulate_keystrokes("enter");
-    assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\nun zèbre\ndeux okapis\n");
-    assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nle okapi\n");
+    assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\na séance\ntwo concerts\n");
+    assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nthe concert\n");
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2)), Some((0, 0)));
     shell.update(cx, |s, cx| s.undo_swap(cx));
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\nun zèbre\ndeux zèbres\n");
-    assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nle Zèbre\n");
+    assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\na séance\ntwo séances\n");
+    assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nthe Séance\n");
     assert_eq!(
         state(&shell, cx).map(|s| (s.1, s.2, s.3)),
         Some((2, 2, 4)),
         "the dismissed match stays aside after the undo"
     );
     click(cx, "vault-note-replace-2");
-    assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nle okapi\n");
-    assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\nun zèbre\ndeux zèbres\n");
+    assert_eq!(fs::read_to_string(root.join("Beta.md")).unwrap(), "# Beta\n\nthe concert\n");
+    assert_eq!(fs::read_to_string(root.join("Alpha.md")).unwrap(), "# Alpha\n\na séance\ntwo séances\n");
     shell.update(cx, |s, cx| s.undo_swap(cx));
     cx.run_until_parked();
     let rows = |cx: &mut Cx| state(&shell, cx).unwrap().3;
@@ -100,48 +100,48 @@ fn the_vault_search(cx: &mut TestAppContext) {
 fn the_vault_search_follows_the_notes(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-find-changes");
     cx.simulate_keystrokes("secondary-shift-f");
-    cx.simulate_input("mot");
-    assert_eq!(state(&shell, cx), Some(("mot".into(), 0, 0, 0, 0)));
-    fs::write(root.join("Un.md"), "# Un\n\nun mot\n").unwrap();
-    fs::write(root.join("Deux.md"), "# Deux\n\nun mot, deux mots\n").unwrap();
+    cx.simulate_input("word");
+    assert_eq!(state(&shell, cx), Some(("word".into(), 0, 0, 0, 0)));
+    fs::write(root.join("One.md"), "# One\n\na word\n").unwrap();
+    fs::write(root.join("Two.md"), "# Two\n\na word, two words\n").unwrap();
     watch(cx);
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2)), Some((3, 2)));
-    fs::remove_file(root.join("Un.md")).unwrap();
-    fs::rename(root.join("Deux.md"), root.join("Trois.md")).unwrap();
+    fs::remove_file(root.join("One.md")).unwrap();
+    fs::rename(root.join("Two.md"), root.join("Three.md")).unwrap();
     watch(cx);
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.2)), Some((2, 1)));
-    fs::remove_file(root.join("Trois.md")).unwrap();
+    fs::remove_file(root.join("Three.md")).unwrap();
     cx.simulate_keystrokes("down enter");
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "n'est plus là")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "no longer there")));
     watch(cx);
-    fs::write(root.join("Quatre.md"), "# Quatre\n\nmot\n").unwrap();
+    fs::write(root.join("Four.md"), "# Four\n\nword\n").unwrap();
     watch(cx);
     cx.simulate_keystrokes("secondary-shift-f");
     cx.simulate_input("(");
     cx.simulate_keystrokes("alt-r");
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.3)), Some((0, 0)));
     cx.simulate_keystrokes("alt-r secondary-a");
-    cx.simulate_input("introuvable");
+    cx.simulate_input("not found");
     assert_eq!(state(&shell, cx).map(|s| (s.1, s.3)), Some((0, 0)));
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let folder = root.join("Lecture seule");
+        let folder = root.join("Read only");
         fs::create_dir(&folder).unwrap();
-        fs::write(folder.join("Cinq.md"), "# Cinq\n\nmot\n").unwrap();
+        fs::write(folder.join("Five.md"), "# Five\n\nword\n").unwrap();
         watch(cx);
         fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
-        let readonly = fs::write(folder.join("essai"), "").is_err();
+        let readonly = fs::write(folder.join("probe"), "").is_err();
         cx.simulate_keystrokes("secondary-shift-f secondary-a");
-        cx.simulate_input("mot");
+        cx.simulate_input("word");
         cx.simulate_keystrokes("secondary-r");
-        cx.simulate_input("nom");
+        cx.simulate_input("noun");
         cx.simulate_keystrokes("secondary-enter");
         cx.simulate_keystrokes("enter");
-        assert_eq!(fs::read_to_string(root.join("Quatre.md")).unwrap(), "# Quatre\n\nnom\n");
+        assert_eq!(fs::read_to_string(root.join("Four.md")).unwrap(), "# Four\n\nnoun\n");
         if readonly {
-            assert_eq!(fs::read_to_string(folder.join("Cinq.md")).unwrap(), "# Cinq\n\nmot\n");
-            assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "Cinq.md")));
+            assert_eq!(fs::read_to_string(folder.join("Five.md")).unwrap(), "# Five\n\nword\n");
+            assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "Five.md")));
         }
         fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
     }
@@ -150,17 +150,17 @@ fn the_vault_search_follows_the_notes(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_vault_search_holds_its_place(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "vault-find-measures");
-    let long = format!("{} mot {}", "début ".repeat(30), "x".repeat(200));
+    let long = format!("{} word {}", "naïve ".repeat(30), "x".repeat(200));
     for i in 0..12 {
         fs::write(
-            root.join(format!("Note {i} avec un nom assez long pour déborder.md")),
-            format!("# N\n\n{long}\nmot\n"),
+            root.join(format!("Note {i} with a name long enough to spill over.md")),
+            format!("# N\n\n{long}\nword\n"),
         )
         .unwrap();
     }
     shell.update(cx, |s, cx| s.rescan(cx));
     cx.simulate_keystrokes("secondary-shift-f");
-    cx.simulate_input("mot");
+    cx.simulate_input("word");
     cx.simulate_keystrokes("secondary-r");
     let zooms = [
         "secondary-0",
@@ -211,7 +211,7 @@ fn the_vault_search_of_5000_notes(cx: &mut TestAppContext) {
     for i in 0..5_000 {
         fs::write(
             root.join(format!("Note {i}.md")),
-            format!("# Note {i}\n\nUn texte de quelques mots, le numéro {i}.\nEt une autre ligne.\n"),
+            format!("# Note {i}\n\nA text of a few words about café {i}.\nAnd another line.\n"),
         )
         .unwrap();
     }
@@ -219,7 +219,7 @@ fn the_vault_search_of_5000_notes(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_keystrokes("secondary-shift-f");
     let query = shell.read_with(cx, |s, _| s.vault_fields().unwrap().0);
-    query.update(cx, |field, cx| field.set("numéro 42", cx));
+    query.update(cx, |field, cx| field.set("café 42", cx));
     shell.update(cx, |s, cx| s.vault_search(cx));
     let started = shell.read_with(cx, |s, cx| s.vault_state(cx)).map(|s| (s.1, s.2));
     assert_eq!(started, Some((0, 0)), "the keystroke waited for the results");

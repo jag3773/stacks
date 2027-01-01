@@ -12,7 +12,6 @@ use library::{
     settings::{BibFormat, Settings},
     traits::VaultAccess,
 };
-use logic::lang::in_english;
 use notes::properties;
 use serde_json::{Value, json};
 
@@ -177,16 +176,14 @@ fn missing_and_duplicate_citekeys_bad_keys_and_incomplete_records_are_reported()
         source("References/thin.md", json!({"citekey": "thin", "type": "book", "title": "Thin"})),
     ]);
     let bib = built(&sources);
-    in_english(|| {
-        let by = |at: &str| -> Vec<String> {
-            bib.problems.iter().filter(|p| p.path == path(at)).map(|p| p.problem.to_string()).collect()
-        };
-        let used = "citekey also used by References/porterCreatingSharedValue2011.md; left out";
-        assert_eq!(by("References/z/dup.md"), [used], "whatever its case, the first path wins");
-        assert_eq!(by("References/nokey.md"), ["no citekey; left out"]);
-        assert_eq!(by("References/bad.md"), ["citekey has characters BibTeX can't use"]);
-        assert_eq!(by("References/thin.md"), ["missing author or editor, issued, publisher"]);
-    });
+    let by = |at: &str| -> Vec<String> {
+        bib.problems.iter().filter(|p| p.path == path(at)).map(|p| p.problem.to_string()).collect()
+    };
+    let used = "citekey also used by References/porterCreatingSharedValue2011.md; left out";
+    assert_eq!(by("References/z/dup.md"), [used], "whatever its case, the first path wins");
+    assert_eq!(by("References/nokey.md"), ["no citekey; left out"]);
+    assert_eq!(by("References/bad.md"), ["citekey has characters BibTeX can't use"]);
+    assert_eq!(by("References/thin.md"), ["missing author or editor, issued, publisher"]);
     assert_eq!(bib.items.len(), 5);
 }
 
@@ -287,7 +284,7 @@ fn a_hash_kept_by_an_earlier_build_is_read_and_asks_once() {
 fn an_export_without_a_file_says_which_setting_to_fix() {
     let vault = MemoryVault::with(&[]);
     let settings = Settings { export_path: " ".into(), ..Settings::default() };
-    let error = in_english(|| export(&vault, &settings, &notes(), None).unwrap_err().to_string());
+    let error = export(&vault, &settings, &notes(), None).unwrap_err().to_string();
     assert!(error.contains("Set a bibliography file in the Stacks settings first."), "{error}");
 }
 

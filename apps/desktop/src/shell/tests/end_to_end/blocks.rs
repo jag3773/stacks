@@ -4,7 +4,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let shell = &j.shell;
     let lines = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).block_lines());
     let of = |lines: &[(usize, bool, bool, f32, f32)], at: usize| *lines.iter().find(|l| l.0 == at).unwrap();
-    let note = "```rust\nlet a = 1;\n```\n\n> [!NOTE]\n> une\n> deux\n```\nx\n```\n> [!TIP]\n> seule\n> [!WARNING]\n> autre\n\n> simple\n\n```\ndeux\n```\n\n```\n";
+    let note = "```rust\nlet a = 1;\n```\n\n> [!NOTE]\n> one\n> two\n```\nx\n```\n> [!TIP]\n> alone\n> [!WARNING]\n> other\n\n> plain\n\n```\ntwo\n```\n\n```\n";
     j.load(cx, note, 0);
     let l = lines(cx);
     let at = |s: &str| note.find(s).unwrap();
@@ -14,12 +14,12 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(of(&l, at("let")), (at("let"), false, false, 0., 0.));
     assert_eq!(of(&l, at("```\n\n> [!NOTE]")), (at("```\n\n> [!NOTE]"), false, true, 0., room));
     assert_eq!(of(&l, at("> [!NOTE]")), (at("> [!NOTE]"), true, false, room, 0.));
-    assert_eq!(of(&l, at("> une")), (at("> une"), false, false, 0., 0.));
-    assert_eq!(of(&l, at("> deux")), (at("> deux"), false, true, 0., room));
+    assert_eq!(of(&l, at("> one")), (at("> one"), false, false, 0., 0.));
+    assert_eq!(of(&l, at("> two")), (at("> two"), false, true, 0., room));
     assert!(of(&l, at("```\nx")).1);
-    assert_eq!(of(&l, at("> seule")), (at("> seule"), false, true, 0., room));
+    assert_eq!(of(&l, at("> alone")), (at("> alone"), false, true, 0., room));
     assert_eq!(of(&l, at("> [!WARNING]")), (at("> [!WARNING]"), true, false, room, 0.));
-    assert_eq!(of(&l, at("> simple")), (at("> simple"), true, true, 0., 0.));
+    assert_eq!(of(&l, at("> plain")), (at("> plain"), true, true, 0., 0.));
     let orphan = note.rfind("```").unwrap();
     assert_eq!(of(&l, orphan), (orphan, true, true, room, room));
     for note in ["```\nx\n```", "```\n```\n", "> [!NOTE]", "> [!NOTE]\n> a", "> a\n> b\n> c"] {
@@ -29,16 +29,16 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         assert_eq!(l.iter().filter(|l| l.1).count(), 1, "{note:?}: {l:?}");
         assert_eq!(l.iter().filter(|l| l.2).count(), 1, "{note:?}: {l:?}");
     }
-    let note = "avant\n\n```rust\nfin\n```\n\n> [!NOTE]\n> fin\n\napres\n";
+    let note = "before\n\n```rust\nend\n```\n\n> [!NOTE]\n> end\n\nafter\n";
     for inside in [false, true] {
-        j.load(cx, note, if inside { note.find("fin").unwrap() } else { 0 });
+        j.load(cx, note, if inside { note.find("end").unwrap() } else { 0 });
         shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
         cx.run_until_parked();
         for target in [
             note.find("rust").unwrap(),
             note.find("```\n\n> ").unwrap(),
             note.find("NOTE").unwrap(),
-            note.rfind("fin").unwrap(),
+            note.rfind("end").unwrap(),
         ] {
             let p = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(target).unwrap());
             cx.simulate_click(p + point(px(1.), px(0.)), gpui::Modifiers::none());
@@ -50,7 +50,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
 
 pub(super) fn headings(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let shell = &j.shell;
-    let note = "# un\n\n## deux\n### trois\n#### quatre\n##### cinq\n###### six\n####### sept\n#tag\n## \n# Éa\n";
+    let note = "# one\n\n## two\n### three\n#### four\n##### five\n###### six\n####### seven\n#tag\n## \n# Éa\n";
     j.load(cx, note, 0);
     let rows = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).heading_rows());
     let at = |s: &str| note.find(s).unwrap();
@@ -59,10 +59,10 @@ pub(super) fn headings(j: &Journey, cx: &mut gpui::VisualTestContext) {
         found,
         [
             (0, 1),
-            (at("## deux"), 2),
-            (at("### trois"), 3),
-            (at("#### quatre"), 4),
-            (at("##### cinq"), 5),
+            (at("## two"), 2),
+            (at("### three"), 3),
+            (at("#### four"), 4),
+            (at("##### five"), 5),
             (at("###### six"), 6),
             (at("## \n"), 2),
             (at("# Éa"), 1)
@@ -76,16 +76,16 @@ pub(super) fn headings(j: &Journey, cx: &mut gpui::VisualTestContext) {
     shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     cx.run_until_parked();
     for target in [
-        "# un",
-        "un",
-        "## deux",
-        "deux",
-        "### trois",
-        "trois",
-        "#### quatre",
-        "quatre",
-        "##### cinq",
-        "cinq",
+        "# one",
+        "one",
+        "## two",
+        "two",
+        "### three",
+        "three",
+        "#### four",
+        "four",
+        "##### five",
+        "five",
         "###### six",
         "six",
         "Éa",
@@ -100,10 +100,10 @@ pub(super) fn headings(j: &Journey, cx: &mut gpui::VisualTestContext) {
 
 pub(super) fn tags(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let shell = &j.shell;
-    let long = format!("#{}", "mot".repeat(60));
+    let long = format!("#{}", "map".repeat(60));
     let note = format!(
-        "Un #tag et #deux/trois, {long} puis la suite {} #fin\n\n- liste #item\n\n> [!TIP]\n> conseil #astuce\n\n| a | b #c |\n|---|---|\n| #d | e |\n\n`#code` et ##x\n",
-        "assez longue pour passer à la ligne ".repeat(4)
+        "An #tag or #four/three, {long} then the rest {} #end\n\n- list #item\n\n> [!TIP]\n> advice #trick\n\n| a | b #c |\n|---|---|\n| #d | e |\n\n`#code` and ##x\n",
+        "pretty long so this café line wraps ".repeat(4)
     );
     let plain = note.replace(" #", " x").replace("| #", "| x").replace("\n\n#", "\n\nx");
     assert_eq!(plain.len(), note.len());
@@ -127,10 +127,10 @@ pub(super) fn tags(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.run_until_parked();
     for target in [
         note.find("#tag").unwrap(),
-        note.find("#fin").unwrap() + 2,
+        note.find("#end").unwrap() + 2,
         at + 90,
         note.find("#item").unwrap() + 1,
-        note.find("#astuce").unwrap(),
+        note.find("#trick").unwrap(),
     ] {
         let p = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).point_of(target).unwrap());
         cx.simulate_click(p + point(px(1.), px(0.)), gpui::Modifiers::none());

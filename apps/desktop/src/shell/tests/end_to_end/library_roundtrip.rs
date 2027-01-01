@@ -21,7 +21,7 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     let before = r#""app": {"automations": true}"#;
     let set = |more: &str| format!(r#"{{{before}, "sendStatus": "reading", "returnStatus": "reviewing"{more}}}"#);
     let note =
-        |status: &str| format!("---\ncitekey: quiet\nstatus: {status}\nattachments: [\"[[quiet.pdf]]\"]\n---\nMoi.\n");
+        |status: &str| format!("---\ncitekey: quiet\nstatus: {status}\nattachments: [\"[[quiet.pdf]]\"]\n---\nMine.\n");
     let text = || fs::read_to_string(root.join(NOTE)).unwrap();
     let sent = tablet.join("quiet.pdf");
     write(root, NOTE, &note("queued"));
@@ -44,7 +44,7 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     fs::write(&sent, paper(true)).unwrap();
     by_itself("back", cx, |_| text().contains("quick brown"));
     by_itself("its status", cx, |_| text().contains("status: reviewing"));
-    assert!(text().contains("Moi.\n") && fs::read(root.join(PDF)).unwrap() == paper(true));
+    assert!(text().contains("Mine.\n") && fs::read(root.join(PDF)).unwrap() == paper(true));
     shell.update_in(cx, |s, window, cx| s.show_tablet(window, cx));
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.dialog.is_some()));
@@ -84,12 +84,12 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     until("taken", cx, idle);
     assert!(fs::read(root.join(PDF)).unwrap() == theirs && copies() == 3);
 
-    let renamed = root.join("References/attachments/calme.pdf");
+    let renamed = root.join("References/attachments/calm.pdf");
     fs::rename(root.join(PDF), &renamed).unwrap();
     shell.update(cx, |s, cx| s.relocate(&root.join(PDF), &renamed, false, cx));
     until("the record follows", cx, |cx| {
         let shelf = shell.read_with(cx, |s, _| s.library.shelf.clone().unwrap());
-        shelf.library.settings().tablet_sent.values().any(|sent| sent.attachment.ends_with("calme.pdf"))
+        shelf.library.settings().tablet_sent.values().any(|sent| sent.attachment.ends_with("calm.pdf"))
     });
 
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Courses.md"), window, cx));

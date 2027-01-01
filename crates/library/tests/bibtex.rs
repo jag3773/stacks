@@ -5,14 +5,13 @@ use library::{
     },
     names::PersonName,
 };
-use logic::lang::in_english;
 
 #[test]
 fn latex_accents_symbols_commands_and_braces() {
     for (latex, text) in [
         (
-            r#"Caf\'e cr\`eme, {\"o}, \"{u}ber, \c{c}a, \v{S}koda, Mont\'{\i}a, \'\i"#,
-            "Café crème, ö, über, ça, Škoda, Montía, í",
+            r#"Caf\'e cr\`eme, {\"o}, \"{u}ber, fa\c{c}ade, \v{S}koda, Mont\'{\i}a, \'\i"#,
+            "Café crème, ö, über, façade, Škoda, Montía, í",
         ),
         (r#"Stra\ss{}e and \o{}re, {\AA}ngstr\"om, \l\'od\'z"#, "Straße and øre, Ångström, łódź"),
         (r"The {NASA} \emph{Mission} to \textbf{Mars}", "The NASA Mission to Mars"),
@@ -65,7 +64,7 @@ fn names_split_into_first_von_last_and_jr() {
 #[test]
 fn entries_macros_fields_and_diagnostics() {
     let file = include_bytes!("fixtures/importers/library.bib");
-    let Parsed { records, diagnostics, .. } = in_english(|| Bibtex.parse(file)).unwrap();
+    let Parsed { records, diagnostics, .. } = Bibtex.parse(file).unwrap();
     let labels: Vec<&str> = records.iter().map(|r| r.label.as_str()).collect();
     assert_eq!(labels, ["doe2020", "roe1999", "after2002", "odd", "line 57", "macro2003"]);
     let [doe, roe, after, odd, keyless, macros] = &records[..] else { panic!() };
@@ -118,7 +117,7 @@ fn entries_macros_fields_and_diagnostics() {
 #[test]
 fn an_entry_open_at_the_end_and_entries_in_parentheses() {
     let text = "@article(paren2000, title = {Parens}, year = 2000)\n@book{open,\n  title = {Never closed}\n";
-    let r = in_english(|| parse_bibtex(text));
+    let r = parse_bibtex(text);
     assert_eq!(r.records.iter().map(|r| r.citekey.as_deref()).collect::<Vec<_>>(), [Some("paren2000")]);
     assert!(r.diagnostics[0].problem.ends_with("isn't closed; skipped"));
     assert!(parse_bibtex("").records.is_empty());

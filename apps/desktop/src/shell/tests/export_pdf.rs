@@ -3,8 +3,8 @@ use super::*;
 #[gpui::test]
 fn a_note_is_saved_as_pdf(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "export-pdf");
-    let note = root.join("Rapport.md");
-    let written = "# Rapport\n\nTexte ![](absent.png)\n![](p.png)\n![](cut.png)\n- [x] fait\n";
+    let note = root.join("Report.md");
+    let written = "# Report\n\nText ![](absent.png)\n![](p.png)\n![](cut.png)\n- [x] done\n";
     fs::write(&note, written).unwrap();
     let png = base64::Engine::decode(
         &base64::engine::general_purpose::STANDARD,
@@ -36,27 +36,27 @@ fn a_note_is_saved_as_pdf(cx: &mut TestAppContext) {
         cx.run_until_parked();
     };
 
-    export(cx, Some("Rapport.pdf"));
-    let pdf = fs::read(root.join("Rapport.pdf")).unwrap_or_else(|e| panic!("{e} {:?}", said(cx)));
+    export(cx, Some("Report.pdf"));
+    let pdf = fs::read(root.join("Report.pdf")).unwrap_or_else(|e| panic!("{e} {:?}", said(cx)));
     assert!(pdf.starts_with(b"%PDF-"));
-    assert!(String::from_utf8_lossy(&pdf).contains("/Title (Rapport final)"));
+    assert!(String::from_utf8_lossy(&pdf).contains("/Title (Report final)"));
     let told = said(cx);
     assert!(
         told.iter().any(|(tone, t)| *tone == Tone::Info
-            && t.contains("Rapport.pdf")
+            && t.contains("Report.pdf")
             && t.contains("absent.png")
             && t.contains("cut.png")
             && !t.contains(" p.png")),
         "{told:?}"
     );
 
-    export(cx, Some("Rapport.pdf"));
-    assert_eq!(fs::read(root.join("Rapport.pdf")).unwrap(), pdf);
-    assert!(root.join("Rapport 2.pdf").is_file());
-    assert!(said(cx).iter().any(|(_, t)| t.contains("Rapport 2.pdf")));
+    export(cx, Some("Report.pdf"));
+    assert_eq!(fs::read(root.join("Report.pdf")).unwrap(), pdf);
+    assert!(root.join("Report 2.pdf").is_file());
+    assert!(said(cx).iter().any(|(_, t)| t.contains("Report 2.pdf")));
 
-    export(cx, Some("Sans"));
-    assert!(root.join("Sans.pdf").is_file() && !root.join("Sans").exists());
+    export(cx, Some("Bare"));
+    assert!(root.join("Bare.pdf").is_file() && !root.join("Bare").exists());
 
     let before = (fs::read_dir(&root).unwrap().count(), said(cx));
     export(cx, None);

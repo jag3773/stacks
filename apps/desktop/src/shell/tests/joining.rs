@@ -26,7 +26,7 @@ fn the_selection_or_the_rest_becomes_a_note_with_a_link_in_its_place(cx: &mut Te
     cx.simulate_input("taken");
     cx.simulate_keystrokes("enter");
     settle(cx);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "« taken »")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "\"taken\"")));
     assert!(read(root.join("d/Plan.md")).ends_with("last words\n") && !root.join("d/taken.md").exists());
 
     cx.dispatch_action(crate::actions::SplitNote);
@@ -77,7 +77,7 @@ fn a_note_goes_into_another_and_comes_back(cx: &mut TestAppContext) {
         assert_eq!(s.pane().path, Some(root.join("Host.md")), "the tab shows the note it went into");
         assert_eq!(s.panes.len(), tabs);
         assert!(s.pane().editor.read(cx).text().ends_with("old text\n"));
-        assert!(s.told(Tone::Done, "« Old » fusionnée dans « Host »"), "{:?}", s.toasts.last().map(|t| &t.text));
+        assert!(s.told(Tone::Done, "\"Old\" merged into \"Host\""), "{:?}", s.toasts.last().map(|t| &t.text));
         assert!(s.notes.iter().all(|note| note.name != "Old"));
     });
     let at = cx.debug_bounds("toast-undo").expect("the message offers to undo").center();
@@ -86,9 +86,9 @@ fn a_note_goes_into_another_and_comes_back(cx: &mut TestAppContext) {
     for (name, text) in before {
         assert_eq!(read(root.join(name)), text, "{name}");
     }
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "« Old »")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "\"Old\"")));
     cx.dispatch_action(crate::actions::UndoMerge);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Aucune fusion")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "No merge to undo")));
 }
 
 #[gpui::test]

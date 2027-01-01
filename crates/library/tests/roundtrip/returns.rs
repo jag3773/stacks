@@ -156,7 +156,7 @@ fn the_watch_looks_at_one_file() {
 #[test]
 fn a_check_the_user_asked_for_says_what_it_found() {
     let s = setup();
-    in_english(|| run(s.round_trip().check_all(true))).unwrap();
+    run(s.round_trip().check_all(true)).unwrap();
     assert!(s.ui.told("No changed PDFs in the tablet folder"));
 }
 
@@ -176,7 +176,7 @@ fn a_check_that_left_something_does_not_say_nothing_changed() {
                 s.ui.choose(if case == "later" { ConflictChoice::Later } else { ConflictChoice::Vault });
             }
         }
-        assert_eq!(in_english(|| run(s.round_trip().check_all(true))).unwrap(), 0);
+        assert_eq!(run(s.round_trip().check_all(true)).unwrap(), 0);
         assert!(!s.ui.told("No changed PDFs in the tablet folder"), "{case}");
         assert!(s.ui.told(said), "{case}");
     }

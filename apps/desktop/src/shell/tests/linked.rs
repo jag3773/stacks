@@ -36,7 +36,7 @@ fn the_links_of_a_note_show_beside_it(cx: &mut TestAppContext) {
     let (dock, note) = (bounds(cx, "dock-right").unwrap(), bounds(cx, "pane-0").unwrap());
     assert!(dock.left() >= note.right() && note.size.width >= px(440.), "{dock:?} {note:?}");
     let said = shell.read_with(cx, |s, _| (s.links_title(), s.backlinks.rows[1].1.clone()));
-    assert_eq!(said, ("Liée depuis 2 notes".into(), "The case is where the argument turns, see the paper.".into()));
+    assert_eq!(said, ("Linked from 2 notes".into(), "The case is where the argument turns, see the paper.".into()));
     let (from, heading, to) =
         (bounds(cx, "nav-row-Tools").unwrap(), bounds(cx, "links-to").unwrap(), bounds(cx, "link-to-Clark").unwrap());
     assert!(from.bottom() <= heading.top() && heading.bottom() <= to.top());

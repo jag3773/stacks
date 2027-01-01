@@ -1,23 +1,23 @@
 #[test]
 fn sets_a_front_matter_key() {
-    let note = "---\nauteur: Herbert\ntags: [sf, roman]\nlu:\n  - 2020\n  - 2023\n---\n# Dune\n\nauteur: pas ici\n";
+    let note = "---\nauthor: Herbert\ntags: [sf, novel]\nread:\n  - 2020\n  - 2023\n---\n# Dune\n\nauthor: not here\n";
     assert_eq!(
-        set_front(note, "auteur", " Frank Herbert "),
-        note.replacen("auteur: Herbert", "auteur: Frank Herbert", 1)
+        set_front(note, "author", " Frank Herbert "),
+        note.replacen("author: Herbert", "author: Frank Herbert", 1)
     );
-    assert_eq!(set_front(note, "auteur", "Herbert"), note);
-    assert_eq!(set_front(note, "tags", "sf,classique"), note.replace("[sf, roman]", "[sf, classique]"));
-    assert_eq!(set_front(note, "lu", "2024"), note.replace("  - 2020\n  - 2023\n", "  - 2024\n"));
+    assert_eq!(set_front(note, "author", "Herbert"), note);
+    assert_eq!(set_front(note, "tags", "sf,classic"), note.replace("[sf, novel]", "[sf, classic]"));
+    assert_eq!(set_front(note, "read", "2024"), note.replace("  - 2020\n  - 2023\n", "  - 2024\n"));
     assert_eq!(set_front(note, "note", "9"), note.replace("---\n# Dune", "note: 9\n---\n# Dune"));
     assert_eq!(set_front("# Emma\n", "note", "10"), "---\nnote: 10\n---\n# Emma\n");
     assert_eq!(set_front("# Emma\n", "note", " "), "# Emma\n");
-    assert_eq!(set_front(note, "lu", ""), note.replace("lu:\n  - 2020\n  - 2023\n", ""));
+    assert_eq!(set_front(note, "read", ""), note.replace("read:\n  - 2020\n  - 2023\n", ""));
     assert_eq!(set_front("---\nnote: 9\n---\n# Emma\n", "note", ""), "# Emma\n");
     assert_eq!(set_front("---\r\nnote: 9\r\n---\r\n# Emma", "note", "8"), "---\r\nnote: 8\r\n---\r\n# Emma");
 
-    let keys = ["Note".to_string(), "auteur".into(), "note".into()];
+    let keys = ["Note".to_string(), "author".into(), "note".into()];
     let row = ["Dune".to_string(), "Herbert".into(), "9".into()];
-    assert!(row_kept(&keys, &row, "") && row_kept(&keys, &row, "herb") && row_kept(&keys, &row, " Auteur: HER "));
+    assert!(row_kept(&keys, &row, "") && row_kept(&keys, &row, "herb") && row_kept(&keys, &row, " Author: HER "));
     assert!(!row_kept(&keys, &row, "note:herb") && !row_kept(&keys, &row, "austen") && row_kept(&keys, &row, "note:9"));
 }
 
@@ -25,7 +25,7 @@ use super::*;
 
 #[test]
 fn classifies_lines() {
-    assert_eq!(classify("# Titre", false), (Kind::Heading(1), 2));
+    assert_eq!(classify("# Title", false), (Kind::Heading(1), 2));
     assert_eq!(classify("### T", false), (Kind::Heading(3), 4));
     assert_eq!(classify("#tag", false), (Kind::Para, 0));
     assert_eq!(classify("- a", false), (Kind::Bullet, 2));
@@ -37,7 +37,7 @@ fn classifies_lines() {
     assert_eq!(classify("---", false), (Kind::Rule, 3));
     assert_eq!(classify("```rust", false), (Kind::Fence, 7));
     assert_eq!(classify("- a", true), (Kind::Code, 0));
-    assert_eq!(classify("texte", false), (Kind::Para, 0));
+    assert_eq!(classify("prose", false), (Kind::Para, 0));
 }
 
 #[test]
@@ -52,15 +52,16 @@ fn spots_mermaid_fences() {
 
 #[test]
 fn relinks_renamed_notes() {
-    let text = "[[Test]] et [[test|alias]], [[ Test#titre]] `[[Test]]`\n```\n[[Test]]\n```\n[[Testé]] [[Test]]";
-    let want = "[[Essai]] et [[Essai|alias]], [[ Essai#titre]] `[[Test]]`\n```\n[[Test]]\n```\n[[Testé]] [[Essai]]";
-    assert_eq!(relink(text, "Test", "Essai").as_deref(), Some(want));
-    assert_eq!(relink(text, "Autre", "Essai"), None);
-    assert_eq!(relink("```\n[[Test]]", "Test", "Essai").as_deref(), Some("```\n[[Essai]]"));
-    let text = "![a](img/Le%20chat.png \"t\") ![[le chat.png|300]] le chat.png";
-    let want = "![a](img/Un%20chien.png \"t\") ![[Un chien.png|300]] le chat.png";
-    assert_eq!(relink(text, "Le chat.png", "Un chien.png").as_deref(), Some(want));
-    assert_eq!(index("![x](img/Le%20chat.png)\n![[B.svg]]").1, ["le chat.png", "b.svg"]);
+    let text = "[[Test]] and [[test|alias]], [[ Test#title]] `[[Test]]`\n```\n[[Test]]\n```\n[[Test café]] [[Test]]";
+    let want =
+        "[[Trial]] and [[Trial|alias]], [[ Trial#title]] `[[Test]]`\n```\n[[Test]]\n```\n[[Test café]] [[Trial]]";
+    assert_eq!(relink(text, "Test", "Trial").as_deref(), Some(want));
+    assert_eq!(relink(text, "Other", "Trial"), None);
+    assert_eq!(relink("```\n[[Test]]", "Test", "Trial").as_deref(), Some("```\n[[Trial]]"));
+    let text = "![a](img/The%20cat.png \"t\") ![[the cat.png|300]] the cat.png";
+    let want = "![a](img/A%20dog.png \"t\") ![[A dog.png|300]] the cat.png";
+    assert_eq!(relink(text, "The cat.png", "A dog.png").as_deref(), Some(want));
+    assert_eq!(index("![x](img/The%20cat.png)\n![[B.svg]]").1, ["the cat.png", "b.svg"]);
 }
 
 #[test]
@@ -99,20 +100,20 @@ fn styles_highlight_and_underline() {
         "x==y==z",
         "====",
         "a === b ===",
-        "<u>ouvert",
-        "fermé</u>",
-        "base64 abc== et def== fin",
+        "<u>open",
+        "closed é</u>",
+        "base64 abc== or def== end",
         "?q==a&r==b",
     ] {
         assert!(on(line).iter().all(|x| x & (HIGHLIGHT | UNDER) == 0 && *x & DIM == 0), "{line}: {:?}", on(line));
     }
-    let line = "==a== puis {==mot==}{>>note<<} et ==b==";
+    let line = "==a== then {==fox==}{>>note<<} and ==b==";
     let f = on(line);
     assert!(
-        f[2] == HIGHLIGHT && f[line.find("mot").unwrap()] == 0 && f[line.find("b==").unwrap()] == HIGHLIGHT,
+        f[2] == HIGHLIGHT && f[line.find("fox").unwrap()] == 0 && f[line.find("b==").unwrap()] == HIGHLIGHT,
         "{f:?}"
     );
-    let f = on("==a {==mot==}{>>n<<}");
+    let f = on("==a {==fox==}{>>n<<}");
     assert!(f.iter().all(|x| x & HIGHLIGHT == 0), "an opener without a clean closer: {f:?}");
     assert!(on("`==a==` `<u>b</u>`").iter().all(|x| x & (HIGHLIGHT | UNDER) == 0));
     let f = on("**==a <u>é</u>==**");
@@ -124,10 +125,10 @@ fn styles_highlight_and_underline() {
 fn tags_are_found_outside_code() {
     let found =
         |line: &str, table: bool| tags(line, table).into_iter().map(|r| line[r].to_string()).collect::<Vec<_>>();
-    assert_eq!(found("un #test et #a/b-c, #é", false), ["#test", "#a/b-c", "#é"]);
-    assert_eq!(found("#seul", false), ["#seul"]);
-    assert_eq!(found("`#code` et #vrai", false), ["#vrai"]);
-    for none in ["", "#", "# titre", "a#b", "#123", "##x", "vide `#a #b`"] {
+    assert_eq!(found("one #test and #a/b-c, #é", false), ["#test", "#a/b-c", "#é"]);
+    assert_eq!(found("#alone", false), ["#alone"]);
+    assert_eq!(found("`#code` and #true", false), ["#true"]);
+    for none in ["", "#", "# title", "a#b", "#123", "##x", "empty `#a #b`"] {
         assert!(found(none, false).is_empty(), "{none}");
     }
     assert_eq!(found("| #a | b #c |", true), ["#a", "#c"]);
@@ -145,9 +146,9 @@ fn highlights_in_color() {
         );
     }
     for line in [
-        "<mark class=\"rouge\">x</mark>",
-        "<mark>jamais fermé",
-        "</mark> seul",
+        "<mark class=\"scarlet\">x</mark>",
+        "<mark>never closed",
+        "</mark> alone",
         "<markdown>x</mark>",
         "<mark class=\"green>x</mark>",
     ] {
@@ -163,8 +164,8 @@ fn highlights_in_color() {
     assert_eq!(mark_signs(99).0, "<mark class=\"purple\">");
     for color in 0..MARKS.len() {
         let (open, close) = mark_signs(color);
-        let line = format!("un {open}mot{close} ici");
-        let at = line.find("mot").unwrap();
+        let line = format!("my {open}fox{close} here");
+        let at = line.find("fox").unwrap();
         let cut = unmark(&line, &flags(&line, 0), at..at + 3, HIGHLIGHT);
         assert_eq!(cut, Some((3..at, at + 3..at + 3 + close.len())), "{line}");
         assert_eq!(highlights(&line, false), [(at..at + 3, color)], "{line}");
@@ -177,11 +178,11 @@ fn finds_the_highlighted_text() {
         highlights(line, table).into_iter().map(|(r, _)| &line[r]).collect()
     }
     assert_eq!(found("a ==b c== d ==e==", false), ["b c", "e"]);
-    assert_eq!(found("- ==puce== et", false), ["puce"]);
+    assert_eq!(found("- ==item== and", false), ["item"]);
     assert_eq!(found("==a **b** c== d", false), ["a **b** c"]);
     assert_eq!(found("**==a==**", false), ["a"]);
-    assert_eq!(found("| ==Titre== | autre | ==é🙂== |", true), ["Titre", "é🙂"]);
-    for line in ["", "a b", "a == b", "abc== et def==", "{==mot==}{>>n<<}", "`==a==`", "==a"] {
+    assert_eq!(found("| ==Title== | other | ==é🙂== |", true), ["Title", "é🙂"]);
+    for line in ["", "a b", "a == b", "abc== or def==", "{==fox==}{>>n<<}", "`==a==`", "==a"] {
         assert!(found(line, false).is_empty(), "{line}");
     }
 }
@@ -206,15 +207,15 @@ fn finds_the_marks_to_remove() {
     assert_eq!(cut("==x==", 2..2, HIGHLIGHT), Some((0..2, 3..5)));
     assert_eq!(cut("<u>x</u>", 3..4, UNDER), Some((0..3, 4..8)));
     assert_eq!(cut("a `x` b", 3..3, CODE), Some((2..3, 4..5)));
-    assert_eq!(cut("*x* et _y_", 1..1, ITALIC), Some((0..1, 2..3)));
-    assert_eq!(cut("*x* et _y_", 8..8, ITALIC), Some((7..8, 9..10)));
+    assert_eq!(cut("*x* or _y_", 1..1, ITALIC), Some((0..1, 2..3)));
+    assert_eq!(cut("*x* or _y_", 8..8, ITALIC), Some((7..8, 9..10)));
     assert_eq!(cut("**x**", 2..3, ITALIC), None);
     assert_eq!(cut("**a *b* c**", 3..3, BOLD), Some((0..2, 9..11)));
     assert_eq!(cut("**a *b* c**", 5..5, BOLD), Some((0..2, 9..11)));
     assert_eq!(cut("**a *b* c**", 5..6, ITALIC), Some((4..5, 6..7)));
     assert_eq!(cut("<u>**é**</u>", 5..7, BOLD), Some((3..5, 7..9)));
     assert_eq!(cut("<u>**é**</u>", 5..7, UNDER), Some((0..3, 9..13)));
-    let line = "日本 ==語 é🙂== fin";
+    let line = "日本 ==語 é🙂== end";
     let at = line.find("é").unwrap();
     assert_eq!(
         cut(line, at..at, HIGHLIGHT),
@@ -229,7 +230,7 @@ fn finds_the_marks_to_remove() {
 
 #[test]
 fn colors_code() {
-    let line = r#"let x = f("a // b", 42); // fin"#;
+    let line = r#"let x = f("a // b", 42); // end"#;
     let mut f = vec![0u16; line.len()];
     code(line, "rust", &mut f);
     assert_eq!((f[0], f[4], f[8]), (KEYWORD, 0, 0));
@@ -245,9 +246,9 @@ fn colors_code() {
 
 #[test]
 fn finds_code_blocks() {
-    let text = "a\n```rust\nun\ndeux\n```\nb\n```\nouvert";
-    assert_eq!(code_block(text, 10).map(|r| &text[r]), Some("un\ndeux"));
-    assert_eq!(code_block(text, 16).map(|r| &text[r]), Some("un\ndeux"));
+    let text = "a\n```rust\nmy\ncode\n```\nb\n```\nopened";
+    assert_eq!(code_block(text, 10).map(|r| &text[r]), Some("my\ncode"));
+    assert_eq!(code_block(text, 16).map(|r| &text[r]), Some("my\ncode"));
     assert_eq!((code_block(text, 0), code_block(text, 3), code_block(text, 30)), (None, None, None));
 }
 
@@ -258,12 +259,12 @@ fn finds_symbols_and_images() {
     inline(line, 0, &mut f);
     assert_eq!(symbols(line, 0, &f), vec![(2, 2, "→"), (7, 2, "≠"), (21, 3, "↔")]);
     let image = |line: &str| super::image(line).map(|image| (image.range, image.path));
-    assert_eq!(image("voir ![un chat](img/le%20chat.png \"titre\") ici"), Some((5..42, "img/le chat.png".into())));
+    assert_eq!(image("look ![the cat](img/my%20cats.png \"title\") now"), Some((5..42, "img/my cats.png".into())));
     assert_eq!(image("![[photo.jpg|300]]"), Some((0..18, "photo.jpg".into())));
-    assert_eq!((image("![]()"), image("[lien](a.png)")), (None, None));
-    assert_eq!(math("soit $x^2$ et $y$"), Some((5..10, "x^2", false)));
+    assert_eq!((image("![]()"), image("[link](a.png)")), (None, None));
+    assert_eq!(math("with $x^2$ and $y$"), Some((5..10, "x^2", false)));
     assert_eq!(math("$$ \\frac{1}{2} $$"), Some((0..17, "\\frac{1}{2}", true)));
-    assert_eq!((math("$5 et $10"), math("5 $ et 10 $"), math("prix : 3$")), (None, None, None));
+    assert_eq!((math("$5 or $10"), math("5 $ or 10 $"), math("cost : 3$")), (None, None, None));
 }
 
 #[test]
@@ -283,12 +284,12 @@ fn continues_lists() {
 #[test]
 fn opens_on_the_body() {
     let front = "---\ntags: [a]\n---\n";
-    assert_eq!(body_start(&format!("{front}# Titre\n\nCorps\n")), format!("{front}# Titre\n\n").len());
-    assert_eq!(body_start("# Titre\nCorps"), "# Titre\n".len());
-    assert_eq!(body_start("# Titre\n\n"), "# Titre\n\n".len());
-    assert_eq!(body_start("# Titre"), "# Titre".len());
+    assert_eq!(body_start(&format!("{front}# Title\n\nStuff\n")), format!("{front}# Title\n\n").len());
+    assert_eq!(body_start("# Title\nStuff"), "# Title\n".len());
+    assert_eq!(body_start("# Title\n\n"), "# Title\n\n".len());
+    assert_eq!(body_start("# Title"), "# Title".len());
     assert_eq!(body_start(""), 0);
-    assert_eq!(body_start(&format!("{front}seul")), format!("{front}seul").len());
+    assert_eq!(body_start(&format!("{front}alone")), format!("{front}alone").len());
 }
 
 #[test]
@@ -317,42 +318,42 @@ fn a_callout_says_if_it_folds() {
 
 #[test]
 fn reads_the_front_matter() {
-    let block = "---\ntags: [a]\n# pas un titre\n---\n";
-    let text = format!("{block}# Titre\n[[Vieux]] #tag\n");
+    let block = "---\ntags: [a]\n# not a title\n---\n";
+    let text = format!("{block}# Title\n[[Older]] #tag\n");
     assert_eq!(front_matter(&text), block.len());
-    assert_eq!(front_matter("---\r\na: 1\r\n...\r\nsuite"), "---\r\na: 1\r\n...\r\n".len());
+    assert_eq!(front_matter("---\r\na: 1\r\n...\r\nafter"), "---\r\na: 1\r\n...\r\n".len());
     assert_eq!(front_matter("---\na: 1\n---"), "---\na: 1\n---".len());
     for plain in ["", "---", "---\na: 1\n", "\n---\na\n---\n", "# T\n---\na\n---\n", "----\na\n---\n"] {
         assert_eq!(front_matter(plain), 0, "{plain:?}");
     }
-    assert_eq!(headings(&text), [(1, "Titre", block.len())]);
-    let linked = "---\nvoir: \"[[Vieux]]\" #non\n---\n[[Vieux]] #oui\n".to_string();
-    assert_eq!(index(&linked), (vec!["oui".to_string()], vec!["vieux".to_string()]));
-    assert_eq!(relink(&linked, "vieux", "Neuf").unwrap(), "---\nvoir: \"[[Vieux]]\" #non\n---\n[[Neuf]] #oui\n");
-    assert_eq!(relink("---\nvoir: \"[[Vieux]]\"\n---\nrien\n", "vieux", "Neuf"), None);
+    assert_eq!(headings(&text), [(1, "Title", block.len())]);
+    let linked = "---\nlook: \"[[Older]]\" #not\n---\n[[Older]] #yes\n".to_string();
+    assert_eq!(index(&linked), (vec!["yes".to_string()], vec!["older".to_string()]));
+    assert_eq!(relink(&linked, "older", "Newer").unwrap(), "---\nlook: \"[[Older]]\" #not\n---\n[[Newer]] #yes\n");
+    assert_eq!(relink("---\nlook: \"[[Older]]\"\n---\nnothing\n", "older", "Newer"), None);
     let inline =
-        "---\ntags: [projet, \"#idée\", projet]\naliases: Stacks app, 'Stacks'\ntagsx: [non]\n---\n#corps #projet\n";
-    assert_eq!(index(inline).0, ["projet", "idée", "corps"]);
+        "---\ntags: [project, \"#café\", project]\naliases: Stacks app, 'Stacks'\ntagsx: [not]\n---\n#body #project\n";
+    assert_eq!(index(inline).0, ["project", "café", "body"]);
     assert_eq!(aliases(inline), ["Stacks app", "Stacks"]);
-    let dashes = "---\naliases:\n  - \"Un nom\"\n  - Autre\ntags:\n- a\n---\n";
+    let dashes = "---\naliases:\n  - \"One name\"\n  - Other\ntags:\n- a\n---\n";
     assert_eq!(
         (aliases(dashes), index(dashes).0),
-        (vec!["Un nom".to_string(), "Autre".to_string()], vec!["a".to_string()])
+        (vec!["One name".to_string(), "Other".to_string()], vec!["a".to_string()])
     );
-    assert!(aliases("aliases: [hors bloc]\n").is_empty() && aliases("---\naliases:\n---\n").is_empty());
+    assert!(aliases("aliases: [outside the block]\n").is_empty() && aliases("---\naliases:\n---\n").is_empty());
 }
 
 #[test]
 fn lists_headings() {
-    let text = "# Un\ntexte #pas\n\n### Trois ##\n```\n# code\n```\n| # | t |\n#serré\n## Deux\n```\n# après un bloc jamais fermé\n";
+    let text = "# One\nprose #not\n\n### Three ##\n```\n# code\n```\n| # | t |\n#tight\n## Two\n```\n# after a block never closed\n";
     let third = text.find("###").unwrap();
     assert_eq!(
         headings(text),
         [
-            (1, "Un", 0),
-            (3, "Trois ##", third),
-            (2, "Deux", text.find("## Deux").unwrap()),
-            (1, "après un bloc jamais fermé", text.rfind("# ").unwrap())
+            (1, "One", 0),
+            (3, "Three ##", third),
+            (2, "Two", text.find("## Two").unwrap()),
+            (1, "after a block never closed", text.rfind("# ").unwrap())
         ]
     );
     assert!(headings("```\n# a\n```\n```\n# b\n```").is_empty());
@@ -363,9 +364,9 @@ fn fills_a_template() {
     let at = |t: &str| fill(t, "Plan", "2026-10-13", "09:05");
     assert_eq!(at("# {{title}}\n{{date}} {{time}}\n"), ("# Plan\n2026-10-13 09:05\n".to_string(), 24));
     assert_eq!(at("a {{cursor}}b {{cursor}}c"), ("a b c".to_string(), 2));
-    assert_eq!(at("fin"), ("fin".to_string(), 3));
+    assert_eq!(at("end"), ("end".to_string(), 3));
     assert_eq!(at("{{ Title }}|{{DATE}}|{{ time }}").0, "Plan|2026-10-13|09:05");
-    assert_eq!(at("{{inconnu}} et {{title").0, "{{inconnu}} et {{title");
+    assert_eq!(at("{{unknown}} and {{title").0, "{{unknown}} and {{title");
     assert_eq!(at("{{}} {{ }}").0, "{{}} {{ }}");
     assert_eq!(fill("{{title}}", "{{date}} é😀", "d", "t"), ("{{date}} é😀".to_string(), "{{date}} é😀".len()));
     assert_eq!(fill("é {{cursor}}😀 {{title}}", "日本", "", ""), ("é 😀 日本".to_string(), "é ".len()));
@@ -376,14 +377,14 @@ fn fills_a_template() {
 
 #[test]
 fn makes_a_template_of_a_note() {
-    assert_eq!(templatize("# Réunion\n\nOrdre du jour\n"), "# {{title}}\n\nOrdre du jour\n");
-    assert_eq!(templatize("texte"), "# {{title}}\n\ntexte");
-    assert_eq!(templatize("---\ntags: [a]\n---\n# Nom\nsuite"), "---\ntags: [a]\n---\n# {{title}}\nsuite");
-    assert_eq!(templatize("---\ntags: [a]\n---\ntexte"), "---\ntags: [a]\n---\n# {{title}}\n\ntexte");
+    assert_eq!(templatize("# Meeting\n\nPoints to cover\n"), "# {{title}}\n\nPoints to cover\n");
+    assert_eq!(templatize("prose"), "# {{title}}\n\nprose");
+    assert_eq!(templatize("---\ntags: [a]\n---\n# Who\nafter"), "---\ntags: [a]\n---\n# {{title}}\nafter");
+    assert_eq!(templatize("---\ntags: [a]\n---\nprose"), "---\ntags: [a]\n---\n# {{title}}\n\nprose");
     assert_eq!(templatize("```\n# code\n```\n"), "# {{title}}\n\n```\n# code\n```\n");
     assert_eq!(templatize(""), "# {{title}}\n\n");
-    assert_eq!(templatize("## Deux\n# Un"), "## Deux\n# {{title}}");
-    assert_eq!(fill(&templatize("# Réunion\nx"), "Lundi", "", "").0, "# Lundi\nx");
+    assert_eq!(templatize("## Two\n# One"), "## Two\n# {{title}}");
+    assert_eq!(fill(&templatize("# Meeting\nx"), "Monday", "", "").0, "# Monday\nx");
 }
 
 #[test]
@@ -394,13 +395,13 @@ fn restyles_lines_into_lists() {
     assert_eq!(to("1. a\n   2. b", ListStyle::Bullet), "- a\n   - b");
     assert_eq!(to("- [x] a\n- [ ] b", ListStyle::Ordered), "1. a\n2. b");
     assert_eq!(to("- a\n- [x] b", ListStyle::Task), "- [ ] a\n- [x] b");
-    assert_eq!(to("- a\n1. b\ntexte", ListStyle::Bullet), "- a\n- b\n- texte");
+    assert_eq!(to("- a\n1. b\nprose", ListStyle::Bullet), "- a\n- b\n- prose");
     assert_eq!(to("- a\n- b", ListStyle::Bullet), "a\nb");
     assert_eq!(to("- [x] a\n- [ ] b", ListStyle::Task), "a\nb");
     assert_eq!(to("  - a\n  - b", ListStyle::Text), "a\nb");
-    let block = "# T\n\n```\ncode\n```\n| a |\n> q\ntexte\n\nsuite";
-    assert_eq!(to(block, ListStyle::Bullet), "# T\n\n```\ncode\n```\n| a |\n> q\n- texte\n\n- suite");
-    assert_eq!(to(block, ListStyle::Ordered), "# T\n\n```\ncode\n```\n| a |\n> q\n1. texte\n\n2. suite");
+    let block = "# T\n\n```\ncode\n```\n| a |\n> q\nprose\n\nafter";
+    assert_eq!(to(block, ListStyle::Bullet), "# T\n\n```\ncode\n```\n| a |\n> q\n- prose\n\n- after");
+    assert_eq!(to(block, ListStyle::Ordered), "# T\n\n```\ncode\n```\n| a |\n> q\n1. prose\n\n2. after");
     assert_eq!(to("# T\n```\n- a\n```", ListStyle::Ordered), "# T\n```\n- a\n```");
     assert_eq!(
         to("- a\n\t- b\n\t\t- c\n\t\t\t- d\n\t\t- e\n- f", ListStyle::Ordered),
@@ -416,7 +417,7 @@ fn restyles_lines_into_lists() {
     let flat = "- a\n- b\n- c";
     assert_eq!(to(&to(flat, ListStyle::Ordered), ListStyle::Bullet), flat);
     assert_eq!(to(&to(flat, ListStyle::Task), ListStyle::Bullet), flat);
-    assert_eq!(restyle("  - ab\n\ntexte", ListStyle::Ordered).1, vec![(4, 5), (0, 0), (0, 3)]);
+    assert_eq!(restyle("  - ab\n\nprose", ListStyle::Ordered).1, vec![(4, 5), (0, 0), (0, 3)]);
 }
 
 #[test]
@@ -427,21 +428,21 @@ fn renumbers_around_cursor() {
     let (t, c) = renumber("9. a\n9. b", 9).unwrap();
     assert_eq!((t.as_str(), c), ("9. a\n10. b", 10));
     assert_eq!(renumber("1. a\n2. b", 0), None);
-    assert_eq!(renumber("texte", 0), None);
+    assert_eq!(renumber("prose", 0), None);
 }
 #[test]
 fn reads_and_writes_tables() {
     assert_eq!(classify("| a | b |", false), (Kind::Table, 0));
-    assert_eq!(callout("> [!NOTE] titre"), Some(2..9));
+    assert_eq!(callout("> [!NOTE] title"), Some(2..9));
     assert_eq!(callout("> note"), None);
-    let line = r"| a \| b | [[n|alias]] |  | fin";
+    let line = r"| a \| b | [[n|alias]] |  | end";
     let found: Vec<&str> = cells(line).into_iter().map(|r| &line[r]).collect();
-    assert_eq!(found, [r"a \| b", "[[n|alias]]", "", "fin"]);
+    assert_eq!(found, [r"a \| b", "[[n|alias]]", "", "end"]);
     assert_eq!(cells("|   |")[0], 2..2);
 
-    let (rows, added) = table("| Nom | Âge |\n| Élodie |");
+    let (rows, added) = table("| Who | Age |\n| Brontë |");
     assert!(added);
-    assert_eq!(format_table(&rows, ""), "| Nom    | Âge |\n| ------ | --- |\n| Élodie |     |");
+    assert_eq!(format_table(&rows, ""), "| Who    | Age |\n| ------ | --- |\n| Brontë |     |");
     let text = "  | a   | b   |\n  | :-- | --: |\n  | 1   | 2   |";
     let (rows, added) = table(text);
     assert!(!added);
@@ -453,21 +454,21 @@ fn tables_survive_random_content() {
     const PIECES: &[&str] = &[
         "a",
         "é",
-        "Élodie",
+        "Brontë",
         "日本語",
         "😀",
         "x y",
         r"\|",
         "[[note|alias]]",
         "`code`",
-        "**gras**",
+        "**bold**",
         "12,5",
         "-",
         ":",
         "http://a.b/c?d=e",
         "",
         "",
-        "très long texte de cellule qui ne tient sur aucune page raisonnable ",
+        "naïvely long cell text that does not fit on any reasonable page wide ",
     ];
     let mut seed = 0x2545F4914F6CDD1Du64;
     let mut next = move |n: usize| {
@@ -516,30 +517,30 @@ fn grid(text: &str) -> Vec<Vec<String>> {
 
 #[test]
 fn edits_a_table_by_rows_and_columns() {
-    let t = grid("| Nom | Âge |\n| :-- | --: |\n| Léa | 31 |\n| Max | 7 |");
+    let t = grid("| Who | Age |\n| :-- | --: |\n| Zoë | 31 |\n| Max | 7 |");
     let flat = |g: &[Vec<String>]| g.iter().map(|r| r.join("|")).collect::<Vec<_>>().join("/");
     assert_eq!(visible_rows(&t), 3);
-    assert_eq!(flat(&insert_row(&t, 0)), "Nom|Âge/:--|--:/|/Léa|31/Max|7");
-    assert_eq!(flat(&insert_row(&t, 2)), "Nom|Âge/:--|--:/Léa|31/|/Max|7");
-    assert_eq!(flat(&insert_row(&t, 99)), "Nom|Âge/:--|--:/Léa|31/Max|7/|");
-    assert_eq!(flat(&insert_col(&t, 1)), "Nom||Âge/:--|---|--:/Léa||31/Max||7");
-    assert_eq!(flat(&insert_col(&t, 9)), "Nom|Âge|/:--|--:|---/Léa|31|/Max|7|");
-    assert_eq!(flat(&delete_rows(&t, 2..3).unwrap()), "Nom|Âge/:--|--:/Léa|31");
-    assert_eq!(flat(&delete_rows(&t, 0..1).unwrap()), "Léa|31/:--|--:/Max|7");
-    assert_eq!(flat(&delete_rows(&t, 1..3).unwrap()), "Nom|Âge/:--|--:");
+    assert_eq!(flat(&insert_row(&t, 0)), "Who|Age/:--|--:/|/Zoë|31/Max|7");
+    assert_eq!(flat(&insert_row(&t, 2)), "Who|Age/:--|--:/Zoë|31/|/Max|7");
+    assert_eq!(flat(&insert_row(&t, 99)), "Who|Age/:--|--:/Zoë|31/Max|7/|");
+    assert_eq!(flat(&insert_col(&t, 1)), "Who||Age/:--|---|--:/Zoë||31/Max||7");
+    assert_eq!(flat(&insert_col(&t, 9)), "Who|Age|/:--|--:|---/Zoë|31|/Max|7|");
+    assert_eq!(flat(&delete_rows(&t, 2..3).unwrap()), "Who|Age/:--|--:/Zoë|31");
+    assert_eq!(flat(&delete_rows(&t, 0..1).unwrap()), "Zoë|31/:--|--:/Max|7");
+    assert_eq!(flat(&delete_rows(&t, 1..3).unwrap()), "Who|Age/:--|--:");
     assert_eq!(delete_rows(&t, 0..3), None);
-    assert_eq!(flat(&delete_cols(&t, 0..1).unwrap()), "Âge/--:/31/7");
+    assert_eq!(flat(&delete_cols(&t, 0..1).unwrap()), "Age/--:/31/7");
     assert_eq!(delete_cols(&t, 0..2), None);
-    assert_eq!(flat(&move_col(&t, 0, 1)), "Âge|Nom/--:|:--/31|Léa/7|Max");
-    assert_eq!(flat(&move_row(&t, 1, 2)), "Nom|Âge/:--|--:/Max|7/Léa|31");
-    assert_eq!(flat(&move_row(&t, 2, 0)), "Max|7/:--|--:/Nom|Âge/Léa|31");
-    assert_eq!(flat(&duplicate_row(&t, 1)), "Nom|Âge/:--|--:/Léa|31/Léa|31/Max|7");
-    assert_eq!(flat(&duplicate_row(&t, 0)), "Nom|Âge/:--|--:/Nom|Âge/Léa|31/Max|7");
-    assert_eq!(flat(&duplicate_col(&t, 1)), "Nom|Âge|Âge/:--|--:|--:/Léa|31|31/Max|7|7");
+    assert_eq!(flat(&move_col(&t, 0, 1)), "Age|Who/--:|:--/31|Zoë/7|Max");
+    assert_eq!(flat(&move_row(&t, 1, 2)), "Who|Age/:--|--:/Max|7/Zoë|31");
+    assert_eq!(flat(&move_row(&t, 2, 0)), "Max|7/:--|--:/Who|Age/Zoë|31");
+    assert_eq!(flat(&duplicate_row(&t, 1)), "Who|Age/:--|--:/Zoë|31/Zoë|31/Max|7");
+    assert_eq!(flat(&duplicate_row(&t, 0)), "Who|Age/:--|--:/Who|Age/Zoë|31/Max|7");
+    assert_eq!(flat(&duplicate_col(&t, 1)), "Who|Age|Age/:--|--:|--:/Zoë|31|31/Max|7|7");
     let n = grid("| n |\n| - |\n| 10 |\n| |\n| 9 |\n| 2 |");
     assert_eq!(flat(&sort_rows(&n, 0, true)), "n/-/2/9/10/");
     assert_eq!(flat(&sort_rows(&n, 0, false)), "n/-/10/9/2/");
-    assert_eq!(flat(&transpose(&t)), "Nom|Léa|Max/---|---|---/Âge|31|7");
+    assert_eq!(flat(&transpose(&t)), "Who|Zoë|Max/---|---|---/Age|31|7");
     for g in [insert_row(&t, 1), insert_col(&t, 0), move_col(&t, 1, 0), transpose(&t)] {
         assert!(g.len() >= 2 && is_dashes(&g[1]) && g.iter().all(|r| r.len() == g[0].len()), "{g:?}");
     }
@@ -579,10 +580,10 @@ fn table_edits_keep_a_valid_grid() {
             g = next_grid;
             assert!(
                 g.len() >= 2 && is_dashes(&g[1]) && g.iter().all(|row| row.len() == g[0].len() && !row.is_empty()),
-                "case {case} geste {step}: {g:?}"
+                "case {case} step {step}: {g:?}"
             );
             let again = table(&format_table(&g, "")).0;
-            assert_eq!((again.len(), again[0].len()), (g.len(), g[0].len()), "case {case} geste {step}");
+            assert_eq!((again.len(), again[0].len()), (g.len(), g[0].len()), "case {case} step {step}");
         }
     }
 }
@@ -591,10 +592,10 @@ fn table_edits_keep_a_valid_grid() {
 fn pasted_text_stays_in_its_cell() {
     assert_eq!(cell_text("a|b"), r"a\|b");
     assert_eq!(cell_text(r"a\|b"), r"a\|b");
-    assert_eq!(cell_text("une\r\n\r\n  deux  \n"), "une deux");
+    assert_eq!(cell_text("one\r\n\r\n  two  \n"), "one two");
     assert_eq!(cell_text("\tx\t"), "x");
     assert_eq!(cell_text("a\tb"), "a b");
-    assert_eq!(paste_grid("texte\nsur deux lignes"), None);
+    assert_eq!(paste_grid("text\nover two lines"), None);
     assert_eq!(paste_grid("a|b"), None);
     assert_eq!(paste_grid("a\tb\n\nc\t\n"), Some(vec![vec!["a".into(), "b".into()], vec!["c".into(), String::new()]]));
     assert_eq!(paste_grid("1\t2\r\n3\t4"), Some(vec![vec!["1".into(), "2".into()], vec!["3".into(), "4".into()]]));
@@ -609,7 +610,7 @@ fn copied_cells_are_a_markdown_table_that_pastes_back() {
         |rows: &[&[&str]]| rows.iter().map(|r| r.iter().map(|c| c.to_string()).collect::<Vec<_>>()).collect::<Vec<_>>();
     assert_eq!(grid_markdown(&[]), "");
     assert_eq!(grid_markdown(&g(&[&["a"]])), "| a   |\n| --- |");
-    assert_eq!(grid_markdown(&g(&[&["Nom", "Âge"], &["Léa", "31"]])), "| Nom | Âge |\n| --- | --- |\n| Léa | 31  |");
+    assert_eq!(grid_markdown(&g(&[&["Who", "Age"], &["Zoë", "31"]])), "| Who | Age |\n| --- | --- |\n| Zoë | 31  |");
     let cases: Vec<Vec<Vec<String>>> = vec![
         g(&[&["a"], &["b"]]),
         g(&[&["", ""], &["", "x"]]),
@@ -642,9 +643,9 @@ fn copied_cells_are_a_markdown_table_that_pastes_back() {
 
 #[test]
 fn pastes_tables_from_anywhere() {
-    let md = "| a | b |\n|:--|--:|\n| longue | 2 |";
-    assert_eq!(paste_table(md).unwrap(), "| a      | b   |\n| :----- | --: |\n| longue | 2   |");
-    assert_eq!(paste_table("Nom\tÂge\nLéa\t31").unwrap(), "| Nom | Âge |\n| --- | --- |\n| Léa | 31  |");
+    let md = "| a | b |\n|:--|--:|\n| longer | 2 |";
+    assert_eq!(paste_table(md).unwrap(), "| a      | b   |\n| :----- | --: |\n| longer | 2   |");
+    assert_eq!(paste_table("Who\tAge\nZoë\t31").unwrap(), "| Who | Age |\n| --- | --- |\n| Zoë | 31  |");
     assert_eq!(paste_table("a\nb"), None);
     assert_eq!(paste_table("a\tb\nc"), None);
     assert_eq!(paste_table("a\tb"), None);
@@ -671,9 +672,9 @@ fn finds_checkboxes_anywhere() {
         checkboxes(line, 0).into_iter().map(|r| &line[r]).collect()
     }
     assert_eq!(found("[ ] a [x] b [X]"), ["[ ]", "[x]", "[X]"]);
-    assert_eq!(found("| [ ] | fait [x] | a |"), ["[ ]", "[x]"]);
+    assert_eq!(found("| [ ] | done [x] | a |"), ["[ ]", "[x]"]);
     assert_eq!(found("|[ ]|"), ["[ ]"]);
-    assert!(found("[[ ]] [x](lien) a[ ] [ ]b `[ ]` \\[ ] [y] [  ]").is_empty());
+    assert!(found("[[ ]] [x](link) a[ ] [ ]b `[ ]` \\[ ] [y] [  ]").is_empty());
     assert_eq!(checkboxes("- [ ] a [ ] b", 6).len(), 1);
     let mut flags = vec![0u16; 7];
     inline("[x] [ ]", 0, &mut flags);

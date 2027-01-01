@@ -114,7 +114,7 @@ mod tests {
         assert_eq!(told(&shortcut::Shortcut::Unbound("Super+N".into())).0, Tone::Info);
         let (tone, text) = told(&shortcut::Shortcut::Manual("stacks --capture".into()));
         assert_eq!(tone, Tone::Info);
-        assert_eq!(text.contains("Raccourcis"), cfg!(target_os = "macos"), "{text}");
-        assert_eq!(text.contains("réglages du système"), !cfg!(target_os = "macos"), "{text}");
+        assert_eq!(text.contains("Shortcuts"), cfg!(target_os = "macos"), "{text}");
+        assert_eq!(text.contains("system settings"), !cfg!(target_os = "macos"), "{text}");
     }
 }

@@ -31,7 +31,7 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!(fs::read_to_string(root.join(".stacks-icons")).unwrap(), "star\tTests.md\n");
     shell.update(cx, |s, cx| s.set_icon(root.join("Tests.md"), None, cx));
     assert_eq!(fs::read_to_string(root.join(".stacks-icons")).unwrap(), "");
-    assert_eq!(text(cx), "# Courses\n\n- lait #maison\n[[Tests]]");
+    assert_eq!(text(cx), "# Courses\n\n- math #campus\n[[Tests]]");
     assert!(fs::read_to_string(root.join("Courses.md")).unwrap().ends_with("[[Tests]]"));
 
     cx.simulate_keystrokes("secondary-p");
@@ -50,18 +50,18 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("cou");
     cx.simulate_keystrokes("enter secondary-e");
-    assert_eq!(text(cx), "# Courses\n\n- lait #maison\n[[TestsXY]]");
+    assert_eq!(text(cx), "# Courses\n\n- math #campus\n[[TestsXY]]");
 
     shell.update(cx, |s, cx| {
         s.move_into(&root.join("TestsXY.md"), &archives, cx);
-        s.move_into(&root.join("Projets"), &archives, cx);
-        s.move_into(&archives, &archives.join("Projets"), cx);
+        s.move_into(&root.join("Project"), &archives, cx);
+        s.move_into(&archives, &archives.join("Project"), cx);
     });
     cx.run_until_parked();
-    assert!(archives.join("TestsXY.md").is_file() && archives.join("Projets/Plan.md").is_file());
+    assert!(archives.join("TestsXY.md").is_file() && archives.join("Project/Plan.md").is_file());
     assert!(shell.read_with(cx, |s, _| {
-        s.dirs.contains(&archives.join("Projets"))
-            && s.recent.contains(&archives.join("Projets/Plan.md"))
+        s.dirs.contains(&archives.join("Project"))
+            && s.recent.contains(&archives.join("Project/Plan.md"))
             && s.notes.iter().all(|n| n.path.is_file())
     }));
 
@@ -74,25 +74,25 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
             s.nav_mark(row(s, to), extend, cx);
         });
     };
-    mark(cx, "Courses.md", "Idées.md", false);
+    mark(cx, "Courses.md", "Ideas.md", false);
     cx.simulate_keystrokes("secondary-d");
     cx.run_until_parked();
-    assert!(root.join("Courses 2.md").is_file() && root.join("Idées 2.md").is_file());
+    assert!(root.join("Courses 2.md").is_file() && root.join("Ideas 2.md").is_file());
     assert_eq!(fs::read_to_string(root.join("Courses 2.md")).unwrap(), text(cx));
     cx.run_until_parked();
-    mark(cx, "Courses.md", "Idées.md", true);
+    mark(cx, "Courses.md", "Ideas.md", true);
     assert_eq!(shell.read_with(cx, |s, _| s.nav.marked().len()), 3);
-    mark(cx, "Courses 2.md", "Idées 2.md", false);
+    mark(cx, "Courses 2.md", "Ideas 2.md", false);
     shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::CopyRelative, s.nav.sel().clone(), window, cx));
-    assert_eq!(cx.read_from_clipboard().and_then(|item| item.text()).as_deref(), Some("Courses 2.md\nIdées 2.md"));
+    assert_eq!(cx.read_from_clipboard().and_then(|item| item.text()).as_deref(), Some("Courses 2.md\nIdeas 2.md"));
     cx.simulate_keystrokes("delete");
-    assert!(root.join(".trash/Courses 2.md").is_file() && root.join(".trash/Idées 2.md").is_file());
+    assert!(root.join(".trash/Courses 2.md").is_file() && root.join(".trash/Ideas 2.md").is_file());
     assert!(root.join("Courses.md").is_file() && shell.read_with(cx, |s, _| s.nav.marked().is_empty()));
 
     shell.update(cx, |s, _| s.nav.set_sel(Some(archives.clone())));
     cx.simulate_keystrokes("delete");
-    assert!(root.join(".trash/Archives 2026/Projets/Plan.md").is_file() && !archives.exists());
-    assert_eq!(text(cx), "# Courses\n\n- lait #maison\n[[TestsXY]]");
+    assert!(root.join(".trash/Archives 2026/Project/Plan.md").is_file() && !archives.exists());
+    assert_eq!(text(cx), "# Courses\n\n- math #campus\n[[TestsXY]]");
     shell.update(cx, |s, _| s.nav.set_sel(Some(root.join("Courses.md"))));
     cx.simulate_keystrokes("delete");
     assert!(root.join(".trash/Courses.md").is_file());
@@ -101,30 +101,30 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         assert!(s.dirs.is_empty() && s.pane().path.is_none() && s.recent.iter().all(|p| p.is_file()));
         s.notes.iter().map(|n| n.name.clone()).collect::<Vec<_>>()
     });
-    assert_eq!(left, ["Idées"]);
+    assert_eq!(left, ["Ideas"]);
 
-    fs::write(root.join("Ailleurs.md"), "# Ailleurs\n").unwrap();
-    fs::write(root.join("Idées.md"), "# Idées\n\nréécrite\n").unwrap();
-    shell.update(cx, |s, cx| s.open_note(&root.join("Idées.md"), cx));
-    fs::write(root.join("Idées.md"), "# Idées\n\nréécrite ailleurs\n").unwrap();
+    fs::write(root.join("Almonds.md"), "# Almonds\n").unwrap();
+    fs::write(root.join("Ideas.md"), "# Ideas\n\nrewritten\n").unwrap();
+    shell.update(cx, |s, cx| s.open_note(&root.join("Ideas.md"), cx));
+    fs::write(root.join("Ideas.md"), "# Ideas\n\nrewritten elsewhere\n").unwrap();
     cx.executor().advance_clock(WATCH);
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Ailleurs")));
-    assert_eq!(text(cx), "# Idées\n\nréécrite ailleurs\n");
+    assert!(shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Almonds")));
+    assert_eq!(text(cx), "# Ideas\n\nrewritten elsewhere\n");
 
-    fs::write(root.join("brouillon.md"), "texte\n").unwrap();
-    shell.update(cx, |s, cx| s.open_note(&root.join("brouillon.md"), cx));
+    fs::write(root.join("bramble.md"), "acorn\n").unwrap();
+    shell.update(cx, |s, cx| s.open_note(&root.join("bramble.md"), cx));
     cx.update(|window, cx| window.focus(&shell.read(cx).pane().editor.focus_handle(cx), cx));
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input("suite");
+    cx.simulate_input("birch");
     cx.executor().advance_clock(SAVED);
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(root.join("brouillon.md")).unwrap(), "texte\nsuite");
+    assert_eq!(fs::read_to_string(root.join("bramble.md")).unwrap(), "acorn\nbirch");
     cx.simulate_keystrokes("secondary-home");
-    cx.simulate_input("# Titre");
+    cx.simulate_input("# Heron");
     cx.simulate_keystrokes("enter");
     cx.executor().advance_clock(SAVED);
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(root.join("brouillon.md")).unwrap(), "# Titre\ntexte\nsuite");
-    assert!(!root.join("Titre.md").exists());
+    assert_eq!(fs::read_to_string(root.join("bramble.md")).unwrap(), "# Heron\nacorn\nbirch");
+    assert!(!root.join("Heron.md").exists());
 }

@@ -65,13 +65,13 @@ fn opened<'a>(
 
 #[gpui::test]
 fn one_bar_two_modes(cx: &mut TestAppContext) {
-    let (_root, shell, cx, _config) = opened(cx, "find-modes", "Été été ÉTÉ été\n");
+    let (_root, shell, cx, _config) = opened(cx, "find-modes", "Élan élan ÉLAN élan\n");
     cx.simulate_keystrokes("secondary-f");
     assert_eq!(keys_in(&shell, cx), "query");
-    cx.simulate_input("été");
+    cx.simulate_input("élan");
     cx.simulate_keystrokes("alt-c enter");
     let kept = finding(&shell, cx);
-    assert_eq!(kept, Some(("été".into(), 2, 2)));
+    assert_eq!(kept, Some(("élan".into(), 2, 2)));
     for (key, replace, field) in [
         ("secondary-r", true, "with"),
         ("secondary-f", false, "query"),
@@ -88,8 +88,8 @@ fn one_bar_two_modes(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("secondary-f secondary-f");
     assert_eq!(finding(&shell, cx), kept);
     cx.simulate_keystrokes("secondary-r");
-    cx.simulate_input("hiver");
-    assert_eq!(texts(&shell, cx), ("été".into(), "hiver".into()));
+    cx.simulate_input("verve");
+    assert_eq!(texts(&shell, cx), ("élan".into(), "verve".into()));
     for (replace, field) in [(false, "query"), (true, "with")] {
         let at = cx.debug_bounds("find-chevron").unwrap().center();
         cx.simulate_click(at, gpui::Modifiers::none());
@@ -99,27 +99,27 @@ fn one_bar_two_modes(cx: &mut TestAppContext) {
         );
     }
     cx.simulate_keystrokes("secondary-enter");
-    assert_eq!(note_text(&shell, cx), "Été hiver ÉTÉ hiver\n");
+    assert_eq!(note_text(&shell, cx), "Élan verve ÉLAN verve\n");
     cx.simulate_keystrokes("escape");
     assert_eq!((finding(&shell, cx), keys_in(&shell, cx)), (None, "note"));
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!(note_text(&shell, cx), "Été été ÉTÉ été\n");
+    assert_eq!(note_text(&shell, cx), "Élan élan ÉLAN élan\n");
     cx.simulate_keystrokes("secondary-shift-z");
-    assert_eq!(note_text(&shell, cx), "Été hiver ÉTÉ hiver\n");
+    assert_eq!(note_text(&shell, cx), "Élan verve ÉLAN verve\n");
     cx.simulate_keystrokes("secondary-z");
     cx.simulate_keystrokes("secondary-f");
-    cx.simulate_input("ÉT");
+    cx.simulate_input("ÉL");
     cx.simulate_keystrokes("escape");
     assert_eq!((finding(&shell, cx), keys_in(&shell, cx)), (None, "note"));
     cx.simulate_keystrokes("secondary-f");
-    assert_eq!(finding(&shell, cx).map(|f| f.0), Some("ÉT".into()));
-    cx.simulate_input("ÉTÉ");
-    assert_eq!(finding(&shell, cx), Some(("ÉTÉ".into(), 1, 1)));
+    assert_eq!(finding(&shell, cx).map(|f| f.0), Some("ÉL".into()));
+    cx.simulate_input("ÉLAN");
+    assert_eq!(finding(&shell, cx), Some(("ÉLAN".into(), 1, 1)));
 }
 
 #[gpui::test]
 fn the_search_takes_an_input_method(cx: &mut TestAppContext) {
-    let (_root, shell, cx, _config) = opened(cx, "find-ime", "café 東京 tôt\n");
+    let (_root, shell, cx, _config) = opened(cx, "find-ime", "café 東京 rôle\n");
     cx.simulate_keystrokes("secondary-f");
     let query = shell.read_with(cx, |s, cx| s.pane().editor.read(cx).find_fields().unwrap().0);
     cx.update(|window, cx| {
@@ -133,11 +133,11 @@ fn the_search_takes_an_input_method(cx: &mut TestAppContext) {
         query.update(cx, |field, cx| field.replace_and_mark_text_in_range(None, "^", None, window, cx))
     });
     cx.update(|window, cx| query.update(cx, |field, cx| field.replace_text_in_range(None, "ô", window, cx)));
-    cx.simulate_input("t");
-    assert_eq!(finding(&shell, cx), Some(("ôt".into(), 1, 1)));
+    cx.simulate_input("l");
+    assert_eq!(finding(&shell, cx), Some(("ôl".into(), 1, 1)));
     cx.simulate_keystrokes("home");
-    cx.simulate_input("t");
-    assert_eq!(finding(&shell, cx), Some(("tôt".into(), 1, 1)));
+    cx.simulate_input("r");
+    assert_eq!(finding(&shell, cx), Some(("rôl".into(), 1, 1)));
 }
 
 #[gpui::test]

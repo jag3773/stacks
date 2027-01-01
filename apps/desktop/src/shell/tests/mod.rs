@@ -1,3 +1,4 @@
+mod acceptance;
 mod base_rows;
 mod bases;
 mod benches;
@@ -211,7 +212,7 @@ fn french_says_vous() {
         for line in code.lines().map(|l| l.split("//").next().unwrap()) {
             for text in line.split('"').skip(1).step_by(2) {
                 if let Some(word) = tu.iter().find(|w| text.contains(*w)) {
-                    panic!("{}: « {text} » says « {} »", path.display(), word.trim());
+                    panic!("{}: “{text}” says “{}”", path.display(), word.trim());
                 }
             }
         }

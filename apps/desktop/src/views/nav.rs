@@ -948,31 +948,31 @@ mod tests {
     fn a_row_splits_its_extension_off_a_file_name_only() {
         let row = |file: &str, name: &str, dir| Row { path: PathBuf::from(file), name: name.into(), depth: 0, dir };
         assert_eq!(row("n.v2.md", "n.v2", None).split(), ("n.v2", ""));
-        assert_eq!(row("Dossier.v2", "Dossier.v2", Some(false)).split(), ("Dossier.v2", ""));
+        assert_eq!(row("Folder.v2", "Folder.v2", Some(false)).split(), ("Folder.v2", ""));
         assert_eq!(row("t/a.csv", "a.csv", None).split(), ("a", ".csv"));
         let width = |t: &str| t.chars().count() as f32;
-        let (stem, ext) = split_ext("Très longue note de réunion.pdf");
+        let (stem, ext) = split_ext("Café review notes of Monday.pdf");
         let cut = ellipsize(stem, 16. - width(ext), width);
-        assert_eq!(format!("{cut}{ext}"), "Très longue….pdf");
+        assert_eq!(format!("{cut}{ext}"), "Café review….pdf");
         assert!(width(&format!("{cut}{ext}")) <= 16.);
     }
 
     #[test]
     fn every_kind_of_row_has_its_icon() {
         let row = |file: &str, dir: Option<bool>| Row { path: PathBuf::from(file), name: String::new(), depth: 0, dir };
-        assert_eq!(row("a/Dossier.v2", Some(false)).icon(), "folder.svg");
-        assert_eq!(row("a/Dossier.v2", Some(true)).icon(), "folder-open.svg");
+        assert_eq!(row("a/Folder.v2", Some(false)).icon(), "folder.svg");
+        assert_eq!(row("a/Folder.v2", Some(true)).icon(), "folder-open.svg");
         for (file, icon) in [
             ("note.md", "note.svg"),
             ("NOTE.MD", "note.svg"),
             ("table.CSV", "table.svg"),
             ("t.tsv", "table.svg"),
-            ("Livres.base", "table.svg"),
-            ("schéma.svg", "diagram.svg"),
+            ("Books.base", "table.svg"),
+            ("diagram.svg", "diagram.svg"),
             ("photo.PNG", "image.svg"),
             ("p.jpg", "image.svg"),
             ("doc.pdf", "file.svg"),
-            ("sans extension", "file.svg"),
+            ("no extension", "file.svg"),
         ] {
             assert_eq!(row(file, None).icon(), icon, "{file}");
         }
@@ -981,17 +981,17 @@ mod tests {
     #[test]
     fn a_file_selected_in_the_tree_is_not_a_folder() {
         let root = TempDir::new("nav");
-        fs::create_dir_all(root.join("Dossier.v2")).unwrap();
-        for file in ["note.md", "schéma.svg", "photo.png", "table.csv", "sans extension", "Dossier.v2/dedans.md"] {
+        fs::create_dir_all(root.join("Folder.v2")).unwrap();
+        for file in ["note.md", "diagram.svg", "photo.png", "table.csv", "no extension", "Folder.v2/inside.md"] {
             fs::write(root.join(file), "").unwrap();
         }
-        assert_eq!(folder_of(&root.join("Dossier.v2")), Some(root.join("Dossier.v2")));
+        assert_eq!(folder_of(&root.join("Folder.v2")), Some(root.join("Folder.v2")));
         assert_eq!(folder_of(&root), Some(root.clone()));
-        for file in ["note.md", "schéma.svg", "photo.png", "table.csv", "sans extension"] {
+        for file in ["note.md", "diagram.svg", "photo.png", "table.csv", "no extension"] {
             assert_eq!(folder_of(&root.join(file)), Some(root.clone()), "{file}");
         }
-        assert_eq!(folder_of(&root.join("Dossier.v2/dedans.md")), Some(root.join("Dossier.v2")));
-        assert_eq!(folder_of(&root.join("disparu.svg")), Some(root.clone()));
+        assert_eq!(folder_of(&root.join("Folder.v2/inside.md")), Some(root.join("Folder.v2")));
+        assert_eq!(folder_of(&root.join("gone.svg")), Some(root.clone()));
         assert_eq!(folder_of(Path::new("/")), Some(PathBuf::from("/")));
     }
 }

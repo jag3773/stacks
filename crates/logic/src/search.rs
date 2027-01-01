@@ -187,11 +187,11 @@ mod tests {
 
     #[test]
     fn lists_each_match_with_its_line() {
-        let text = "# Été\n\nUn été chaud.\n\n| a | été |\nfin";
-        let found = hits(text, &swap("été", "", false));
+        let text = "# Élan\n\nAn élan burns.\n\n| a | élan |\nend";
+        let found = hits(text, &swap("élan", "", false));
         assert_eq!(found.iter().map(|h| h.line).collect::<Vec<_>>(), [1, 3, 5]);
         for hit in &found {
-            assert_eq!(text[hit.at.clone()].to_lowercase(), "été");
+            assert_eq!(text[hit.at.clone()].to_lowercase(), "élan");
             assert!(
                 hit.span.start <= hit.at.start && hit.at.end <= hit.span.end && !text[hit.span.clone()].contains('\n')
             );
@@ -200,28 +200,28 @@ mod tests {
             hits("a a\nb", &swap("a", "", false)).iter().map(|h| (h.line, h.span.clone())).collect::<Vec<_>>(),
             [(1, 0..3), (1, 0..3)]
         );
-        assert_eq!(hits("x\nfin", &swap("fin", "", false))[0].span, 2..5);
+        assert_eq!(hits("x\nend", &swap("end", "", false))[0].span, 2..5);
         assert!(hits("abc", &swap("z", "", false)).is_empty() && hits("abc", &swap("^", "", true)).is_empty());
-        let over = hits("un\ndeux", &swap("n\nd", "", true));
+        let over = hits("on\ndeck", &swap("n\nd", "", true));
         assert_eq!((over[0].line, over[0].span.clone(), over[0].at.clone()), (1, 0..2, 1..4));
     }
 
     #[test]
     fn an_excerpt_shows_the_match_in_its_line() {
-        let text = "  - un très long début de ligne avant le mot cherché ici";
-        let hit = &hits(text, &swap("cherché", "", false))[0];
+        let text = "  - a very long start of a line before the word café here";
+        let hit = &hits(text, &swap("café", "", false))[0];
         let (shown, at) = excerpt(text, hit, 12);
-        assert_eq!(&shown[at.clone()], "cherché");
-        assert!(shown.starts_with('…') && shown.ends_with(" ici"), "{shown}");
+        assert_eq!(&shown[at.clone()], "café");
+        assert!(shown.starts_with('…') && shown.ends_with(" here"), "{shown}");
         assert_eq!(shown.chars().take_while(|&c| c != 'c').count(), 13, "{shown}");
-        let (shown, at) = excerpt("\t\tbonjour", &hits("\t\tbonjour", &swap("jour", "", false))[0], 12);
-        assert_eq!((shown.as_str(), at), ("bonjour", 3..7));
+        let (shown, at) = excerpt("\t\toutdoor", &hits("\t\toutdoor", &swap("door", "", false))[0], 12);
+        assert_eq!((shown.as_str(), at), ("outdoor", 3..7));
         let text = "東京都の🎉とても長い文章の中に検索語があります";
         let hit = &hits(text, &swap("検索語", "", false))[0];
         let (shown, at) = excerpt(text, hit, 3);
         assert_eq!((shown.as_str(), &shown[at]), ("…の中に検索語があります", "検索語"));
-        let (shown, at) = excerpt("un\ndeux", &hits("un\ndeux", &swap("n\nd", "", true))[0], 12);
-        assert_eq!((shown.as_str(), at), ("un", 1..2));
+        let (shown, at) = excerpt("on\ndeck", &hits("on\ndeck", &swap("n\nd", "", true))[0], 12);
+        assert_eq!((shown.as_str(), at), ("on", 1..2));
     }
 
     #[test]
@@ -235,11 +235,11 @@ mod tests {
 
     #[test]
     fn finds_passages() {
-        let text = "Été, été. L'ÉTÉ d'**été**\nétés";
-        assert_eq!(find(text, "été", false, false).len(), 5);
-        assert_eq!(find(text, "été", true, false).len(), 3);
-        assert_eq!(find(text, "été", false, true).len(), 4);
-        let bold = find(text, "**été**", true, true);
+        let text = "Élan, élan. O'ÉLAN of **élan**\nélans";
+        assert_eq!(find(text, "élan", false, false).len(), 5);
+        assert_eq!(find(text, "élan", true, false).len(), 3);
+        assert_eq!(find(text, "élan", false, true).len(), 4);
+        let bold = find(text, "**élan**", true, true);
         assert_eq!((bold.len(), bold[0].clone()), (1, text.find("**").unwrap()..text.find('\n').unwrap()));
         assert_eq!(find("aaaa", "aa", true, false), [0..2, 2..4]);
         assert!(find(text, "", false, false).is_empty() && find("", "a", false, false).is_empty());
@@ -250,36 +250,36 @@ mod tests {
     #[test]
     fn counts_words_and_characters() {
         assert_eq!(counts(""), (0, 0));
-        assert_eq!(counts("# Été\n\nl'idée, **déjà** 2 fois\n"), (5, 28));
+        assert_eq!(counts("# Zoë\n\nZoë's, **café** 2 times\n"), (5, 28));
         assert_eq!(counts("👨‍👩‍👧 ok"), (1, 4));
         let texts = [
             "",
             "a",
-            "un mot\n",
-            "un mot\ndeux\n",
-            "un mot\r\ndeux\r\n",
-            "un mot\ndeux mots\n",
-            "un\n\ndeux\n",
-            "été\nl'idée 👨‍👩‍👧\nfin",
-            "un mot\ndeux\ntrois\n",
+            "one word\n",
+            "one word\ntwo\n",
+            "one word\r\ntwo\r\n",
+            "one word\ntwo words\n",
+            "one\n\ntwo\n",
+            "café\nZoë's 👨‍👩‍👧\nend",
+            "one word\ntwo\nthree\n",
             "x\r",
             "x\r\n",
             "\n",
             "\n\n",
-            "deux\n",
+            "two\n",
         ];
         for old in texts {
             for new in texts {
                 assert_eq!(recount(old, counts(old), new), counts(new), "{old:?} -> {new:?}");
             }
         }
-        let long: String = (0..2000).map(|i| format!("ligne {i} d'été\n")).collect();
+        let long: String = (0..2000).map(|i| format!("line {i} of Zoë\n")).collect();
         for at in [0, 7, long.len() / 2, long.len() - 1, long.len()] {
-            let typed = format!("{}mot {}", &long[..at], &long[at..]);
+            let typed = format!("{}word {}", &long[..at], &long[at..]);
             assert_eq!(recount(&long, counts(&long), &typed), counts(&typed), "keystroke at {at}");
             assert_eq!(recount(&typed, counts(&typed), &long), counts(&long), "indent at {at}");
         }
-        let bits = ["a", " ", "\n", "\r\n", "\r", "é", "👨‍👩‍👧", "l'idée", "3.14", "mot mot\n", "", "\n\n"];
+        let bits = ["a", " ", "\n", "\r\n", "\r", "é", "👨‍👩‍👧", "Zoë's", "3.14", "word word\n", "", "\n\n"];
         let mut seed = 42u64;
         let mut next = |n: usize| {
             seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
@@ -304,35 +304,35 @@ mod tests {
 
     #[test]
     fn finds_links() {
-        let l = links("voir [[Ma note|alias]] et #projet/x sur https://a.b/c).");
-        assert_eq!(l[0].1, Link::Wiki("Ma note".into()));
-        assert_eq!(l[1].1, Link::Tag("projet/x".into()));
+        let l = links("see [[My note|alias]] and #project/x on https://a.b/c).");
+        assert_eq!(l[0].1, Link::Wiki("My note".into()));
+        assert_eq!(l[1].1, Link::Tag("project/x".into()));
         assert_eq!(l[2].1, Link::Url("https://a.b/c".into()));
-        assert!(links("a#b et #123").is_empty());
+        assert!(links("a#b and #123").is_empty());
         let (dune, emma) =
-            ("---\nauteur: Herbert\nnote: 9\ntags: [sf, désert]\n---\n# Dune", "---\nnote: 10\nlu: oui\n---\n");
-        assert_eq!(front_keys(dune), ["auteur", "note", "tags"]);
-        let (keys, rows) = list_table(&[dune, emma, "# Sans en-tête"]);
-        assert_eq!(keys, ["auteur", "note", "tags", "lu"]);
-        assert_eq!(rows, [vec!["Herbert", "9", "sf, désert", ""], vec!["", "10", "", "oui"], vec![""; 4]]);
+            ("---\nauthor: Herbert\nnote: 9\ntags: [sf, café]\n---\n# Dune", "---\nnote: 10\nread: maybe\n---\n");
+        assert_eq!(front_keys(dune), ["author", "note", "tags"]);
+        let (keys, rows) = list_table(&[dune, emma, "# No front matter"]);
+        assert_eq!(keys, ["author", "note", "tags", "read"]);
+        assert_eq!(rows, [vec!["Herbert", "9", "sf, café", ""], vec!["", "10", "", "maybe"], vec![""; 4]]);
         use std::cmp::Ordering::{Greater, Less};
         assert_eq!(
             (cell_order("9", "10"), cell_order("b", "A"), cell_order("", "z"), cell_order("1,5", "1.25")),
             (Less, Greater, Greater, Greater)
         );
         let put = |query: &str, with: &str, word, regex| {
-            replacements("Le chat, le chien.\nle rat", query, with, FindOptions { word, regex, ..Default::default() })
+            replacements("An aunt, an uncle.\nan ant", query, with, FindOptions { word, regex, ..Default::default() })
         };
         assert_eq!(
-            put("le", "un", true, false),
-            [(0..2, "un".to_string()), (9..11, "un".into()), (19..21, "un".into())]
+            put("an", "my", true, false),
+            [(0..2, "my".to_string()), (9..11, "my".into()), (19..21, "my".into())]
         );
         assert_eq!(
-            put(r"le (\w+)", "$1 (le)", false, true),
-            [(0..7, "chat (le)".to_string()), (9..17, "chien (le)".into()), (19..25, "rat (le)".into())]
+            put(r"an (\w+)", "$1 (an)", false, true),
+            [(0..7, "aunt (an)".to_string()), (9..17, "uncle (an)".into()), (19..25, "ant (an)".into())]
         );
-        assert_eq!(put("^le", "x", false, true).len(), 2);
-        assert_eq!(put("ch|ra", "", true, true), []);
+        assert_eq!(put("^an", "x", false, true).len(), 2);
+        assert_eq!(put("un|nt", "", true, true), []);
         assert!(put("(", "", false, true).is_empty() && put("x*", "", false, true).is_empty());
         assert_eq!(
             replacements("A a", "a", "b", FindOptions { case: true, regex: true, ..Default::default() }),
@@ -346,22 +346,22 @@ mod tests {
                 && !broken("(", opts(false, false))
                 && !broken("", opts(false, true))
         );
-        assert_eq!(put("le", "lele", true, false).len(), 3);
-        assert_eq!(put("le", "${1}x", true, true)[0].1, "x");
+        assert_eq!(put("an", "anan", true, false).len(), 3);
+        assert_eq!(put("an", "${1}x", true, true)[0].1, "x");
         let all =
-            Swap { query: "le".into(), with: "un".into(), options: FindOptions { word: true, ..Default::default() } };
-        assert_eq!(swap_except("Le chat, le chien.", &all, &[]), Some(("un chat, un chien.".into(), 2)));
-        assert_eq!(swap_except("rien", &all, &[]), None);
+            Swap { query: "an".into(), with: "my".into(), options: FindOptions { word: true, ..Default::default() } };
+        assert_eq!(swap_except("An aunt, an uncle.", &all, &[]), Some(("my aunt, my uncle.".into(), 2)));
+        assert_eq!(swap_except("none", &all, &[]), None);
         let grid = |rows: &[&[&str]]| {
             rows.iter().map(|r| r.iter().map(|c| c.to_string()).collect::<Vec<_>>()).collect::<Vec<_>>()
         };
         let rows =
-            grid(&[&["Nom", "", "Âge"], &["---", "---", "---"], &["Léa", "", "1"], &["Léa", "", "2"], &["", "", ""]]);
+            grid(&[&["Name", "", "Café"], &["---", "---", "---"], &["Zoë", "", "1"], &["Zoë", "", "2"], &["", "", ""]]);
         let (names, cols) = scopes(&rows);
         let written = |list: &[Scope]| list.iter().map(Scope::written).collect::<Vec<_>>();
-        assert_eq!(written(&names), ["Row \"Nom\"", "Row \"Léa\" (1)", "Row \"Léa\" (2)", "Row 4"]);
-        assert_eq!(written(&cols), ["Column \"Nom\"", "Column 2", "Column \"Âge\""]);
-        for text in ["", "a", "Léa", "a\" (", "日本 😀", " x ", "\\|", "[[x]]", "(1)", "3"] {
+        assert_eq!(written(&names), ["Row \"Name\"", "Row \"Zoë\" (1)", "Row \"Zoë\" (2)", "Row 4"]);
+        assert_eq!(written(&cols), ["Column \"Name\"", "Column 2", "Column \"Café\""]);
+        for text in ["", "a", "Zoë", "a\" (", "日本 😀", " x ", "\\|", "[[x]]", "(1)", "3"] {
             for nth in [None, Some(1), Some(12)] {
                 for scope in [Scope::Row(Label::Text(text.into(), nth)), Scope::Column(Label::Text(text.into(), nth))] {
                     let line = format!("{}tail: x", scope.opening().trim_start_matches("{>>"));
@@ -375,14 +375,14 @@ mod tests {
             assert_eq!(Scope::parse(&line), Some((place.clone(), "x")), "{place}");
         }
         let old = (names.clone(), cols.clone());
-        let after = grid(&[&["Nom", "", "Âge"], &["---", "---", "---"], &["Léa", "", "2"], &["", "", ""]]);
+        let after = grid(&[&["Name", "", "Café"], &["---", "---", "---"], &["Zoë", "", "2"], &["", "", ""]]);
         let new = scopes(&after);
         let lines = [
-            "{>>Row \"Léa\" (1): a<<}",
-            "{>>Row \"Léa\" (2): b<<}",
+            "{>>Row \"Zoë\" (1): a<<}",
+            "{>>Row \"Zoë\" (2): b<<}",
             "{>>Column 2: c<<}",
             "{>>Table: d<<}",
-            "{>>libre<<}",
+            "{>>free<<}",
             "  {>>Row 4: e<<}",
         ];
         let moved = [Some(0), None, Some(1), Some(2)];
@@ -391,7 +391,7 @@ mod tests {
             retarget(&lines, &old, &new, (&moved, &kept), false),
             [
                 None,
-                Some("{>>Row \"Léa\": b<<}".to_string()),
+                Some("{>>Row \"Zoë\": b<<}".to_string()),
                 Some(lines[2].to_string()),
                 Some(lines[3].to_string()),
                 Some(lines[4].to_string()),
@@ -402,22 +402,22 @@ mod tests {
             retarget(&lines, &old, &new, (&[None; 4], &[None; 3]), true),
             [None, None, None, None, Some(lines[4].to_string()), None]
         );
-        let line = "un {==mot **fort**==}{>>à revoir<<} et {==deux==}{>><<} {==seul==}";
+        let line = "my {==big **bold**==}{>>café now<<} is {==four==}{>><<} {==solo==}";
         assert_eq!(comments(line), [(3..36, 6..18, 24..33), (40..56, 43..47, 53..53)]);
         let note = format!("# T\n{line}\n```\n{line}\n```");
         let found: Vec<_> = all_comments(&note).into_iter().map(|n| (n.noted, n.said, n.at, n.inside)).collect();
-        assert_eq!(found, [("mot **fort**", "à revoir", 7, 28), ("deux", "", 44, 57)]);
-        assert_eq!(comments("a {>>seul<<} b {==x==}{>>y<<}"), [(2..12, 2..2, 5..9), (15..29, 18..19, 25..26)]);
-        assert_eq!(comments("{>>pas fini"), []);
-        let table = "| a | b |\n| - | - |\n| {==x==}{>>1<<} | y |\n| u | {==v==}{>>2<<} |\n\n{>>Row \"x\" (2): trois<<}\n\n{>>Column 2: quatre<<}\n\n{>>Table: cinq<<}\n\n{>>libre<<}";
+        assert_eq!(found, [("big **bold**", "café now", 7, 28), ("four", "", 44, 57)]);
+        assert_eq!(comments("a {>>solo<<} b {==x==}{>>y<<}"), [(2..12, 2..2, 5..9), (15..29, 18..19, 25..26)]);
+        assert_eq!(comments("{>>not done"), []);
+        let table = "| a | b |\n| - | - |\n| {==x==}{>>1<<} | y |\n| u | {==v==}{>>2<<} |\n\n{>>Row \"x\" (2): three<<}\n\n{>>Column 2: four<<}\n\n{>>Table: five<<}\n\n{>>free<<}";
         let scopes: Vec<_> = all_comments(table).into_iter().map(|n| (n.scope, n.said)).collect();
         let scopes: Vec<_> = scopes.into_iter().map(|(scope, said)| (scope.map(|s| s.to_string()), said)).collect();
         assert_eq!(
             scopes,
-            [("Cell A1", "1"), ("Cell B2", "2"), ("Row x (2)", "trois"), ("Column 2", "quatre"), ("Table", "cinq")]
+            [("Cell A1", "1"), ("Cell B2", "2"), ("Row x (2)", "three"), ("Column 2", "four"), ("Table", "five")]
                 .map(|(s, w)| (Some(s.to_string()), w))
                 .into_iter()
-                .chain([(None, "libre")])
+                .chain([(None, "free")])
                 .collect::<Vec<_>>()
         );
         assert_eq!(Scope::parse("Row \"a\": b\": c"), Some((Scope::Row(Label::Text("a".into(), None)), "b\": c")));
@@ -449,30 +449,30 @@ mod tests {
             (add_months((2026, 1, 31), 1), add_months((2026, 12, 5), 1), add_months((2026, 1, 5), -1)),
             ((2026, 2, 28), (2027, 1, 5), (2025, 12, 5))
         );
-        let found = |q: &str| dates(q, today).into_iter().map(|(_, fr, date)| (fr, date)).collect::<Vec<_>>();
+        let found = |q: &str| dates(q, today).into_iter().map(|(en, _, date)| (en, date)).collect::<Vec<_>>();
         assert_eq!(found("").len(), 10);
-        assert_eq!(found("dem"), [("demain", (2026, 10, 10))]);
-        assert_eq!(found("Aujourd’"), [("aujourd'hui", today)]);
-        assert_eq!(found("yes"), [("hier", (2026, 10, 8))]);
-        assert_eq!(found("vendredi"), [("vendredi", (2026, 10, 16))]);
-        assert_eq!(found("mon"), [("lundi", (2026, 10, 12))]);
+        assert_eq!(found("dem"), [("tomorrow", (2026, 10, 10))]);
+        assert_eq!(found("Aujourd’"), [("today", today)]);
+        assert_eq!(found("yes"), [("yesterday", (2026, 10, 8))]);
+        assert_eq!(found("friday"), [("friday", (2026, 10, 16))]);
+        assert_eq!(found("mon"), [("monday", (2026, 10, 12))]);
         assert_eq!(found("t").len(), 4);
         assert_eq!(found("2026-11-02"), [("", (2026, 11, 2))]);
         assert!(found("2026-02-30").is_empty() && found("2026-1-2").is_empty() && found("zz").is_empty());
-        let l = links("lire [la doc](https://a.b/c#d) et ![img](https://a.b/i.png)");
+        let l = links("read [my doc](https://a.b/c#d) or ![img](https://a.b/i.png)");
         assert_eq!(l[0], (5..30, Link::Url("https://a.b/c#d".into())));
         assert_eq!(l[1], (41..58, Link::Url("https://a.b/i.png".into())));
         assert_eq!(l.len(), 2);
         let file = |at, to: &str| (at, Link::File(to.into()));
         assert_eq!(
-            links("[x](mon%20fichier.md#é) [y]( ) [a [b](c)"),
-            [file(0..24, "mon fichier.md#é"), file(35..41, "c")]
+            links("[x](our%20chapter.md#é) [y]( ) [a [b](c)"),
+            [file(0..24, "our chapter.md#é"), file(35..41, "c")]
         );
-        assert_eq!(links("[[#Titre]] [z](zotero://a)"), [(0..10, Link::Wiki("#Titre".into()))]);
-        assert_eq!(web_link("[la doc](mailto:a@b.c) suite"), Some((1..7, 9..21)));
+        assert_eq!(links("[[#Title]] [z](zotero://a)"), [(0..10, Link::Wiki("#Title".into()))]);
+        assert_eq!(web_link("[my doc](mailto:a@b.c) after"), Some((1..7, 9..21)));
         assert!(is_url("https://a.b") && !is_url("https://") && !is_url("https://a b") && !is_url("a.b"));
         let mut flags = vec![0u16; 31];
-        inline("lire [la doc](https://a.b/c#d).", 0, &mut flags);
+        inline("read [my doc](https://a.b/c#d).", 0, &mut flags);
         assert!(
             flags[5] == DIM
                 && flags[6..12].iter().all(|f| *f == LINK)

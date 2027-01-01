@@ -204,21 +204,17 @@ pub fn new_board() -> String {
 mod tests {
     use super::*;
 
-    const BOARD: &str = "---\nkanban: true\n---\n# Projet\n\n## À faire\n\n- [ ] Écrire\n    - [ ] un détail\n- [ ] Relire\n\n## En cours\n\n## Fait\n- [x] Planifier";
+    const BOARD: &str = "---\nkanban: true\n---\n# Project\n\n## To do\n\n- [ ] Café\n    - [ ] a detail\n- [ ] Review\n\n## Doing\n\n## Done\n- [x] Plan";
 
     #[test]
     fn reads_and_moves_cards() {
-        assert!(is_board(BOARD) && is_board("---\nkanban-plugin: basic\n---\n") && !is_board("## À faire\n- [ ] x"));
+        assert!(is_board(BOARD) && is_board("---\nkanban-plugin: basic\n---\n") && !is_board("## To do\n- [ ] x"));
         let all = columns(BOARD);
         let shape: Vec<(&str, Vec<(&str, bool)>)> =
             all.iter().map(|c| (c.title, c.cards.iter().map(|k| (k.text, k.done)).collect())).collect();
         assert_eq!(
             shape,
-            [
-                ("À faire", vec![("Écrire", false), ("Relire", false)]),
-                ("En cours", vec![]),
-                ("Fait", vec![("Planifier", true)])
-            ]
+            [("To do", vec![("Café", false), ("Review", false)]), ("Doing", vec![]), ("Done", vec![("Plan", true)])]
         );
         let titles = |text: &str| {
             columns(text)
@@ -227,47 +223,47 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let moved = move_card(BOARD, (0, 0), (1, usize::MAX)).unwrap();
-        assert_eq!(titles(&moved), [vec!["Relire"], vec!["Écrire"], vec!["Planifier"]]);
+        assert_eq!(titles(&moved), [vec!["Review"], vec!["Café"], vec!["Plan"]]);
         assert!(
-            moved.contains("## En cours\n- [ ] Écrire\n    - [ ] un détail\n\n## Fait")
-                && !moved.contains("    - [ ] un détail\n- [ ] Relire")
+            moved.contains("## Doing\n- [ ] Café\n    - [ ] a detail\n\n## Done")
+                && !moved.contains("    - [ ] a detail\n- [ ] Review")
         );
         let moved = move_card(&moved, (1, 0), (2, usize::MAX)).unwrap();
-        assert!(moved.ends_with("- [x] Planifier\n- [ ] Écrire\n    - [ ] un détail\n"));
+        assert!(moved.ends_with("- [x] Plan\n- [ ] Café\n    - [ ] a detail\n"));
         assert_eq!(
             titles(&move_card(BOARD, (2, 0), (0, 1)).unwrap()),
-            [vec!["Écrire", "Planifier", "Relire"], vec![], vec![]]
+            [vec!["Café", "Plan", "Review"], vec![], vec![]]
         );
-        assert_eq!(titles(&move_card(BOARD, (0, 0), (0, 2)).unwrap())[0], ["Relire", "Écrire"]);
+        assert_eq!(titles(&move_card(BOARD, (0, 0), (0, 2)).unwrap())[0], ["Review", "Café"]);
         assert_eq!(
             (move_card(BOARD, (0, 1), (0, 1)), move_card(BOARD, (0, 1), (0, 2)), move_card(BOARD, (5, 0), (0, 0))),
             (None, None, None)
         );
         assert!(
-            tick(BOARD, (0, 1)).unwrap().contains("- [x] Relire")
-                && tick(BOARD, (2, 0)).unwrap().ends_with("- [ ] Planifier")
+            tick(BOARD, (0, 1)).unwrap().contains("- [x] Review")
+                && tick(BOARD, (2, 0)).unwrap().ends_with("- [ ] Plan")
         );
-        assert!(add_card(BOARD, 1, " Coder ").unwrap().contains("## En cours\n- [ ] Coder\n\n## Fait"));
-        assert!(add_card(BOARD, 2, "Fêter").unwrap().ends_with("- [x] Planifier\n- [ ] Fêter\n"));
-        assert!(retitle(BOARD, (0, 1), "Relire deux fois").unwrap().contains("- [ ] Relire deux fois\n\n## En cours"));
-        assert!(retitle(BOARD, (2, 0), "Prévoir").unwrap().ends_with("- [x] Prévoir"));
-        assert_eq!(titles(&retitle(BOARD, (0, 0), " ").unwrap())[0], ["Relire"]);
+        assert!(add_card(BOARD, 1, " Code ").unwrap().contains("## Doing\n- [ ] Code\n\n## Done"));
+        assert!(add_card(BOARD, 2, "Celebrate").unwrap().ends_with("- [x] Plan\n- [ ] Celebrate\n"));
+        assert!(retitle(BOARD, (0, 1), "Review twice").unwrap().contains("- [ ] Review twice\n\n## Doing"));
+        assert!(retitle(BOARD, (2, 0), "Foresee").unwrap().ends_with("- [x] Foresee"));
+        assert_eq!(titles(&retitle(BOARD, (0, 0), " ").unwrap())[0], ["Review"]);
         assert!(
-            rename_column(BOARD, 1, "En route").unwrap().contains("\n## En route\n\n## Fait")
+            rename_column(BOARD, 1, "On the way").unwrap().contains("\n## On the way\n\n## Done")
                 && rename_column(BOARD, 1, "").is_none()
         );
         assert!(
-            add_column(BOARD, "Plus tard").unwrap().ends_with("- [x] Planifier\n\n## Plus tard\n")
+            add_column(BOARD, "Later").unwrap().ends_with("- [x] Plan\n\n## Later\n")
                 && add_column(BOARD, " ").is_none()
         );
-        assert_eq!(titles(&remove_column(BOARD, 0).unwrap()), [vec![], vec!["Planifier"]]);
-        assert!(remove_column(BOARD, 0).unwrap().starts_with("---\nkanban: true\n---\n# Projet\n\n## En cours"));
-        assert!(remove_column(BOARD, 2).unwrap().ends_with("## En cours\n\n") && remove_column(BOARD, 3).is_none());
+        assert_eq!(titles(&remove_column(BOARD, 0).unwrap()), [vec![], vec!["Plan"]]);
+        assert!(remove_column(BOARD, 0).unwrap().starts_with("---\nkanban: true\n---\n# Project\n\n## Doing"));
+        assert!(remove_column(BOARD, 2).unwrap().ends_with("## Doing\n\n") && remove_column(BOARD, 3).is_none());
         let fresh = new_board();
         assert!(
             is_board(&fresh)
-                && columns(&fresh).iter().map(|c| c.title).collect::<Vec<_>>() == ["À faire", "En cours", "Fait"]
-                && fresh.ends_with("## Fait\n")
+                && columns(&fresh).iter().map(|c| c.title).collect::<Vec<_>>() == ["To do", "Doing", "Done"]
+                && fresh.ends_with("## Done\n")
         );
     }
 
@@ -275,11 +271,11 @@ mod tests {
     fn the_settings_of_the_plugin_stay_at_the_bottom() {
         let settings = "%% kanban:settings\n```\n{\"kanban-plugin\":\"basic\"}\n```\n%%";
         let text =
-            format!("---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] un\n\n\n## B\n\n- [ ] deux\n\n\n\n{settings}");
+            format!("---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] one\n\n\n## B\n\n- [ ] two\n\n\n\n{settings}");
         let removed = remove_column(&text, 1).unwrap();
-        assert_eq!(removed, format!("---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] un\n\n\n{settings}"));
+        assert_eq!(removed, format!("---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] one\n\n\n{settings}"));
         let added = add_column(&text, "C").unwrap();
-        assert!(added.ends_with(&format!("- [ ] deux\n\n\n\n## C\n\n{settings}")), "{added}");
+        assert!(added.ends_with(&format!("- [ ] two\n\n\n\n## C\n\n{settings}")), "{added}");
         let none = remove_column(&removed, 0).unwrap();
         assert_eq!(none, format!("---\nkanban-plugin: basic\n---\n\n{settings}"));
         let again = add_column(&none, "D").unwrap();
@@ -292,21 +288,13 @@ mod tests {
         assert_eq!(tally(&columns("---\nkanban: true\n---\n")), (0, 0));
         assert_eq!(
             (summary(0, 0), summary(1, 1), summary(2, 2)),
-            ("0 ouverte · 0 faite".into(), "1 ouverte · 1 faite".into(), "2 ouvertes · 2 faites".into())
+            ("0 open · 0 done".into(), "1 open · 1 done".into(), "2 open · 2 done".into())
         );
-        assert_eq!(summary(1000, 100_000), "1\u{202f}000 ouvertes · 100\u{202f}000 faites");
+        assert_eq!(summary(1000, 100_000), "1,000 open · 100,000 done");
+        assert_eq!((number(0), number(999), number(1_234_567)), ("0".into(), "999".into(), "1,234,567".into()));
         assert_eq!(
-            (number(0), number(999), number(1_234_567)),
-            ("0".into(), "999".into(), "1\u{202f}234\u{202f}567".into())
-        );
-        assert_eq!(
-            (
-                heading(BOARD),
-                heading("# Un `titre`  \n"),
-                heading("## Non"),
-                heading("---\nkanban: true\n---\n\n#  \n")
-            ),
-            (Some("Projet"), Some("Un `titre`"), None, None)
+            (heading(BOARD), heading("# A `title`  \n"), heading("## No"), heading("---\nkanban: true\n---\n\n#  \n")),
+            (Some("Project"), Some("A `title`"), None, None)
         );
     }
 
@@ -334,14 +322,14 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let (text, at) = carry(BOARD, (0, 1), (0, 1)).unwrap();
-        assert_eq!((titles(&text)[0].clone(), at), (vec!["Relire".to_string(), "Écrire".to_string()], (0, 2)));
+        assert_eq!((titles(&text)[0].clone(), at), (vec!["Review".to_string(), "Café".to_string()], (0, 2)));
         let (text, at) = carry(&text, (0, 2), (1, 0)).unwrap();
         assert_eq!(
             (titles(&text), at),
-            (vec![vec!["Relire".to_string()], vec!["Écrire".to_string()], vec!["Planifier".to_string()]], (1, 1))
+            (vec![vec!["Review".to_string()], vec!["Café".to_string()], vec!["Plan".to_string()]], (1, 1))
         );
         let (text, at) = carry(&text, (1, 1), (1, 0)).unwrap();
-        assert_eq!((titles(&text)[2].clone(), at), (vec!["Écrire".to_string(), "Planifier".to_string()], (2, 1)));
+        assert_eq!((titles(&text)[2].clone(), at), (vec!["Café".to_string(), "Plan".to_string()], (2, 1)));
         assert!(
             carry(BOARD, (0, 1), (0, -1)).is_none()
                 && carry(BOARD, (0, 2), (0, 1)).is_none()

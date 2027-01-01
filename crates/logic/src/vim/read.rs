@@ -230,7 +230,7 @@ mod tests {
 
     #[test]
     fn the_default_line_search_agrees_with_the_fast_one() {
-        let text = "a\n\r\nété 👨‍👩‍👧\r\n\nfin";
+        let text = "a\n\r\ncafé 👨‍👩‍👧\r\n\nend";
         let fast = StrText { text, cursor: 0 };
         for at in (0..=text.len()).filter(|&i| text.is_char_boundary(i)) {
             assert_eq!(line(&Plain(text), at), line(&fast, at), "at {at}");
@@ -239,9 +239,9 @@ mod tests {
 
     #[test]
     fn an_edited_text_reads_like_the_text_after_the_edit() {
-        let base = StrText { text: "un deux\ntrois", cursor: 0 };
+        let base = StrText { text: "on four\nthree", cursor: 0 };
         let edited = Edited { base: &base, range: 3..8, with: "é\n" };
-        let whole = "un é\ntrois";
+        let whole = "on é\nthree";
         assert_eq!(edited.len(), whole.len());
         let cuts: Vec<usize> = (0..=whole.len()).filter(|&i| whole.is_char_boundary(i)).collect();
         for &a in &cuts {

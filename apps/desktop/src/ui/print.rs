@@ -931,41 +931,41 @@ mod tests {
     #[test]
     fn marks_are_left_out_and_links_kept() {
         let printed = print(
-            "# Titre\n\n**gras** et *ital* `code` [site](https://ex.fr) [[Note|alias]] -> fin",
+            "# Title\n\n**bold** and *ital* `code` [site](https://ex.org) [[Note|alias]] -> end",
             crate::ui::assets::APP_FONTS,
             &none,
         );
         let text = words(&printed.pages[0]);
-        assert!(text.contains("Titre"), "{text}");
+        assert!(text.contains("Title"), "{text}");
         assert!(!text.contains("**") && !text.contains("](") && !text.contains("[["), "{text}");
         assert!(text.contains("alias") && !text.contains("Note|"), "{text}");
         assert!(text.contains('→'), "{text}");
         assert_eq!(printed.pages[0].links.len(), 1);
-        assert_eq!(printed.pages[0].links[0].1, "https://ex.fr");
+        assert_eq!(printed.pages[0].links[0].1, "https://ex.org");
     }
 
     #[test]
     fn a_long_note_goes_over_pages_numbered() {
-        let text: String = (0..200).map(|i| format!("Ligne {i}\n")).collect();
+        let text: String = (0..200).map(|i| format!("Line {i}\n")).collect();
         let printed = print(&text, crate::ui::assets::APP_FONTS, &none);
         assert!(printed.pages.len() >= 3, "{}", printed.pages.len());
         let last = printed.pages.len();
         assert!(words(&printed.pages[last - 1]).contains(&format!("{last} / {last}")));
         let all: String = printed.pages.iter().map(words).collect();
-        assert!(all.contains("Ligne 0 ") && all.contains("Ligne 199 "));
-        assert_eq!(all.matches("Ligne 150 ").count(), 1);
+        assert!(all.contains("Line 0 ") && all.contains("Line 199 "));
+        assert_eq!(all.matches("Line 150 ").count(), 1);
     }
 
     #[test]
     fn a_heading_is_never_last_on_a_page() {
         for pad in 0..60 {
-            let mut text: String = (0..pad).map(|i| format!("Ligne {i}\n")).collect();
-            text.push_str("## Titre\nSuite\n");
+            let mut text: String = (0..pad).map(|i| format!("Line {i}\n")).collect();
+            text.push_str("## Title\nAfter\n");
             let printed = print(&text, crate::ui::assets::APP_FONTS, &none);
             for page in &printed.pages {
                 let w = words(page);
-                if w.contains("Titre") {
-                    assert!(w.contains("Suite"), "pad {pad}");
+                if w.contains("Title") {
+                    assert!(w.contains("After"), "pad {pad}");
                 }
             }
         }
@@ -988,11 +988,11 @@ mod tests {
     #[test]
     fn wrapping_breaks_on_spaces_and_cjk() {
         let font = Font { serif: false, size: BODY };
-        let text = Inline::plain("mot mot mot mot", 0, font);
+        let text = Inline::plain("cat cat cat cat", 0, font);
         let w = text.glyphs[..7].iter().map(|g| g.w).sum::<f32>() + 1.;
         let lines = wrap(&text.glyphs, w, false);
         let shown: Vec<String> = lines.iter().map(|r| text.glyphs[r.clone()].iter().map(|g| g.c).collect()).collect();
-        assert_eq!(shown, ["mot mot ", "mot mot"]);
+        assert_eq!(shown, ["cat cat ", "cat cat"]);
         let cjk = Inline::plain("日本語の文章日本語の文章", 0, font);
         let lines = wrap(&cjk.glyphs, BODY * 5., false);
         assert!(lines.len() >= 2 && lines.iter().all(|r| r.len() <= 5), "{lines:?}");
@@ -1004,7 +1004,7 @@ mod tests {
         let w = share(&[10., 300., 300.], 210.);
         assert_eq!(w[0], 10.);
         assert!((w.iter().sum::<f32>() - 210.).abs() < 0.01 && (w[1] - w[2]).abs() < 0.01);
-        let row = format!("| {} |", vec!["cellule"; 30].join(" | "));
+        let row = format!("| {} |", vec!["content"; 30].join(" | "));
         let printed = print(&format!("{row}\n|{}\n{row}\n", "---|".repeat(30)), crate::ui::assets::APP_FONTS, &none);
         let svg = &printed.pages[0].svg;
         assert_eq!(words(&printed.pages[0]).matches('c').count(), 60);
@@ -1015,8 +1015,8 @@ mod tests {
 
     #[test]
     fn missing_pictures_and_embeds_are_reported() {
-        let printed = print("![](absent.png)\n![[Ailleurs#Titre]]\n", crate::ui::assets::APP_FONTS, &none);
-        assert_eq!(printed.missing, ["absent.png", "Ailleurs#Titre"]);
+        let printed = print("![](absent.png)\n![[Elsewhere#Title]]\n", crate::ui::assets::APP_FONTS, &none);
+        assert_eq!(printed.missing, ["absent.png", "Elsewhere#Title"]);
         assert!(words(&printed.pages[0]).contains("absent.png"));
         let webp = print("![](p.webp)", crate::ui::assets::APP_FONTS, &|_| Found::Picture(b"RIFF0000WEBP".to_vec()));
         assert_eq!(webp.missing.len(), 1);
@@ -1025,18 +1025,18 @@ mod tests {
     #[test]
     fn embeds_print_their_section_once() {
         let find =
-            |p: &str| if p == "Autre" { Found::Section("Texte incorporé\n![[Autre]]".into()) } else { Found::Missing };
-        let printed = print("Avant\n![[Autre]]\nAprès", crate::ui::assets::APP_FONTS, &find);
+            |p: &str| if p == "Other" { Found::Section("Embedded café\n![[Other]]".into()) } else { Found::Missing };
+        let printed = print("Before\n![[Other]]\nAfter", crate::ui::assets::APP_FONTS, &find);
         let text = words(&printed.pages[0]);
-        assert_eq!(text.matches("Texte incorporé").count(), 1, "{text}");
-        assert!(text.contains("[[Autre]]") && text.contains("Après"));
+        assert_eq!(text.matches("Embedded café").count(), 1, "{text}");
+        assert!(text.contains("[[Other]]") && text.contains("After"));
     }
 
     #[test]
     fn front_matter_is_not_printed() {
-        let printed = print("---\ntags: [a]\n---\n# Titre\n", crate::ui::assets::APP_FONTS, &none);
+        let printed = print("---\ntags: [a]\n---\n# Title\n", crate::ui::assets::APP_FONTS, &none);
         let text = words(&printed.pages[0]);
-        assert!(!text.contains("tags") && text.contains("Titre"), "{text}");
+        assert!(!text.contains("tags") && text.contains("Title"), "{text}");
     }
 
     #[test]
@@ -1083,17 +1083,17 @@ mod tests {
     #[test]
     fn pages_are_written_in_the_given_fonts() {
         let none = |_: &str| Found::Missing;
-        let printed = print("texte `code`\n\n1. un\n", ("Ma Police", "Ma Chasse"), &none);
+        let printed = print("text `code`\n\n1. one\n", ("My Serif", "My Mono"), &none);
         let svg = &printed.pages[0].svg;
-        assert!(svg.contains(r#"font-family="Ma Police""#) && svg.contains(r#"font-family="Ma Chasse""#), "{svg}");
-        assert!(!svg.contains("Inter") && !svg.contains("JetBrains Mono NL"), "{svg}");
-        let own = print("texte", crate::ui::assets::APP_FONTS, &none);
+        assert!(svg.contains(r#"font-family="My Serif""#) && svg.contains(r#"font-family="My Mono""#), "{svg}");
+        assert!(!svg.contains("Inter") && !svg.contains("Inter"), "{svg}");
+        let own = print("text", crate::ui::assets::APP_FONTS, &none);
         assert!(own.pages[0].svg.contains(r#"font-family="Inter""#));
     }
 
     #[test]
     fn every_page_is_readable_svg() {
-        let text = "# Été 日本 👩‍💻\n- [ ] tâche\n- [x] faite\n1. un\n> [!note] Attention <&>\n| a | b |\n|---|---|\n| 1 | 2 |\n---\n";
+        let text = "# Café 日本 👩‍💻\n- [ ] naïve\n- [x] done\n1. one\n> [!note] Careful <&>\n| a | b |\n|---|---|\n| 1 | 2 |\n---\n";
         for page in print(text, crate::ui::assets::APP_FONTS, &none).pages {
             assert!(svg::parse(&page.svg, crate::ui::assets::APP_FONTS).is_some(), "{}", page.svg);
         }

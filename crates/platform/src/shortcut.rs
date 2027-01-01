@@ -95,7 +95,7 @@ mod tests {
 
     #[test]
     fn gnome_keys_are_spelled_like_the_others() {
-        assert_eq!(spell_keys("<Super><Shift>n"), "Super+Maj+N");
+        assert_eq!(spell_keys("<Super><Shift>n"), "Super+Shift+N");
         assert_eq!(spell_keys("<Primary><Alt>space"), "Ctrl+Alt+Space");
         assert_eq!(spell_keys("F9"), "F9");
     }
@@ -111,7 +111,7 @@ mod tests {
             std::env::set_var("GSETTINGS_BACKEND", "keyfile");
             std::env::set_var("XDG_CONFIG_HOME", &*dir);
         }
-        assert_eq!(gnome_shortcut("/usr/bin/stacks --capture"), Some(Shortcut::Bound("Super+Maj+N".into())));
+        assert_eq!(gnome_shortcut("/usr/bin/stacks --capture"), Some(Shortcut::Bound("Super+Shift+N".into())));
         let saved = fs::read_to_string(dir.join("glib-2.0/settings/keyfile")).unwrap();
         assert!(
             saved.contains("command='/usr/bin/stacks --capture'") && saved.contains("binding='<Super><Shift>n'"),

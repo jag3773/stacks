@@ -7,7 +7,6 @@ use library::{
         style_info,
     },
 };
-use logic::lang::in_english;
 use notes::item;
 use serde_json::json;
 
@@ -228,7 +227,7 @@ fn a_note_style_writes_the_text_of_a_footnote() {
 #[test]
 fn a_text_that_is_not_a_style_is_refused() {
     let refused = |xml: &str| CslProcessor::new(xml, &[], None).err().unwrap();
-    assert!(in_english(|| refused("<locale/>").to_string()).contains("isn't a CSL style"));
+    assert!(refused("<locale/>").to_string().contains("isn't a CSL style"));
     assert!(matches!(refused("<style class=\"note\">"), CslError::NotAStyle(_)));
     assert!(matches!(refused(""), CslError::NotAStyle(_)));
     let locale = CslProcessor::new(NOTE, &["<style/>"], None).err();
@@ -269,5 +268,5 @@ fn a_locale_file_is_known_by_its_language() {
 
 #[test]
 fn incomplete_records_are_listed_with_what_they_lack() {
-    assert_eq!(in_english(|| incomplete(&[undated(), book()])), ["doeUndatedBook: issued"]);
+    assert_eq!(incomplete(&[undated(), book()]), ["doeUndatedBook: issued"]);
 }

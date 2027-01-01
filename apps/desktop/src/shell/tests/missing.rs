@@ -32,7 +32,7 @@ fn a_missing_note_is_created_in_the_folder_of_its_link(cx: &mut TestAppContext) 
     assert!(!root.join("ideas").exists() || cfg!(any(windows, target_os = "macos")));
     from_plan(cx);
     assert_eq!(follow(&shell, cx, "../../out"), Some(plan.clone()));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Ce lien ne nomme aucune note")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "This link names no note")));
 }
 
 #[gpui::test]
@@ -76,7 +76,7 @@ fn a_note_comes_back_from_the_trash_to_its_folder(cx: &mut TestAppContext) {
 fn a_file_that_is_not_there_does_not_become_a_note(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "missing-file");
     let alpha = root.join("Alpha.md");
-    fs::write(&alpha, "---\nattachments: [\"[[gone.pdf]]\"]\n---\n# Alpha\n![[lost.png]] [[Absente]]\n").unwrap();
+    fs::write(&alpha, "---\nattachments: [\"[[gone.pdf]]\"]\n---\n# Alpha\n![[lost.png]] [[Absent]]\n").unwrap();
     fs::write(root.join("notes.txt.md"), "# Notes\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     settle(cx);
@@ -86,8 +86,8 @@ fn a_file_that_is_not_there_does_not_become_a_note(cx: &mut TestAppContext) {
         assert_eq!(follow(&shell, cx, link), Some(alpha.clone()), "{link}");
     }
     assert_eq!(fs::read_dir(&*root).unwrap().count(), before, "a note or a folder was made");
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "gone.pdf n'est pas dans le coffre")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "gone.pdf is not in the vault")));
     let said = |link| shell.read_with(cx, |_, _| super::super::missing::not_there(link));
-    assert_eq!((said("d/gone.pdf"), said("Absente")), ("Fichier introuvable", "Pas encore créée"));
+    assert_eq!((said("d/gone.pdf"), said("Absent")), ("File not found", "Not created yet"));
     assert_eq!(follow(&shell, cx, "notes.txt"), Some(root.join("notes.txt.md")));
 }

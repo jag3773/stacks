@@ -20,15 +20,15 @@ fn layout_reuse_matches_full_layout(cx: &mut TestAppContext) {
         (seed % n as u64) as usize
     };
     let table = |rows: usize| {
-        let body: String = (0..rows).map(|i| format!("| {i} | produit {} | note, {i} |\n", i % 7)).collect();
-        format!("| id | produit | note |\n| --- | --- | --- |\n{body}")
+        let body: String = (0..rows).map(|i| format!("| {i} | product {} | note, {i} |\n", i % 7)).collect();
+        format!("| id | product | note |\n| --- | --- | --- |\n{body}")
     };
     let docs = [
-        format!("# Titre\n\nUn paragraphe.\n\n- liste un\n- liste deux\n\n> [!NOTE]\n> une note\n> suite\n\n{}\ntexte après\n\n1. un\n2. deux\n", table(6)),
-        format!("# Gros\n\navant\n\n{}\naprès\n\n> citation\n\n- fin\n", table(grid::BIG + 40)),
-        "# Code\n\n```rust\nfn main() {}\n```\n\ntexte\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n".to_string(),
-        "texte seul\n\n---\n\n## deux\n\n- [ ] tâche\n- [x] faite\n".to_string(),
-        "# Formules\n\navant\n\n| a | b | c |\n| --- | --- | --- |\n| 1 | 2 | =A+B |\n| 3 | 4 | =sum(above) |\n| x | =C1*2 | =B9 |\n\naprès\n".to_string(),
+        format!("# Title\n\nA paragraph.\n\n- list one\n- list two\n\n> [!NOTE]\n> a note\n> more\n\n{}\ntext after\n\n1. one\n2. two\n", table(6)),
+        format!("# Huge\n\nfirst\n\n{}\nnaïve\n\n> citation\n\n- end\n", table(grid::BIG + 40)),
+        "# Code\n\n```rust\nfn main() {}\n```\n\nwords\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n".to_string(),
+        "words alone\n\n---\n\n## two\n\n- [ ] café\n- [x] done\n".to_string(),
+        "# Formulas\n\nfirst\n\n| a | b | c |\n| --- | --- | --- |\n| 1 | 2 | =A+B |\n| 3 | 4 | =sum(above) |\n| x | =C1*2 | =B9 |\n\nafter\n".to_string(),
     ];
     let pieces = [
         "a",
@@ -45,21 +45,21 @@ fn layout_reuse_matches_full_layout(cx: &mut TestAppContext) {
         "---",
         "![](x.png)",
         "|",
-        "texte",
+        "words",
         "\n",
         "\n\n",
         "=",
         "=sum(above)",
         "=B*C",
         "=1/0",
-        "\n\n![[Inconnue]]\n\n",
-        "![[Cas#Haut]]",
+        "\n\n![[Unknown]]\n\n",
+        "![[Case#Top]]",
     ];
     let keys = ["enter", "backspace", "delete", "left", "right", "up", "down", "home", "end", "tab"];
     let (mut full, mut reused, mut inside) = (0, 0, 0);
     for (n, doc) in docs.into_iter().enumerate() {
         let len = doc.len();
-        let pieces: Vec<&str> = if n == 1 { vec!["a", "é", " ", "texte", "x y", "12", ","] } else { pieces.to_vec() };
+        let pieces: Vec<&str> = if n == 1 { vec!["a", "é", " ", "words", "x y", "12", ","] } else { pieces.to_vec() };
         let keys: Vec<&str> =
             if n == 1 { vec!["left", "right", "up", "down", "end", "backspace"] } else { keys.to_vec() };
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(doc, len / 2, cx)));

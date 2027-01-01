@@ -15,16 +15,16 @@ fn choose(cx: &mut gpui::VisualTestContext, index: usize) {
 #[gpui::test]
 fn sharing_notes_uses_the_whole_live_document(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "sharing-note");
-    let source = root.join("Été.md");
-    fs::write(&source, "# Été\n\n**Bonjour** 😀").unwrap();
+    let source = root.join("Café.md");
+    fs::write(&source, "# Café\n\n**Hello** 😀").unwrap();
     shell.update_in(cx, |s, window, cx| s.open_from_nav(&source, window, cx));
     cx.simulate_keystrokes("secondary-end");
-    cx.simulate_input("\n- [x] nouveau");
+    cx.simulate_input("\n- [x] new");
     cx.simulate_keystrokes("shift-home");
     let before = state(&shell, cx);
     assert!(before.1);
     let disk = fs::read_to_string(&source).unwrap();
-    let plain = "Été\n\nBonjour 😀\n- [x] nouveau";
+    let plain = "Café\n\nHello 😀\n- [x] new";
     settle(cx);
     let button = cx.debug_bounds("copy-all").unwrap();
     cx.simulate_click(button.center(), gpui::Modifiers::none());
@@ -34,7 +34,7 @@ fn sharing_notes_uses_the_whole_live_document(cx: &mut TestAppContext) {
     assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), before.2);
     choose(cx, 1);
     assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), plain);
-    for (index, name, expected) in [(2, "copie été.md", before.2.as_str()), (3, "copie été.txt", plain)] {
+    for (index, name, expected) in [(2, "copy café.md", before.2.as_str()), (3, "copy café.txt", plain)] {
         choose(cx, index);
         assert!(cx.did_prompt_for_new_path());
         let destination = root.join(name);
@@ -47,16 +47,16 @@ fn sharing_notes_uses_the_whole_live_document(cx: &mut TestAppContext) {
     }
     choose(cx, 4);
     assert!(cx.did_prompt_for_new_path());
-    cx.simulate_new_path_selection(|_| Some(root.join("copie.pdf")));
+    cx.simulate_new_path_selection(|_| Some(root.join("copy.pdf")));
     settle(cx);
-    assert!(fs::read(root.join("copie.pdf")).unwrap().starts_with(b"%PDF-"));
+    assert!(fs::read(root.join("copy.pdf")).unwrap().starts_with(b"%PDF-"));
     assert_eq!(state(&shell, cx), before);
     assert_eq!(fs::read_to_string(&source).unwrap(), disk);
     choose(cx, 2);
     cx.simulate_new_path_selection(|_| Some(source.clone()));
     settle(cx);
-    assert_eq!(fs::read_to_string(root.join("Été 2.md")).unwrap(), before.2);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Été 2.md")));
+    assert_eq!(fs::read_to_string(root.join("Café 2.md")).unwrap(), before.2);
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "Café 2.md")));
     assert_eq!((state(&shell, cx), fs::read_to_string(&source).unwrap()), (before.clone(), disk.clone()));
     choose(cx, 2);
     cx.simulate_new_path_selection(|_| None);
@@ -81,7 +81,7 @@ fn sharing_empty_drafts_and_pending_dialogs(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| {
         s.add_pane(Side::Right, window, cx);
     });
-    for text in ["", "# 未保存 😀\n\ntexte\nmultiligne"] {
+    for text in ["", "# 未保存 😀\n\ntext\nmultiline"] {
         shell.update_in(cx, |s, window, cx| s.focus_group(0, window, cx));
         shell.update_in(cx, |s, window, cx| s.new_note_in(Some(root.clone()), window, cx));
         if !text.is_empty() {
@@ -236,24 +236,22 @@ fn sharing_menu_fits_themes_and_narrow_windows(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn sharing_keys_target_the_active_pane(cx: &mut TestAppContext) {
-    logic::lang::in_english(|| {
-        let (root, shell, cx, _config) = start(cx, "sharing-panes");
-        fs::write(root.join("Left.md"), "# Left\n").unwrap();
-        fs::write(root.join("Right.md"), "# Right\n").unwrap();
-        cx.simulate_resize(size(px(1400.), px(800.)));
-        shell.update_in(cx, |s, window, cx| {
-            s.open_from_nav(&root.join("Left.md"), window, cx);
-            assert!(s.add_pane(Side::Right, window, cx));
-            s.open_from_nav(&root.join("Right.md"), window, cx);
-            s.focus_group(0, window, cx);
-        });
-        choose(cx, 0);
-        assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "# Left\n");
-        shell.update_in(cx, |s, window, cx| s.focus_group(1, window, cx));
-        choose(cx, 0);
-        assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "# Right\n");
-        cx.simulate_keystrokes("secondary-alt-e");
-        assert_eq!(shell.read_with(cx, |s, cx| s.menu_groups(cx).concat()[0].0), "Copy note as Markdown");
-        cx.simulate_keystrokes("escape");
+    let (root, shell, cx, _config) = start(cx, "sharing-panes");
+    fs::write(root.join("Left.md"), "# Left\n").unwrap();
+    fs::write(root.join("Right.md"), "# Right\n").unwrap();
+    cx.simulate_resize(size(px(1400.), px(800.)));
+    shell.update_in(cx, |s, window, cx| {
+        s.open_from_nav(&root.join("Left.md"), window, cx);
+        assert!(s.add_pane(Side::Right, window, cx));
+        s.open_from_nav(&root.join("Right.md"), window, cx);
+        s.focus_group(0, window, cx);
     });
+    choose(cx, 0);
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "# Left\n");
+    shell.update_in(cx, |s, window, cx| s.focus_group(1, window, cx));
+    choose(cx, 0);
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "# Right\n");
+    cx.simulate_keystrokes("secondary-alt-e");
+    assert_eq!(shell.read_with(cx, |s, cx| s.menu_groups(cx).concat()[0].0), "Copy note as Markdown");
+    cx.simulate_keystrokes("escape");
 }

@@ -4,26 +4,26 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let shell = &j.shell;
     let text = |cx: &mut gpui::VisualTestContext| j.text(cx);
     let cursors = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).cursors());
-    j.load(cx, "un chat\nun chien\nun rat", 0);
+    j.load(cx, "my cat\nmy hound\nmy rat", 0);
     cx.simulate_keystrokes("secondary-d secondary-d secondary-d");
     assert_eq!(cursors(cx), 3);
     cx.simulate_keystrokes("secondary-d");
     assert_eq!(cursors(cx), 3);
-    cx.simulate_input("le");
-    assert_eq!(text(cx), "le chat\nle chien\nle rat");
+    cx.simulate_input("no");
+    assert_eq!(text(cx), "no cat\nno hound\nno rat");
     cx.simulate_keystrokes("end");
     cx.simulate_input("s !");
     cx.simulate_keystrokes("backspace backspace home delete");
-    assert_eq!((text(cx), cursors(cx)), ("e chats\ne chiens\ne rats".to_string(), 3));
+    assert_eq!((text(cx), cursors(cx)), ("o cats\no hounds\no rats".to_string(), 3));
     cx.simulate_keystrokes("shift-end secondary-b");
-    assert_eq!(text(cx), "**e chats**\n**e chiens**\n**e rats**");
+    assert_eq!(text(cx), "**o cats**\n**o hounds**\n**o rats**");
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!((text(cx), cursors(cx)), ("e chats\ne chiens\ne rats".to_string(), 1));
-    j.load(cx, "un chat\nun chien\nun rat", 0);
+    assert_eq!((text(cx), cursors(cx)), ("o cats\no hounds\no rats".to_string(), 1));
+    j.load(cx, "my cat\nmy hound\nmy rat", 0);
     cx.simulate_keystrokes("secondary-d secondary-d escape");
     assert_eq!(cursors(cx), 1);
     cx.simulate_input("X");
-    assert_eq!(text(cx), "un chat\nX chien\nun rat");
+    assert_eq!(text(cx), "my cat\nX hound\nmy rat");
     j.load(cx, "ab\ncd", 0);
     let middle = cx.update(|window, _| window.viewport_size());
     cx.simulate_mouse_down(
@@ -35,19 +35,19 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_input("X");
     assert_eq!((text(cx).matches('X').count(), cursors(cx)), (2, 2));
     cx.simulate_keystrokes("escape");
-    j.load(cx, "- un mot ici\nfin", 5);
+    j.load(cx, "- an owl now\nend", 5);
     cx.simulate_keystrokes("shift-right shift-right shift-right secondary-shift-m");
-    cx.simulate_input("à revoir");
-    assert_eq!(text(cx), "- un {==mot==}{>>à revoir<<} ici\nfin");
+    cx.simulate_input("to review");
+    assert_eq!(text(cx), "- an {==owl==}{>>to review<<} now\nend");
     cx.simulate_keystrokes("down secondary-shift-m");
     cx.simulate_input("ok");
-    assert_eq!(text(cx), "- un {==mot==}{>>à revoir<<} ici\n{==fin==}{>>ok<<}");
+    assert_eq!(text(cx), "- an {==owl==}{>>to review<<} now\n{==end==}{>>ok<<}");
     cx.run_until_parked();
     let view = cx.update(|window, _| window.viewport_size());
     cx.simulate_click(point(view.width - px(150.), px(125.)), gpui::Modifiers::none());
     assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).position() == 17));
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.resolve_comment(34, cx)));
-    assert_eq!(text(cx), "- un {==mot==}{>>à revoir<<} ici\nfin");
+    assert_eq!(text(cx), "- an {==owl==}{>>to review<<} now\nend");
     cx.simulate_keystrokes("secondary-z");
     let seen = |cx: &mut gpui::VisualTestContext, at: usize| {
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.place_cursor(at, cx)));
@@ -57,9 +57,9 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     assert_eq!((seen(cx, 40), seen(cx, 0), seen(cx, 8)), (Some(1), None, Some(0)));
     cx.simulate_keystrokes("secondary-shift-m");
     cx.run_until_parked();
-    assert_eq!(text(cx), "- un mot ici\n{==fin==}{>>ok<<}");
+    assert_eq!(text(cx), "- an owl now\n{==end==}{>>ok<<}");
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!(text(cx), "- un {==mot==}{>>à revoir<<} ici\n{==fin==}{>>ok<<}");
+    assert_eq!(text(cx), "- an {==owl==}{>>to review<<} now\n{==end==}{>>ok<<}");
     cx.run_until_parked();
     let corner = cx.update(|window, _| window.viewport_size());
     let badge = cx.debug_bounds("comments-badge").unwrap();
@@ -68,21 +68,21 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_click(badge.center(), gpui::Modifiers::none());
     assert!(!closed && shell.read_with(cx, |s, _| s.comments_shut));
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("commentaires");
+    cx.simulate_input("comments");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("revoir");
+    cx.simulate_input("review");
     cx.simulate_keystrokes("enter");
     assert!(
         shell
             .read_with(cx, |s, cx| s.palette.is_none() && !s.comments_shut && s.pane().editor.read(cx).position() == 5)
     );
     cx.simulate_keystrokes("secondary-shift-m");
-    assert_eq!(text(cx), "- un mot ici\n{==fin==}{>>ok<<}");
+    assert_eq!(text(cx), "- an owl now\n{==end==}{>>ok<<}");
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!(text(cx), "- un {==mot==}{>>à revoir<<} ici\n{==fin==}{>>ok<<}");
+    assert_eq!(text(cx), "- an {==owl==}{>>to review<<} now\n{==end==}{>>ok<<}");
     let kept = text(cx);
     let many = |n: usize| {
-        format!("# T\n\n{}\n", (0..n).map(|i| format!("mot{{=={i}==}}{{>>c{i}<<}}")).collect::<Vec<_>>().join(" "))
+        format!("# T\n\n{}\n", (0..n).map(|i| format!("owl{{=={i}==}}{{>>c{i}<<}}")).collect::<Vec<_>>().join(" "))
     };
     let mut seen = Vec::new();
     for n in [1, 9, 10, 12, 120] {
@@ -177,10 +177,10 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
         cx.notify();
     });
     cx.run_until_parked();
-    j.load(cx, "rien", 0);
+    j.load(cx, "none", 0);
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("commentaires");
+    cx.simulate_input("comments");
     cx.simulate_keystrokes("enter");
-    assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Info, "commentaires")));
+    assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Info, "comments")));
     shell.update(cx, |s, _| s.toasts.clear());
 }

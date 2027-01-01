@@ -190,7 +190,6 @@ fn plain(node: &Yaml) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lang::in_english;
 
     #[test]
     fn what_is_not_a_base_says_why() {
@@ -214,9 +213,8 @@ mod tests {
             ("formulas: x", "formulas must be a mapping"),
         ] {
             let error = parse_base(yaml).unwrap_err();
-            assert_eq!(in_english(|| error.to_string()), why, "{yaml}");
+            assert_eq!(error.to_string(), why, "{yaml}");
         }
-        assert_eq!(parse_base("views: {}").unwrap_err().to_string(), "views doit être une liste");
         assert_eq!(parse_base("{}"), Ok(BaseConfig::default()));
     }
 }

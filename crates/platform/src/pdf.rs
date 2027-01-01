@@ -68,7 +68,7 @@ mod tests {
         let (pdf, outlined) = document(
             &[(tree(), vec![([1., 2., 3., 4.], "https://ex.fr".into())]), (tree(), vec![])],
             (100., 50.),
-            "Titre",
+            "Title",
         )
         .unwrap();
         assert!(outlined.is_empty());

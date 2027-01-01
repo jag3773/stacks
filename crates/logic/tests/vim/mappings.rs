@@ -38,11 +38,11 @@ fn a_mapping_that_never_ends_is_left_out() {
 
 #[test]
 fn a_mapping_is_one_undo_step() {
-    let mut e = Editor::with_vimrc("|un deux", "nmap Q cwfin<Esc>wx\nnmap S ddp");
+    let mut e = Editor::with_vimrc("|on four", "nmap Q cwend<Esc>wx\nnmap S ddp");
     e.press("Q");
-    assert_eq!(e.marked(), "fin |eux");
+    assert_eq!(e.marked(), "end |our");
     e.press("u");
-    assert_eq!(e.text, "un deux");
+    assert_eq!(e.text, "on four");
     let mut e = Editor::with_vimrc("|a\nb", "nmap S ddp");
     assert_eq!(e.press("S").marked(), "b\n|a");
     assert_eq!(e.press("u").text, "a\nb");
@@ -103,7 +103,7 @@ fn a_mapping_may_run_a_command() {
 #[test]
 fn what_the_file_may_hold() {
     let rc = parse_vimrc(
-        "\u{feff}\" mes touches\r\n\r\n  nmap <Space>é :w<CR>\r\n:nnoremap <C-a> 0\r\nset clipboard=unnamed\r\nvmap <lt> <Bar><Bslash>\r\n",
+        "\u{feff}\" my keys\r\n\r\n  nmap <Space>é :w<CR>\r\n:nnoremap <C-a> 0\r\nset clipboard=unnamed\r\nvmap <lt> <Bar><Bslash>\r\n",
     );
     assert!(rc.clipboard_unnamed);
     assert_eq!((rc.mappings.len(), rc.warnings.len()), (2, 1));

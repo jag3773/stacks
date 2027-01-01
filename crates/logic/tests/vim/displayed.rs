@@ -77,14 +77,14 @@ fn arrows_and_the_other_end_in_a_selection() {
 
 #[test]
 fn a_selection_made_with_the_pointer_is_a_visual_one() {
-    let mut e = Editor::new("|un deux trois");
+    let mut e = Editor::new("|on four three");
     let text = e.text.clone();
     e.state.select(3..7, false, &StrText { text: &text, cursor: 7 });
     assert_eq!((e.state.mode(), e.state.head(), e.state.backwards()), (V, Some(6), false));
     e.mode = V;
     e.press("d");
-    assert_eq!(e.marked(), "un | trois");
-    e.state.select(0..2, true, &StrText { text: "un  trois", cursor: 0 });
+    assert_eq!(e.marked(), "on | three");
+    e.state.select(0..2, true, &StrText { text: "on  three", cursor: 0 });
     assert_eq!((e.state.head(), e.state.backwards()), (Some(0), true));
 }
 

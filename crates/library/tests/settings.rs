@@ -68,7 +68,7 @@ fn defaults_are_the_plugins_written_the_same_way() {
 fn a_round_trip_keeps_every_value_and_the_keys_it_does_not_know() {
     let written = json!({
         "referencesFolder": "Sources", "zNew": [1, { "b": 2.5, "a": null }], "aNew": "é",
-        "propertyNames": { "title": "name", "mood": "humeur" }, "healthStaleDays": 30.5,
+        "propertyNames": { "title": "name", "mood": "feeling" }, "healthStaleDays": 30.5,
         "exportFormat": "biblatex", "citeFormat": "both",
         "zoteroImport": { "zoteroWins": true, "later": 1, "collections": {
             "Own": { "kind": "drop" }, "To read": { "kind": "status", "status": "queued" }, "Kept": { "kind": "collection" }
