@@ -191,18 +191,19 @@ mod tests {
         assert_eq!(large, Err(BucketError::TooLarge));
     }
 
-    /// Twenty at once, of 100 ms each, in six places: the last waits longer than its own timeout, and is not late.
+    /// Sixty at once, of 300 ms each, in six places: the last wait longer than their own timeout, and are not late. That
+    /// timeout is far more than one takes: a busy computer stalls for a good part of a second.
     #[test]
     fn six_go_at_once_and_waiting_for_a_place_is_not_counted() {
-        let (address, most) = serve(Duration::from_millis(100));
+        let (address, most) = serve(Duration::from_millis(300));
         let web = Web::new(Policy::PostQuantum).unwrap();
         // Dropped before it is answered: its place comes back.
         drop(web.send(request(Method::Get, &address, b"")));
-        let timed = Request { timeout_ms: 250, ..request(Method::Get, &address, b"") };
+        let timed = Request { timeout_ms: 2_000, ..request(Method::Get, &address, b"") };
         let start = Instant::now();
-        let answers = block_on(join_all((0..20).map(|_| web.send(timed.clone()))));
-        assert!(start.elapsed() > Duration::from_millis(300), "some had to wait");
-        // A busy computer may make one late; most are not, and would be if the wait counted.
+        let answers = block_on(join_all((0..60).map(|_| web.send(timed.clone()))));
+        assert!(start.elapsed() > Duration::from_millis(2_500), "some waited longer than their timeout");
+        // A third of them would be, if the wait counted.
         let late = answers.iter().filter(|answer| answer.is_err()).count();
         assert!(late <= 4, "{late} were late");
         assert!((2..=AT_ONCE).contains(&most.load(SeqCst)), "{most:?}");
