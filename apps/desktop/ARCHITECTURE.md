@@ -60,6 +60,7 @@ each, all `impl Shell`:
 | `lookups.rs` | what the panels ask the index off the UI thread: backlinks, the palette's text search, the front matter of list pages |
 | `replacing.rs` | replacing in the whole vault, and undoing it |
 | `sync.rs` | git sync and cloning |
+| `places.rs`, `rail.rs` | the left side: the open panel's column (head row, palette field, places, strip of buttons), and the rail of icons it folds into; the button that folds and unfolds it is the same in both (`panel_button`) |
 | `sidebar.rs`, `files.rs`, `menu.rs`, `listing.rs` | the side panel, file operations, the context menu, list pages |
 | `docks.rs` | the shell side of the panel's tools: where each view lives is `Nav`'s (`dock_tools`, `put_tool`, `stack_tool`, `hide_tool`, `place_tool`, `toggle_fold`, which take the tools open as tabs, `Shown::Tool`); this file gathers those tabs (`Pane::tool`), moves focus and refreshes after each, and holds `ToolDragged`. Each dock stacks its shown views (`Nav::left_shown`, `Nav::right_shown`, `Nav::folded`); each view has its own rows and scroll: the active one is in `Nav`, the others wait in `Nav::parked` (`Nav::activate`) |
 | `palette_open.rs` | every way the palette opens: notes, commands, outline, questions |
@@ -120,7 +121,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | colours, themes, page width | `ui/theme.rs` |
 | icons and fonts | `ui/assets.rs` |
 | the text editor | `views/editor/`: `edit.rs` (changes, undo), `cursor.rs`, `style.rs`, `table.rs`, `blocks.rs`, `find.rs`, `completion.rs`, `links.rs` (links and comments, in a table too), `notes.rs` (which rows, columns and cells of a table carry a comment, for the marks drawn on it), `embed.rs` (sections of other notes shown in place), `format_bar.rs`, `mouse.rs`, `clipboard.rs`, `input.rs` (IME) |
-| Vim mode | `logic/vim/` (pure: keys in, `EditOp`s out; its contract is at the top of `mod.rs`); the editor's side in `views/editor/vim/`: `keys.rs` (keys caught before the shortcuts), `apply.rs` (the operations carried out), `page.rs` (the note as Vim reads it, the block cursor). One `VimKeys` a window, owned by the editor that has the keys |
+| Vim mode | `logic/vim/` (pure: keys in, `EditOp`s out; its contract is in `docs/design.md`); the editor's side in `views/editor/vim/`: `keys.rs` (keys caught before the shortcuts), `apply.rs` (the operations carried out), `page.rs` (the note as Vim reads it, the block cursor). One `VimKeys` a window, owned by the editor that has the keys |
 | what a keystroke costs | `views/editor/layout.rs` (`plan` redoes only the damaged lines) then `paint.rs`; the test `layout_reuse_matches_full_layout` checks every reuse against a full layout |
 | the tree, recent notes, calendar | `views/nav.rs` (state), `shell/sidebar.rs` (drawing) |
 | the command palette | `views/palette.rs`, `shell/palette_open.rs` |
@@ -204,7 +205,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 
 - **Nothing is destroyed or overwritten on disk**: atomic writes (`vault::write`), a `.trash`
   folder, and a taken name is refused.
-- **Interface text** always goes through `tr("English", "Français")`. Tests run in French.
+- **Interface text** always goes through `tr("English", "Français")`. The app and its tests run in English.
 - **Pure first**: logic that can be a pure function lives in `logic/` and is unit-tested there;
   every user journey is tested end to end with simulated keystrokes (GPUI's test platform).
 - **No new dependency** without asking: `Cargo.lock` descends from GPUI's own: add one at a time, never a global update.

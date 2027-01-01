@@ -2,13 +2,13 @@
 
 Rules for anyone working in this repository, human or AI agent. Read this whole file before your first edit. Each rule exists because an agent without it takes the shortcut it describes.
 
-Stacks is a desktop app for a vault of Markdown notes and a research library. Read [docs/design.md](docs/design.md) for what it is and why. The current work is in [docs/plans/](docs/plans/).
+Stacks is a desktop app for a vault of Markdown notes and a research library. [docs/design.md](docs/design.md) says what it is and how it behaves, [docs/decisions.md](docs/decisions.md) why, and [docs/exceptions.md](docs/exceptions.md) where the code departs from these rules. There are no other documents for developers: do not add plans, reports or proposals.
 
 The program runs for days and can be killed at any second. The files it edits are someone's life work. Code is written for both facts.
 
 ## 1. Fixed decisions
 
-These are settled. Work inside them; open a proposal (section 9) to change one.
+These are settled. Work inside them; ask the owner (section 10) to change one.
 
 | Concern | Decision |
 |---|---|
@@ -19,10 +19,11 @@ These are settled. Work inside them; open a proposal (section 9) to change one.
 | Vault writes | `crates/store` only, atomic: write a temporary file, then rename |
 | Index | SQLite in the OS cache folder, outside the vault, disposable |
 | PDF engine | PDFium through `pdfium-render` |
-| Licence | MIT for our code; dependencies from the allow-list in `deny.toml` |
-| Interface text | Through `tr("English", "Français")`, inherited from Bref. Tests run in French |
+| Licence | MIT for our code; dependencies under any licence that MIT code can be shipped with, listed in `deny.toml` |
+| Interface text | English only for now. It still goes through `tr("English", "Français")`, so that other languages can come back. Tests, and the text in their fixtures, are in English |
+| Comments | None in the code (section 8) |
 | Tests | `cargo nextest`; they run offline, in any order, with no display. Those that read PDFs need `cargo xtask pdfium` and `cargo xtask parabloom` once |
-| Commands | `make check` (format, lint, licences, wasm check) and `make test`; `make bench` for the budgets |
+| Commands | `make check` (format, lint, comments, licences, wasm check) and `make test`; `make bench` for the budgets |
 | Commits | Subject starts with `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `build:` or `chore:`; linear history |
 
 ## 2. Where things live
@@ -74,7 +75,7 @@ Each kind of work has one template. Copy it, fill the blanks, stop.
 | An MCP tool | A file in `crates/mcp/src/tools/` |
 | A user journey test | A chapter in `apps/desktop/src/shell/tests/end_to_end/` |
 
-Work that fits no template is a proposal (section 9), not an improvisation.
+Work that fits no template is a question for the owner (section 10), not an improvisation.
 
 ### Rule 2. Forbidden dependencies fail mechanically
 
@@ -84,7 +85,8 @@ Work that fits no template is a proposal (section 9), not an improvisation.
 - `crates/logic` depends on no crate that touches disk, network, time zones of the OS, or GPUI.
 - `crates/logic` and `crates/library` pass `cargo check --target wasm32-unknown-unknown --no-default-features`.
 - Inside `apps/desktop`, the test `layers_only_depend_downwards` keeps `ui`, `views` and `shell` in order.
-- `cargo deny` rejects a licence outside the allow-list (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, MPL-2.0 for unmodified dependencies). GPL, LGPL and AGPL never pass.
+- `cargo deny` rejects a licence outside the allow-list. It holds the licences that MIT code can be shipped with: MIT, Apache-2.0, BSD, ISC and the like, Creative Commons (BY, BY-SA, CC0), OFL, and MPL-2.0 for unmodified dependencies. A licence of that kind that is missing may be added. GPL, LGPL, AGPL, and the NC and ND licences of Creative Commons never pass.
+- `cargo xtask comments` rejects a comment in the code (section 8).
 - `std::fs` writes appear only in `crates/store` and `crates/platform`. Clippy's `disallowed_methods` lists them for every other crate.
 
 When you hit the wall, move the code. Do not relax the rule.
@@ -103,20 +105,19 @@ A durable value is anything that outlives a function call: a vault file, an inde
 | App settings and window layout | the config module in `crates/platform` |
 | Tablet round-trip records | `crates/library/src/roundtrip.rs` |
 
-- The writer's file header lists every file, table and key it owns.
+- A new durable value gets a row in this table, in the same commit.
 - Every other module reads through the writer's public functions.
-- Nothing writes under `.obsidian/`.
 - Two writers for one value is a bug even when both are correct.
 
 ### Rule 4. New work adds isolated files rather than branches in shared roots
 
 - A feature arrives as new files found through a registration point: the command table, a trait implementation, a migration folder.
-- Changes to `crates/store`, `crates/logic/src/markdown/`, the workspace `Cargo.toml`, `deny.toml`, CI, or the shell's core files (`shell/mod.rs`, `shell/pane.rs`, `shell/render.rs`) are architecture changes and need a proposal.
+- Changes to `crates/store`, `crates/logic/src/markdown/`, the workspace `Cargo.toml`, `deny.toml`, CI, or the shell's core files (`shell/mod.rs`, `shell/pane.rs`, `shell/render.rs`) are architecture changes and need the owner's agreement first (section 10).
 - An `if feature == …` branch in shared code is the smell this rule forbids.
 
 ### Rule 5. Exceptions are narrow, explicit, and reviewed as architecture changes
 
-- Every exception to rules 1 to 4 is recorded in [docs/exceptions.md](docs/exceptions.md) with the rule broken, the file, the reason and the date.
+- Every exception to rules 1 to 4 is recorded in [docs/exceptions.md](docs/exceptions.md) with the rule broken, the file and the reason.
 - The entry is written before the code, in the same commit.
 - An exception without an entry is a defect.
 
@@ -162,27 +163,37 @@ Add one dependency at a time. Never run a global `cargo update`: the lock file d
 - A new view gives its controls accessible names through GPUI's accessibility API where the pinned version offers one.
 - A visible feature updates its page in the user guide in the same pull request.
 
-## 8. Working steps
+## 8. No comments in the code
+
+Code has no comments: no `//`, `///`, `//!` or `/* */` in Rust, and none in SQL, JavaScript, shell, TOML, YAML or the Makefile. A comment can be wrong, and a reader believes it. Read the code to learn what it does.
+
+- Say it in the code: a better name, a smaller function, a type, a test whose name states the behaviour.
+- A reason goes in `docs/decisions.md`, a behaviour or a known limit in `docs/design.md`, an exception in `docs/exceptions.md`.
+- A lint that is turned off says why in its own argument: `#[allow(…, reason = "…")]`.
+- Files written by others (`crates/library/src/csl/citeproc/`) and test fixtures keep theirs.
+
+## 9. Working steps
 
 Do these in order for every task.
 
 1. **Orient.** Read the task, the crate or view it touches, and `docs/exceptions.md`. State in one line which template (rule 1) applies.
 2. **Search for prior decisions.** Search for the feature name and the durable values involved. Find the existing writer (rule 3) before adding one.
-3. **Plan the files.** List every file you will add or edit. If any falls under rule 4's shared roots, stop and write a proposal.
+3. **Plan the files.** List every file you will add or edit. If any falls under rule 4's shared roots, stop and ask (section 10).
 4. **Implement.** Write the failing test first. Keep each new file under 300 lines; split by subject when one grows past it. Files inherited from Bref split when they pass 1,500.
 5. **Verify.** Run `make check` and `make test`; both green. Run `make bench` when section 6 says so. Paste the command output in your summary.
 6. **Report.** Say what changed, what you verified and what you did not verify. Label inferences as inferences. If you could not verify something, say so first.
 
-Done means: all six steps completed, `make check` and `make test` pass, no shared root changed without a proposal, and no exception lacks its entry.
+Done means: all six steps completed, `make check` and `make test` pass, no shared root changed without agreement, and no exception lacks its entry.
 
-## 9. Proposals
+## 10. Asking the owner
 
-A proposal is a short Markdown file in `docs/proposals/<date>-<slug>.md` with four headings: Problem, Change, Alternatives, Rules affected. Write it, stop, and ask the owner to approve before touching a shared root. A proposal needs to be reviewable, not long.
+Before touching a shared root, changing a fixed decision or doing work that fits no template, ask the owner. Say the problem, the change, what else you considered and the rules it touches, in a few lines. Wait for the answer. When it is yes, update `docs/design.md` or `docs/decisions.md` in the same pull request.
 
-## 10. Things that always hold
+## 11. Things that always hold
 
-- When a requested implementation conflicts with a rule in this file, the rule wins. Say so, then propose.
+- When a requested implementation conflicts with a rule in this file, the rule wins. Say so, then ask.
 - Deleting code with no visible callers is allowed once a search of the repository confirms zero references. Say that you searched.
-- A deliberate shortcut carries a `// ponytail:` comment that names its limit and what would come next, as in Bref.
-- Code, comments, commit messages and documents are in English.
+- A deliberate shortcut that a user can meet is listed under "Known limits" in `docs/design.md`.
+- Code, tests, commit messages and documents are in English.
+- Documents say what is, not what was or when: no history, phases, dates or time estimates.
 - Personal data stays out of the repository: no real vault content, names, paths or keys in fixtures, tests or documents.

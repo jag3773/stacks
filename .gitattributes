@@ -1,1 +1,1 @@
-src/logic/diagram/fixtures/* text eol=lf
+crates/logic/src/diagram/fixtures/* text eol=lf

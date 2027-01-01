@@ -6,13 +6,13 @@ The [palette](first-steps.md#find-anything-the-palette) (`Ctrl + P`) finds and c
 
 On the first launch a panel is open on the left. From top to bottom:
 
-- the logo, back and forward, and the button that folds the panel;
+- the logo, back and forward, and the button that hides the panel;
 - **Find or run anything**, which opens [the palette](first-steps.md#find-anything-the-palette) (`Ctrl + P`): the notes, and the commands;
 - the places: **Library** and **Inbox** (see [The library](library.md)), **Notes** (with their number), **Calendar** and **Graph**. The place shown is on a tint. From the library or the graph, **Notes** goes back to the note you read last;
 - what the place holds: for the notes, the tree of the vault. Point at its title, or press `Tab`, for the buttons that sort and create;
 - a strip of small buttons: new note, recent notes, tags, links, search, trash, sync and settings.
 
-`Ctrl + Alt + B` folds the panel into a **rail** of icons and brings it back. Stacks remembers which of the two you left. The panel and the rail open the same views:
+That button, or `Ctrl + Alt + B`, folds the panel into a **rail** of icons and brings it back. On the rail it stands right under the logo. Stacks remembers which of the two you left. The panel and the rail open the same views:
 
 | View | Key | Shows |
 |---|---|---|
@@ -24,9 +24,9 @@ On the first launch a panel is open on the left. From top to bottom:
 | Calendar | `Ctrl + Shift + J` | one month of daily notes, see [The calendar](daily-notes.md#the-calendar) |
 | Search | `Ctrl + Shift + F` | every match of a search in the vault, see [Search the vault](search.md#search-the-vault) |
 
-The rail holds, at the top: the command palette, back and forward, the views, search and new note. At the bottom: the trash, the sync of a vault kept in git (it turns while it runs, and a red dot says the last one failed) and the settings, which also lead to backup, theme and help.
+The rail holds, at the top: the command palette, the button that shows the panel, back and forward, Library and Inbox, the views, search and new note. At the bottom: the trash, the sync of a vault kept in git (it turns while it runs, and a red dot says the last one failed) and the settings, which also lead to backup, theme and help.
 
-- **Fold**: press the key of the view on display, or click its icon. The panel folds back to the rail.
+- **Fold**: the button at the top of the panel, `Ctrl + Alt + B`, or the key of the view on display. A click on the lit button of the strip does it too. The panel folds back to the rail.
 - **Resize**: drag the line between the panel and the note. Dragged all the way left, the panel folds to its rail. All the way right, it takes the whole window. Double-click the line for the default width.
 - **Whole window**: `Ctrl + M` (`Control + Cmd + B` on macOS), or the arrows button at the top of the panel, puts the panel on the whole window, and back.
 
@@ -102,5 +102,5 @@ The links stay those of the last note while a diagram, picture or table is displ
 The trash is the hidden folder `.trash` at the top of the vault. Deleting moves a note or a folder there; nothing is ever destroyed.
 
 - **Undo**: moving something to the trash shows a message with **Undo**. It puts the item back exactly where it was. Its folder is made again if it is gone, and nothing is overwritten.
-- **Restore later**: click the bin at the bottom of the rail, or type `trash` in the palette. It lists the trash, and `Enter` returns the chosen item to the folder it was in, which is written beside its name. The folder is made again if it is gone. An item that another app put in the trash comes back at the top of the vault. A name already taken gets another one.
+- **Restore later**: click the bin at the bottom of the panel or of the rail, or type `trash` in the palette. It lists the trash, and `Enter` returns the chosen item to the folder it was in, which is written beside its name. The folder is made again if it is gone. An item that another app put in the trash comes back at the top of the vault. A name already taken gets another one.
 - **Empty the trash** with your file manager.

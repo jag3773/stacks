@@ -30,7 +30,7 @@
 
 ## Search the vault
 
-`Ctrl + Shift + F` (or the rail's icon with lines and a magnifier) shows the search of the whole vault in the panel. If the note's search bar is open, it starts from its search.
+`Ctrl + Shift + F` (or the icon with lines and a magnifier, in the panel or the rail) shows the search of the whole vault in the panel. If the note's search bar is open, it starts from its search.
 
 - It takes the same options as the bar: `Alt + C`, `Alt + W`, `Alt + R`, or the `Aa`, `“ab”` and `.*` buttons.
 - Under the count of matches and notes, each note lists its matches, one line each, with the line number and the match marked. A note's header folds its matches.
