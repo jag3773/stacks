@@ -1,6 +1,6 @@
 # Notices
 
-Our code is MIT, see [`LICENSE`](LICENSE). It builds on the work below, used and not rewritten. Each part keeps its own licence, and every one of them is compatible with MIT, save Parabloom's: it is under the AGPL, and comes with Stacks as a program of its own, not as a part of ours.
+Stacks builds on the work below.
 
 | Component | Use | Licence |
 |---|---|---|
