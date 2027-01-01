@@ -259,6 +259,28 @@ fn a_book_without_one_of_its_pages_is_read_in_part() {
 }
 
 #[test]
+fn a_book_with_a_page_encrypted_or_in_no_list_is_read_in_part() {
+    let container = ("META-INF/container.xml", r#"<container><rootfile full-path="b.opf"/></container>"#);
+    let package = r#"<package><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>
+        <item id="b" href="b.xhtml" media-type="application/xhtml+xml"/>
+        <item id="c" href="c.svg" media-type="image/svg+xml"/></manifest>
+        <spine><itemref idref="a"/><itemref idref="c"/><itemref idref="b"/><itemref idref="a"/></spine></package>"#;
+    let lost = package.replace(r#"<itemref idref="c"/>"#, r#"<itemref idref="d"/>"#);
+    let (a, b) = (("a.xhtml", "<p>Found here</p>"), ("b.xhtml", "<p>And here</p>"));
+    let closed = |names: &[&str]| {
+        let one = |name: &&str| format!(r#"<enc:CipherReference URI="{name}"/>"#);
+        format!("<encryption>{}</encryption>", names.iter().map(one).collect::<String>())
+    };
+    let (font, page, all) = (closed(&["f.otf"]), closed(&["b.xhtml"]), closed(&["a.xhtml", "b.xhtml"]));
+    let book = |package, encryption| [container, ("b.opf", package), a, b, ("META-INF/encryption.xml", encryption)];
+    assert!(whole(DocumentFormat::Epub, &book(package, &font)), "a picture, a page named twice and a font");
+    assert!(!whole(DocumentFormat::Epub, &book(package, &page)), "a page is encrypted");
+    assert_eq!(pages(DocumentFormat::Epub, &archive(&book(package, &page))), [(None, "Found here\n".to_string())]);
+    assert!(!whole(DocumentFormat::Epub, &book(&lost, &font)), "a page is not in the list of files");
+    assert!(read_pages(DocumentFormat::Epub, &archive(&book(package, &all))).is_err(), "all is encrypted");
+}
+
+#[test]
 fn notes_of_a_word_document_that_cannot_be_read_are_missed() {
     let body = ("word/document.xml", "<w:p><w:t>Found here</w:t></w:p>");
     let large = " ".repeat(MAX_ENTRY_BYTES + 1);

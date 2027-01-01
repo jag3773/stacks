@@ -78,16 +78,16 @@ impl Shell {
             section(tr("Protected by a password", "Protégés par un mot de passe"), &left.locked),
             section(
                 tr(
-                    "Damaged, with a part too large to read, or not what their name says",
-                    "Abîmés, avec une partie trop grande pour être lue, ou autre chose que ce que dit leur nom",
+                    "Damaged, encrypted, with a part too large to read, or not what their name says",
+                    "Abîmés, chiffrés, avec une partie trop grande pour être lue, ou autre chose que ce que dit leur nom",
                 ),
                 &left.damaged,
             ),
             section(tr("Larger than 512 MB", "De plus de 512 Mo"), &left.too_large),
             section(
                 tr(
-                    "Read only in part: the rest is missing, damaged or too large",
-                    "Lus en partie seulement : le reste manque, est abîmé ou trop grand",
+                    "Read only in part: the rest is missing, damaged, encrypted or too large",
+                    "Lus en partie seulement : le reste manque, est abîmé, chiffré ou trop grand",
                 ),
                 &left.partly,
             ),

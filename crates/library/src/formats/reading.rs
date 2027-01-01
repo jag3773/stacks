@@ -48,7 +48,7 @@ pub fn read_pages(format: DocumentFormat, bytes: &[u8]) -> Result<DocumentText, 
         DocumentFormat::Pdf => return Err(refused("a PDF is read elsewhere", "un PDF se lit ailleurs")),
         DocumentFormat::Epub => {
             for page in epub::reading_order(&mut archive)? {
-                let html = out.required(archive.text(&page));
+                let html = out.required(page.map_or(Ok(None), |page| archive.text(&page)));
                 out.pieces(&markup_text(&spelled_out(&html)));
             }
         }

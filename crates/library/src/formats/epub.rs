@@ -28,10 +28,13 @@ fn package_of(archive: &mut Archive) -> Result<(String, String), LibraryError> {
     Ok((path, package))
 }
 
-pub fn reading_order(archive: &mut Archive) -> Result<Vec<String>, LibraryError> {
+pub fn reading_order(archive: &mut Archive) -> Result<Vec<Option<String>>, LibraryError> {
     let (path, package) = package_of(archive)?;
-    let (order, mut left_out) = pages_of(archive, &path, &package)?;
-    Ok(order.into_iter().filter(|page| left_out.insert(page.clone())).collect())
+    let Order { pages, closed, unlisted } = order_of(archive, &path, &package)?;
+    let mut seen = HashSet::new();
+    let pages = pages.into_iter().filter(|page| seen.insert(page.clone()));
+    let pages = pages.map(|page| (!closed.contains(&page)).then_some(page));
+    Ok(pages.chain(unlisted.then_some(None)).collect())
 }
 
 pub fn read_epub(bytes: &[u8]) -> Result<FileInfo, LibraryError> {
@@ -85,32 +88,36 @@ fn date(metadata: &str) -> Option<String> {
     one_line(published.or_else(plain).or(dates.first())?.content)
 }
 
-fn pages_of(
-    archive: &mut Archive,
-    package_path: &str,
-    package: &str,
-) -> Result<(Vec<String>, HashSet<String>), LibraryError> {
+struct Order {
+    pages: Vec<String>,
+    closed: HashSet<String>,
+    unlisted: bool,
+}
+
+fn order_of(archive: &mut Archive, package_path: &str, package: &str) -> Result<Order, LibraryError> {
     let folder = package_path.rsplit_once('/').map_or("", |(folder, _)| folder);
     let mut files = HashMap::new();
     for item in elements(package, "item") {
         let get = |name| attribute(item.attributes, name).filter(|v| !v.is_empty());
         let is_page = get("media-type").is_some_and(|kind| kind.to_ascii_lowercase().contains("html"));
-        if let (true, Some(id), Some(href)) = (is_page, get("id"), get("href")) {
-            files.insert(id, resolve(folder, &href));
+        if let (Some(id), Some(href)) = (get("id"), get("href")) {
+            files.insert(id, is_page.then(|| resolve(folder, &href)));
         }
     }
     let order = elements(package, "itemref");
-    let order = order.iter().filter_map(|e| files.get(&attribute(e.attributes, "idref").unwrap_or_default()).cloned());
+    let order = order.iter().map(|e| files.get(&attribute(e.attributes, "idref").unwrap_or_default()));
+    let order: Vec<Option<&Option<String>>> = order.collect();
     let encryption = archive.text("META-INF/encryption.xml")?.unwrap_or_default();
     let closed = elements(&encryption, "CipherReference")
         .iter()
         .map(|e| resolve("", &attribute(e.attributes, "URI").unwrap_or_default()))
         .collect();
-    Ok((order.collect(), closed))
+    let unlisted = order.contains(&None);
+    Ok(Order { pages: order.into_iter().flatten().flatten().cloned().collect(), closed, unlisted })
 }
 
 fn pages_text(archive: &mut Archive, package_path: &str, package: &str) -> Result<String, LibraryError> {
-    let (order, mut left_out) = pages_of(archive, package_path, package)?;
+    let Order { pages: order, closed: mut left_out, .. } = order_of(archive, package_path, package)?;
     let last = &order[order.len().saturating_sub(LAST_PAGES)..];
     let mut text = String::new();
     let mut length = 0;
