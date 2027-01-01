@@ -1,5 +1,4 @@
-//! Parabloom, found and run on the PDF of a source. The real program is used when it is on this computer: it is not
-//! part of Stacks, and the tests that need it say when they did without.
+//! Parabloom, the program that comes with the app, run on the PDF of a source.
 
 use super::{
     made::{Annot, Options, PageOf, annot, build_pdf, line_quad, text},
@@ -33,10 +32,7 @@ fn source() -> Option<(Disk, Shelf)> {
     put(&d.root, PDF, marked());
     d.index.catch_up().unwrap();
     let shelf = d.shelf(&server::empty());
-    if shelf.parabloom().is_none() {
-        eprintln!("not tested: Parabloom is not on this computer");
-        return None;
-    }
+    assert!(platform::companion::parabloom().is_some(), "Run `cargo xtask parabloom` first");
     Some((d, shelf))
 }
 
@@ -87,13 +83,14 @@ fn a_note_that_cannot_be_written_leaves_the_pdf_alone() {
     assert!(!series.kept.is_whole() && fs::read(d.root.join(PDF)).unwrap() == marked());
 }
 
-/// The program is not taken from the vault.
-#[cfg(unix)]
+/// The setting for each PDF names it without its folder, to give it options.
 #[test]
-fn a_program_of_the_vault_is_not_run() {
-    use std::os::unix::fs::PermissionsExt;
-    let d = disk(&[("bin/parabloom", "#!/bin/sh\ntouch ran\n")]);
-    fs::set_permissions(d.root.join("bin/parabloom"), fs::Permissions::from_mode(0o755)).unwrap();
-    let shelf = d.shelf(&server::empty());
-    assert!(shelf.parabloom().is_none_or(|found| !found.starts_with(&*d.root)));
+fn the_command_of_the_settings_finds_it_too() {
+    let Some((d, shelf)) = source() else { return };
+    let command = "parabloom --indent-x 45 {in} {out}";
+    let set = async { shelf.library.exclusive().await?.change_settings(|s| s.pre_extraction_command = command.into()) };
+    block_on(set).unwrap();
+    let done = block_on(shelf.extract_asked(&path(NOTE), true)).unwrap();
+    assert_eq!((done.summary.count, done.trouble), (1, None));
+    assert!(d.text(NOTE).contains(&LINES.join(" ")), "{}", d.text(NOTE));
 }

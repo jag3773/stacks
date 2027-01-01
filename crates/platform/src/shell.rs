@@ -18,11 +18,13 @@ const KEPT: usize = 4 << 20;
 /// its output open for ever.
 const TAIL: Duration = Duration::from_secs(2);
 
-/// Where programs are looked for: the folders of `PATH`, then those where Homebrew, Cargo and the user put them. An app
-/// opened from the Dock or a menu is not told of these. A folder that is not absolute depends on where one is: it is
-/// left out.
+/// Where programs are looked for: the folder of the program that comes with the app, those of `PATH`, then those where
+/// Homebrew, Cargo and the user put them. An app opened from the Dock or a menu is not told of these. A folder that is not
+/// absolute depends on where one is: it is left out.
 fn folders() -> Vec<PathBuf> {
-    let mut all: Vec<PathBuf> = env::var_os("PATH").map(|path| env::split_paths(&path).collect()).unwrap_or_default();
+    let ours = crate::companion::parabloom().and_then(|file| Some(file.parent()?.to_path_buf()));
+    let mut all: Vec<PathBuf> = ours.into_iter().collect();
+    all.extend(env::var_os("PATH").iter().flat_map(env::split_paths));
     if let Some(home) = crate::config::home() {
         all.extend([".cargo/bin", ".local/bin", "bin"].map(|folder| home.join(folder)));
     }
@@ -32,23 +34,6 @@ fn folders() -> Vec<PathBuf> {
     let mut seen = HashSet::new();
     all.retain(|folder| folder.is_absolute() && seen.insert(folder.clone()));
     all
-}
-
-/// The programs of this name, the one the commands of `run` would find first.
-pub fn programs(name: &str) -> impl Iterator<Item = PathBuf> {
-    let name = format!("{name}{}", env::consts::EXE_SUFFIX);
-    folders().into_iter().map(move |folder| folder.join(&name)).filter(|file| is_program(file))
-}
-
-#[cfg(unix)]
-fn is_program(file: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    file.metadata().is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
-}
-
-#[cfg(not(unix))]
-fn is_program(file: &Path) -> bool {
-    file.is_file()
 }
 
 /// Runs a command of the shell in `dir`: its exit code, `None` when it took longer than `timeout` and was
@@ -178,10 +163,6 @@ mod tests {
         assert!(folders.iter().all(|folder| folder.is_absolute()));
         let seen = here("printf %s \"$PATH\"").1;
         assert_eq!(env::split_paths(&seen).collect::<Vec<_>>(), folders);
-        assert!(
-            programs("sh").next().is_some_and(|sh| sh.is_absolute())
-                && programs("no-such-program-here").next().is_none()
-        );
     }
 
     #[test]

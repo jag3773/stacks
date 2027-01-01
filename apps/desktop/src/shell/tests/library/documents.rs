@@ -171,12 +171,8 @@ fn highlights_are_expanded_and_taken_back(cx: &mut TestAppContext) {
     ask(&shell, &server::empty(), cx);
     shell.update_in(cx, |s, window, cx| s.open(&root.join("References/a.md"), window, cx));
     settle(cx);
-    let there = shell.read_with(cx, |s, _| s.library.shelf.as_ref().unwrap().parabloom().is_some());
+    assert!(platform::companion::parabloom().is_some(), "Run `cargo xtask parabloom` first");
     shell.update_in(cx, |s, window, cx| s.expand_note(window, cx));
-    if !there {
-        message(&shell, Tone::Failed, "cargo install parabloom", cx);
-        return eprintln!("not tested: Parabloom is not on this computer");
-    }
     let text = || fs::read_to_string(root.join("References/a.md")).unwrap();
     until("expanded", cx, |_| text().contains("The quick brown fox jumps."));
     assert!(fs::read(root.join("a.pdf")).unwrap() != paper(true));

@@ -6,6 +6,7 @@ DESTDIR ?=
 APP := io.github.jag3773.Stacks
 BUILT := $(or $(CARGO_TARGET_DIR),target)
 PDFIUM := $(BUILT)/pdfium
+PARABLOOM := $(BUILT)/parabloom
 
 # Everything that must be green before a review, tests aside.
 check:
@@ -23,9 +24,11 @@ bench:
 	cargo nextest run --workspace --locked --release --run-ignored ignored-only --test-threads 1 --no-capture \
 	  --no-fail-fast -E 'not (test(gnome_shortcut_is_registered) or test(against_vim::))'
 
-# With PDFium, which reads PDFs: the app does not look for it in the build folder by itself.
+# With PDFium, which reads PDFs, and Parabloom, which expands highlights: the app does not look for them in the build
+# folder by itself.
 run:
-	pdfium="$$(cargo xtask pdfium)" && STACKS_PDFIUM="$$pdfium" cargo run --release --locked -p stacks
+	pdfium="$$(cargo xtask pdfium)" && parabloom="$$(cargo xtask parabloom)" && \
+	  STACKS_PDFIUM="$$pdfium" STACKS_PARABLOOM="$$parabloom" cargo run --release --locked -p stacks
 
 # The user guide: the shortcuts page is written from the help panel, then the book is built into
 # book/book/ (needs mdbook: `cargo install mdbook`).
@@ -37,6 +40,7 @@ docs:
 build:
 	cargo build --release --locked -p stacks
 	cargo xtask pdfium
+	cargo xtask parabloom
 	rm -rf "$(BUILT)/licences"
 	cargo xtask licences "$(BUILT)/licences"
 
@@ -45,6 +49,7 @@ install:
 	install -Dm644 packaging/$(APP).desktop $(DESTDIR)$(PREFIX)/share/applications/$(APP).desktop
 	install -Dm644 packaging/$(APP).svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/$(APP).svg
 	install -Dm755 "$(PDFIUM)/libpdfium.so" $(DESTDIR)$(PREFIX)/lib/stacks/libpdfium.so
+	install -Dm755 "$(PARABLOOM)/parabloom" $(DESTDIR)$(PREFIX)/lib/stacks/parabloom
 	install -d $(DESTDIR)$(PREFIX)/share/licenses/stacks
 	cp -r "$(BUILT)/licences/." $(DESTDIR)$(PREFIX)/share/licenses/stacks/
 

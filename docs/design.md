@@ -161,7 +161,7 @@ Rules carried over from the plugin without change:
 
 **PDF engine.** PDFium (BSD-style licence) through the `pdfium-render` crate (unverified: phase 0 checks that it reads highlights, their colours, notes and quad points). The first build uses it to read identifiers from a PDF's first pages and to extract annotations. MuPDF is ruled out because it is AGPL.
 
-**Parabloom** stays a separate program. The app runs it on the PDF of a source with **Expand highlights to whole paragraphs**, or as the optional pre-extraction command, the way the plugin does. Parabloom links MuPDF, so it is not linked into Stacks.
+**Parabloom** comes with the app, as a separate program. The app runs it on the PDF of a source with **Expand highlights to whole paragraphs**, or as the optional pre-extraction command, the way the plugin does. Parabloom links MuPDF, so it is not linked into Stacks ([exception](exceptions.md)).
 
 **Citations.** citeproc-js, the plugin's own CSL processor, runs in QuickJS, so both write the same text. Phase 0 tried `hayagriva`, whose output differs.
 

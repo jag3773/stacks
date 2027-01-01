@@ -133,7 +133,7 @@ With a source open:
 
 - **Find PDF for current reference** looks for a copy that is free to read: on Unpaywall, if you gave an address in the settings, and on the page of the source. It shows where each copy comes from. Choose one and `Enter` downloads it. What is not a PDF is refused, and you can try another.
 - **Extract annotations for current note** writes the highlights and comments of its PDF in the note. What you wrote around them stays. In the list of your sources, select several and choose **Extract highlights** to do them all.
-- **Expand highlights to whole paragraphs** has [Parabloom](https://github.com/jag3773/parabloom) make each highlight of its PDF cover its whole paragraph, then writes them in the note. Mark a few words while you read, and get the paragraph. See below.
+- **Expand highlights to whole paragraphs** makes each highlight of its PDF cover its whole paragraph, then writes them in the note. Mark a few words while you read, and get the paragraph. See below.
 - **Complete current reference** looks up a source that has an identifier and no citekey yet. **Undo**, in the message, takes it back.
 
 The menu of a source in the side panel has the most used of these commands.
@@ -142,7 +142,7 @@ The settings can take the highlights each time a PDF is saved by another program
 
 ### Whole paragraphs, with Parabloom
 
-Parabloom is a separate program, and Stacks does not come with it. Install it with `cargo install parabloom --locked`, or take it from [its releases](https://github.com/jag3773/parabloom/releases) and put it in `/usr/local/bin` or `~/.local/bin`. If Stacks does not find it, the command says so.
+[Parabloom](https://github.com/jag3773/parabloom) does this work. It comes with Stacks: there is nothing to install.
 
 - It changes the highlights **in the PDF itself**. **Undo**, in the message that follows, gives back the PDF and the note. A PDF over 256 MB could not be given back, so it is left as it is, and the message says so.
 - A link you made to one highlight in the note may stop working: the highlight has another size, so the note names it anew.

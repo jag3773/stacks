@@ -219,8 +219,8 @@ pub(super) fn rows() -> Vec<CommandSpec> {
             .group(Library)
             .also("parabloom pdf")
             .help(tr(
-                "Have Parabloom expand each highlight of the open reference's PDF to its paragraph, then write them in the note",
-                "Faire étendre par Parabloom chaque surlignage du PDF de la référence ouverte à son paragraphe, puis les écrire dans la note",
+                "Expand each highlight of the open reference's PDF to its paragraph, then write them in the note",
+                "Étendre chaque surlignage du PDF de la référence ouverte à son paragraphe, puis les écrire dans la note",
             ))
             .edit(),
         s::<SendToTablet>()

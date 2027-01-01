@@ -1,5 +1,5 @@
-//! Puts in one folder the licences that go with a package of the app: ours, those of the fonts, of PDFium and of
-//! the files built into the app, and those of every crate in it.
+//! Puts in one folder the licences that go with a package of the app: ours, those of the fonts, of PDFium, of
+//! Parabloom and of the files built into the app, and those of every crate in it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -10,10 +10,11 @@ use std::{env, fs};
 use serde_json::Value;
 
 /// The files of this repository, under the name they get.
-const OURS: [(&str, &str); 9] = [
+const OURS: [(&str, &str); 10] = [
     ("LICENSE", "Stacks.txt"),
     ("LICENSE-BREF", "Bref.txt"),
     ("NOTICE.md", "NOTICE.md"),
+    ("packaging/parabloom/licences.txt", "Parabloom.txt"),
     ("crates/platform/fonts/OFL-Inter.txt", "Inter.txt"),
     ("crates/platform/fonts/OFL-JetBrainsMono.txt", "JetBrains Mono.txt"),
     ("crates/platform/fonts/OFL-SpaceGrotesk.txt", "Space Grotesk.txt"),
