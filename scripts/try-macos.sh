@@ -2,7 +2,7 @@
 # Usage: scripts/try-macos.sh <image.dmg> <version>
 #
 # Opens the disk image as a user does and tries what can be tried without a screen: the signature, the least macOS
-# that each part asks for, the licences, PDFium, the app itself, as a server for agents on a small vault, and
+# that each part asks for, the licences, PDFium, Parabloom, the app itself, as a server for agents on a small vault, and
 # `stacks-sync`, over a folder in the place of a bucket.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,13 +23,13 @@ codesign --verify --deep --strict --verbose=2 "$work/Stacks.app"
 [ "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = "$ver" ] || fail "another version"
 
 least=$(plutil -extract LSMinimumSystemVersion raw "$app/Info.plist")
-for part in "$app/MacOS/stacks" "$app/MacOS/stacks-sync" "$app/Frameworks/libpdfium.dylib"; do
+for part in "$app/MacOS/stacks" "$app/MacOS/stacks-sync" "$app/Frameworks/libpdfium.dylib" "$app/Helpers/parabloom"; do
     asks=$(xcrun vtool -show-build "$part" | awk '$1 == "minos" { print $2 }')
     echo "$(basename "$part"): macOS $asks, $(lipo -archs "$part")"
     [ "$(printf '%s\n%s\n' "$asks" "$least" | sort -V | tail -1)" = "$least" ] || fail "it asks for more than $least"
 done
 
-for file in Stacks.txt Bref.txt NOTICE.md "Rust crates.txt" PDFium/LICENSE; do
+for file in Stacks.txt NOTICE.md "Rust crates.txt" Parabloom.txt PDFium/LICENSE; do
     [ -s "$app/Resources/Licences/$file" ] || fail "no $file"
 done
 
@@ -41,6 +41,11 @@ library.FPDF_InitLibrary()
 library.FPDF_DestroyLibrary()
 print("PDFium loads")
 PY
+
+paper=crates/pdf/tests/fixtures/mimic-macos-preview-yellow.pdf
+"$app/Helpers/parabloom" "$paper" "$work/expanded.pdf"
+[ -s "$work/expanded.pdf" ] && ! cmp -s "$paper" "$work/expanded.pdf" || fail "Parabloom expanded nothing"
+echo "Parabloom expands a highlight"
 
 printf '# Bonjour\n\nA note.\n' >"$work/vault/Bonjour.md"
 said=$(printf '%s\n' \

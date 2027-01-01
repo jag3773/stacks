@@ -6,10 +6,12 @@
 //! `futures::executor::block_on` on any other thread will do.
 
 mod clock;
+mod documents;
 mod http;
 mod index;
 mod links;
 mod outside;
+mod parabloom;
 mod pdf;
 mod reading;
 mod series;
@@ -19,6 +21,10 @@ mod vault;
 
 pub use crate::{
     clock::LocalClock,
+    documents::{
+        CaughtUp, FoundDocument, MAX_DOCUMENT_BYTES, MOST_IN_ONE, Unsearched, catch_up_documents, find_in_documents,
+        unsearched,
+    },
     http::Web,
     index::{Automating, VaultIndex},
     links::IndexLinks,

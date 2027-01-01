@@ -143,8 +143,12 @@ impl Shell {
             (None, _) => Some(read),
         };
         self.toasted += 1;
-        // Repeated retries of one failed save refresh its message, where it is, instead of covering the view.
-        let repeated = |t: &Toast| tone == Tone::Failed && t.tone == Tone::Failed && t.text == text;
+        // Repeated retries of one failed save refresh its message, where it is, instead of covering the view. Not one
+        // that can give files of the library back: it may hold their only copy.
+        let repeated = |t: &Toast| {
+            let holds = matches!(t.undo, Some(Undo::Library(_)));
+            tone == Tone::Failed && t.tone == Tone::Failed && t.text == text && !holds
+        };
         if let Some(at) = self.toasts.iter().position(repeated) {
             let toast = &mut self.toasts[at];
             (toast.undo, toast.offer, toast.said) = (undo, offer, self.toasted);

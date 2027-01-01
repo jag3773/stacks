@@ -157,6 +157,8 @@ pub(super) struct Indexing {
     pub(super) recalled: std::cell::RefCell<Option<Recall>>,
     /// Notes read so far by the first reading of the vault.
     pub(super) read: usize,
+    /// The documents, whose text has its own database.
+    pub(super) documents: documents::DocumentReading,
     /// How long the last whole look took: a vault slow to look at is looked at less often.
     pub(super) took: Duration,
 }
@@ -286,6 +288,7 @@ impl Shell {
             }
         }
         self.indexing.state += 1;
+        self.read_documents(cx);
         cx.notify();
         self.look(cx);
     }

@@ -1,6 +1,6 @@
-//! Puts in one folder the licences that go with a package. For the app: ours, those of the fonts, of PDFium and of
-//! the files built into it, and those of every crate in it and in `stacks-sync`, which goes with it. For `stacks-sync`
-//! alone: ours, and those of its crates.
+//! Puts in one folder the licences that go with a package. For the app: ours, those of the fonts, of PDFium, of
+//! Parabloom and of the files built into it, and those of every crate in it and in `stacks-sync`, which goes with it.
+//! For `stacks-sync` alone: ours, and those of its crates.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -20,10 +20,11 @@ pub enum Of {
 }
 
 /// The files of this repository that go with every package, under the name they get.
-const OURS: [(&str, &str); 3] = [("LICENSE", "Stacks.txt"), ("LICENSE-BREF", "Bref.txt"), ("NOTICE.md", "NOTICE.md")];
+const OURS: [(&str, &str); 2] = [("LICENSE", "Stacks.txt"), ("NOTICE.md", "NOTICE.md")];
 
 /// Those of what only the app holds.
-const APP: [(&str, &str); 7] = [
+const APP: [(&str, &str); 8] = [
+    ("packaging/parabloom/licences.txt", "Parabloom.txt"),
     ("crates/platform/fonts/OFL-Inter.txt", "Inter.txt"),
     ("crates/platform/fonts/OFL-JetBrainsMono.txt", "JetBrains Mono.txt"),
     ("crates/platform/fonts/OFL-SpaceGrotesk.txt", "Space Grotesk.txt"),

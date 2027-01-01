@@ -10,6 +10,7 @@ pub mod daily;
 pub mod dates;
 pub mod diagram;
 pub mod dock;
+pub mod documents;
 pub mod embed;
 pub mod files;
 pub mod formula;

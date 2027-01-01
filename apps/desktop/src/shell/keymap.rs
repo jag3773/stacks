@@ -75,6 +75,7 @@ pub(super) fn help_sections(bound: &[keys::Bind], changes: &keys::Changes) -> ke
                 k!(ProcessInbox),
                 k!(FindPdf),
                 k!(ExtractHighlights),
+                k!(ExpandHighlights),
                 k!(SendToTablet),
                 k!(CheckTablet),
                 k!(ShowTablet),

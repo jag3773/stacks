@@ -9,6 +9,7 @@ mod auto;
 mod citations;
 pub mod cite;
 mod dialogs;
+mod documents;
 mod hostile;
 mod import;
 mod import_outside;

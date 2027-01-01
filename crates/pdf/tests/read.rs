@@ -199,3 +199,27 @@ fn several_threads_take_turns() {
         }
     });
 }
+
+/// The text to search in: the pages asked for, a line for each line, a word cut by a hyphen still cut by it.
+#[test]
+fn the_pages_are_read_as_text() {
+    if !pdfium() {
+        return;
+    }
+    let page = |lines: &[&'static str]| PageOf {
+        text: lines.iter().enumerate().map(|(i, line)| text(72., 700. - 14. * i as f64, line)).collect(),
+        annots: vec![],
+    };
+    let bytes = build_pdf(
+        &[page(&["The keeper counts the inter-", "views of the ships."]), page(&[]), page(&["A third page."])],
+        &Options::default(),
+    );
+    let read = pdf::pages_text(&bytes, 0, 10).unwrap();
+    assert_eq!(read.page_count, 3);
+    let lines: Vec<Vec<&str>> = read.pages.iter().map(|text| text.lines().collect()).collect();
+    assert_eq!(lines, [vec!["The keeper counts the inter-", "views of the ships."], vec![], vec!["A third page."]]);
+    assert!(read.pages.iter().all(|text| !text.contains('\r')));
+    assert_eq!(pdf::pages_text(&bytes, 2, 1).unwrap().pages, read.pages[2..]);
+    assert_eq!(pdf::pages_text(&bytes, 3, usize::MAX).unwrap(), pdf::PagesText { page_count: 3, pages: vec![] });
+    assert_eq!(pdf::pages_text(b"%PDF-1.4 nothing", 0, 1), Err(pdf::PdfError::Corrupt));
+}

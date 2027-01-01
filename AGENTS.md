@@ -22,7 +22,7 @@ These are settled. Work inside them; open a proposal (section 9) to change one.
 | PDF engine | PDFium through `pdfium-render` |
 | Licence | MIT for our code; dependencies from the allow-list in `deny.toml` |
 | Interface text | Through `tr("English", "Français")`, inherited from Bref. Tests run in French |
-| Tests | `cargo nextest`; they run offline, in any order, with no display. Those that read PDFs need `cargo xtask pdfium` once |
+| Tests | `cargo nextest`; they run offline, in any order, with no display. Those that read PDFs need `cargo xtask pdfium` and `cargo xtask parabloom` once |
 | Commands | `make check` (format, lint, licences, wasm check) and `make test`; `make bench` for the budgets |
 | Commits | Subject starts with `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `build:` or `chore:`; linear history |
 
@@ -101,6 +101,7 @@ A durable value is anything that outlives a function call: a vault file, an inde
 |---|---|
 | Any file in the vault | `crates/store`, through `Vault::write` |
 | Index tables | the indexer in `crates/store` |
+| `documents.sqlite`, the text of the vault's documents | `crates/store/src/index/documents/`, told what to keep by `crates/host/src/documents.rs` |
 | Reference-note properties and the annotations section | `crates/library`, calling `crates/store` |
 | `.stacks/library.json` | `crates/library/src/settings.rs` |
 | App settings and window layout | the config module in `crates/platform` |

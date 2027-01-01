@@ -39,6 +39,14 @@ impl<'a> TextPage<'a> {
         (0..count).filter_map(|i| self.char(i))
     }
 
+    /// The code of every character in reading order, with the spaces and the line ends PDFium adds.
+    pub fn codes(&self) -> impl Iterator<Item = u32> {
+        // SAFETY: the text page is open.
+        let count = unsafe { self.api.FPDFText_CountChars(self.raw) };
+        // SAFETY: the text page is open and `i` is below its count.
+        (0..count).map(|i| unsafe { self.api.FPDFText_GetUnicode(self.raw, i) })
+    }
+
     fn char(&self, i: i32) -> Option<Char> {
         let (api, raw) = (self.api, self.raw);
         // SAFETY: the text page is open and `i` is below its count.

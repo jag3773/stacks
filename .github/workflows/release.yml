@@ -11,9 +11,12 @@ on:
     paths:
       - .github/workflows/release.yml
       - packaging/macos/**
+      - packaging/parabloom/**
       - packaging/stacks-sync*
       - scripts/**
+      - xtask/src/download.rs
       - xtask/src/licences.rs
+      - xtask/src/parabloom.rs
       - xtask/src/pdfium.rs
   workflow_dispatch:
 
@@ -54,13 +57,16 @@ jobs:
           echo "VERSION=$version" >>"$GITHUB_ENV"
       - run: cargo build --release --locked -p stacks -p stacks-sync
       - run: cargo xtask pdfium
-      - run: scripts/bundle-macos.sh target/release/stacks "$VERSION" dist/stacks-macos.dmg target/pdfium
+      - run: cargo xtask parabloom
+      - run: scripts/bundle-macos.sh target/release/stacks "$VERSION" dist/stacks-macos.dmg target/pdfium target/parabloom
       - run: scripts/try-macos.sh dist/stacks-macos.dmg "$VERSION"
-      - run: shasum -a 256 dist/stacks-macos.dmg
+      # Parabloom is under the AGPL: whoever gives the program gives its source, in the same place.
+      - run: cargo xtask parabloom-source dist
+      - run: shasum -a 256 dist/*
       - uses: actions/upload-artifact@v4
         with:
           name: stacks-macos
-          path: dist/stacks-macos.dmg
+          path: dist/
           if-no-files-found: error
           retention-days: 14
 
@@ -123,5 +129,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" dist/stacks-macos.dmg dist/stacks-sync-linux-*.tar.gz
-          --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft
+          --verify-tag --title "$GITHUB_REF_NAME" --generate-notes

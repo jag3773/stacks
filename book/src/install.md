@@ -37,7 +37,8 @@ git clone https://github.com/jag3773/stacks.git
 cd stacks
 cargo build --release --locked -p stacks -p stacks-sync
 cargo xtask pdfium
-scripts/bundle-macos.sh target/release/stacks 0.1.0 dist/stacks-macos.dmg target/pdfium
+cargo xtask parabloom
+scripts/bundle-macos.sh target/release/stacks 0.1.0 dist/stacks-macos.dmg target/pdfium target/parabloom
 ```
 
 This makes the disk image in `dist`.
@@ -80,17 +81,18 @@ You need:
 - the development files of fontconfig, freetype, Wayland, libxcb and libxkbcommon (with its X11 part);
 - a Vulkan driver for your GPU;
 - an emoji font, such as Noto Color Emoji, for 🎉 in notes and names;
-- `curl` and `tar`, for PDFium;
+- `curl` and `tar`, for PDFium and Parabloom;
+- glibc 2.35 or later, as in Ubuntu 22.04 and Debian 12, to expand highlights to whole paragraphs;
 - [rustup](https://rustup.rs).
 
 Then:
 
 ```bash
-make                    # compiles, fetches PDFium, gathers the licences
+make                    # compiles, fetches PDFium and Parabloom, gathers the licences
 sudo make install       # PREFIX=/usr/local by default, PREFIX=/usr for a system-wide install
 ```
 
-`make install` adds the `stacks` and `stacks-sync` commands, the service that runs `stacks-sync`, the library that reads PDFs, an entry in your application menu, and its icon. `sudo make uninstall` removes them.
+`make install` adds the `stacks` and `stacks-sync` commands, the service that runs `stacks-sync`, the library that reads PDFs, the program that expands highlights, an entry in your application menu, and its icon. `sudo make uninstall` removes them.
 
 ## stacks-sync
 

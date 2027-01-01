@@ -14,11 +14,13 @@ mod annotations;
 mod engine;
 mod glyphs;
 mod handles;
+mod reading;
 mod segment;
 
 use std::{collections::HashMap, fmt};
 
 pub use engine::{library_name, use_library};
+pub use reading::{PagesText, pages_text};
 
 use handles::Document;
 

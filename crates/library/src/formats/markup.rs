@@ -1,9 +1,9 @@
 //! Reads XML and HTML loosely, as far as metadata and running text go: the files of ebook tools are often
 //! not valid. Every pass goes once over the text, however hostile.
 
-use std::{collections::HashMap, ops::Range};
+use std::{cell::RefCell, collections::HashMap, ops::Range};
 
-use regex::Captures;
+use regex::{Captures, Regex};
 
 use crate::js::{collapse_space, re, regex, trim};
 
@@ -70,10 +70,17 @@ fn without_code(html: &str) -> String {
     out
 }
 
+/// `regex`, compiled once for each pattern: a workbook asks for the same two in every cell. The names come from the code,
+/// so they are few.
+fn compiled(pattern: String) -> Regex {
+    thread_local!(static KNOWN: RefCell<HashMap<String, Regex>> = RefCell::default());
+    KNOWN.with_borrow_mut(|known| known.entry(pattern).or_insert_with_key(|pattern| regex(pattern)).clone())
+}
+
 /// Where the closing tags of these names are, by their whole name in small letters, any prefix.
 fn closing_tags(xml: &str, names: &[&str]) -> HashMap<String, Vec<Range<usize>>> {
     let mut out: HashMap<String, Vec<Range<usize>>> = HashMap::new();
-    for m in regex(&format!(r"(?i)</((?:[\w-]+:)?(?:{}))\s*>", names.join("|"))).captures_iter(xml) {
+    for m in compiled(format!(r"(?i)</((?:[\w-]+:)?(?:{}))\s*>", names.join("|"))).captures_iter(xml) {
         out.entry(m[1].to_ascii_lowercase()).or_default().push(m.get_match().range());
     }
     out
@@ -89,7 +96,7 @@ pub struct Element<'a> {
 /// seen, and one never closed is skipped.
 pub fn elements<'a>(xml: &'a str, name: &str) -> Vec<Element<'a>> {
     let ends = closing_tags(xml, &[name]);
-    let open = regex(&format!(r"(?i)<((?:[\w-]+:)?{name})\b([^>]*)>"));
+    let open = compiled(format!(r"(?i)<((?:[\w-]+:)?{name})\b([^>]*)>"));
     let mut out = Vec::new();
     let mut at = 0;
     while let Some(m) = open.captures_at(xml, at) {

@@ -46,9 +46,11 @@ jobs:
         with:
           tool: cargo-nextest,cargo-deny
       - run: make check
-      # The PDF tests need it. Pinned, and checked against its SHA-256.
+      # The PDF tests need both. Pinned, and checked against their SHA-256.
       # The tests run even when a check failed: one push then shows everything there is to fix.
       - run: cargo xtask pdfium
+        if: ${{ !cancelled() }}
+      - run: cargo xtask parabloom
         if: ${{ !cancelled() }}
       - run: make test
         if: ${{ !cancelled() }}

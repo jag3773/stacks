@@ -33,7 +33,7 @@ Forking Bref gives the project a working GPUI note app on day one.
 
 | Phase | Work |
 |---|---|
-| Documents | Built-in PDF viewer, in-app highlighting, search inside documents with page numbers, a Parabloom command |
+| Documents | Built-in PDF viewer, in-app highlighting. Search inside documents with page numbers and a Parabloom command are [built](proposals/2027-01-01-document-search.md) |
 | Plugin parity | Weekly, quarterly and yearly notes; calendar week rows; task queries; Obsidian Kanban format; Excalidraw and canvas viewing |
 | Sync | An encrypted log in a bucket of the owner's, the desktop client and `stacks-sync` (started 2027-01-01, [proposal](proposals/2027-01-01-sync.md)) |
 | Mobile | A light app: search, read, capture, add a source, tasks |
@@ -161,7 +161,7 @@ Rules carried over from the plugin without change:
 
 **PDF engine.** PDFium (BSD-style licence) through the `pdfium-render` crate (unverified: phase 0 checks that it reads highlights, their colours, notes and quad points). The first build uses it to read identifiers from a PDF's first pages and to extract annotations. MuPDF is ruled out because it is AGPL.
 
-**Parabloom** stays a separate program. The app runs it as the optional pre-extraction command, the way the plugin does. Parabloom links MuPDF, so it is not linked into Stacks.
+**Parabloom** comes with the app, as a separate program. The app runs it on the PDF of a source with **Expand highlights to whole paragraphs**, or as the optional pre-extraction command, the way the plugin does. Parabloom links MuPDF, so it is not linked into Stacks ([exception](exceptions.md)).
 
 **Citations.** citeproc-js, the plugin's own CSL processor, runs in QuickJS, so both write the same text. Phase 0 tried `hayagriva`, whose output differs.
 

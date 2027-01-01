@@ -46,6 +46,11 @@ impl Focusable for ReportView {
 }
 
 impl ReportView {
+    #[cfg(test)]
+    pub fn text(&self) -> String {
+        self.report.text()
+    }
+
     pub fn new(report: Report, theme: Theme, cx: &mut Context<Self>) -> ReportView {
         ReportView { focus: cx.focus_handle(), report, copied: false, theme }
     }

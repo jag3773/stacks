@@ -37,6 +37,21 @@
 - `↑` `↓` walk the list. `Enter` or a click opens the note on that match, with its search bar on the same search. `Esc` gives the keys back to the note.
 - The search runs in the background as you type. It follows the notes as they change, from outside the app too.
 
+### In PDFs and other documents
+
+The same search finds text inside the documents of the vault: PDF, EPUB, Word (`.docx`), OpenDocument text (`.odt`), PowerPoint (`.pptx`) and Excel (`.xlsx`).
+
+- Documents come under the notes. Each lists its passages with their page: `p. 12`. For slides and workbooks, it is the number of the slide or sheet. Ebooks and Word files have no page numbers.
+- A phrase is found when it runs over a line or a page, when a hyphen cuts a word at the end of a line, and whether its quotes are straight or curly. Accents count, as in the notes.
+- `Enter` or a click opens the document in your system's reader. Stacks cannot tell that reader the page, so go to the one shown.
+- The book button on a document's header opens its reference note, or the first note that links to it.
+- **Replace** never touches a document.
+- A very common word lists the first 200 passages of each document, and 5,000 in all.
+
+Stacks reads each document once, in the background, when you open the vault or add a file. The panel says how far it is, and you can already search what was read. A large library takes some minutes the first time. After that only new and changed files are read, and a file you rename or move is not read again. The text is kept in the cache folder of your system, never in the vault.
+
+If some documents cannot be searched, a line under the count says how many. Click it to see which, and why: a scan without text (put it through a text recognition program first), a password, a damaged file, or one larger than 512 MB. If it says that PDFium is missing, this copy of Stacks was built without the part that reads PDFs: see [how to build it](https://github.com/jag3773/stacks#build-it).
+
 ## Replace in the vault
 
 From the vault search, `Ctrl + R` (or the chevron) shows the *Replace with* field. From the note's search bar, `Ctrl + Shift + Enter` does the same job.

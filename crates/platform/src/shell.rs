@@ -1,9 +1,11 @@
 //! Commands the user wrote for the system's shell, run without a terminal.
 
 use std::{
+    collections::HashSet,
+    env,
     ffi::OsStr,
     io::{self, Read},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{Arc, Mutex, PoisonError, mpsc},
     thread,
@@ -16,10 +18,31 @@ const KEPT: usize = 4 << 20;
 /// its output open for ever.
 const TAIL: Duration = Duration::from_secs(2);
 
+/// Where programs are looked for: the folder of the program that comes with the app, those of `PATH`, then those where
+/// Homebrew, Cargo and the user put them. An app opened from the Dock or a menu is not told of these. A folder that is not
+/// absolute depends on where one is: it is left out.
+fn folders() -> Vec<PathBuf> {
+    let ours = crate::companion::parabloom().and_then(|file| Some(file.parent()?.to_path_buf()));
+    let mut all: Vec<PathBuf> = ours.into_iter().collect();
+    all.extend(env::var_os("PATH").iter().flat_map(env::split_paths));
+    if let Some(home) = crate::config::home() {
+        all.extend([".cargo/bin", ".local/bin", "bin"].map(|folder| home.join(folder)));
+    }
+    if cfg!(unix) {
+        all.extend(["/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"].map(PathBuf::from));
+    }
+    let mut seen = HashSet::new();
+    all.retain(|folder| folder.is_absolute() && seen.insert(folder.clone()));
+    all
+}
+
 /// Runs a command of the shell in `dir`: its exit code, `None` when it took longer than `timeout` and was
 /// killed with all it started, and what it printed, its errors after. One that a signal ended gives 1.
 pub fn run(command: &str, dir: &Path, timeout: Duration) -> io::Result<(Option<i32>, String)> {
     let mut shell = shell(command);
+    if let Ok(path) = env::join_paths(folders()) {
+        shell.env("PATH", path);
+    }
     shell.current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     // A group of its own, to end the programs it starts too.
     #[cfg(unix)]
@@ -127,6 +150,19 @@ mod tests {
         assert_eq!(here("kill -KILL $$").0, Some(1), "ended by a signal is a failure, not a timeout");
         assert_eq!(here("no-such-program-here").0, Some(127));
         assert!(run("true", Path::new("/no/such/folder"), LONG).is_err());
+    }
+
+    /// As for an app opened from the Dock, whose `PATH` has the system's folders only.
+    #[test]
+    fn programs_are_found_where_the_user_puts_them() {
+        let folders = folders();
+        let home = crate::config::home().unwrap();
+        for folder in [home.join(".cargo/bin"), "/opt/homebrew/bin".into(), "/usr/local/bin".into()] {
+            assert_eq!(folders.iter().filter(|known| **known == folder).count(), 1, "{folder:?} in {folders:?}");
+        }
+        assert!(folders.iter().all(|folder| folder.is_absolute()));
+        let seen = here("printf %s \"$PATH\"").1;
+        assert_eq!(env::split_paths(&seen).collect::<Vec<_>>(), folders);
     }
 
     #[test]
