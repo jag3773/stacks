@@ -2,13 +2,12 @@
 
 Stacks is a desktop app for a personal knowledge vault: Markdown notes and a research library, in plain files. This document says what it is and how it must behave. [decisions.md](decisions.md) says why it is built this way, and [exceptions.md](exceptions.md) lists where the code departs from the rules of [AGENTS.md](../AGENTS.md).
 
-It grows out of three projects by the same author:
+It grows out of three projects by the same author and one borrowed base:
 
 - [obsidian-stacks](https://github.com/jag3773/obsidian-stacks), a research library as an Obsidian plugin;
 - [obsidian-rga-search](https://github.com/jag3773/obsidian-rga-search), search inside PDFs and other documents;
-- [parabloom](https://github.com/jag3773/parabloom), which expands PDF highlights to whole paragraphs.
-
-[NOTICE.md](../NOTICE.md) names the work of others it builds on.
+- [parabloom](https://github.com/jag3773/parabloom), which expands PDF highlights to whole paragraphs;
+- [Bref](https://github.com/alarboulletmarin/bref), an MIT-licensed note app in Rust on GPUI, of which Stacks is a fork.
 
 ## Goals
 
