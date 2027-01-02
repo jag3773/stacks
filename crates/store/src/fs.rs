@@ -72,6 +72,54 @@ pub(crate) fn unsupported(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::Unsupported
 }
 
+pub(crate) fn refuses_name(e: &io::Error) -> bool {
+    #[cfg(unix)]
+    if e.raw_os_error().is_some_and(|e| [libc::ENAMETOOLONG, libc::EINVAL, libc::EILSEQ].contains(&e)) {
+        return true;
+    }
+    e.kind() == io::ErrorKind::InvalidFilename
+}
+
+pub fn rename_once(staged: &Path, to: &Path) -> io::Result<bool> {
+    let new = match rename_exclusive(staged, to) {
+        Ok(()) => true,
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => false,
+        Err(e) if unsupported(&e) => link_once(staged, to)?,
+        Err(e) => return Err(e),
+    };
+    sync_dir(to);
+    Ok(new)
+}
+
+fn link_once(staged: &Path, to: &Path) -> io::Result<bool> {
+    match fs::hard_link(staged, to) {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            if !same_file(staged, to) {
+                return Ok(false);
+            }
+        }
+        Err(e) if unsupported(&e) || e.kind() == io::ErrorKind::PermissionDenied => {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
+        Err(e) => return Err(e),
+    }
+    fs::remove_file(staged).ok();
+    Ok(true)
+}
+
+pub(crate) fn open_plain(path: &Path) -> io::Result<fs::File> {
+    if !path.symlink_metadata()?.is_file() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    let file = options.open(path)?;
+    if file.metadata()?.is_file() { Ok(file) } else { Err(io::ErrorKind::InvalidInput.into()) }
+}
+
 pub fn same_file(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
     {
@@ -151,6 +199,23 @@ mod tests {
         rename_new(&a, &c).unwrap();
         assert!(!a.exists() && fs::read_to_string(&c).unwrap() == "a");
         assert_eq!(rename_new(&a, &root.join("d.md")).unwrap_err().kind(), io::ErrorKind::NotFound);
+    }
+
+    #[test]
+    fn a_name_is_given_once_by_a_rename_or_by_a_link() {
+        let root = TempDir::new("rename-once");
+        for (n, give) in [rename_once, link_once].into_iter().enumerate() {
+            let (a, b, to) = (root.join("a"), root.join("b"), root.join(format!("to{n}")));
+            fs::write(&a, "a").unwrap();
+            fs::write(&b, "b").unwrap();
+            assert!(give(&a, &to).unwrap() && !a.exists());
+            assert!(!give(&b, &to).unwrap() && b.exists());
+            assert_eq!(fs::read_to_string(&to).unwrap(), "a");
+        }
+        let (a, to) = (root.join("a"), root.join("again"));
+        fs::write(&a, "a").unwrap();
+        fs::hard_link(&a, &to).unwrap();
+        assert!(link_once(&a, &to).unwrap() && !a.exists() && to.exists());
     }
 
     #[cfg(unix)]

@@ -172,9 +172,9 @@ impl Vault {
         Err(StoreError::ChangedOnDisk(p.clone()))
     }
 
-    fn writable(&self, p: &VaultPath) -> Result<PathBuf> {
+    pub(crate) fn writable(&self, p: &VaultPath) -> Result<PathBuf> {
         let outside = || Err(StoreError::Outside(p.clone()));
-        let settings = |part: &str| name_key(part) == ".obsidian";
+        let settings = |part: &str| self.policy.sync.is_none() && name_key(part) == ".obsidian";
         if p.is_root() || p.as_str().split('/').any(settings) {
             return outside();
         }
@@ -195,7 +195,7 @@ impl Vault {
         fs::create_dir_all(dir).map_err(|e| StoreError::from_io(&p.parent(), e))
     }
 
-    fn refuse_taken(&self, p: &VaultPath, path: &Path) -> Result<()> {
+    pub(crate) fn refuse_taken(&self, p: &VaultPath, path: &Path) -> Result<()> {
         let taken = path.parent().and_then(|dir| name_taken(dir, p.name()));
         if taken.is_some() { Err(StoreError::NameTaken(p.clone())) } else { Ok(()) }
     }

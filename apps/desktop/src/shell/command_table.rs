@@ -1,5 +1,6 @@
 mod library;
 pub(super) mod menu_bar;
+mod sync;
 mod upkeep;
 
 use super::*;
@@ -428,6 +429,7 @@ pub(super) fn specs() -> Vec<CommandSpec> {
     all.extend(library::rows());
     all.extend(upkeep::rows());
     all.extend(menu_bar::rows());
+    all.extend(sync::rows());
     all.extend([
         s::<NewNote>()
             .does(|this, window, cx| this.new_note_here(window, cx))
@@ -613,8 +615,8 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in("secondary-alt-b", ctx::SHELL),
         s::<SyncVault>()
             .does(|this, window, cx| this.git_sync(window, cx))
-            .label(tr("Sync the vault (git)", "Synchroniser le coffre (git)")).icon("backup.svg").group(Vault)
-            .help(tr("Sync the vault with git: commit, receive, merge, send; a conflict keeps both versions as two notes", "Synchroniser le coffre par git : commiter, recevoir, fusionner, envoyer ; un conflit garde les deux versions en deux notes")).edit()
+            .label(tr("Sync with git", "Synchroniser avec git")).icon("backup.svg").group(Vault)
+            .help(tr("Sync with git: commit, receive, merge, send; a conflict keeps both versions as two notes", "Synchroniser avec git : commiter, recevoir, fusionner, envoyer ; un conflit garde les deux versions en deux notes")).edit()
             .key("secondary-shift-s"),
         s::<OpenVault>()
             .does(|this, window, cx| this.open_vaults(window, cx))

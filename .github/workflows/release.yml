@@ -8,7 +8,8 @@ on:
       - .github/workflows/release.yml
       - packaging/macos/**
       - packaging/parabloom/**
-      - scripts/*-macos.sh
+      - packaging/stacks-sync*
+      - scripts/**
       - xtask/src/download.rs
       - xtask/src/licences.rs
       - xtask/src/parabloom.rs
@@ -48,7 +49,7 @@ jobs:
             exit 1
           fi
           echo "VERSION=$version" >>"$GITHUB_ENV"
-      - run: cargo build --release --locked -p stacks
+      - run: cargo build --release --locked -p stacks -p stacks-sync
       - run: cargo xtask pdfium
       - run: cargo xtask parabloom
       - run: scripts/bundle-macos.sh target/release/stacks "$VERSION" dist/stacks-macos.dmg target/pdfium target/parabloom
@@ -62,9 +63,49 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  sync-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, arch: x86_64 }
+          - { os: ubuntu-24.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      TARGET: ${{ matrix.arch }}-unknown-linux-musl
+      PACKAGE: dist/stacks-sync-linux-${{ matrix.arch }}.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          ref: ${{ github.ref }}
+      - name: musl
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+      - name: Toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add "$TARGET"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p stacks-sync --target "$TARGET"
+      - run: scripts/bundle-sync-linux.sh "target/$TARGET/release/stacks-sync" "$PACKAGE"
+      - name: Try it
+        run: |
+          version=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "stacks-sync").version')
+          tar -xzf "$PACKAGE" -C "$RUNNER_TEMP"
+          scripts/try-sync.sh "$RUNNER_TEMP/stacks-sync/stacks-sync" "$version"
+      - run: sha256sum "$PACKAGE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stacks-sync-linux-${{ matrix.arch }}
+          path: ${{ env.PACKAGE }}
+          if-no-files-found: error
+          retention-days: 14
+
   draft:
     if: github.ref_type == 'tag'
-    needs: macos
+    needs: [macos, sync-linux]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -72,8 +113,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: stacks-macos
           path: dist
+          merge-multiple: true
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}

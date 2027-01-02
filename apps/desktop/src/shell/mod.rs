@@ -67,6 +67,15 @@ mod shelf;
 mod sidebar;
 mod status;
 mod sync;
+mod sync_access;
+mod sync_hand;
+mod sync_lists;
+mod sync_live;
+mod sync_page;
+mod sync_pairing;
+mod sync_setup;
+mod sync_state;
+mod sync_turn;
 mod tables;
 mod tabs;
 mod templates;
@@ -169,6 +178,7 @@ struct Shell {
     grab: bool,
     syncing: bool,
     sync_broken: bool,
+    stacks: sync_live::StacksSync,
 
     panes_saved: String,
     focus: FocusHandle,
@@ -280,6 +290,7 @@ impl Shell {
                 this.settle_title(true, cx);
                 this.leave(cx);
             });
+            this.stacks = Default::default();
             async {}
         })
         .detach();
@@ -318,6 +329,7 @@ impl Shell {
             panes_saved: String::new(),
             syncing: false,
             sync_broken: false,
+            stacks: Default::default(),
 
             focus: cx.focus_handle(),
             menu_focus: cx.focus_handle(),

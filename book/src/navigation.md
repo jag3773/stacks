@@ -24,7 +24,7 @@ That button, or `Ctrl + Alt + B`, folds the panel into a **rail** of icons and b
 | Calendar | `Ctrl + Shift + J` | one month of daily notes, see [The calendar](daily-notes.md#the-calendar) |
 | Search | `Ctrl + Shift + F` | every match of a search in the vault, see [Search the vault](search.md#search-the-vault) |
 
-The rail holds, at the top: the command palette, the button that shows the panel, back and forward, Library and Inbox, the views, search and new note. At the bottom: the trash, the sync of a vault kept in git (it turns while it runs, and a red dot says the last one failed) and the settings, which also lead to backup, theme and help.
+The rail holds, at the top: the command palette, the button that shows the panel, back and forward, Library and Inbox, the views, search and new note. At the bottom: the trash, the sync (it turns while it runs, and a red dot says that something is wrong) and the settings, which also lead to backup, theme and help.
 
 - **Fold**: the button at the top of the panel, `Ctrl + Alt + B`, or the key of the view on display. A click on the lit button of the strip does it too. The panel folds back to the rail.
 - **Resize**: drag the line between the panel and the note. Dragged all the way left, the panel folds to its rail. All the way right, it takes the whole window. Double-click the line for the default width.

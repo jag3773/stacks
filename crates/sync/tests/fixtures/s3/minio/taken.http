@@ -1,0 +1,22 @@
+# Recorded from MinIO on 127.0.0.1. The server's own id is masked.
+HTTP/1.1 412 Precondition Failed
+Accept-Ranges: bytes
+Content-Length: 410
+Content-Type: application/xml
+ETag: "781e5e245d69b566979b86e28d23f2c7"
+Last-Modified: Fri, 01 Jan 2027 16:09:26 GMT
+Server: MinIO
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+Vary: Origin
+Vary: Accept-Encoding
+X-Amz-Id-2: masked
+X-Amz-Request-Id: 18F6B10BF6A66446
+X-Content-Type-Options: nosniff
+X-Ratelimit-Limit: 4181
+X-Ratelimit-Remaining: 4181
+X-Xss-Protection: 1; mode=block
+Date: Fri, 01 Jan 2027 16:09:26 GMT
+Connection: close
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold</Message><Key>stacks/t/log/0000000001</Key><BucketName>vault-test</BucketName><Resource>/vault-test/stacks/t/log/0000000001</Resource><RequestId>18F6B10BF6A66446</RequestId><HostId>masked</HostId></Error>

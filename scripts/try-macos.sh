@@ -17,7 +17,7 @@ codesign --verify --deep --strict --verbose=2 "$work/Stacks.app"
 [ "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = "$ver" ] || fail "another version"
 
 least=$(plutil -extract LSMinimumSystemVersion raw "$app/Info.plist")
-for part in "$app/MacOS/stacks" "$app/Frameworks/libpdfium.dylib" "$app/Helpers/parabloom"; do
+for part in "$app/MacOS/stacks" "$app/MacOS/stacks-sync" "$app/Frameworks/libpdfium.dylib" "$app/Helpers/parabloom"; do
     asks=$(xcrun vtool -show-build "$part" | awk '$1 == "minos" { print $2 }')
     echo "$(basename "$part"): macOS $asks, $(lipo -archs "$part")"
     [ "$(printf '%s\n%s\n' "$asks" "$least" | sort -V | tail -1)" = "$least" ] || fail "it asks for more than $least"
@@ -48,3 +48,5 @@ said=$(printf '%s\n' \
     HOME="$work" "$app/MacOS/stacks" mcp --vault "$work/vault")
 grep -q 'A note\.' <<<"$said" || fail "the app did not read a note: $said"
 echo "the app answers"
+
+HOME="$work" scripts/try-sync.sh "$app/MacOS/stacks-sync" "$ver"

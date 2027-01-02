@@ -67,7 +67,7 @@ pub fn place<T, E: From<io::Error>>(
     result
 }
 
-fn keep_attributes(real: &Path, meta: &fs::Metadata, file: &fs::File) {
+pub fn keep_attributes(real: &Path, meta: &fs::Metadata, file: &fs::File) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt, fchown};

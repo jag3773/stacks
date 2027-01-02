@@ -19,7 +19,7 @@ New here? [Install Stacks](install.md), then read [First steps](first-steps.md).
 | **Kanban boards and list pages** | A note shown as a board, a folder shown as a table of its notes. See [Kanban boards and list pages](boards.md). |
 | **Diagrams** | Shapes, arrows and UML drawn by hand, saved as SVG. See [Diagrams](diagrams.md). |
 | **CSV and TSV** | Edited in place, in a grid, up to a million rows. See [CSV and TSV files](csv.md). |
-| **Sync** | One key commits, merges and pushes a vault kept in git. See [Syncing a vault](sync.md). |
+| **Sync** | Your devices stay the same all the time, encrypted through storage of your own. Or one key commits, merges and pushes a vault kept in git. See [Syncing a vault](sync.md). |
 | **Keyboard first** | One palette for notes and commands. Every shortcut is listed in the app and can be changed. See [Keyboard shortcuts](shortcuts.md). |
 | **Yours to dress** | A dozen themes, fonts built in, any installed font, light and dark. See [Settings and appearance](settings.md). |
 

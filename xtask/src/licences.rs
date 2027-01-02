@@ -6,9 +6,15 @@ use std::{env, fs};
 
 use serde_json::Value;
 
-const OURS: [(&str, &str); 9] = [
-    ("LICENSE", "Stacks.txt"),
-    ("NOTICE.md", "NOTICE.md"),
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Of {
+    App,
+    Sync,
+}
+
+const OURS: [(&str, &str); 2] = [("LICENSE", "Stacks.txt"), ("NOTICE.md", "NOTICE.md")];
+
+const APP: [(&str, &str); 8] = [
     ("packaging/parabloom/licences.txt", "Parabloom.txt"),
     ("crates/platform/fonts/OFL-Inter.txt", "Inter.txt"),
     ("crates/platform/fonts/OFL-JetBrainsMono.txt", "JetBrains Mono.txt"),
@@ -16,6 +22,7 @@ const OURS: [(&str, &str); 9] = [
     ("crates/library/src/csl/citeproc/CPAL-1.0.txt", "citeproc-js, CPAL 1.0.txt"),
     ("crates/library/src/csl/citeproc/LICENSE", "citeproc-js.txt"),
     ("crates/library/src/csl/chicago-author-date.csl", "Chicago author-date style, CC BY-SA 3.0.csl"),
+    ("crates/library/src/csl/locales-en-US.xml", "US English locale, CC BY-SA 3.0.xml"),
 ];
 
 const NAMES: [&str; 6] = ["LICENSE", "LICENCE", "COPYING", "COPYRIGHT", "NOTICE", "UNLICENSE"];
@@ -27,25 +34,40 @@ struct Part {
     folder: PathBuf,
 }
 
-pub fn write(to: &Path, pdfium: &Path) -> Result<(), String> {
-    let said = |path: &Path, e: std::io::Error| format!("{}: {e}", path.display());
+pub fn write(to: &Path, of: Of, pdfium: &Path) -> Result<(), String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().ok_or("no repository")?;
-    let of_pdfium = to.join("PDFium");
-    fs::create_dir_all(&of_pdfium).map_err(|e| said(&of_pdfium, e))?;
-    let copy = |from: &Path, to: &Path| fs::copy(from, to).map(drop).map_err(|e| said(from, e));
+    fs::create_dir_all(to).map_err(|e| said(to, e))?;
     for (file, name) in OURS {
         copy(&root.join(file), &to.join(name))?;
     }
-    copy(&root.join("crates/library/src/csl/locales-en-US.xml"), &to.join("US English locale, CC BY-SA 3.0.xml"))?;
-    copy(&pdfium.join("LICENSE"), &of_pdfium.join("LICENSE"))?;
-    let parts = pdfium.join("licenses");
-    for entry in fs::read_dir(&parts).map_err(|e| said(&parts, e))?.flatten() {
-        copy(&entry.path(), &of_pdfium.join(entry.file_name()))?;
+    if of == Of::App {
+        for (file, name) in APP {
+            copy(&root.join(file), &to.join(name))?;
+        }
+        copy_pdfium(pdfium, &to.join("PDFium"))?;
     }
-    let crates = crates(root)?;
+    let crates = crates(root, of)?;
     let file = to.join("Rust crates.txt");
     fs::write(&file, text(&crates)?).map_err(|e| said(&file, e))?;
     println!("the licences of {} crates in {}", crates.len(), to.display());
+    Ok(())
+}
+
+fn said(path: &Path, e: std::io::Error) -> String {
+    format!("{}: {e}", path.display())
+}
+
+fn copy(from: &Path, to: &Path) -> Result<(), String> {
+    fs::copy(from, to).map(drop).map_err(|e| said(from, e))
+}
+
+fn copy_pdfium(pdfium: &Path, to: &Path) -> Result<(), String> {
+    fs::create_dir_all(to).map_err(|e| said(to, e))?;
+    copy(&pdfium.join("LICENSE"), &to.join("LICENSE"))?;
+    let parts = pdfium.join("licenses");
+    for entry in fs::read_dir(&parts).map_err(|e| said(&parts, e))?.flatten() {
+        copy(&entry.path(), &to.join(entry.file_name()))?;
+    }
     Ok(())
 }
 
@@ -58,8 +80,16 @@ fn cargo(root: &Path, args: &[&str]) -> Result<String, String> {
     String::from_utf8(out.stdout).map_err(|e| e.to_string())
 }
 
-fn crates(root: &Path) -> Result<Vec<Part>, String> {
-    let tree = cargo(root, &["tree", "--locked", "-p", "stacks", "-e", "normal", "--prefix", "none", "-f", "{p}"])?;
+fn tree(root: &Path, of: Of) -> Result<String, String> {
+    let mut args = vec!["tree", "--locked", "-e", "normal", "--prefix", "none", "-f", "{p}", "-p", "stacks-sync"];
+    if of == Of::App {
+        args.extend(["-p", "stacks"]);
+    }
+    cargo(root, &args)
+}
+
+fn crates(root: &Path, of: Of) -> Result<Vec<Part>, String> {
+    let tree = tree(root, of)?;
     let used: BTreeSet<(&str, &str)> = tree
         .lines()
         .filter_map(|line| {
@@ -111,6 +141,15 @@ fn text(crates: &[Part]) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_package_names_the_crates_it_holds_and_no_others() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let (app, sync) = (tree(root, Of::App).unwrap(), tree(root, Of::Sync).unwrap());
+        let holds = |tree: &str, name: &str| tree.lines().any(|line| line.starts_with(&format!("{name} v")));
+        assert!(holds(&sync, "aws-lc-sys") && holds(&app, "aws-lc-sys"));
+        assert!(["gpui", "pdfium-render", "rquickjs"].iter().all(|name| holds(&app, name) && !holds(&sync, name)));
+    }
 
     #[test]
     fn each_text_is_there_once_under_the_crates_that_have_it() {

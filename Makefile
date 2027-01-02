@@ -13,7 +13,7 @@ check:
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 	cargo xtask comments
 	cargo deny check
-	cargo check --locked --target wasm32-unknown-unknown --no-default-features -p logic -p library
+	cargo check --locked --target wasm32-unknown-unknown --no-default-features -p logic -p library -p sync
 
 test:
 	cargo nextest run --workspace --locked --no-fail-fast
@@ -31,7 +31,7 @@ docs:
 	mdbook build book
 
 build:
-	cargo build --release --locked -p stacks
+	cargo build --release --locked -p stacks -p stacks-sync
 	cargo xtask pdfium
 	cargo xtask parabloom
 	rm -rf "$(BUILT)/licences"
@@ -39,6 +39,8 @@ build:
 
 install:
 	install -Dm755 "$(BUILT)/release/stacks" $(DESTDIR)$(PREFIX)/bin/stacks
+	install -Dm755 "$(BUILT)/release/stacks-sync" $(DESTDIR)$(PREFIX)/bin/stacks-sync
+	install -Dm644 packaging/stacks-sync@.service $(DESTDIR)$(PREFIX)/lib/systemd/user/stacks-sync@.service
 	install -Dm644 packaging/$(APP).desktop $(DESTDIR)$(PREFIX)/share/applications/$(APP).desktop
 	install -Dm644 packaging/$(APP).svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/$(APP).svg
 	install -Dm755 "$(PDFIUM)/libpdfium.so" $(DESTDIR)$(PREFIX)/lib/stacks/libpdfium.so
@@ -47,7 +49,8 @@ install:
 	cp -r "$(BUILT)/licences/." $(DESTDIR)$(PREFIX)/share/licenses/stacks/
 
 uninstall:
-	rm -f $(DESTDIR)$(PREFIX)/bin/stacks \
+	rm -f $(DESTDIR)$(PREFIX)/bin/stacks $(DESTDIR)$(PREFIX)/bin/stacks-sync \
+	  $(DESTDIR)$(PREFIX)/lib/systemd/user/stacks-sync@.service \
 	  $(DESTDIR)$(PREFIX)/share/applications/$(APP).desktop \
 	  $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/$(APP).svg
 	rm -rf $(DESTDIR)$(PREFIX)/share/licenses/stacks $(DESTDIR)$(PREFIX)/lib/stacks

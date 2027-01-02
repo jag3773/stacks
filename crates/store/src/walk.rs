@@ -34,6 +34,7 @@ pub struct WalkReport {
     pub twins: Vec<PathBuf>,
     pub links: Vec<VaultPath>,
     pub unnamed: Vec<PathBuf>,
+    pub partly: Vec<VaultPath>,
 }
 
 struct Folder {
@@ -90,6 +91,9 @@ pub fn walk_from(
         };
         let mut inside = Vec::new();
         for (path, disk, kind) in children {
+            if kind.is_symlink() && policy.sync.is_some() {
+                continue;
+            }
             let info =
                 EntryInfo { path: &path, folder: kind.is_dir(), size: 0, outside_root: outside, other_device: false };
             if !kind.is_symlink() && policy.judge(&info) == Verdict::Skip {
@@ -137,8 +141,17 @@ pub(crate) fn children(
     report: &mut WalkReport,
 ) -> io::Result<Vec<(VaultPath, PathBuf, fs::FileType)>> {
     let mut named = Vec::new();
-    for entry in fs::read_dir(dir)?.flatten() {
-        let (disk, name, Ok(kind)) = (entry.path(), entry.file_name(), entry.file_type()) else { continue };
+    for entry in fs::read_dir(dir)? {
+        let entry = entry.and_then(|entry| Ok((entry.path(), entry.file_name(), entry.file_type()?)));
+        let (disk, name, kind) = match entry {
+            Ok(entry) => entry,
+            Err(e) => {
+                if e.kind() != io::ErrorKind::NotFound {
+                    report.partly.push(folder.clone());
+                }
+                continue;
+            }
+        };
         let path = name.to_str().filter(|name| !name.contains('\\')).and_then(|name| folder.join(name).ok());
         match path {
             Some(path) => named.push((path, !is_nfc(&name.to_string_lossy()), disk, kind)),

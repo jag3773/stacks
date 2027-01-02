@@ -1,0 +1,25 @@
+stacks-sync keeps a folder of notes the same on several devices, through a bucket of your own, encrypted.
+The guide: https://github.com/jag3773/stacks/blob/main/book/src/sync.md
+
+Install it, in this folder:
+
+  sudo install -Dm755 stacks-sync /usr/local/bin/stacks-sync
+  sudo install -Dm644 stacks-sync@.service /usr/local/lib/systemd/user/stacks-sync@.service
+
+Join a vault that another device is in, then sync it from now on, even with nobody logged in:
+
+  stacks-sync join ~/Notes --key-file
+  systemctl --user daemon-reload
+  systemctl --user enable --now "stacks-sync@$(systemd-escape --path ~/Notes).service"
+  loginctl enable-linger
+
+What it says, for one folder or for all:
+
+  journalctl --user -u 'stacks-sync@*'
+
+It needs nothing but the system's list of certificates (the package `ca-certificates`).
+
+--key-file keeps the keys in a file only you can read. Leave it out on a computer with a keychain.
+
+To remove it: `systemctl --user disable --now` with the same name, `stacks-sync leave ~/Notes`, then the two files.
+The licences are in the folder `licences`.

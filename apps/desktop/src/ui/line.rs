@@ -46,6 +46,8 @@ pub enum To {
     End,
 }
 
+const ROOM_FOR_A_KEY: usize = 4096;
+
 #[derive(Default)]
 pub struct Line {
     pub text: String,
@@ -53,16 +55,34 @@ pub struct Line {
     anchor: usize,
     marked: Option<Range<usize>>,
     multiline: bool,
+    secret: bool,
 }
+
+const DOT: &str = "•";
 
 impl Line {
     pub fn new(text: impl Into<String>) -> Self {
         let text = text.into();
-        Self { at: text.len(), anchor: text.len(), text, marked: None, multiline: false }
+        Self { at: text.len(), anchor: text.len(), text, marked: None, multiline: false, secret: false }
     }
 
     pub fn multiline(text: impl Into<String>) -> Self {
         Self { multiline: true, ..Self::new(text) }
+    }
+
+    pub fn secret() -> Self {
+        Self { text: String::with_capacity(ROOM_FOR_A_KEY), secret: true, ..Self::new("") }
+    }
+
+    pub fn drawn(&self, at: usize) -> usize {
+        if self.secret { self.text[..at].chars().count() * DOT.len() } else { at }
+    }
+
+    pub fn meant(&self, at: usize) -> usize {
+        if !self.secret {
+            return at.min(self.text.len());
+        }
+        self.text.char_indices().nth(at / DOT.len()).map_or(self.text.len(), |(i, _)| i)
     }
 
     fn byte(&self, units: usize) -> usize {
@@ -95,6 +115,9 @@ impl Line {
     }
 
     pub fn text_utf16(&self, range: Range<usize>) -> String {
+        if self.secret {
+            return DOT.repeat(range.end.min(self.units(self.text.len())).saturating_sub(range.start));
+        }
         self.text[self.byte(range.start)..self.byte(range.end)].to_string()
     }
 
@@ -133,6 +156,8 @@ impl Line {
     fn target(&self, to: To) -> usize {
         let at = self.at;
         match to {
+            To::WordLeft if self.secret => 0,
+            To::WordRight if self.secret => self.text.len(),
             To::Left => self.text[..at].grapheme_indices(true).next_back().map_or(0, |(i, _)| i),
             To::Right => self.text[at..].graphemes(true).next().map_or(at, |g| at + g.len()),
             To::WordLeft => self.text[..at]
@@ -214,9 +239,15 @@ impl Line {
     }
 
     pub fn shown(&self, t: Theme) -> (gpui::Div, TextLayout) {
-        let text = if self.text.is_empty() { " ".to_string() } else { self.text.clone() };
-        let chosen = Some(self.selection()).filter(|chosen| !chosen.is_empty());
-        let composing = self.marked.clone().map(|r| {
+        let text = match (self.text.is_empty(), self.secret) {
+            (true, _) => " ".to_string(),
+            (false, true) => DOT.repeat(self.text.chars().count()),
+            (false, false) => self.text.clone(),
+        };
+        let seen = |r: Range<usize>| self.drawn(r.start)..self.drawn(r.end);
+        let marked = self.marked.clone().map(seen);
+        let chosen = Some(seen(self.selection())).filter(|chosen| !chosen.is_empty());
+        let composing = marked.clone().map(|r| {
             (
                 r,
                 HighlightStyle {
@@ -226,12 +257,12 @@ impl Line {
             )
         });
         let picked = chosen
-            .filter(|c| self.marked.as_ref().is_none_or(|m| c.end <= m.start || c.start >= m.end))
+            .filter(|c| marked.as_ref().is_none_or(|m| c.end <= m.start || c.start >= m.end))
             .map(|c| (c, HighlightStyle { background_color: Some(t.selection), ..Default::default() }));
         let mut highlights: Vec<_> = composing.into_iter().chain(picked).collect();
         highlights.sort_by_key(|(r, _)| r.start);
         let styled = StyledText::new(text).with_highlights(highlights);
-        let (layout, at) = (styled.layout().clone(), self.at);
+        let (layout, at) = (styled.layout().clone(), self.drawn(self.at));
         let caret = canvas(|_, _, _| (), {
             let layout = layout.clone();
             move |_, _, window, _| {
@@ -325,9 +356,15 @@ pub fn keys<E: InteractiveElement, V: 'static>(
         (on::<DeleteWordRight, E, V>, |l, _| (l.delete(To::WordRight), true).1),
         (on::<DeleteToStart, E, V>, |l, _| (l.delete(To::Start), true).1),
         (on::<Copy, E, V>, |l, cx| {
+            if l.secret {
+                return false;
+            }
             (cx.write_to_clipboard(ClipboardItem::new_string(l.selected().to_string())), false).1
         }),
         (on::<Cut, E, V>, |l, cx| {
+            if l.secret {
+                return false;
+            }
             (cx.write_to_clipboard(ClipboardItem::new_string(l.selected().to_string())), l.insert(""), true).2
         }),
         (on::<Paste, E, V>, |l, cx| {
@@ -477,6 +514,21 @@ mod tests {
         let mut accent = Line::new("é");
         accent.place(1);
         assert_eq!(accent.cursor(), 0);
+    }
+
+    #[test]
+    fn a_secret_is_drawn_as_dots_and_edited_as_any_line() {
+        let mut line = Line::secret();
+        line.insert("kéy ï 2");
+        assert_eq!(line.text_utf16(0..3), "•••");
+        assert_eq!(line.text_utf16(0..99), "•".repeat(7));
+        assert_eq!((line.drawn(line.text.len()), line.meant(6)), (21, 3));
+        line.place(line.meant(9));
+        assert_eq!(line.cursor(), "kéy".len());
+        line.go(To::WordLeft, false);
+        assert_eq!(line.cursor(), 0, "where its words are is not shown");
+        line.delete(To::WordRight);
+        assert!(line.text.is_empty());
     }
 
     #[test]

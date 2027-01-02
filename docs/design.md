@@ -22,10 +22,10 @@ It grows out of three projects by the same author and one borrowed base:
 **Never:**
 
 - a database that owns the notes: delete every index and the vault is still complete;
-- a change to any file under `.obsidian/`, which belongs to Obsidian;
+- a change to any file under `.obsidian/`, which belongs to Obsidian, except by [sync](#sync) where the user removed the rule that leaves it out;
 - a changed byte in a note the user did not edit;
 - two owners for one automation: where the Stacks plugin is present, the app's inbox filing, tablet watcher and extract-on-return stay off until the user switches them on;
-- two sync systems writing one copy of a vault;
+- two real-time syncs writing one copy of a vault. Git beside sync, for history and backup, is supported;
 - code under a strong copyleft licence (GPL, LGPL, AGPL) linked into the program.
 
 ## The base app
@@ -41,6 +41,7 @@ It grows out of three projects by the same author and one borrowed base:
 | Notes | Templates, daily notes and their calendar, kanban boards, split and merge, random note, word count |
 | Drawings | Diagrams saved as SVG, Mermaid, formulas |
 | Safety net | Trash and restore, backup archive, git sync on demand |
+| Sync | The same vault on several devices, encrypted, through a bucket of the user's own: in the app, or with `stacks-sync` on a computer with no window |
 | Agents | An MCP server over stdio, `stacks mcp` |
 
 The [user guide](../book/src/introduction.md) describes each one as the user meets it.
@@ -337,17 +338,94 @@ Both programs may work on one vault, but only one may do the automatic work, or 
 
 Earlier versions of the plugin linked the PDF in the property `pdf`. It is still read, as the first attachment, and no longer written. "Repair attachment links" moves it into `attachments`. The setting `legacyPdfProperty` holds its name in the vault; settings saved before that setting existed have it as `propertyNames.pdf`.
 
+## Sync
+
+The devices of a vault meet in a bucket: Cloudflare R2, or any service that speaks S3 and can refuse to write an object twice. A folder on a network disk or a USB disk can take its place. There is no server of ours, and one device is enough. The [guide](../book/src/sync.md) says how the user sets it up. This section is what the two programs hold to.
+
+### Two programs, one engine
+
+| Piece | Where | What |
+|---|---|---|
+| Rules | `crates/logic/src/sync/` | Filters, comparing a log with a folder, names of conflict copies, whether git is busy |
+| Engine | `crates/sync` | One pass: look, receive, send. Encryption, the log, pairing, the S3 client. No disk, network, clock, keychain or source of chance: it reaches each through a trait, and compiles for `wasm32-unknown-unknown` |
+| A computer's side | `crates/replica` | Those traits on a real computer, the saved state, setting up, and the loop that runs all the time |
+| Programs | `apps/desktop`, `apps/sync` | The window, and `stacks-sync` |
+
+A phone writes its own side and keeps the engine. That is why a pass has a beginning and an end and needs no async runtime, why a device knows the files it leaves out and can read one when asked, and why each small file is sealed by itself inside its pack, where a ranged request finds it.
+
+Such a side must hold to this:
+
+- A change to the folder is done in one step, and only if the file is still what is expected.
+- `look` finds nothing under other letters, even on a disk that ignores capitals.
+- `scan` names in `blind` each folder whose files it does not know, so that none counts as deleted, and in `unread` those of them it failed to read, which the user is told. What is missing elsewhere may count as deleted.
+- `save` and `keep` write everything or nothing, and `keep` answers only once the keys are safe on the disk.
+
+One program at a time syncs a folder. The other waits and says so. Both can change the settings of a synced vault, so each changes them under a lock of their own (`Settings::change`), and the program that syncs reads the rules again before each pass. Rules saved are also kept in `unapplied` until a pass has marked what they leave out: a file excluded, then deleted, then let through again while nothing ran is not taken for deleted. To let a device in or take one off meanwhile, a second engine reads the log and remembers nothing: it holds no lock, and must never make a pass over the folder.
+
+What a device remembers of the files and the log is in `sync.sqlite`, in the cache folder. Each save is on the disk before the work goes on (`synchronous = FULL`): a claim lost in a power cut would make the device take its own entry for another's. Its tables change by a new file in `crates/replica/migrations/`, never by editing one that was released. A damaged file is put aside, and the folder and the log are read again.
+
+### What is in the bucket
+
+Everything of a vault is under `stacks/<vault>/`. The vault's name is a hash of the public keys of the device that made it and of a random number, so a device that has the name and the vault key can check the log from its first entry.
+
+- **The log.** Each batch of changes is one signed and encrypted object with the next number. A device claims a number with a write that fails if the object exists. When it loses, it receives, merges and tries again.
+- **A folder as the bucket.** An object gets its name by a rename that refuses a taken name, or by a hard link. A disk that can do neither is refused at the first write: checking the name first would let two devices claim one number.
+- **Contents.** Packs of small files, and large files in pieces of 8 MiB. Their names are random and say nothing, not even that two are equal.
+- **Snapshots.** Every 256 entries, and when a device is let in or taken off, what the log says so far is one signed object. It is believed only from a device that is trusted already, and only under the newest key the reader has: an older one may come from a device taken off since. One that cannot be written stops nothing, because the log says the same.
+- A log entry keeps the fields it does not know, for a later version. Every device must judge an entry the same way, so a change in which entries count, or in what a field means, needs a new version byte (`VERSION` in `crates/sync/src/signed.rs`). An entry or a snapshot with a newer one stops the program with a message and changes nothing.
+
+Before a service is used, and when its key changes, the program checks that it refuses a second write and gives back what it was given, with a small object under `stacks/check/` that it deletes.
+
+### Encryption
+
+- Contents, log entries and snapshots are sealed with XChaCha20-Poly1305, under keys derived from one vault key. The owner of the bucket sees sizes, counts, times, the vault's name, the numbers of the entries, the number of the vault key in use, which goes up when a device is taken off, and that a pairing took place.
+- A device receives the vault key with X-Wing (X25519 and ML-KEM-768), and signs what it writes with Ed25519 and ML-DSA-65. Each pair holds while either half does.
+- The connection uses TLS 1.3 with X25519MLKEM768. A server without it is refused, unless the user allows a classical one.
+- **Pairing.** A device in the vault shows a code, good once and for ten minutes. It holds the bucket's address, an access key and a one-time secret, never the vault key. Both devices then show one number of six digits, and the person says whether it is the same. The number depends on a random one that the inviting device tells only once it has chosen who asked, and whose hash is in the code.
+- **Taking a device off** changes the vault key at once. What an unfinished upload had sent under the old key is sent again under the new one, because the device taken off has the old one. Its access to the bucket is taken away at the provider, and the other devices are given another access key.
+- **Keys** are in the system's keychain, or in a file only the user can read where the user asked for it ([exceptions](exceptions.md)). A new vault key is saved there before the entry that brought it counts as read, so a program killed in between reads that entry again.
+- Leaving erases the keys here and writes nothing in the log, so a device that left is listed still. Leaving always asks for a yes: nothing shows that another device still has the keys.
+- A bucket is refused where the last entry this device read is gone or changed, where the next one does not follow it, or where the log ends before a key this device has. An older state never counts as the newest. The same is checked before a device takes another address for its bucket, and nothing is changed if it fails.
+
+### What a device syncs
+
+- Each device has its own list of rules, never synced: patterns as in `.gitignore`, kinds of files, extensions, a largest size. The last that fits decides, and capitals do not count. Unlike in git, `!` brings a file back even if its folder is left out.
+- No path is left out by the code. What is left out at first (`.git`, `.trash/`, `.obsidian/`, temporary files) is a list of ordinary rules the user can remove.
+- A file left out is never taken for a deleted one. It stays where it is, here and elsewhere.
+- The files Stacks itself writes for a moment (`.stacks-….tmp`) are never synced, whatever the rules: they are halves of files on their way in.
+- Links are not followed, and permissions are not carried.
+- Refused as a synced folder: the home folder or one that holds it, and one that holds the app's settings or cache. A bucket inside the vault is refused too.
+
+### Receiving and sending
+
+- A received file takes the place of the one on disk only if that is still the version it replaces. Deleting goes to the trash, under the same condition.
+- **Both changed.** A `.md`, `.markdown` or `.txt` file of 4 MiB at most is merged from the version both started from. When the same lines changed, or for any other file, both are kept: what was written on this device keeps the name, and the other goes beside it as a conflict copy.
+- **No common version**, as for a file made on two devices: the vault's version has the name, and this device's goes beside it. A device that joins has none with any file, even one equal to an older version, until it has read the log to its end. One that lost what it remembered is not new: the last version in the log equal to its file is the common one.
+- When both changed since a common version, or a file and a folder have one name, the copy is made only where the rules of this device let it reach the others. Elsewhere the file waits and the user is told. With no common version, the copy is always made, and stays here if the rules leave it out.
+- A file deleted on one device and changed on another stays, changed.
+- A file and a folder with one name: the file takes the name of a conflict copy, on every device.
+- A name this device cannot hold is told, and the file stays on the others. One that was moved to such a name keeps its old name here until its content changes.
+- **Many files missing.** When more than 20 files are gone and they are more than half of those synced, or when none is left, the pass stops until the user says so: nothing is sent and no file is received. A new file stands for one missing file of the same content, as moved. In the window, the yes is for the files that were counted, and is used once. `stacks-sync once --confirm-deletions` is a yes to every file missing when it runs.
+- **A disk inside the vault** is remembered. Once unplugged, its files are not taken for deleted, and what arrives for it waits.
+- Files over 32 MiB are received after everything else, a few pieces at a time, and what is written meanwhile is sent between two slices. A cut line goes on from the last slice; the program started again begins the download again. An upload goes on from the pieces already sent.
+- A file is read again only when its size, date, inode or date of change (`ctime`) changed: a program may give a file it edits its old date back. Where the system has no date of change, as on Windows, a file the watcher names is read each time, and an edit that keeps size and date while nothing watches is not seen. One read less than 2.5 seconds after it was written is read once more: some disks date files to two seconds, and a second save could look the same.
+- While git is merging or rebasing in the vault's repository, or in one that holds the vault, sync waits, so that no conflict marker reaches another device. What arrives is an uncommitted change, and what a `git pull` changes is sent.
+
+### How fast
+
+Changes are sent together, about a second and a half after the first of them is seen, and a file that never rests holds up no other. A device asks for the next entry every five seconds. Everything is looked at again each hour, or each minute where the system could not watch every folder, for the changes it did not tell. An unreachable bucket is asked six times in about half a minute before the user is told, then less and less often, up to five minutes apart.
+
 ## Architecture
 
 One Cargo workspace. A crate cannot import what its `Cargo.toml` does not grant, so the compiler holds the layers, and `xtask/tests/graph.rs` holds the tiers. [AGENTS.md](../AGENTS.md) lists the crates, and [ARCHITECTURE.md](../apps/desktop/ARCHITECTURE.md) maps the code.
 
-- **Traits at the edge.** `library` reaches the outside world through traits: `VaultAccess` (notes and files), `LinkResolver` (where a link leads), `Http` (lookups), `Clock`, `PdfReader` and `TabletHost` (the tablet folder, external commands). `logic` and `library` compile for `wasm32-unknown-unknown`, which keeps a web or phone client possible.
+- **Traits at the edge.** `library` reaches the outside world through traits: `VaultAccess` (notes and files), `LinkResolver` (where a link leads), `Http` (lookups), `Clock`, `PdfReader` and `TabletHost` (the tablet folder, external commands). `logic` and `library` compile for `wasm32-unknown-unknown`, which keeps a web or phone client possible. `sync` follows the same pattern.
 - **One host for two programs.** `crates/host` implements those traits on a real computer. The app and the agent server both use it, so there is one way to write a note and one to ask a server.
 - **One index, shared.** `host::VaultIndex` is given to the app's lists and to the library. A write of the library is in it when the call returns.
 
 ### Writing to a vault
 
-- Every write goes through `store`, which writes a temporary file and takes the place of the old one in one step. A rename never replaces a file.
+- Every write goes through `store`, which writes a temporary file and takes the place of the old one in one step. A rename refuses a taken name.
 - A write says what it expects to replace. If the file changed since it was read, the write is refused and the caller merges.
 - A file changed on disk while open with unsaved edits is merged three ways. When the same lines changed, both versions are kept, the other one beside the note as a conflict copy.
 - One rename runs at a time in a vault, across processes. `VaultIndex::renaming` takes the rename lock, then the index, always in that order. A rename cut short is finished at the next launch.
@@ -396,7 +474,7 @@ The [performance page](../book/src/performance.md) has what was measured on Linu
 | Index rebuild | Delete the index, rebuild it, and every query returns the same rows |
 | Hands off `.obsidian` | A full session writes nothing under `.obsidian/` |
 
-Tests use made-up vaults and never ask the network anything. They cannot tell whether the real lookup services still answer as recorded, how PDFs highlighted in Preview or on a tablet read, or how the app feels on a real Mac. Try those by hand on a copy of a vault, with its git remote removed and its tablet folder pointed elsewhere.
+Tests use made-up vaults and never ask the network anything. They cannot tell whether the real lookup services still answer as recorded, whether R2 offers the post-quantum exchange that sync asks for, how the keychain of macOS and a network disk behave with sync, how PDFs highlighted in Preview or on a tablet read, or how the app feels on a real Mac. Try those by hand on a copy of a vault, with its git remote removed and its tablet folder pointed elsewhere.
 
 ## Known limits
 
@@ -417,9 +495,24 @@ Tests use made-up vaults and never ask the network anything. They cannot tell wh
 - The MCP server does not search documents.
 - Parabloom on Linux needs glibc 2.35 or later.
 
+**Sync**
+
+- Old versions and deleted files stay in the bucket, encrypted, and take space. Only old snapshots, the answers of a pairing and the trial object of a check are removed.
+- An access key can delete objects. The other devices notice, stop and change nothing, and what was deleted is lost to the bucket.
+- A device cannot tell that newer entries are held back from it. A device taken off that can still write in the bucket could hide its removal from one that has not read it, until its access key is deleted at the provider.
+- A new device gets the access key of the one that invites it. To give it one of its own, change the access key on it afterwards.
+- While a large file is being sent, what is written meanwhile waits until it is sent.
+- A folder of the vault that was once a disk of its own is remembered as one. If its files are moved into the vault for good, they are synced, but what is deleted there on this device stays on the others.
+- Where the user lets `.trash` sync, a file deleted from it on one device has to be deleted by hand on the others: moving it to the trash again would only give it another name there, and send it back as a new file.
+- A file moved across two disks is copied, checked and removed: what another program saves between the last check and the removal, a few microseconds, is lost.
+- A program that keeps the history of the clipboard keeps a copied pairing code.
+- Git is seen in the vault's repository or in one that holds the vault, not in a repository inside it.
+
 **The rest**
 
 - On Windows, and on disks that cannot exchange two files, another program's save between the last check and the rename is overwritten. It lasts some microseconds.
+- On Windows, and on disks with no rename that refuses a taken name (some network shares), the name is checked first: a file that another program makes in the microseconds before the rename is replaced.
+- On macOS and Windows, a folder outside the vault that is reached through a link is not watched: a change made there by another program is not seen at once.
 - A note over 5 MB is listed and can be opened, but its links, tags and properties are not indexed.
 - A search of the vault's text reads every file again.
 - Undo of a replacement in the whole vault is kept in memory and goes with the program.

@@ -33,7 +33,7 @@ It opens as a tab of the active pane, like a note. Put it next to a note to try 
 - **Editor**: the page width, wide tables, the formatting bar, renaming a file with its title, the [Vim keys](vim.md).
 - **Files & links**: the vault (its folder, **Open another…**, **Clone…**), where new notes and daily notes go, the trash (**Restore…**), the [configuration folder](vault.md#configuration-files).
 - **Library**: where your sources go and how they are written. See [below](#the-library).
-- **Sync & backup**: git (the server the vault syncs with, the time of the last sync, **Sync now**, or **Connect…** for a vault not linked yet), and a backup of the whole vault. See [Syncing a vault](sync.md).
+- **Sync & backup**: Stacks Sync, git, and a backup of the whole vault. See [below](#sync-and-backup).
 - **Agents**: what [`stacks mcp`](agents.md) gives an agent, **Read and write** or **Read only**, and the configuration to copy. The choice is kept, and changes that configuration: copy it to the agent again for it to take effect. There are two: the JSON for Claude Desktop, Cursor, VS Code and the others, and the command for Claude Code. Both name this copy of Stacks by its full path. **Copy** puts it on the clipboard.
 - **Shortcuts**: how many you changed, and the list itself (the help panel, `F1`), where you [change them](#changing-a-shortcut).
 - **Updates & about**: the version, **Check now**, the daily check on or off (see [Updates](updates.md)), the guide, the code and Ko-fi.
@@ -49,6 +49,18 @@ The **Library** section holds the settings of [the library](library.md): its fol
 **File, complete and export by itself** decides if Stacks may work on the library without being asked. When the Stacks plugin for Obsidian is installed in the vault it is off, because both would act on the same files. Turning it on then asks you first. Turn off the plugin's own automatic work before you do.
 
 The settings of citations say how [one is inserted](library.md#cite-a-source), and in which [style](library.md#bibliographies). Those of the bibliography file say [what is exported](library.md#export-for-pandoc-quarto-or-latex), and where.
+
+## Sync and backup
+
+- **Stacks Sync** keeps the vault the same on your devices, through a [bucket of your own](sync.md#with-stacks-sync). **Set up…** starts one, **Join a vault…** takes the code of another device. Once it is set up, the row says what it is doing, or why it [waits](troubleshooting.md#stacks-sync-waits) or [stopped](troubleshooting.md#stacks-sync-stops), with **Sync now** and **Pause**.
+- **Devices of the vault**: **Add a device…**, **Take off…** for [one you lost](sync.md#a-device-you-lost), and [**Change the access key…**](sync.md#change-the-access-key) for the bucket.
+- **What this device syncs**: the kinds of files, folders and names it leaves out. See [the rules](sync.md#choose-what-this-device-syncs).
+- **Files to look at**: those that [cannot be synced](troubleshooting.md#some-files-are-not-synced), and the copies kept when two devices changed the same lines. It is there only when there are some.
+- **Stop syncing this folder**: the files stay here, in the bucket and on your other devices. This computer forgets the vault's key.
+- **Git**: the server the vault syncs with, the time of the last sync, **Sync now**, or **Connect…** for a vault not linked yet. See [With git](sync.md#with-git).
+- **Backup**: [one archive](vault.md#backup) of the whole vault, in the folder you choose.
+
+The choices of Stacks Sync belong to this computer, and no sync carries them. They are in the [configuration folder](vault.md#configuration-files), one file for each vault, `sync-` and a number. The keys are not in it: they are in the keychain of your system.
 
 ## Theme
 

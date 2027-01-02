@@ -23,17 +23,23 @@ library.workspace = true
 logic.workspace = true
 mcp.workspace = true
 platform.workspace = true
+qrcode = { version = "0.15", default-features = false }
 regex.workspace = true
+replica.workspace = true
 resvg.workspace = true
 serde_json.workspace = true
 store.workspace = true
+sync.workspace = true
 ttf-parser.workspace = true
 unicode-segmentation.workspace = true
 unicode-width.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+replica = { workspace = true, features = ["testing"] }
 store = { workspace = true, features = ["testing"] }
+sync = { workspace = true, features = ["testing"] }
 pdf.workspace = true
 
 [target.'cfg(windows)'.build-dependencies]

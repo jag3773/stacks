@@ -1,0 +1,47 @@
+use std::path::{Path, PathBuf};
+
+use logic::lang::tr;
+use platform::{config, real::real};
+use sync::{FolderError, SyncError, bucket::s3::Place};
+
+use super::FOLDER;
+use crate::SavedState;
+
+pub(super) fn state_place(root: &Path) -> Result<PathBuf, SyncError> {
+    if !root.is_dir() {
+        return Err(FolderError::Gone.into());
+    }
+    let (ours, cache) = (config::path(config::File::Config), config::cache_dir());
+    for place in [ours.parent().unwrap_or(&ours), &cache] {
+        if is_inside(place, root) {
+            let text = tr(
+                "this folder holds what Stacks keeps for this computer alone, its keys among it. Sync a folder that does not, rather than",
+                "ce dossier contient ce que Stacks garde pour cet ordinateur seul, dont ses clés. Synchronisez un dossier qui ne le contient pas, plutôt que",
+            );
+            return Err(SyncError::Refused(format!("{text} {}", root.display())));
+        }
+    }
+    SavedState::place(root).map_err(SyncError::State)
+}
+
+fn is_inside(place: &Path, folder: &Path) -> bool {
+    real(place).starts_with(real(folder))
+}
+
+pub(super) fn apart(root: &Path, place: &Place) -> Result<(), SyncError> {
+    match place.endpoint.strip_prefix(FOLDER) {
+        Some(bucket) if is_inside(Path::new(bucket), root) => Err(SyncError::Refused(
+            tr("the bucket's folder is inside the vault", "le dossier du bucket est dans le coffre").into(),
+        )),
+        _ => Ok(()),
+    }
+}
+
+pub(super) fn disks(state: &Path) -> PathBuf {
+    state.with_file_name("sync.disks")
+}
+
+pub(super) fn forget_state(state: &Path) -> Result<(), SyncError> {
+    config::remove_database(&disks(state)).map_err(|e| SyncError::State(e.to_string()))?;
+    SavedState::forget(state).map_err(SyncError::State)
+}

@@ -1,0 +1,20 @@
+[package]
+name = "stacks-sync"
+description = "Keeps a folder of notes in sync through a bucket of your own, encrypted, with no window"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+futures.workspace = true
+logic.workspace = true
+platform.workspace = true
+replica.workspace = true
+sync.workspace = true
+
+[dev-dependencies]
+platform = { workspace = true, features = ["testing"] }
+replica = { workspace = true, features = ["testing"] }

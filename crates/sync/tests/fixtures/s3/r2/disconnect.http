@@ -1,0 +1,9 @@
+# Written from the documentation, not recorded: https://developers.cloudflare.com/r2/api/error-codes/
+HTTP/1.1 400 Bad Request
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>ClientDisconnect</Code>
+  <Message>Client disconnected before request completed.</Message>
+</Error>

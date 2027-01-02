@@ -53,16 +53,43 @@ fn dependencies_only_point_down() {
         (
             "logic",
             &[
-                "gpui", "rusqlite", "ureq", "notify", "store", "platform", "pdf", "query", "library", "host", "mcp",
+                "gpui", "rusqlite", "ureq", "notify", "store", "platform", "pdf", "query", "library", "sync",
+                "replica", "host", "mcp", "stacks",
+            ],
+        ),
+        ("store", &["gpui", "pdf", "query", "library", "sync", "replica", "host", "mcp", "stacks"]),
+        (
+            "platform",
+            &["gpui", "rusqlite", "store", "pdf", "query", "library", "sync", "replica", "host", "mcp", "stacks"],
+        ),
+        (
+            "pdf",
+            &["gpui", "rusqlite", "store", "platform", "query", "library", "sync", "replica", "host", "mcp", "stacks"],
+        ),
+        ("query", &["gpui", "pdf", "library", "sync", "replica", "host", "mcp", "stacks"]),
+        ("library", &["gpui", "rusqlite", "store", "platform", "query", "sync", "replica", "host", "mcp", "stacks"]),
+        (
+            "sync",
+            &[
+                "gpui",
+                "rusqlite",
+                "ureq",
+                "notify",
+                "getrandom",
+                "store",
+                "platform",
+                "pdf",
+                "query",
+                "library",
+                "replica",
+                "host",
+                "mcp",
                 "stacks",
             ],
         ),
-        ("store", &["gpui", "pdf", "query", "library", "host", "mcp", "stacks"]),
-        ("platform", &["gpui", "rusqlite", "store", "pdf", "query", "library", "host", "mcp", "stacks"]),
-        ("pdf", &["gpui", "rusqlite", "store", "platform", "query", "library", "host", "mcp", "stacks"]),
-        ("query", &["gpui", "pdf", "library", "host", "mcp", "stacks"]),
-        ("library", &["gpui", "rusqlite", "store", "platform", "query", "host", "mcp", "stacks"]),
-        ("host", &["gpui", "mcp", "stacks"]),
+        ("replica", &["gpui", "pdf", "query", "library", "host", "mcp", "stacks"]),
+        ("host", &["gpui", "sync", "replica", "mcp", "stacks"]),
+        ("stacks-sync", &["gpui", "pdf", "query", "library", "host", "mcp", "stacks"]),
         ("mcp", &["gpui", "stacks"]),
     ];
     for (name, banned) in rules {
@@ -71,7 +98,20 @@ fn dependencies_only_point_down() {
             assert!(!deps.contains(*b), "`{name}` reaches `{b}`");
         }
     }
-    for name in ["logic", "store", "platform", "pdf", "query", "library", "host", "mcp", "stacks"] {
+    for name in [
+        "logic",
+        "store",
+        "platform",
+        "pdf",
+        "query",
+        "library",
+        "sync",
+        "replica",
+        "host",
+        "mcp",
+        "stacks",
+        "stacks-sync",
+    ] {
         assert!(reach.contains_key(name), "`{name}` is not in the workspace");
     }
 }

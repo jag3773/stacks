@@ -1,0 +1,16 @@
+[Unit]
+Description=Stacks Sync of %f
+Documentation=https://github.com/jag3773/stacks
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+ExecStart=:stacks-sync run "%f"
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,9 @@
+# Written from the documentation, not recorded: https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html (the code; it gives no message)
+HTTP/1.1 409 Conflict
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>ConditionalRequestConflict</Code>
+  <Message></Message>
+</Error>

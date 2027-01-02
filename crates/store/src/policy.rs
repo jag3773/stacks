@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use logic::path::VaultPath;
+use logic::{path::VaultPath, sync::filter::Rules};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Profile {
@@ -24,7 +24,7 @@ pub enum Verdict {
     Skip,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ScanPolicy {
     pub profile: Profile,
     pub skip_names: Vec<String>,
@@ -33,6 +33,7 @@ pub struct ScanPolicy {
     pub follow_outside_root: bool,
     pub cross_devices: bool,
     pub max_indexed_bytes: u64,
+    pub(crate) sync: Option<Rules>,
 }
 
 const MADE_BY_PROGRAMS: [&str; 10] =
@@ -49,7 +50,12 @@ impl ScanPolicy {
             follow_outside_root: notes,
             cross_devices: notes,
             max_indexed_bytes: 5_000_000,
+            sync: None,
         }
+    }
+
+    pub fn for_sync(rules: Rules) -> ScanPolicy {
+        ScanPolicy { sync: Some(rules), follow_outside_root: false, ..ScanPolicy::new(Profile::Notes) }
     }
 
     pub fn for_root(root: &Path) -> ScanPolicy {
@@ -58,6 +64,14 @@ impl ScanPolicy {
 
     pub fn judge(&self, entry: &EntryInfo) -> Verdict {
         let path = entry.path;
+        if let Some(rules) = &self.sync {
+            return match () {
+                () if pruned(rules, &if entry.folder { path.clone() } else { path.parent() }) => Verdict::Skip,
+                () if entry.folder => Verdict::Index,
+                () if rules.may_sync(path) => Verdict::ListOnly,
+                () => Verdict::Skip,
+            };
+        }
         if self.exclude.iter().any(|out| path.is_in(out)) {
             return Verdict::Skip;
         }
@@ -83,6 +97,17 @@ impl ScanPolicy {
             || (!self.skip_names.is_empty()
                 && folders.as_str().split('/').any(|part| self.skip_names.iter().any(|name| name == part)))
     }
+}
+
+pub(crate) fn pruned(rules: &Rules, folder: &VaultPath) -> bool {
+    let mut at = folder.clone();
+    while !at.is_root() {
+        if rules.prunes(&at) {
+            return true;
+        }
+        at = at.parent();
+    }
+    false
 }
 
 #[cfg(test)]
@@ -136,6 +161,23 @@ mod tests {
         assert_eq!(judge(&home, "Library/Notes/a.md", false), Verdict::Index);
         assert_eq!(judge(&home, "Library/Notes/old", true), Verdict::Skip);
         assert_eq!(judge(&home, "Music", true), Verdict::Skip);
+    }
+
+    #[test]
+    fn a_vault_open_for_sync_follows_the_rules_and_nothing_else() {
+        let sync = |lines: &[&str]| ScanPolicy::for_sync(Rules::parse(lines).unwrap());
+        let usual = sync(&[".git", ".obsidian/", "*.tmp", "larger:1KB"]);
+        assert_eq!(judge(&usual, "a/.hidden", true), Verdict::Index);
+        assert_eq!(judge(&usual, "a/.hidden/x.bin", false), Verdict::ListOnly);
+        for folder in [".git", ".git/objects/ab", ".obsidian/plugins"] {
+            assert_eq!(judge(&usual, folder, true), Verdict::Skip, "{folder}");
+        }
+        assert_eq!(judge(&usual, ".git/objects/ab/cdef", false), Verdict::Skip);
+        assert_eq!(judge(&usual, "a/x.tmp", false), Verdict::Skip);
+        for folder in [".git", ".trash", ".obsidian", "node_modules"] {
+            assert_eq!(judge(&sync(&[]), folder, true), Verdict::Index, "{folder}");
+        }
+        assert_eq!(judge(&sync(&[".obsidian/", "!/.obsidian/app.json"]), ".obsidian", true), Verdict::Index);
     }
 
     #[test]

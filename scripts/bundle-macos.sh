@@ -13,6 +13,12 @@ trap 'rm -rf "$stage"' EXIT
 app="$stage/Stacks.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources" "$app/Frameworks" "$app/Helpers"
 install -m755 "$bin" "$app/MacOS/stacks"
+sync="$(dirname "$bin")/stacks-sync"
+if [ -f "$sync" ]; then
+    install -m755 "$sync" "$app/MacOS/stacks-sync"
+else
+    echo "no stacks-sync beside $bin: the image goes without it" >&2
+fi
 install -m755 "$pdfium/libpdfium.dylib" "$app/Frameworks/libpdfium.dylib"
 install -m755 "$parabloom/parabloom" "$app/Helpers/parabloom"
 cargo xtask licences "$app/Resources/Licences"
@@ -21,6 +27,7 @@ sed "s/@VERSION@/$ver/g" packaging/macos/Info.plist >"$app/Info.plist"
 plutil -lint "$app/Info.plist" >/dev/null
 codesign --force --sign - "$app/Frameworks/libpdfium.dylib"
 codesign --force --sign - "$app/Helpers/parabloom"
+[ ! -f "$app/MacOS/stacks-sync" ] || codesign --force --sign - "$app/MacOS/stacks-sync"
 codesign --force --sign - "$stage/Stacks.app"
 ln -s /Applications "$stage/Applications"
 

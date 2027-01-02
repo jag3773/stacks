@@ -1,0 +1,9 @@
+# Written from the documentation, not recorded: https://docs.aws.amazon.com/AmazonS3/latest/API/API_Error.html
+HTTP/1.1 501 Not Implemented
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>NotImplemented</Code>
+  <Message>A header you provided implies functionality that is not implemented.</Message>
+</Error>

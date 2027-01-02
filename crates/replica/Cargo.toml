@@ -1,0 +1,30 @@
+[package]
+name = "replica"
+description = "A vault folder of this computer, kept in sync: the sync engine's doors, and the loop that runs it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+futures.workspace = true
+getrandom.workspace = true
+logic.workspace = true
+platform.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+store.workspace = true
+sync.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+logic = { workspace = true, features = ["testing"] }
+platform = { workspace = true, features = ["testing"] }
+store = { workspace = true, features = ["testing"] }
+sync = { workspace = true, features = ["testing"] }
+
+[features]
+testing = ["platform/testing", "store/testing", "sync/testing"]

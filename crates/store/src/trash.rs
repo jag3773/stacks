@@ -13,11 +13,19 @@ const TRASH: &str = ".trash";
 const ORIGINS: &str = ".origins";
 
 pub fn trash(root: &Path, path: &Path) -> io::Result<PathBuf> {
-    let bin = root.join(TRASH);
-    fs::create_dir_all(&bin)?;
-    let gone = move_as(path, &bin, path.file_name().unwrap_or_default())?;
+    trash_as(root, path, path)
+}
+
+pub(crate) fn trash_as(root: &Path, item: &Path, path: &Path) -> io::Result<PathBuf> {
+    let gone = move_as(item, &bin(root)?, path.file_name().unwrap_or_default())?;
     keep_origin(root, path, &gone).ok();
     Ok(gone)
+}
+
+pub(crate) fn bin(root: &Path) -> io::Result<PathBuf> {
+    let bin = root.join(TRASH);
+    fs::create_dir_all(&bin)?;
+    Ok(bin)
 }
 
 fn keep_origin(root: &Path, path: &Path, gone: &Path) -> io::Result<()> {

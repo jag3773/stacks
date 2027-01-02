@@ -38,6 +38,7 @@ pub mod rows;
 pub mod search;
 pub mod sharing;
 pub mod state;
+pub mod sync;
 pub mod table;
 pub mod tree;
 pub mod uml;

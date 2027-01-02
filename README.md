@@ -11,6 +11,7 @@ Stacks is a fast desktop app for a vault of Markdown notes and a research librar
 - **A note app** forked from [Bref](https://github.com/alarboulletmarin/bref): Markdown styled as you type, wikilinks, backlinks, tags, a graph, tabs and panes, a command palette.
 - **A research library** ported from the [Stacks plugin for Obsidian](https://github.com/jag3773/obsidian-stacks): add a source by ISBN, DOI or URL, file PDFs and ebooks, turn highlights into notes, cite as you write.
 - **Search inside documents**: a phrase in a PDF, an ebook or an Office file of the vault, with its page.
+- **The same vault on every device**, through a bucket of your own, encrypted before it leaves the computer. `stacks-sync` does the same on a machine with no window.
 - **Fast on a large vault**: a persistent index, nothing heavy on the interface thread, lists that draw only what shows.
 - **Safe with your files**: files stay the source of truth, writes are atomic, and a note you did not edit keeps every byte.
 

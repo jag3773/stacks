@@ -1,0 +1,9 @@
+# Written from the documentation, not recorded: https://developers.cloudflare.com/r2/api/error-codes/
+HTTP/1.1 401 Unauthorized
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>Unauthorized</Code>
+  <Message>Missing or invalid authentication credentials.</Message>
+</Error>

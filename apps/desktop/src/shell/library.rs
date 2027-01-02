@@ -140,6 +140,7 @@ impl Shell {
         config::save_config(&root, &[]);
         window.focus(&self.pane().editor.focus_handle(cx), cx);
         self.open_index(root, cx);
+        self.open_stacks(window, cx);
     }
 
     pub(super) fn show_first(&mut self, known: Listing, cx: &mut Context<Self>) {

@@ -111,7 +111,7 @@ impl Watching {
         }
         for disk in &event.paths {
             let Some(path) = self.vault.relative(disk) else { continue };
-            let folder = disk.is_dir();
+            let folder = self.is_folder(disk);
             if self.also.contains(&path) {
                 paths.insert(path);
                 continue;
@@ -133,6 +133,13 @@ impl Watching {
             paths.insert(path);
         }
         true
+    }
+
+    fn is_folder(&self, disk: &Path) -> bool {
+        match self.vault.policy().sync {
+            Some(_) => disk.symlink_metadata().is_ok_and(|meta| meta.is_dir()),
+            None => disk.is_dir(),
+        }
     }
 
     fn matters(&self, path: &VaultPath, folder: bool) -> bool {

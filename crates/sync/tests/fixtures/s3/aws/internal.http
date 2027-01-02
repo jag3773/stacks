@@ -1,0 +1,9 @@
+# Written from the documentation, not recorded: https://docs.aws.amazon.com/AmazonS3/latest/API/API_Error.html
+HTTP/1.1 500 Internal Server Error
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>InternalError</Code>
+  <Message>We encountered an internal error. Please try again.</Message>
+</Error>

@@ -8,6 +8,8 @@ use logic::lang::tr;
 
 const FOLDER: &str = "stacks";
 
+const SYNC: &str = "sync-";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum File {
     Config,
@@ -23,6 +25,7 @@ pub enum File {
     Vaults,
     Session(u32),
     Layouts(u32),
+    Sync(u64),
 }
 
 impl File {
@@ -41,6 +44,7 @@ impl File {
             File::Vaults => "vaults",
             File::Session(id) => return format!("session-{id}"),
             File::Layouts(id) => return format!("layouts-{id}"),
+            File::Sync(id) => return format!("{SYNC}{id:016x}"),
         };
         name.to_string()
     }
@@ -154,6 +158,66 @@ pub fn load(file: File) -> String {
     fs::read_to_string(path(file)).unwrap_or_default()
 }
 
+pub fn folder_id(root: &Path) -> u64 {
+    use sha2::{Digest, Sha256};
+    let real = super::real::real(root);
+    let digest = Sha256::digest(real.as_os_str().as_encoded_bytes());
+    digest[..8].iter().fold(0, |id, b| id << 8 | u64::from(*b))
+}
+
+pub fn synced() -> Vec<File> {
+    let entries = fs::read_dir(config_dir().join(FOLDER)).into_iter().flatten().flatten();
+    let id = |entry: fs::DirEntry| {
+        let name = entry.file_name();
+        let file = File::Sync(u64::from_str_radix(name.to_str()?.strip_prefix(SYNC)?, 16).ok()?);
+        (*file.name() == *name.to_str()?).then_some(file)
+    };
+    let mut files: Vec<File> = entries.filter_map(id).collect();
+    files.sort_by_key(|file| file.name());
+    files
+}
+
+fn of_database(database: &Path) -> [PathBuf; 3] {
+    ["-wal", "-shm", ""].map(|end| {
+        let mut name = database.as_os_str().to_owned();
+        name.push(end);
+        PathBuf::from(name)
+    })
+}
+
+pub fn set_aside(database: &Path) -> io::Result<()> {
+    let aside = aside(database);
+    remove(&aside)?;
+    for (from, to) in of_database(database).iter().zip(of_database(&aside)) {
+        absent_is_fine(fs::rename(from, to))?;
+    }
+    atomic::sync_dir(database);
+    Ok(())
+}
+
+pub fn remove_database(database: &Path) -> io::Result<()> {
+    remove(database)?;
+    remove(&aside(database))
+}
+
+fn aside(database: &Path) -> PathBuf {
+    let mut name = database.as_os_str().to_owned();
+    name.push(".damaged");
+    PathBuf::from(name)
+}
+
+fn remove(database: &Path) -> io::Result<()> {
+    of_database(database).iter().try_for_each(|file| absent_is_fine(fs::remove_file(file)))
+}
+
+fn absent_is_fine(done: io::Result<()>) -> io::Result<()> {
+    done.or_else(|e| if e.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+}
+
+pub fn secrets_dir() -> PathBuf {
+    config_dir().join(FOLDER).join("secrets")
+}
+
 pub fn save(file: File, text: &str) -> io::Result<()> {
     let path = path(file);
     path.parent().map_or(Ok(()), fs::create_dir_all)?;
@@ -197,6 +261,28 @@ mod tests {
             assert_eq!(path(File::Keys), root.join(".config").join(FOLDER).join("keys"));
             assert_ne!(config_dir(), from_environment(), "never the user's folder");
         }
+    }
+
+    #[test]
+    fn a_synced_vault_has_a_file_of_its_own_and_is_found_by_it() {
+        let root = crate::scratch::TempDir::new("synced");
+        let _guard = isolate(&root);
+        assert_eq!(synced(), []);
+        let (one, two) = (root.join("one"), root.join("two"));
+        fs::create_dir_all(&one).unwrap();
+        fs::create_dir_all(&two).unwrap();
+        assert_ne!(folder_id(&one), folder_id(&two));
+        assert_eq!(folder_id(&one), folder_id(&two.join("../one")), "the same folder by another way");
+        let mut files = [File::Sync(folder_id(&one)), File::Sync(7)];
+        for file in files {
+            save(file, "x").unwrap();
+        }
+        for other in ["sync-7", "sync-+000000000000007", "sync-000000000000000G", "sync-00000000000000000"] {
+            fs::write(path(File::Config).with_file_name(other), "").unwrap();
+        }
+        files.sort_by_key(|file| file.name());
+        assert_eq!(synced(), files);
+        assert_eq!(path(File::Sync(7)).file_name().unwrap(), "sync-0000000000000007");
     }
 
     #[test]

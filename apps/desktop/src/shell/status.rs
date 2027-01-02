@@ -113,6 +113,7 @@ impl Shell {
                 let keys = div().debug_selector(|| "vim-keys".into()).flex_none().px_2();
                 keys.font_family(t.mono).text_color(t.text).child(vim.keys)
             }))
+            .children(self.sync_line(cx))
             .children(
                 counts.map(|counts| div().debug_selector(|| "counts".into()).min_w_0().px_2().truncate().child(counts)),
             )
@@ -131,6 +132,16 @@ impl Shell {
                 )
             });
         Some(line)
+    }
+
+    fn sync_line(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let (t, said) = (self.theme, self.stacks_said()?);
+        let line = div().id("status-sync").debug_selector(|| "status-sync".into());
+        let line = line.min_w_0().max_w(t.px(260.)).px_2().truncate().cursor_pointer().hover(|s| s.text_color(t.text));
+        let stopped = said.mood == sync_state::Mood::Stopped;
+        let line = line.when(stopped, |d| d.text_color(t.hue(crate::ui::theme::RED, t.bg)));
+        let text = logic::lang::colon("Sync", said.text);
+        Some(line.child(text).on_click(cx.listener(|this, _, window, cx| this.show_stacks(window, cx))))
     }
 
     pub(super) fn keys_to(&mut self, group: usize, window: &mut Window, cx: &mut Context<Self>) -> bool {

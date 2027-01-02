@@ -1,0 +1,9 @@
+# Written from the documentation, not recorded: https://developers.cloudflare.com/r2/api/error-codes/
+HTTP/1.1 412 Precondition Failed
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>PreconditionFailed</Code>
+  <Message>Conditional headers (If-Match, If-Unmodified-Since, etc.) were not satisfied.</Message>
+</Error>

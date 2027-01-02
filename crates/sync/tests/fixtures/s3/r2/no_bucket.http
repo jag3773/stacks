@@ -1,0 +1,9 @@
+# Written from the documentation, not recorded: https://developers.cloudflare.com/r2/api/error-codes/
+HTTP/1.1 404 Not Found
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>NoSuchBucket</Code>
+  <Message>The specified bucket does not exist.</Message>
+</Error>

@@ -32,6 +32,10 @@ impl StoreError {
 }
 
 impl StoreError {
+    pub fn is_unholdable(&self) -> bool {
+        matches!(self, StoreError::Io(_, e) if crate::fs::refuses_name(e))
+    }
+
     pub fn path(&self) -> Option<&VaultPath> {
         match self {
             StoreError::NameTaken(p)

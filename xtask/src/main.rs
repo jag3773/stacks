@@ -7,12 +7,15 @@ mod make_vault;
 mod parabloom;
 mod pdfium;
 
+use licences::Of;
+
 const USAGE: &str = "usage: cargo xtask make-vault [--notes 21000] [--refs 3000] [--seed 1] <empty folder>
        cargo xtask comments
        cargo xtask pdfium
        cargo xtask parabloom
        cargo xtask parabloom-source <folder>
-       cargo xtask licences <folder>   (after `cargo xtask pdfium`)";
+       cargo xtask licences <folder>          of the app and stacks-sync, after `cargo xtask pdfium`
+       cargo xtask licences --sync <folder>   of stacks-sync alone";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -29,7 +32,10 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(("pdfium", [])) => pdfium::fetch(),
         Some(("parabloom", [])) => parabloom::fetch(),
         Some(("parabloom-source", [to])) => parabloom::source(to.as_ref()),
-        Some(("licences", [to])) => licences::write(to.as_ref(), &download::folder("pdfium")?),
+        Some(("licences", [only, to])) if only == "--sync" => licences::write(to.as_ref(), Of::Sync, "".as_ref()),
+        Some(("licences", [to])) if !to.starts_with("--") => {
+            licences::write(to.as_ref(), Of::App, &download::folder("pdfium")?)
+        }
         _ => Err(USAGE.into()),
     }
 }

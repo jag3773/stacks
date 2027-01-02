@@ -17,6 +17,7 @@ These are settled. Work inside them; ask the owner (section 10) to change one.
 | Desktop interface | GPUI, version pinned in the workspace `Cargo.toml` |
 | Layout | One Cargo workspace: `crates/*` and `apps/*` (section 2) |
 | Vault writes | `crates/store` only, atomic: write a temporary file, then rename |
+| Sync | An encrypted log in the user's own S3-compatible bucket; every device is a client ([docs/design.md](docs/design.md#sync)) |
 | Index | SQLite in the OS cache folder, outside the vault, disposable |
 | PDF engine | PDFium through `pdfium-render` |
 | Licence | MIT for our code; dependencies under any licence that MIT code can be shipped with, listed in `deny.toml` |
@@ -30,11 +31,14 @@ These are settled. Work inside them; ask the owner (section 10) to change one.
 
 ```
 apps/desktop      GPUI window: shell, views, ui, command table
+apps/sync         stacks-sync: sync with no window
 crates/mcp        agent server over stdio
 ──────────────────────────────────────────────────────────────
 crates/host       the library's doors to the real computer, for both
+crates/replica    the sync engine's doors to the real computer, and its loop
 ──────────────────────────────────────────────────────────────
 crates/library    the research library
+crates/sync       the sync engine, for a computer as for a phone (no disk, network or clock)
 crates/query      list views and .base reading
 ──────────────────────────────────────────────────────────────
 crates/pdf        PDFium wrapper
@@ -83,7 +87,7 @@ Work that fits no template is a question for the owner (section 10), not an impr
 
 - The tiers in section 2 are the crate graph. A crate's `Cargo.toml` lists only crates below it.
 - `crates/logic` depends on no crate that touches disk, network, time zones of the OS, or GPUI.
-- `crates/logic` and `crates/library` pass `cargo check --target wasm32-unknown-unknown --no-default-features`.
+- `crates/logic`, `crates/library` and `crates/sync` pass `cargo check --target wasm32-unknown-unknown --no-default-features`.
 - Inside `apps/desktop`, the test `layers_only_depend_downwards` keeps `ui`, `views` and `shell` in order.
 - `cargo deny` rejects a licence that `deny.toml` does not list. A missing licence may be added there if MIT code can be shipped with it.
 - `cargo xtask comments` rejects a comment in the code (section 8).
@@ -104,6 +108,11 @@ A durable value is anything that outlives a function call: a vault file, an inde
 | `.stacks/library.json` | `crates/library/src/settings.rs` |
 | App settings and window layout | the config module in `crates/platform` |
 | Tablet round-trip records | `crates/library/src/roundtrip.rs` |
+| What sync remembers of a vault (`sync.sqlite`, in the cache folder) | `crates/replica/src/state.rs` |
+| The disks plugged in a synced vault (`sync.disks`, in the cache folder) | `crates/replica/src/folder/disks.rs` |
+| How a vault is synced (`sync-<id>`, in the configuration folder) | `crates/replica/src/settings.rs` |
+| The keys of a synced vault | `crates/replica/src/keys.rs`, through `platform::secrets` |
+| Objects in a sync bucket | `crates/sync` |
 
 - A new durable value gets a row in this table, in the same commit.
 - Every other module reads through the writer's public functions.

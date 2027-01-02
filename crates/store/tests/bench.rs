@@ -47,6 +47,8 @@ fn a_vault_of_21_000_notes_stays_within_the_budgets() {
     generate(&root);
     let vault = Vault::open(&root).unwrap();
     timed("walk only", 3, || walk(&root, &ScanPolicy::new(Profile::Notes), &mut |_| {}));
+    let rules = logic::sync::filter::Rules::parse(logic::sync::filter::Rules::defaults()).unwrap();
+    timed("sync, all files looked at", 3, || assert_eq!(vault.find_files(&rules).files.len(), NOTES));
     let (mut index, _) = timed("first build", 1, || Index::open(&vault, &cache).unwrap());
     let size = std::fs::metadata(index.file()).unwrap().len() / 1_000_000;
     println!("{:.<42} {size:>10} MB", "database");

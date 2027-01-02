@@ -14,6 +14,20 @@
 
 On macOS and Windows, the system title bar is used.
 
+## Stacks Sync
+
+| | Status |
+|---|---|
+| `stacks-sync` on Linux, x86-64 or ARM, with or without a desktop | one program with nothing to install beside it. Tried on x86-64. |
+| `stacks-sync` on macOS | in `Stacks.app/Contents/MacOS`. |
+| Cloudflare R2 | what it is made for. Not tried yet with a real bucket. |
+| MinIO | tried, on one computer. |
+| Amazon S3 and others | should work if the service can refuse to write an object twice: Stacks checks it at the start. Not tried. |
+| A server with no post-quantum key exchange | refused, unless you [allow it](troubleshooting.md#the-server-offers-no-post-quantum-key-exchange). |
+| A disk shared by several computers in the place of a bucket | in the app, give `file:` and the folder as the address; with `stacks-sync`, `--folder-bucket`. Tried on a local disk, not on a network one. |
+
+Keys are kept in the Keychain on macOS, and on Linux in the keychain of your desktop (the Secret Service: GNOME Keyring was tried). A server that has none keeps them in [a file](sync.md#without-a-window-stacks-sync).
+
 ## Fonts
 
 Inter, JetBrains Mono and Space Grotesk (titles) are built into the app. Ideograms and emoji come from a font of your system. See [Fonts](settings.md#fonts).

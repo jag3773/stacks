@@ -1,0 +1,20 @@
+# Recorded from MinIO on 127.0.0.1. The server's own id is masked.
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Content-Length: 288
+Content-Type: application/xml
+Server: MinIO
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+Vary: Origin
+Vary: Accept-Encoding
+X-Amz-Id-2: masked
+X-Amz-Request-Id: 18F6B10BF96811D3
+X-Content-Type-Options: nosniff
+X-Ratelimit-Limit: 4181
+X-Ratelimit-Remaining: 4181
+X-Xss-Protection: 1; mode=block
+Date: Fri, 01 Jan 2027 16:09:26 GMT
+Connection: close
+
+<?xml version="1.0" encoding="UTF-8"?>
+<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>vault-test</Name><Prefix>stacks/t/nothing/</Prefix><KeyCount>0</KeyCount><MaxKeys>50</MaxKeys><IsTruncated>false</IsTruncated><EncodingType>url</EncodingType></ListBucketResult>
