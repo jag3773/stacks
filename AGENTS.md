@@ -85,7 +85,7 @@ Work that fits no template is a question for the owner (section 10), not an impr
 - `crates/logic` depends on no crate that touches disk, network, time zones of the OS, or GPUI.
 - `crates/logic` and `crates/library` pass `cargo check --target wasm32-unknown-unknown --no-default-features`.
 - Inside `apps/desktop`, the test `layers_only_depend_downwards` keeps `ui`, `views` and `shell` in order.
-- `cargo deny` rejects a licence outside the allow-list. It holds the licences that MIT code can be shipped with: MIT, Apache-2.0, BSD, ISC and the like, Creative Commons (BY, BY-SA, CC0), OFL, and MPL-2.0 for unmodified dependencies. A licence of that kind that is missing may be added. GPL, LGPL, AGPL, and the NC and ND licences of Creative Commons never pass.
+- `cargo deny` rejects a licence that `deny.toml` does not list. A missing licence may be added there if MIT code can be shipped with it.
 - `cargo xtask comments` rejects a comment in the code (section 8).
 - `std::fs` writes appear only in `crates/store` and `crates/platform`. Clippy's `disallowed_methods` lists them for every other crate.
 

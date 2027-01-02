@@ -11,7 +11,7 @@ What was chosen, and why. Each can be changed by the owner. [design.md](design.m
 | GPUI 0.3 and Rust 1.101 | The renderer and text code of 0.2.2 were replaced upstream, and every screen built on it would make the move harder. `gpui-macros` 0.3.0 needs Rust 1.100 | Staying on 0.2.2 |
 | English only for now, with `tr` kept | One language to get right until the app is stable; the texts stay ready for others | Following the system's language; taking `tr` out |
 | No comments in the code | A comment goes stale and is believed. The code is read instead, and reasons live in this document | |
-| Any licence that MIT code can be shipped with | MIT, BSD, Apache and the like, Creative Commons (BY, BY-SA, CC0), OFL, and MPL for unmodified files. GPL, LGPL and AGPL would change the licence of the app; the NC and ND licences of Creative Commons forbid uses that MIT allows | A short list with exceptions for each crate |
+| Any licence that MIT code can be shipped with | `deny.toml` is the list. GPL, LGPL and AGPL would change the licence of the app; the NC and ND licences of Creative Commons forbid uses that MIT allows | A short list with exceptions for each crate |
 
 ## The vault and the index
 
