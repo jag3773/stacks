@@ -2,6 +2,7 @@ use logic::path::VaultPath;
 
 use super::{HealthReport, problem_count};
 use crate::{
+    citation::TYPES,
     duplicates::{DuplicateGroup, describe_reason},
     js::number,
     properties::{PropertyKey, PropertyNames},
@@ -161,12 +162,12 @@ fn content(r: &HealthReport, c: &ReportContext) -> Vec<Section> {
             stale.collect(),
             "Counted from the note's last change (or its date added, if later), since Obsidian doesn't record when a status was set.",
         ),
-        section(format!("No {}", c.names.get(PropertyKey::Type)), kinds, "See docs/citation-fields.md for the types."),
         section(
-            "Missing citation fields",
-            missing.collect(),
-            "What a citation of this type needs. See docs/citation-fields.md.",
+            format!("No {}", c.names.get(PropertyKey::Type)),
+            kinds,
+            format!("The types are {}. Any other is cited as a document.", TYPES.map(code).join(", ")),
         ),
+        section("Missing citation fields", missing.collect(), "What a citation of this type needs."),
     ]
 }
 

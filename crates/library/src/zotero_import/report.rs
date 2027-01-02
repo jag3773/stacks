@@ -188,6 +188,6 @@ fn unmapped(page: &mut Page, r: &ImportReport, zotero: bool) {
     page.section(
         if zotero { "Zotero fields not imported" } else { "Fields not imported" },
         r.unmapped.iter().map(line),
-        "These fields aren't part of the citation record (see docs/citation-fields.md).",
+        "These fields aren't part of the citation record.",
     );
 }
