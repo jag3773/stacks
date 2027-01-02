@@ -1,6 +1,6 @@
 [Unit]
 Description=Stacks Sync of %f
-Documentation=https://github.com/jag3773/stacks
+Documentation=https://github.com/thinkwithstacks/stacks
 StartLimitIntervalSec=600
 StartLimitBurst=5
 

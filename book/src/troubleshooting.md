@@ -70,7 +70,7 @@ It needs you. Nothing was deleted or overwritten, here or elsewhere.
 | this device was taken off the vault | Someone did it from another device. Your files are here. To come back, stop syncing this folder, then join again with a new code. |
 | a newer version of Stacks wrote in this vault | [Update](updates.md) this one. |
 | the bucket was emptied or put back to an older state | See [below](#the-bucket-was-emptied-or-put-back). |
-| an object of the bucket is damaged, an object is larger than expected | Something else wrote in the bucket, or your provider lost data. Keep the vault's folders as they are, and [report it](https://github.com/jag3773/stacks/issues), without the keys. |
+| an object of the bucket is damaged, an object is larger than expected | Something else wrote in the bucket, or your provider lost data. Keep the vault's folders as they are, and [report it](https://github.com/thinkwithstacks/stacks/issues), without the keys. |
 
 When you set up or join a vault, what the first table says to wait for is to be settled first, and the form stays open with what you typed. It may also say:
 
@@ -129,7 +129,7 @@ If it works but stops when you log out, run `loginctl enable-linger` once.
 
 ## Stacks crashed
 
-The last crash is written to the file `crash` of the [configuration folder](vault.md#configuration-files), with the version of Stacks. Attach it to a [bug report](https://github.com/jag3773/stacks/issues): on Windows, the window has no console to show it.
+The last crash is written to the file `crash` of the [configuration folder](vault.md#configuration-files), with the version of Stacks. Attach it to a [bug report](https://github.com/thinkwithstacks/stacks/issues): on Windows, the window has no console to show it.
 
 ## Known limits
 

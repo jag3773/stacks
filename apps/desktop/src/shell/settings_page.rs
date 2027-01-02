@@ -1268,7 +1268,7 @@ impl Shell {
     }
 }
 
-pub(super) const GUIDE: &str = "https://github.com/jag3773/stacks/blob/main/book/src/SUMMARY.md";
+pub(super) const GUIDE: &str = "https://github.com/thinkwithstacks/stacks/blob/main/book/src/SUMMARY.md";
 
 const READ_ONLY: &str = "read-only";
 

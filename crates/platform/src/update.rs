@@ -394,7 +394,7 @@ mod tests {
     fn only_trusts_release_files_of_this_repository() {
         let repo = env!("CARGO_PKG_REPOSITORY");
         assert!(trusted(&format!("{repo}/releases/download/v0.2.2/stacks-macos.dmg")));
-        assert!(!trusted("http://github.com/jag3773/stacks/releases/download/v1/a"));
+        assert!(!trusted("http://github.com/thinkwithstacks/stacks/releases/download/v1/a"));
         assert!(!trusted(&format!("{repo}-evil/releases/download/v1/a")));
         assert!(!trusted("https://github.com/other/stacks/releases/download/v1/a"));
         assert!(!trusted("file:///tmp/a.pkg.tar.zst"));

@@ -4,7 +4,7 @@ Your sources. Your ideas. One home.
 
 Stacks is a fast desktop app for a vault of Markdown notes and a research library, in plain files you own. It is written in Rust on [GPUI](https://www.gpui.rs/) and opens an existing Obsidian vault without conversion.
 
-> **Status: not released yet.** The app edits a vault, and keeps its library: adding, filing, citing, importing. It has not been used by hand on a real vault yet, so try it on a copy. There is no release to download; until then, [build it](#build-it) or take the Mac disk image that the [release workflow](https://github.com/jag3773/stacks/actions/workflows/release.yml) keeps for two weeks.
+> **Status: not released yet.** The app edits a vault, and keeps its library: adding, filing, citing, importing. It has not been used by hand on a real vault yet, so try it on a copy. There is no release to download; until then, [build it](#build-it) or take the Mac disk image that the [release workflow](https://github.com/thinkwithstacks/stacks/actions/workflows/release.yml) keeps for two weeks.
 
 ## What it does
 

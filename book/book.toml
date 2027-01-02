@@ -9,8 +9,8 @@ build-dir = "book"
 create-missing = false
 
 [output.html]
-git-repository-url = "https://github.com/jag3773/stacks"
-edit-url-template = "https://github.com/jag3773/stacks/edit/main/book/{path}"
+git-repository-url = "https://github.com/thinkwithstacks/stacks"
+edit-url-template = "https://github.com/thinkwithstacks/stacks/edit/main/book/{path}"
 site-url = "/stacks/guide/"
 no-section-label = true
 
