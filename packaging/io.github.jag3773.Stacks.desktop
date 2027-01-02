@@ -2,7 +2,7 @@
 Type=Application
 Name=Stacks
 GenericName=Notes
-Comment=Research library and Markdown notes
+Comment=Research library and Markdown notes app
 Exec=stacks
 Icon=io.github.jag3773.Stacks
 Terminal=false

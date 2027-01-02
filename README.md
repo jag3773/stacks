@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://thinkwithstacks.com">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="brand/stacks-logo-horizontal-dark.svg">
-      <img src="brand/stacks-logo-horizontal-light.svg" alt="Stacks" width="320">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/thinkwithstacks/brand/main/logos/stacks-logo-horizontal-dark.svg">
+      <img src="https://raw.githubusercontent.com/thinkwithstacks/brand/main/logos/stacks-logo-horizontal-light.svg" alt="Stacks" width="320">
     </picture>
   </a>
 </p>
