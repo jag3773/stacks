@@ -8,7 +8,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
-repository = "https://github.com/jag3773/stacks"
+repository = "https://github.com/thinkwithstacks/stacks"
 publish = false
 
 [workspace.dependencies]

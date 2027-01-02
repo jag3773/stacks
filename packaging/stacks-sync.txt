@@ -1,5 +1,5 @@
 stacks-sync keeps a folder of notes the same on several devices, through a bucket of your own, encrypted.
-The guide: https://github.com/jag3773/stacks/blob/main/book/src/sync.md
+The guide: https://github.com/thinkwithstacks/stacks/blob/main/book/src/sync.md
 
 Install it, in this folder:
 

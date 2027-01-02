@@ -10,7 +10,7 @@ here, free of charge:
 https://github.com/jag3773/parabloom/releases/download/v0.3.0/parabloom-v0.3.0-source.tar.gz
 
 Each release of Stacks that has the program offers the same archive beside it:
-https://github.com/jag3773/stacks/releases
+https://github.com/thinkwithstacks/stacks/releases
 
 Below: the licence of Parabloom's own code, that of MuPDF, those of the parts of MuPDF, then those of the Rust crates.
 

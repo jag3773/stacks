@@ -14,7 +14,7 @@ Compiling needs [rustup](https://rustup.rs), which fetches the right version of 
 
 ## macOS
 
-Download `stacks-macos.dmg` from the [latest release](https://github.com/jag3773/stacks/releases/latest). Open it and drag Stacks to Applications.
+Download `stacks-macos.dmg` from the [latest release](https://github.com/thinkwithstacks/stacks/releases/latest). Open it and drag Stacks to Applications.
 
 The app is not notarized, because that needs a paid Apple Developer account. So macOS blocks the first launch:
 
@@ -33,7 +33,7 @@ The licences of everything in the app are in `Stacks.app/Contents/Resources/Lice
 **To compile it yourself**, you need Xcode (the full app, for the Metal shader compiler):
 
 ```bash
-git clone https://github.com/jag3773/stacks.git
+git clone https://github.com/thinkwithstacks/stacks.git
 cd stacks
 cargo build --release --locked -p stacks -p stacks-sync
 cargo xtask pdfium
@@ -58,7 +58,7 @@ This makes the disk image in `dist`.
 3. Build and install:
 
    ```bash
-   git clone https://github.com/jag3773/stacks.git
+   git clone https://github.com/thinkwithstacks/stacks.git
    cd stacks
    make
    sudo make install
