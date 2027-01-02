@@ -4,7 +4,7 @@ Stacks builds on the work below.
 
 | Component | Use | Licence |
 |---|---|---|
-| [Bref](https://github.com/alarboulletmarin/bref) by Andréa | The note app Stacks is forked from, at tag `v0.4.9` | MIT |
+| [Bref](https://github.com/alarboulletmarin/bref) by Andréa | The note app Stacks is forked from, at tag `v0.4.9` | MIT, copyright (c) 2026 Andrea Larboullet Marin; the text is the same as that of Stacks |
 | [obsidian-stacks](https://github.com/jag3773/obsidian-stacks) | The library's behaviour, tests and fixtures, ported to Rust; the logo | MIT |
 | [GPUI](https://www.gpui.rs/) by Zed Industries | The window, text and drawing | Apache-2.0 |
 | [Inter](https://github.com/rsms/inter) | The font of the text and the interface | SIL Open Font License 1.1, text in `crates/platform/fonts/OFL-Inter.txt` |
