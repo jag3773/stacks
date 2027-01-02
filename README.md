@@ -31,11 +31,11 @@ It opens an existing Obsidian vault without converting it. It is written in Rust
 
 - **Keeps a research library.** Add a source by ISBN, DOI or URL, file its PDF or ebook, and turn highlights into notes.
 - **Cites as you write.** Insert citations and bibliographies, and export CSL-JSON, BibLaTeX or BibTeX.
-- **Brings your library with you.** Import from Zotero, or from a CSL-JSON, BibTeX, BibLaTeX or RIS file, with a preview first.
+- **Brings your library with you.** Import from Zotero (through its Better BibTeX extension), or from a CSL-JSON, BibTeX, BibLaTeX or RIS file, with a preview first.
 - **Edits Markdown notes.** Text is styled as you type, with wikilinks, backlinks, tags, a graph, tabs and panes.
 - **Searches inside documents.** Find a phrase in a PDF, an ebook or an Office file in your vault.
 - **Syncs through storage you choose.** Stacks Sync encrypts your vault before it leaves the computer and keeps it in your own S3-compatible bucket. [How sync works](https://thinkwithstacks.com/docs/sync/).
-- **Protects your files.** Each save replaces a file in one step, and a note you did not edit keeps every byte.
+- **Protects your files.** Each save replaces a file in one step, and opening a note never changes it. When you rename a note, Stacks updates the links to it in your other notes.
 
 See [all the features](https://thinkwithstacks.com/features/), or how Stacks compares with [Zotero](https://thinkwithstacks.com/compare/zotero/) and [Obsidian](https://thinkwithstacks.com/compare/obsidian/).
 
@@ -45,13 +45,13 @@ See [all the features](https://thinkwithstacks.com/features/), or how Stacks com
 |---|---|---|
 | What it is | An app of its own for notes and references | A plugin that adds a research library to Obsidian |
 | State | In development, no release yet | Available in Obsidian's community plugins |
-| Runs on | Mac and Linux, built from source | Wherever Obsidian runs, including phones and tablets |
+| Runs on | Mac (macOS 13 or later, Apple silicon) and Linux, built from source | Obsidian on computers, phones and tablets (a few features need a computer) |
 
-Both keep one note for each source in the same format, so you can move between them.
+Both keep one note for each source in the same format, so you can move between them. If you change a folder, a property name or a status in one, change it in the other too.
 
 ## Build it
 
-You need [rustup](https://rustup.rs/), which installs the right Rust by itself. A Mac also needs the full Xcode app. Debian and Ubuntu need `clang libfontconfig-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev`.
+You need [rustup](https://rustup.rs/), which installs the right Rust by itself. A Mac also needs the full Xcode app. Debian and Ubuntu need `build-essential pkg-config clang libfontconfig-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev` and a working Vulkan driver.
 
 ```sh
 git clone https://github.com/thinkwithstacks/stacks.git
@@ -62,10 +62,10 @@ make run
 | Command | Does |
 |---|---|
 | `make run` | fetches PDFium, which reads PDFs, and Parabloom, which expands highlights, then builds and opens the app |
-| `make check` | formats, lints, comments, licenses, the web build of the pure crates (needs `cargo-deny`) |
+| `make check` | checks formatting, lints, comments and licenses, and that the pure crates compile for the web (needs `cargo-deny`) |
 | `make test` | the tests (needs `cargo-nextest`, and `cargo xtask pdfium` and `cargo xtask parabloom` once) |
 
-The [release workflow](https://github.com/thinkwithstacks/stacks/actions/workflows/release.yml) also keeps a Mac disk image for two weeks. You need to be signed in to GitHub to download it.
+Each run of the [release workflow](https://github.com/thinkwithstacks/stacks/actions/workflows/release.yml) also keeps a disk image for Apple silicon Macs for two weeks. You need to be signed in to GitHub to download it.
 
 ## Read next
 
