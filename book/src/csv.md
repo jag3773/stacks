@@ -83,7 +83,7 @@ The file is saved about half a second after the last change, in the background, 
 
 ## Limits
 
-- Files up to 1 GiB, read whole in memory (about the size of the file). A million rows are parsed in under a tenth of a second on the author's machine.
+- Files up to 1 GiB, read whole in memory (about the size of the file).
 - No formulas: they are for the [tables of a note](tables.md#formulas).
 
 CSV and TSV files can be renamed (they keep their extension), moved, duplicated or trashed like a note. They are not in the graph, and a note does not link to them.

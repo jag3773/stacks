@@ -2,12 +2,13 @@
 
 Stacks is a desktop app for a personal knowledge vault: Markdown notes and a research library, in plain files. This document says what it is and how it must behave. [decisions.md](decisions.md) says why it is built this way, and [exceptions.md](exceptions.md) lists where the code departs from the rules of [AGENTS.md](../AGENTS.md).
 
-It grows out of three projects by the same author and one borrowed base:
+It grows out of three projects by the same author:
 
 - [obsidian-stacks](https://github.com/jag3773/obsidian-stacks), a research library as an Obsidian plugin;
 - [obsidian-rga-search](https://github.com/jag3773/obsidian-rga-search), search inside PDFs and other documents;
-- [parabloom](https://github.com/jag3773/parabloom), which expands PDF highlights to whole paragraphs;
-- [Bref](https://github.com/alarboulletmarin/bref), an MIT-licensed note app in Rust on GPUI, of which Stacks is a fork.
+- [parabloom](https://github.com/jag3773/parabloom), which expands PDF highlights to whole paragraphs.
+
+[NOTICE.md](../NOTICE.md) names the work of others it builds on.
 
 ## Goals
 
@@ -439,6 +440,8 @@ One Cargo workspace. A crate cannot import what its `Cargo.toml` does not grant,
 - What can be opened is separate from what is indexed. One pure function, `ScanPolicy::judge`, answers for the scan, the watcher and search.
 
 ### Diagram files
+
+The source of a diagram is in its SVG, in `<metadata id="stacks-diagram">`. A file with the earlier name, `bref-diagram`, opens the same way, and takes the new name when it is next saved.
 
 The source inside a diagram's SVG starts with `version N`. A line this version cannot read is kept and written back. A file of a higher version opens read-only. New data of an element goes on a line of its own, keyed by the element's id, and a file is written with the lowest version that can say what it holds.
 

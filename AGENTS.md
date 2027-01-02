@@ -48,7 +48,7 @@ crates/platform   processes, git, network, OS services (no GPUI)
 crates/logic      pure functions (no disk, network or window)
 ```
 
-A crate uses only crates in a tier below it. `apps/desktop` keeps Bref's own inner layers (`ui`, `views`, `shell`); its `ARCHITECTURE.md` maps them.
+A crate uses only crates in a tier below it. `apps/desktop` has inner layers of its own (`ui`, `views`, `shell`); its `ARCHITECTURE.md` maps them.
 
 ## 3. The contract
 
@@ -189,7 +189,7 @@ Do these in order for every task.
 1. **Orient.** Read the task, the crate or view it touches, and `docs/exceptions.md`. State in one line which template (rule 1) applies.
 2. **Search for prior decisions.** Search for the feature name and the durable values involved. Find the existing writer (rule 3) before adding one.
 3. **Plan the files.** List every file you will add or edit. If any falls under rule 4's shared roots, stop and ask (section 10).
-4. **Implement.** Write the failing test first. Keep each new file under 300 lines; split by subject when one grows past it. Files inherited from Bref split when they pass 1,500.
+4. **Implement.** Write the failing test first. Keep each new file under 300 lines; split by subject when one grows past it. Older files that are already longer split when they pass 1,500.
 5. **Verify.** Run `make check` and `make test`; both green. Run `make bench` when section 6 says so. Paste the command output in your summary.
 6. **Report.** Say what changed, what you verified and what you did not verify. Label inferences as inferences. If you could not verify something, say so first.
 
