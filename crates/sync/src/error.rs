@@ -1,33 +1,21 @@
-//! Why something did not happen. In every case the vault, the state and the bucket are valid, and the same step can
-//! be tried again.
-
 use std::fmt;
 
 use logic::{lang::tr, path::VaultPath};
 
-/// What the bucket, or the way to it, answered.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BucketError {
-    /// No network, or the server cannot be reached.
     Offline(String),
     Timeout,
-    /// The server asks to slow down, or fails for now.
     Busy(String),
-    /// The token is wrong, was revoked, or may not do this.
     Refused(String),
-    /// The server and this computer do not agree on the time: signatures are refused.
     Clock,
-    /// No bucket has this name.
     NoBucket,
-    /// The object is larger than the caller takes.
     TooLarge,
-    /// The server does not offer a post-quantum key exchange, and the settings want nothing less.
     Classical,
     Other(String),
 }
 
 impl BucketError {
-    /// Worth trying again in a moment, with nothing changed.
     pub fn passes(&self) -> bool {
         matches!(self, BucketError::Offline(_) | BucketError::Timeout | BucketError::Busy(_))
     }
@@ -59,17 +47,12 @@ impl fmt::Display for BucketError {
 
 impl std::error::Error for BucketError {}
 
-/// What the vault's folder refused. Nothing was overwritten in any of these cases.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FolderError {
-    /// The file is not the one expected any more: it will be looked at again.
     Changed(VaultPath),
-    /// Another file has this name, perhaps in other letters.
     Taken(VaultPath),
     NotFound(VaultPath),
-    /// This disk cannot hold a file with this name.
     CannotHold(VaultPath),
-    /// The vault's folder itself is not there: its disk is not plugged in, perhaps.
     Gone,
     Io(VaultPath, String),
 }
@@ -91,32 +74,20 @@ impl fmt::Display for FolderError {
 
 impl std::error::Error for FolderError {}
 
-/// Why a pass stopped.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SyncError {
     Bucket(BucketError),
     Folder(FolderError),
-    /// The state could not be read or written.
     State(String),
-    /// What was asked cannot be done with this folder. For the user, as it is.
     Refused(String),
-    /// Another program of this computer syncs the folder now.
     InUse,
-    /// The keys could not be read or written.
     Keys(String),
-    /// An object is not what its place in the bucket says: damaged, or written by someone without the keys.
     Damaged(String),
-    /// A newer version of the program wrote this.
     TooNew,
-    /// The log is not the one this device has read: the bucket was emptied or put back to an older state.
     WentBack,
-    /// This device was taken off the vault.
     Revoked,
-    /// Far more files disappeared from the folder than a person deletes: nothing is sent until they say so.
     ManyDeletions(usize),
-    /// A pairing code was used already, is too old, or is not one.
     Pairing(&'static str),
-    /// The caller asked to stop.
     Stopped,
 }
 

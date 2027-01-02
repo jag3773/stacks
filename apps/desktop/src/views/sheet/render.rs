@@ -1,5 +1,3 @@
-//! Drawing the grid: the toolbar, the rows, the cell being edited, the scroll bars.
-
 use super::*;
 
 impl Render for Sheet {
@@ -16,7 +14,6 @@ impl Render for Sheet {
         .absolute()
         .size_full();
 
-        // Columns and rows that overflow the view are not built.
         let (lines, columns) = self.visible(window.viewport_size());
         let (r0, r1, c0, c1) = (lines.start, lines.end, columns.start, columns.end);
         let selected = self.selections();
@@ -101,7 +98,6 @@ impl Render for Sheet {
             .w(px(GUTTER))
             .h_full()
             .overflow_hidden()
-            // A click there takes a whole row, as a click on a header takes its column.
             .cursor_pointer()
             .bg(t.bg)
             .font_family(t.mono)
@@ -150,12 +146,9 @@ impl Render for Sheet {
             .size_full()
             .flex()
             .flex_col()
-            // The sheet's corners: the sheet under it clips to a rectangle, not to its corners.
             .bg(t.bg)
             .rounded(t.sheet())
             .text_color(t.text)
-            // A cell being typed in: the keys of an input line come before
-            // those of the grid (arrows, deletion, clipboard).
             .key_context(if self.edit.is_some() {
                 crate::ui::keys::context::SHEET_LINE
             } else {
@@ -192,7 +185,6 @@ impl Render for Sheet {
                 this.finish(cx);
                 this.select_to((this.last_row(), this.cursor.1), false, cx)
             }))
-            // Tab moves to the next cell, and to the next row at the end of this one.
             .on_action(cx.listener(|this, _: &Next, _, cx| {
                 this.finish(cx);
                 let (r, c) = this.cursor;
@@ -211,7 +203,6 @@ impl Render for Sheet {
                     _ => this.go(0, -1, false, cx),
                 }
             }))
-            // Enter commits and moves down; outside input, it opens the cell.
             .on_action(cx.listener(|this, _: &Enter, _, cx| match this.edit {
                 Some(_) => this.go(1, 0, false, cx),
                 None => this.begin_edit(None, cx),
@@ -236,7 +227,6 @@ impl Render for Sheet {
                 }
             }))
             .on_action(cx.listener(|this, _: &SelectAll, _, cx| this.select_all(cx)))
-            // On a Mac, Option+. and Option+, are ≥ and ≤ in a cell being written.
             .on_action(cx.listener(|this, _: &WidenColumn, _, cx| match &this.edit {
                 Some(_) if cfg!(target_os = "macos") => cx.propagate(),
                 _ => this.step_width(1., cx),
@@ -281,7 +271,6 @@ impl Render for Sheet {
 }
 
 impl Sheet {
-    /// A setting of the table as a pill; the one in force (`on`) is tinted with the accent.
     pub(super) fn chip(&self, id: &'static str, text: String, on: bool, pick: Pick) -> Stateful<gpui::Div> {
         let t = self.theme;
         pill(t, on)
@@ -295,9 +284,6 @@ impl Sheet {
             .on_click(move |_, window, cx| window.dispatch_action(pick.action(), cx))
     }
 
-    /// What is selected, when it is whole columns or rows, and its gestures: its name
-    /// ("Column “age”", "2 rows"), then icons by group (insert, move, sort or
-    /// duplicate, delete), each named with its keys in its tooltip.
     pub(super) fn span_tools(&self, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
         let t = self.theme;
         let (rows, cols) = self.selection();
@@ -375,7 +361,6 @@ impl Sheet {
                     button(gpui::SharedString::from(format!("sheet-span-{name}")), icon, false, t)
                         .debug_selector(move || format!("sheet-span-{name}"))
                         .tooltip(tip(label, crate::ui::keys::of(cx, action.as_ref()), t))
-                        // The keys come to the table first: the gesture is for what has them.
                         .on_click(cx.listener(move |this, _, window, cx| {
                             window.focus(&this.focus, cx);
                             window.dispatch_action(action.boxed_clone(), cx)
@@ -387,7 +372,6 @@ impl Sheet {
         out
     }
 
-    /// Width of `text` shaped in `font` at `size`.
     fn text_width(&self, window: &Window, text: &str, size: Pixels, font: gpui::Font) -> f32 {
         let run = gpui::TextRun {
             len: text.len(),
@@ -402,7 +386,6 @@ impl Sheet {
             + 1.
     }
 
-    /// "6 rows · 5 columns". The lone row of an empty table is only there to write in: it is not counted.
     pub fn summary_text(&self) -> String {
         match self.table.cols() {
             0 => summary(0, 0),
@@ -410,8 +393,6 @@ impl Sheet {
         }
     }
 
-    /// The head of the table: its name in the serif, "6 rows · 5 columns", then the settings as pills (the
-    /// one in force tinted), copy and export. The name is cut with an ellipsis to what the other parts leave.
     pub(super) fn render_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
         let export_at = self.export_at.clone();
@@ -422,7 +403,6 @@ impl Sheet {
             self.format.encoding.label().to_string(),
             tr("Header", "En-tête").to_string(),
         );
-        // The width of everything but the name: summary, pills (10 px each side), two icons, gaps, and the margins.
         let sans = || gpui::font(t.sans);
         let pills: f32 = [&delimiter, &encoding, &header]
             .iter()
@@ -434,7 +414,6 @@ impl Sheet {
         let named = |s: &str| self.text_width(window, s, t.px(22.), serif.clone());
         let page = f32::from(self.body.size.width);
         let beside = page + 48. - f32::from(t.px(fixed));
-        // Without room for a name beside them, the settings go under: the name then has the line, but for the summary.
         let room = match beside >= named(&title) || beside >= f32::from(t.px(220.)) {
             true => beside,
             false => page - counts - 16.,
@@ -447,14 +426,12 @@ impl Sheet {
             .pb(px(14.))
             .pr(px(24.))
             .flex()
-            // In a narrow window, settings wrap.
             .flex_wrap()
             .items_center()
             .gap_x(px(16.))
             .gap_y(px(8.))
             .text_size(px(12.))
             .child(widgets::page_head(t, "sheet-table", 22., title, summary).flex_none())
-            // Next to the table name: what is selected, and what can be done with it.
             .children(self.span_tools(cx))
             .child(div().flex_1().min_w(px(8.)).h(px(26.)))
             .child(
@@ -492,7 +469,6 @@ impl Sheet {
                                     .absolute()
                                     .size_full(),
                             )
-                            // The keys come to the table first: the menu is for the document that has them.
                             .on_click(cx.listener(|this, _, window, cx| {
                                 window.focus(&this.focus, cx);
                                 window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)
@@ -501,7 +477,6 @@ impl Sheet {
             )
     }
 
-    /// A row of cells, from column `cols.start` to `cols.end` excluded.
     pub(super) fn render_row(
         &self,
         row: usize,
@@ -545,8 +520,6 @@ impl Sheet {
                             .when(c + 1 == self.cols(), |d| d.rounded_tr(t.band()))
                     })
                     .when(inside, |d| d.bg(t.selection))
-                    // One line cut with an ellipsis. Not `truncate`: gpui 0.2.2 keeps the first measure of a line
-                    // that does not wrap, made before the cell's width is known, and never cuts it.
                     .child(div().flex_1().min_w_0().text_ellipsis().line_clamp(1).child(text))
                     .when(self.cursor == (row, c) && !editing, |d| {
                         d.child(div().absolute().inset_0().border_2().border_color(t.accent))
@@ -555,19 +528,15 @@ impl Sheet {
             .text_size(size)
     }
 
-    /// The cell being typed in. Its box is as wide as the text asks, over the next cells, and never leaves the grid: a
-    /// longer text slides in it, the caret always in sight.
     pub(super) fn render_edit(&self, edit: &Line, window: &Window, cx: &mut Context<Self>) -> gpui::Div {
         let t = self.theme;
         let (row, col) = self.cursor;
         let mono = self.mono.get(col) == Some(&true);
         let font = gpui::font(if mono { t.mono } else { t.sans });
-        // The padding, the border and the caret.
         let around = 2. * PAD + 4. + 2.;
         let (grid, cell, x) = (self.view().0, self.widths[col], self.xs[col] - self.scroll.0);
         let longest = edit.text.lines().map(|line| self.text_width(window, line, px(self.text_px()), font.clone()));
         let wide = longest.fold(cell, |wide, line| wide.max(line + around)).min(grid.max(cell.min(80.)));
-        // The box follows its cell out of the grid when the grid is scrolled, and keeps in it otherwise.
         let left = if x + cell > 0. && x < grid { x.min(grid - wide).max(0.) } else { x };
         let (shown, layout) = edit.shown(t);
         let placed = layout.clone();
@@ -578,10 +547,8 @@ impl Sheet {
                 let Some(caret) = layout.position_for_index(at) else { return };
                 let (x, was) = (caret.x - layout.bounds().left(), scroll.get());
                 let now = was.min(x).max(x + px(2.) - frame.size.width).max(px(0.));
-                // Less is a rounding, which must not ask for frame after frame.
                 if (now - was).abs() > px(0.5) {
                     scroll.set(now);
-                    // During drawing, `Window::refresh` has no effect: request the render afterwards.
                     cx.defer(move |cx| cx.notify(sheet));
                 }
             },
@@ -616,15 +583,12 @@ impl Sheet {
                     .flex_1()
                     .min_w_0()
                     .flex()
-                    // Sideways only: a value of several lines shows them all, over the rows around.
                     .overflow_x_hidden()
                     .child(shown.debug_selector(|| "sheet-edit-text".into()).flex_none().ml(-self.edit_scroll.get()))
                     .child(follow.absolute().inset_0()),
             )
     }
 
-    /// The handles on the right edge of the columns, in the top row: nothing to see at rest, the cursor changes
-    /// and the border turns to the accent on hover.
     fn render_handles(&self, cols: Range<usize>) -> impl Iterator<Item = gpui::Div> + '_ {
         let t = self.theme;
         cols.map(move |c| {
@@ -648,14 +612,11 @@ impl Sheet {
         })
     }
 
-    /// While a column edge is dragged: a guide down the whole view at the new edge, and the width in characters
-    /// in a pill near the pointer. The layer keeps the resize cursor wherever the pointer goes.
     fn render_resize(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
         let Drag::Width { col, at, .. } = self.drag else {
             return None;
         };
         let t = self.theme;
-        // The pointer is followed outside the grid and the window too, which the grid's own listeners miss.
         let this = cx.entity();
         let follow = canvas(
             |_, _, _| (),

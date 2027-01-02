@@ -1,64 +1,55 @@
-//! The outline, status messages and links.
-
 use super::*;
 
 pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     let shell = &j.shell;
     let text = |cx: &mut gpui::VisualTestContext| j.text(cx);
-    // Note outline: Ctrl+Shift+O lists the headings, the current section's one
-    // preselected. The browsed heading gets the cursor as a preview (two headings with the same name
-    // stay distinct, the one in the code block is not one), Escape gives it back, Enter leaves it there.
-    let plan = "# Un\n\ntexte\n\n## Deux\n\n```\n# code\n```\n\n## Deux\n\nfin\n";
-    j.load(cx, plan, plan.find("texte").unwrap());
+    let plan = "# One\n\ntext\n\n## Two\n\n```\n# code\n```\n\n## Two\n\nend\n";
+    j.load(cx, plan, plan.find("text").unwrap());
     let caret = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).position());
     cx.simulate_keystrokes("secondary-shift-o down");
-    assert_eq!(caret(cx), plan.find("## Deux").unwrap());
+    assert_eq!(caret(cx), plan.find("## Two").unwrap());
     cx.simulate_keystrokes("down");
-    assert_eq!(caret(cx), plan.rfind("## Deux").unwrap());
+    assert_eq!(caret(cx), plan.rfind("## Two").unwrap());
     cx.simulate_keystrokes("down");
     assert_eq!(caret(cx), 0);
     cx.simulate_keystrokes("escape");
-    assert_eq!(caret(cx), plan.find("texte").unwrap());
+    assert_eq!(caret(cx), plan.find("text").unwrap());
     cx.simulate_keystrokes("secondary-shift-o");
-    cx.simulate_input("deux");
+    cx.simulate_input("two");
     cx.simulate_keystrokes("enter");
-    assert!(caret(cx) == plan.find("## Deux").unwrap() && shell.read_with(cx, |s, _| s.palette.is_none()));
-    j.load(cx, "sans titre", 0);
+    assert!(caret(cx) == plan.find("## Two").unwrap() && shell.read_with(cx, |s, _| s.palette.is_none()));
+    j.load(cx, "no heading", 0);
     cx.simulate_keystrokes("secondary-shift-o");
-    assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Info, "titres")));
-    // Status messages: a click removes the one it targets, the others go by themselves after four
-    // seconds; the one of an operation in progress stays, until the message that gives its outcome.
-    shell.update(cx, |s, cx| s.say(Tone::Busy, "En cours", cx));
+    assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.told(Tone::Info, "headings")));
+    shell.update(cx, |s, cx| s.say(Tone::Busy, "Doing", cx));
     cx.run_until_parked();
     let id = shell.read_with(cx, |s, _| s.toasts.last().unwrap().id);
     let card = cx.debug_bounds(format!("toast-card-{id}").leak()).unwrap();
     cx.simulate_click(card.center(), gpui::Modifiers::none());
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "titres") && !s.told(Tone::Busy, "")));
-    shell.update(cx, |s, cx| s.say(Tone::Busy, "En cours", cx));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "headings") && !s.told(Tone::Busy, "")));
+    shell.update(cx, |s, cx| s.say(Tone::Busy, "Doing", cx));
     cx.executor().advance_clock(TOAST);
     cx.run_until_parked();
-    assert!(shell.read_with(cx, |s, _| s.toasts.len() == 1 && s.told(Tone::Busy, "En cours")));
-    shell.update(cx, |s, cx| s.say(Tone::Done, "Fini", cx));
-    assert!(shell.read_with(cx, |s, _| s.toasts.len() == 1 && s.told(Tone::Done, "Fini")));
+    assert!(shell.read_with(cx, |s, _| s.toasts.len() == 1 && s.told(Tone::Busy, "Doing")));
+    shell.update(cx, |s, cx| s.say(Tone::Done, "Finished", cx));
+    assert!(shell.read_with(cx, |s, _| s.toasts.len() == 1 && s.told(Tone::Done, "Finished")));
     cx.executor().advance_clock(TOAST);
     cx.run_until_parked();
     assert!(shell.read_with(cx, |s, _| s.toasts.is_empty()));
 
-    // Links: an address pasted on a selection makes it a link; Ctrl+K on a link
-    // selects its address, to retype; Ctrl+K on a selection waits for the address.
-    j.load(cx, "voir la doc ici", 5);
+    j.load(cx, "read my doc now", 5);
     cx.simulate_keystrokes("shift-right shift-right shift-right shift-right shift-right shift-right");
     cx.write_to_clipboard(ClipboardItem::new_string("https://a.b/c\n".into()));
     cx.simulate_keystrokes("secondary-v");
-    assert_eq!(text(cx), "voir [la doc](https://a.b/c) ici");
+    assert_eq!(text(cx), "read [my doc](https://a.b/c) now");
     cx.simulate_keystrokes("secondary-k");
     cx.simulate_input("https://x.y");
-    assert_eq!(text(cx), "voir [la doc](https://x.y) ici");
+    assert_eq!(text(cx), "read [my doc](https://x.y) now");
     cx.simulate_keystrokes("secondary-z secondary-z");
-    assert_eq!(text(cx), "voir la doc ici");
-    j.load(cx, "mot", 0);
-    cx.write_to_clipboard(ClipboardItem::new_string("rien".into()));
+    assert_eq!(text(cx), "read my doc now");
+    j.load(cx, "map", 0);
+    cx.write_to_clipboard(ClipboardItem::new_string("nothing".into()));
     cx.simulate_keystrokes("shift-right shift-right shift-right secondary-k");
     cx.simulate_input("https://z.fr");
-    assert_eq!(text(cx), "[mot](https://z.fr)");
+    assert_eq!(text(cx), "[map](https://z.fr)");
 }

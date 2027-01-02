@@ -4,7 +4,6 @@ use super::*;
 
 const KINDLE: &str = "---\nkindle-sync:\n  bookId: '42'\n  title: T\nkindle-title: T\nmine: x\n---\nhighlight\n";
 
-/// The highlights the reference lacks, at its end; the real rule is the Kindle module's.
 fn add(body: &str, highlights: &str) -> Option<String> {
     (!body.contains(highlights)).then(|| format!("{body}{highlights}"))
 }
@@ -50,11 +49,8 @@ fn the_same_book_is_sought_among_completed_references() {
     assert_eq!(s.library.find_same_book(same, Some(&path("References/b.md"))).unwrap(), None);
 }
 
-/// Without the property that holds the book's id, the Kindle plugin would never find the book again, and
-/// the note that has it would be in the trash.
 #[test]
 fn a_kindle_note_whose_own_property_cannot_be_carried_over_is_not_trashed() {
-    // All its properties are indented: a line that is not would end them.
     let reference = "---\n  citekey: t\n  title: T\n---\nmine\n";
     let s = with(&[("References/Kindle/b.md", KINDLE), ("References/t.md", reference)]);
     let done = adopt(&s, "References/Kindle/b.md");

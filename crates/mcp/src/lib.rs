@@ -1,13 +1,4 @@
-//! Model Context Protocol server (`stacks mcp`).
-//!
-//! Texts here are in English and do not go through `tr`: a model reads them, they are not
-//! shown in the interface. The protocol is written by hand on `serde_json`. The official
-//! Rust SDK would pull an async runtime into the binary and risk moving the lock; the
-//! stdio server is small enough to stay here (spike and figures: issue 93).
-//!
-//! Nothing but JSON-RPC goes to stdout, one message per line. Logs, if any, go to stderr.
-
-#![cfg_attr(test, allow(clippy::disallowed_methods))] // tests build their own folders
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod draw;
 mod guide;
@@ -42,20 +33,15 @@ When Stacks is open, show opens a note or a diagram in its window, so the user s
 The library keeps one reference note per source, with a citekey: library_find finds a source, library_add makes its note from a DOI, ISBN, arXiv number, PMID or web address (do not write one with create_note), library_cite formats citations.\
 ";
 
-/// The app icon, `io.github.jag3773.Stacks.svg`, so a client can show the server.
 const ICON: &str = "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTAyNCAxMDI0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlN0YWNrcyI+PHRpdGxlPlN0YWNrczwvdGl0bGU+PHJlY3Qgd2lkdGg9IjEwMjQiIGhlaWdodD0iMTAyNCIgcng9IjIyNS4yOCIgZmlsbD0iI0ZGRkZGRiIvPjxyZWN0IHg9IjE5NC41NiIgeT0iMjY3LjQyIiB3aWR0aD0iNTIwLjM5IiBoZWlnaHQ9IjEzNS4zMCIgcng9IjM2LjQzIiBmaWxsPSIjMEYxNDE5Ii8+PHJlY3QgeD0iMzA5LjA1IiB5PSI0NDQuMzUiIHdpZHRoPSI1MjAuMzkiIGhlaWdodD0iMTM1LjMwIiByeD0iMzYuNDMiIGZpbGw9IiNGRjVBMUYiLz48cmVjdCB4PSIyNDYuNjAiIHk9IjYyMS4yOCIgd2lkdGg9IjUyMC4zOSIgaGVpZ2h0PSIxMzUuMzAiIHJ4PSIzNi40MyIgZmlsbD0iIzVBNjQ3MiIvPjwvc3ZnPgo=";
 
 struct Server {
     vault: Option<vault::Vault>,
-    /// Told to the model by every tool that needs a vault, when there is none.
     blind: String,
     read_only: bool,
-    /// The library of the vault, opened by the first tool that needs it.
     shelf: Option<tools::library::Shelved>,
 }
 
-/// What a tool returns. The text is the same JSON as `structured` (a sentence when it failed),
-/// so an older client that only reads `content` still sees it.
 pub(crate) struct Outcome {
     content: Vec<Value>,
     structured: Value,
@@ -102,12 +88,10 @@ pub(crate) fn arg_usize(args: &Value, key: &str) -> Option<usize> {
     args.get(key).and_then(|v| v.as_u64()).map(|n| n as usize)
 }
 
-/// Why a disk operation failed: the app's own words (the server speaks English, `lang::speak_english`).
 pub(crate) fn disk(error: io::Error) -> String {
     logic::lang::io_reason(&error)
 }
 
-/// Runs the server on the process's standard streams. `0` when the client closes stdin.
 pub fn run(args: &[String]) -> i32 {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -121,8 +105,6 @@ pub fn run(args: &[String]) -> i32 {
             return 2;
         }
     };
-    // On Windows the binary is built without a console. A client that starts it with
-    // pipes still owns stdin and stdout; protocol bytes go there and nowhere else.
     let stdin = io::stdin();
     let stdout = io::stdout();
     serve(&mut Server::open(root, read_only), stdin.lock(), stdout.lock())
@@ -169,7 +151,6 @@ impl Server {
         Server { vault, blind, read_only, shelf: None }
     }
 
-    /// One line in, one JSON-RPC message out, or nothing for a notification or a blank line.
     fn answer(&mut self, line: &str) -> Option<Value> {
         if line.trim().is_empty() {
             return None;
@@ -298,14 +279,12 @@ fn failure(id: Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
-/// Reads messages until stdin closes. A line past 10 MB is one parse error, then reading goes on.
 fn serve(server: &mut Server, mut input: impl BufRead, mut output: impl Write) -> i32 {
     loop {
         let message = match read_message(&mut input) {
             Ok(None) => return 0,
             Ok(Some(Line::Text(line))) => server.answer(&line),
             Ok(Some(Line::TooLong)) => Some(failure(Value::Null, PARSE, "the line is longer than 10 MB")),
-            // stdin itself failed: nothing more will come.
             Err(_) => return 1,
         };
         if let Some(message) = message
@@ -321,7 +300,6 @@ enum Line {
     TooLong,
 }
 
-/// One line, never more than 10 MB in memory: the rest of a longer line is skipped.
 fn read_message(input: &mut impl BufRead) -> io::Result<Option<Line>> {
     let mut buf = Vec::new();
     if io::Read::take(&mut *input, MAX_LINE as u64 + 1).read_until(b'\n', &mut buf)? == 0 {
@@ -400,7 +378,6 @@ mod tests {
         assert!(missing["result"]["content"][0]["text"].as_str().unwrap().contains("no vault"));
         let lists = server.answer(r#"{"jsonrpc":"2.0","id":4,"method":"tools/list"}"#).unwrap();
         assert!(lists["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "read_note"));
-        // Only a lookup leaves this computer.
         let open = |t: &&Value| t["annotations"]["openWorldHint"] == true;
         let open: Vec<&Value> = lists["result"]["tools"].as_array().unwrap().iter().filter(open).collect();
         assert_eq!(open.iter().map(|t| &t["name"]).collect::<Vec<_>>(), ["library_add"]);

@@ -1,15 +1,9 @@
-//! The inside of a wikilink, `target#anchor|alias`: one reader for the whole app.
-
-/// What is between the brackets of `[[…]]`, cut at the first `|` (the alias) and then at the first `#`
-/// (the anchor). Every part is as written, spaces included; `target` and `anchor` trim them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WikiLink<'a> {
-    /// Everything before the alias, `name#anchor`.
     pub to: &'a str,
     pub name: &'a str,
     pub anchor: Option<&'a str>,
     pub alias: Option<&'a str>,
-    /// In a table, the bar before the alias is written `\|`.
     pub escaped: bool,
 }
 
@@ -22,18 +16,14 @@ impl<'a> WikiLink<'a> {
         WikiLink { to, name, anchor, alias, escaped }
     }
 
-    /// The note's name, without the spaces around it.
     pub fn target(&self) -> &'a str {
         self.name.trim()
     }
 
-    /// The heading or `^id` after `#`, without the spaces around it.
     pub fn anchor(&self) -> Option<&'a str> {
         self.anchor.map(str::trim)
     }
 
-    /// The link written again with another name and anchor (as written, `None` for none): the spaces around the
-    /// name and the alias are kept.
     pub fn with(&self, name: &str, anchor: Option<&str>) -> String {
         let lead = &self.name[..self.name.len() - self.name.trim_start().len()];
         let tail = &self.name[lead.len() + self.target().len()..];
@@ -48,13 +38,10 @@ impl<'a> WikiLink<'a> {
     }
 }
 
-/// Length of the wikilink at the start of `rest`, which starts with `[[` and ends with its line. `None` if it is
-/// not closed, if its name holds a bracket, or if it names nothing.
 pub(super) fn wiki_len(rest: &str) -> Option<usize> {
     let inner = &rest[2..];
     let name = inner.find(['|', '[', ']'])?;
     let close = match inner.as_bytes()[name] {
-        // The alias may hold a bracket, not another link.
         b'|' => name + inner[name..].find("]]")?,
         _ => name,
     };
@@ -69,8 +56,8 @@ mod tests {
 
     #[test]
     fn cuts_target_anchor_and_alias() {
-        let w = WikiLink::parse(" Note # Un titre | alias ");
-        assert_eq!((w.target(), w.anchor(), w.alias), ("Note", Some("Un titre"), Some(" alias ")));
+        let w = WikiLink::parse(" Note # A title | alias ");
+        assert_eq!((w.target(), w.anchor(), w.alias), ("Note", Some("A title"), Some(" alias ")));
         assert_eq!(WikiLink::parse("Note").anchor, None);
         assert_eq!(WikiLink::parse("a|b#c").anchor, None);
         assert_eq!(WikiLink::parse("a#b|c").to, "a#b");

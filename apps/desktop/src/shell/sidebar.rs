@@ -1,5 +1,3 @@
-//! The side panel as the shell drives it: rail, tree, recent notes, tags, graph, calendar, list pages, context menu and file operations.
-
 use crate::{
     ui::widgets::{button, tip},
     views::palette::{Palette, PaletteEvent},
@@ -24,7 +22,6 @@ use super::*;
 use crate::ui::assets::ICON_SET;
 use crate::views::nav::*;
 
-/// What an icon of `ICON_SET` is called, by the name it is kept under.
 fn icon_said(name: &str) -> &'static str {
     match name {
         "star" => tr("Star", "Étoile"),
@@ -72,9 +69,6 @@ fn icon_said(name: &str) -> &'static str {
 }
 
 impl Shell {
-    /// Shows the tool where it lives (its dock, alone unless it is stacked there already, or its
-    /// tab) and gives it the keys. Asking again for a tool in sight hides it (from the keyboard:
-    /// only if it already has the keys); the last one of the left dock folds the panel.
     pub(super) fn show_nav(&mut self, mode: Mode, toggle: bool, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(tab) = self.tool_tab(mode) {
             return self.focus_pane(tab, window, cx);
@@ -91,10 +85,8 @@ impl Shell {
         self.settle_nav(window, cx);
     }
 
-    /// Updates the graph if it is shown and the notes or their links changed.
     pub(super) fn refresh_graph(&mut self, cx: &mut Context<Self>) {
         self.refresh_health(cx);
-        // Read ahead in a dock that waits for a wider window: nothing asks again when it gets one.
         let tabs = self.tabbed();
         if self.graph_stale && (tabs.contains(&Mode::Graph) || self.nav.docked(Mode::Graph, &tabs)) {
             self.graph_stale = false;
@@ -104,8 +96,6 @@ impl Shell {
         }
     }
 
-    /// A graph node is selected: preview of the note if it has room. A graph that is the page itself stays:
-    /// its dots are dragged and opened by a double click.
     pub(super) fn select_from_graph(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
         if self.nav.panel() == Panel::Split && self.pane().tool() != Some(Mode::Graph) {
             self.preview_note(path, window, cx);
@@ -119,12 +109,9 @@ impl Shell {
         self.settle_nav(window, cx);
     }
 
-    /// After a panel change: focus leaves what is no longer
-    /// shown, and the layout is saved.
     pub(super) fn settle_nav(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.nav.stop_dragging();
         match self.nav.panel() {
-            // To what the page shows: the keys given to the note under a table or a picture would close it.
             Panel::Rail if self.nav.focus().contains_focused(window, cx) => self.focus_pane(self.active, window, cx),
             Panel::Full if self.tab_has_focus(self.active, window, cx) => window.focus(self.nav.focus(), cx),
             _ => {}
@@ -133,11 +120,8 @@ impl Shell {
         cx.notify();
     }
 
-    /// Width of the panel open beside the note: the one it was given, as long as the note
-    /// (`NOTE_MIN`) and what is reserved to its right keep their room.
     pub(super) fn split_width(&self) -> Pixels {
         let room = self.nav.total() - self.rail_width() - DIVIDER - self.nav.aside();
-        // The month can no longer be read below 170 px: its days touch.
         let mode = self.nav.width_mode();
         let floor = px(if self.dock_tools(false).contains(&Mode::Calendar) { 170. } else { 120. });
         match if mode == Mode::Graph { self.nav.graph_w() } else { self.nav.list_w() } {
@@ -146,7 +130,6 @@ impl Shell {
         }
     }
 
-    /// The separator follows the pointer; at the ends, one side collapses.
     pub(super) fn drag_nav(&mut self, x: Pixels, cx: &mut Context<Self>) {
         let x = x - self.nav.left() - self.rail_width();
         let room = self.nav.total() - self.rail_width();
@@ -154,8 +137,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Hash of everything the panel's rows depend on. It is asked at each change of the window: the notes and files
-    /// count through `Shown`, they are never gone through here.
     pub(super) fn rows_source(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
         let open = self
@@ -170,7 +151,6 @@ impl Shell {
             shown.texts.hash(&mut hasher);
         }
         if self.nav.mode() == Mode::Links {
-            // Their height is measured once: larger letters measure them again.
             f32::from(self.theme.px(100.)).to_bits().hash(&mut hasher);
             (self.nav.anchor(), &self.backlinks.of, &self.backlinks.rows, &self.backlinks.out).hash(&mut hasher);
         }
@@ -188,7 +168,6 @@ impl Shell {
             Mode::Tree => tree_rows(root, &self.notes, &self.dirs, &self.images, self.nav.open()),
             Mode::Graph | Mode::Calendar | Mode::Search => Vec::new(),
             Mode::Tags => tag_rows(&self.notes, self.nav.open()),
-            // The index says, line by line; until it does, the links kept with the notes.
             Mode::Links if self.nav.anchor().is_some() && self.backlinks.of == *self.nav.anchor() => self.link_rows(),
             Mode::Links => (self.nav.anchor().iter())
                 .flat_map(|target| wiki::backlinks(&self.notes, target))
@@ -205,12 +184,10 @@ impl Shell {
     pub(super) fn selected_row(&self) -> Option<usize> {
         let sel = self.nav.sel().as_ref()?;
         let (rows, last) = (self.nav.rows(), self.nav.sel_row());
-        // A note may be there twice: linked from it, and linking to it.
         let same = rows.get(last).is_some_and(|row| row.path == *sel);
         if same { Some(last) } else { rows.iter().position(|r| r.path == *sel) }
     }
 
-    /// Selects the row; a note shows as a preview if it has room.
     pub(super) fn nav_select(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(row) = self.nav.rows().get(ix) else {
             return;
@@ -221,7 +198,6 @@ impl Shell {
         self.nav.scroll().scroll_to_item(ix, ScrollStrategy::Center);
         if self.nav.mode() == Mode::Links {
             self.reveal_link(ix);
-            // A note still to be written has nothing to show, and a PDF opens elsewhere: both wait for Enter.
             is_note = self.missing_link(ix).is_none() && !vault::is_attachment(&path);
         }
         if is_note && self.nav.panel() == Panel::Split {
@@ -233,15 +209,11 @@ impl Shell {
         cx.notify();
     }
 
-    /// Ctrl+click adds the row to the selection or removes it; Shift+click
-    /// selects everything since the last chosen row.
     pub(super) fn nav_mark(&mut self, ix: usize, extend: bool, cx: &mut Context<Self>) {
         self.nav.mark(ix, extend);
         cx.notify();
     }
 
-    /// What an action on `target` aims at: the whole multiple selection if it
-    /// is part of it, in panel order, without what a targeted folder already contains.
     pub(super) fn targets(&self, target: &Path) -> Vec<PathBuf> {
         let marked = &self.nav.marked();
         if !marked.contains(target) {
@@ -254,29 +226,23 @@ impl Shell {
             .collect()
     }
 
-    /// Calendar: moves the chosen day by `days` days, or by `months` months.
     pub(super) fn day_step(&mut self, days: i64, months: i32, cx: &mut Context<Self>) {
         let moved = logic::dates::day_of(logic::dates::day_number(self.nav.day()) + days);
         self.nav.set_day(logic::dates::add_months(moved, months));
         cx.notify();
     }
 
-    /// Opens the daily note for `day`, or creates it: the one `@` and Ctrl+J point to.
     pub(super) fn open_day(&mut self, day: Date, window: &mut Window, cx: &mut Context<Self>) {
         self.nav.set_day(day);
         self.open_daily(day, window, cx);
         cx.notify();
     }
 
-    /// The month of the chosen day: one cell per day, marked if it has its note. The keyboard
-    /// arrows change day, Page Up and Down change month, Enter opens the note.
     pub(super) fn render_calendar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = self.theme;
         let (year, month, chosen) = self.nav.day();
-        // The week starts on Monday in French, on Sunday in English.
         let monday = tr("sunday", "monday") == "monday";
         let (lead, days) = logic::dates::month(year, month, monday);
-        // The notes of the days are known by their name, or by their path if the vault files them by month.
         let (daily, by_path) = (&self.habits.daily, self.habits.daily.by_path());
         let names: HashSet<&str> = match by_path {
             true => self.notes.iter().filter_map(|n| n.path.to_str()).collect(),
@@ -316,12 +282,10 @@ impl Shell {
             )
             .child(step("month-prev", "chevron-left.svg", tr("Previous month", "Mois précédent"), -1, cx))
             .child(step("month-next", "chevron-right.svg", tr("Next month", "Mois suivant"), 1, cx));
-        // Seven equal columns, which shrink with the panel instead of going under the note.
         let cell = || div().h(t.px(32.)).relative().flex().items_center().justify_center();
         let initials = if monday { tr("MTWTFSS", "LMMJVSD") } else { tr("SMTWTFS", "DLMMJVS") };
         let week =
             initials.chars().map(|c| cell().h(t.px(30.)).text_color(t.soft).text_size(t.px(11.)).child(c.to_string()));
-        // Whole weeks: the last days of the previous month and the first of the next fill the grid.
         let first = logic::dates::day_number((year, month, 1));
         let trail = (7 - (lead + days) % 7) % 7;
         let cells = (-(lead as i64)..i64::from(days + trail)).map(|offset| {
@@ -330,8 +294,6 @@ impl Shell {
             let name = if by_path { self.day_file(date).display().to_string() } else { daily.name(date) };
             let has = names.contains(name.as_str());
             let (is_today, is_open) = (date == today, open.as_deref() == Some(name.as_str()));
-            // The digit sits in a round box (the board's 22 px circle: a pill would be wider than a
-            // two-digit day), filled in `accent` for today; the dot under it says "a note".
             let digit = div()
                 .size(t.px(22.))
                 .flex()
@@ -391,7 +353,6 @@ impl Shell {
         self.nav_select(ix, window, cx);
     }
 
-    /// Enter or double-click: opens the note for good, or toggles the folder.
     pub(super) fn nav_activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(row) = self.nav.rows().get(ix) else {
             return;
@@ -415,13 +376,9 @@ impl Shell {
         }
     }
 
-    /// Opens the note and puts focus in it; the note gets its place back if the
-    /// panel took the whole window.
     pub(super) fn open_from_nav(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
         self.open(path, window, cx);
         self.nav.give_note_room();
-        // A table takes focus so one can write in it; an image shows in place
-        // of the note, and the panel keeps control.
         match self.shown_sheet() {
             Some(sheet) => window.focus(&sheet.focus_handle(cx), cx),
             None if let Some(list) = self.pane().list_view() => window.focus(&list.focus_handle(cx), cx),
@@ -431,7 +388,6 @@ impl Shell {
         self.settle_nav(window, cx);
     }
 
-    /// Left/right in the tree: collapse or expand, otherwise go up or down.
     pub(super) fn nav_fold(&mut self, unfold: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.nav.mode() == Mode::Calendar {
             return self.day_step(if unfold { 1 } else { -1 }, 0, cx);
@@ -458,7 +414,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Collapses all the tree's folders; if they already are, expands them all.
     pub(super) fn fold_all(&mut self) {
         if self.all_folded() {
             self.nav.set_open(self.dirs.iter().cloned().collect());
@@ -467,13 +422,10 @@ impl Shell {
         }
     }
 
-    /// No vault folder is expanded. `open` also keeps the parents of the
-    /// vault itself, hence the folder-by-folder test.
     pub(super) fn all_folded(&self) -> bool {
         !self.dirs.iter().any(|d| self.nav.open().contains(d))
     }
 
-    /// Asks for a name in an input field, then calls `then` with that name cleaned up.
     pub(crate) fn ask(
         &mut self,
         label: impl Into<String>,
@@ -488,7 +440,6 @@ impl Shell {
         cx.subscribe_in(&prompt, window, move |this, _, event, window, cx| {
             this.palette = None;
             match event {
-                // Given up: the keys go back where they were. In the panel, Delete would throw a file away.
                 PaletteEvent::Dismiss if from_pane => this.focus_pane(this.active, window, cx),
                 _ => window.focus(this.nav.focus(), cx),
             }
@@ -505,7 +456,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Closes the icon grid, if it is open, and gives the focus back.
     pub(super) fn close_icons(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(back) = self.icon_pick.take().and_then(|pick| pick.back) {
             window.focus(&back, cx);
@@ -513,7 +463,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Gives cell `i` of the grid (0: no icon) to the item, and closes the grid.
     fn pick_icon(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.icon_pick.as_ref().map(|pick| pick.path.clone()) else { return };
         self.close_icons(window, cx);
@@ -521,7 +470,6 @@ impl Shell {
         self.set_icon(path, name, cx)
     }
 
-    /// Arrows (eight cells a row), Home, End, Enter and Space in the icon grid.
     fn icons_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let n = ICON_SET.len() + 1;
         let Some(pick) = self.icon_pick.as_mut() else { return false };
@@ -543,8 +491,6 @@ impl Shell {
         true
     }
 
-    /// Icon grid, opened from the menu: a click or Enter gives the icon, the cross removes it,
-    /// a click elsewhere or Esc closes it.
     pub(super) fn render_icons(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let IconPick { at, path, chosen, .. } = self.icon_pick.as_ref()?;
         let (at, chosen) = (*at, *chosen);
@@ -566,7 +512,6 @@ impl Shell {
         cells.extend(
             ICON_SET.iter().enumerate().map(|(i, (file, _))| pick(i + 1, file, Some(&file[2..file.len() - 4]), cx)),
         );
-        // Eight per row; the grid stays in the window, like the menu.
         let view = window.viewport_size();
         let (width, height) = (px(8. * 30. - 2. + 12.), px(cells.len().div_ceil(8) as f32 * 30. - 2. + 12.));
         let at = point(
@@ -599,7 +544,6 @@ impl Shell {
         )
     }
 
-    /// The width the rows of a tool's list have: the dock it is in, the whole window when it is alone.
     fn list_room(&self, mode: Mode) -> Pixels {
         let (right, alone) = (self.dock_tools(true).contains(&mode), self.nav.panel() == Panel::Full);
         let width = match (right, alone) {
@@ -607,11 +551,9 @@ impl Shell {
             (_, true) => self.nav.total() - self.rail_width(),
             _ => self.split_width(),
         };
-        // The list's own margin (`px_2`) on both sides.
         width - px(16.)
     }
 
-    /// The rows `range` of the tool `mode`'s list.
     pub(super) fn render_rows(
         &self,
         mode: Mode,
@@ -623,7 +565,6 @@ impl Shell {
         let focused = self.nav.focus().is_focused(window);
         let tree = mode == Mode::Tree;
         let marked = &self.nav.marked();
-        // Dragging a row of the multiple selection carries the whole batch.
         let lot = marked.iter().next().map(|any| self.targets(any)).unwrap_or_default();
         let room = self.list_room(mode);
         range
@@ -634,7 +575,6 @@ impl Shell {
                     false => marked.contains(&row.path),
                 };
                 let current = self.pane().displayed_path() == Some(&row.path);
-                // In the recent list, the note's folder serves as detail.
                 let detail = match (&self.vault, row.path.parent()) {
                     (Some(root), Some(dir)) if !tree => dir
                         .strip_prefix(root)
@@ -642,7 +582,6 @@ impl Shell {
                         .unwrap_or_default(),
                     _ => String::new(),
                 };
-                // Under a tag, the number of notes that carry it.
                 let detail = match row.dir {
                     Some(_) if !tree => {
                         let tag = &row.name[1..];
@@ -650,7 +589,6 @@ impl Shell {
                     }
                     _ => detail,
                 };
-                // A folder of the tree that cannot be read says so and why, instead of looking empty.
                 let closed = self.unreadable.iter().find(|(dir, _)| tree && *dir == row.path);
                 let detail = match closed {
                     Some((_, why)) => format!("{} {}", tr("unreadable:", "illisible :"), logic::lang::io_reason(&std::io::Error::from(*why))),
@@ -664,8 +602,6 @@ impl Shell {
                     Some(false) => "chevron-right.svg",
                     None => "",
                 };
-                // Name and detail share the row by measure: a text is cut with an ellipsis only when it
-                // is given its width, so the shares are worked out here.
                 let (stem, ext) = row.split();
                 let shown = {
                     let used = 8. + nav::INDENT * row.depth as f32 + 8. + 8.;
@@ -682,7 +618,6 @@ impl Shell {
                     };
                     let (name_w, detail_w) = (measure(&row.name, 13.), measure(&detail, 11.5));
                     let (name_room, detail_room) = nav::share(avail, name_w, detail_w, f32::from(t.px(4.)), f32::from(t.px(nav::DETAIL_MIN)));
-                    // The ellipsis goes into the name; its extension stays whole.
                     let stem_room = if name_w <= name_room { f32::MAX } else { name_room - measure(ext, 13.) };
                     (
                         nav::ellipsize(stem, stem_room, |s| measure(s, 13.)),
@@ -700,7 +635,6 @@ impl Shell {
                         .rounded(t.large())
                         .text_size(t.font_body())
                         .when(!selected, |d| d.hover(|s| s.bg(t.hover)))
-                        // The displayed file: an accent pill; the selection wins on the same row.
                         .when(current && !selected, |d| d.bg(t.pill_tint()))
                         .when(selected, |d| {
                             let at = self.nav.sel_at().clone();
@@ -713,8 +647,6 @@ impl Shell {
                                 d.child(svg().path(chevron).size(t.px(14.)).text_color(if selected { t.text } else { t.soft }))
                             }))
                         })
-                        // What the row is, in one 16 px column for every row so the names line up: the icon
-                        // the user gave it (a star is the accent's), else, in the tree, the one of its kind.
                         .children({
                             let given = self.icons.get(&row.path).and_then(|name| ICON_SET.iter().find(|(file, _)| file[2..file.len() - 4] == *name));
                             let (file, tint) = match given {
@@ -732,10 +664,7 @@ impl Shell {
                                 })
                                 .overflow_hidden()
                                 .flex()
-                                // The name goes first, in full as long as it fits; the link's line, or the
-                                // reason a folder cannot be read, takes what is left.
                                 .map(|d| match (closed.is_some(), wide) {
-                                    // The reason a folder cannot be read is said in full; its name gives way.
                                     (true, _) => d.flex_1().min_w(t.px(40.)),
                                     (_, true) => d.flex_none().max_w(gpui::relative(0.7)),
                                     _ => d.flex_none().whitespace_nowrap(),
@@ -755,10 +684,8 @@ impl Shell {
                                     move || why.clone()
                                 })
                                 .map(|d| match (closed.is_some(), wide) {
-                                    // ponytail: in a panel too narrow for it, the reason is cut last, in full in the row's tooltip.
                                     (true, _) => d.flex_initial().min_w_0().truncate(),
                                     (_, true) => d.flex_1().min_w_0().truncate(),
-                                    // At the right, in the width the name leaves it (none: hidden).
                                     _ => d.flex_none().whitespace_nowrap(),
                                 })
                                 .text_size(t.px(11.5))
@@ -766,7 +693,6 @@ impl Shell {
                                 .child(if wide { detail.clone() } else { shown.1.clone() }),
                         );
                 let (path, name) = (row.path.clone(), row.name.clone());
-                // Dropping on a note files into that note's folder.
                 let into = match row.dir {
                     Some(_) => Some(path.clone()),
                     None => path.parent().map(Path::to_path_buf),
@@ -795,18 +721,15 @@ impl Shell {
                             if held.secondary(cx) || held.shift {
                                 return this.nav_mark(ix, held.shift, cx);
                             }
-                            // A click opens the note, in its tab; a second click finds it there.
                             this.nav_activate(ix, window, cx)
                         }))
                         .on_mouse_down(
                             MouseButton::Right,
                             cx.listener(move |this, e: &MouseDownEvent, window, cx| {
-                                // Outside the multiple selection, right-click replaces it.
                                 if !this.nav.marked().contains(&target) {
                                     this.nav.clear_marked();
                                     this.nav.set_sel(Some(target.clone()));
                                 }
-                                // A tag has only one entry: the list of its notes.
                                 window.focus(this.nav.focus(), cx);
                                 if this.vault.as_ref().is_some_and(|root| target.starts_with(root)) || tag_of(&target).is_some() {
                                     this.show_menu(Menu::on_entry(e.position, Some(target.clone())), window, cx);
@@ -815,8 +738,6 @@ impl Shell {
                                 cx.notify();
                             }),
                         )
-                        // Files coming from the system: they go into the row's folder, or into the
-                        // note's, and the row tints to say so.
                         .when(tree, |d| {
                             let aim_into = drop_into.clone();
                             d.drag_over::<gpui::ExternalPaths>(move |style, _, _, _| style.bg(t.selection))
@@ -854,13 +775,8 @@ impl Shell {
             .collect()
     }
 
-    /// What the docks keep for their drawing, settled after a change and not while drawing: the
-    /// tool that holds the keys, what the backlinks and the tree follow, the graph, each tool's
-    /// rows and the scroll that reveals the selected one, the vault search. A tool's view lives in
-    /// `Nav` while it is the active one, hence the `activate` of each in turn (restored at the end).
     pub(super) fn sync_docks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let t = self.theme;
-        // The keys stay with a tool in sight: the active one hidden, the first one shown takes them.
         if !self.docked_now(self.nav.mode())
             && let Some(first) = self
                 .dock_tools(false)
@@ -871,7 +787,6 @@ impl Shell {
         {
             self.nav.activate(first);
         }
-        // A tool or file view is no note: the backlinks stay on the last one.
         if !self.pane().preview && self.pane().page() && self.pane().file().is_none() {
             self.nav.set_anchor(self.pane().path.clone());
         }
@@ -906,7 +821,6 @@ impl Shell {
                     self.reset_links();
                 }
             }
-            // A file just made is revealed once it is listed.
             if let Some(ix) = self.selected_row()
                 && self.nav.take_reveal()
             {
@@ -916,15 +830,12 @@ impl Shell {
                 if self.vault_find.is_none() {
                     self.vault_find = Some(self.new_vault_find(window, cx));
                 }
-                // The notes changed since (saved, renamed, deleted elsewhere): searched again.
                 self.vault_search(cx);
             }
         }
         self.nav.activate(active);
     }
 
-    /// The right dock, if it is open and the window leaves the note its room; while a tool's
-    /// header is dragged and it is closed, a strip on the right edge to drop it there.
     pub(super) fn render_right_dock(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         let t = self.theme;
         if !self.right_open() || self.right_width() <= px(0.) {
@@ -999,14 +910,11 @@ impl Shell {
         )
     }
 
-    /// The tool is drawn in a dock this frame.
     pub(super) fn docked_now(&self, mode: Mode) -> bool {
         self.left_open() && self.dock_tools(false).contains(&mode)
             || self.right_open() && self.right_width() > px(0.) && self.dock_tools(true).contains(&mode)
     }
 
-    /// A dock: its tools one above the other, each under its header, the folded ones reduced to it;
-    /// a header dragged over it shows by a line where it would land.
     pub(super) fn render_stack(&self, right: bool, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let tools = self.dock_tools(right);
@@ -1031,7 +939,6 @@ impl Shell {
                 }));
             sections.push(section);
         }
-        // In the open column, straight on the ground; elsewhere a sheet on it, like the note.
         let column = !right && self.column();
         if column { div().overflow_hidden() } else { crate::ui::widgets::sheet(t) }
             .debug_selector(move || if right { "dock-right".into() } else { "nav-panel".into() })
@@ -1061,9 +968,6 @@ impl Shell {
             }))
     }
 
-    /// Header and content of the tool `mode`, in the right dock or the left one, drawn from its view
-    /// whether it is the active one or waits; `stacked` with others, `keys_here`: the one that takes the
-    /// keys of the panel.
     fn render_dock(
         &self,
         right: bool,
@@ -1082,7 +986,6 @@ impl Shell {
             .clone();
         let keys = |action: &dyn Action| crate::ui::keys::of(cx, action);
         let full = !right && panel == Panel::Full;
-        // Under the window buttons: the top tool of the right dock, or of the left one on the whole window.
         let first = self.dock_tools(right).first() == Some(&mode);
         let folded = self.all_folded();
         let title = match (mode, &self.vault) {
@@ -1094,26 +997,21 @@ impl Shell {
             (Mode::Links, _) => self.links_title(),
             _ => tr("Recent", "Récents").to_string(),
         };
-        // In the open column the header is a caption, its buttons waiting for the pointer.
         let caption = !right && self.column();
         let header = div()
             .group("tool-header")
             .flex_none()
             .h(t.px(if caption { 32. } else { 44. }))
             .pl_2()
-            // Over the whole window, the window buttons float over the right end of the header.
             .pr(if (full || right) && first && !self.nav.native_bar() {
                 t.px(super::render::PILL_ROOM)
             } else {
                 t.px(4.)
             })
-            // A narrow panel at a large scale: its buttons are cut at its edge, never drawn over the note
-            // (they are in the palette too).
             .overflow_hidden()
             .flex()
             .items_center()
             .when(stacked, |d| d.border_t_1().border_color(t.border))
-            // Stacked, a tool folds down to its header.
             .when(stacked, |d| {
                 d.child(
                     button(
@@ -1127,9 +1025,6 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, _, cx| this.fold_tool(mode, cx))),
                 )
             })
-            // The title is the handle: dragged, the tool goes to the other dock or another place in
-            // its stack. The empty part of the header (and the title, on the whole window) moves the
-            // window, as a title bar does.
             .child(
                 div()
                     .debug_selector(move || format!("tool-head-{}", mode.name()))
@@ -1167,7 +1062,6 @@ impl Shell {
             .flex_none()
             .flex()
             .when(caption, |d| {
-                // Seen under the pointer, or when Tab reaches one of them.
                 d.when(!held.contains_focused(window, cx), |d| d.opacity(0.))
                     .group_hover("tool-header", |s| s.opacity(1.))
                     .track_focus(&held)
@@ -1180,7 +1074,6 @@ impl Shell {
                 )
             })
             .when(mode == Mode::Tree, |d| {
-                // A note at the vault root, whatever the selection.
                 d.child(
                     button("nav-file", "file-plus.svg", false, t)
                         .debug_selector(|| "nav-file".into())
@@ -1195,7 +1088,6 @@ impl Shell {
                             this.menu_do(Do::NewFolder, this.nav.sel().clone(), window, cx)
                         })),
                 )
-                // Collapse all; if all already is, expand all.
                 .child(
                     button("nav-fold", if folded { "unfold.svg" } else { "fold.svg" }, false, t)
                         .debug_selector(|| "nav-fold".into())
@@ -1214,8 +1106,6 @@ impl Shell {
                         })),
                 )
             })
-            // The tool elsewhere: as a tab (the graph, the calendar), in the other dock. Not from the
-            // panel on the whole window, where neither is in sight.
             .when(mode.tabs() && !full, |d| {
                 d.child(
                     button(if right { "dock-tab-right" } else { "dock-tab" }, "c-split.svg", false, t)
@@ -1275,8 +1165,6 @@ impl Shell {
                         .on_click(cx.listener(|this, _, window, cx| this.toggle_full(window, cx))),
                 )
             });
-        // A vault that cannot be read is not an empty one: whatever the mode, the panel says so, why and
-        // where, and offers another vault rather than a note that could not be written.
         let unreadable = self
             .vault
             .as_ref()
@@ -1323,7 +1211,6 @@ impl Shell {
                     );
             }
             let said = match mode {
-                // The vault is being read for the first time: it is not empty.
                 _ if self.scanning && self.notes.is_empty() => {
                     let reading = tr("Reading the vault…", "Lecture du coffre…");
                     match self.indexing.read {
@@ -1369,17 +1256,13 @@ impl Shell {
                 .text_color(t.soft)
                 .child(div().debug_selector(|| "nav-empty".into()).max_w_full().child(said))
         });
-        // Set again by the selected row if it is drawn.
         self.nav.sel_at().set(None);
-        // The rows are drawn later, at layout, from their tool's view.
         let rows = cx.processor(move |this, range, window, cx| this.render_rows(mode, range, window, cx));
         let list = uniform_list(("nav-rows", mode as usize), self.nav.rows_of(mode).len(), rows)
             .track_scroll(&self.nav.scroll_of(mode).cloned().unwrap_or_default())
             .flex_1()
             .min_h_0()
-            // Outside any row: a drop goes to the root, right-click targets the vault.
             .when(mode == Mode::Tree, |d| {
-                // System files dropped outside any row: at the vault root.
                 d.on_drag_move(cx.listener(|this, e: &gpui::DragMoveEvent<gpui::ExternalPaths>, _, cx| {
                     let root = matches!(&this.drop_aim, Some(super::DropAim { aim: super::Aim::Root, .. }));
                     if !e.bounds.contains(&e.event.position) {
@@ -1419,9 +1302,7 @@ impl Shell {
             .min_h_0()
             .flex()
             .flex_col()
-            // Its share of the dock's height, or its header alone when folded.
             .map(|d| if shut { d.flex_none() } else { d.flex_1().flex_basis(px(0.)) })
-            // A press in a tool brings its view into `Nav` before any of its gestures read it.
             .capture_any_mouse_down(cx.listener(move |this, _, _, cx| {
                 if this.nav.mode() != mode {
                     this.nav.activate(mode);
@@ -1482,7 +1363,6 @@ impl Shell {
 mod tests {
     use super::*;
 
-    /// A new icon is given a name for its tooltip.
     #[test]
     fn every_icon_has_a_name() {
         for (file, _) in ICON_SET {

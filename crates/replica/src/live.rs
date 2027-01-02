@@ -1,6 +1,3 @@
-//! Sync as long as the program runs: on a thread of its own, after each change of the folder, at each new entry of the
-//! log, and over everything from time to time. Both programs run this loop and no other.
-
 use std::{
     sync::{
         Arc, Mutex, PoisonError,
@@ -30,27 +27,19 @@ pub use turns::{POLL, may_pass};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Phase {
     Working(Step),
-    /// The folder and the log agree.
     UpToDate,
-    /// Git is at work in the folder.
     Paused(Busy),
-    /// Something that may pass: another try is planned.
     Waiting(SyncError),
-    /// Nothing more is done until the user does something about it.
     Stopped(SyncError),
 }
 
-/// What the user can be shown at any moment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Status {
     pub phase: Phase,
-    /// When the folder and the log last agreed, in milliseconds since 1970.
     pub agreed_at: Option<i64>,
     pub problems: Vec<Problem>,
     pub skipped: Vec<String>,
-    /// The newest conflict copies made since the program started.
     pub conflicts: Vec<VaultPath>,
-    /// Files in the vault, and those this device leaves out.
     pub files: usize,
     pub left_out: usize,
 }
@@ -59,16 +48,12 @@ type Work = Box<dyn FnOnce(&mut Engine) + Send>;
 
 enum Message {
     Seen(Seen),
-    /// Everything, now.
-    Now {
-        deletions: bool,
-    },
+    Now { deletions: bool },
     Rules(Rules),
     Do(Work),
     Stop,
 }
 
-/// A vault being synced. Dropping it ends the work between two files, and waits for that.
 pub struct Live {
     send: Sender<Message>,
     status: Arc<Mutex<Status>>,
@@ -77,7 +62,6 @@ pub struct Live {
 }
 
 impl Live {
-    /// Starts syncing. `tell` is called from the sync thread each time the status changes.
     pub fn start(settings: &Settings, tell: impl Fn(&Status) + Send + Sync + 'static) -> Result<Live, SyncError> {
         let opened = setup::open(settings)?;
         let rules = settings.rules()?;
@@ -101,7 +85,6 @@ impl Live {
         let (stopper, (send, messages)) = (engine.stopper(), mpsc::channel());
         let sender = send.clone();
         let thread = std::thread::spawn(move || {
-            // Held as long as the engine runs: two programs never sync one vault at once.
             let _lock = lock;
             turns::Loop::new(engine, folder, rules, board, sender).run(&messages);
         });
@@ -112,7 +95,6 @@ impl Live {
         self.status.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// Looks at everything now. `deletions`: the user said the missing files were deleted on purpose.
     pub fn now(&self, deletions: bool) {
         self.send.send(Message::Now { deletions }).ok();
     }
@@ -121,8 +103,6 @@ impl Live {
         self.send.send(Message::Rules(rules)).ok();
     }
 
-    /// Runs something on the sync thread between two passes: letting a device in, listing them. An error if the thread
-    /// ended first.
     pub fn with<T: Send + 'static>(
         &self,
         work: impl FnOnce(&mut Engine) -> T + Send + 'static,

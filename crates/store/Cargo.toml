@@ -26,5 +26,4 @@ logic = { workspace = true, features = ["testing"] }
 platform = { workspace = true, features = ["testing"] }
 
 [features]
-# Test helpers other crates' tests use, and the interface in French as the tests expect. Dev-dependencies only.
 testing = ["logic/testing", "platform/testing"]

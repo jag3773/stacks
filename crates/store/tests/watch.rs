@@ -1,6 +1,3 @@
-//! The watcher tells of changes by their paths, and what `apply` makes of them is what is on the disk.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -17,7 +14,6 @@ use store::{
     watch::{Seen, watch},
 };
 
-/// Takes in what is seen until `ready`, or fails after 20 s.
 fn until(seen: &Receiver<Seen>, index: &mut Index, ready: impl Fn(&Index) -> bool) {
     let start = Instant::now();
     while !ready(index) {
@@ -44,13 +40,11 @@ fn changes_come_as_paths() {
     write(&s.root, ".obsidian/x.json", "{ }");
     write(&s.root, "dir/new.md", "[[a]]");
     until(&seen, &mut index, has("dir/new.md"));
-    // A folder made while watching is watched too, with what was put in it at once.
     write(&s.root, "made/deep/c.md", "c");
     until(&seen, &mut index, has("made/deep/c.md"));
     std::thread::sleep(Duration::from_millis(200));
     write(&s.root, "made/deep/d.md", "d");
     until(&seen, &mut index, has("made/deep/d.md"));
-    // A save through the vault, a move, a folder that goes.
     s.vault.write(&path("a.md"), b"# Another\n").unwrap();
     until(&seen, &mut index, |i| i.note(&path("a.md")).unwrap().title == "Another");
     fs::rename(s.root.join("made"), s.root.join("moved")).unwrap();
@@ -87,8 +81,6 @@ fn a_folder_that_refuses_does_not_stop_the_watch() {
     }
 }
 
-/// The settings of the library are in a hidden folder, which the index knows nothing of and which may not be
-/// there yet.
 #[test]
 fn a_file_asked_for_is_told_although_hidden() {
     let settings = path(".stacks/library.json");
@@ -106,7 +98,6 @@ fn a_file_asked_for_is_told_although_hidden() {
         let also = std::slice::from_ref(&settings);
         let _watching = watch(&s.vault, also, move |what| tell.send(what).unwrap()).unwrap();
         for text in ["{ }", "{  }"] {
-            // Written beside, then put in place, as the app does; what else is in the folder is not told.
             write(&s.root, ".stacks/other.txt", text);
             write(&s.root, ".stacks/.stacks-1-1.tmp", text);
             fs::rename(s.root.join(".stacks/.stacks-1-1.tmp"), s.root.join(".stacks/library.json")).unwrap();
@@ -119,7 +110,6 @@ fn a_file_asked_for_is_told_although_hidden() {
             while let Ok(more) = seen.recv_timeout(Duration::from_millis(300)) {
                 told.extend(paths(Ok(more)));
             }
-            // A Mac also tells of what was written just before the watch: the making of this vault.
             assert!(told.iter().all(|p| *p == settings || !p.is_hidden()), "{there} {text}: {told:?}");
         }
     }

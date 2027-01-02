@@ -1,6 +1,3 @@
-//! The whole app driven by simulated keystrokes, chapter by chapter. The chapters run in order,
-//! as one session: each starts from the vault, panel and settings the previous one left.
-
 mod bases;
 mod blocks;
 mod boards;
@@ -41,48 +38,40 @@ mod writing;
 use super::*;
 use platform::config;
 
-/// What every chapter works on: the window's shell and the vault on disk.
 pub(super) struct Journey {
     pub shell: Entity<Shell>,
     pub root: TempDir,
 }
 
 impl Journey {
-    /// Leaves what is shown over the note, for the note.
     fn back_to_note(&self, cx: &mut gpui::VisualTestContext) {
         self.shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
         settle(cx);
     }
 
-    /// Text of the note in the active pane.
     pub fn text(&self, cx: &mut gpui::VisualTestContext) -> String {
         self.shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string())
     }
 
-    /// The note is `text`, the letter before byte `at` just typed: only typing opens the completion list.
     pub fn typed(&self, cx: &mut gpui::VisualTestContext, text: &str, at: usize) {
         self.load(cx, &format!("{}{}", &text[..at - 1], &text[at..]), at - 1);
         cx.simulate_input(&text[at - 1..at]);
     }
 
-    /// Loads `text` in the active editor, the cursor at byte `cursor`.
     pub fn load(&self, cx: &mut gpui::VisualTestContext, text: &str, cursor: usize) {
         self.shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(text.to_string(), cursor, cx)));
         cx.run_until_parked();
     }
 
-    /// Kind of the line at byte `at` in the active editor.
     pub fn kind(&self, cx: &mut gpui::VisualTestContext, at: usize) -> Option<markdown::Kind> {
         self.shell.read_with(cx, |s, cx| s.pane().editor.read(cx).kind_at(at))
     }
 
-    /// Lets the vault watcher see what changed on disk.
     pub fn settle(&self, cx: &mut gpui::VisualTestContext) {
         super::watch(cx);
     }
 }
 
-/// Runs one chapter; a panic (a failed assertion) is kept with the chapter's name instead of ending the test.
 fn chapter(failed: &mut Vec<(&'static str, String)>, name: &'static str, run: impl FnOnce()) {
     if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)) {
         let why =
@@ -91,35 +80,29 @@ fn chapter(failed: &mut Vec<(&'static str, String)>, name: &'static str, run: im
     }
 }
 
-/// What the session says when chapters failed: how many, then each one with its message; none when all passed.
 fn report(failed: &[(&'static str, String)]) -> Option<String> {
     let lines: Vec<String> = failed.iter().map(|(name, why)| format!("- {name}: {why}")).collect();
     (!failed.is_empty()).then(|| format!("{} chapter(s) failed:\n{}", failed.len(), lines.join("\n")))
 }
 
-/// A failed chapter does not stop the session: the next ones run, and the report names every failed one
-/// with its message, whether the panic carried a formatted or a plain text.
 #[test]
 fn a_failed_chapter_does_not_hide_the_next() {
     let mut failed = Vec::new();
     let mut ran = Vec::new();
-    chapter(&mut failed, "un", || panic!("formatted {}", 1));
-    chapter(&mut failed, "deux", || ran.push("deux"));
-    chapter(&mut failed, "trois", || panic!("plain"));
-    assert_eq!(ran, ["deux"]);
-    assert_eq!(report(&failed).as_deref(), Some("2 chapter(s) failed:\n- un: formatted 1\n- trois: plain"));
+    chapter(&mut failed, "one", || panic!("formatted {}", 1));
+    chapter(&mut failed, "two", || ran.push("two"));
+    chapter(&mut failed, "three", || panic!("plain"));
+    assert_eq!(ran, ["two"]);
+    assert_eq!(report(&failed).as_deref(), Some("2 chapter(s) failed:\n- one: formatted 1\n- three: plain"));
     assert_eq!(report(&[]), None);
 }
 
-/// `secondary` = Cmd on macOS, Ctrl elsewhere, as in `bind_keys`.
-/// Full keyboard run: typing, lists, saving, palette, wikilink.
 #[gpui::test]
 fn end_to_end(cx: &mut TestAppContext) {
     let root = TempDir::new("e2e");
-    fs::write(root.join("Courses.md"), "# Courses\n\n- lait #maison\n").unwrap();
-    fs::create_dir(root.join("Projets")).unwrap();
-    fs::write(root.join("Projets/Plan.md"), "# Plan\n\n[[Courses]]\n").unwrap();
-    // The test config must not touch the user's.
+    fs::write(root.join("Courses.md"), "# Courses\n\n- math #campus\n").unwrap();
+    fs::create_dir(root.join("Project")).unwrap();
+    fs::write(root.join("Project/Plan.md"), "# Plan\n\n[[Courses]]\n").unwrap();
     let _config = isolated_config(&root);
     fs::create_dir_all(config::path(config::File::Config).parent().unwrap()).unwrap();
     config::save_config(&root, &[]);
@@ -131,13 +114,9 @@ fn end_to_end(cx: &mut TestAppContext) {
         let root = root.clone();
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
-    // Several chapters are about a file that follows its title: it is off unless asked for.
     shell.update(cx, |s, _| s.prefs.rename = "on".into());
     cx.run_until_parked();
     let j = Journey { shell, root };
-    // One session, for speed: a chapter that fails does not stop the next ones, and every failure is
-    // reported at the end, by chapter. A chapter that fails may leave the session in a state that fails
-    // the following ones: read the list from the top.
     let mut failed = Vec::new();
     chapter(&mut failed, "writing", || writing::run(&j, cx));
     chapter(&mut failed, "settings", || settings::run(&j, cx));

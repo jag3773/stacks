@@ -1,5 +1,3 @@
-//! What a batch will change, and what it leaves alone, before anything is written.
-
 use ::library::batch::{BatchAction, BatchPlan};
 use gpui::{Div, div, prelude::*};
 use logic::{
@@ -10,10 +8,8 @@ use logic::{
 use super::parts::{aside, more};
 use crate::ui::theme::Theme;
 
-/// Notes of each list that are drawn.
 const SHOWN: usize = 100;
 
-/// What to know of the action before it is done. `sends`: the status also sends the PDFs to the tablet.
 pub fn cautions(action: &BatchAction, sends: bool, t: Theme) -> Option<Div> {
     let mut lines = Vec::new();
     match action {

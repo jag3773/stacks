@@ -13,7 +13,6 @@ fn an_object_is_written_once_and_read_back_whole_or_in_part() {
     assert_eq!(create("v/log/01", "other"), Ok(Created::Taken));
     assert_eq!(read("v/log/01", None, 10), Ok(Some(b"0123456789".to_vec())));
     assert_eq!(read("v/log/01", Some((3, 4)), 4), Ok(Some(b"3456".to_vec())));
-    // Cut short by the end, as a server cuts it: the caller asked for what is not there.
     assert_eq!(read("v/log/01", Some((8, 4)), 4), Ok(Some(b"89".to_vec())));
     assert_eq!(read("v/log/01", Some((50, 4)), 4), Ok(Some(Vec::new())));
     assert_eq!(read("v/log/01", None, 9), Err(BucketError::TooLarge));
@@ -33,7 +32,6 @@ fn names_are_listed_in_the_order_of_their_text() {
     for key in &keys {
         block_on(bucket.create(key, vec![1])).unwrap();
     }
-    // Not objects: what a system or a killed write leaves.
     fs::write(root.join("v/.DS_Store"), "x").unwrap();
     fs::write(root.join("v/.stacks-1-1.tmp"), "x").unwrap();
     keys.sort();
@@ -82,7 +80,6 @@ fn a_disk_unplugged_is_neither_an_empty_bucket_nor_made_again() {
     };
     all_gone();
     assert!(!disk.exists());
-    // What is left where a disk was mounted.
     fs::create_dir(&disk).unwrap();
     all_gone();
     fs::remove_dir(&disk).unwrap();
@@ -90,7 +87,6 @@ fn a_disk_unplugged_is_neither_an_empty_bucket_nor_made_again() {
     assert_eq!(block_on(bucket.read("a/b", None, 9)), Ok(Some(vec![1])));
 }
 
-/// A process that no longer runs staged it an hour ago.
 #[test]
 fn what_a_killed_write_left_is_removed_when_the_bucket_opens() {
     let root = TempDir::new("bucket-killed");

@@ -1,5 +1,3 @@
-//! The metadata of any web page, from every layer that describes it.
-
 mod tags;
 
 use logic::lang::tr;
@@ -21,7 +19,6 @@ use crate::{
     traits::Http,
 };
 
-/// "web page (schema.org, meta tags)": the layers that gave anything, for messages.
 fn provenance(layers: &[(&Found, &str)]) -> String {
     let used: Vec<&str> = layers.iter().filter(|(l, _)| **l != Found::default()).map(|(_, name)| *name).collect();
     let page = tr("web page", "page web");
@@ -35,8 +32,6 @@ pub fn parse_webpage(html: &str, url: &str) -> ReferenceData {
     let site = site_layer(&page, url, &ld);
     let title = [&site, &ld, &meta].into_iter().find_map(|l| l.title.as_deref());
     let coins = coins_layer(&page, title);
-    // Most trusted first: what is known of the site, then schema.org, then COinS, then the tags, whose
-    // journal may be only the name of the site.
     let found = merge_found(&[&site, &ld, &coins, &meta]);
     let source = provenance(&[
         (&site, tr("site reader", "lecteur du site")),
@@ -64,7 +59,6 @@ pub fn parse_webpage(html: &str, url: &str) -> ReferenceData {
         isbn: found.isbn,
         doi: found.doi,
         pmid: found.pmid,
-        // Never a `javascript:` or `data:` address a page gives for itself.
         url: Some(found.url.filter(|u| web_url(u).is_some()).unwrap_or_else(|| url.to_string())),
         abstract_text: found.abstract_text,
         language: found.language,
@@ -80,7 +74,6 @@ pub fn parse_webpage(html: &str, url: &str) -> ReferenceData {
     }
 }
 
-/// A robot check or a sign-in wall in place of the page. Its title and tags describe the wall.
 pub fn is_block_page(html: &str) -> bool {
     let title = re!(r"(?i)<title[^>]*>([^<]*)")
         .captures(start(html, 20_000))

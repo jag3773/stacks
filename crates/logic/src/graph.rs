@@ -1,6 +1,3 @@
-//! Vault graph maths: edges from links, force-directed layout, node sizes, ring of unlinked notes,
-//! drag propagation. Pure functions; drawing and navigation are in `views/graph.rs`.
-
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -8,20 +5,14 @@ use std::{
 
 use crate::note::{Note, NoteKey};
 
-/// Links from which a note is a hub: its name is always shown.
 pub const HUB: usize = 6;
-/// Room (layout units) each note without links takes on the outer ring.
 const ORPHAN_GAP: f32 = 0.5;
-/// Frames during which dragged-along nodes finish settling after a drag.
 pub const SETTLE: u32 = 60;
 
-/// Name of an image in the graph and in links: its file name.
 pub fn image_name(path: &Path) -> String {
     path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
-/// Edges `(i, j)`, `i < j`, without duplicates: wikilinks targeting a note of the
-/// vault, and shown images. Images are numbered after notes.
 pub fn edges(notes: &[Note], images: &[PathBuf]) -> Vec<(usize, usize)> {
     let mut by_name = crate::wiki::by_key(notes.iter());
     for (i, image) in images.iter().enumerate() {
@@ -39,7 +30,6 @@ pub fn edges(notes: &[Note], images: &[PathBuf]) -> Vec<(usize, usize)> {
             let j = match by_name.get(link) {
                 Some(j) => *j,
                 None => {
-                    // `Folder/Name`: a note of that name in that folder, or a picture whatever its folder.
                     let named = namesakes.get(&link.name());
                     let note = named.and_then(|at| at.iter().copied().find(|&at| notes[at].named(link)));
                     let picture = || by_name.get(&link.name()).copied().filter(|j| *j >= notes.len());
@@ -54,18 +44,11 @@ pub fn edges(notes: &[Note], images: &[PathBuf]) -> Vec<(usize, usize)> {
     edges
 }
 
-/// Starting position of node `i`: a spiral, identical from one launch to the next.
 pub fn spiral(i: usize) -> (f32, f32) {
     let (r, a) = ((i as f32 + 0.5).sqrt(), i as f32 * 2.399_963);
     (r * a.cos(), r * a.sin())
 }
 
-/// Force-directed layout (Fruchterman-Reingold): close nodes
-/// repel, edges pull together, a slight gravity brings unlinked notes back
-/// to the center. The unit is the ideal length of an edge.
-/// `seed` reuses known positions.
-// ponytail: O(n²) repulsion per iteration, fine up to ~1500 notes;
-// move to Barnes-Hut if vaults grow.
 pub fn layout(seed: &[Option<(f32, f32)>], edges: &[(usize, usize)]) -> Vec<(f32, f32)> {
     let n = seed.len();
     let mut pos: Vec<(f32, f32)> = seed.iter().enumerate().map(|(i, s)| s.unwrap_or_else(|| spiral(i))).collect();
@@ -78,7 +61,6 @@ pub fn layout(seed: &[Option<(f32, f32)>], edges: &[(usize, usize)]) -> Vec<(f32
             for j in i + 1..n {
                 let (dx, dy) = (pos[i].0 - pos[j].0, pos[i].1 - pos[j].1);
                 let d2 = (dx * dx + dy * dy).max(0.01);
-                // Limited range: without it, isolated notes drift very far.
                 if d2 > 9. {
                     continue;
                 }
@@ -94,7 +76,6 @@ pub fn layout(seed: &[Option<(f32, f32)>], edges: &[(usize, usize)]) -> Vec<(f32
             push[i] = (push[i].0 - fx, push[i].1 - fy);
             push[j] = (push[j].0 + fx, push[j].1 + fy);
         }
-        // The maximum step decreases: nodes freeze little by little.
         let heat = start * (1. - step as f32 / iterations as f32) + 0.01;
         for (p, f) in pos.iter_mut().zip(&push) {
             let (fx, fy) = (f.0 - p.0 * 0.05, f.1 - p.1 * 0.05);
@@ -106,7 +87,6 @@ pub fn layout(seed: &[Option<(f32, f32)>], edges: &[(usize, usize)]) -> Vec<(f32
     pos
 }
 
-/// Size of a node (px at the reference zoom) by its number of links: a few steps, not a curve.
 pub fn node_size(links: usize) -> f32 {
     match links {
         0 => 3.5,
@@ -117,9 +97,6 @@ pub fn node_size(links: usize) -> f32 {
     }
 }
 
-/// `count` places evenly spaced on a ring of at least `inner` units, from the top, clockwise.
-// ponytail: a single ring, so a vault of thousands of notes without links makes a huge
-// circle; concentric rings if that gets in the way.
 pub fn ring(count: usize, inner: f32) -> Vec<(f32, f32)> {
     let radius = inner.max(count as f32 * ORPHAN_GAP / std::f32::consts::TAU);
     (0..count)
@@ -130,7 +107,6 @@ pub fn ring(count: usize, inner: f32) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// Places the notes: linked ones by `layout`, the others on a ring around them.
 pub fn arrange(seed: &[Option<(f32, f32)>], edges: &[(usize, usize)]) -> Vec<(f32, f32)> {
     let mut linked = vec![false; seed.len()];
     for &(i, j) in edges {
@@ -151,11 +127,6 @@ pub fn arrange(seed: &[Option<(f32, f32)>], edges: &[(usize, usize)]) -> Vec<(f3
     (0..seed.len()).map(|i| if linked[i] { placed[slot[i]] } else { outer.next().unwrap_or_default() }).collect()
 }
 
-/// One drag step: the held node's move propagates along links.
-/// Each linked node follows the mean move of its neighbors and returns
-/// a little toward its `rest` place; the farther from the held node, the less it moves.
-// ponytail: no repulsion during the drag, a dragged-along node can
-// cover another; rerun `layout` on release if that gets in the way.
 pub fn follow(pos: &mut [(f32, f32)], rest: &[(f32, f32)], near: &[Vec<usize>], held: usize) {
     let shift: Vec<(f32, f32)> = pos.iter().zip(rest).map(|(p, r)| (p.0 - r.0, p.1 - r.1)).collect();
     for (i, links) in near.iter().enumerate() {
@@ -189,7 +160,6 @@ mod tests {
 
     #[test]
     fn an_alias_is_an_edge() {
-        // A front matter alias counts as the name.
         let mut notes = vec![note("Appli", &[]), note("Journal", &["stacks app"])];
         notes[0].aliases = vec!["Stacks App".into()].into();
         assert_eq!(edges(&notes, &[]), [(0, 1)]);
@@ -197,20 +167,17 @@ mod tests {
 
     #[test]
     fn a_name_beats_an_alias_of_an_earlier_note() {
-        let mut notes = vec![note("Autre", &[]), note("Cible", &[]), note("Source", &["cible"])];
-        notes[0].aliases = vec!["Cible".into()].into();
+        let mut notes = vec![note("Other", &[]), note("Target", &[]), note("Source", &["target"])];
+        notes[0].aliases = vec!["Target".into()].into();
         assert_eq!(edges(&notes, &[]), [(1, 2)]);
     }
 
     #[test]
     fn resolves_edges() {
-        let notes = [note("A", &["b", "a", "absente"]), note("B", &["a", "c"]), note("c", &[])];
-        // No duplicate, no loop, no link to a missing note.
+        let notes = [note("A", &["b", "a", "absent"]), note("B", &["a", "c"]), note("c", &[])];
         assert_eq!(edges(&notes, &[]), [(0, 1), (1, 2)]);
-        // An image shown by a note is linked to it; it comes after the notes.
         let notes = [note("a", &["img/plan.png"]), note("b", &[])];
         assert_eq!(edges(&notes, &[PathBuf::from("/v/img/Plan.PNG")]), [(0, 2)]);
-        // A path picks one of two namesakes; a folder that is not theirs, neither.
         let mut notes = [note("n", &["x/b", "z/b"]), note("b", &[]), note("b", &[])];
         notes[2].path = "/v/x/b.md".into();
         assert_eq!(edges(&notes, &[]), [(0, 2)]);
@@ -223,7 +190,6 @@ mod tests {
         assert!(pos.iter().all(|p| p.0.is_finite() && p.1.is_finite()));
         assert!(dist(&pos, 0, 1) < dist(&pos, 0, 4));
         assert!(dist(&pos, 1, 2) < dist(&pos, 2, 5));
-        // No node overlaps another, and the result is reproducible.
         assert!((0..6).all(|i| (i + 1..6).all(|j| dist(&pos, i, j) > 0.3)));
         assert_eq!(pos, layout(&[None; 6], &[(0, 1), (1, 2)]));
     }
@@ -232,7 +198,6 @@ mod tests {
     fn sizes_grow_by_steps_with_links() {
         let sizes: Vec<f32> = (0..=40).map(node_size).collect();
         assert!(sizes.windows(2).all(|w| w[0] <= w[1]));
-        // A few steps: 0 | 1-2 | 3-5 | 6-11 | 12+.
         let mut steps = sizes.clone();
         steps.dedup();
         assert_eq!(steps.len(), 5);
@@ -241,7 +206,6 @@ mod tests {
 
     #[test]
     fn notes_without_links_sit_on_an_even_outer_ring() {
-        // 0-1-2 linked, 3..=202 alone (also the empty and one-note vaults).
         assert!(arrange(&[], &[]).is_empty());
         assert_eq!(arrange(&[None], &[]).len(), 1);
         let n = 203;
@@ -250,7 +214,6 @@ mod tests {
         let reach = (0..3).map(r).fold(0., f32::max);
         let ring: Vec<f32> = (3..n).map(r).collect();
         assert!(ring.iter().all(|&d| d > reach && (d - ring[0]).abs() < 1e-3));
-        // Evenly spaced: every neighbour at the same distance, none on top of another.
         let gap = |i: usize, j: usize| (pos[i].0 - pos[j].0).hypot(pos[i].1 - pos[j].1);
         let first = gap(3, 4);
         assert!((3..n - 1).all(|i| (gap(i, i + 1) - first).abs() < 1e-3) && first >= ORPHAN_GAP * 0.99);
@@ -259,7 +222,6 @@ mod tests {
 
     #[test]
     fn dragged_node_pulls_its_neighbours() {
-        // Chain 0-1-2, and 3 unlinked. Node 0 is dragged 5 units to the right.
         let rest = [(0., 0.), (1., 0.), (2., 0.), (0., 2.)];
         let near = [vec![1], vec![0, 2], vec![1], vec![]];
         let mut pos = rest;
@@ -268,7 +230,6 @@ mod tests {
             follow(&mut pos, &rest, &near, 0);
         }
         let moved = |i: usize| pos[i].0 - rest[i].0;
-        // It stays under the pointer; its neighbors follow, less and less far.
         assert_eq!((pos[0], pos[3]), ((5., 0.), rest[3]));
         assert!(moved(1) > 3. && moved(1) < 5. && moved(2) > 2. && moved(2) < moved(1));
     }

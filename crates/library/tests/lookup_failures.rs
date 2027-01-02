@@ -1,5 +1,3 @@
-//! When a service fails it is named, and the others still answer.
-
 mod common;
 
 use std::sync::Arc;
@@ -31,7 +29,6 @@ fn google(volume: Value) -> Reply {
     Reply::json(&json!({ "items": [{ "volumeInfo": volume }] }).to_string())
 }
 
-/// Looks an ISBN up while Open Library answers this and Google Books works.
 fn with_bad_open_library(bad: Reply) -> LookupResult {
     let volume = json!({ "title": "Think Again", "authors": ["Adam Grant"] });
     look(&FakeHttp::routes(vec![("openlibrary.org", bad), ("googleapis.com", google(volume))]), Isbn, "9781984878106")
@@ -71,7 +68,6 @@ fn lookup_times_out_and_reports() {
     assert_reported(Reply::never(), SourceError::Http(HttpError::Timeout));
 }
 
-/// Every service hangs, and each wait takes its time on the clock.
 #[test]
 fn a_whole_lookup_ends_in_its_own_time() {
     let clock = Arc::new(FixedClock::at(2026, 1, 1));
@@ -103,7 +99,7 @@ fn a_robot_check_is_reported_and_not_taken_for_the_page() {
         r#"<title>Amazon</title><form action="/errors/validateCaptcha">"#,
     ] {
         let r = look(&FakeHttp::routes(vec![("shop.example", Reply::html(wall))]), Url, "https://shop.example/x");
-        assert_eq!((r.data.clone(), failures(&r)), (None, vec![("page web", SourceError::Blocked)]), "{wall}");
+        assert_eq!((r.data.clone(), failures(&r)), (None, vec![("web page", SourceError::Blocked)]), "{wall}");
     }
 }
 
@@ -114,11 +110,11 @@ fn a_portal_page_is_not_an_arxiv_answer() {
 }
 
 #[test]
-fn failures_are_told_in_the_language_of_the_interface() {
+fn failures_are_told_in_plain_words() {
     let told = |why: SourceError| why.to_string();
-    assert_eq!(told(SourceError::Http(HttpError::Timeout)), "pas de réponse à temps");
-    assert_eq!(told(SourceError::Http(HttpError::Offline("dns".into()))), "injoignable (dns)");
-    assert_eq!(told(SourceError::Status(500)), "le serveur a répondu 500");
+    assert_eq!(told(SourceError::Http(HttpError::Timeout)), "no answer in time");
+    assert_eq!(told(SourceError::Http(HttpError::Offline("dns".into()))), "it can't be reached (dns)");
+    assert_eq!(told(SourceError::Status(500)), "the server answered 500");
 }
 
 #[test]
@@ -139,7 +135,6 @@ fn a_page_in_latin_1_keeps_its_accents() {
     assert_eq!(title("text/html; charset=utf-8", b"<title>a\xe9</title>"), "a\u{fffd}");
 }
 
-/// The app runs lookups on other threads.
 #[test]
 fn a_lookup_can_move_between_threads() {
     fn is_send<T: Send>(value: T) -> T {

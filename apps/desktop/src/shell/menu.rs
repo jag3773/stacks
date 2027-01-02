@@ -1,5 +1,3 @@
-//! The context menu of the tree and the note, and what each entry does.
-
 use super::*;
 use crate::ui::assets::ICON_SET;
 use crate::views::nav::*;
@@ -19,14 +17,12 @@ use std::{
 use store::vault;
 
 impl Shell {
-    /// Runs a context menu entry on `target` (`None`: the vault).
     pub(super) fn menu_do(&mut self, what: Do, target: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         let menu = self.menu.take();
         let share = menu.as_ref().and_then(Menu::share_of);
         if let Some(back) = menu.as_ref().and_then(Menu::back) {
             window.focus(back, cx);
         }
-        // Without a menu (from the palette), the icon grid opens near the top of the note.
         let at = menu.as_ref().map_or(point(px(80.), px(80.)), Menu::at);
         let tab = menu.as_ref().and_then(Menu::tab).filter(|tab| *tab < self.panes.len());
         let link = menu.as_ref().and_then(|menu| menu.text().cloned()).flatten();
@@ -46,7 +42,6 @@ impl Shell {
             _ => {}
         }
         if let (Do::Icon, Some(path)) = (what, &target) {
-            // On the item's icon if it has one, else on "no icon".
             let chosen = self
                 .icons
                 .get(path)
@@ -56,7 +51,6 @@ impl Shell {
             window.focus(&self.menu_focus, cx);
             return;
         }
-        // Note menu: the editor's gestures, as with the keyboard, and the targeted link.
         let action: Option<Box<dyn Action>> = match (what, link) {
             (Do::Cut, _) => Some(Box::new(editor::Cut)),
             (Do::Copy, _) => Some(Box::new(editor::Copy)),
@@ -89,18 +83,15 @@ impl Shell {
         if let Do::List = what {
             return self.open_listing(target.unwrap_or(root), window, cx);
         }
-        // A tag is neither a note nor a folder: nothing to rename or trash.
         if target.as_ref().is_some_and(|t| !t.starts_with(&root)) {
             return;
         }
         let is_dir = target.as_ref().is_none_or(|t| self.dirs.contains(t));
-        // Targeted folder: the target itself, or the one containing the note.
         let dir = match &target {
             Some(t) if is_dir => t.clone(),
             Some(t) => t.parent().map_or(root.clone(), Path::to_path_buf),
             None => root.clone(),
         };
-        // Trash, copies and duplication apply to the whole multiple selection.
         let all = target.as_deref().map_or_else(|| vec![root.clone()], |t| self.targets(t));
         let copy = |lines: Vec<String>, cx: &mut Context<Self>| {
             cx.write_to_clipboard(ClipboardItem::new_string(lines.join("\n")));
@@ -108,13 +99,11 @@ impl Shell {
         match (what, target) {
             (Do::MoveTo, Some(_)) => self.ask_move(all, window, cx),
             (Do::Open, Some(path)) => self.open_from_nav(&path, window, cx),
-            // Another app opens it: a pane made for it would stay empty.
             (Do::OpenAside, Some(path)) if vault::is_attachment(&path) => self.open_from_nav(&path, window, cx),
             (Do::OpenAside, Some(path)) => self.open_aside(&path, window, cx),
             (Do::NewNote, _) => {
                 self.nav.open_dir(dir.clone());
                 self.nav.set_sel(Some(dir.clone()));
-                // This folder, whatever the vault says of its new notes.
                 self.new_note_in(Some(dir), window, cx);
             }
             (Do::FromTemplate, _) => {
@@ -133,7 +122,6 @@ impl Shell {
                 self.new_base(window, cx);
             }
             (Do::NewFolder, _) => {
-                // The folder is created in the selection's: the field says so.
                 let label = match dir.file_name().filter(|_| dir != root) {
                     Some(name) => {
                         format!("{} {}", tr("Folder name, in", "Nom du dossier, dans"), quoted(name.to_string_lossy()))
@@ -171,7 +159,6 @@ impl Shell {
                     let to = if is_dir {
                         path.with_file_name(&name)
                     } else if kept {
-                        // An image or a table keeps its extension.
                         path.with_file_name(format!(
                             "{name}.{}",
                             path.extension().unwrap_or_default().to_string_lossy()
@@ -192,9 +179,7 @@ impl Shell {
                 let files = all.iter().filter(|p| !self.dirs.contains(p));
                 let link = |path: &PathBuf| match (vault::is_image(path), vault::is_table(path)) {
                     (true, _) => format!("![[{}]]", graph::image_name(path)),
-                    // A table has no link: its file name.
                     (_, true) => graph::image_name(path),
-                    // An attachment or a base is targeted by its file name, extension included.
                     _ if vault::is_attachment(path) || vault::is_base(path) => {
                         format!("[[{}]]", graph::image_name(path))
                     }
@@ -218,10 +203,7 @@ impl Shell {
                 self.library_menu(what, &all, window, cx);
             }
             (Do::Reveal, _) => cx.reveal_path(&all[0]),
-            // ponytail: only files are duplicated; copying a whole folder
-            // needs a recursive walk, to write if the need arises.
             (Do::Duplicate, Some(_)) => {
-                // The copy starts from what is on screen, not from a lagging file.
                 self.flush(cx);
                 let copied = cx.background_executor().spawn(async move {
                     let mut last = None;
@@ -253,13 +235,10 @@ impl Shell {
         }
     }
 
-    /// The file the active pane shows: the picture or the table as well as the note. None under a list page or the
-    /// health page: the note they hide is not what one acts on.
     pub(super) fn file_shown(&self) -> Option<&PathBuf> {
         self.pane().displayed_path().filter(|_| !self.pane().listed())
     }
 
-    /// A row menu's entry on the file of the active pane; "Show as a list" lists its folder.
     pub(super) fn file_do(&mut self, what: Do, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.file_shown().cloned() else {
             let first = tr("Open a file first", "Ouvrez d'abord un fichier");
@@ -269,8 +248,6 @@ impl Shell {
         self.menu_do(what, target, window, cx)
     }
 
-    /// The folders of the vault in a list, the vault first; the one chosen receives `items`. A folder is
-    /// not offered for itself, nor what is inside it.
     fn ask_move(&mut self, items: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else { return };
         let mut dirs: Vec<PathBuf> =
@@ -312,7 +289,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Opens `menu`; it takes the keys until it closes.
     pub(super) fn show_menu(&mut self, menu: Menu, window: &mut Window, cx: &mut Context<Self>) {
         let back = self.menu.take().and_then(|old| old.back().cloned()).or_else(|| window.focused(cx));
         self.menu = Some(menu.with_back(back));
@@ -320,7 +296,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Closes the menu, if one is open, and gives the focus back to what had it.
     pub(super) fn close_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(back) = self.menu.take().and_then(|menu| menu.back().cloned()) {
             window.focus(&back, cx);
@@ -328,7 +303,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Shift+F10 or the Menu key: the menu of the selected row in the panel, or of the cursor in the note.
     pub(super) fn menu_from_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.nav.focus().is_focused(window) {
             let Some(target) = self.nav.sel().clone() else { return };
@@ -345,7 +319,6 @@ impl Shell {
         }
     }
 
-    /// Arrows, Home, End, Enter and Escape in the open menu.
     fn menu_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let entries: Vec<Do> = self.menu_groups(cx).into_iter().flatten().map(|(_, what)| what).collect();
         let (Some(menu), n) = (self.menu.as_mut(), entries.len()) else { return false };
@@ -377,7 +350,6 @@ impl Shell {
         true
     }
 
-    /// The entries of the open menu, by group; a line separates the groups.
     pub(super) fn menu_groups(&self, cx: &App) -> Vec<Vec<(&'static str, Do)>> {
         let Some(menu) = self.menu.as_ref() else { return Vec::new() };
         if let Some(pane) = menu.share_of() {
@@ -388,9 +360,7 @@ impl Shell {
         let is_dir = menu.target().is_none_or(|p| self.dirs.contains(p));
         let tree = self.nav.mode() == Mode::Tree;
         let many = menu.target().is_some_and(|p| self.nav.marked().contains(p)) && self.nav.marked().len() > 1;
-        // An entry that is the command itself takes its label from the command table; one that says what it does on this target (a tab, a row, a block) keeps a shorter one.
         use command_table::label;
-        // Groups of entries; a line separates those that have any.
         let mut groups: Vec<Vec<(&'static str, Do)>> = vec![Vec::new(); 7];
         if menu.tab().is_some() {
             groups[0].push((tr("Close", "Fermer"), Do::CloseTab));
@@ -401,7 +371,6 @@ impl Shell {
                 groups[1].push((tr("Reopen closed tab", "Rouvrir l'onglet fermé"), Do::ReopenTab));
             }
         } else if menu.block() {
-            // A block's handle: what it can become, move or duplicate it, copy it, delete it.
             use editor::BlockOp;
             groups[0].extend(
                 BlockOp::ALL
@@ -422,14 +391,12 @@ impl Shell {
             if web {
                 groups[0].push((tr("Copy the address", "Copier l'adresse"), Do::CopyAddress));
             }
-            // Nothing selected, nothing to cut.
             if self.pane().editor.read(cx).has_selection() {
                 groups[1].push((label::<editor::Cut>(), Do::Cut));
                 groups[1].push((label::<editor::Copy>(), Do::Copy));
             }
             groups[1].push((label::<editor::Paste>(), Do::Paste));
             if self.pane().editor.read(cx).in_table() {
-                // In a table: its rows, its columns, then the table.
                 use editor::TableOp::*;
                 for (group, ops) in [
                     (2, [RowAbove, RowBelow, DuplicateRow, MoveRowUp, MoveRowDown, DeleteRow].as_slice()),
@@ -462,14 +429,12 @@ impl Shell {
                     },
                     Do::Comment,
                 ));
-                // The targeted lines, from one kind of list to another.
                 groups[3].push((tr("Bulleted list", "Liste à puces"), Do::Bullets));
                 groups[3].push((tr("Numbered list", "Liste numérotée"), Do::Numbered));
                 groups[3].push((tr("Task list", "Liste de tâches"), Do::Tasks));
                 groups[3].push((tr("Plain text", "Texte simple"), Do::Plain));
             }
         } else if menu.target().map(PathBuf::as_path).and_then(tag_of).is_some() {
-            // A tag is neither a note nor a folder: only its notes can be listed.
             groups[0].push((tr("Show as a list", "Afficher en liste"), Do::List));
         } else {
             if !is_dir && !many {
@@ -523,7 +488,6 @@ impl Shell {
         groups
     }
 
-    /// Context menu, over the whole window: a click elsewhere closes it.
     pub(super) fn render_menu(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let menu = self.menu.as_ref()?;
         let t = self.theme;
@@ -547,8 +511,6 @@ impl Shell {
                 .hover(|s| s.bg(t.hover))
                 .when(on, |d| d.bg(t.selection))
                 .when(matches!(what, Do::Trash), |d| d.text_color(t.accent))
-                // The whole label, then its shortcut, dimmer, pinned to the right: the
-                // menu takes the width they need.
                 .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label))
                 .child(
                     keycaps(&what.keys(cx), t, on)
@@ -576,7 +538,6 @@ impl Shell {
                 i += 1;
             }
         }
-        // Never larger than the window minus the anchor margin: long labels are ellipsized, the list scrolls.
         let room = window.viewport_size() - gpui::size(t.px(16.), t.px(16.));
         let close = || cx.listener(|this: &mut Self, _: &MouseDownEvent, window, cx| this.close_menu(window, cx));
         Some(
@@ -586,15 +547,12 @@ impl Shell {
                 .occlude()
                 .on_mouse_down(MouseButton::Left, close())
                 .on_mouse_down(MouseButton::Right, close())
-                // The menu is as wide as its longest label with its shortcut, whatever
-                // the font, and stays in the window, even opened near an edge.
                 .child(
                     gpui::anchored().anchor(corner).position(at).snap_to_window_with_margin(t.px(8.)).child(
                         crate::ui::widgets::floating(t)
                             .debug_selector(|| "menu".into())
                             .track_focus(&self.menu_focus)
                             .key_context(crate::ui::keys::context::MENU)
-                            // Escape is the window's `CloseHelp` before it is a key.
                             .on_action(cx.listener(|this, _: &CloseHelp, window, cx| this.close_menu(window, cx)))
                             .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, window, cx| {
                                 if e.keystroke.modifiers.modified() {

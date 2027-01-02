@@ -1,6 +1,3 @@
-//! Brings the folder to what the log says. Every change names the content it expects to replace, so that what another
-//! program writes meanwhile is never lost: the file is then left for the next look.
-
 use std::{
     collections::{BTreeSet, HashMap},
     io::Write,
@@ -39,7 +36,6 @@ impl Engine {
             let gave = self.give_way(path, report).await;
             self.note(path, gave, aside, report)?;
         }
-        // What can be written at once comes before the trash: cut short there, the folder misses nothing.
         let freed = Freed::by(plan.trash.iter().chain(plan.rename.iter().map(|(from, _)| from)));
         let (mut late, moves): (Vec<_>, Vec<_>) =
             plan.rename.iter().partition(|(from, to)| freed.block(to, Some(from)));
@@ -62,13 +58,10 @@ impl Engine {
         for path in &plan.trash {
             self.trash(path, aside, report)?;
         }
-        // Each move may free the name the next one takes.
         while !late.is_empty() {
             let freed = Freed::by(late.iter().map(|(from, _)| from));
             let (wait, ready): (Vec<_>, Vec<_>) = late.iter().partition(|(from, to)| freed.block(to, Some(from)));
             if ready.is_empty() {
-                // Each waits for another. One goes, to be received again under its new name in the next round of this
-                // pass, and lets the others through.
                 let (from, _) = late.remove(0);
                 self.trash(from, aside, report)?;
                 continue;
@@ -99,7 +92,6 @@ impl Engine {
         Ok(())
     }
 
-    /// One file that fails is set aside, with its reason; what would fail for every file ends the pass.
     pub(super) fn note(
         &mut self,
         path: &VaultPath,
@@ -112,7 +104,6 @@ impl Engine {
             Err(SyncError::Folder(FolderError::Changed(_) | FolderError::NotFound(_))) => {
                 report.again.push(path.clone());
             }
-            // A file made here a moment ago, under this very name: it is looked at as any other.
             Err(SyncError::Folder(FolderError::Taken(_))) if matches!(self.doors.folder.look(path), Ok(Some(_))) => {
                 report.again.push(path.clone());
             }
@@ -148,7 +139,6 @@ impl Engine {
     ) -> Result<(), SyncError> {
         let (mut left, of) = (self.copy_from_here(paths)?, paths.len());
         report.received += of - left.len();
-        // Files of one object side by side: they were sent together.
         left.sort_by_key(|(_, version)| version.pieces.first().map(|p| (p.object, p.at)));
         let mut rest = &left[..];
         while !rest.is_empty() {
@@ -179,7 +169,6 @@ impl Engine {
         Ok(())
     }
 
-    /// Puts in place what another file of the folder holds already, and answers what is left to fetch.
     fn copy_from_here(&mut self, paths: &[VaultPath]) -> Result<Vec<(VaultPath, Version)>, SyncError> {
         let wanted = paths.iter().filter_map(|p| Some((p.clone(), self.saved.rows[p].there()?.clone())));
         let wanted: Vec<_> = wanted.collect();
@@ -225,13 +214,11 @@ impl Engine {
         self.place(path, staged, version)
     }
 
-    /// False: there is more of it to receive.
     async fn put_large(&mut self, path: &VaultPath, version: &Version) -> Result<bool, SyncError> {
         let Some(staged) = self.download(path, path, version).await? else { return Ok(false) };
         self.place(path, staged, version).map(|()| true)
     }
 
-    /// The log's version takes the place of the one the folder held when it was last read.
     fn place(&mut self, path: &VaultPath, staged: Box<dyn Staged>, version: &Version) -> Result<(), SyncError> {
         let row = self.row(path);
         let expect = row.local.map_or(Expect::Absent, |l| Expect::Holds(l.hash));
@@ -240,7 +227,6 @@ impl Engine {
         self.commit_row(path, agreed(Row { local, ..row }))
     }
 
-    /// Reads a file again after it was written beside the log's knowledge.
     pub(super) fn look_again(&mut self, path: &VaultPath) -> Result<(), SyncError> {
         let local = read(&*self.doors.folder, path, self.doors.clock.now_ms())?;
         let row = self.row(path);
@@ -248,7 +234,6 @@ impl Engine {
     }
 }
 
-/// The folder and the log hold the same now.
 pub(super) fn agreed(row: Row) -> Row {
     let agreed = row.there().cloned();
     Row { buried: agreed.is_none() && row.remote.is_some(), agreed, left_out: false, ..row }

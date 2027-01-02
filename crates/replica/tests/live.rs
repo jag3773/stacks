@@ -1,7 +1,4 @@
-//! The loop that syncs, and setting a folder up, with a folder as the bucket.
-
-// The tests play the user, and the disk that is unplugged.
-#![allow(clippy::disallowed_methods)]
+#![allow(clippy::disallowed_methods, reason = "the tests play the user")]
 
 mod common;
 
@@ -23,7 +20,6 @@ use replica::{
 };
 use sync::{SyncError, engine::Ask};
 
-/// The answer was to the number shown: what goes missing while the bucket is away is asked about in turn.
 #[test]
 fn a_yes_to_some_missing_files_is_not_one_to_others() {
     let dir = TempDir::new("live-yes");
@@ -48,14 +44,12 @@ fn a_yes_to_some_missing_files_is_not_one_to_others() {
     until("the deletions are sent", || live.status().files == 1);
 }
 
-/// A recording under way changes each time it is read. The notes written meanwhile do not wait for it.
 #[test]
 fn a_file_that_never_rests_holds_up_no_other() {
     let dir = TempDir::new("live-restless");
     let _home = isolate(&dir);
     let settings = create(&dir).unwrap();
     let (notes, done) = (dir.join("notes"), AtomicBool::new(false));
-    // Long to read: it changes meanwhile.
     fs::write(notes.join("rec.wav"), vec![7; 40 << 20]).unwrap();
     std::thread::scope(|scope| {
         scope.spawn(|| {
@@ -79,7 +73,6 @@ fn a_file_that_never_rests_holds_up_no_other() {
     });
 }
 
-/// Half of a film came when the other device deletes it.
 #[test]
 fn what_was_received_of_an_unwanted_file_leaves_the_disk() {
     let dir = TempDir::new("live-unwanted");
@@ -112,7 +105,6 @@ fn a_folder_is_set_up_by_one_program_at_a_time() {
     drop(setup::open(made[0]).unwrap());
 }
 
-/// Each folder is a device, with keys of its own: leaving with one takes nothing from the other.
 #[test]
 fn two_folders_of_one_computer_can_hold_one_vault() {
     let dir = TempDir::new("live-two");
@@ -124,7 +116,6 @@ fn two_folders_of_one_computer_can_hold_one_vault() {
     id(&first);
 }
 
-/// An engine beside waits for a guest while the user changes the access key, or leaves the vault.
 #[test]
 fn letting_a_device_in_puts_no_old_key_back() {
     let dir = TempDir::new("live-beside");
@@ -133,7 +124,7 @@ fn letting_a_device_in_puts_no_old_key_back() {
     for (n, leaves) in [false, true].into_iter().enumerate() {
         let other = dir.join(format!("other-{n}"));
         fs::create_dir(&other).unwrap();
-        let mut host = setup::aside(&first).unwrap();
+        let mut host = setup::engine_without_memory(&first).unwrap();
         let invitation = host.invite(first.place.clone(), None).unwrap();
         let _waiting = setup::join(wish(&other), &invitation.to_text().unwrap(), None).unwrap();
         let guest = block_on(host.asked(&invitation)).unwrap().unwrap();
@@ -160,13 +151,11 @@ fn a_vault_that_could_not_be_made_leaves_no_keys() {
     let dir = TempDir::new("live-unmade");
     let _home = isolate(&dir);
     fs::create_dir(dir.join("bucket")).unwrap();
-    // Where the folder of the vault would go.
     fs::write(dir.join("bucket/stacks"), "in the way").unwrap();
     assert!(create(&dir).is_err());
     assert_eq!(secrets_kept(), 0);
 }
 
-/// The bucket was long to answer, and the user changed the rules meanwhile.
 #[test]
 fn another_access_key_keeps_the_rules_of_the_moment() {
     let dir = TempDir::new("live-rekeyed");

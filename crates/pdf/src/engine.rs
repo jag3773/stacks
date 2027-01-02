@@ -1,5 +1,3 @@
-//! Finds PDFium, loads it once, and lets one thread at a time use it.
-
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
@@ -10,32 +8,25 @@ use pdfium_render::prelude::*;
 
 use crate::PdfError;
 
-/// PDFium is not thread-safe: whoever holds this lock is the only one to call it.
 static ENGINE: Mutex<Engine> = Mutex::new(Engine { chosen: None, pdfium: None });
 
 struct Engine {
-    /// Where the app says the library is.
     chosen: Option<PathBuf>,
-    /// Loaded at the first read, then kept until the program ends.
     pdfium: Option<Pdfium>,
 }
 
 fn engine() -> MutexGuard<'static, Engine> {
-    // A panic in a read leaves PDFium as it was: at worst a document stays in memory.
     ENGINE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Names the file to load PDFium from, before any other place. Says nothing if PDFium is loaded.
 pub fn use_library(path: impl Into<PathBuf>) {
     engine().chosen = Some(path.into());
 }
 
-/// The library's file name on this system: `libpdfium.so`, `libpdfium.dylib`.
 pub fn library_name() -> OsString {
     Pdfium::pdfium_platform_library_name()
 }
 
-/// Runs `read` with PDFium to itself, loading it first if need be.
 pub fn with<T>(read: impl FnOnce(&dyn PdfiumLibraryBindings) -> Result<T, PdfError>) -> Result<T, PdfError> {
     let mut engine = engine();
     if engine.pdfium.is_none() {
@@ -47,8 +38,6 @@ pub fn with<T>(read: impl FnOnce(&dyn PdfiumLibraryBindings) -> Result<T, PdfErr
     }
 }
 
-/// Where the library may be, in order: the app's choice, beside the program, in a macOS bundle, in a
-/// Linux installation, then `STACKS_PDFIUM`, for development.
 fn places(chosen: Option<&Path>) -> Vec<PathBuf> {
     let mut places: Vec<PathBuf> = chosen.map(Path::to_path_buf).into_iter().collect();
     let exe = std::env::current_exe().ok().and_then(|exe| exe.canonicalize().ok());
@@ -80,7 +69,6 @@ mod tests {
 
     #[test]
     fn a_missing_library_is_an_error_that_says_where_it_was_looked_for() {
-        // The second file is there, and is no library.
         let places = [PathBuf::from("/nowhere/libpdfium.so"), std::env::current_exe().unwrap()];
         let Err(PdfError::NoLibrary(why)) = load(&places) else { panic!("loaded") };
         assert!(why.contains("/nowhere/libpdfium.so (no file)"), "{why}");

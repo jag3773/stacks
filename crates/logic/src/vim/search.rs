@@ -1,5 +1,3 @@
-//! Searching: the pattern typed after `/` or `?`, the word under the cursor, and the next match.
-
 use regex::{Regex, RegexBuilder};
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -9,15 +7,11 @@ use super::state::{Pending, Prompt, VimState};
 use super::words::class;
 use super::{EditOp, Key, KeyCode};
 
-/// What a pattern matches: a regular expression in the syntax of the `regex` crate, or the text itself when it is
-/// not one. Case counts, `^` and `$` are the ends of a line, `\<` and `\>` the ends of a word. The editor uses it
-/// to highlight the matches of an `EditOp::Search`.
 pub fn matcher(pattern: &str) -> Option<Regex> {
     let build = |p: &str| RegexBuilder::new(p).multi_line(true).crlf(true).build().ok();
     build(pattern).or_else(|| build(&regex::escape(pattern)))
 }
 
-/// A search that ran, for `n`, `N` and `.`.
 #[derive(Clone, Debug)]
 pub(super) struct Search {
     pub pattern: String,
@@ -30,17 +24,13 @@ impl Search {
         Some(Search { regex: matcher(&pattern)?, pattern, forward })
     }
 
-    /// The same search the other way (`N`).
     pub fn reversed(&self) -> Search {
         Search { forward: !self.forward, ..self.clone() }
     }
 
-    /// The match number `count` from `at`, going round the ends of the text.
     pub fn find(&self, text: &dyn TextRead, at: usize, count: usize) -> Option<usize> {
-        // ponytail: a jump reads the note once. A search over a rope would read it piece by piece.
         let whole = text.slice(0..text.len());
         if self.forward && count == 1 {
-            // The usual case stops at the first match after the cursor.
             let next = whole[at..].chars().next().map_or(whole.len(), |c| at + c.len_utf8());
             if let Some(m) = self.regex.find_at(&whole, next) {
                 return Some(m.start());
@@ -60,8 +50,6 @@ impl Search {
     }
 }
 
-/// `*`: the word under the cursor or after it in the line, or else the punctuation there: where it starts, and the
-/// search for it.
 pub(super) fn word_here(text: &dyn TextRead, at: usize) -> Option<(usize, Search)> {
     let here = line(text, at);
     let body = here.body(text);
@@ -82,13 +70,11 @@ pub(super) fn word_here(text: &dyn TextRead, at: usize) -> Option<(usize, Search
 }
 
 impl VimState {
-    /// A key of the line typed after `:`, `/` or `?`.
     pub(super) fn prompt_key(&mut self, key: &Key, text: &dyn TextRead) -> Outcome {
         let Some(prompt) = &mut self.prompt else { return Err(Stop::Unknown) };
         match key.code {
             _ if key.cmd || key.ctrl || key.alt => return Ok(vec![EditOp::Pass(*key)]),
             KeyCode::Char(c) => prompt.text.push(c),
-            // On an empty line, Backspace takes the `:` itself.
             KeyCode::Backspace if !prompt.text.is_empty() => {
                 let end = prompt.text.grapheme_indices(true).next_back().map_or(0, |(i, _)| i);
                 prompt.text.truncate(end);
@@ -117,7 +103,6 @@ impl VimState {
             ops.push(EditOp::Command(command.to_string()));
             return Ok(ops);
         }
-        // Nothing typed: the last pattern again.
         let pattern = match &self.search {
             Some(last) if typed.is_empty() => last.pattern.clone(),
             _ => typed,
@@ -140,9 +125,9 @@ mod tests {
     fn a_pattern_is_an_expression_or_else_plain_text() {
         assert!(matcher("a.c").unwrap().is_match("abc"));
         assert!(matcher("(").unwrap().is_match("f(x)"));
-        assert!(matcher(r"\<été\>").unwrap().is_match("un été."));
-        assert!(!matcher(r"\<été\>").unwrap().is_match("étés"));
-        assert!(matcher("fin$").unwrap().is_match("la fin\r\nsuite"));
+        assert!(matcher(r"\<élan\>").unwrap().is_match("an élan."));
+        assert!(!matcher(r"\<élan\>").unwrap().is_match("élans"));
+        assert!(matcher("end$").unwrap().is_match("the end\r\nafter"));
     }
 
     #[test]

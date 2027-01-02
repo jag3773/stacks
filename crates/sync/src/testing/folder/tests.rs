@@ -1,5 +1,3 @@
-//! The folder in memory keeps every promise of `doors::Folder`: the tests of the engine stand on it.
-
 use super::*;
 use crate::{
     crypto::seal::sha256,
@@ -186,12 +184,10 @@ fn a_disk_of_one_case_takes_other_letters_for_the_same_name() {
     assert_eq!(folder.write("NOTES/a.md", "a").as_str(), "Notes/a.md");
     assert_eq!(folder.write("NOTES/B.md", "b").as_str(), "Notes/B.md");
     assert!(folder.rename(&path("Notes/a.md"), &path("Notes/b.md"), holds("a")).is_err());
-    // The letters of a folder change for all it holds, and the move of the next one is then done already.
     folder.rename(&path("Notes/a.md"), &path("notes/a.md"), holds("a")).unwrap();
     assert_eq!(folder.names(), ["notes/B.md", "notes/a.md"]);
     folder.rename(&path("Notes/B.md"), &path("notes/B.md"), holds("b")).unwrap();
     assert_eq!(folder.names(), ["notes/B.md", "notes/a.md"]);
-    // A file that goes elsewhere takes no folder along.
     folder.rename(&path("notes/a.md"), &path("other/Notes/a.md"), holds("a")).unwrap();
     assert_eq!(folder.names(), ["notes/B.md", "other/Notes/a.md"]);
 }
@@ -203,7 +199,6 @@ fn a_disk_that_tells_case_apart_holds_both() {
         place(&folder, p, p, Expect::Absent).unwrap();
     }
     assert_eq!(folder.names().len(), 4);
-    // A file cannot be a folder too.
     for p in ["x", "a.md/b"] {
         assert_eq!(place(&folder, p, "", Expect::Absent), Err(FolderError::Taken(path(p))));
     }

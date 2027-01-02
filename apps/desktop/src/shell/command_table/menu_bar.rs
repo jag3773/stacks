@@ -1,10 +1,6 @@
-//! The menu bar of macOS: the menus every Mac app has, their labels from the table, and what they need that no
-//! shortcut of Stacks does. gpui draws it on macOS only.
-
 use super::*;
 use gpui::{KeyContext, Menu, MenuItem, OsAction, SystemMenuType};
 
-/// What the Edit menu does, wherever the keys are: the places of the shortcuts, each with its own actions.
 #[derive(Clone, Copy)]
 enum Edit {
     Undo,
@@ -15,8 +11,6 @@ enum Edit {
     All,
 }
 
-/// The rows the menu bar adds. They are not commands of the palette: the window's own, and the Edit menu's, which
-/// hand over to the action of what has the keys.
 pub(super) fn rows() -> Vec<CommandSpec> {
     vec![
         s::<About>().does(|this, window, cx| this.set_help(true, window, cx)),
@@ -38,7 +32,6 @@ fn edit(what: Edit, window: &mut Window, cx: &mut Context<Shell>) {
     }
 }
 
-/// The action that does `what` in the deepest place that has one: a field before the view that holds it.
 fn target(what: Edit, stack: &[KeyContext]) -> Option<Box<dyn Action>> {
     let places = [ctx::LINE, ctx::EDITOR, ctx::SHEET, ctx::CANVAS, ctx::BASE, ctx::BOARD, ctx::PROPERTIES];
     stack
@@ -54,7 +47,6 @@ fn in_place(what: Edit, place: &str) -> Option<Box<dyn Action>> {
         (ctx::LINE, Edit::Copy) => Box::new(line::Copy),
         (ctx::LINE, Edit::Paste) => Box::new(line::Paste),
         (ctx::LINE, Edit::All) => Box::new(line::SelectAll),
-        // A gesture made on the board or on the card of the properties is the note's to undo.
         (ctx::EDITOR | ctx::BOARD | ctx::PROPERTIES, Edit::Undo) => Box::new(editor::Undo),
         (ctx::EDITOR | ctx::BOARD | ctx::PROPERTIES, Edit::Redo) => Box::new(editor::Redo),
         (ctx::EDITOR, Edit::Cut) => Box::new(editor::Cut),
@@ -77,9 +69,6 @@ fn in_place(what: Edit, place: &str) -> Option<Box<dyn Action>> {
     })
 }
 
-/// The keys the menu bar shows and that are no shortcut of Stacks: those of every Mac app, and for the Edit menu
-/// those in force in the notes (`bound`). In the window's context, and bound before the rest: a view's own key, or
-/// one the person chose, wins. None elsewhere than on macOS.
 pub(in crate::shell) fn bindings(bound: &[keys::Bind]) -> Vec<keys::Bind> {
     if !cfg!(target_os = "macos") {
         return Vec::new();
@@ -106,7 +95,6 @@ pub(in crate::shell) fn bindings(bound: &[keys::Bind]) -> Vec<keys::Bind> {
     all
 }
 
-/// What the menu bar asks of the app itself, window or not.
 pub(in crate::shell) fn listen(cx: &mut gpui::App) {
     if cfg!(target_os = "macos") {
         cx.on_action(|_: &Hide, cx| cx.hide());
@@ -115,7 +103,6 @@ pub(in crate::shell) fn listen(cx: &mut gpui::App) {
     }
 }
 
-/// Sets the menu bar. gpui reads the keys of the entries at that moment: to do again when they change.
 pub(in crate::shell) fn show(cx: &mut gpui::App) {
     if cfg!(target_os = "macos") {
         cx.set_menus(menus());
@@ -123,7 +110,6 @@ pub(in crate::shell) fn show(cx: &mut gpui::App) {
 }
 
 fn menus() -> Vec<Menu> {
-    /// A command, under its label in the palette.
     fn item<A: Action + Default>() -> MenuItem {
         MenuItem::action(label::<A>(), A::default())
     }
@@ -211,7 +197,6 @@ fn menus() -> Vec<Menu> {
                 item::<ZoomIn>(),
                 item::<ZoomOut>(),
                 item::<ZoomReset>(),
-                // macOS adds « Enter Full Screen » below: the menu does not say it twice.
             ],
         ),
         menu(
@@ -227,7 +212,6 @@ fn menus() -> Vec<Menu> {
                 item::<RandomNote>(),
             ],
         ),
-        // Named "Window", gpui hands it to macOS, which adds the entries it has for windows.
         menu(
             tr("Window", "Fenêtre"),
             vec![

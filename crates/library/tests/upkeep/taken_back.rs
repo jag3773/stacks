@@ -1,5 +1,3 @@
-//! Edits taken back: every byte returns, and what changed since stays.
-
 use library::{
     batch::BatchAction,
     batch_actions::BatchActions,
@@ -43,7 +41,6 @@ fn a_batch_is_taken_back_byte_for_byte() {
     for action in [
         BatchAction::Status("reading".into()),
         BatchAction::AddCollection("[[Sea]]".into()),
-        // Renamed, with the links of the other notes, and of the notes themselves.
         BatchAction::RegenerateCitekey,
     ] {
         let s = library();
@@ -84,7 +81,6 @@ fn a_merge_is_taken_back_with_the_links_and_the_note_in_the_trash() {
     assert_eq!(s.everything(), before);
 }
 
-/// Another note took the name of the one that went: it is not written over.
 #[test]
 fn a_taken_place_is_left_alone() {
     let s = library();
@@ -95,4 +91,30 @@ fn a_taken_place_is_left_alone() {
     let done = back(&s, &kept);
     assert_eq!(done.left.len(), 1);
     assert_eq!(s.text(B), "Another.\n");
+}
+
+#[test]
+fn a_note_too_large_to_be_kept_is_refused_and_the_pdf_still_comes_back() {
+    const PDF: &str = "References/attachments/a.pdf";
+    let large = "a".repeat(33 << 20);
+    let s = with(&[(A, &large), (PDF, "before")]);
+    let (library, kept) = s.library.keeping();
+    run(async { library.exclusive().await.unwrap().replace_file(&path(PDF), b"before", b"after", Some(&kept)) })
+        .unwrap();
+    let why = library.edit_text(&path(A), |text| Ok(format!("{text}b"))).unwrap_err().to_string();
+    assert_eq!(why, "a.md: too large to be taken back, so it is left as it is");
+    assert!(s.text(A) == large, "the note is not written");
+    assert!(kept.is_whole());
+    let done = back(&s, &kept);
+    assert_eq!((done.restored, done.left), (vec![path(PDF)], vec![]));
+    assert_eq!(s.text(PDF), "before");
+}
+
+#[test]
+fn a_batch_too_large_to_be_taken_back_is_still_done() {
+    let large = "a".repeat(33 << 20);
+    let s = with(&[(A, &large)]);
+    let (library, kept) = s.library.keeping();
+    assert_eq!(library.edit_text(&path(A), |text| Ok(format!("{text}b"))), Ok(true));
+    assert!(s.text(A).len() == large.len() + 1 && !kept.is_whole());
 }

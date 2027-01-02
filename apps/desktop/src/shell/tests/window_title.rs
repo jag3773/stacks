@@ -1,8 +1,5 @@
-//! The title of the window says what the active tab says, whatever it shows.
-
 use super::*;
 
-/// The title the system has, which is the tab's name too.
 fn title(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> String {
     settle(cx);
     let title = cx.window_title().unwrap_or_default();
@@ -13,50 +10,45 @@ fn title(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) -> String {
 #[gpui::test]
 fn the_title_is_the_name_of_the_tab(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "window-title");
-    fs::create_dir(root.join("Projets")).unwrap();
-    fs::write(root.join("Projets/Plan.md"), "# Plan\n\n#idée\n").unwrap();
-    fs::write(root.join("Prix.csv"), "a,b\n1,2\n").unwrap();
-    let table = "views:\n  - type: table\n    name: Tout\n";
-    fs::write(root.join("Autre.base"), table).unwrap();
+    fs::create_dir(root.join("Projects")).unwrap();
+    fs::write(root.join("Projects/Plan.md"), "# Plan\n\n#café\n").unwrap();
+    fs::write(root.join("Prices.csv"), "a,b\n1,2\n").unwrap();
+    let table = "views:\n  - type: table\n    name: All\n";
+    fs::write(root.join("Other.base"), table).unwrap();
     fs::write(root.join("Stacks.base"), table).unwrap();
     fs::create_dir_all(root.join(".stacks")).unwrap();
     fs::write(root.join(::library::settings::SETTINGS_PATH), r#"{"libraryBase": "Stacks.base"}"#).unwrap();
     cx.simulate_resize(size(px(1360.), px(860.)));
     watch(cx);
 
-    // A new note takes its first line, as it is typed.
-    assert_eq!(title(&shell, cx), "Nouvelle note");
-    cx.simulate_input("# Courses");
-    assert_eq!(title(&shell, cx), "Courses");
+    assert_eq!(title(&shell, cx), "New note");
+    cx.simulate_input("# Shopping");
+    assert_eq!(title(&shell, cx), "Shopping");
 
-    // Files, whatever opens them; the library's list is not called by its file.
     for (file, name) in
-        [("Projets/Plan.md", "Plan"), ("Prix.csv", "Prix"), ("Autre.base", "Autre"), ("Stacks.base", "Bibliothèque")]
+        [("Projects/Plan.md", "Plan"), ("Prices.csv", "Prices"), ("Other.base", "Other"), ("Stacks.base", "Library")]
     {
         shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join(file), window, cx));
         assert_eq!(title(&shell, cx), name, "{file}");
     }
 
-    // The pages that are not files.
-    shell.update_in(cx, |s, window, cx| s.open_listing(root.join("Projets"), window, cx));
-    assert_eq!(title(&shell, cx), "Projets");
+    shell.update_in(cx, |s, window, cx| s.open_listing(root.join("Projects"), window, cx));
+    assert_eq!(title(&shell, cx), "Projects");
     shell.update_in(cx, |s, window, cx| s.open_settings(None, window, cx));
-    assert_eq!(title(&shell, cx), "Réglages");
+    assert_eq!(title(&shell, cx), "Settings");
     shell.update_in(cx, |s, window, cx| s.tool_to_tab(Mode::Graph, window, cx));
-    assert_eq!(title(&shell, cx), "Graphe");
+    assert_eq!(title(&shell, cx), "Graph");
     shell.update_in(cx, |s, window, cx| s.tool_to_tab(Mode::Calendar, window, cx));
-    assert_eq!(title(&shell, cx), "Calendrier");
+    assert_eq!(title(&shell, cx), "Calendar");
     shell.update_in(cx, |s, window, cx| s.open_health(window, cx));
-    assert_eq!(title(&shell, cx), "Santé du coffre");
+    assert_eq!(title(&shell, cx), "Vault health");
     shell.update_in(cx, |s, window, cx| s.open_library_health(window, cx));
-    assert_eq!(title(&shell, cx), "Santé de la bibliothèque");
+    assert_eq!(title(&shell, cx), "Library health");
 
-    // Back to a tab: its name again.
-    shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Projets/Plan.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open_from_nav(&root.join("Projects/Plan.md"), window, cx));
     assert_eq!(title(&shell, cx), "Plan");
 }
 
-/// With no vault there is no tab: the app's name.
 #[gpui::test]
 fn the_welcome_page_has_the_name_of_the_app(cx: &mut TestAppContext) {
     let root = TempDir::new("title-welcome");

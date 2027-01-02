@@ -1,6 +1,4 @@
-//! What the system says at the wrong moment: only the loop's own messages can play it.
-
-#![allow(clippy::disallowed_methods)] // The tests play the user.
+#![allow(clippy::disallowed_methods, reason = "the tests play the user")]
 
 use std::{
     fs,
@@ -22,8 +20,6 @@ fn until(live: &Live, phase: &Phase) {
     }
 }
 
-/// The user is asked about fifty files when the system loses count of the changes. What they answer is about those fifty, and
-/// sync goes on after it.
 #[test]
 fn a_question_is_not_changed_while_it_is_asked() {
     let dir = TempDir::new("live-lost");
@@ -49,7 +45,6 @@ fn a_question_is_not_changed_while_it_is_asked() {
     until(&live, &asked);
     (50..89).for_each(|n| fs::remove_file(file(n)).unwrap());
     live.send.send(Message::Seen(Seen::Lost)).unwrap();
-    // The work waits for the message before it.
     futures::executor::block_on(live.with(|_| ())).unwrap();
     assert_eq!(live.status().phase, asked);
     live.now(true);

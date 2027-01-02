@@ -1,5 +1,3 @@
-//! Duplicates: the list of them, the two notes side by side, and the merge.
-
 use ::library::{
     duplicates::{DupNote, DuplicateGroup, Ticket, preferred_keeper},
     maintenance::duplicate_groups,
@@ -18,7 +16,6 @@ use crate::views::library::{
 };
 use library_jobs::Finished;
 
-/// The note of the group that is named after its citekey.
 fn keeper(shelf: &Shelf, group: &DuplicateGroup) -> Option<VaultPath> {
     let library = &shelf.library;
     let notes = group.paths.iter().map(|path| DupNote { properties: library.properties(path), path: path.clone() });
@@ -26,12 +23,10 @@ fn keeper(shelf: &Shelf, group: &DuplicateGroup) -> Option<VaultPath> {
 }
 
 impl Shell {
-    /// The sources several notes describe.
     pub(super) fn review_duplicates(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.list_duplicates(false, window, cx);
     }
 
-    /// `merged`: some were just merged, and a message says so. If they were the last, there is no list to show.
     fn list_duplicates(&mut self, merged: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.flush(cx);
         let Some(shelf) = self.shelf_or_say(cx) else { return };
@@ -64,7 +59,6 @@ impl Shell {
         self.show_dialog(&view, window, cx);
     }
 
-    /// The other notes of the source in sight, if there are.
     pub(super) fn merge_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(note) = self.source_or_say(cx) else { return };
         self.flush(cx);
@@ -91,7 +85,6 @@ impl Shell {
         .detach();
     }
 
-    /// The notes the user selected are of one source: he says so, no search does.
     pub(super) fn merge_selected(&mut self, notes: Vec<VaultPath>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         let mut paths: Vec<VaultPath> = notes.into_iter().filter(|note| shelf.library.is_reference(note)).collect();
@@ -104,7 +97,6 @@ impl Shell {
         self.merge_group(DuplicateGroup { paths, pairs: Vec::new() }, false, window, cx);
     }
 
-    /// `listed`: from the list of duplicates, which comes back after.
     pub(super) fn merge_group(
         &mut self,
         group: DuplicateGroup,
@@ -164,12 +156,10 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(keep) = plans.first().map(|plan| plan.keep.clone()) else { return };
-        // The links of any note may be pointed at the one that stays.
         if !self.ready_for_library(None, cx) {
             return;
         }
         let Some(shelf) = self.library.shelf.clone() else { return };
-        // The one that is read goes: the one that stays takes its tab.
         let here = self.pane().path.as_ref().and_then(|path| shelf.index().vault().relative(path));
         let open = here.is_some_and(|here| plans.iter().any(|plan| plan.drop == here)).then(|| keep.clone());
         let started = self.start_whole_job(

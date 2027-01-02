@@ -1,13 +1,9 @@
-//! Folders that change their letters, seen from a disk that ignores them: the disk renames the whole folder with the
-//! first of its files.
-
 mod common;
 
 use common::{Device, converge, two};
 use futures::executor::block_on;
 use sync::engine::Ask;
 
-/// Both hold `files`, each with its name for a text. The disk of `lap` takes `a` and `A` for one letter.
 fn start(files: &[&str]) -> (Device, Device) {
     let (desk, lap) = two();
     let lap = lap.with_one_case();
@@ -79,7 +75,6 @@ fn a_file_deleted_from_the_folder_does_not_come_back() {
     assert_eq!(agree(&desk, &lap), is(&[("Notes/a.md", "notes/a.md\n")]));
 }
 
-/// A program that runs looks only at what it is told of. The disk tells of nothing here.
 #[test]
 fn a_program_that_runs_sees_the_whole_folder_change() {
     let (desk, lap) = start(&["notes/a.md", "notes/b.md", "notes/c.md"]);
@@ -127,7 +122,6 @@ fn a_kill_at_any_moment_makes_no_copy() {
     }
 }
 
-/// Two names that go round: `A.md` is now `b.md`, and `B.md` is now `a.md`.
 #[test]
 fn names_that_pass_from_one_to_the_other_are_followed() {
     let (desk, lap) = start(&["A.md", "B.md", "1.md", "2.md", "3.md"]);
@@ -137,7 +131,6 @@ fn names_that_pass_from_one_to_the_other_are_followed() {
     assert_eq!(lap.folder.files(), desk.folder.files());
 }
 
-/// A copy's name in other letters is taken, where the disk or the app takes both for one: the next name is used.
 #[test]
 fn a_copy_takes_no_name_that_exists_in_other_letters() {
     let conflict = |taken: Option<&str>| {

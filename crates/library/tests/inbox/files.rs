@@ -1,5 +1,3 @@
-//! Ebooks and documents, from `inbox-formats.test.ts`.
-
 use library::{formats::FileInfo, identifiers::*, inbox::*, metadata::types::ReferenceData};
 
 use super::*;
@@ -80,7 +78,7 @@ fn an_epub_with_its_isbn_only_on_the_copyright_page_is_looked_up_by_that() {
 fn a_kindle_book_no_lookup_knows_is_filed_from_its_own_metadata() {
     let s = holding("Inbox/B00XYZ.azw3", HARBOUR);
     let Outcome::Created { note, file, source } = s.automatic("Inbox/B00XYZ.azw3") else { panic!() };
-    assert_eq!(source, "Livre Kindle");
+    assert_eq!(source, "Kindle book");
     assert!(s.urls().iter().any(|u| u.contains("9781841953021")), "the lookup was tried");
     let get = |key| s.prop(note.as_str(), key);
     assert_eq!((get("type"), get("title")), ("book".into(), "Harbour Lights".into()));
@@ -130,7 +128,6 @@ fn an_ebook_still_being_copied_waits_and_a_command_files_it_as_it_is() {
     let s = holding("Inbox/partial.epub", &ORCHARD[..3000]);
     assert_eq!(s.automatic("Inbox/partial.epub"), Outcome::Incomplete);
     assert_eq!(s.paths(), ["Inbox/partial.epub"]);
-    // It cannot be read, so it is filed under its name; an EPUB is a book all the same.
     let done = s.process("Inbox/partial.epub", Mode::Asked).unwrap();
     let note = done.note().unwrap().as_str();
     assert_eq!((s.prop(note, "title"), s.prop(note, "type")), ("partial".into(), "book".into()));
@@ -188,17 +185,14 @@ fn an_ebook_is_a_book_and_the_lookup_s_values_win() {
     assert_eq!((filled.publisher.as_deref(), filled.date.as_deref()), (Some("Theirs"), Some("2001-05")));
 }
 
-/// In place of the plugin's case without decompression: whatever the reason a file cannot be read.
 #[test]
 fn a_whole_ebook_that_cannot_be_read_is_filed_under_its_name() {
     let s = with(&[]);
-    // A Word document: whole, and not an EPUB.
     s.vault.disk.put("Inbox/Some Book.epub", DOCX);
     let note = s.filed("Inbox/Some Book.epub");
     assert_eq!((s.prop(&note, "title"), s.prop(&note, "type")), ("Some Book".into(), "book".into()));
 }
 
-/// Filed without its DOI, the note could never be completed: nothing in the vault would hold it any more.
 #[test]
 fn a_file_whose_lookup_is_put_off_keeps_its_doi_and_is_completed_later() {
     for status in [429, 503] {

@@ -1,11 +1,8 @@
-//! `.base` files: reading them, what they say about a library, their filters, and the one Stacks writes.
-
 mod filters;
 mod names;
 mod parsing;
 mod starter;
 
-/// The base the plugin's own guide shows.
 const GUIDE_BASE: &str = r#"
 filters:
   and:

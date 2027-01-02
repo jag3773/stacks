@@ -1,6 +1,3 @@
-//! A note's properties as a citation record, in CSL-JSON (what Pandoc, Quarto and Zotero read), and
-//! what a record lacks for its type.
-
 use logic::{front::PropertyValue, lang::tr};
 use serde::{Deserialize, Serialize};
 
@@ -19,7 +16,6 @@ pub struct CslName {
     pub family: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub given: Option<String>,
-    /// A name never split, such as an organization's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub literal: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -43,7 +39,6 @@ impl From<PersonName> for CslName {
     }
 }
 
-/// A date as CSL writes it: a year, with a month and a day when they are known.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct CslDate {
@@ -51,16 +46,13 @@ pub struct CslDate {
 }
 
 impl CslDate {
-    /// The year, month and day that are known.
     pub fn parts(&self) -> &[i32] {
         self.date_parts.first().map_or(&[], Vec::as_slice)
     }
 }
 
-/// Declares the record once: its texts, its people and its dates, in the order the files keep.
 macro_rules! csl_item {
     ($($(#[$rename:meta])? $field:ident: $type:ty,)*) => {
-        /// A citation record. A field the note does not have is `None`, and is not written.
         #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
         #[serde(rename_all = "kebab-case")]
         pub struct CslItem {
@@ -96,8 +88,6 @@ csl_item! {
     #[serde(rename = "abstract")] summary: String,
 }
 
-/// The CSL type of a note's type, `None` for one Stacks does not know. "article" covers papers and news
-/// alike: a volume, an issue, an ISSN or a DOI makes it a journal's.
 pub(crate) fn csl_type(ours: &str, in_journal: bool) -> Option<&'static str> {
     Some(match ours {
         "book" => "book",
@@ -119,7 +109,6 @@ pub(crate) fn csl_type(ours: &str, in_journal: bool) -> Option<&'static str> {
     })
 }
 
-/// A property as one text: the first of a list, and a link without its brackets and alias.
 pub(crate) fn plain(v: &PropertyValue) -> String {
     match v {
         PropertyValue::List(items) => plain_text(items.first().map_or("", String::as_str)),
@@ -127,25 +116,21 @@ pub(crate) fn plain(v: &PropertyValue) -> String {
     }
 }
 
-/// "[[Nature|the journal]]" is "Nature".
 pub(crate) fn plain_text(s: &str) -> String {
     let link = re!(r"^\[\[([^\]|]*)(?:\|[^\]]*)?\]\]$").captures(s);
     trim(link.and_then(|m| m.get(1)).map_or(s, |target| target.as_str())).to_string()
 }
 
-/// The value of a property of a note.
 pub(crate) fn property<'a>(properties: &'a [(String, PropertyValue)], name: &str) -> Option<&'a PropertyValue> {
     properties.iter().find(|(known, _)| known == name).map(|(_, value)| value)
 }
 
-/// An ISO date (YYYY, YYYY-MM or YYYY-MM-DD) as CSL writes it.
 pub fn csl_date(iso: &str) -> Option<CslDate> {
     let date = parse_date(iso)?;
     let parts = date.split('-').map(|part| part.parse().ok()).collect::<Option<Vec<i32>>>()?;
     Some(CslDate { date_parts: vec![parts] })
 }
 
-/// The citation record of a note; `None` without a citekey. `names` tells which property holds each field.
 pub fn note_to_csl(properties: &[(String, PropertyValue)], names: &PropertyNames) -> Option<CslItem> {
     use PropertyKey::*;
     let raw = |key| property(properties, names.get(key));
@@ -163,7 +148,6 @@ pub fn note_to_csl(properties: &[(String, PropertyValue)], names: &PropertyNames
         editor: people(Editors),
         translator: people(Translators),
         contributor: people(Contributors),
-        // The full date, or the year when the note has only that.
         issued: get(Published).or_else(|| get(Year)).and_then(|date| csl_date(&date)),
         accessed: get(Accessed).and_then(|date| csl_date(&date)),
         container_title: get(Journal),
@@ -183,7 +167,6 @@ pub fn note_to_csl(properties: &[(String, PropertyValue)], names: &PropertyNames
     })
 }
 
-/// The fields a record needs beyond its key and title, by CSL type.
 fn required(kind: &str) -> &'static [&'static str] {
     match kind {
         "book" => &["author or editor", "issued", "publisher"],
@@ -197,8 +180,6 @@ fn required(kind: &str) -> &'static [&'static str] {
     }
 }
 
-/// The fields a record lacks for its type, by their CSL names: `["issued", "publisher"]`. `field_label`
-/// gives the name to show.
 pub fn missing_fields(item: &CslItem) -> Vec<&'static str> {
     let has = |field: &str| match field {
         "author or editor" => item.author.is_some() || item.editor.is_some(),
@@ -212,7 +193,6 @@ pub fn missing_fields(item: &CslItem) -> Vec<&'static str> {
     title.into_iter().chain(required(&item.kind).iter().copied().filter(|field| !has(field))).collect()
 }
 
-/// A field of `missing_fields` as it is shown.
 pub fn field_label(field: &'static str) -> &'static str {
     match field {
         "title" => tr("title", "titre"),
@@ -225,7 +205,6 @@ pub fn field_label(field: &'static str) -> &'static str {
     }
 }
 
-/// Several fields as they are shown: "issued, publisher".
 pub(crate) fn field_labels(fields: &[&'static str]) -> String {
     fields.iter().map(|field| field_label(field)).collect::<Vec<_>>().join(", ")
 }

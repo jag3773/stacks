@@ -1,9 +1,3 @@
-//! COinS: the description of a work in the title of a `<span class="Z3988">`, which library catalogues,
-//! repositories and some journals and blogs put in their pages.
-//!
-//! A page can also carry one for each work it cites (Wikipedia does), so a span is read as the page's own
-//! description only when it is the only one.
-
 use super::{
     dates::parse_date,
     found::{Found, length},
@@ -14,7 +8,6 @@ use crate::{
     js::{decode_uri_component, re, trim},
 };
 
-/// The kind of work an OpenURL genre stands for.
 fn kind_of(genre: &str) -> Option<&'static str> {
     Some(match genre {
         "article" | "journal" | "issue" => "article",
@@ -28,7 +21,6 @@ fn kind_of(genre: &str) -> Option<&'static str> {
     })
 }
 
-/// The first `units` UTF-16 units of a text, as `s.slice(0, units)`; a character cut in two is left out.
 fn start(s: &str, units: usize) -> &str {
     let mut left = units;
     let end = s.char_indices().find(|(_, c)| {
@@ -39,7 +31,6 @@ fn start(s: &str, units: usize) -> &str {
     &s[..end.map_or(s.len(), |(i, _)| i)]
 }
 
-/// The decoded keys and values of a description. A repeated key (`rft.au`, `rft_id`) keeps every value.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ContextObject(Vec<(String, Vec<String>)>);
 
@@ -48,7 +39,6 @@ impl ContextObject {
         self.0.iter().find(|(k, _)| k == key).map_or(&[], |(_, values)| values)
     }
 
-    /// The first value of the first key that has one.
     fn one(&self, keys: &[&str]) -> Option<String> {
         keys.iter().find_map(|key| self.all(key).first()).cloned()
     }
@@ -71,7 +61,6 @@ pub fn parse_context_object(title: &str) -> ContextObject {
     out
 }
 
-/// "Last, First" in display order; any other name as it is.
 pub(super) fn display_order(name: &str) -> String {
     match name.split_once(',') {
         Some((last, first)) if !last.is_empty() && !first.is_empty() && !first.contains(',') => {
@@ -81,7 +70,6 @@ pub(super) fn display_order(name: &str) -> String {
     }
 }
 
-/// "12-34", or "12" for a single page.
 pub(super) fn page_range(first: Option<String>, last: Option<String>) -> Option<String> {
     let first = first?;
     Some(match last {
@@ -90,7 +78,6 @@ pub(super) fn page_range(first: Option<String>, last: Option<String>) -> Option<
     })
 }
 
-/// What a description says about its work.
 pub fn found_from_context_object(co: &ContextObject) -> Found {
     let one = |keys: &[&str]| co.one(keys);
     let ids = co.all("rft_id");
@@ -105,7 +92,6 @@ pub fn found_from_context_object(co: &ContextObject) -> Found {
         "dissertation" => Some("thesis"),
         _ => None,
     };
-    // Whole names, or the family name of the first author with the given one.
     let mut authors = co.all("rft.au").to_vec();
     if authors.is_empty() {
         authors = co.all("rft.creator").to_vec();
@@ -117,7 +103,6 @@ pub fn found_from_context_object(co: &ContextObject) -> Found {
     let web = ids.iter().find(|i| re!(r"(?i)^https?://").is_match(i) && !re!(r"(?i)doi\.org/").is_match(i));
     Found {
         kind: genre.as_deref().and_then(kind_of).or_else(from_format).map(String::from),
-        // The title of a chapter is "atitle", that of a book "btitle" or "title".
         title: one(if is_book { &["rft.btitle", "rft.title"] } else { &["rft.atitle", "rft.title", "rft.btitle"] }),
         authors: authors.iter().map(|a| display_order(a)).collect(),
         date: one(&["rft.date"]).and_then(|d| parse_date(&d)),
@@ -143,7 +128,6 @@ pub fn found_from_context_object(co: &ContextObject) -> Found {
     }
 }
 
-/// The descriptions in a page, `max` spans at most.
 pub fn read_coins(page: &Page, max: usize) -> Vec<ContextObject> {
     let spans = page.all(sel!("span.Z3988[title]")).take(max);
     spans.map(|el| parse_context_object(el.attr("title").unwrap_or_default())).filter(|co| !co.0.is_empty()).collect()
@@ -153,8 +137,6 @@ fn words(s: &str) -> String {
     re!(r"[^\p{L}\p{N}]+").replace_all(&s.to_lowercase(), " ").trim().to_string()
 }
 
-/// The description of the page itself: its only span. When the page has a title, that of the span must
-/// match it (one holds the other), so that a lone citation is not taken for the page.
 pub fn coins_layer(page: &Page, page_title: Option<&str>) -> Found {
     let all = read_coins(page, 2);
     let [only] = all.as_slice() else { return Found::default() };

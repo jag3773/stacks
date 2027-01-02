@@ -41,5 +41,4 @@ logic = { workspace = true, features = ["testing"] }
 ttf-parser.workspace = true
 
 [features]
-# Test helpers other crates' tests use, and the interface in French as the tests expect. Dev-dependencies only.
 testing = ["logic/testing"]

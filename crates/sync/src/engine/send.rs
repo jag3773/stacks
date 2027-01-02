@@ -1,6 +1,3 @@
-//! Sends what this device has and the log has not: the contents first, then the entry that names them. An entry is
-//! written only if no other device took its number; otherwise the log is read again, and everything decided again.
-
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use logic::path::VaultPath;
@@ -21,15 +18,11 @@ use crate::{
     snapshot::{self, Snapshot},
 };
 
-/// A file up to this size is one piece, put with others in one object.
 const SMALL: u64 = 1 << 20;
-/// What one entry may bring: others then see a first upload advance, and one cut short keeps most of its work.
 const BATCH_BYTES: u64 = 256 << 20;
-/// A snapshot is written every so many entries.
 const SNAPSHOT_EVERY: u64 = 256;
 
 impl Engine {
-    /// Sends a part of what the plan says, as one entry. The caller plans again until nothing is left.
     pub(super) async fn send(
         &mut self,
         plan: &Plan,
@@ -64,8 +57,6 @@ impl Engine {
         Ok(())
     }
 
-    /// As many as an entry takes. The two halves of a move go together, so that no one sees a file deleted that only
-    /// has another name.
     fn batch(&self, plan: &Plan) -> (Vec<VaultPath>, Vec<VaultPath>) {
         let mut gone: HashMap<Hash, Vec<&VaultPath>> = HashMap::new();
         for path in &plan.send_deletion {
@@ -76,7 +67,6 @@ impl Engine {
         for path in &plan.send {
             let Some(Local { look, hash, .. }) = self.row(path).local else { continue };
             if !send.is_empty() && (send.len() + deleted.len() + 2 > MOST_FILES || bytes + look.size > BATCH_BYTES) {
-                // What is left waits, deletions too: one of them may be the other half of a move.
                 return (send, deleted);
             }
             bytes += look.size;
@@ -95,7 +85,6 @@ impl Engine {
         FileChange { path, was, now, more: Default::default() }
     }
 
-    /// The version of each file, once its contents are in the bucket.
     async fn upload(
         &mut self,
         paths: &[VaultPath],
@@ -103,7 +92,6 @@ impl Engine {
     ) -> Result<Vec<(VaultPath, Result<Version, FolderError>)>, SyncError> {
         let wanted: HashSet<Hash> = paths.iter().filter_map(|p| Some(self.row(p).local?.hash)).collect();
         let versions = self.saved.rows.values().flat_map(|row| [row.there(), row.agreed.as_ref()]).flatten();
-        // A conflict gives a version without its pieces: it says what was agreed, not where it is.
         let known = versions.filter(|v| wanted.contains(&v.hash) && (v.size == 0 || !v.pieces.is_empty()));
         let known: HashMap<Hash, Version> = known.map(|v| (v.hash, v.clone())).collect();
         let mut cargo = Cargo::new(self)?;
@@ -125,8 +113,6 @@ impl Engine {
         Ok(done)
     }
 
-    /// Cuts a file, and loads the pieces the bucket has not. The file must hold what was read of it before, or it will
-    /// be looked at again.
     async fn load(
         &mut self,
         path: &VaultPath,
@@ -166,14 +152,12 @@ impl Engine {
         Ok(Ok(Version { hash: local.hash, size, mtime: local.look.mtime_ns / 1_000_000, pieces }))
     }
 
-    /// Puts an entry at the end of the log. `false`: another device was first, and the log must be read again.
     pub(crate) async fn append(
         &mut self,
         files: Vec<FileChange>,
         admit: Option<Member>,
         revoke: Option<Revoke>,
     ) -> Result<bool, SyncError> {
-        // Written after a gap, it would hide for ever that the bucket was put back to an older state.
         self.check_head().await?;
         let Head { seq, chain } = self.saved.head;
         let entry = Entry {
@@ -190,7 +174,6 @@ impl Engine {
         };
         let bytes = log::write(&entry, &self.secrets, &self.identity, &*self.doors.chance)?;
         let head = Head { seq: entry.seq, chain: sha256(&bytes) };
-        // Written down first: if the answer is lost, this is how the entry is known again.
         let mut claims = self.saved.claims.clone();
         claims.push(Claim { seq: head.seq, object: head.chain });
         self.commit(Changes { claims: Some(claims), ..Changes::default() })?;
@@ -200,14 +183,12 @@ impl Engine {
         self.apply(&entry, head, true)?;
         self.commit(Changes { clear_sent: true, ..Changes::default() })?;
         if head.seq.is_multiple_of(SNAPSHOT_EVERY) {
-            self.shorten().await;
+            self.try_write_snapshot().await;
         }
         Ok(true)
     }
 
-    /// Writes a snapshot, for a new device to start from. It only spares it time: the log says the same, so one that
-    /// cannot be written stops nothing.
-    pub(crate) async fn shorten(&self) {
+    pub(crate) async fn try_write_snapshot(&self) {
         self.write_snapshot().await.ok();
     }
 
@@ -222,7 +203,6 @@ impl Engine {
             files: files.collect(),
         };
         let bytes = snapshot::write(&snapshot, &self.secrets, &self.identity, &*self.doors.chance)?;
-        // Taken: another device wrote the same state.
         self.doors.bucket.create(&snapshot::key(&self.secrets.vault, seq), bytes).await?;
         let names = self.doors.bucket.list(&snapshot::prefix(&self.secrets.vault), 2 * SNAPSHOTS).await?;
         for old in names.iter().skip(SNAPSHOTS) {

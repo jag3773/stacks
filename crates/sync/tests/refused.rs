@@ -1,5 +1,3 @@
-//! Names a disk refuses for a time: the file stays under its old one, and comes as soon as what was in the way is gone.
-
 mod common;
 
 use common::{Device, converge, path, two};
@@ -15,7 +13,6 @@ fn told(engine: &mut Engine, device: &Device, of: &[&str]) -> Report {
     block_on(engine.pass(&Ask::some(of.iter().map(|p| path(p)).collect()))).unwrap()
 }
 
-/// Its new folder cannot be read here.
 #[test]
 fn a_file_moved_out_of_reach_keeps_its_name() {
     let (desk, lap) = two();
@@ -35,7 +32,6 @@ fn a_file_moved_out_of_reach_keeps_its_name() {
     assert!(lap.folder.trashed().is_empty());
 }
 
-/// Nothing of it was to come.
 #[test]
 fn a_file_gone_everywhere_is_no_problem_in_a_folder_out_of_reach() {
     let (desk, lap) = two();
@@ -48,7 +44,6 @@ fn a_file_gone_everywhere_is_no_problem_in_a_folder_out_of_reach() {
     assert_eq!(lap.try_pass().unwrap().problems, []);
 }
 
-/// `Plan` could not give way here, and its user does it.
 #[test]
 fn what_waited_behind_another_file_comes_when_that_one_moves() {
     let (desk, mut lap) = two();
@@ -69,7 +64,6 @@ fn what_waited_behind_another_file_comes_when_that_one_moves() {
     assert_eq!(lap.folder.names(), ["Plan.txt", "Plan/x.md"]);
 }
 
-/// Moved twice, and refused twice.
 #[test]
 fn a_file_keeps_its_name_while_each_new_one_is_refused() {
     let (desk, lap) = two();
@@ -80,20 +74,17 @@ fn a_file_keeps_its_name_while_each_new_one_is_refused() {
     for (from, to) in [("why.md", "why?.md"), ("why?.md", "reason?.md")] {
         desk.folder.move_file(from, to);
         desk.pass();
-        // The program is started again each time.
         for _ in 0..2 {
             assert_eq!(lap.try_pass().unwrap().problems.len(), 1);
             assert_eq!(lap.folder.names(), ["other.md", "why.md"]);
         }
     }
-    // Edited since: what is here is an old version, and goes where old versions go.
     desk.write("reason?.md", "another reason");
     desk.pass();
     let report = lap.try_pass().unwrap();
     assert_eq!((report.trashed, report.problems.len()), (1, 1), "{report:?}");
 }
 
-/// Two empty notes have the same content, and nothing else in common.
 #[test]
 fn a_file_deleted_elsewhere_is_not_taken_for_one_that_is_refused() {
     let (desk, lap) = two();
@@ -110,14 +101,12 @@ fn a_file_deleted_elsewhere_is_not_taken_for_one_that_is_refused() {
     desk.folder.remove("e.md");
     desk.pass();
     assert_eq!(told(&mut engine, &lap, &[]).trashed, 1);
-    // A look at everything tries `q?.md` again, and pairs the two.
     desk.folder.remove("f.md");
     desk.pass();
     lap.try_pass().unwrap();
     assert_eq!(lap.folder.names(), ["other.md"]);
 }
 
-/// This device has a file there that it may not read.
 #[test]
 fn a_file_keeps_its_name_while_another_it_cannot_read_has_the_new_one() {
     let (desk, lap) = two();
@@ -133,7 +122,6 @@ fn a_file_keeps_its_name_while_another_it_cannot_read_has_the_new_one() {
     assert!(lap.folder.text("a.md").is_some());
 }
 
-/// A move makes the folder it goes to, and removes it if it fails: that is told as a change, and is none.
 #[test]
 fn what_failed_is_not_tried_again_for_what_the_try_itself_changed() {
     let (desk, lap) = two();
@@ -151,7 +139,6 @@ fn what_failed_is_not_tried_again_for_what_the_try_itself_changed() {
     assert_eq!(told(&mut engine, &lap, &["New/a?.md"]), Report::default());
 }
 
-/// The system may name the folder only.
 #[test]
 fn a_file_that_kept_its_name_is_sent_when_its_folder_is_replaced() {
     let (desk, lap) = two();
@@ -168,7 +155,6 @@ fn a_file_that_kept_its_name_is_sent_when_its_folder_is_replaced() {
     assert_eq!(told(&mut engine, &lap, &["F"]).sent, 1);
 }
 
-/// The disk was full when the other's file came; its user then makes one of that name.
 #[test]
 fn a_file_made_where_another_could_not_come_is_settled() {
     let (desk, lap) = two();
@@ -185,7 +171,6 @@ fn a_file_made_where_another_could_not_come_is_settled() {
     assert_eq!(report.conflicts.len(), 1, "{report:?}");
 }
 
-/// It could not come, its user brought it another way, and then deleted it: that is a deletion like any other.
 #[test]
 fn a_refusal_is_over_once_the_file_is_there() {
     let (desk, lap) = two();
@@ -205,7 +190,6 @@ fn a_refusal_is_over_once_the_file_is_there() {
     assert_eq!(told(&mut engine, &lap, &["a.png"]).sent, 1);
 }
 
-/// What another device wrote while this one was failing was never tried here.
 #[test]
 fn a_version_that_comes_after_a_failure_is_tried() {
     for call in 1..10 {
@@ -231,7 +215,6 @@ fn a_version_that_comes_after_a_failure_is_tried() {
     }
 }
 
-/// The connection is lost right after: the report of that pass never comes.
 #[test]
 fn what_is_refused_is_told_even_if_the_pass_then_fails() {
     let mut cut = 0;

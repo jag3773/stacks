@@ -94,7 +94,6 @@ fn looked_up_values_replace_what_a_clipper_guessed_but_not_what_was_edited_since
     assert!(s.text(&at).ends_with("---\nclipped text\n"));
 }
 
-/// The user gives the note a citekey between the reading and the writing.
 #[test]
 fn a_citekey_typed_at_the_last_moment_is_respected() {
     let s = with(&[("References/n.md", "---\ntitle: Mine\n---\n")]);

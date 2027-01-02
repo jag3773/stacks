@@ -1,6 +1,3 @@
-//! A small vault in memory, for the tests of the log and of the snapshots: what its log says so far, and the means to
-//! write in it what an honest device never would.
-
 use serde_json::{Value, json};
 
 use super::*;
@@ -26,7 +23,6 @@ pub fn change(path: &str) -> FileChange {
     FileChange { path: vault_path(path), was: None, now: Some(version), more: Map::new() }
 }
 
-/// What a device knows after the last entry. Every object written so far is kept, as in the bucket.
 pub struct Vault {
     pub id: VaultId,
     pub desk: Identity,
@@ -39,7 +35,6 @@ pub struct Vault {
 pub const SALT: Hash = Hash([1; 32]);
 
 impl Vault {
-    /// The first entry alone.
     pub fn new() -> Vault {
         let desk = device(1);
         let me = desk.member("desk", 1);
@@ -51,7 +46,6 @@ impl Vault {
         vault
     }
 
-    /// With both devices in.
     pub fn of_two() -> Vault {
         let mut vault = Vault::new();
         let entry = Entry { admit: Some(vault.lap.member("lap", 2)), ..vault.next(&vault.desk) };
@@ -72,14 +66,12 @@ impl Vault {
         self.log.last().map(|bytes| sha256(bytes)).unwrap_or_default()
     }
 
-    /// An entry that changes nothing yet.
     pub fn next(&self, by: &Identity) -> Entry {
         let (seq, prev, epoch) = (self.seq() + 1, self.chain(), self.roster.epoch);
         let (files, more) = (Vec::new(), Map::new());
         Entry { seq, prev, epoch, device: by.id, at: 7, salt: None, files, admit: None, revoke: None, more }
     }
 
-    /// Takes `lap` off, as `desk` would write it.
     pub fn revocation(&self) -> Entry {
         let keys = vec![Wrapped { to: self.desk.id, key: "sealed".into() }];
         let revoke = Some(Revoke { device: self.lap.id, epoch: self.roster.epoch + 1, keys });
@@ -101,13 +93,11 @@ impl Vault {
         &self.keys.iter().find(|(n, _)| *n == epoch).unwrap().1
     }
 
-    /// An object signed by `by` for the next number, whatever it says.
     pub fn forge(&self, says: &Value, epoch: Epoch, secret: &[u8; 32], by: &Identity) -> Vec<u8> {
         let spot = Spot { kind: &ENTRY, vault: &self.id, seq: self.seq() + 1 };
         spot.write(says, (epoch, secret), by, &SeededChance::new(self.seq() + 100)).unwrap()
     }
 
-    /// The same, sealed as it should be.
     pub fn object(&self, says: &Value, by: &Identity) -> Vec<u8> {
         let epoch = self.roster.epoch.max(1);
         self.forge(says, epoch, self.secret(epoch), by)
@@ -117,7 +107,6 @@ impl Vault {
         read(bytes, self.seq() + 1, self.chain(), &self.id, &self.keys, &self.roster)
     }
 
-    /// Why the next entry, saying this, is void.
     pub fn void(&self, entry: &Entry, by: &Identity) -> &'static str {
         match self.read(&self.object(&json!(entry), by)).unwrap() {
             Read::Void(why) => why,
@@ -129,7 +118,6 @@ impl Vault {
         self.read(&self.object(&json!(entry), by)) == Ok(Read::Counts(Box::new(entry.clone())))
     }
 
-    /// Reads an object as every device would, and goes on from there.
     pub fn take(&mut self, bytes: Vec<u8>) {
         if let Read::Counts(entry) = self.read(&bytes).unwrap() {
             self.roster = apply(&self.roster, &entry);
@@ -140,7 +128,6 @@ impl Vault {
         self.log.push(bytes);
     }
 
-    /// An entry of device 1 or 2, through the front door.
     pub fn add(&mut self, entry: &Entry, by: u64) {
         let (secrets, id) = (self.secrets(seeds(by), &[]), device(by));
         let bytes = write(entry, &secrets, &id, &SeededChance::new(entry.seq)).unwrap();

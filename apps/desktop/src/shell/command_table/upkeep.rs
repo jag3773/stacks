@@ -1,5 +1,3 @@
-//! The commands that keep the research library in order.
-
 use super::*;
 
 pub(super) fn rows() -> Vec<CommandSpec> {

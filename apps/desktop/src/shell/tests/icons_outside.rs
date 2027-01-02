@@ -1,5 +1,3 @@
-//! The icons of the vault, when a sync or an agent wrote them while the window was open.
-
 use super::*;
 
 fn window<'a>(
@@ -18,14 +16,12 @@ fn window<'a>(
     (root, shell, cx, config)
 }
 
-/// An icon chosen here keeps those another computer chose, brought by a sync since the vault opened.
 #[gpui::test]
 fn icons_that_came_since_the_opening_are_kept(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = window(cx, "icons-outside", "# Note\n");
     fs::write(root.join("Other.md"), "# Other\n").unwrap();
     fs::write(root.join(".stacks-icons"), "heart\tOther.md\n").unwrap();
     watch(cx);
-    // What `git_sync` does after a merge.
     shell.update(cx, |s, cx| {
         s.reread_panes(cx);
         s.rescan(cx);

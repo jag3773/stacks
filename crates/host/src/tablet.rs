@@ -1,5 +1,3 @@
-//! The files outside the vault and the commands the round trip with a tablet needs.
-
 use std::{
     fs,
     io::{self, Write},
@@ -17,7 +15,6 @@ use logic::{lang::io_reason, path::VaultPath};
 use platform::{atomic, shell, temp};
 use store::{fs::rename_new, swap::replace_if, walk::locate};
 
-/// This computer. Commands run in `folder`, the vault's.
 pub struct Computer {
     folder: PathBuf,
 }
@@ -38,7 +35,6 @@ fn stat_of(path: &Path) -> Option<FileStat> {
     Some(FileStat { size: meta.len(), mtime_ms: since.as_millis() as u64 })
 }
 
-/// `work` on a thread of its own: it may last minutes, and is rare.
 fn aside<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> oneshot::Receiver<T> {
     let (done, result) = oneshot::channel();
     thread::spawn(move || done.send(work()).ok());
@@ -46,7 +42,6 @@ fn aside<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> onesho
 }
 
 impl TabletHost for Computer {
-    /// The file of this name that is there, even if a sync wrote its accents in the other encoding.
     fn join(&self, dir: &str, name: &str) -> String {
         let dir = Path::new(dir);
         let place = VaultPath::new(name).map_or_else(|_| dir.join(name), |name| locate(dir, &name));
@@ -84,7 +79,6 @@ impl TabletHost for Computer {
         let mut names = Vec::new();
         for entry in fs::read_dir(dir).map_err(failed(dir))? {
             let entry = entry.map_err(failed(dir))?;
-            // A name that is not Unicode cannot be given back to the disk as text.
             let name = entry.file_name().into_string().ok().filter(|_| entry.path().is_file());
             names.extend(name);
         }

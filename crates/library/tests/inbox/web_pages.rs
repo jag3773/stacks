@@ -1,5 +1,3 @@
-//! Clips of real kinds of pages: a book site, a site that blocks programs, a repository.
-
 use super::*;
 
 const HAIL_MARY: &str = "https://www.goodreads.com/book/show/54493401-project-hail-mary";
@@ -26,7 +24,6 @@ fn a_book_page_gives_its_author_date_abstract_and_isbn() {
     assert!(get("citekey").starts_with("weir") && get("citekey").ends_with("2021"));
 }
 
-/// What a robot check leaves of a book's page.
 fn robot_check() -> Reply {
     Reply::new(202, "text/html", "<!DOCTYPE html><html><head><title></title></head><body></body></html>")
 }

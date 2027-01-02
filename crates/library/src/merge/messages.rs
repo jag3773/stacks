@@ -1,5 +1,3 @@
-//! What the user is told of a merge, before and after it.
-
 use logic::{
     lang::{number, plural, tr},
     path::VaultPath,
@@ -17,7 +15,6 @@ fn notes(n: usize) -> String {
 }
 
 impl MergePlan {
-    /// What the merge changes, one line each.
     pub fn preview(&self) -> Vec<String> {
         let (keep, drop) = (self.keep.stem(), self.drop.stem());
         let n = self.links.iter().map(|(_, n)| n).sum();
@@ -53,7 +50,6 @@ impl MergePlan {
                 ("paragraph only it has goes under", "paragraphe qu'elle seule contient va sous"),
                 ("paragraphs only it has go under", "paragraphes qu'elle seule contient vont sous"),
             );
-            // The heading is the text written in the note, in English in every language.
             let heading = format!("Merged from {drop}");
             let quoted = tr("\"{}\"", "« {} »").replace("{}", &heading);
             out.push(format!("{} {what} {quoted}.", number(n)));
@@ -71,7 +67,6 @@ impl MergePlan {
 }
 
 impl MergeOutcome {
-    /// What was done, on one line, into the note called `keep`.
     pub fn message(&self, keep: &VaultPath) -> String {
         if let Some(why) = &self.stopped {
             let stopped = tr("Merge stopped after {} of {all}.", "Fusion arrêtée après {} sur {all}.");
@@ -97,7 +92,6 @@ impl MergeOutcome {
     }
 }
 
-/// An error that came once the kept note had everything, with what is left to do. A stop stays a stop.
 pub(super) fn unfinished(keep: &VaultPath, drop: &VaultPath, left: usize, e: LibraryError) -> LibraryError {
     if e == LibraryError::Cancelled {
         return e;

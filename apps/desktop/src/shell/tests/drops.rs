@@ -1,9 +1,5 @@
-//! Files dropped from the system on a note, a folder or the vault.
-
 use super::*;
 
-/// Drag and drop end to end: what `drop_paths` does with what the window receives, and its limits
-/// (wiring of system events cannot be simulated: `ExternalPaths` cannot be built outside GPUI).
 #[gpui::test]
 fn drops_journey(cx: &mut TestAppContext) {
     const PNG: [u8; 69] = [
@@ -13,21 +9,21 @@ fn drops_journey(cx: &mut TestAppContext) {
         0x60, 0x82,
     ];
     let base = TempDir::new("drop");
-    let (root, ext) = (base.join("coffre"), base.join("dehors"));
-    fs::create_dir_all(root.join("Dossier")).unwrap();
-    fs::create_dir_all(ext.join("Photos/été")).unwrap();
-    let notebook = "# Carnet\n\npremier\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n```\ncode\n```\n\nfin";
-    fs::write(root.join("Carnet.md"), notebook).unwrap();
-    fs::write(root.join("Dossier/Autre.md"), "# Autre\n\nici\n").unwrap();
+    let (root, ext) = (base.join("vault"), base.join("outside"));
+    fs::create_dir_all(root.join("Folder")).unwrap();
+    fs::create_dir_all(ext.join("Photos/café")).unwrap();
+    let notebook = "# Notebook\n\nfirst\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n```\ncode\n```\n\nlast";
+    fs::write(root.join("Notebook.md"), notebook).unwrap();
+    fs::write(root.join("Folder/Other.md"), "# Other\n\nhere\n").unwrap();
     for (name, bytes) in [
         ("photo.png", PNG.as_slice()),
-        ("rapport.pdf", b"%PDF".as_slice()),
+        ("report.pdf", b"%PDF".as_slice()),
         ("clip final.mp4", b"mp4".as_slice()),
-        ("inconnu.exe", b"MZ".as_slice()),
+        ("unknown.exe", b"MZ".as_slice()),
         (".secret", b"x".as_slice()),
-        ("Idées.md", "# Idées\n".as_bytes()),
+        ("Naïve.md", "# Naïve\n".as_bytes()),
         ("Photos/a.png", PNG.as_slice()),
-        ("Photos/été/b.png", PNG.as_slice()),
+        ("Photos/café/b.png", PNG.as_slice()),
     ] {
         fs::write(ext.join(name), bytes).unwrap();
     }
@@ -48,48 +44,40 @@ fn drops_journey(cx: &mut TestAppContext) {
         cx.run_until_parked();
     };
     let known = |cx: &mut gpui::VisualTestContext, path: PathBuf| shell.read_with(cx, |s, _| s.images.contains(&path));
-    // On a tree folder: the files are copied there, the tree shows them, a notice says so.
-    drop(cx, &["rapport.pdf", "clip final.mp4"], Aim::Folder(root.join("Dossier")));
-    assert!(root.join("Dossier/rapport.pdf").is_file() && root.join("Dossier/clip final.mp4").is_file());
+    drop(cx, &["report.pdf", "clip final.mp4"], Aim::Folder(root.join("Folder")));
+    assert!(root.join("Folder/report.pdf").is_file() && root.join("Folder/clip final.mp4").is_file());
     assert!(
-        known(cx, root.join("Dossier/rapport.pdf")) && known(cx, root.join("Dossier/clip final.mp4")),
+        known(cx, root.join("Folder/report.pdf")) && known(cx, root.join("Folder/clip final.mp4")),
         "the attachments are in the tree"
     );
     assert!(
-        told(cx, Tone::Done, "Copié 2 fichiers dans Dossier"),
+        told(cx, Tone::Done, "Copied 2 files into Folder"),
         "{:?}",
         shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.clone()).collect::<Vec<_>>())
     );
-    assert!(ext.join("rapport.pdf").is_file(), "the original does not move");
-    // The same again: numbers, nothing is overwritten. A hidden file, an unknown type, a missing path.
-    fs::write(root.join("Dossier/rapport.pdf"), "le mien").unwrap();
-    drop(cx, &["rapport.pdf", ".secret", "inconnu.exe", "n'existe-pas.png"], Aim::Folder(root.join("Dossier")));
-    assert_eq!(fs::read_to_string(root.join("Dossier/rapport.pdf")).unwrap(), "le mien");
+    assert!(ext.join("report.pdf").is_file(), "the original does not move");
+    fs::write(root.join("Folder/report.pdf"), "mine").unwrap();
+    drop(cx, &["report.pdf", ".secret", "unknown.exe", "isn't-there.png"], Aim::Folder(root.join("Folder")));
+    assert_eq!(fs::read_to_string(root.join("Folder/report.pdf")).unwrap(), "mine");
     assert!(
-        root.join("Dossier/rapport 2.pdf").is_file()
-            && root.join("Dossier/inconnu.exe").is_file()
-            && !root.join("Dossier/.secret").exists()
+        root.join("Folder/report 2.pdf").is_file()
+            && root.join("Folder/unknown.exe").is_file()
+            && !root.join("Folder/.secret").exists()
     );
     assert!(
-        told(cx, Tone::Info, "2 laissés de côté"),
+        told(cx, Tone::Info, "2 left out"),
         "{:?}",
         shell.read_with(cx, |s, _| s.toasts.iter().map(|t| t.text.clone()).collect::<Vec<_>>())
     );
-    assert!(!known(cx, root.join("Dossier/inconnu.exe")), "an unknown type is copied but not listed");
-    // Nothing copyable: a failure notice, and nothing changes. An empty list: nothing at all.
-    let before = fs::read_dir(root.join("Dossier")).unwrap().count();
-    drop(cx, &["n'existe-pas.png", ".secret"], Aim::Folder(root.join("Dossier")));
-    assert!(
-        told(cx, Tone::Failed, "Rien n'a été copié") && fs::read_dir(root.join("Dossier")).unwrap().count() == before
-    );
+    assert!(!known(cx, root.join("Folder/unknown.exe")), "an unknown type is copied but not listed");
+    let before = fs::read_dir(root.join("Folder")).unwrap().count();
+    drop(cx, &["isn't-there.png", ".secret"], Aim::Folder(root.join("Folder")));
+    assert!(told(cx, Tone::Failed, "Nothing copied") && fs::read_dir(root.join("Folder")).unwrap().count() == before);
     drop(cx, &[], Aim::Root);
-    // A folder at the vault root, with its subfolders.
     drop(cx, &["Photos"], Aim::Root);
-    assert!(root.join("Photos/a.png").is_file() && root.join("Photos/été/b.png").is_file());
-    assert!(told(cx, Tone::Done, "Copié 2 fichiers dans le coffre"));
-    // Where a drop on the note lands: at the start of the targeted line, or of the next one in its lower half;
-    // never in a table or a code block; after the last line below the text.
-    shell.update(cx, |s, cx| s.open_note(&root.join("Carnet.md"), cx));
+    assert!(root.join("Photos/a.png").is_file() && root.join("Photos/café/b.png").is_file());
+    assert!(told(cx, Tone::Done, "Copied 2 files into the vault"));
+    shell.update(cx, |s, cx| s.open_note(&root.join("Notebook.md"), cx));
     cx.run_until_parked();
     let (editor, line) =
         (shell.read_with(cx, |s, _| s.pane().editor.clone()), |text: &str, what: &str| text.find(what).unwrap());
@@ -99,10 +87,10 @@ fn drops_journey(cx: &mut TestAppContext) {
         spot.y += px(dy);
         editor.read_with(cx, |e, _| e.drop_point(spot))
     };
-    assert_eq!(at(cx, "premier", -4.), line(notebook, "premier"));
+    assert_eq!(at(cx, "first", -4.), line(notebook, "first"));
     assert_eq!(
-        at(cx, "premier", 9.),
-        line(notebook, "premier") + "premier\n".len(),
+        at(cx, "first", 9.),
+        line(notebook, "first") + "first\n".len(),
         "lower half: the next line, here the blank one"
     );
     assert_eq!(
@@ -115,70 +103,63 @@ fn drops_journey(cx: &mut TestAppContext) {
         line(notebook, "| a | b |"),
         "before the first row of the table, it is the edge of the block"
     );
-    assert_eq!(at(cx, "code", 2.), line(notebook, "fin") - 1, "in a code block: after its closing fence");
-    assert_eq!(at(cx, "fin", 40.), notebook.len());
-    // The drop on the note: one line per item, in place, in the note's folder; a single undo
-    // step; the line and the label disappear.
-    let (version, first) = (editor.read_with(cx, |e, _| e.revision()), line(notebook, "premier"));
+    assert_eq!(at(cx, "code", 2.), line(notebook, "last") - 1, "in a code block: after its closing fence");
+    assert_eq!(at(cx, "last", 40.), notebook.len());
+    let (version, first) = (editor.read_with(cx, |e, _| e.revision()), line(notebook, "first"));
     drop(
         cx,
-        &["photo.png", "rapport.pdf", "Idées.md", "Photos", "inconnu.exe", ".secret"],
+        &["photo.png", "report.pdf", "Naïve.md", "Photos", "unknown.exe", ".secret"],
         Aim::Note { pane: 0, at: first, version },
     );
-    let lines = "![[photo.png]]\n[[rapport.pdf]]\n[[Idées]]\n[[Photos 2]]\n";
-    assert_eq!(text(cx), format!("# Carnet\n\n{lines}premier{}", &notebook["# Carnet\n\npremier".len()..]));
+    let lines = "![[photo.png]]\n[[report.pdf]]\n[[Naïve]]\n[[Photos 2]]\n";
+    assert_eq!(text(cx), format!("# Notebook\n\n{lines}first{}", &notebook["# Notebook\n\nfirst".len()..]));
     assert!(
-        root.join("photo.png").is_file() && root.join("Photos 2/a.png").is_file() && root.join("inconnu.exe").is_file()
+        root.join("photo.png").is_file() && root.join("Photos 2/a.png").is_file() && root.join("unknown.exe").is_file()
     );
     assert!(
-        shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Idées")),
+        shell.read_with(cx, |s, _| s.notes.iter().any(|n| n.name == "Naïve")),
         "the dropped note is a note of the vault"
     );
     shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), notebook);
-    // At the end of a note without a final newline, then in a note stored in a subfolder.
     let (version, end) = (editor.read_with(cx, |e, _| e.revision()), notebook.len());
     drop(cx, &["clip final.mp4"], Aim::Note { pane: 0, at: end, version });
     assert_eq!(text(cx), format!("{notebook}\n[[clip final.mp4]]"));
     cx.simulate_keystrokes("secondary-z");
-    shell.update(cx, |s, cx| s.open_note(&root.join("Dossier/Autre.md"), cx));
+    shell.update(cx, |s, cx| s.open_note(&root.join("Folder/Other.md"), cx));
     let (version, top) = (shell.read_with(cx, |s, cx| s.pane().editor.read(cx).revision()), 0);
     drop(cx, &["photo.png"], Aim::Note { pane: 0, at: top, version });
-    assert!(root.join("Dossier/photo.png").is_file(), "in the note's folder, like a pasted image");
-    assert!(text(cx).starts_with("![[photo.png]]\n# Autre"));
+    assert!(root.join("Folder/photo.png").is_file(), "in the note's folder, like a pasted image");
+    assert!(text(cx).starts_with("![[photo.png]]\n# Other"));
     cx.simulate_keystrokes("secondary-z");
-    // The text changed during the copy: the lines go where the cursor is, not where the line was.
     let stale = Aim::Note { pane: 0, at: 0, version: 0 };
-    drop(cx, &["rapport.pdf"], stale);
+    drop(cx, &["report.pdf"], stale);
     assert!(
-        text(cx).contains("[[rapport 3.pdf]]")
-            || text(cx).contains("[[rapport.pdf]]")
-            || text(cx).contains("[[rapport 2.pdf]]"),
+        text(cx).contains("[[report 3.pdf]]")
+            || text(cx).contains("[[report.pdf]]")
+            || text(cx).contains("[[report 2.pdf]]"),
         "{}",
         text(cx)
     );
     cx.simulate_keystrokes("secondary-z");
-    // Links: an attachment opens without creating a note, a folder opens as a list page, an unknown
-    // name creates the note as always.
     let notes = shell.read_with(cx, |s, _| s.notes.len());
-    shell.update_in(cx, |s, window, cx| s.follow(&markdown::Link::Wiki("rapport.pdf".into()), window, cx));
-    shell.update_in(cx, |s, window, cx| s.follow(&markdown::Link::Wiki("RAPPORT.PDF".into()), window, cx));
+    shell.update_in(cx, |s, window, cx| s.follow(&markdown::Link::Wiki("report.pdf".into()), window, cx));
+    shell.update_in(cx, |s, window, cx| s.follow(&markdown::Link::Wiki("REPORT.PDF".into()), window, cx));
     assert_eq!(shell.read_with(cx, |s, _| s.notes.len()), notes, "opening an attachment creates no note");
     let opened = shell.read_with(cx, |s, _| s.opened.clone());
     assert!(
-        opened.len() == 2 && opened.iter().all(|p| p.file_name().unwrap() == "rapport.pdf"),
+        opened.len() == 2 && opened.iter().all(|p| p.file_name().unwrap() == "report.pdf"),
         "the system opens the attachment, whatever its case: {opened:?}"
     );
     shell.update_in(cx, |s, window, cx| s.follow(&markdown::Link::Wiki("Photos".into()), window, cx));
     assert_eq!(shell.read_with(cx, |s, _| s.pane().listing().map(|l| l.of().to_path_buf())), Some(root.join("Photos")));
-    shell.update_in(cx, |s, window, cx| s.follow(&markdown::Link::Wiki("nuage".into()), window, cx));
+    shell.update_in(cx, |s, window, cx| s.follow(&markdown::Link::Wiki("cloud".into()), window, cx));
     settle(cx);
     assert!(
         shell.read_with(cx, |s, cx| s.pane().listing().is_none()
-            && s.pane().editor.read(cx).text().starts_with("# nuage"))
+            && s.pane().editor.read(cx).text().starts_with("# cloud"))
     );
-    // The label: near each window edge, it stays inside, and it disappears with the drag.
     let view = cx.update(|window, _| window.viewport_size());
     shell.update(cx, |s, _| s.keep_aim = true);
     for pointer in [
@@ -188,7 +169,7 @@ fn drops_journey(cx: &mut TestAppContext) {
         point(view.width - px(3.), view.height - px(3.)),
     ] {
         shell.update(cx, |s, cx| {
-            s.aim_drop(Some(DropAim { aim: Aim::Folder(root.join("Dossier")), items: 12, pointer }), cx)
+            s.aim_drop(Some(DropAim { aim: Aim::Folder(root.join("Folder")), items: 12, pointer }), cx)
         });
         cx.run_until_parked();
         let chip = cx.debug_bounds("drop-chip").unwrap();
@@ -197,7 +178,6 @@ fn drops_journey(cx: &mut TestAppContext) {
             "{pointer:?}: {chip:?}"
         );
     }
-    // The drag over, the label goes away by itself on the next draw.
     shell.update(cx, |s, cx| {
         s.keep_aim = false;
         cx.notify();
@@ -206,17 +186,15 @@ fn drops_journey(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.drop_aim.is_none()));
 }
 
-/// A tool tab (graph, tags…) shows a panel, not the note under it: a drop has no aim there.
 #[gpui::test]
 fn a_tool_tab_ignores_drops(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "drop-tool");
-    fs::write(root.join("Carnet.md"), "# Carnet\n\npremier\n").unwrap();
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("Carnet.md"), window, cx));
+    fs::write(root.join("Notebook.md"), "# Notebook\n\nfirst\n").unwrap();
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Notebook.md"), window, cx));
     cx.run_until_parked();
     let at = gpui::point(gpui::px(200.), gpui::px(200.));
     assert!(shell.read_with(cx, |s, cx| s.note_aim(0, at, 1, cx)).is_some(), "a note takes drops");
     shell.update(cx, |s, _| s.pane_mut().set_tool(Mode::Graph));
     assert!(shell.read_with(cx, |s, cx| s.note_aim(0, at, 1, cx)).is_none(), "a tool tab ignores them");
-    // Back to the note: the window saves its tabs when it goes, and must not hand a tool tab to the next test.
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("Carnet.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Notebook.md"), window, cx));
 }

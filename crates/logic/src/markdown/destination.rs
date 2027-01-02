@@ -1,9 +1,5 @@
-//! The address of a Markdown link, `[text](address "title")`: where it is, what file it names, and how to write
-//! another one in its place.
-
 use std::{borrow::Cow, ops::Range};
 
-/// The two parts of a `[text](address)`, without their marks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Bracketed {
     pub text: Range<usize>,
@@ -17,14 +13,10 @@ impl Bracketed {
     }
 }
 
-/// Longest text, and longest address, of a link: a line of a million `[` is then read in one go.
 const LONGEST: usize = 2000;
 
-/// Most pictures in a text, and parentheses in an address, one inside the other: CommonMark asks for 32. Without
-/// it, a line of `[a](` never closed is read again from each of them, `LONGEST` at a time.
 const DEEPEST: usize = 32;
 
-/// The link at the start of `rest`, a line from its `[`, and its length. A picture may have spaces in its address.
 pub(super) fn bracketed(rest: &str, image: bool) -> Option<(Bracketed, usize)> {
     let close = text_end(rest)?;
     let from = close + 2;
@@ -36,7 +28,6 @@ pub(super) fn bracketed(rest: &str, image: bool) -> Option<(Bracketed, usize)> {
     (!address.is_empty()).then_some((Bracketed { text: 1..close, address }, end))
 }
 
-/// The `]` that closes the `[` at the start of `rest`. The text may hold pictures and code, no other link.
 fn text_end(rest: &str) -> Option<usize> {
     let b = rest.as_bytes();
     let (mut i, mut depth) = (1, 0);
@@ -59,7 +50,6 @@ fn text_end(rest: &str) -> Option<usize> {
     None
 }
 
-/// The address from byte `from`: between `<` and `>`, or without a space and with its parentheses in pairs.
 fn address(rest: &str, from: usize) -> Option<Range<usize>> {
     let b = rest.as_bytes();
     let start = from + b[from..].iter().take_while(|c| matches!(c, b' ' | b'\t')).count();
@@ -84,7 +74,6 @@ fn address(rest: &str, from: usize) -> Option<Range<usize>> {
     None
 }
 
-/// The end of the link after its address: a title if there is one, and `)`.
 fn closing(rest: &str, address: &Range<usize>) -> Option<usize> {
     let after = rest[address.end..].strip_prefix('>').unwrap_or(&rest[address.end..]);
     let titled = after.trim_start_matches([' ', '\t']);
@@ -98,7 +87,6 @@ fn closing(rest: &str, address: &Range<usize>) -> Option<usize> {
     left.starts_with(')').then(|| at(left))
 }
 
-/// `![a](my picture.png "title")`: CommonMark wants `<…>` around such an address; people write it anyway.
 fn spaced(rest: &str, from: usize) -> Option<(Range<usize>, usize)> {
     let end = from + rest[from..].find(')')?;
     let address = rest[from..end].split(" \"").next()?;
@@ -106,17 +94,14 @@ fn spaced(rest: &str, from: usize) -> Option<(Range<usize>, usize)> {
     Some((start..start + address.trim().len(), end + 1))
 }
 
-/// The address leads out of the vault: it starts with a protocol, `https:` or `zotero:`.
 pub(super) fn is_outside(address: &str) -> bool {
     let Some((protocol, after)) = address.split_once(':') else { return false };
-    // One letter would be a disk of Windows; `Part 1: x.md` has a space.
     protocol.len() > 1
         && protocol.starts_with(|c: char| c.is_ascii_alphabetic())
         && protocol.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'-' | b'.'))
         && !after.starts_with([' ', '\t'])
 }
 
-/// The file that an address names and the heading after its `#`, both as they read: `%20` is a space.
 pub(super) fn decode(address: &str) -> (Cow<'_, str>, Option<Cow<'_, str>>) {
     let (path, anchor) = split(address);
     (plain(path), anchor.map(plain))
@@ -126,7 +111,6 @@ pub(super) fn split(address: &str) -> (&str, Option<&str>) {
     address.split_once('#').map_or((address, None), |(path, anchor)| (path, Some(anchor)))
 }
 
-/// `part` without its `\` and `%` escapes. Escapes that make no text are left as they are.
 fn plain(part: &str) -> Cow<'_, str> {
     let part = part.trim();
     if !part.contains(['\\', '%']) {
@@ -154,8 +138,6 @@ fn plain(part: &str) -> Cow<'_, str> {
     String::from_utf8(out).map_or(part.into(), Cow::Owned)
 }
 
-/// `part`, a path or a heading, as it is written where `was` stood: between `<` and `>` (`angle`) spaces stay;
-/// elsewhere they become `%20`, and accents are escaped if they were.
 pub(super) fn encode(part: &str, was: &str, angle: bool) -> String {
     let accents =
         was.as_bytes().windows(2).any(|w| w[0] == b'%' && matches!(w[1], b'8'..=b'9' | b'a'..=b'f' | b'A'..=b'F'));
@@ -219,9 +201,8 @@ mod tests {
 
     #[test]
     fn an_address_is_read_and_written_the_same_way() {
-        assert_eq!(decode("../a%20b/caf%C3%A9.md#Un%20titre"), ("../a b/café.md".into(), Some("Un titre".into())));
+        assert_eq!(decode("../a%20b/caf%C3%A9.md#A%20title"), ("../a b/café.md".into(), Some("A title".into())));
         assert_eq!(decode("a\\(b%23.md"), ("a(b#.md".into(), None));
-        // No text in these escapes.
         assert_eq!(decode("100%.md").0, "100%.md");
         assert_eq!(decode("a%FF.md").0, "a%FF.md");
         for name in ["a b.md", "é (1).md", "a) (b.md", "100%20.md", "a#b.md", "x|y\\z.md", "日本.md"] {

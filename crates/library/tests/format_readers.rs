@@ -1,7 +1,3 @@
-//! The readers of ebooks and documents, ported from the plugin's `formats.test.ts`. The fixtures are made
-//! by real tools: pandoc's EPUB 3, EPUB 2 and Word, LibreOffice's OpenDocument, and a Kindle file laid
-//! out as the MobileRead wiki says.
-
 use std::io::{Cursor, Write};
 
 use library::{
@@ -33,9 +29,8 @@ fn archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
-/// What the user is told, in English.
 fn refusal(read: impl Fn() -> Result<FileInfo, LibraryError>) -> String {
-    match logic::lang::in_english(read) {
+    match read() {
         Err(LibraryError::Invalid(why)) => why,
         other => panic!("{other:?}"),
     }
@@ -139,7 +134,6 @@ fn an_archive_is_complete_only_with_its_list_of_entries() {
     for cut in [0, 10, 100, bytes.len() / 2, bytes.len() - 30, bytes.len() - 1] {
         assert!(!zip_complete(&bytes[..cut]), "cut at {cut}");
     }
-    // Half of an archive that holds a whole one.
     let mut inner = b"PK\x03\x04 the start of a longer archive, whose own list has not arrived ".to_vec();
     inner.extend(&bytes);
     assert!(!zip_complete(&inner));
@@ -153,7 +147,6 @@ fn a_zip_bomb_is_an_error() {
     assert!(bomb.len() < 100_000);
     let said = refusal(|| read_docx(&bomb));
     assert_eq!(said, "word/document.xml: cannot be read (too large)");
-    // One that lies about its size, in its header and in the list.
     let mut liar = bomb;
     let size = (MAX_ENTRY_BYTES as u32 + 1).to_le_bytes();
     while let Some(at) = liar.windows(4).position(|w| w == size) {

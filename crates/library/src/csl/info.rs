@@ -1,11 +1,8 @@
-//! What a CSL file says about itself, read without its style being usable.
-
 use logic::lang::tr;
 
 use super::CslError;
 use crate::js::{re, trim};
 
-/// A style's title, class ("in-text" or "note") and default language.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StyleInfo {
     pub title: Option<String>,
@@ -31,7 +28,6 @@ pub fn style_info(xml: &str) -> Result<StyleInfo, CslError> {
     })
 }
 
-/// The language of a locale file, from its `xml:lang`: "de-DE".
 pub fn locale_lang(xml: &str) -> Option<String> {
     attribute(re!(r"<locale\b[^>]*>").find(xml)?.as_str(), "xml:lang")
 }

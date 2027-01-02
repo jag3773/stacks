@@ -1,6 +1,3 @@
-//! Annotations as Markdown, ported from the pure half of the plugin's `annotations.test.ts`. The half
-//! that reads PDFs is in `pdf_extraction.rs`.
-
 use library::{
     annotations::*,
     pdf::{AnnotatedPage, AnnotatedPdf, PdfReadError, RawAnnotation, TextItem},
@@ -78,7 +75,6 @@ fn a_note_without_the_heading_gets_it_at_its_end() {
     let section = format!("## Annotations\n\n{START_MARKER}\nx\n{END_MARKER}\n");
     assert_eq!(apply_annotation_block("Body", "x", HEADING), format!("Body\n\n{section}"));
     assert_eq!(apply_annotation_block("", "x", HEADING), section);
-    // A line of the properties that reads like the heading is not it.
     for properties in ["---\na: '## Annotations'\n---\n", "---\na: |\n  text\n## Annotations\n---\n"] {
         let note = format!("{properties}Body\n");
         assert_eq!(apply_annotation_block(&note, "x", HEADING), format!("{note}\n{section}"));
@@ -88,7 +84,6 @@ fn a_note_without_the_heading_gets_it_at_its_end() {
 
 #[test]
 fn only_the_marked_section_changes() {
-    // Line ends of both kinds, spaces at the end, no line end at the end, a separator, an emoji.
     let before = "---\r\ntitle:  x \r\n---\r\n# T\u{e9}tle  \r\n\r\n\t- a \u{1f33f}\n\n## Annotations  \r\n";
     let after = "\r\nafter  \n\n---\n\n## Annotations\nlast line, no end";
     let first = apply_annotation_block(&format!("{before}{after}"), "one", HEADING);
@@ -105,7 +100,6 @@ fn only_the_marked_section_changes() {
 
 #[test]
 fn a_start_marker_without_its_end_does_not_swallow_what_follows() {
-    // The end marker was deleted by hand, and the user wrote on.
     let note = format!("{START_MARKER}\nold\n\nMy own words.\n");
     let once = apply_annotation_block(&note, "one", HEADING);
     let twice = apply_annotation_block(&once, "two", HEADING);
@@ -198,7 +192,7 @@ fn two_marks_at_one_place_have_two_ids() {
 #[test]
 fn a_pdf_that_cannot_be_read_says_why_with_its_name() {
     let locked = PdfReadError::Encrypted.message("locked.pdf");
-    assert!(locked.starts_with("locked.pdf est protégé par un mot de passe"), "{locked}");
-    let english = logic::lang::in_english(|| PdfReadError::Unreadable("cut short".into()).message("bad.pdf"));
+    assert!(locked.starts_with("locked.pdf is password-protected"), "{locked}");
+    let english = PdfReadError::Unreadable("cut short".into()).message("bad.pdf");
     assert_eq!(english, "bad.pdf couldn't be read as a PDF (cut short).");
 }

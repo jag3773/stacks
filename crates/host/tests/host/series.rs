@@ -1,5 +1,3 @@
-//! A completion taken back: the network was asked, the note was named, and nothing does it again by itself.
-
 use library::automatic::Mode;
 
 use super::*;
@@ -25,7 +23,6 @@ fn a_completion_is_taken_back_and_not_done_again() {
     assert_eq!(disk.text("Plan.md"), "[[draft]]\n");
     assert!(!shelf.completer.awaits(&note), "that is what was undone");
     assert_eq!(block_on(series.complete(&note)), Ok(true), "asked for, it is done");
-    // Written in, it waits again.
     let again = path("References/other.md");
     put(&disk.root, again.as_str(), DRAFT);
     shelf.completer.leave(std::slice::from_ref(&again));

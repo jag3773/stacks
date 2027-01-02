@@ -1,5 +1,3 @@
-//! The commands that start and end the sync of a folder.
-
 use std::{
     io::{BufRead, IsTerminal, Write},
     time::Duration,
@@ -24,7 +22,6 @@ fn wish(args: &Args) -> Result<Wish, String> {
     })
 }
 
-/// A computer without a screen often has no keychain: the way out is said with what failed.
 fn set_up(args: &Args, e: SyncError) -> String {
     let hint = tr(
         "On a computer without a keychain, --key-file keeps the keys in a file only you can read.",
@@ -36,7 +33,6 @@ fn set_up(args: &Args, e: SyncError) -> String {
     }
 }
 
-/// Where the options say the bucket is, if they do.
 fn place(args: &Args) -> Result<Option<Place>, String> {
     if let Some(path) = args.value("folder-bucket") {
         let path = std::fs::canonicalize(path).map_err(|e| format!("{path}: {e}"))?;
@@ -49,7 +45,6 @@ fn place(args: &Args) -> Result<Option<Place>, String> {
     Ok(Some(Place { endpoint: endpoint.to_owned(), bucket, region: args.value("region").unwrap_or("auto").to_owned() }))
 }
 
-/// A secret is never an option: every program of this computer could read it in the list of processes.
 fn secret(variable: &str, question: &str) -> Result<String, String> {
     if let Ok(value) = std::env::var(variable) {
         return Ok(value);
@@ -67,7 +62,6 @@ fn secret(variable: &str, question: &str) -> Result<String, String> {
     }
 }
 
-/// The access key of the bucket, and its secret.
 fn access() -> Result<(String, String), String> {
     Ok((
         secret("STACKS_SYNC_ACCESS_KEY", tr("Access key ID:", "Identifiant de la clé d'accès :"))?,
@@ -75,7 +69,6 @@ fn access() -> Result<(String, String), String> {
     ))
 }
 
-/// A line from the standard input, after a question if someone is there to read it.
 pub fn ask(question: &str) -> Result<String, String> {
     if std::io::stdin().is_terminal() {
         eprint!("{question} ");
@@ -145,7 +138,6 @@ pub fn join(args: &Args) -> Done {
     Ok(())
 }
 
-/// Asks every second until there is an answer. The network may go for a moment.
 fn again<T>(ask: impl Fn() -> Result<Option<T>, SyncError>) -> Result<T, String> {
     loop {
         match ask() {

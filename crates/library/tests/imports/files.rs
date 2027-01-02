@@ -1,5 +1,3 @@
-//! The import of a CSL-JSON, BibTeX or RIS file.
-
 use library::{importers::undo::Stopped, zotero_import::import_report_markdown};
 
 use super::*;
@@ -121,30 +119,25 @@ fn files_that_are_no_bibliography_are_refused_with_a_reason() {
     }
 }
 
-/// The file may be anywhere on the computer: nobody has to put it in the vault.
 #[test]
 fn a_name_that_is_no_file_of_the_vault_leads_to_the_button_that_takes_any() {
-    // The second is read as an export of Zotero.
     for file in ["refs.bib", EXPORT_PATH] {
         let e = file_setup(file, &[]).plan().unwrap_err().to_string();
         assert_eq!(e, format!("No file at {file} in your vault. \"Choose a file…\" takes one from any folder."));
     }
 }
 
-/// The bytes of a file the user chose elsewhere: the same plan, but for the files it names, sought in the vault only.
 #[test]
 fn a_file_that_is_not_in_the_vault_gives_the_same_plan() {
     let bib = "@book{a2000, title = {A}, file = {paper.pdf}}";
     let inside = file_setup("l.bib", &[("l.bib", bib), ("PDF/paper.pdf", "%PDF")]);
     let outside = file_setup("", &[("PDF/paper.pdf", "%PDF")]);
-    let plan = |name: &str, bytes: &str| {
-        in_english(|| file_import::plan_outside(&outside.library, name, bytes.as_bytes(), &outside.choices))
-    };
+    let plan =
+        |name: &str, bytes: &str| file_import::plan_outside(&outside.library, name, bytes.as_bytes(), &outside.choices);
     assert_eq!(plan("l.bib", bib).unwrap().plan, inside.plan().unwrap());
     assert_eq!(plan("a.jpg", "\u{1}").unwrap_err().to_string(), "a.jpg isn't CSL-JSON, BibTeX or RIS.");
-    let zotero = |name: &str, bytes: &[u8]| {
-        in_english(|| zotero_import::plan_outside(&outside.library, name, bytes, &outside.choices))
-    };
+    let zotero =
+        |name: &str, bytes: &[u8]| zotero_import::plan_outside(&outside.library, name, bytes, &outside.choices);
     assert!(!zotero("z.json", ZOTERO_EXPORT).unwrap().plan.creates.is_empty());
     for (name, bytes) in [("l.bib", bib), ("a.jpg", "\u{1}")] {
         let why = zotero(name, bytes.as_bytes()).unwrap_err().to_string();
@@ -163,15 +156,19 @@ fn a_path_of_an_attachment_never_leaves_the_vault() {
 fn attachments_are_found_by_path_first_and_then_by_name() {
     let find = |file: &str| {
         let bib = format!("@book{{a2000, title = {{A}}, file = {{{file}}}}}");
-        let files =
-            [("refs/l.bib", bib.as_str()), ("refs/one/a.pdf", "1"), ("refs/two/a.pdf", "2"), ("papers/été 1.pdf", "3")];
+        let files = [
+            ("refs/l.bib", bib.as_str()),
+            ("refs/one/a.pdf", "1"),
+            ("refs/two/a.pdf", "2"),
+            ("papers/café 1.pdf", "3"),
+        ];
         let s = file_setup("refs/l.bib", &files);
         s.plan().unwrap().creates[0].extras.attachments.iter().map(|p| p.to_string()).collect::<Vec<_>>()
     };
     assert_eq!(find("two/a.pdf"), ["refs/two/a.pdf"]);
     assert_eq!(find("../refs/./one/a.pdf"), ["refs/one/a.pdf"]);
-    assert_eq!(find("/home/x/%C3%A9t%C3%A9%201.pdf"), ["papers/été 1.pdf"]);
-    assert_eq!(find("e\u{301}te\u{301} 1.pdf"), ["papers/été 1.pdf"], "accents written in two characters");
+    assert_eq!(find("/home/x/caf%C3%A9%201.pdf"), ["papers/café 1.pdf"]);
+    assert_eq!(find("cafe\u{301} 1.pdf"), ["papers/café 1.pdf"], "accents written in two characters");
     assert!(find("https://example.org/a.pdf").is_empty(), "a page of the web is no file of the vault");
     assert!(find("one").is_empty(), "a folder is no attachment");
 }

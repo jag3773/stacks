@@ -1,6 +1,3 @@
-//! The index is a copy that can be thrown away: however it was reached, it says the same.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -13,7 +10,7 @@ use store::{Index, StoreError, Vault, index::State};
 
 #[test]
 fn rebuild_equals_refresh() {
-    let root = fixture("rebuild"); // with the note of 2 MB
+    let root = fixture("rebuild");
     let s = Setup { vault: Vault::open(&root).unwrap(), cache: TempDir::new("rebuild-cache"), root };
     let mut index = s.index();
     let first = index.dump();
@@ -35,7 +32,6 @@ fn refresh_reparses_only_changed() {
     let stats = index.refresh().unwrap();
     assert_eq!((stats.reparsed, stats.removed), (3, 0));
     assert_eq!(stats.scanned as usize, index.notes().len() + index.files().len());
-    // Another date and the same content: read, not parsed again.
     for note in ["Pier.md", "Keeper.md"] {
         touch(&s.root.join(note), 9);
     }
@@ -67,7 +63,6 @@ fn corrupt_index_rebuilds() {
     let size = fs::metadata(&file).unwrap().len() as usize;
     fs::write(&file, (0..size).map(|_| draw.below(256) as u8).collect::<Vec<_>>()).unwrap();
     assert_eq!(s.index().dump(), dump);
-    // Damaged past its header: opening sees nothing, the next refresh does.
     let mut bytes = fs::read(&file).unwrap();
     for byte in &mut bytes[8192..] {
         *byte = draw.below(256) as u8;
@@ -77,7 +72,6 @@ fn corrupt_index_rebuilds() {
     index.notes();
     index.refresh().unwrap();
     assert_eq!(index.dump(), dump);
-    // Cut short.
     drop(index);
     fs::File::options().write(true).open(&file).unwrap().set_len(5000).unwrap();
     let mut index = s.index();
@@ -97,7 +91,6 @@ fn an_index_of_another_version_is_replaced() {
     }
 }
 
-/// Edits drawn at random, taken in by `apply` or by `refresh`: a rebuild says the same.
 #[test]
 fn random_edits_leave_the_index_as_a_rebuild_would() {
     let s = setup("random");
@@ -122,7 +115,6 @@ fn random_edits_leave_the_index_as_a_rebuild_would() {
                     }
                 }
                 6 => {
-                    // A folder goes to the trash whole, or comes back.
                     let folder = draw.pick(&["New", "Projects/Archive"]);
                     changed.push(path(folder));
                     let (here, there) = (s.root.join(folder), s.root.join(".trash").join(folder.replace('/', "-")));
@@ -159,7 +151,6 @@ fn a_kept_reader_sees_what_another_connection_writes() {
     write(&s.root, "b.md", "# b");
     writer.apply(&[path("b.md")]).unwrap();
     assert_eq!((reader.unresolved().len(), reader.notes().len()), (0, 2));
-    // A rebuild by one, and the other still answers.
     writer.rebuild().unwrap();
     assert_eq!((reader.notes().len(), reader.backlinks(&path("b.md")).len()), (2, 1));
 }
@@ -169,7 +160,6 @@ fn the_index_never_goes_among_the_notes() {
     let s = small("inside", &[("a.md", "a")]);
     assert!(matches!(Index::open(&s.vault, &s.root.join("cache")), Err(StoreError::Outside(_))));
     assert!(!s.root.join("cache").exists());
-    // Two ways to one vault are one index.
     #[cfg(unix)]
     {
         let link = s.cache.join("link");
@@ -210,7 +200,6 @@ fn a_note_says_why_it_has_no_text() {
     assert_eq!(state(&index, "large.md"), State::TooLarge);
     assert_eq!(state(&index, "latin.md"), State::NotUtf8);
     assert_eq!(state(&index, "zero.md"), State::NotUtf8);
-    // Repaired, cut or grown: each is read again.
     write(&s.root, "latin.md", "café");
     write(&s.root, "large.md", "short");
     index.refresh().unwrap();

@@ -1,5 +1,3 @@
-//! A value drawn as its kind shows best, and cut at its links.
-
 use super::*;
 use crate::ui::widgets::check_box;
 use gpui::{Div, Stateful, div, svg};
@@ -8,12 +6,10 @@ use logic::{
     markdown::{self, WikiLink},
 };
 
-/// A value cut into what is plain text and what is a link, each with the words to show.
 pub fn pieces(text: &str) -> Vec<(String, Option<Link>)> {
     let (mut out, mut done) = (Vec::new(), 0);
     for (at, link) in markdown::links(text) {
         let shown = match &link {
-            // `#fff` in a value is a colour more often than a tag.
             Link::Tag(_) => continue,
             Link::Wiki(_) => {
                 let link = WikiLink::parse(&text[at.start + 2..at.end - 2]);
@@ -37,7 +33,6 @@ pub fn pieces(text: &str) -> Vec<(String, Option<Link>)> {
 }
 
 impl PropertyCard {
-    /// The value as its kind shows best: a box to check, one chip per item, a day, text with its links.
     pub(super) fn render_value(
         &self,
         cell: Stateful<Div>,
@@ -79,7 +74,6 @@ impl PropertyCard {
         }
     }
 
-    /// Text on one line, its links underlined and ready to click.
     fn render_text(&self, id: (&'static str, usize), name: &str, text: &str, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let found = match name {
@@ -101,7 +95,6 @@ impl PropertyCard {
                     .cursor_pointer()
                     .hover(|s| s.underline())
                     .on_click(cx.listener(move |_, e: &gpui::ClickEvent, _, cx| {
-                        // The link opens; its cell is not typed in.
                         cx.stop_propagation();
                         cx.emit(CardEvent::Open(link.clone(), e.modifiers().shift));
                     }))
@@ -129,8 +122,8 @@ mod tests {
         assert_eq!(shown("[site](https://a.org)"), one("site", true));
         assert_eq!(shown("[the paper](a%20b/c.md)"), one("the paper", true));
         assert_eq!(
-            shown("voir [[É]] et https://a.org/x ici"),
-            [("voir ", false), ("É", true), (" et ", false), ("https://a.org/x", true), (" ici", false)]
+            shown("see [[É]] and https://a.org/x here"),
+            [("see ", false), ("É", true), (" and ", false), ("https://a.org/x", true), (" here", false)]
                 .map(|(text, link)| (text.to_string(), link))
         );
     }

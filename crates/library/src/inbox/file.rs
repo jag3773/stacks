@@ -1,6 +1,3 @@
-//! PDFs, ebooks and documents: found by an identifier they hold, or described by what they say of
-//! themselves.
-
 use logic::path::VaultPath;
 
 use super::{Inbox, Outcome, clip::fill_byline};
@@ -23,10 +20,8 @@ use crate::{
     traits::LibraryError,
 };
 
-/// How many identifiers of a file are looked up, and how many pages of a PDF are read to find one.
 const MAX_IDENTIFIERS: usize = 3;
 const PAGES: usize = 3;
-/// A file that looks incomplete is not filed, even when asked, if it was written this recently.
 const AT_REST_MS: u64 = 60_000;
 
 impl Inbox {
@@ -44,7 +39,6 @@ impl Inbox {
         }
         let info = match self.read(format, &bytes) {
             Ok(info) => info,
-            // Filed now, it would be a source with a file's name for a title, and nobody would know.
             Err(why) => return Ok(Outcome::Unread(why)),
         };
 
@@ -61,7 +55,6 @@ impl Inbox {
                 unanswered.get_or_insert(id);
             }
         }
-        // It names a source no one could be asked about: filed now, it would have less than it should.
         if found.is_none() && net.unreachable() {
             return Ok(Outcome::Offline);
         }
@@ -85,8 +78,6 @@ impl Inbox {
             return Ok(Outcome::Changed);
         }
         match file_into(&library, file, &data, &settings.default_status) {
-            // Another program made that note for this file, and took it back when it found the file gone: the file
-            // is in the inbox again, and nobody has it now.
             Err(LibraryError::NotFound(gone)) if gone != *file && self.is_waiting(file, mode) => {
                 file_into(&library, file, &data, &settings.default_status)
             }
@@ -94,22 +85,16 @@ impl Inbox {
         }
     }
 
-    /// Nothing has written the file for a while.
     fn is_at_rest(&self, file: &VaultPath) -> bool {
         let written = self.library.vault().modified_ms(file);
-        // A clock that is wrong can put it in the future.
         written.is_none_or(|ms| self.library.clock().now_ms().abs_diff(ms) >= AT_REST_MS)
     }
 
-    /// What a file says about itself; `None` when it cannot be read as its format: its name then does. A PDF
-    /// that cannot be read is an error: the reader may be missing, or the file want its password.
     fn read(&self, format: InboxFormat, bytes: &[u8]) -> Result<Option<FileInfo>, PdfReadError> {
         if format != InboxFormat::Pdf {
             return Ok(read_file(format, bytes).ok());
         }
         let pdf = PdfInfo::from(self.pdf.opening(bytes, PAGES)?);
-        // The first page has what the document's properties leave out: the byline and, for a page printed
-        // from a browser, its address and the day.
         let front = read_front(&pdf.lines, pdf.creator.as_deref(), pdf.created.as_deref());
         let split = |line: String| -> Vec<String> {
             re!(r"\s*(?:;|,| and )\s*").split(&line).filter(|name| !name.is_empty()).map(String::from).collect()
@@ -126,7 +111,6 @@ impl Inbox {
     }
 }
 
-/// Gives the file to the source the library has, or to a new one.
 fn file_into(
     library: &Exclusive,
     file: &VaultPath,
@@ -144,7 +128,6 @@ fn file_into(
         let Filed { note, file } = library.create_with_file(data, status, file)?;
         return Ok(Outcome::Created { note, file, source: data.source.clone() });
     };
-    // The index may not have the note's properties yet: what was found names the file then.
     let naming = Naming::from(data);
     if let Some(same) = library.already_filed(&note, file, &naming)? {
         return Ok(Outcome::AlreadyFiled(same));
@@ -153,7 +136,6 @@ fn file_into(
     Ok(Outcome::Attached { note, file })
 }
 
-/// A source from what a file says about itself. `is_book` is for a file that could not be read at all.
 pub fn from_file(info: Option<&FileInfo>, fallback_title: &str, source: &str, is_book: bool) -> ReferenceData {
     let unread = FileInfo { book: is_book, ..FileInfo::default() };
     let info = info.unwrap_or(&unread);
@@ -179,12 +161,10 @@ pub fn from_file(info: Option<&FileInfo>, fallback_title: &str, source: &str, is
     }
 }
 
-/// The source with the identifier a service had no time to confirm: completing the note later asks again.
 fn with_identifier(mut data: ReferenceData, id: &Identifier) -> ReferenceData {
     let place = match id.kind {
         IdentifierKind::Doi => &mut data.doi,
         IdentifierKind::Isbn => &mut data.isbn,
-        // They have no property of their own: the address of their page stands for them.
         IdentifierKind::Arxiv | IdentifierKind::Pmid | IdentifierKind::Url => &mut data.url,
     };
     place.get_or_insert_with(|| match id.kind {
@@ -195,7 +175,6 @@ fn with_identifier(mut data: ReferenceData, id: &Identifier) -> ReferenceData {
     data
 }
 
-/// A looked-up source, with what it lacks taken from the file.
 pub fn fill_from_file(mut found: ReferenceData, info: Option<&FileInfo>) -> ReferenceData {
     let Some(info) = info else { return found };
     let own = from_file(Some(info), "", "", false);

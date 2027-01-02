@@ -1,6 +1,3 @@
-//! One comparison of the disk with the index, for the whole vault or a part of it: finds the files whose
-//! size or date differs, reads those, and writes only what is new.
-
 use std::{
     collections::HashMap,
     path::Path,
@@ -19,7 +16,6 @@ use crate::{
     walk::Entry,
 };
 
-/// What the index knows of a file, to tell whether it changed.
 struct Known {
     disk_name: String,
     note: bool,
@@ -29,31 +25,23 @@ struct Known {
     state: State,
 }
 
-/// What became of a file since the index last saw it.
 enum Change {
-    /// Another date or spelling, the same content.
     Touched,
-    /// Another content.
     Read { state: State, hash: Option<Vec<u8>>, parsed: Box<parse::Parsed>, text: String },
-    /// It went away since the folder was listed.
     Gone,
 }
 
-/// A comparison under way.
 pub(super) struct Pass<'a> {
     db: &'a mut Connection,
-    /// What the index holds there and the disk has not shown yet.
     files: HashMap<String, Known>,
     folders: HashMap<String, String>,
     pub stats: RefreshStats,
-    /// A file came, went or changed its aliases: links may reach something else.
     renamed: bool,
 }
 
 impl<'a> Pass<'a> {
     pub fn start(db: &'a mut Connection, top: &VaultPath) -> rusqlite::Result<Pass<'a>> {
         let (at, from, to) = (top.as_str(), format!("{top}/"), format!("{top}0"));
-        // `0` follows `/`: everything between is in the folder.
         let part = "(?1 = '' OR path = ?1 OR (path > ?2 AND path < ?3))";
         let files = db
             .prepare(&format!("SELECT path, disk_name, note, size, mtime, hash, state FROM files WHERE {part}"))?
@@ -76,8 +64,6 @@ impl<'a> Pass<'a> {
         Ok(Pass { db, files, folders, stats: RefreshStats::default(), renamed: false })
     }
 
-    /// Takes in a batch of entries: reads the notes that changed, on several threads, then writes them in
-    /// one transaction.
     pub fn take(&mut self, batch: Vec<Entry>) -> rusqlite::Result<()> {
         let mut folders = Vec::new();
         let mut changed = Vec::new();
@@ -125,7 +111,6 @@ impl<'a> Pass<'a> {
         write.commit()
     }
 
-    /// Removes what the disk did not show. Returns what was done, and whether links may reach something else.
     pub fn finish(mut self, whole: bool) -> rusqlite::Result<(RefreshStats, bool)> {
         self.stats.removed += self.files.len() as u64;
         self.renamed |= !self.files.is_empty();
@@ -147,15 +132,11 @@ impl<'a> Pass<'a> {
     }
 }
 
-/// A transaction that writes from its first line. One that began by reading would fail, without waiting, when
-/// another process writes in between.
 fn writing(db: &mut Connection) -> rusqlite::Result<Transaction<'_>> {
     db.transaction_with_behavior(Immediate)
 }
 
 impl Known {
-    /// The file has the size, date and name the index knows. One that could not be read is tried again: a
-    /// permission given back changes no date.
     fn is(&self, entry: &Entry) -> bool {
         (self.size, self.mtime, self.note) == (entry.size as i64, entry.mtime_ns, entry.path.is_note())
             && self.state != State::Denied
@@ -172,7 +153,6 @@ fn in_template(path: &VaultPath) -> bool {
     in_templates(Path::new(""), Path::new(path.as_str()))
 }
 
-/// Reads a file whose fingerprint changed, and says whether its content did.
 fn examine(entry: &Entry, known: Option<&Known>) -> Change {
     let known = known.filter(|known| known.note == entry.path.is_note());
     let only_named = |state| Change::Read {
@@ -207,7 +187,6 @@ fn examine(entry: &Entry, known: Option<&Known>) -> Change {
     }
 }
 
-/// `work` on every item, in order, shared between the cores when there are enough of them.
 fn on_threads<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let threads = std::thread::available_parallelism().map_or(1, usize::from).min(8).min(items.len() / 8);
     if threads < 2 {

@@ -66,8 +66,6 @@ fn a_stopped_library_writes_nothing() {
     assert_eq!(s.text("n.md"), "a");
 }
 
-/// Reading the properties of a note takes as long as they are long. A clip with a description of 500 KB
-/// was read again seven times for each property it was given.
 #[test]
 fn many_properties_are_added_to_a_long_note_in_the_time_of_a_few() {
     let long = "word ".repeat(20_000);
@@ -85,7 +83,6 @@ fn many_properties_are_added_to_a_long_note_in_the_time_of_a_few() {
     assert!(forty < one * 12, "{one:?} for one, {forty:?} for forty");
 }
 
-/// Added together or one after the other, they are written the same.
 #[test]
 fn properties_added_together_are_written_as_one_by_one() {
     let texts = [

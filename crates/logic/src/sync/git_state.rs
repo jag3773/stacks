@@ -1,9 +1,5 @@
-//! Whether git is in the middle of something, told by the names in its folder. Files may then hold conflict markers, and
-//! sync waits rather than send them to the other devices.
-
 use crate::lang::tr;
 
-/// What git is in the middle of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Busy {
     Merge,
@@ -11,7 +7,6 @@ pub enum Busy {
     CherryPick,
     Revert,
     Bisect,
-    /// Another git is writing, or was stopped halfway.
     Locked,
 }
 
@@ -28,8 +23,6 @@ impl Busy {
     }
 }
 
-/// What each name says, the most telling first: a rebase that stops on a conflict leaves `CHERRY_PICK_HEAD` too, and any
-/// of them may take the lock.
 const SIGNS: [(&str, Busy); 7] = [
     ("rebase-merge", Busy::Rebase),
     ("rebase-apply", Busy::Rebase),
@@ -40,7 +33,6 @@ const SIGNS: [(&str, Busy); 7] = [
     ("index.lock", Busy::Locked),
 ];
 
-/// From the names of what is in a git folder, in any order.
 pub fn busy<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<Busy> {
     let first = names.into_iter().filter_map(|name| SIGNS.iter().position(|(sign, _)| *sign == name)).min();
     first.map(|i| SIGNS[i].1)

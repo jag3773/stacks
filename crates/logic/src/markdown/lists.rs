@@ -1,18 +1,12 @@
-//! Lists and templates: what Enter does on a line, list kinds, renumbering, template fields.
-
 use super::*;
 
 #[derive(PartialEq, Debug)]
 pub enum Enter {
-    /// Text to insert at the cursor.
     Insert(String),
-    /// Empty item: the line is emptied to leave the list.
     Clear,
 }
 
-/// Behaviour of the Enter key on `line`, cursor at byte `col`.
 pub fn on_enter(line: &str, col: usize, in_code: bool) -> Enter {
-    // A line of a file of Windows ends with `\r`: the new one too.
     if let Some(bare) = line.strip_suffix('\r').filter(|bare| col <= bare.len()) {
         return match on_enter(bare, col, in_code) {
             Enter::Insert(text) => Enter::Insert(text.replacen('\n', "\r\n", 1)),
@@ -42,10 +36,6 @@ pub fn on_enter(line: &str, col: usize, in_code: bool) -> Enter {
     Enter::Insert(format!("\n{indent}{next}"))
 }
 
-/// A filled template: `{{title}}`, `{{date}}` and `{{time}}` take their value (ignoring
-/// case and spaces inside the braces), `{{cursor}}` marks where the cursor will go and disappears. Any other
-/// `{{word}}`, or a brace never closed, stays as is; what is inserted is not reread. Returns the text
-/// and the cursor's place (the end of the text without `{{cursor}}`).
 pub fn fill(template: &str, title: &str, date: &str, time: &str) -> (String, usize) {
     let (mut out, mut cursor, mut rest) = (String::with_capacity(template.len()), None, template);
     while let Some(open) = rest.find("{{") {
@@ -71,8 +61,6 @@ pub fn fill(template: &str, title: &str, date: &str, time: &str) -> (String, usi
     (out, at)
 }
 
-/// The note written as a template: its first `#` heading becomes `{{title}}` (and one is added at the top if there
-/// is none), so that the note born from the template carries the name it is given.
 pub fn templatize(text: &str) -> String {
     let start = front_matter(text);
     for line in walk(&text[start..]).filter(Line::outside) {
@@ -84,7 +72,6 @@ pub fn templatize(text: &str) -> String {
     format!("{}# {{{{title}}}}\n\n{}", &text[..start], &text[start..])
 }
 
-/// What lines become: a list kind, or text.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ListStyle {
     Text,
@@ -93,12 +80,6 @@ pub enum ListStyle {
     Task,
 }
 
-/// The lines of `block` (without a final line break) written in style `to`. Returns the new
-/// text and, for each line, where its content starts before and after (in bytes from the start
-/// of the line), to restore the selection. Only paragraphs and list items change:
-/// not headings, tables, quotes, code blocks nor empty lines. If all touched lines
-/// are already in this style, they become text again. Items keep their indent, a numbered
-/// list restarts from 1 at each level, and a checked box stays checked from one task to the other.
 pub fn restyle(block: &str, to: ListStyle) -> (String, Vec<(usize, usize)>) {
     let mut walked = walk(block);
     let lines: Vec<(&str, Option<Kind>)> = block
@@ -120,11 +101,9 @@ pub fn restyle(block: &str, to: ListStyle) -> (String, Vec<(usize, usize)>) {
     let touched = lines.iter().filter_map(|(_, kind)| *kind);
     let target = if touched.clone().next().is_some() && touched.clone().all(same) { ListStyle::Text } else { to };
     let (mut out, mut spans) = (Vec::with_capacity(lines.len()), Vec::with_capacity(lines.len()));
-    // Rank of the last item at each indent, for numbering.
     let mut counts: Vec<(usize, usize)> = Vec::new();
     for (line, kind) in lines {
         let Some(kind) = kind else {
-            // An empty line lets numbering run on; any other block interrupts it.
             if !line.trim().is_empty() {
                 counts.clear();
             }
@@ -156,8 +135,6 @@ pub fn restyle(block: &str, to: ListStyle) -> (String, Vec<(usize, usize)>) {
     (out.join("\n"), spans)
 }
 
-/// Renumbers the ordered list around the cursor. Returns the new text and
-/// the adjusted cursor, or `None` if nothing changes.
 pub fn renumber(text: &str, cursor: usize) -> Option<(String, usize)> {
     let lines: Vec<&str> = text.split('\n').collect();
     let mut starts = Vec::with_capacity(lines.len());
@@ -168,7 +145,6 @@ pub fn renumber(text: &str, cursor: usize) -> Option<(String, usize)> {
     }
     let cur = starts.partition_point(|&s| s <= cursor).saturating_sub(1);
     let ordered = |i: usize| classify(lines[i], false).0 == Kind::Ordered;
-    // After an item is deleted, the list to fix starts below the cursor.
     let anchor = [cur, cur + 1].into_iter().find(|&i| i < lines.len() && ordered(i))?;
     let level = indent_len(lines[anchor]);
     let member = |i: usize| {

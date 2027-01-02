@@ -1,7 +1,5 @@
-//! `stacks-sync` as a user runs it: each device is a process with a home of its own, and the bucket a folder they share.
-
 #![cfg(unix)]
-#![allow(clippy::disallowed_methods)] // the tests build the folders the program is run on
+#![allow(clippy::disallowed_methods, reason = "the tests build the folders the program is run on")]
 
 mod common;
 
@@ -39,14 +37,12 @@ fn two_that_run_follow_each_other() {
     until("an edit comes back", || desk.read("new.md").as_deref() == Some("from the server"));
     fs::remove_file(desk.notes.join("new.md")).unwrap();
     until("a deletion arrives", || server.read("new.md").is_none());
-    // One program at a time in a folder.
     let busy = desk.fails("once", &[]);
     assert!(busy.contains("another program is syncing this folder"), "{busy}");
     assert!(desk.ok("status", &[]).contains("Files: 1"), "the state is read all the same");
     for command in ["reconnect", "leave"] {
         assert!(desk.fails(command, &[]).contains("another program is syncing this folder"), "{command}");
     }
-    // `run` waits for its turn.
     let _three = start(&desk);
     std::thread::sleep(std::time::Duration::from_secs(1));
     desk.ok("rules", &["--exclude", "Private/"]);
@@ -69,12 +65,10 @@ fn rules_are_kept_and_all_of_them_can_be_removed() {
     server.ok("once", &[]);
     assert_eq!((server.read("film.mp4"), server.read("Drafts/a.md")), (None, None));
     assert!(server.ok("status", &[]).contains("Left out here: 2"));
-    // For one time only.
     server.ok("once", &["--include", "Drafts/"]);
     assert_eq!(server.read("Drafts/a.md").unwrap(), "draft");
     assert!(server.ok("rules", &[]).lines().any(|line| line == "Drafts/"));
     assert_eq!(server.read(".obsidian/app.json"), None);
-    // The user's own rules stay, unless they say so.
     assert_eq!(server.ok("rules", &["--no-default-excludes"]), "type:media\nDrafts/\n");
     for device in [&desk, &server] {
         assert_eq!(device.ok("rules", &["--reset", "--no-default-excludes"]), "");
@@ -109,7 +103,6 @@ fn a_device_taken_off_reads_nothing_more() {
     desk.ok("once", &[]);
     server.fails("once", &[]);
     assert_eq!(server.read("secret.md"), None);
-    // The vault goes on, and takes another device.
     let phone = Device::new(&dir, "other");
     join(&desk, &phone, "other");
     phone.ok("once", &[]);
@@ -138,7 +131,6 @@ fn nothing_readable_is_in_the_bucket_and_no_key_in_the_settings() {
             assert!(!object.file_name().unwrap().to_string_lossy().contains(words));
         }
     }
-    // Only the key file holds keys, and only its user can read it.
     use std::os::unix::fs::PermissionsExt;
     let mut files = Vec::new();
     for folder in OWN.map(|name| desk.home.join(name)) {
@@ -169,7 +161,6 @@ fn a_folder_is_left_with_its_files() {
     assert!(desk.fails("once", &[]).contains("is not synced"));
 }
 
-/// The bucket is found at another address, and only if the vault is in it.
 #[test]
 fn a_vault_is_found_where_its_bucket_went() {
     let dir = TempDir::new("sync-cli-reconnect");

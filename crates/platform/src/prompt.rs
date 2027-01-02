@@ -1,12 +1,8 @@
-//! A secret typed in a terminal without being shown: what is on the screen stays in its history, and in any recording.
-
 use std::{
     io::{self, BufRead, IsTerminal, Read},
     process::Command,
 };
 
-/// A line of the standard input, without its end. In a terminal, what is typed is not shown; if that cannot be, `warn` is
-/// called first.
 pub fn hidden_line(warn: impl FnOnce()) -> io::Result<String> {
     let mut stdin = io::stdin().lock();
     if !stdin.is_terminal() {
@@ -14,7 +10,6 @@ pub fn hidden_line(warn: impl FnOnce()) -> io::Result<String> {
         stdin.read_line(&mut line)?;
         return Ok(line.trim_end_matches(['\r', '\n']).to_owned());
     }
-    // One key at a time, Ctrl+C among them: the terminal must be put back before the program ends.
     let Some(_hidden) = Hidden::start() else {
         warn();
         let mut line = String::new();
@@ -30,11 +25,7 @@ fn typed(keys: impl Iterator<Item = io::Result<u8>>) -> io::Result<String> {
         match key? {
             b'\r' | b'\n' | 4 => break,
             3 => return Err(io::ErrorKind::Interrupted.into()),
-            8 | 127 => {
-                // The whole character, if it takes several bytes.
-                while line.pop().is_some_and(|byte| byte & 0xc0 == 0x80) {}
-            }
-            // Ctrl+U.
+            8 | 127 => while line.pop().is_some_and(|byte| byte & 0xc0 == 0x80) {},
             21 => line.clear(),
             byte => line.push(byte),
         }
@@ -42,7 +33,6 @@ fn typed(keys: impl Iterator<Item = io::Result<u8>>) -> io::Result<String> {
     String::from_utf8(line).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
-/// The terminal shows nothing until this is dropped.
 struct Hidden(String);
 
 impl Hidden {

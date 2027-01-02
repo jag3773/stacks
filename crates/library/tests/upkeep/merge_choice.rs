@@ -1,7 +1,4 @@
-//! Two notes that disagree on a property: the user chooses.
-
 use library::{merge::MergePlan, traits::LibraryError};
-use logic::lang::in_english;
 
 use super::{
     merge::{go, plan},
@@ -24,7 +21,6 @@ fn pair() -> Setup {
     ])
 }
 
-/// The plan, with the other's value for these properties.
 fn taking(s: &Setup, names: &[&str]) -> MergePlan {
     let mut plan = plan(s, KEEP, DROP);
     plan.take = plan.conflicts.iter().filter(|c| names.contains(&c.property.as_str())).cloned().collect();
@@ -35,7 +31,6 @@ fn taking(s: &Setup, names: &[&str]) -> MergePlan {
 fn what_the_notes_disagree_on_is_told_and_the_kept_note_wins_unless_told_otherwise() {
     let s = pair();
     let asked = plan(&s, KEEP, DROP);
-    // Neither the citekey, nor lists put together, nor the same year written in another way, nor what holds more.
     let names: Vec<_> = asked.conflicts.iter().map(|c| c.property.as_str()).collect();
     assert_eq!(names, ["title", "authors"]);
     assert_eq!(go(&s, &[asked]).stopped, None);
@@ -47,7 +42,7 @@ fn what_the_notes_disagree_on_is_told_and_the_kept_note_wins_unless_told_otherwi
 fn a_value_chosen_in_the_other_note_replaces_that_of_the_kept_one() {
     let s = pair();
     let plan = taking(&s, &["title"]);
-    let said = in_english(|| plan.preview());
+    let said = plan.preview();
     assert!(said.contains(&"title: takes Quiet Harbours in place of Quiet Harbour".to_string()), "{said:?}");
     assert_eq!(go(&s, std::slice::from_ref(&plan)).stopped, None);
     let text = s.text(KEEP);
@@ -55,7 +50,6 @@ fn a_value_chosen_in_the_other_note_replaces_that_of_the_kept_one() {
     assert_eq!(s.vault.disk.trashed(), [DROP]);
 }
 
-/// The merge stops rather than replace a value nobody saw; one it took already is not in the way.
 #[test]
 fn a_value_edited_since_the_choice_stops_the_merge() {
     let s = pair();

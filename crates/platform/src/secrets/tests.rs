@@ -10,7 +10,6 @@ use crate::scratch::TempDir;
 
 const NAME: &str = "vault-1a2b";
 
-/// A keychain in memory, which can be locked.
 #[derive(Clone, Default)]
 struct Fake {
     held: Arc<Mutex<BTreeMap<String, Vec<u8>>>>,
@@ -78,7 +77,6 @@ fn a_keychain_that_waits_for_a_password_does_not_hold_the_program() {
     let locked = fake.lock.lock().unwrap();
     let start = Instant::now();
     assert_eq!(store.load(NAME), Err(SecretError::TimedOut));
-    // Those that wait behind it are given up before they begin: none is written later, over a newer one.
     for _ in 0..40 {
         assert_eq!(Store::Keychain(Keychain::clone(chain(&store))).save(NAME, b"late"), Err(SecretError::TimedOut));
     }
@@ -103,11 +101,9 @@ fn chain(store: &Store) -> &Keychain {
 fn a_keychain_that_fails_once_is_asked_again() {
     let store = Store::Keychain(Keychain::over(Fake::default(), Duration::from_secs(10)));
     assert!(matches!(store.load("panic"), Err(SecretError::Other(_))));
-    // The fake's lock was poisoned by that panic: another name of the same thread still answers.
     store.forget(NAME).unwrap();
 }
 
-/// The caller is told, and nothing is written elsewhere.
 #[test]
 fn without_a_keychain_nothing_goes_to_a_file() {
     let root = TempDir::new("no-keychain");
@@ -148,7 +144,6 @@ mod files {
         }
         let said = SecretError::Exposed(file.clone()).to_string();
         assert!(said.contains("vault-1a2b") && said.contains("chmod 600"), "{said}");
-        // A new secret does not take the rights of the exposed one.
         set_mode(&dir, 0o755);
         store.save(NAME, b"two").unwrap();
         assert_eq!((mode(&dir), mode(&file)), (0o700, 0o600));

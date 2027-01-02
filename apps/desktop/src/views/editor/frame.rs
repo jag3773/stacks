@@ -1,14 +1,9 @@
-//! The text of the note and the card of its properties, in one frame.
-
 use super::*;
 use gpui::{AnyElement, AvailableSpace, ContentMask};
 
-/// Space above and under the card, at scale 1.
 const ABOVE: f32 = 10.;
 const UNDER: f32 = 14.;
 
-/// The text of the note and its card, one over the other: the card is measured, the text laid out around it, then the
-/// card is put in its room.
 pub(super) struct Framed {
     pub(super) editor: Entity<Editor>,
     pub(super) text: AnyElement,
@@ -68,7 +63,6 @@ impl Element for Framed {
             (point(editor.origin.x, at + theme.px(ABOVE)), std::mem::take(&mut front.follow))
         });
         window.with_content_mask(Some(ContentMask { bounds }), |window| card.prepaint_at(at, window, cx));
-        // Drawn, the card knows where its cell is: the next drawing scrolls to it.
         if follow {
             let editor = self.editor.clone();
             window.on_next_frame(move |_, cx| editor.update(cx, |editor, cx| editor.follow_card(cx)));
@@ -93,7 +87,6 @@ impl Element for Framed {
 }
 
 impl Editor {
-    /// Scrolls just enough for the cell of the card that has the keys to be in sight.
     fn follow_card(&mut self, cx: &mut Context<Self>) {
         let Some(cell) = self.property_card().and_then(|card| card.read(cx).cell_seen()) else { return };
         let (margin, view) = (px(24.), self.viewport);
@@ -109,7 +102,6 @@ impl Editor {
     }
 }
 
-/// Width of the column of text in a pane this wide.
 pub(super) fn text_width(t: &Theme, pane: Pixels) -> Pixels {
     (pane - SIDE * 2.).min(t.page.measure(t.size)).max(px(40.))
 }

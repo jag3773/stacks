@@ -1,12 +1,9 @@
-//! People's names, ported from the plugin's `names.test.ts`.
-
 use library::{
     citekey::family_from_full_name,
     names::{PersonName, display_name, name_from_value, name_value, names_from_property, parse_name, sort_form},
 };
 use logic::front::PropertyValue;
 
-/// A name from its parts, empty ones left out: given, particle, family, suffix.
 fn person(given: &str, particle: &str, family: &str, suffix: &str) -> PersonName {
     let part = |s: &str| (!s.is_empty()).then(|| s.to_string());
     PersonName {
@@ -62,7 +59,6 @@ fn property_values_carry_the_sort_form_only_when_the_display_form_would_split_di
         "[[Elevation Worship|{Elevation Worship}]]"
     );
     assert_eq!(name_value(&PersonName::literal("World Health Organization"), true), "[[World Health Organization]]");
-    // Characters that would break the link are dropped.
     assert_eq!(name_value(&person("Ann/Marie", "", "Smith", ""), true), "[[Ann Marie Smith]]");
 }
 
@@ -80,7 +76,6 @@ fn names_read_back_from_property_values() {
             assert_eq!(sort_form(&back), sort_form(&n));
         }
     }
-    // An ordinary alias is display text.
     assert_eq!(name_from_value("[[Jane Doe|Janie]]").family.as_deref(), Some("Doe"));
     let shown = |v: PropertyValue| names_from_property(&v).iter().map(display_name).collect::<Vec<_>>();
     let list = ["[[Jane Doe]]", "", "Bo Chen"].map(String::from).to_vec();

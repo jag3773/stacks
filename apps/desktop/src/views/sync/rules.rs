@@ -1,7 +1,3 @@
-//! The rules of this device: a box for each kind of file, and every rule as a line to edit, add, move or remove. None is
-//! hidden, those of the start included. Nothing is applied before the user says so, with Enter or « Done »: what a rule
-//! lets through is sent at once, and cannot be taken back.
-
 use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, MouseButton, Window, div, prelude::*};
 use logic::{lang::tr, sync::filter};
 
@@ -22,7 +18,6 @@ use crate::{
     },
 };
 
-/// The kinds a rule names: its word, and what it is called.
 pub const KINDS: [(&str, &str, &str); 5] = [
     ("note", "Notes", "Notes"),
     ("pdf", "PDF", "PDF"),
@@ -32,9 +27,7 @@ pub const KINDS: [(&str, &str, &str); 5] = [
 ];
 
 pub enum RulesEvent {
-    /// The editor closes if they are good, and is told why not otherwise (`RulesEditor::refused`).
     Apply(Vec<String>),
-    /// The editor closes, and the rules stay as they were.
     Leave,
 }
 
@@ -42,7 +35,6 @@ pub struct RulesEditor {
     card: FocusHandle,
     lines: Vec<Entity<Field>>,
     applied: Vec<String>,
-    /// The defaults took the place of the user's own rules.
     defaults: bool,
     warn: Box<dyn Fn(Vec<String>) -> Option<&'static str>>,
     warning: Option<&'static str>,
@@ -58,13 +50,11 @@ impl Focusable for RulesEditor {
     }
 }
 
-/// The rule that leaves a kind out.
 fn rule_of(kind: &str) -> String {
     format!("type:{kind}")
 }
 
 impl RulesEditor {
-    /// `warn` says what to be careful of with the rules as they are typed.
     pub fn new(
         rules: &[String],
         warn: impl Fn(Vec<String>) -> Option<&'static str> + 'static,
@@ -100,7 +90,6 @@ impl RulesEditor {
         field
     }
 
-    /// The rules as they are typed. An empty line is not one.
     fn typed(&self, cx: &gpui::App) -> Vec<String> {
         let lines = self.lines.iter().map(|line| line.read(cx).text().to_string());
         lines.filter(|line| !line.trim().is_empty()).collect()
@@ -111,7 +100,6 @@ impl RulesEditor {
         cx.notify();
     }
 
-    /// Why the rules were not taken.
     pub fn refused(&mut self, why: String, cx: &mut Context<Self>) {
         self.step = Step::Failed(why);
         cx.notify();
@@ -126,14 +114,12 @@ impl RulesEditor {
         cx.emit(RulesEvent::Leave);
     }
 
-    /// This device has files of this kind.
-    fn has(&self, kind: &str, cx: &gpui::App) -> bool {
+    fn syncs_kind(&self, kind: &str, cx: &gpui::App) -> bool {
         !self.lines.iter().any(|line| line.read(cx).text().trim().eq_ignore_ascii_case(&rule_of(kind)))
     }
 
     fn flip(&mut self, kind: &str, window: &mut Window, cx: &mut Context<Self>) {
-        match self.has(kind, cx) {
-            // First, so that a line that brings files back still does: the last one that fits decides.
+        match self.syncs_kind(kind, cx) {
             true => {
                 let line = self.line(&rule_of(kind), window, cx);
                 self.lines.insert(0, line);
@@ -175,7 +161,6 @@ impl RulesEditor {
             .child(mark(format!("sync-rule-remove-{at}"), "close.svg", t).on_click(cx.listener(
                 move |this, _, window, cx| {
                     this.lines.remove(at);
-                    // The keys were on the line that is gone.
                     window.focus(&this.card, cx);
                     this.changed(cx);
                 },
@@ -199,7 +184,7 @@ impl RulesEditor {
                 .key_context(crate::ui::keys::context::BUTTON)
                 .focus(move |s| s.border_color(t.accent))
                 .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                .child(check_box(self.has(kind, cx), t))
+                .child(check_box(self.syncs_kind(kind, cx), t))
                 .child(tr(en, fr))
                 .followed()
                 .on_click(cx.listener(move |this, _, window, cx| this.flip(kind, window, cx)))

@@ -1,6 +1,3 @@
-//! Vaults as people have them: folders that are links, names two systems spell in two ways, a home folder, a
-//! folder that refuses to be written, a disk that is full.
-
 use library::{
     automatic::Mode,
     identifiers::detect_identifier,
@@ -17,7 +14,6 @@ use super::{
 
 const FILED: &str = "quistQuietHarbours2020.pdf";
 
-/// The attachments and the inbox are links to folders: one elsewhere in the vault, one out of it.
 #[cfg(unix)]
 #[test]
 fn folders_that_are_links_hold_the_library_too() {
@@ -47,7 +43,6 @@ fn folders_that_are_links_hold_the_library_too() {
     assert_eq!(d.vault().read_bytes(&pdf).unwrap(), paper(false));
     let report = check(&shelf.library).unwrap();
     assert!(report.repairs.is_empty() && library::health::problem_count(&report) == 0, "{report:?}");
-    // It is known when it comes again.
     fs::write(away.join("again.pdf"), paper(false)).unwrap();
     let mut said = Vec::new();
     block_on(shelf.inbox.process_all(Mode::Asked, |_, done| said.push(format!("{done:?}")))).unwrap();
@@ -55,7 +50,6 @@ fn folders_that_are_links_hold_the_library_too() {
     assert_eq!(fs::read_dir(d.root.join("Files")).unwrap().count(), 2);
 }
 
-/// Two notes whose names differ by case only, as a vault synced from Linux may have.
 #[test]
 fn notes_that_differ_by_case_only_are_never_taken_for_one_another() {
     let one = "---\ncitekey: smith\ndoi: 10.1000/x\n---\nOne.\n";
@@ -79,7 +73,6 @@ fn notes_that_differ_by_case_only_are_never_taken_for_one_another() {
     assert!(all.contains("One.") && all.contains("Two.") && after.len() == before.len(), "{after:?}");
 }
 
-/// The tablet's sync spells the accents as a Mac does: the PDF is there, and is not sent beside itself.
 #[test]
 fn a_pdf_the_tablet_spells_in_another_way_is_the_same() {
     if !made::pdfium() {
@@ -105,7 +98,6 @@ fn a_pdf_the_tablet_spells_in_another_way_is_the_same() {
     assert_eq!(d.vault().read_bytes(&path(&format!("References/attachments/{composed}"))).unwrap(), paper(true));
 }
 
-/// A note a Mac named, with its accents apart: found, renamed and merged as any other.
 #[test]
 fn a_note_named_by_a_mac_is_merged_with_the_links_to_it() {
     let text = |citekey: &str, body: &str| format!("---\ncitekey: {citekey}\ndoi: 10.1000/x\n---\n{body}\n");
@@ -125,14 +117,12 @@ fn a_note_named_by_a_mac_is_merged_with_the_links_to_it() {
     assert_eq!(d.text("a.md"), "[[kept]] [[kept|x]] [y](kept.md)\n");
     assert!(d.text("References/kept.md").contains("Only here."));
     let mut files = d.files();
-    // Where the note was, for its way back.
     files.retain(|name, _| name != ".trash/.origins");
     assert!(
         files.len() == 3 && files.iter().any(|(name, text)| name.starts_with(".trash/") && *text == split.as_bytes())
     );
 }
 
-/// Runs a test of this file again in a process of its own, with another home folder or fewer rights.
 fn again(test: &str, key: &str, root: &Path, command: &mut std::process::Command) {
     let done = command.args(["--exact", test, "--nocapture"]).env(key, root).output().unwrap();
     let said = String::from_utf8_lossy(&done.stdout).into_owned() + &String::from_utf8_lossy(&done.stderr);
@@ -141,7 +131,6 @@ fn again(test: &str, key: &str, root: &Path, command: &mut std::process::Command
 
 const HOME: &str = "STACKS_HOST_HOME";
 
-/// The vault is the home folder, where programs keep countless files that are not notes.
 #[test]
 fn a_home_folder_is_a_vault_whose_other_files_are_left_alone() {
     let Some(root) = std::env::var_os(HOME) else {
@@ -184,7 +173,6 @@ fn a_home_folder_is_a_vault_whose_other_files_are_left_alone() {
 
 const DENIED: &str = "STACKS_HOST_DENIED";
 
-/// Every folder refuses to be written, one at a time: what cannot be done is said, and nothing is lost.
 #[cfg(unix)]
 #[test]
 fn a_folder_that_cannot_be_written_loses_nothing() {
@@ -192,13 +180,11 @@ fn a_folder_that_cannot_be_written_loses_nothing() {
     let Some(base) = std::env::var_os(DENIED) else {
         let base = TempDir::new("denied");
         fs::set_permissions(&*base, fs::Permissions::from_mode(0o777)).unwrap();
-        // Root writes everywhere: the test then runs as another user.
         put(&base, "probe/x", "");
         fs::set_permissions(base.join("probe"), fs::Permissions::from_mode(0o555)).unwrap();
         let root = fs::write(base.join("probe/y"), "").is_ok();
         let exe = base.join("test");
         fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
-        // Away from the target folder, the copy finds PDFium beside itself.
         if let Some(library) = made::downloaded() {
             fs::copy(&library, base.join(library.file_name().unwrap())).unwrap();
         }

@@ -1,5 +1,3 @@
-//! The index is a copy: behind, damaged or deleted, it makes the library slower, never wrong.
-
 use library::{
     library::LinkResolver,
     merge::{merge, plan_merge},
@@ -22,7 +20,6 @@ fn database(d: &Disk) -> std::path::PathBuf {
     d.index.read(|index| index.file().to_path_buf())
 }
 
-/// Garbage over all but the first page: the database still opens.
 fn damage(file: &Path) {
     let mut bytes = fs::read(file).unwrap();
     let end = bytes.len();
@@ -31,7 +28,6 @@ fn damage(file: &Path) {
     fs::write(file, bytes).unwrap();
 }
 
-/// All that the library asks still has its answer.
 #[track_caller]
 fn works(d: &Disk) {
     let (vault, links) = (d.vault(), IndexLinks::new(d.index.clone()));
@@ -52,7 +48,6 @@ fn works(d: &Disk) {
 fn a_damaged_index_is_made_again_at_the_launch() {
     let mut d = small();
     let file = database(&d);
-    // The last connection puts the journal of the database in its file.
     d.index = disk(&[]).index;
     damage(&file);
     let index = VaultIndex::open_in(&d.root, &d._cache).unwrap();
@@ -79,7 +74,6 @@ fn an_index_deleted_while_the_app_runs_is_not_missed() {
     works(&d);
 }
 
-/// Another start of the program finds the index damaged, or of another version, and makes a new file.
 #[test]
 fn an_index_made_again_by_another_process_is_followed() {
     let d = small();
@@ -94,7 +88,6 @@ fn an_index_made_again_by_another_process_is_followed() {
     assert_eq!(other.read(|index| index.resolve("five", &path("Refs/n1.md"))), Some(path("Refs/five.md")));
 }
 
-/// A sync brought both notes a moment ago, and the watcher has not told yet.
 #[test]
 fn a_merge_sees_the_links_to_a_note_the_index_does_not_know() {
     let d = disk(&[("Drafts/essay.md", "As [[late]] says.\n")]);
@@ -108,7 +101,6 @@ fn a_merge_sees_the_links_to_a_note_the_index_does_not_know() {
     assert_eq!(d.text("Drafts/essay.md"), "As [[kept]] says.\n");
 }
 
-/// Another program renamed a PDF and its link: the note still has it, and gets no second one.
 #[test]
 fn a_file_renamed_by_another_program_is_still_the_note_s() {
     let d = disk(&[
@@ -123,7 +115,6 @@ fn a_file_renamed_by_another_program_is_still_the_note_s() {
     assert_eq!(shelf.library.pdf_of(&note), Some(path("References/attachments/new.pdf")));
 }
 
-/// Asks the index for nothing but links, one by one.
 struct OneByOne(IndexLinks);
 
 impl LinkResolver for OneByOne {
@@ -135,11 +126,10 @@ impl LinkResolver for OneByOne {
     }
 }
 
-/// A merge skips the notes that name nothing of the one to drop: it finds the same links as when it reads them all.
 #[test]
 fn a_merge_misses_no_link_whatever_it_is_written_with() {
     let note = |alias: &str| format!("---\naliases: [{alias}]\ndoi: 10.1000/x\n---\n# T\n");
-    let (kept, drop) = (note("Kept"), note("\"ΟΔΟΣ/Été\""));
+    let (kept, drop) = (note("Kept"), note("\"ΟΔΟΣ/Élan\""));
     let d = disk(&[
         ("References/kept.md", kept.as_str()),
         ("References/Smith's café.md", drop.as_str()),
@@ -147,7 +137,7 @@ fn a_merge_misses_no_link_whatever_it_is_written_with() {
         ("d/1.md", "[[smith's CAFE\u{301}]]"),
         ("d/2.md", "[a](../References/Smith's%20caf%C3%A9.md)"),
         ("d/3.md", "[a](<References/Smith\\'s café.md>)"),
-        ("d/4.md", "[[οδοσ/été|x]] <!-- [[οδος/ÉTÉ]] -->"),
+        ("d/4.md", "[[οδοσ/élan|x]] <!-- [[οδος/ÉLAN]] -->"),
         ("d/5.md", "[[References/Smith's café.md#T]] `[[Smith's café]]`"),
         ("d/6.md", "[[Smith]] and [[café]]"),
         ("d/7.md", "---\nsee: \"[[Smith's café]]\"\n---\n"),
@@ -172,7 +162,6 @@ fn a_merge_misses_no_link_whatever_it_is_written_with() {
     assert_eq!(notes, ["1", "2", "3", "4", "5", "7", "8"]);
 }
 
-/// The first reading of a vault says how far it is, and a rename of another program does not wait for its end.
 #[test]
 fn the_first_reading_says_how_far_it_is() {
     let (d, cache) = (small(), TempDir::new("host-first"));
@@ -188,6 +177,5 @@ fn the_first_reading_says_how_far_it_is() {
         .unwrap();
     assert!(told.is_sorted() && told.last() == Some(&300), "{told:?}");
     assert!(free);
-    // The next launch reads nothing again.
     index.catch_up_with(&mut |progress| assert_eq!(progress.reparsed, 0)).unwrap();
 }

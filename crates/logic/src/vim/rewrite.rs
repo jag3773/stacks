@@ -1,5 +1,3 @@
-//! The new text of what an operator rewrites in place: indents, case, one character over all, joined lines.
-
 use std::ops::Range;
 
 use unicode_segmentation::UnicodeSegmentation;
@@ -7,9 +5,8 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::read::{Line, TextRead, line_after};
 use crate::markdown::INDENT;
 
-/// Lines moved right or left by the editor's own indent. An empty line stays empty.
 pub(super) fn shift(block: &str, right: bool, times: usize) -> String {
-    let times = times.min(40); // the count of a slip of the finger must not fill the note
+    let times = times.min(40);
     let shifted = block.split('\n').map(|l| {
         if right {
             return if l.trim_end_matches('\r').is_empty() { l.to_string() } else { INDENT.repeat(times) + l };
@@ -24,7 +21,6 @@ pub(super) fn shift(block: &str, right: bool, times: usize) -> String {
     shifted.collect::<Vec<_>>().join("\n")
 }
 
-/// Capitals become small letters and small letters capitals. A letter whose other case is several (ß) stays.
 pub(super) fn toggle(s: &str) -> String {
     let one = |c: char, mut other: Box<dyn Iterator<Item = char>>| match (other.next(), other.next()) {
         (Some(o), None) => o,
@@ -43,7 +39,6 @@ pub(super) fn fill(s: &str, c: char) -> String {
     s.graphemes(true).map(|g| if matches!(g, "\n" | "\r\n") { g.to_string() } else { c.to_string() }).collect()
 }
 
-/// `J`: the lines below lose their indent and follow after one space.
 pub(super) fn join(text: &dyn TextRead, first: Line, more: usize) -> (Range<usize>, String, usize) {
     let mut with = String::new();
     let mut cursor = first.end;
@@ -58,7 +53,6 @@ pub(super) fn join(text: &dyn TextRead, first: Line, more: usize) -> (Range<usiz
             with.push(' ');
         }
         with += body;
-        // An empty line in between ends in no blank.
         tail = body.chars().next_back().or(tail.map(|_| '\n'));
         last = next;
     }

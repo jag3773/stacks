@@ -1,15 +1,9 @@
-//! The command line, read. The options that choose files keep their order: the last one that fits a file decides, as in
-//! the list they are added to.
-
 use std::{collections::BTreeMap, ffi::OsString};
 
 use logic::{lang::tr, sync::filter::Rules};
 
-/// What a command takes: how many words that are no option, the folder among them, its options, and whether those that
-/// choose files are some of them.
 type Takes = (usize, &'static [&'static str], bool);
 
-/// Nothing is ignored: an option that does nothing here was meant to do something. `None`: no such command.
 fn takes(command: &str) -> Option<Takes> {
     const PLACE: [&str; 9] =
         ["endpoint", "bucket", "region", "folder-bucket", "allow-classical", "name", "key-file", "yes", "device"];
@@ -27,19 +21,15 @@ fn takes(command: &str) -> Option<Takes> {
     })
 }
 
-/// Options followed by a value.
 const VALUED: [&str; 6] = ["endpoint", "bucket", "region", "folder-bucket", "name", "device"];
-/// Options alone.
 const ALONE: [&str; 6] = ["key-file", "allow-classical", "no-default-excludes", "confirm-deletions", "yes", "reset"];
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Args {
     pub command: String,
-    /// What is no option: the folder, then what the command takes.
     pub plain: Vec<OsString>,
     values: BTreeMap<&'static str, String>,
     alone: Vec<&'static str>,
-    /// The lines of the options that choose files, in order.
     pub rules: Vec<String>,
 }
 
@@ -84,7 +74,6 @@ impl Args {
             }
         }
         read.check()?;
-        // Said here, with the option just typed, rather than by the first pass.
         Rules::parse(&read.rules).map_err(|e| e.to_string())?;
         Ok(read)
     }
@@ -118,8 +107,6 @@ impl Args {
         self.alone.contains(&name)
     }
 
-    /// The rules to start with, then those of this line. Only the default ones can be taken away by an option: the
-    /// user's own may keep a file private.
     pub fn rules_after(&self, mut rules: Vec<String>) -> Vec<String> {
         if self.has("no-default-excludes") {
             let defaults = Rules::defaults();
@@ -130,7 +117,6 @@ impl Args {
     }
 }
 
-/// The line an option stands for.
 fn rule(option: &str) -> Option<fn(&str) -> String> {
     Some(match option {
         "exclude" => |v| Rules::leaving_out(v),
@@ -142,7 +128,6 @@ fn rule(option: &str) -> Option<fn(&str) -> String> {
     })
 }
 
-/// A kind of file by its name (`pdf`, `media`), or an extension written as one (`.mp4`).
 fn kind(value: &str) -> String {
     match value.strip_prefix('.') {
         Some(extension) => format!("ext:{extension}"),

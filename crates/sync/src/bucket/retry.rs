@@ -1,6 +1,3 @@
-//! Patience: what fails for now is tried again, a little later each time, and a write whose answer was lost is settled
-//! by looking at what the bucket holds.
-
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -13,9 +10,7 @@ use crate::{
     error::BucketError,
 };
 
-/// The wait before each new try, in milliseconds: six tries over half a minute. The caller goes on later after that.
 const WAITS: [u64; 5] = [500, 1_000, 3_000, 8_000, 20_000];
-/// How long a wait goes on after it is told to stop.
 const SLICE: u64 = 500;
 
 pub struct Patient<B> {
@@ -29,7 +24,6 @@ impl<B: Bucket> Patient<B> {
         Patient { bucket, clock, stop: Arc::default() }
     }
 
-    /// Once `stop` is true nothing is tried again: the engine's own (`Engine::stop_with`), most often.
     pub fn stopped_by(self, stop: Arc<AtomicBool>) -> Patient<B> {
         Patient { stop, ..self }
     }
@@ -38,7 +32,6 @@ impl<B: Bucket> Patient<B> {
         &self.bucket
     }
 
-    /// Tries `step` until it is done, fails for good, or was tried enough.
     async fn insist<'a, T>(
         &'a self,
         step: impl Fn() -> BoxFuture<'a, Result<T, BucketError>>,
@@ -61,8 +54,6 @@ impl<B: Bucket> Patient<B> {
         step().await
     }
 
-    /// The object at `key` is the one just written. Two devices never write the same bytes: each seals with its own
-    /// chance.
     async fn is_ours(&self, key: &str, bytes: &[u8]) -> Result<Option<bool>, BucketError> {
         match self.read(key, None, bytes.len() as u64).await {
             Ok(there) => Ok(there.map(|there| there == bytes)),
@@ -73,11 +64,8 @@ impl<B: Bucket> Patient<B> {
 }
 
 impl<B: Bucket> Bucket for Patient<B> {
-    /// `New` also if an earlier try wrote it. The client or a server on the way may have tried twice without a word, so
-    /// each `Taken` is looked at, not only one after a failure.
     fn create<'a>(&'a self, key: &'a str, bytes: Vec<u8>) -> BoxFuture<'a, Result<Created, BucketError>> {
         Box::pin(async move {
-            // Twice: an object may be deleted between the refusal and the look at it.
             for _ in 0..2 {
                 if self.insist(|| self.bucket.create(key, bytes.clone())).await? == Created::New {
                     return Ok(Created::New);
@@ -110,7 +98,6 @@ impl<B: Bucket> Bucket for Patient<B> {
     }
 }
 
-/// A bucket can be lent, shared, and chosen at run time.
 macro_rules! through {
     ($($pointer:ty),*) => {$(
         impl<B: Bucket + ?Sized> Bucket for $pointer {

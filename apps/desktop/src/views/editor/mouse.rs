@@ -1,9 +1,5 @@
-//! The mouse: clicks, drags, the scroll wheel, and picking table rows and columns.
-
 use super::*;
 
-/// Rows and columns (visible indices) taken by a handle. Valid as long as the text and the
-/// selection are those of then: nothing else to undo.
 #[derive(Clone)]
 pub(super) struct Pick {
     pub(super) table: usize,
@@ -13,16 +9,13 @@ pub(super) struct Pick {
     pub(super) version: u64,
 }
 
-/// A row or column being moved by dragging its handle.
 pub(super) struct Moving {
     pub(super) table: usize,
     pub(super) part: Part,
     pub(super) from: Point<Pixels>,
-    /// The line where it would land.
     pub(super) to: Option<usize>,
 }
 
-/// What the pointer points at around a table: its column, its row, and whether it is the corner.
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 pub(super) struct Near {
     pub(super) col: Option<usize>,
@@ -31,19 +24,15 @@ pub(super) struct Near {
 }
 
 impl Editor {
-    /// Screen point where byte `i` is, in the middle of its line.
     #[cfg(test)]
     pub fn point_of(&self, i: usize) -> Option<Point<Pixels>> {
         let row = &self.rows[self.row_at(i)?];
         Some(self.origin + point(px(0.), row.y + row.pad + row.lh / 2.) + row.pos(i - row.start))
     }
 
-    /// Every way the pointer reaches the text, called as they are: with the lines of the last paint, whatever the
-    /// text became. A key press on a modifier and a file dragged over the note come in the same way.
     #[cfg(test)]
     pub fn pointer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let none = gpui::Modifiers::none();
-        // A stripe of points inside the editor, from top to bottom, and one outside.
         let view = self.viewport;
         let stripe =
             (0..8).map(|k| point(view.left() + px(40.), view.top() + view.size.height * (k as f32 / 8.) + px(3.)));
@@ -74,9 +63,6 @@ impl Editor {
         self.hand
     }
 
-    /// Where to put what is dropped at pointer `at`: the start of a line, the one below when the pointer is
-    /// in the lower half of its own. Never in a table, a code block or the front matter: at the
-    /// edge of the block, downwards.
     pub fn drop_point(&self, at: Point<Pixels>) -> usize {
         if self.stale() {
             return self.line_range(self.cursor()).start;
@@ -90,13 +76,11 @@ impl Editor {
         self.clear_of_blocks(point)
     }
 
-    /// The line start `point`, or the next one that is not in a table, a code block or the front matter.
     pub(super) fn clear_of_blocks(&self, mut point: usize) -> usize {
         let front = md::front_matter(&self.content);
         if point > 0 && point < front {
             point = front;
         }
-        // In a table (its line and the previous one belong to it) or in a code block: further down.
         while point > 0 && point < self.content.len() {
             let (here, above) = (self.line_range(point), self.line_range(point - 1));
             if (self.is_table_line(&here) && self.is_table_line(&above)) || self.in_code(point) {
@@ -115,12 +99,10 @@ impl Editor {
         }
     }
 
-    /// The start of the cursor's line.
     pub fn caret_line_start(&self) -> usize {
         self.line_range(self.cursor()).start
     }
 
-    /// The handle under the pointer: (table start, handle). Only visible ones can be grabbed.
     pub(super) fn part_at(&self, at: Point<Pixels>) -> Option<(usize, Part)> {
         self.geos.iter().find_map(|geo| {
             let (near, pick) = (geo.near(at), self.live_pick(geo.start));
@@ -132,13 +114,10 @@ impl Editor {
         })
     }
 
-    /// What a handle took in the table starting at `table`, as long as nothing has moved.
     pub(super) fn live_pick(&self, table: usize) -> Option<&Pick> {
         self.pick.as_ref().filter(|p| p.table == table && p.version == self.version && p.sel == self.sel)
     }
 
-    /// Cells `rows` × `cols` (visible indices) of the table starting at `table` are taken: the
-    /// cursor goes into the first, and gestures, copy and clearing apply to all of them.
     pub(super) fn pick(&mut self, table: usize, rows: Range<usize>, cols: Range<usize>, cx: &mut Context<Self>) {
         let Some((range, _, _)) = self.table_at(table) else {
             return;
@@ -153,7 +132,6 @@ impl Editor {
         cx.notify();
     }
 
-    /// Takes what a handle points at.
     pub(super) fn pick_part(&mut self, table: usize, part: Part, cx: &mut Context<Self>) {
         let Some(geo) = self.geos.iter().find(|g| g.start == table) else {
             return;
@@ -167,7 +145,6 @@ impl Editor {
         }
     }
 
-    /// The taken cells, as a Markdown table (a single cell: its text).
     pub(super) fn pick_text(&self) -> Option<String> {
         let (range, rows, _) = self.table_at(self.sel.start)?;
         let pick = self.live_pick(range.start)?;
@@ -183,7 +160,6 @@ impl Editor {
         }
     }
 
-    /// The text of each cell a handle took, in reading order, edge blanks left out.
     pub(super) fn pick_cells(&self) -> Option<Vec<Range<usize>>> {
         let (range, ..) = self.table_at(self.sel.start)?;
         let pick = self.live_pick(range.start)?;
@@ -204,7 +180,6 @@ impl Editor {
         Some(cells)
     }
 
-    /// Empties the taken cells, without touching the table's shape. False if there are none.
     pub(super) fn clear_pick(&mut self, cx: &mut Context<Self>) -> bool {
         let Some((range, mut rows, _)) = self.table_at(self.sel.start) else {
             return false;
@@ -225,15 +200,12 @@ impl Editor {
             cx,
         );
         self.pick(range.start, pick.rows, pick.cols, cx);
-        // A header or a first cell emptied: its comments take the new name.
         if let Some((table, old)) = guard {
             self.rename_scopes(table, old, cx);
         }
         true
     }
 
-    /// A click on a handle: "+" inserts, a handle takes its row or column (and drags it,
-    /// if moved), the corner takes the whole table.
     pub(super) fn grip_down(&mut self, table: usize, part: Part, at: Point<Pixels>, cx: &mut Context<Self>) {
         match part {
             Part::JoinCol(b) | Part::JoinRow(b) => {
@@ -246,7 +218,6 @@ impl Editor {
             }
             _ => {
                 self.pick_part(table, part, cx);
-                // The header stays on top: its row can be taken, not dragged.
                 if matches!(part, Part::Col(_) | Part::Row(1..)) {
                     self.moving = Some(Moving { table, part, from: at, to: None });
                 }
@@ -254,7 +225,6 @@ impl Editor {
         }
     }
 
-    /// The dragged handle is released on line `to`: the row or column lands there, and stays taken.
     pub(super) fn drop_part(&mut self, moving: Moving, cx: &mut Context<Self>) {
         let (Some(b), Some((range, rows, _))) = (moving.to, self.table_at(moving.table)) else {
             return;
@@ -280,8 +250,6 @@ impl Editor {
         }
     }
 
-    /// The text changed since the lines in `rows` were laid out (they are rebuilt at paint): their offsets
-    /// no longer fit `content`, so what looks at them must wait for the next frame.
     pub(super) fn stale(&self) -> bool {
         self.rows_revision != self.revision
     }
@@ -291,14 +259,11 @@ impl Editor {
         Bounds::new(self.origin + at, size(COPY_SIZE, COPY_SIZE))
     }
 
-    /// Start of the line whose copy button is under the pointer.
     pub(super) fn copy_at(&self, at: Point<Pixels>) -> Option<usize> {
         let row = self.rows.iter().find(|r| r.opens && self.copy_bounds(r).contains(&at))?;
         Some(row.start)
     }
 
-    /// The line opens a Mermaid block: it also carries the button that shows the diagram enlarged,
-    /// left of the copy one.
     pub(super) fn views(&self, row: &Row) -> bool {
         let line = &self.content[row.start..row.start + row.len];
         row.opens && md::is_mermaid_fence(line)
@@ -309,21 +274,16 @@ impl Editor {
         Bounds::new(copy.origin - point(COPY_SIZE + px(4.), px(0.)), copy.size)
     }
 
-    /// Start of the line whose "enlarge" button is under the pointer.
     pub(super) fn view_at(&self, at: Point<Pixels>) -> Option<usize> {
         let row = self.rows.iter().find(|r| self.views(r) && self.view_bounds(r).contains(&at))?;
         Some(row.start)
     }
 
-    /// Where the picture or figure of the row is drawn, in the window.
     pub(super) fn image_bounds(&self, row: &Row) -> Option<Bounds<Pixels>> {
         let (_, s) = row.image.as_ref()?;
         Some(Bounds::new(self.origin + point(px(0.), row.image_top()), *s))
     }
 
-    /// The "enlarge" button of a picture or SVG: in its top right corner, or, if it is too small to
-    /// hold it, beside it (at the right edge when the line is full). A formula has no background to
-    /// hide the button's place: it is always beside.
     pub(super) fn big_bounds(&self, row: &Row) -> Option<Bounds<Pixels>> {
         row.enlarge.as_ref()?;
         let image = self.image_bounds(row)?;
@@ -336,13 +296,11 @@ impl Editor {
         } else {
             point((s.width + px(4.)).min(self.width - COPY_SIZE), ((s.height - COPY_SIZE) / 2.).max(px(0.)))
         };
-        // A tall picture scrolled up keeps its button in view.
         let (low, high) = (self.viewport.top() + inset, image.top() + s.height.max(COPY_SIZE) - COPY_SIZE);
         let y = (image.origin.y + at.y).max(low).min(high);
         Some(Bounds::new(point(image.origin.x + at.x, y), size(COPY_SIZE, COPY_SIZE)))
     }
 
-    /// Start of the line whose picture, or whose "enlarge" button, is under the pointer.
     pub(super) fn big_at(&self, at: Point<Pixels>) -> Option<usize> {
         let over = |r: &&Row| {
             self.image_bounds(r).is_some_and(|b| b.contains(&at)) || self.big_bounds(r).is_some_and(|b| b.contains(&at))
@@ -350,7 +308,6 @@ impl Editor {
         self.rows.iter().filter(|r| r.enlarge.is_some()).find(over).map(|r| r.start)
     }
 
-    /// What the "enlarge" button under the pointer opens.
     fn big_source(&self, at: Point<Pixels>) -> Option<Source> {
         let row = self.rows.iter().find(|r| self.big_bounds(r).is_some_and(|b| b.contains(&at)))?;
         row.enlarge.clone()
@@ -365,7 +322,6 @@ impl Editor {
         self.clamp(row.start + row.index_at(local))
     }
 
-    /// Why the formula under `at` has no result, if it is in a table.
     pub(super) fn reason_at(&self, at: Point<Pixels>) -> Option<Rc<str>> {
         if !self.tables.iter().any(|(_, frame)| frame.contains(&at)) {
             return None;
@@ -380,17 +336,14 @@ impl Editor {
             return;
         }
         self.vim_click(cx);
-        // Picture, formula or figure enlarged, in the viewer.
         if let Some(source) = self.big_source(e.position) {
             return cx.emit(EditorEvent::View(source));
         }
-        // Mermaid diagram enlarged, in the viewer.
         if let Some(start) = self.view_at(e.position)
             && let Some(block) = md::code_block(&self.content, self.line_range(start).end + 1)
         {
             return cx.emit(EditorEvent::View(Source::Mermaid(self.content[block].to_string())));
         }
-        // Copy button, right of a code block's opening.
         if let Some(start) = self.copy_at(e.position)
             && let Some(block) = md::code_block(&self.content, self.line_range(start).end + 1)
         {
@@ -407,8 +360,6 @@ impl Editor {
             .detach();
             return cx.notify();
         }
-        // An embedded section: its source's name, or a double click, opens the note there; a click elsewhere in
-        // the frame puts the cursor on the line that says what it embeds.
         if let Some((row, embed, on_label)) = self.embed_at(e.position) {
             let (end, target) = (row.start + row.len, embed.target.clone());
             if on_label || e.click_count >= 2 {
@@ -421,7 +372,6 @@ impl Editor {
             return self.insert_table(cols, rows, cx);
         }
         self.grid = None;
-        // A block's handle: dragging it moves it, a click opens its menu; the "+" adds a block below.
         if let Some((grip, plus)) = self.handle_bounds()
             && let Some(block) = self.handled()
         {
@@ -433,11 +383,9 @@ impl Editor {
                 return cx.notify();
             }
         }
-        // A table's handles: take a row, a column or everything, insert at a line.
         if let Some((table, part)) = self.part_at(e.position) {
             return self.grip_down(table, part, e.position, cx);
         }
-        // A table's "+" buttons: a row at the end, or a column.
         if let Some((at, bar)) = self.plus_at(e.position)
             && let Some((range, mut rows, _)) = self.table_at(at)
         {
@@ -455,7 +403,6 @@ impl Editor {
         if e.modifiers.alt {
             return self.add_cursor(i, cx);
         }
-        // An ordinary click returns to a single cursor.
         self.more.clear();
         let lr = self.line_range(i);
         let line = &self.content[lr.clone()];
@@ -463,7 +410,6 @@ impl Editor {
         if e.modifiers.secondary(cx)
             && let Some((range, link)) = md::links(line).into_iter().find(|(r, _)| r.contains(&col))
         {
-            // A link to a heading or a block of a note opens the note there.
             let target = match &link {
                 Link::Wiki(_) => logic::embed::link_target(&line[range.start + 2..range.end - 2]),
                 Link::File(path) => logic::embed::link_target(path),
@@ -500,13 +446,10 @@ impl Editor {
         }
     }
 
-    /// Right click: the note's menu. Outside the selection, the cursor first moves under
-    /// the pointer, so that "Paste" and "Link" act where the click was.
     pub(super) fn menu_down(&mut self, e: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         if self.stale() {
             return;
         }
-        // On a table handle: it takes its row or column, and the menu speaks of it.
         if let Some((table, part)) = self.part_at(e.position)
             && matches!(part, Part::Col(_) | Part::Row(_) | Part::Corner)
         {
@@ -520,7 +463,6 @@ impl Editor {
         self.menu_at(i, e.position, false, cx);
     }
 
-    /// Shift+F10 or the Menu key: the note's menu, under the cursor.
     pub fn menu_at_cursor(&mut self, cx: &mut Context<Self>) {
         let i = self.sel.end;
         let at = self
@@ -530,7 +472,6 @@ impl Editor {
         self.menu_at(i, at, true, cx);
     }
 
-    /// The note's menu at `at`, for what is around byte `i`: a link, a comment; `keys`: opened from the keys.
     fn menu_at(&mut self, i: usize, at: Point<Pixels>, keys: bool, cx: &mut Context<Self>) {
         let lr = self.line_range(i);
         let link =
@@ -541,7 +482,6 @@ impl Editor {
         cx.emit(EditorEvent::Menu(at, link.map(|(_, link)| link), commented, keys));
     }
 
-    /// Word (or whole line) around byte `i`.
     pub(super) fn unit_at(&self, i: usize, by_line: bool) -> Range<usize> {
         let lr = self.line_range(i);
         if by_line {
@@ -555,8 +495,6 @@ impl Editor {
         lr.start + word.start..lr.start + word.end
     }
 
-    /// Dragging extends the selection to `i`; after a double or triple click,
-    /// by words or whole lines, the grabbed word or line staying selected.
     pub(super) fn drag_to(&mut self, i: usize, cx: &mut Context<Self>) {
         let Some((first, by_line)) = self.anchor.clone() else {
             return self.select_to(i, cx);
@@ -570,14 +508,9 @@ impl Editor {
     }
 
     pub(super) fn mouse_move(&mut self, e: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        // ponytail: `rows` is rebuilt at paint, so right after an edit its offsets are those of the old text and
-        // slicing `content` with them panics (a panic inside a window callback aborts the process on Windows).
-        // The event is dropped; the next frame lays out again and the pointer's next move is handled.
         if self.stale() {
             return;
         }
-        // A button released outside the window sends no `mouse_up`: we do not
-        // keep selecting with the pointer free.
         if self.selecting && e.pressed_button != Some(MouseButton::Left) {
             self.selecting = false;
         }
@@ -594,7 +527,6 @@ impl Editor {
             return self.drag_block(e.position, cx);
         }
         self.aim_block(e.position, cx);
-        // A dragged handle: the line where it would land follows the pointer, after a few pixels.
         if let Some(moving) = &mut self.moving {
             if e.pressed_button != Some(MouseButton::Left) {
                 self.moving = None;
@@ -630,7 +562,6 @@ impl Editor {
             self.grid_typed.clear();
             cx.notify();
         }
-        // A table shows its "+" buttons as soon as one gets close.
         let bar = self.plus_at(e.position);
         let near = |(range, frame): &(Range<usize>, Bounds<Pixels>)| {
             frame.dilate(px(20.)).contains(&e.position).then_some((range.start, None))
@@ -655,7 +586,6 @@ impl Editor {
     pub(super) fn scroll(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let delta = e.delta.pixel_delta(px(26.));
         self.aim_link(None, cx);
-        // Shift + wheel, or horizontal touchpad gesture: a table too wide scrolls.
         let (dx, dy) = if e.modifiers.shift { (delta.y, delta.x) } else { (delta.x, delta.y) };
         if let Some((range, _)) = self.tables.iter().find(|(_, frame)| frame.contains(&e.position)) {
             *self.table_x.entry(range.start).or_default() -= dx;

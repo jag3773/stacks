@@ -1,5 +1,3 @@
-//! The first entry of a new vault.
-
 use logic::lang::tr;
 
 use super::Doors;
@@ -11,8 +9,6 @@ use crate::{
     model::{Hash, Secrets},
 };
 
-/// Makes a vault in the bucket, with this device as its only member. The keys are kept first: without them, what is in
-/// the bucket could never be read.
 pub async fn begin(doors: &Doors, name: &str, access_key: &str, secret_key: &str) -> Result<Secrets, SyncError> {
     let chance = |e: std::io::Error| SyncError::Keys(e.to_string());
     let identity = Seeds::new(&*doors.chance).map_err(chance)?;

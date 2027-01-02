@@ -66,7 +66,6 @@ fn the_folder_answers_in_the_words_of_the_engine() {
     }
 }
 
-/// A disk unplugged leaves an empty folder where it was mounted: no file of the vault was deleted.
 #[test]
 fn another_folder_in_its_place_is_not_the_vault() {
     let (root, folder) = folder("replica-gone", &[("v/a.md", "a")]);
@@ -132,7 +131,6 @@ fn a_lock_left_by_a_killed_git_does_not_stop_sync_for_ever() {
     assert_eq!(folder.busy(), Some(Busy::Rebase));
 }
 
-/// The vault is a folder of a larger repository: its files hold the markers of a merge all the same.
 #[test]
 fn git_is_seen_at_work_from_a_folder_of_its_repository() {
     let (root, _) = folder("replica-folder-in-repository", &[("repo/Notes/a.md", "a"), ("repo/.git/HEAD", "")]);

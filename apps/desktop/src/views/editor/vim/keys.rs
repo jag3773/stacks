@@ -1,15 +1,10 @@
-//! The keys on their way in: caught before the shortcuts, given to `logic::vim`, or let through.
-
 use super::*;
 use gpui::Keystroke;
 use logic::vim::{EditOp, Key, KeyCode, feed, timeout};
 
-/// How long a key that may start a longer mapping waits for the next one.
 const WAIT: Duration = Duration::from_secs(1);
 
 impl Editor {
-    /// The keys typed while the note has the input, before any shortcut sees them. The fields around the note (its
-    /// properties, the search bar) have the input for themselves, and never come here.
     pub(in crate::views::editor) fn catch_keys(cx: &mut Context<Self>) -> Subscription {
         let me = cx.weak_entity();
         cx.intercept_keystrokes(move |event, window, cx| {
@@ -20,9 +15,7 @@ impl Editor {
         })
     }
 
-    /// Whether Vim took the key.
     fn vim_key(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        // Letters being composed belong to the input method.
         if self.marked.is_some() || self.vim.as_ref().is_none_or(|vim| vim.passing) {
             return false;
         }
@@ -31,14 +24,12 @@ impl Editor {
             return false;
         };
         let escape = key == Key::named(KeyCode::Escape);
-        // In insert mode Escape first closes what is open: a list of names, the search bar, the other cursors.
         if escape && !self.vim_commands() && self.cancel(cx) {
             return true;
         }
         self.feed_vim(Some(&key), Some(window), cx)
     }
 
-    /// Text that comes without a key, from an input method. In normal mode its letters are commands.
     pub(in crate::views::editor) fn vim_text(
         &mut self,
         text: &str,
@@ -56,19 +47,16 @@ impl Editor {
         true
     }
 
-    /// Whether what is typed goes to an input method first: not the commands.
     pub(in crate::views::editor) fn vim_reads_text(&self) -> bool {
         self.vim.is_none() || self.vim_state().is_some_and(|state| state.takes_text())
     }
 
-    /// Keys held for a mapping mean what they mean alone, now: the note is left, saved or clicked.
     pub(in crate::views::editor) fn flush_vim(&mut self, cx: &mut Context<Self>) {
         if self.vim_state().is_some_and(|state| state.waiting()) {
             self.feed_vim(None, None, cx);
         }
     }
 
-    /// Gives a key to Vim, or with none the end of the wait, and does what it asks. False when the key is not its.
     fn feed_vim(&mut self, key: Option<&Key>, window: Option<&mut Window>, cx: &mut Context<Self>) -> bool {
         if !self.own_vim(cx) {
             return false;
@@ -93,7 +81,6 @@ impl Editor {
         };
         let waiting = state.waiting();
         drop(state);
-        // Nothing for Vim to leave: Escape closes the search bar, or a message of the window.
         let idle = ops.is_empty() && !waiting && key == Some(&Key::named(KeyCode::Escape));
         let taken = self.carry_out(ops, inserting, key, window.is_some(), cx);
         if waiting && let Some(window) = window {
@@ -120,7 +107,6 @@ impl Editor {
         taken && !idle
     }
 
-    /// This editor takes the keys: the one that had them before goes back to normal mode.
     fn own_vim(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(vim) = &self.vim else { return false };
         if self.vim_state().is_some() {
@@ -140,7 +126,6 @@ impl Editor {
         true
     }
 
-    /// Tells Vim what was done without it since its last key.
     fn settle_vim(&mut self) {
         let base = self.vim_base();
         let Some(vim) = &mut self.vim else { return };
@@ -166,7 +151,6 @@ impl Editor {
     }
 }
 
-/// The window's name for a key a mapping leads to.
 pub(in crate::views::editor) fn stroke(key: &Key) -> Keystroke {
     let name = match key.code {
         KeyCode::Char(' ') => "space".to_string(),
@@ -190,7 +174,6 @@ pub(in crate::views::editor) fn stroke(key: &Key) -> Keystroke {
     Keystroke { modifiers, key: name, key_char: None }
 }
 
-/// The key goes to the window as if Vim mode were off.
 pub(in crate::views::editor) fn passes(op: &EditOp, key: Option<&Key>) -> bool {
     matches!(op, EditOp::Pass(passed) if Some(passed) == key)
 }

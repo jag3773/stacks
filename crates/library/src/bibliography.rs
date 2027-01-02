@@ -1,7 +1,3 @@
-//! A bibliography made from notes, as CSL-JSON, BibLaTeX or BibTeX. The same notes always give the same
-//! text (entries in the order of their citekeys, fields in one order), so that a file kept in git changes
-//! only where the library did.
-
 mod bibtex;
 
 use std::{collections::HashMap, fmt};
@@ -18,21 +14,18 @@ use crate::{
     text::as_text,
 };
 
-/// A note to cite or export, with its properties.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BibSource {
     pub path: VaultPath,
     pub properties: Vec<(String, PropertyValue)>,
 }
 
-/// Keeps the notes whose property holds one of the values.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BibFilter {
     pub property: String,
     pub values: Vec<String>,
 }
 
-/// What is wrong with a note of a bibliography.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BibProblem {
     pub path: VaultPath,
@@ -43,11 +36,8 @@ pub struct BibProblem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Problem {
     NoCitekey,
-    /// Another note, read first, has the same citekey.
     UsedBy(VaultPath),
-    /// The citekey has characters that break a BibTeX file.
     BadCitekey,
-    /// Fields its type needs, as `missing_fields` names them.
     Missing(Vec<&'static str>),
 }
 
@@ -75,12 +65,9 @@ impl fmt::Display for Problem {
 pub struct Bibliography {
     pub items: Vec<CslItem>,
     pub problems: Vec<BibProblem>,
-    /// How many notes the filter left out.
     pub filtered: usize,
 }
 
-/// The note's property holds one of the filter's values, whatever their case; links count as their target.
-/// Without a filter, every note passes.
 pub fn matches_filter(properties: &[(String, PropertyValue)], filter: Option<&BibFilter>) -> bool {
     let value = |s: &str| plain_text(s).to_lowercase();
     let Some(filter) = filter.filter(|f| !trim(&f.property).is_empty()) else { return true };
@@ -94,20 +81,16 @@ pub fn matches_filter(properties: &[(String, PropertyValue)], filter: Option<&Bi
         }
 }
 
-/// Reads "status: queued, reading". `None` for a text that is not a filter.
 pub fn parse_filter(text: &str) -> Option<BibFilter> {
     let m = re!(r"^\s*([^:]+):(.*)$").captures(text)?;
     let values: Vec<String> = m[2].split(',').map(trim).filter(|v| !v.is_empty()).map(str::to_string).collect();
     (!values.is_empty()).then(|| BibFilter { property: trim(&m[1]).to_string(), values })
 }
 
-/// The order of JavaScript's `<`, so that the plugin and the app write the same file.
 fn js_order(a: &str, b: &str) -> std::cmp::Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }
 
-/// The records of the notes, in the order of their citekeys, and what is wrong with them. Of two notes
-/// with one citekey, whatever its case, the first by path is kept.
 pub fn build_bibliography(sources: &[BibSource], names: &PropertyNames, filter: Option<&BibFilter>) -> Bibliography {
     let mut out = Bibliography::default();
     let mut seen: HashMap<String, &VaultPath> = HashMap::new();
@@ -152,6 +135,5 @@ pub fn render(items: &[CslItem], format: BibFormat) -> String {
 }
 
 pub fn to_csl_json(items: &[CslItem]) -> String {
-    // The records are plain texts and numbers: nothing in them can fail to be written.
     serde_json::to_string_pretty(items).unwrap_or_default() + "\n"
 }

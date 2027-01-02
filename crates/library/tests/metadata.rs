@@ -1,6 +1,3 @@
-//! What each service's answer gives. The cases of the plugin's `metadata.test.ts`, and of its
-//! `scholarly.test.ts` on PubMed.
-
 use library::{
     metadata::{
         arxiv::parse_arxiv,
@@ -87,7 +84,6 @@ fn csl_names_keep_their_parts_and_fields_their_first_value() {
     assert_eq!((r.issn.as_deref(), r.year, r.doi.as_deref()), (Some("1234-5678"), Some(1999), Some("10.1/x")));
 }
 
-/// doi.org writes one text where Crossref writes a list.
 #[test]
 fn identifiers_are_read_from_a_text_and_from_a_list() {
     let read = |work, from| parse_csl(&work, "10.1/x", from).unwrap();

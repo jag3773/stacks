@@ -1,15 +1,12 @@
-//! The PDF of a source: found, read, and the command of the settings that needs a yes.
-
 use super::*;
 use crate::views::library::{ask::Ask, dialog::Step, find_pdf::FindPdf, report::ReportView};
 
 const NOTE: &str = "References/a.md";
 const PDF: &str = "References/attachments/a.pdf";
 
-/// A source, with its PDF if `pdf` is given, shown in the pane.
 fn source(root: &Path, shell: &Entity<Shell>, pdf: Option<Vec<u8>>, cx: &mut Cx) {
     let attached = if pdf.is_some() { "attachments: [\"[[a.pdf]]\"]\n" } else { "" };
-    write(root, NOTE, &format!("---\ncitekey: a\ndoi: 10.5555/quiet\n{attached}---\nMoi.\n"));
+    write(root, NOTE, &format!("---\ncitekey: a\ndoi: 10.5555/quiet\n{attached}---\nMine.\n"));
     if let Some(pdf) = pdf {
         fs::create_dir_all(root.join("References/attachments")).unwrap();
         fs::write(root.join(PDF), pdf).unwrap();
@@ -28,7 +25,6 @@ fn note(root: &Path) -> String {
     fs::read_to_string(root.join(NOTE)).unwrap()
 }
 
-/// Commands on a source say what they need when none is open.
 #[gpui::test]
 fn a_command_on_a_source_asks_for_one(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "pdf-none");
@@ -38,11 +34,10 @@ fn a_command_on_a_source_asks_for_one(cx: &mut TestAppContext) {
     for command in [Shell::find_pdf, Shell::extract_note, Shell::send_to_tablet] {
         shell.update(cx, |s, _| s.toasts.clear());
         act(&shell, cx, command);
-        assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Ouvrez d'abord une note de référence")));
+        assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Open a reference note first")));
     }
 }
 
-/// An open copy is offered, and downloaded only once chosen; a page that is no PDF is refused and leaves the dialog.
 #[gpui::test]
 fn a_pdf_is_found_and_attached(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "pdf-find");
@@ -51,18 +46,18 @@ fn a_pdf_is_found_and_attached(cx: &mut TestAppContext) {
     let server = server::serve(move |path| {
         if path.starts_with("api.unpaywall.org") {
             return server::json(
-                r#"{"is_oa": true, "best_oa_location": {"url_for_pdf": "https://faux.example/a.pdf", "host_type": "publisher"},
-                "oa_locations": [{"url_for_pdf": "https://faux.example/a.pdf", "host_type": "publisher"},
-                {"url_for_pdf": "https://vrai.example/a.pdf", "host_type": "repository"}]}"#,
+                r#"{"is_oa": true, "best_oa_location": {"url_for_pdf": "https://fake.example/a.pdf", "host_type": "publisher"},
+                "oa_locations": [{"url_for_pdf": "https://fake.example/a.pdf", "host_type": "publisher"},
+                {"url_for_pdf": "https://true.example/a.pdf", "host_type": "repository"}]}"#,
             );
         }
         match path {
-            "vrai.example/a.pdf" => Some((200, "application/pdf", served.clone())),
-            "faux.example/a.pdf" => Some((200, "text/html", "<html>Payez</html>".into())),
+            "true.example/a.pdf" => Some((200, "application/pdf", served.clone())),
+            "fake.example/a.pdf" => Some((200, "text/html", "<html>Pay up</html>".into())),
             _ => server::not_found(),
         }
     });
-    settings(&root, r#"{"crossrefMailto": "moi@exemple.org"}"#, cx);
+    settings(&root, r#"{"crossrefMailto": "me@example.org"}"#, cx);
     source(&root, &shell, None, cx);
     ask(&shell, &server, cx);
     act(&shell, cx, Shell::find_pdf);
@@ -77,11 +72,10 @@ fn a_pdf_is_found_and_attached(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down enter");
     until("attached", cx, |cx| shell.read_with(cx, |s, _| s.dialog.is_none()));
     assert_eq!(fs::read(root.join(PDF)).unwrap(), pdf.as_bytes());
-    assert!(note(&root).contains("[[a.pdf]]") && note(&root).ends_with("Moi.\n"));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "a.pdf joint à a")));
+    assert!(note(&root).contains("[[a.pdf]]") && note(&root).ends_with("Mine.\n"));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Done, "a.pdf attached to a")));
 }
 
-/// The highlights go in the note, once, and what the reader wrote stays.
 #[gpui::test]
 fn highlights_go_in_the_note(cx: &mut TestAppContext) {
     if !made::pdfium() {
@@ -93,31 +87,29 @@ fn highlights_go_in_the_note(cx: &mut TestAppContext) {
     act(&shell, cx, Shell::extract_note);
     until("read", cx, |_| note(&root).contains("quick brown"));
     let text = note(&root);
-    assert!(text.contains("Moi.\n"));
+    assert!(text.contains("Mine.\n"));
     act(&shell, cx, Shell::extract_note);
     until("read again", cx, |cx| shell.read_with(cx, |s, _| !s.library_may_rename()));
     assert_eq!(note(&root), text);
-    // Several, from the list.
-    let sources = vec![store::VaultPath::new(NOTE).unwrap(), store::VaultPath::new("References/rien.md").unwrap()];
-    write(&root, "References/rien.md", "---\ncitekey: rien\n---\n");
+    let sources = vec![store::VaultPath::new(NOTE).unwrap(), store::VaultPath::new("References/none.md").unwrap()];
+    write(&root, "References/none.md", "---\ncitekey: none\n---\n");
     watch(cx);
     shell.update_in(cx, |s, window, cx| s.extract_notes(sources, window, cx));
     until("a report", cx, |cx| shell.read_with(cx, |s, _| s.dialog_of::<ReportView>().is_some()));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "1 PDF lu sur 2")), "not all: no green check");
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "1 PDF read of 2")), "not all: no green check");
 }
 
-/// Nothing could be read: one message, which is a failure, for one source as for several.
 #[gpui::test]
 fn no_pdf_read_is_a_failure(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "pdf-none-read");
     source(&root, &shell, None, cx);
-    write(&root, "References/rien.md", "---\ncitekey: rien\n---\n");
+    write(&root, "References/none.md", "---\ncitekey: none\n---\n");
     watch(cx);
     let at = |name: &str| store::VaultPath::new(name).unwrap();
-    let two = vec![at(NOTE), at("References/rien.md")];
+    let two = vec![at(NOTE), at("References/none.md")];
     shell.update_in(cx, |s, window, cx| s.extract_notes(two, window, cx));
     until("a report", cx, |cx| shell.read_with(cx, |s, _| s.dialog_of::<ReportView>().is_some()));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "0 PDF lu sur 2")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Failed, "0 PDFs read of 2")));
     shell.update(cx, |s, _| s.toasts.clear());
     shell.update_in(cx, |s, window, cx| s.extract_notes(vec![at(NOTE)], window, cx));
     until("the end", cx, |cx| shell.read_with(cx, |s, _| s.toasts.iter().any(|toast| toast.job.is_none())));
@@ -125,15 +117,13 @@ fn no_pdf_read_is_a_failure(cx: &mut TestAppContext) {
     assert_eq!(tones, [Tone::Failed]);
 }
 
-/// Completed by its command, a note comes back as it was, its name too, as after a batch.
 #[gpui::test]
 fn a_completed_source_is_taken_back(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "pdf-complete");
-    // Or the app would complete it by itself first.
     settings(&root, r#"{"app": {"automations": false}}"#, cx);
     let server = crossref();
     ask(&shell, &server, cx);
-    write(&root, "References/x.md", "---\ndoi: 10.5555/quiet\n---\nMoi.\n");
+    write(&root, "References/x.md", "---\ndoi: 10.5555/quiet\n---\nMine.\n");
     watch(cx);
     shell.update_in(cx, |s, window, cx| s.open(&root.join("References/x.md"), window, cx));
     settle(cx);
@@ -141,11 +131,10 @@ fn a_completed_source_is_taken_back(cx: &mut TestAppContext) {
     message(&shell, Tone::Done, "quistQuietHarbours2020", cx);
     assert!(!root.join("References/x.md").exists());
     click("toast-undo", cx);
-    message(&shell, Tone::Done, "Annulé", cx);
-    assert_eq!(fs::read_to_string(root.join("References/x.md")).unwrap(), "---\ndoi: 10.5555/quiet\n---\nMoi.\n");
+    message(&shell, Tone::Done, "Undone", cx);
+    assert_eq!(fs::read_to_string(root.join("References/x.md")).unwrap(), "---\ndoi: 10.5555/quiet\n---\nMine.\n");
 }
 
-/// The settings' command comes with the vault: it runs only after a yes, asked once on this computer.
 #[cfg(unix)]
 #[gpui::test]
 fn a_command_of_the_vault_needs_a_yes(cx: &mut TestAppContext) {
@@ -153,15 +142,14 @@ fn a_command_of_the_vault_needs_a_yes(cx: &mut TestAppContext) {
         return;
     }
     let (root, shell, cx, _config) = start(cx, "pdf-command");
-    let ran = root.join("lancée");
+    let ran = root.join("café");
     let command = format!("touch '{}' && cp {{in}} {{out}}", ran.display());
     settings(&root, &format!(r#"{{"preExtractionCommand": "{command}", "extractOnPdfSave": true}}"#), cx);
     source(&root, &shell, Some(paper(false)), cx);
     ask(&shell, &server::empty(), cx);
     pass(1000, cx);
-    // A PDF saved by another program: the app says that it waits, once.
     fs::write(root.join(PDF), paper(true)).unwrap();
-    by_itself("offered", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Failed, "lancent une commande")));
+    by_itself("offered", cx, |cx| shell.read_with(cx, |s, _| s.told(Tone::Failed, "run a command on them")));
     assert!(!ran.exists() && !note(&root).contains("quick brown"));
     act(&shell, cx, Shell::extract_note);
     assert!(shell.read_with(cx, |s, _| s.dialog_of::<Ask>().is_some()));
@@ -174,7 +162,6 @@ fn a_command_of_the_vault_needs_a_yes(cx: &mut TestAppContext) {
     press_button(2, cx);
     until("read", cx, |_| note(&root).contains("quick brown"));
     assert!(ran.exists());
-    // Allowed, it is not asked again, and a saved PDF is read by itself; its own writing starts nothing.
     fs::remove_file(&ran).unwrap();
     fs::write(root.join(NOTE), "---\ncitekey: a\nattachments: [\"[[a.pdf]]\"]\n---\n").unwrap();
     for _ in 0..5 {

@@ -1,7 +1,3 @@
-//! The health of the library, as a page: what the check found, by kind, each line with what puts it right
-//! (`library_health_rows.rs`). It is looked at again while the page is open, whenever the vault or the settings
-//! change; nothing is written but by its buttons.
-
 use std::collections::HashSet;
 
 use ::library::{
@@ -25,16 +21,13 @@ use crate::ui::{
 };
 use library_jobs::Finished;
 
-/// Lines drawn of each kind. The report saved as a note has them all.
 const SHOWN: usize = 200;
 
-/// What the page of the library holds, beside what every health page does.
 #[derive(Default)]
 pub(super) struct LibraryHealth {
     pub(super) report: Option<Arc<HealthReport>>,
     fault: Option<String>,
     folded: HashSet<&'static str>,
-    /// The state of the index and the settings it was looked at in.
     of: Option<(u64, Arc<Settings>)>,
     looking: bool,
 }
@@ -43,7 +36,6 @@ pub(super) fn title() -> &'static str {
     tr("Library health", "Santé de la bibliothèque")
 }
 
-/// A button of the page, reached with Tab. The caller adds the click.
 fn act(id: String, label: String, main: bool, t: Theme) -> Stateful<Div> {
     let name = gpui::SharedString::from(id.clone());
     pill(t, main)
@@ -62,7 +54,6 @@ fn act(id: String, label: String, main: bool, t: Theme) -> Stateful<Div> {
 }
 
 impl Shell {
-    /// Opens the page, or brings back the tab that shows it.
     pub(super) fn open_library_health(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shelf_or_say(cx).is_none() {
             return;
@@ -98,7 +89,6 @@ impl Shell {
         self.panes.iter_mut().find_map(|pane| pane.health_mut()?.library.as_mut())
     }
 
-    /// Looks again if the page is open and the vault or the settings changed. One look at a time.
     pub(super) fn check_library(&mut self, cx: &mut Context<Self>) {
         let (state, Some(shelf)) = (self.indexing.state, self.library.shelf.clone()) else { return };
         let settings = shelf.library.settings();
@@ -120,7 +110,6 @@ impl Shell {
                         Ok(report) => (page.report, page.fault) = (Some(Arc::new(report)), None),
                         Err(why) => page.fault = Some(why.to_string()),
                     }
-                    // What changed meanwhile.
                     this.check_library(cx);
                 }
                 cx.notify();
@@ -146,10 +135,8 @@ impl Shell {
         }
     }
 
-    /// The report as a note, beside the references folder, over the last one.
     fn save_report(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(report) = self.library_page().and_then(|page| page.report.clone()) else { return };
-        // The last report may be open.
         if !self.ready_for_library(None, cx) {
             return;
         }

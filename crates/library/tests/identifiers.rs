@@ -1,6 +1,3 @@
-//! Identifiers, ported from the plugin's `identifiers.test.ts`. Its cases on templates and file names
-//! are in `template.rs`.
-
 use library::identifiers::{
     Identifier, IdentifierKind::*, canonical_isbn, detect_identifier, find_identifier_in_text, normalize_doi,
     normalize_isbn, pubmed_id_from_url,

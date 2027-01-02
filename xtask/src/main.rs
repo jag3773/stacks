@@ -1,9 +1,6 @@
-//! Repository chores: `cargo xtask make-vault` writes a vault to measure and test with, `cargo xtask pdfium`
-//! fetches the PDF library, `cargo xtask parabloom` the program that expands highlights, `cargo xtask licences` gathers the licences a package ships.
-
-// These write into an empty folder or under `target`, never into a user's vault.
 #![allow(clippy::disallowed_methods)]
 
+mod comments;
 mod download;
 mod licences;
 mod make_vault;
@@ -13,6 +10,7 @@ mod pdfium;
 use licences::Of;
 
 const USAGE: &str = "usage: cargo xtask make-vault [--notes 21000] [--refs 3000] [--seed 1] <empty folder>
+       cargo xtask comments
        cargo xtask pdfium
        cargo xtask parabloom
        cargo xtask parabloom-source <folder>
@@ -30,6 +28,7 @@ fn main() {
 fn run(args: &[String]) -> Result<(), String> {
     match args.split_first().map(|(name, rest)| (name.as_str(), rest)) {
         Some(("make-vault", rest)) => make_vault(rest),
+        Some(("comments", [])) => comments::check(),
         Some(("pdfium", [])) => pdfium::fetch(),
         Some(("parabloom", [])) => parabloom::fetch(),
         Some(("parabloom-source", [to])) => parabloom::source(to.as_ref()),

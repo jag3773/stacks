@@ -1,5 +1,3 @@
-//! Filters: which rows they keep, and which expressions they say they do not know.
-
 use std::cmp::Ordering;
 
 use logic::{
@@ -34,7 +32,6 @@ fn expr(s: &str) -> BaseFilter {
     BaseFilter::Expr(s.into())
 }
 
-/// Whether a note with these properties passes the expression, which must be one we know.
 fn keeps(yaml: &str, filter: &str) -> bool {
     assert_eq!(unsupported(&expr(filter)), Vec::<String>::new(), "{filter}");
     evaluate(&expr(filter), &note("Refs/a.md", yaml))
@@ -166,7 +163,7 @@ fn quoting() {
     assert!(keeps("a: \"x && y || (z\"", r#"a == "x && y || (z""#));
     assert!(keeps("a: it's", r#"a == "it's""#) && keeps("a: it's", r"a == 'it\'s'"));
     assert!(keeps(r#"a: say "hi""#, r#"a == "say \"hi\"""#) && keeps("a: 'c:\\d'", r#"a == "c:\\d""#));
-    assert!(keeps("Prénom: Zoé", r#"Prénom == "Zoé""#));
+    assert!(keeps("Résumé: Zoë", r#"Résumé == "Zoë""#));
 }
 
 #[test]

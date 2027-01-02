@@ -1,5 +1,3 @@
-//! The two pages of « Insert citation »: the sources found with those picked, and the page of each.
-
 use gpui::{Context, Focusable, Modifiers, Window, div, prelude::*};
 use logic::lang::tr;
 

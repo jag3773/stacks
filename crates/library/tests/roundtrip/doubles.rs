@@ -1,5 +1,3 @@
-//! The tablet folder, the reader, the extraction and the user, in memory.
-
 use std::{collections::BTreeMap, sync::Mutex};
 
 use futures::{FutureExt, future::BoxFuture};
@@ -19,9 +17,7 @@ type During = Box<dyn Fn() + Send + Sync>;
 #[derive(Default)]
 pub struct FakeHost {
     pub files: Mutex<BTreeMap<String, (Vec<u8>, u64)>>,
-    /// A time that only goes forward.
     ticks: Mutex<u64>,
-    /// A sync that never ends: every look sees another time.
     pub never_settles: bool,
     pub program: Option<Program>,
 }
@@ -34,7 +30,6 @@ impl FakeHost {
     pub fn write(&self, path: &str, bytes: &[u8]) {
         let mut ticks = self.ticks.lock().unwrap();
         *ticks += 1000;
-        // After any time of the vault.
         let time = 4_000_000_000_000 + *ticks;
         self.files.lock().unwrap().insert(path.to_string(), (bytes.to_vec(), time));
     }
@@ -94,7 +89,6 @@ impl TabletHost for FakeHost {
     }
 }
 
-/// The two paths of a command `'in' 'out'`.
 pub fn paths_of(command: &str) -> (String, String) {
     let mut paths = command.split('\'').filter(|part| part.starts_with('/')).map(str::to_string);
     (paths.next().unwrap(), paths.next().unwrap())
@@ -123,19 +117,23 @@ impl PdfReader for FakeReader {
     }
 }
 
-/// Writes only the count of annotations in the note.
 pub struct FakeExtraction {
     pub library: Library,
     pub fails: bool,
 }
 
 impl Extraction for FakeExtraction {
-    fn extract<'a>(&'a self, note: &'a VaultPath, pdf: &'a [u8]) -> BoxFuture<'a, Result<String, LibraryError>> {
+    fn extract<'a>(
+        &'a self,
+        note: &'a VaultPath,
+        _: &'a VaultPath,
+        bytes: &'a [u8],
+    ) -> BoxFuture<'a, Result<String, LibraryError>> {
         async move {
             if self.fails {
                 return Err(LibraryError::Io("no room".into()));
             }
-            let count = FakeReader.annotations(pdf).map_or(0, |read| read.pages[0].annotations.len());
+            let count = FakeReader.annotations(bytes).map_or(0, |read| read.pages[0].annotations.len());
             let set = self.library.edit_properties(note, |p| {
                 p.set("highlights", count.to_string().as_str().into());
                 Ok(())
@@ -152,7 +150,6 @@ pub struct FakeUi {
     pub notices: Mutex<Vec<String>>,
     pub conflicts: Mutex<Vec<ConflictInfo>>,
     pub choice: Mutex<Option<ConflictChoice>>,
-    /// Runs while the question is open.
     pub while_open: Mutex<Option<During>>,
 }
 

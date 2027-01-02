@@ -1,15 +1,9 @@
-//! Files made once and never changed, in a folder that several computers may share: a network disk, a USB disk. They are
-//! the objects of a sync bucket kept in a folder, not files of a vault.
-
 use std::{fs, io, io::Write, path::Path};
 
 use platform::atomic::place;
 
 use crate::fs::rename_once;
 
-/// Writes the file whole, in folders made under `root` if needed, unless one has this name already. Says whether it did:
-/// of several computers at once, one is told yes. `root` itself is never made: its disk may only be unplugged. An error
-/// where the disk cannot promise it.
 pub fn create_once(root: &Path, file: &Path, bytes: &[u8]) -> io::Result<bool> {
     let inside = file.parent().and_then(|dir| dir.strip_prefix(root).ok()).ok_or(io::ErrorKind::InvalidInput)?;
     let mut dir = root.to_path_buf();
@@ -21,7 +15,6 @@ pub fn create_once(root: &Path, file: &Path, bytes: &[u8]) -> io::Result<bool> {
             Err(_) => {}
         }
     }
-    // Most often told without writing anything.
     if file.symlink_metadata().is_ok() {
         return Ok(false);
     }
@@ -38,7 +31,6 @@ pub fn create_once(root: &Path, file: &Path, bytes: &[u8]) -> io::Result<bool> {
     )
 }
 
-/// Fine if it was not there.
 pub fn remove(file: &Path) -> io::Result<()> {
     match fs::remove_file(file) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),

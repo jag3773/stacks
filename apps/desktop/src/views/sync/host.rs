@@ -1,5 +1,3 @@
-//! « Add a device »: the code to give it, then its name and the number to compare. Enter never lets a device in.
-
 use std::rc::Rc;
 
 use gpui::{ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, Window, div, prelude::*};
@@ -21,15 +19,11 @@ use crate::{
     },
 };
 
-/// The side of the picture of the code, in which one square is two to three pixels.
 const PICTURE: f32 = 260.;
 
 pub enum HostEvent {
-    /// The number is the same on both screens.
     Admit,
-    /// It is not, or nobody asked for this.
     Refuse,
-    /// Another code: this one was used, or is too old.
     Again,
     Cancel,
 }
@@ -38,11 +32,8 @@ pub struct Host {
     card: FocusHandle,
     code: Option<Zeroizing<String>>,
     picture: Option<Rc<Squares>>,
-    /// What was put on the clipboard: taken back once the code is of no more use.
     copied: Option<Zeroizing<String>>,
-    /// Whole minutes the code is still good for.
     left: i64,
-    /// Who asks, and the number of its screen.
     guest: Option<(String, String)>,
     pub step: Step,
     theme: Theme,
@@ -71,9 +62,6 @@ impl Host {
         cx.notify();
     }
 
-    /// The code opens the bucket for as long as the access key in it does: it is not left on the clipboard. What was
-    /// copied since stays.
-    // ponytail: a program that keeps the history of the clipboard has it all the same. The guide says so.
     fn take_back(&mut self, cx: &mut gpui::App) {
         let Some(code) = self.copied.take() else { return };
         if cx.read_from_clipboard().and_then(|item| item.text()).is_some_and(|text| text == *code) {
@@ -88,7 +76,6 @@ impl Host {
         }
     }
 
-    /// A device used the code: it is good for nothing more, and no longer shown.
     pub fn ask(&mut self, name: String, number: String, cx: &mut Context<Self>) {
         (self.code, self.picture) = (None, None);
         self.take_back(cx);
@@ -132,7 +119,11 @@ impl Host {
             .text_size(t.font_small())
             .child(code.to_string());
         let picture = self.picture.clone().map(|code| {
-            div().debug_selector(|| "sync-qr".into()).flex().justify_center().child(qr::draw(code, PICTURE, t))
+            div()
+                .debug_selector(|| "sync-qr".into())
+                .flex()
+                .justify_center()
+                .child(qr::draw_dark_on_light(code, PICTURE, t))
         });
         let line = div().flex().items_center().gap(t.px(12.)).child(copy).child(aside(left, t));
         div().flex().flex_col().gap(t.px(12.)).child(why).children(picture).child(text).child(line)
@@ -181,9 +172,7 @@ impl Render for Host {
             buttons.push(again.on_click(cx.listener(|_, _, _, cx| cx.emit(HostEvent::Again))).into_any_element());
         }
         frame("sync-host", tr("Add a device", "Ajouter un appareil"), body, &self.step, buttons, &self.card, t)
-            // Escape on the question is a refusal: what was asked must not stay open.
             .on_action(cx.listener(|this, _: &Dismiss, _, cx| {
-                // After the yes there is nothing left to refuse.
                 let asked = this.guest.is_some() && !matches!(this.step, Step::Running(_));
                 cx.emit(if asked { HostEvent::Refuse } else { HostEvent::Cancel })
             }))

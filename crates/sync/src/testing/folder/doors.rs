@@ -1,5 +1,3 @@
-//! The folder in memory, as the engine sees it.
-
 use std::io::{self, Cursor, Read, Write};
 
 use logic::{
@@ -20,7 +18,6 @@ use crate::{
 };
 
 impl MemoryFolder {
-    /// The folder can be asked about `p`.
     fn reach(&self, disk: &Disk, p: &VaultPath) -> Result<(), FolderError> {
         if !self.power.is_on() {
             return Err(FolderError::Io(p.clone(), CUT.to_string()));
@@ -34,7 +31,6 @@ impl MemoryFolder {
         Ok(())
     }
 
-    /// One change: another program has its moment, then `step` looks and acts with nobody in between.
     fn mutate<T>(
         &self,
         p: &VaultPath,
@@ -51,7 +47,6 @@ impl MemoryFolder {
             hook(self);
         }
         let mut disk = self.disk();
-        // Again: the hook may have cut the power or unplugged the disk.
         self.reach(&disk, p)?;
         let done = step(&mut disk)?;
         self.power.spend();
@@ -82,7 +77,6 @@ impl MemoryFolder {
     }
 }
 
-/// `folder`, or one it is in, is left out whole: a real scan does not enter it.
 fn pruned(rules: &Rules, folder: &VaultPath) -> bool {
     !folder.is_root() && (1..).map_while(|n| first_parts(folder, n)).any(|part| rules.prunes(&part))
 }
@@ -109,7 +103,6 @@ impl Folder for MemoryFolder {
         Ok(!disk.taken(p, None))
     }
 
-    /// What is read is the content of this moment, whatever is written after.
     fn open(&self, p: &VaultPath) -> Result<Box<dyn Read + Send>, FolderError> {
         self.reach(&self.disk(), p)?;
         let hook = {
@@ -131,15 +124,12 @@ impl Folder for MemoryFolder {
         let disk = self.disk();
         self.reach(&disk, p)?;
         disk.holds(p)?;
-        // Told before everything is received, where it can be.
         if disk.taken(p, Some(p)) {
             return Err(FolderError::Taken(p.clone()));
         }
         Ok(Box::new(Filling { folder: self.clone(), path: p.clone(), bytes: Vec::new() }))
     }
 
-    /// As `store` does it: a move that was done already, by a run killed before it knew, is done; and a folder whose
-    /// letters change on a disk of one case takes along all it holds.
     fn rename(&self, from: &VaultPath, to: &VaultPath, expect: Hash) -> Result<Look, FolderError> {
         self.mutate(from, |disk| {
             self.reach(disk, to)?;
@@ -182,8 +172,6 @@ impl Disk {
         if cannot { Err(FolderError::CannotHold(p.clone())) } else { Ok(()) }
     }
 
-    /// Gives the folders of `from` the letters they have in `to`, as far as they are the same ones, and says where the
-    /// file is then.
     fn respell_folders(&mut self, from: &VaultPath, to: &VaultPath) -> VaultPath {
         let mut from = from.clone();
         for n in 1.. {
@@ -201,14 +189,12 @@ impl Disk {
         from
     }
 
-    /// `p` is there and still has this content.
     fn expect(&self, p: &VaultPath, hash: Hash) -> Result<(), FolderError> {
         let file = self.files.get(p).ok_or_else(|| FolderError::NotFound(p.clone()))?;
         if sha256(&file.bytes) == hash { Ok(()) } else { Err(FolderError::Changed(p.clone())) }
     }
 }
 
-/// A file being filled. It is nowhere in the folder until `place`.
 struct Filling {
     folder: MemoryFolder,
     path: VaultPath,
@@ -240,7 +226,6 @@ impl Staged for Filling {
             match expect {
                 Expect::Absent if disk.taken(&path, None) => return Err(FolderError::Taken(path.clone())),
                 Expect::Absent => {}
-                // Gone is changed too: it is not the file expected any more.
                 Expect::Holds(hash) => {
                     disk.expect(&path, hash).map_err(|_| FolderError::Changed(path.clone()))?;
                 }

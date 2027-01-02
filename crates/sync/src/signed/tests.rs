@@ -1,5 +1,3 @@
-//! The form itself. Whose entries and snapshots count is tested in `log` and `snapshot`.
-
 use super::*;
 use crate::{
     crypto::identity::Seeds,
@@ -39,7 +37,6 @@ fn it_opens_in_its_own_spot_and_with_its_own_key_only() {
     assert!(SPOT.open(&bytes, &[8; 32]).is_none());
 }
 
-/// Someone with the key seals again, elsewhere, what another device signed.
 #[test]
 fn a_signature_is_good_for_one_spot_only() {
     let (writer, packed) = (device(1), deflate(b"{}").unwrap());
@@ -69,7 +66,6 @@ fn an_object_cut_short_or_changed_by_one_bit_does_not_open() {
     }
 }
 
-/// Only who has the key can make these.
 #[test]
 fn a_body_cut_short_before_it_was_sealed_names_no_writer() {
     let (writer, packed) = (device(1), deflate(b"{\"a\":1}").unwrap());
@@ -80,12 +76,10 @@ fn a_body_cut_short_before_it_was_sealed_names_no_writer() {
         SPOT.open(&sealed, &SECRET).is_some_and(|opened| opened.is_by(&member))
     };
     assert!(is_good(&whole));
-    // Every length up to the signature, and some within it: each costs a check.
     for length in (0..packed.len() + 8).chain((0..whole.len()).step_by(41)).chain([whole.len() - 1]) {
         assert!(!is_good(&whole[..length]), "{length}");
     }
     assert!(!is_good(&[&whole[..], b"\0"].concat()));
-    // A length far beyond what follows it.
     assert!(!is_good(&[&u32::MAX.to_le_bytes()[..], &whole[4..]].concat()));
 }
 

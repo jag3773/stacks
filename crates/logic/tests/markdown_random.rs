@@ -1,6 +1,3 @@
-//! Notes made of random pieces of Markdown: reading never panics, what it finds is on the bounds of characters,
-//! and a rewrite changes the links and nothing else.
-
 use logic::markdown::{self as md, LinkStyle, Reading};
 
 const PIECES: &[&str] = &[
@@ -77,7 +74,6 @@ const PIECES: &[&str] = &[
     "\u{a0}",
 ];
 
-/// A small generator with a fixed seed: the same notes at every run.
 struct Random(u64);
 
 impl Random {
@@ -95,7 +91,6 @@ impl Random {
     }
 }
 
-/// Everything found is a piece of the text, in order and apart, a picture inside a link aside.
 fn check(text: &str, reading: &Reading) {
     let mut end = 0;
     for link in &reading.references {
@@ -161,7 +156,6 @@ fn a_rewrite_changes_the_links_and_nothing_else() {
             hit(&link.target).then(|| (link.target.replacen('a', new, 1), anchor))
         });
         let (before, after) = (md::read(&text), md::read(&out));
-        // The same links, in the same places, with their names changed.
         assert_eq!(before.references.len(), after.references.len(), "{text:?} gave {out:?}");
         assert_eq!((before.tags.len(), before.footnotes.len()), (after.tags.len(), after.footnotes.len()), "{text:?}");
         let (mut was, mut is, mut renamed) = (0, 0, 0);
@@ -190,7 +184,6 @@ fn a_rewrite_changes_the_links_and_nothing_else() {
     assert!(changed > 5_000 && left > 5_000, "{changed} changed, {left} notes left");
 }
 
-/// A long note of marks that nothing closes is read in one go: no mark looks at the whole rest again.
 #[test]
 fn marks_never_closed_cost_little() {
     let pieces = [
@@ -236,7 +229,6 @@ fn marks_never_closed_cost_little() {
             md::walk(&text).count();
             start.elapsed()
         };
-        // Well under a second in a debug build. A busy machine can double one try, not three in a row.
         let tries: Vec<_> = std::iter::repeat_with(time).take(3).take_while(|took| took.as_secs() >= 3).collect();
         assert!(tries.len() < 3, "{piece:?} took {tries:?}");
     }

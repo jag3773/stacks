@@ -1,5 +1,3 @@
-//! A device's memory and its keys, kept in memory: they can fail, and be lost.
-
 use std::{
     collections::BTreeMap,
     fmt::Debug,
@@ -14,7 +12,6 @@ use crate::{
     model::{Changes, Saved, Secrets},
 };
 
-/// What a device remembers. Clones are the same memory: one goes to the engine, one stays with the test.
 #[derive(Clone, Debug, Default)]
 pub struct MemoryState {
     inside: Arc<Mutex<Remembered>>,
@@ -25,7 +22,6 @@ pub struct MemoryState {
 struct Remembered {
     saved: Saved,
     saves: Vec<Changes>,
-    /// By the number of the save, from 1.
     faults: BTreeMap<usize, bool>,
     asked: usize,
     unreadable: bool,
@@ -36,7 +32,6 @@ impl MemoryState {
         MemoryState::default()
     }
 
-    /// A device that remembers this already.
     pub fn of(saved: Saved) -> MemoryState {
         let state = MemoryState::new();
         state.inside().saved = saved;
@@ -47,33 +42,26 @@ impl MemoryState {
         MemoryState { power: power.clone(), ..self }
     }
 
-    /// Makes a save fail, counted from 1 since the beginning: the next is `asked() + 1`. Nothing is written if not
-    /// `written`; all of it is otherwise, and the engine does not know.
     pub fn fail(&self, save: usize, written: bool) {
         self.inside().faults.insert(save, written);
     }
 
-    /// `load` fails from now on, or works again.
     pub fn unreadable(&self, unreadable: bool) {
         self.inside().unreadable = unreadable;
     }
 
-    /// The state file was deleted: nothing of it is left.
     pub fn forget_everything(&self) {
         self.inside().saved = Saved::default();
     }
 
-    /// What is remembered now.
     pub fn saved(&self) -> Saved {
         self.inside().saved.clone()
     }
 
-    /// Every save that was written, in order.
     pub fn saves(&self) -> Vec<Changes> {
         self.inside().saves.clone()
     }
 
-    /// How many saves were asked for, failed ones too.
     pub fn asked(&self) -> usize {
         self.inside().asked
     }
@@ -104,7 +92,6 @@ impl State for MemoryState {
         if !self.power.spend() {
             return Err(CUT.to_string());
         }
-        // On a copy that takes the place of the old one at once: no half of it is ever seen.
         let mut saved = inside.saved.clone();
         apply(&mut saved, changes);
         inside.saved = saved;
@@ -113,8 +100,6 @@ impl State for MemoryState {
     }
 }
 
-/// `saved` after `changes`. The last row of a path wins, and an empty one is forgotten. Every value is written as JSON
-/// and read back, as a real store does: what does not survive it fails the test here.
 fn apply(saved: &mut Saved, changes: &Changes) {
     if let Some(head) = &changes.head {
         saved.head = stored(head);
@@ -136,7 +121,6 @@ fn apply(saved: &mut Saved, changes: &Changes) {
         saved.sent.clear();
     }
     for piece in &changes.sent {
-        // One place for one content, the newest.
         saved.sent.retain(|known| known.id != piece.id);
         saved.sent.push(stored(piece));
     }
@@ -149,7 +133,6 @@ fn stored<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) -> T {
     back
 }
 
-/// A keychain. Clones are the same one.
 #[derive(Clone, Debug, Default)]
 pub struct MemoryKeys {
     inside: Arc<Mutex<Kept>>,
@@ -172,17 +155,14 @@ impl MemoryKeys {
         MemoryKeys { power: power.clone(), ..self }
     }
 
-    /// What was last kept.
     pub fn kept(&self) -> Option<Secrets> {
         self.inside().secrets.clone()
     }
 
-    /// How many times something was kept.
     pub fn times(&self) -> usize {
         self.inside().times
     }
 
-    /// `keep` fails from now on, and keeps what it has; or works again.
     pub fn failing(&self, failing: bool) {
         self.inside().failing = failing;
     }

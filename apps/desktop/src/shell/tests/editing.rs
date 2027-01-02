@@ -1,14 +1,10 @@
-//! Editing journeys: `/` commands, block handles, inline formatting and its bar, templates.
-
 use super::*;
 use platform::config;
 
-/// What can be done is found without knowing it: the command palette (F10, or ">"), which
-/// searches them by what they do, the view's first; help opened on the view; a table's bar.
 #[gpui::test]
 fn commands_are_found(cx: &mut TestAppContext) {
     let root = TempDir::new("commands");
-    fs::write(root.join("data.csv"), "nom;age\nAna;31\nBob;27\n").unwrap();
+    fs::write(root.join("data.csv"), "name;age\nAna;31\nBob;27\n").unwrap();
     let _config = isolated_config(&root);
     cx.update(bind_keys);
     cx.update(init_fonts);
@@ -20,55 +16,46 @@ fn commands_are_found(cx: &mut TestAppContext) {
     let text =
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
-    cx.simulate_input("mot");
+    cx.simulate_input("dog");
     let runs = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).runs()).unwrap_or_default())
     };
     let mode =
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).mode()));
 
-    // F10 opens the command palette: only the commands the note can do (not those
-    // of a grid), under the name of what is being viewed.
     cx.simulate_keystrokes("f10");
     assert_eq!(mode(cx), Some((true, "Note")));
     let all = runs(cx);
     assert!(all.contains(&"app::NewNote") && all.contains(&"editor::Bold"), "{all:?}");
     assert!(!all.contains(&"sheet::Copy") && !all.contains(&"canvas::Erase"));
-    // Escape closes it and gives input back to the note.
     cx.simulate_keystrokes("escape");
     assert_eq!(mode(cx), None);
     assert!(shell.update_in(cx, |s, window, cx| s.pane().editor.focus_handle(cx).is_focused(window)));
-    // Typing filters by what the command does; Enter runs it, on the note.
     cx.simulate_keystrokes("secondary-a f10");
-    cx.simulate_input("gras");
+    cx.simulate_input("bold");
     assert_eq!(runs(cx), ["editor::Bold"]);
     cx.simulate_keystrokes("enter");
     assert_eq!(mode(cx), None);
-    assert_eq!(text(cx), "**mot**");
-    // The rail's first button opens it too; a click on a command runs it.
+    assert_eq!(text(cx), "**dog**");
     let at = cx.debug_bounds("nav-commands").expect("the rail button").center();
     cx.simulate_click(at, gpui::Modifiers::none());
     assert_eq!(mode(cx).map(|m| m.0), Some(true));
-    cx.simulate_input("raccourcis");
+    cx.simulate_input("shortcuts");
     let at = cx.debug_bounds("command-app::ToggleHelp").expect("the command is shown").center();
     cx.simulate_click(at, gpui::Modifiers::none());
     assert!(shell.read_with(cx, |s, _| s.palette.is_none() && s.help.open));
     shell.update_in(cx, |s, window, cx| s.set_help(false, window, cx));
 
-    // In the notes palette, a leading ">" switches to commands, and is erased; without it, a command
-    // is found too, but Enter still creates the note of that name.
     cx.simulate_keystrokes("secondary-z secondary-a secondary-p");
-    cx.simulate_input("italique");
+    cx.simulate_input("italic");
     assert_eq!(runs(cx), ["editor::Italic"]);
     cx.simulate_keystrokes("home");
     cx.simulate_input(">");
     assert_eq!(mode(cx), Some((true, "Note")));
     assert_eq!(shell.read_with(cx, |s, cx| s.palette.as_ref().unwrap().read(cx).listed()), 1);
     cx.simulate_keystrokes("enter");
-    assert_eq!(text(cx), "*mot*");
+    assert_eq!(text(cx), "*dog*");
 
-    // On a CSV table, opened from the palette: it stays shown and takes input. Help and the menu
-    // start with its keys, the empty palette offers its gestures.
     shell.update(cx, |s, cx| {
         let (notes, dirs, images) = vault::rescan(&root, &[]);
         s.sync(notes, dirs, images, cx);
@@ -83,14 +70,12 @@ fn commands_are_found(cx: &mut TestAppContext) {
             .is_some_and(|sheet| sheet.focus_handle(cx).is_focused(window)))
     );
     let sheet = shell.read_with(cx, |s, _| s.shown_sheet().unwrap());
-    // The command palette starts with the table's.
     cx.simulate_keystrokes("f10");
-    assert_eq!(mode(cx), Some((true, "Tableau CSV")));
+    assert_eq!(mode(cx), Some((true, "CSV table")));
     let first = runs(cx)[0];
     assert!(first.starts_with("editor::Table") || first.starts_with("sheet::"), "{first}");
     cx.simulate_keystrokes("escape f1");
-    assert_eq!(shell.read_with(cx, |s, cx| s.help_rows(cx)[0].0), "Tableaux CSV");
-    // Closing help, or the palette without choosing anything, gives input back to the table, which stays shown.
+    assert_eq!(shell.read_with(cx, |s, cx| s.help_rows(cx)[0].0), "CSV tables");
     cx.simulate_keystrokes("f1");
     cx.run_until_parked();
     let on_sheet = |cx: &mut gpui::VisualTestContext| {
@@ -104,17 +89,14 @@ fn commands_are_found(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(on_sheet(cx));
-    // A whole column chosen: the table's bar shows its gestures, a click runs one.
     sheet.update(cx, |sheet, cx| sheet.pick("col", 0, cx));
     cx.run_until_parked();
-    // A pointer move makes the test window redraw.
     cx.simulate_mouse_move(gpui::point(px(400.), px(300.)), None, gpui::Modifiers::none());
     let at = cx.debug_bounds("sheet-span-editor::TableColRight").expect("the gesture is in the bar").center();
     cx.simulate_click(at, gpui::Modifiers::none());
     assert_eq!(sheet.read_with(cx, |sheet, _| sheet.table().cols()), 3);
     sheet.update(cx, |sheet, cx| sheet.pick("row", 1, cx));
     cx.run_until_parked();
-    // A pointer move makes the test window redraw.
     cx.simulate_mouse_move(gpui::point(px(400.), px(300.)), None, gpui::Modifiers::none());
     let at = cx.debug_bounds("sheet-span-sheet::DeleteRows").expect("a whole row has its gestures").center();
     cx.simulate_click(at, gpui::Modifiers::none());
@@ -124,8 +106,6 @@ fn commands_are_found(cx: &mut TestAppContext) {
     );
 }
 
-/// Block handles: hovering a line, dragging the handle moves its block,
-/// a click opens its menu, the "+" puts a block below with the `/` list; Alt+arrow moves it.
 #[gpui::test]
 fn block_handles(cx: &mut TestAppContext) {
     let root = TempDir::new("blocks");
@@ -137,7 +117,7 @@ fn block_handles(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    let note = "# Titre\n\nUn\n\nDeux\n\n- a\n    - sous\n- b\n";
+    let note = "# Title\n\nOne\n\nTwo\n\n- a\n    - nest\n- b\n";
     let text =
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
     let load = |cx: &mut gpui::VisualTestContext, text: &str| {
@@ -162,18 +142,14 @@ fn block_handles(cx: &mut TestAppContext) {
         shell.read_with(cx, |s, cx| s.pane().editor.read(cx).block_handle()).expect("the handle is there")
     };
 
-    // Hovering a line shows its block's handle: an item carries its sub-items. The
-    // title, which names the note, has none.
-    assert_eq!(hover(cx, "Titre"), None);
-    assert_eq!(hover(cx, "Un").as_deref(), Some("Un"));
-    assert_eq!(hover(cx, "- a").as_deref(), Some("- a\n    - sous"));
-    assert_eq!(hover(cx, "sous").as_deref(), Some("    - sous"));
-    // A sub-item's handle is at its indent.
+    assert_eq!(hover(cx, "Title"), None);
+    assert_eq!(hover(cx, "One").as_deref(), Some("One"));
+    assert_eq!(hover(cx, "- a").as_deref(), Some("- a\n    - nest"));
+    assert_eq!(hover(cx, "nest").as_deref(), Some("    - nest"));
     let inner = handle(cx).0;
     hover(cx, "- b");
     assert!(inner.left() > handle(cx).0.left() + px(10.), "{inner:?}");
-    // Dragged to the top of another line, the handle drops the block there, with its blank lines.
-    hover(cx, "Un");
+    hover(cx, "One");
     let (grip, plus) = handle(cx);
     assert!(plus.is_some_and(|plus| plus.right() <= grip.left()));
     let to = spot(cx, "- a") - gpui::point(px(0.), px(8.));
@@ -181,70 +157,63 @@ fn block_handles(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(grip.center() + gpui::point(px(0.), px(10.)), MouseButton::Left, none);
     cx.simulate_mouse_move(to, MouseButton::Left, none);
     cx.simulate_mouse_up(to, MouseButton::Left, none);
-    assert_eq!(text(cx), "# Titre\n\nDeux\n\nUn\n\n- a\n    - sous\n- b\n");
+    assert_eq!(text(cx), "# Title\n\nTwo\n\nOne\n\n- a\n    - nest\n- b\n");
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), note);
-    // An item drops among the others, without a blank line.
     hover(cx, "- b");
     let (grip, _) = handle(cx);
     let to = spot(cx, "- a") - gpui::point(px(0.), px(8.));
     cx.simulate_mouse_down(grip.center(), MouseButton::Left, none);
     cx.simulate_mouse_move(to, MouseButton::Left, none);
     cx.simulate_mouse_up(to, MouseButton::Left, none);
-    assert_eq!(text(cx), "# Titre\n\nUn\n\nDeux\n\n- b\n- a\n    - sous\n");
+    assert_eq!(text(cx), "# Title\n\nOne\n\nTwo\n\n- b\n- a\n    - nest\n");
     cx.simulate_keystrokes("secondary-z");
 
-    // A click on the handle takes the block and opens its menu; "Titre 2" turns it into a heading.
-    hover(cx, "Deux");
+    hover(cx, "Two");
     let (grip, _) = handle(cx);
     cx.simulate_click(grip.center(), none);
     assert!(shell.read_with(cx, |s, _| s.menu.as_ref().is_some_and(|m| m.block())));
-    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected().to_string()), "Deux");
+    assert_eq!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected().to_string()), "Two");
     shell.update_in(cx, |s, window, cx| {
         s.menu_do(nav::Do::Block(editor::BlockOp::Turn(block::Turn::Heading(2))), None, window, cx)
     });
-    assert_eq!(text(cx), "# Titre\n\nUn\n\n## Deux\n\n- a\n    - sous\n- b\n");
-    // The same block, still targeted: duplicated, then deleted.
+    assert_eq!(text(cx), "# Title\n\nOne\n\n## Two\n\n- a\n    - nest\n- b\n");
     shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::Block(editor::BlockOp::Duplicate), None, window, cx));
-    assert_eq!(text(cx), "# Titre\n\nUn\n\n## Deux\n\n## Deux\n\n- a\n    - sous\n- b\n");
+    assert_eq!(text(cx), "# Title\n\nOne\n\n## Two\n\n## Two\n\n- a\n    - nest\n- b\n");
     shell.update_in(cx, |s, window, cx| s.menu_do(nav::Do::Block(editor::BlockOp::Delete), None, window, cx));
     cx.simulate_keystrokes("secondary-z secondary-z secondary-z");
     assert_eq!(text(cx), note);
 
-    // Alt+Down moves the cursor's block down one block, Alt+Up moves it back up; an item, among items.
     load(cx, note);
     let place = |cx: &mut gpui::VisualTestContext, needle: &str| {
         let at = note.find(needle).unwrap();
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.place_cursor(at, cx)));
     };
-    place(cx, "Un");
+    place(cx, "One");
     cx.simulate_keystrokes("alt-down");
-    assert_eq!(text(cx), "# Titre\n\nDeux\n\nUn\n\n- a\n    - sous\n- b\n");
+    assert_eq!(text(cx), "# Title\n\nTwo\n\nOne\n\n- a\n    - nest\n- b\n");
     cx.simulate_keystrokes("alt-up");
     assert_eq!(text(cx), note);
     cx.simulate_keystrokes("alt-up");
     assert_eq!(text(cx), note, "nothing goes above the title");
     place(cx, "- a");
     cx.simulate_keystrokes("alt-down");
-    assert_eq!(text(cx), "# Titre\n\nUn\n\nDeux\n\n- b\n- a\n    - sous\n");
+    assert_eq!(text(cx), "# Title\n\nOne\n\nTwo\n\n- b\n- a\n    - nest\n");
 
-    // The "+" puts a line below the block, spaced like its neighbours, and opens the `/` list.
     load(cx, note);
-    hover(cx, "Un");
+    hover(cx, "One");
     let (_, plus) = handle(cx);
     cx.simulate_click(plus.unwrap().center(), none);
-    assert_eq!(text(cx), "# Titre\n\nUn\n\n/\n\nDeux\n\n- a\n    - sous\n- b\n");
+    assert_eq!(text(cx), "# Title\n\nOne\n\n/\n\nTwo\n\n- a\n    - nest\n- b\n");
     cx.simulate_input("h1");
     cx.simulate_keystrokes("enter");
-    assert!(text(cx).starts_with("# Titre\n\nUn\n\n# "), "{}", text(cx));
+    assert!(text(cx).starts_with("# Title\n\nOne\n\n# "), "{}", text(cx));
 }
 
-/// Templates end to end, and their limits: no folder, a name taken or unreadable, a template
-/// that is not one, a link that must not target a template, the daily note, undo.
 #[gpui::test]
 fn templates_journey(cx: &mut TestAppContext) {
     let root = TempDir::new("tpl");
-    fs::write(root.join("Courses.md"), "# Courses\n\n- lait #maison\n").unwrap();
+    fs::write(root.join("Groceries.md"), "# Groceries\n\n- milk #home\n").unwrap();
     let _config = isolated_config(&root);
     cx.update(bind_keys);
     cx.update(init_fonts);
@@ -261,9 +230,6 @@ fn templates_journey(cx: &mut TestAppContext) {
         cx.simulate_input(typed);
         cx.simulate_keystrokes("enter");
     };
-    // Named by all the words typed, the command comes before « Créer »: Enter runs it.
-    // Once the palette is proven, gestures are launched by their action: the palette's list
-    // changes with the notes that resemble what is typed.
     let start = |cx: &mut gpui::VisualTestContext, act: TemplateAct| {
         shell.update_in(cx, |s, window, cx| {
             if act == TemplateAct::Save { s.save_as_template(window, cx) } else { s.open_templates(act, window, cx) }
@@ -276,120 +242,110 @@ fn templates_journey(cx: &mut TestAppContext) {
         });
         cx.run_until_parked();
     };
-    // Without a templates folder: the command says so, nothing is created.
-    palette(cx, "nouvelle note depuis");
-    assert!(told(cx, Tone::Info, "Aucun modèle"));
+    palette(cx, "new note from");
+    assert!(told(cx, Tone::Info, "No template"));
     assert!(!root.join("Templates").exists());
-    // Two templates, one deeper in the folder; their `#tags` and `[[links]]` belong to no one.
-    fs::create_dir_all(root.join("Modèles/Sous")).unwrap();
+    fs::create_dir_all(root.join("Modèles/Nested")).unwrap();
     fs::write(
-        root.join("Modèles/Réunion.md"),
-        "# {{title}}\n\nLe {{date}} à {{time}} #modele [[{{title}}]]\n\n## Notes\n\n{{cursor}}\n",
+        root.join("Modèles/Meeting.md"),
+        "# {{title}}\n\nOn {{date}} at {{time}} #model [[{{title}}]]\n\n## Notes\n\n{{cursor}}\n",
     )
     .unwrap();
-    fs::write(root.join("Modèles/Sous/Idée.md"), "idée {{inconnu}}").unwrap();
+    fs::write(root.join("Modèles/Nested/Idea.md"), "idea {{unknown}}").unwrap();
     rescan(cx);
     let kept = shell.read_with(cx, |s, _| {
         s.notes
             .iter()
-            .filter(|n| n.name == "Réunion" || n.name == "Idée")
+            .filter(|n| n.name == "Meeting" || n.name == "Idea")
             .map(|n| (n.tags.len(), n.links.len()))
             .collect::<Vec<_>>()
     });
     assert_eq!(kept, [(0, 0), (0, 0)]);
     assert!(
-        shell.read_with(cx, |s, _| s.wiki_path("Réunion").is_none() && s.wiki_path("modele").is_none()),
+        shell.read_with(cx, |s, _| s.wiki_path("Meeting").is_none() && s.wiki_path("model").is_none()),
         "a link does not target a template"
     );
-    // A note is born from the template, with the chosen name: title, date, time, cursor at its mark.
-    palette(cx, "nouvelle note depuis");
-    cx.simulate_input("Réu");
+    palette(cx, "new note from");
+    cx.simulate_input("Mee");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("Lundi 3");
+    cx.simulate_input("Monday 3");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let made = shell.read_with(cx, |s, _| s.pane().path.clone().unwrap());
-    assert_eq!(made.file_name().unwrap(), "Lundi 3.md");
+    assert_eq!(made.file_name().unwrap(), "Monday 3.md");
     let day = date_name(today());
     let body = fs::read_to_string(&made).unwrap();
-    let stamp = body.split(&format!("Le {day} à ")).nth(1).map(|rest| rest[..5].to_string()).unwrap_or_default();
+    let stamp = body.split(&format!("On {day} at ")).nth(1).map(|rest| rest[..5].to_string()).unwrap_or_default();
     assert!(
         stamp.len() == 5 && stamp.as_bytes()[2] == b':' && stamp.bytes().filter(u8::is_ascii_digit).count() == 4,
         "time: {stamp:?} in {body}"
     );
-    assert!(body.starts_with("# Lundi 3\n\nLe ") && body.contains("[[Lundi 3]]") && !body.contains("{{"), "{body}");
+    assert!(body.starts_with("# Monday 3\n\nOn ") && body.contains("[[Monday 3]]") && !body.contains("{{"), "{body}");
     assert_eq!(text(cx), body);
     assert_eq!(
         shell.read_with(cx, |s, cx| s.pane().editor.read(cx).position()),
         body.len() - 1,
         "the cursor is at the {{cursor}} mark"
     );
-    // The keyboard goes to the editor: one can type right away, at the mark.
     cx.simulate_input("!");
     assert!(text(cx).ends_with("## Notes\n\n!\n"), "{}", text(cx));
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), body);
-    // The name is taken: refused, the existing note is intact. An empty name does nothing; a name with
-    // forbidden characters is cleaned.
-    fs::write(&made, "# Lundi 3\n\nécrit à la main\n").unwrap();
+    fs::write(&made, "# Monday 3\n\nwritten by hand\n").unwrap();
     start(cx, TemplateAct::New);
-    cx.simulate_input("Réu");
+    cx.simulate_input("Mee");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("Lundi 3");
+    cx.simulate_input("Monday 3");
     cx.simulate_keystrokes("enter");
-    assert!(told(cx, Tone::Failed, "porte déjà le nom"));
-    assert_eq!(fs::read_to_string(&made).unwrap(), "# Lundi 3\n\nécrit à la main\n");
+    assert!(told(cx, Tone::Failed, "already has the name"));
+    assert_eq!(fs::read_to_string(&made).unwrap(), "# Monday 3\n\nwritten by hand\n");
     let files = |root: &Path| fs::read_dir(root).unwrap().count();
     let before = files(&root);
     start(cx, TemplateAct::New);
-    cx.simulate_input("Idée");
+    cx.simulate_input("Idea");
     cx.simulate_keystrokes("enter enter");
     assert_eq!(files(&root), before, "an empty name creates nothing");
     start(cx, TemplateAct::New);
-    cx.simulate_input("Idée");
+    cx.simulate_input("Idea");
     cx.simulate_keystrokes("enter");
     cx.simulate_input("a/b:c");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(root.join("abc.md")).unwrap(), "idée {{inconnu}}");
-    // An unreadable template (bytes that are not text): a notice, nothing is born; an empty template: an empty note.
-    fs::write(root.join("Modèles/Cassé.md"), [0xff, 0xfe, 0x00]).unwrap();
-    fs::write(root.join("Modèles/Vide.md"), "").unwrap();
+    assert_eq!(fs::read_to_string(root.join("abc.md")).unwrap(), "idea {{unknown}}");
+    fs::write(root.join("Modèles/Broken.md"), [0xff, 0xfe, 0x00]).unwrap();
+    fs::write(root.join("Modèles/Empty.md"), "").unwrap();
     rescan(cx);
     start(cx, TemplateAct::New);
-    cx.simulate_input("Cassé");
+    cx.simulate_input("Broken");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("Rien");
+    cx.simulate_input("Nothing");
     cx.simulate_keystrokes("enter");
-    assert!(told(cx, Tone::Failed, "Modèle illisible") && !root.join("Rien.md").exists());
+    assert!(told(cx, Tone::Failed, "Template not read") && !root.join("Nothing.md").exists());
     start(cx, TemplateAct::New);
-    cx.simulate_input("Vide");
+    cx.simulate_input("Empty");
     cx.simulate_keystrokes("enter");
-    cx.simulate_input("Blanc");
+    cx.simulate_input("Blank");
     cx.simulate_keystrokes("enter");
-    assert_eq!(fs::read(root.join("Blanc.md")).unwrap(), b"");
-    // Insert at the cursor: filled with the open note's name, a single undo step.
+    assert_eq!(fs::read(root.join("Blank.md")).unwrap(), b"");
     shell.update(cx, |s, cx| s.open_note(&made, cx));
     let before = text(cx);
     shell.update_in(cx, |s, window, cx| window.focus(&s.pane().editor.focus_handle(cx), cx));
     cx.simulate_keystrokes("secondary-end");
     start(cx, TemplateAct::Insert);
-    cx.simulate_input("Réu");
+    cx.simulate_input("Mee");
     cx.simulate_keystrokes("enter");
-    assert!(text(cx).starts_with(&format!("{before}# Lundi 3\n\nLe ")), "{}", text(cx));
-    assert_eq!(text(cx).matches("[[Lundi 3]]").count(), before.matches("[[Lundi 3]]").count() + 1);
+    assert!(text(cx).starts_with(&format!("{before}# Monday 3\n\nOn ")), "{}", text(cx));
+    assert_eq!(text(cx).matches("[[Monday 3]]").count(), before.matches("[[Monday 3]]").count() + 1);
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(text(cx), before);
-    // Make a template from the note: its title becomes {{title}}, the existing folder is reused.
     start(cx, TemplateAct::Save);
     cx.simulate_keystrokes("secondary-a");
-    cx.simulate_input("Copie");
+    cx.simulate_input("Copy");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(fs::read_to_string(root.join("Modèles/Copie.md")).unwrap(), markdown::templatize(&before));
-    assert!(fs::read_to_string(root.join("Modèles/Copie.md")).unwrap().starts_with("# {{title}}\n"));
+    assert_eq!(fs::read_to_string(root.join("Modèles/Copy.md")).unwrap(), markdown::templatize(&before));
+    assert!(fs::read_to_string(root.join("Modèles/Copy.md")).unwrap().starts_with("# {{title}}\n"));
     assert!(!root.join("Templates").exists());
-    // The daily note is born from the `Daily` template when it exists; a second Ctrl+J reopens the same note.
     let name = date_name(today());
     if let Some(old) = shell.read_with(cx, |s, _| s.wiki_path(&name)) {
         fs::remove_file(old).unwrap();
@@ -408,8 +364,6 @@ fn templates_journey(cx: &mut TestAppContext) {
     assert_eq!(text(cx), format!("# {name}\n\n- [ ] "));
 }
 
-/// Text formatting: bold, italic, underline, strikethrough, highlight, code, by keyboard and by
-/// the bottom bar, with their limits (cursor alone, blanks, several lines, code, Backspace).
 #[gpui::test]
 fn formatting_journey(cx: &mut TestAppContext) {
     let root = TempDir::new("fmt");
@@ -425,7 +379,6 @@ fn formatting_journey(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let text =
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
-    // The text loaded, then `len` characters selected from `from` (in characters).
     let pick = |cx: &mut gpui::VisualTestContext, note: &str, from: usize, len: usize| {
         let at = note.char_indices().nth(from).map_or(note.len(), |(i, _)| i);
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(note.to_string(), at, cx)));
@@ -438,43 +391,38 @@ fn formatting_journey(cx: &mut TestAppContext) {
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).selected_text());
     let styles =
         |cx: &mut gpui::VisualTestContext| shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, _| e.styles()));
-    // Each style: its marks around the word, the selection stays on the word, the same gesture removes them.
     for (key, shown, flag) in [
-        ("secondary-b", "un **mot** ici", markdown::BOLD),
-        ("secondary-i", "un *mot* ici", markdown::ITALIC),
-        ("secondary-u", "un <u>mot</u> ici", markdown::UNDER),
-        ("secondary-shift-x", "un ~~mot~~ ici", markdown::STRIKE),
-        ("secondary-shift-h", "un ==mot== ici", markdown::HIGHLIGHT),
-        ("secondary-shift-k", "un `mot` ici", markdown::CODE),
+        ("secondary-b", "my **dog** ran", markdown::BOLD),
+        ("secondary-i", "my *dog* ran", markdown::ITALIC),
+        ("secondary-u", "my <u>dog</u> ran", markdown::UNDER),
+        ("secondary-shift-x", "my ~~dog~~ ran", markdown::STRIKE),
+        ("secondary-shift-h", "my ==dog== ran", markdown::HIGHLIGHT),
+        ("secondary-shift-k", "my `dog` ran", markdown::CODE),
     ] {
-        pick(cx, "un mot ici", 3, 3);
+        pick(cx, "my dog ran", 3, 3);
         assert_eq!(styles(cx), 0, "{key}");
         cx.simulate_keystrokes(key);
-        assert_eq!((text(cx), selected(cx).as_str()), (shown.to_string(), "mot"), "{key}");
+        assert_eq!((text(cx), selected(cx).as_str()), (shown.to_string(), "dog"), "{key}");
         assert_eq!(styles(cx), flag, "{key}: the button lights up");
         cx.simulate_keystrokes(key);
-        assert_eq!((text(cx), selected(cx).as_str()), ("un mot ici".to_string(), "mot"), "{key} removed");
-        // A single Backspace undoes the insertion; redo puts it back.
+        assert_eq!((text(cx), selected(cx).as_str()), ("my dog ran".to_string(), "dog"), "{key} removed");
         cx.simulate_keystrokes(key);
         cx.simulate_keystrokes("secondary-z");
-        assert_eq!(text(cx), "un mot ici", "{key} undone");
+        assert_eq!(text(cx), "my dog ran", "{key} undone");
         cx.simulate_keystrokes("secondary-shift-z");
         assert_eq!(text(cx), shown, "{key} redone");
     }
-    // Several styles on a word, then one in the middle is removed: the others stay.
-    pick(cx, "un mot ici", 3, 3);
+    pick(cx, "my dog ran", 3, 3);
     cx.simulate_keystrokes("secondary-b secondary-u secondary-shift-h");
-    assert_eq!(text(cx), "un **<u>==mot==</u>** ici");
+    assert_eq!(text(cx), "my **<u>==dog==</u>** ran");
     assert_eq!(styles(cx), markdown::BOLD | markdown::UNDER | markdown::HIGHLIGHT);
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "un <u>==mot==</u> ici");
+    assert_eq!(text(cx), "my <u>==dog==</u> ran");
     cx.simulate_keystrokes("secondary-u");
-    assert_eq!((text(cx), selected(cx).as_str()), ("un ==mot== ici".to_string(), "mot"));
-    // Bold around italic: the cursor in the italic removes the bold without touching the italic.
+    assert_eq!((text(cx), selected(cx).as_str()), ("my ==dog== ran".to_string(), "dog"));
     pick(cx, "**a *b* c**", 5, 0);
     cx.simulate_keystrokes("secondary-b");
     assert_eq!(text(cx), "a *b* c");
-    // Cursor alone: two marks and the cursor between them; typing fills them; the next gesture removes them.
     pick(cx, "ab", 1, 0);
     cx.simulate_keystrokes("secondary-b");
     assert_eq!(text(cx), "a****b");
@@ -482,25 +430,21 @@ fn formatting_journey(cx: &mut TestAppContext) {
     assert_eq!(text(cx), "a**x**b");
     cx.simulate_keystrokes("secondary-b");
     assert_eq!(text(cx), "axb");
-    // Empty pair: the gesture removes it instead of stacking another.
     pick(cx, "ab", 1, 0);
     cx.simulate_keystrokes("secondary-b secondary-b");
     assert_eq!(text(cx), "ab");
-    // Edge blanks stay outside, the bullet and the heading too.
-    pick(cx, "un mot ici", 3, 4);
+    pick(cx, "my dog ran", 3, 4);
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "un **mot** ici");
-    pick(cx, "- liste", 0, 7);
+    assert_eq!(text(cx), "my **dog** ran");
+    pick(cx, "- lists", 0, 7);
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "- **liste**");
-    pick(cx, "# Titre", 2, 5);
+    assert_eq!(text(cx), "- **lists**");
+    pick(cx, "# Title", 2, 5);
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "# **Titre**");
-    // Only blanks: nothing moves, and nothing to undo.
+    assert_eq!(text(cx), "# **Title**");
     pick(cx, "a   b", 1, 3);
     cx.simulate_keystrokes("secondary-b");
     assert_eq!(text(cx), "a   b");
-    // Text in other scripts, accents, emojis, wide characters: the marks land on the right bytes.
     for note in ["日本語 é🙂", "é", "🙂", "a|b\\c \"d\""] {
         pick(cx, note, 0, note.chars().count());
         cx.simulate_keystrokes("secondary-b secondary-shift-h");
@@ -508,40 +452,34 @@ fn formatting_journey(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("secondary-shift-h secondary-b");
         assert_eq!(text(cx), note, "{note}");
     }
-    // Several lines: each has its marks, except code blocks and blank lines; one gesture, one undo.
-    let note = "- un\n- deux\n\n```\ncode\n```\nfin";
+    let note = "- one\n- two\n\n```\ncode\n```\nend";
     pick(cx, note, 0, note.chars().count());
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "- **un**\n- **deux**\n\n```\ncode\n```\n**fin**");
+    assert_eq!(text(cx), "- **one**\n- **two**\n\n```\ncode\n```\n**end**");
     cx.simulate_keystrokes("secondary-b");
     assert_eq!(text(cx), note);
     cx.simulate_keystrokes("secondary-b secondary-z");
     assert_eq!(text(cx), note);
-    // An unclosed code block is not one: its text gets the style.
-    pick(cx, "```\nsuite", 4, 5);
+    pick(cx, "```\nafter", 4, 5);
     cx.simulate_keystrokes("secondary-b");
-    assert_eq!(text(cx), "```\n**suite**");
-    // Inside a code block, nothing changes.
+    assert_eq!(text(cx), "```\n**after**");
     pick(cx, "```\ncode\n```", 5, 4);
     cx.simulate_keystrokes("secondary-b secondary-u");
     assert_eq!(text(cx), "```\ncode\n```");
     pick(cx, "```\ncode\n```", 6, 0);
     cx.simulate_keystrokes("secondary-b");
     assert_eq!(text(cx), "```\ncode\n```");
-    // A table cell, and a comment: the selection stays valid there.
     pick(cx, "| a | b |\n| --- | --- |\n| c | d |", 26, 1);
     cx.simulate_keystrokes("secondary-b");
     assert!(text(cx).contains("| **c** |"), "{}", text(cx));
-    // Several cursors: each gets its marks, a single undo removes them all.
-    pick(cx, "un chat\nun chien", 0, 0);
+    pick(cx, "my cat\nmy horse", 0, 0);
     cx.simulate_keystrokes("secondary-d secondary-d secondary-u");
-    assert_eq!(text(cx), "<u>un</u> chat\n<u>un</u> chien");
+    assert_eq!(text(cx), "<u>my</u> cat\n<u>my</u> horse");
     cx.simulate_keystrokes("secondary-z");
-    assert_eq!(text(cx), "un chat\nun chien");
+    assert_eq!(text(cx), "my cat\nmy horse");
     cx.simulate_keystrokes("escape");
 
-    // The bottom bar: in the middle of the page, above the counter, eleven buttons of the same size.
-    pick(cx, "un mot ici", 3, 3);
+    pick(cx, "my dog ran", 3, 3);
     let (bar, counts, pane) = (
         cx.debug_bounds("format-bar").unwrap(),
         cx.debug_bounds("counts").unwrap(),
@@ -551,7 +489,6 @@ fn formatting_journey(cx: &mut TestAppContext) {
         bar.bottom() <= counts.top() && bar.left() >= pane.left() && bar.bottom() <= pane.bottom(),
         "{bar:?} {counts:?} {pane:?}"
     );
-    // In the middle of the page, whatever the counter says; the status line is its own row.
     assert!((bar.center().x - pane.center().x).abs() <= px(1.), "{bar:?} {pane:?}");
     assert_eq!((bar.size.height, bar.size.width), (px(30.), px(335.)));
     const NAMES: [&str; 11] = [
@@ -568,7 +505,7 @@ fn formatting_journey(cx: &mut TestAppContext) {
         "format-10",
     ];
     let buttons = |cx: &mut gpui::VisualTestContext| {
-        NAMES.iter().map(|name| cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} absent"))).collect::<Vec<_>>()
+        NAMES.iter().map(|name| cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"))).collect::<Vec<_>>()
     };
     let all = buttons(cx);
     assert!(
@@ -576,12 +513,11 @@ fn formatting_journey(cx: &mut TestAppContext) {
         "{all:?}"
     );
     assert!(all.windows(2).all(|w| w[0].right() <= w[1].left()), "{all:?}");
-    // On one line at every step of the zoom, from 11 to 32, going down then up.
     let mut zooms = vec!["secondary--"; 5];
     zooms.extend(["secondary-="; 21]);
     for key in zooms {
         cx.simulate_keystrokes(key);
-        pick(cx, "un mot ici", 3, 3);
+        pick(cx, "my dog ran", 3, 3);
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
         let zoom = shell.read_with(cx, |s, _| s.theme.size);
@@ -592,8 +528,6 @@ fn formatting_journey(cx: &mut TestAppContext) {
         let all = buttons(cx);
         assert!(all.iter().all(|b| b.top() == all[0].top()), "zoom {zoom}: the bar wraps {all:?}");
     }
-    // At zoom 23 the bar does not fit in 540 px, it does in 1 400: resized with no key
-    // pressed, it unfolds then folds by itself.
     cx.simulate_keystrokes(
         "secondary-0 secondary-= secondary-= secondary-= secondary-= secondary-= secondary-= secondary-=",
     );
@@ -605,30 +539,27 @@ fn formatting_journey(cx: &mut TestAppContext) {
     }
     cx.simulate_resize(size(px(900.), px(600.)));
     cx.simulate_keystrokes("secondary-0");
-    pick(cx, "un mot ici", 3, 3);
+    pick(cx, "my dog ran", 3, 3);
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
-    // A click: the style is applied to the selection, which stays, and the button lights up; a second click removes it.
     let click = |cx: &mut gpui::VisualTestContext, i: usize| {
         let at = cx.debug_bounds(NAMES[i]).unwrap().center();
         cx.simulate_click(at, gpui::Modifiers::none());
     };
     click(cx, 0);
-    assert_eq!((text(cx), selected(cx).as_str()), ("un **mot** ici".to_string(), "mot"));
+    assert_eq!((text(cx), selected(cx).as_str()), ("my **dog** ran".to_string(), "dog"));
     assert_eq!(styles(cx), markdown::BOLD);
     click(cx, 2);
     click(cx, 4);
-    assert_eq!((text(cx), selected(cx).as_str()), ("un **<u>==mot==</u>** ici".to_string(), "mot"));
+    assert_eq!((text(cx), selected(cx).as_str()), ("my **<u>==dog==</u>** ran".to_string(), "dog"));
     click(cx, 0);
     click(cx, 2);
     click(cx, 4);
-    assert_eq!(text(cx), "un mot ici");
+    assert_eq!(text(cx), "my dog ran");
     click(cx, 3);
     click(cx, 5);
-    assert_eq!(text(cx), "un ~~`mot`~~ ici");
-    // Colours: the chevron opens the badges, a badge highlights in its colour (`<mark>`),
-    // the same one a second time removes it, another changes the colour; H removes whichever it is; Escape closes.
-    pick(cx, "un mot ici", 3, 3);
+    assert_eq!(text(cx), "my ~~`dog`~~ ran");
+    pick(cx, "my dog ran", 3, 3);
     let open_swatches = |cx: &mut gpui::VisualTestContext| {
         let at = cx.debug_bounds("format-colors").unwrap().center();
         cx.simulate_click(at, gpui::Modifiers::none());
@@ -648,22 +579,21 @@ fn formatting_journey(cx: &mut TestAppContext) {
         "{pops:?} {bar:?}"
     );
     swatch(cx, 1);
-    assert_eq!((text(cx), selected(cx).as_str()), ("un <mark class=\"green\">mot</mark> ici".to_string(), "mot"));
+    assert_eq!((text(cx), selected(cx).as_str()), ("my <mark class=\"green\">dog</mark> ran".to_string(), "dog"));
     assert_eq!(styles(cx), markdown::HIGHLIGHT);
     open_swatches(cx);
     swatch(cx, 3);
-    assert_eq!(text(cx), "un <mark class=\"pink\">mot</mark> ici");
+    assert_eq!(text(cx), "my <mark class=\"pink\">dog</mark> ran");
     open_swatches(cx);
     swatch(cx, 3);
-    assert_eq!((text(cx), selected(cx).as_str()), ("un mot ici".to_string(), "mot"));
+    assert_eq!((text(cx), selected(cx).as_str()), ("my dog ran".to_string(), "dog"));
     open_swatches(cx);
     swatch(cx, 0);
-    assert_eq!(text(cx), "un ==mot== ici");
+    assert_eq!(text(cx), "my ==dog== ran");
     open_swatches(cx);
     swatch(cx, 4);
     click(cx, 4);
-    assert_eq!(text(cx), "un mot ici");
-    // On several lines, and the gesture is undone at once; Escape closes the badges without changing anything.
+    assert_eq!(text(cx), "my dog ran");
     pick(cx, "- a\n- b", 0, 7);
     open_swatches(cx);
     swatch(cx, 2);
@@ -676,26 +606,23 @@ fn formatting_journey(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(shell.read_with(cx, |s, cx| !s.pane().editor.read(cx).swatches_open()));
     assert_eq!(text(cx), "- a\n- b");
-    // The link from the bar: the selection becomes the text, the cursor waits for the address.
-    pick(cx, "un mot ici", 3, 3);
+    pick(cx, "my dog ran", 3, 3);
     click(cx, 6);
-    assert_eq!(text(cx), "un [mot]() ici");
-    // Lists: a click changes the line's kind, the same button turns it back into text, another changes the kind.
-    pick(cx, "un mot ici\ndeux", 0, 14);
+    assert_eq!(text(cx), "my [dog]() ran");
+    pick(cx, "my dog ran\nmore", 0, 14);
     click(cx, 7);
-    assert_eq!(text(cx), "- un mot ici\n- deux");
+    assert_eq!(text(cx), "- my dog ran\n- more");
     click(cx, 7);
-    assert_eq!(text(cx), "un mot ici\ndeux");
+    assert_eq!(text(cx), "my dog ran\nmore");
     click(cx, 8);
-    assert_eq!(text(cx), "1. un mot ici\n2. deux");
+    assert_eq!(text(cx), "1. my dog ran\n2. more");
     click(cx, 9);
-    assert_eq!(text(cx), "- [ ] un mot ici\n- [ ] deux");
+    assert_eq!(text(cx), "- [ ] my dog ran\n- [ ] more");
     click(cx, 7);
-    assert_eq!(text(cx), "- un mot ici\n- deux");
+    assert_eq!(text(cx), "- my dog ran\n- more");
     cx.simulate_keystrokes("secondary-z secondary-z secondary-z secondary-z secondary-z");
-    assert_eq!(text(cx), "un mot ici\ndeux");
-    // The table: the button opens the size grid; Enter inserts it. Inside the table, lists give way to its rows and columns.
-    pick(cx, "avant", 5, 0);
+    assert_eq!(text(cx), "my dog ran\nmore");
+    pick(cx, "above", 5, 0);
     click(cx, 10);
     cx.simulate_keystrokes("enter");
     assert!(text(cx).contains("|  |  |  |\n| --- | --- | --- |") || text(cx).contains("| --- |"), "{}", text(cx));
@@ -715,10 +642,8 @@ fn formatting_journey(cx: &mut TestAppContext) {
     assert_eq!((rows(cx), columns(cx)), (r, c));
     let all = buttons(cx);
     assert_eq!(all.len(), 11);
-    // A single undo gesture for each.
     cx.simulate_keystrokes("secondary-z");
     assert_eq!((rows(cx), columns(cx)), (r, c + 1));
-    // The bar, at any width, never disappears: in the middle of the page while there is room, then folded into a button, at the same centre, which opens it above itself (its buttons wrap).
     let mut seen = Vec::new();
     fold_panel(&shell, cx);
     for width in [1400., 900., 700., 600., 560., 480., 420., 320., 240.] {
@@ -728,7 +653,6 @@ fn formatting_journey(cx: &mut TestAppContext) {
             cx.update(|window, _| window.refresh());
             cx.run_until_parked();
         }
-        // The bounds of a vanished element stay in memory in the test: the editor is what says what is on screen.
         let (shown, folded) =
             shell.read_with(cx, |s, cx| (s.pane().editor.read(cx).bar_shown(), s.pane().editor.read(cx).bar_folded()));
         let (counts, pane) = (cx.debug_bounds("counts").unwrap(), cx.debug_bounds("pane-0").unwrap());
@@ -745,7 +669,6 @@ fn formatting_journey(cx: &mut TestAppContext) {
                 "{width}: in the middle of the page {bar:?} {pane:?}"
             );
         } else {
-            // Folded: the button is in the note, in the middle, above the status line.
             let toggle = cx.debug_bounds("format-toggle").unwrap();
             assert!(
                 toggle.left() >= pane.left() && toggle.right() <= pane.right() && toggle.bottom() <= pane.bottom(),
@@ -755,8 +678,7 @@ fn formatting_journey(cx: &mut TestAppContext) {
                 (toggle.center().x - pane.center().x).abs() <= px(1.),
                 "{width}: the button is centred {toggle:?} {pane:?}"
             );
-            // Open: all buttons are in the note, wrapped if it is narrow, above the button; a click acts.
-            pick(cx, "un mot ici", 3, 3);
+            pick(cx, "my dog ran", 3, 3);
             let at = cx.debug_bounds("format-toggle").unwrap().center();
             cx.simulate_click(at, gpui::Modifiers::none());
             cx.run_until_parked();
@@ -769,7 +691,6 @@ fn formatting_journey(cx: &mut TestAppContext) {
                 "{width}: the button opens the bar"
             );
             let (bar, toggle) = (cx.debug_bounds("format-bar").unwrap(), cx.debug_bounds("format-toggle").unwrap());
-            // It opens where its button is: on its centre, kept inside the note when it is wider than the room.
             assert!(
                 (bar.center().x - toggle.center().x).abs() <= px(1.)
                     || bar.left() <= pane.left() + px(9.)
@@ -791,10 +712,9 @@ fn formatting_journey(cx: &mut TestAppContext) {
                 );
             }
             click(cx, 0);
-            assert_eq!((text(cx), selected(cx).as_str()), ("un **mot** ici".to_string(), "mot"), "{width}");
+            assert_eq!((text(cx), selected(cx).as_str()), ("my **dog** ran".to_string(), "dog"), "{width}");
             click(cx, 0);
-            assert_eq!(text(cx), "un mot ici", "{width}");
-            // The colour badges open too, above the bar and inside the note.
+            assert_eq!(text(cx), "my dog ran", "{width}");
             let chevron = cx.debug_bounds("format-colors").unwrap().center();
             cx.simulate_click(chevron, gpui::Modifiers::none());
             cx.update(|window, _| window.refresh());
@@ -806,10 +726,9 @@ fn formatting_journey(cx: &mut TestAppContext) {
             );
             let green = cx.debug_bounds("swatch-1").unwrap().center();
             cx.simulate_click(green, gpui::Modifiers::none());
-            assert_eq!(text(cx), "un <mark class=\"green\">mot</mark> ici", "{width}");
+            assert_eq!(text(cx), "my <mark class=\"green\">dog</mark> ran", "{width}");
             click(cx, 4);
-            assert_eq!(text(cx), "un mot ici", "{width}");
-            // Escape closes it without touching the text.
+            assert_eq!(text(cx), "my dog ran", "{width}");
             cx.simulate_keystrokes("escape");
             cx.update(|window, _| window.refresh());
             cx.run_until_parked();
@@ -818,7 +737,7 @@ fn formatting_journey(cx: &mut TestAppContext) {
                     && s.pane().editor.read(cx).bar_folded()),
                 "{width}"
             );
-            assert_eq!(text(cx), "un mot ici");
+            assert_eq!(text(cx), "my dog ran");
         }
         seen.push(shown);
     }
@@ -826,7 +745,6 @@ fn formatting_journey(cx: &mut TestAppContext) {
         seen[0] && !seen[8] && seen.windows(2).all(|w| w[0] >= w[1]),
         "it folds from one edge only, never going back: {seen:?}"
     );
-    // Two panes: a single bar, the one of the pane being typed in.
     cx.simulate_resize(size(px(1400.), px(600.)));
     cx.run_until_parked();
     cx.simulate_keystrokes("secondary-\\");
@@ -842,8 +760,6 @@ fn formatting_journey(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| s.panes.len()), 1);
     cx.simulate_resize(size(px(900.), px(600.)));
     cx.run_until_parked();
-    // Setting « Barre de mise en forme… »: hidden, it is no longer drawn and the choice survives a restart;
-    // an empty, missing or unknown value leaves it shown.
     let choose = |cx: &mut gpui::VisualTestContext, keys: &str| {
         shell.update_in(cx, |s, window, cx| s.choose_setting(Setting::Bar, window, cx));
         cx.run_until_parked();
@@ -856,7 +772,6 @@ fn formatting_journey(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.prefs.bar == "off" && !s.theme.bar));
     assert!(!shell.read_with(cx, |s, cx| s.pane().editor.read(cx).bar_shown()) && cx.debug_bounds("counts").is_some());
     assert!(config::load(config::File::Settings).contains("bar=off\n"));
-    // Escape during the list: the previewed choice is taken back.
     choose(cx, "up escape");
     assert!(shell.read_with(cx, |s, _| s.prefs.bar == "off"));
     choose(cx, "up enter");
@@ -868,22 +783,20 @@ fn formatting_journey(cx: &mut TestAppContext) {
     assert!(!Prefs::parse("").to_text().contains("bar="));
 }
 
-/// A tool tab does not take a template into the note hidden under it.
 #[gpui::test]
 fn a_tool_tab_ignores_template_inserts(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "tpl-tool");
-    fs::write(root.join("Carnet.md"), "# Carnet\n").unwrap();
-    fs::write(root.join("Modele.md"), "ajout").unwrap();
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("Carnet.md"), window, cx));
+    fs::write(root.join("Notebook.md"), "# Notebook\n").unwrap();
+    fs::write(root.join("Template.md"), "added").unwrap();
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Notebook.md"), window, cx));
     cx.run_until_parked();
     let text =
         |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().to_string());
-    shell.update(cx, |s, cx| s.insert_template(&root.join("Modele.md"), cx));
-    assert!(text(cx).contains("ajout"), "a note takes the template");
+    shell.update(cx, |s, cx| s.insert_template(&root.join("Template.md"), cx));
+    assert!(text(cx).contains("added"), "a note takes the template");
     let before = text(cx);
     shell.update(cx, |s, _| s.pane_mut().set_tool(Mode::Graph));
-    shell.update(cx, |s, cx| s.insert_template(&root.join("Modele.md"), cx));
+    shell.update(cx, |s, cx| s.insert_template(&root.join("Template.md"), cx));
     assert_eq!(text(cx), before, "a tool tab ignores it");
-    // Back to the note: the window saves its tabs when it goes, and must not hand a tool tab to the next test.
-    shell.update_in(cx, |s, window, cx| s.open(&root.join("Carnet.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open(&root.join("Notebook.md"), window, cx));
 }

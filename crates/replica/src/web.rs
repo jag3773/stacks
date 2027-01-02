@@ -1,5 +1,3 @@
-//! The bucket's HTTPS, each request on a thread of its own: the engine awaits the answer, and may do other things.
-
 use std::{
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
     thread,
@@ -13,10 +11,8 @@ use sync::{
     bucket::http::{Http, Method, Request, Response},
 };
 
-/// Requests at once. The others wait for a place, and their own time begins when they have it.
 const AT_ONCE: usize = 6;
 
-/// The network, as the user's policy lets it be used. Its clones share their connections and their places.
 #[derive(Clone)]
 pub struct Web {
     client: Client,
@@ -31,12 +27,10 @@ struct Shared {
 
 #[derive(Default)]
 struct Now {
-    /// Requests that are out.
     out: usize,
     exchange: Option<Exchange>,
 }
 
-/// One of the places, given back when dropped.
 struct Place<'a>(&'a Shared);
 
 impl Shared {
@@ -44,7 +38,6 @@ impl Shared {
         self.now.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Waits for a place. One comes: no request is out for longer than its timeout.
     fn take(&self) -> Place<'_> {
         let waited = self.freed.wait_while(self.now(), |now| now.out >= AT_ONCE);
         waited.unwrap_or_else(PoisonError::into_inner).out += 1;
@@ -60,26 +53,21 @@ impl Drop for Place<'_> {
 }
 
 impl Web {
-    /// Fails if this computer has no list of certificates.
     pub fn new(policy: Policy) -> Result<Web, BucketError> {
         Ok(Web { client: Client::new(policy).map_err(failed)?, shared: Arc::default() })
     }
 
-    /// How the connection of the last answer agreed on its key. `None` before the first one, after a server was refused,
-    /// and for a server on this computer without TLS.
     pub fn exchange(&self) -> Option<Exchange> {
         self.shared.now().exchange
     }
 }
 
 impl Http for Web {
-    // ponytail: a request that waits holds a thread, and its body. The engine sends a few at a time.
     fn send(&self, request: Request) -> BoxFuture<'_, Result<Response, BucketError>> {
         let (answer, answered) = oneshot::channel();
         let Web { client, shared } = self.clone();
         let started = thread::Builder::new().spawn(move || {
             let place = shared.take();
-            // Nobody waits for the answer any more.
             if answer.is_canceled() {
                 return;
             }
@@ -133,7 +121,6 @@ mod tests {
 
     use super::*;
 
-    /// A server on this computer that answers with what it was sent, after `pause`. Counts the most it had at once.
     fn serve(pause: Duration) -> (String, Arc<AtomicUsize>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
@@ -191,19 +178,15 @@ mod tests {
         assert_eq!(large, Err(BucketError::TooLarge));
     }
 
-    /// Sixty at once, of 300 ms each, in six places: the last wait longer than their own timeout, and are not late. That
-    /// timeout is far more than one takes: a busy computer stalls for a good part of a second.
     #[test]
     fn six_go_at_once_and_waiting_for_a_place_is_not_counted() {
         let (address, most) = serve(Duration::from_millis(300));
         let web = Web::new(Policy::PostQuantum).unwrap();
-        // Dropped before it is answered: its place comes back.
         drop(web.send(request(Method::Get, &address, b"")));
         let timed = Request { timeout_ms: 2_000, ..request(Method::Get, &address, b"") };
         let start = Instant::now();
         let answers = block_on(join_all((0..60).map(|_| web.send(timed.clone()))));
         assert!(start.elapsed() > Duration::from_millis(2_500), "some waited longer than their timeout");
-        // A third of them would be, if the wait counted.
         let late = answers.iter().filter(|answer| answer.is_err()).count();
         assert!(late <= 4, "{late} were late");
         assert!((2..=AT_ONCE).contains(&most.load(SeqCst)), "{most:?}");

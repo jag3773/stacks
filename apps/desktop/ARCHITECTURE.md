@@ -15,6 +15,7 @@ apps/desktop      the window
   views/          gpui entities: editor, side panel, palette, grid, canvas, graph, viewer, board
   shell/          the window: owns the panes and the views, routes events, runs the commands
     tests/        the whole app driven by simulated keystrokes
+apps/sync         `stacks-sync`: sync with no window, over `crates/replica`
 crates/mcp        `stacks mcp`: JSON-RPC over stdio for an agent. Its texts stay in English
 crates/host       the library's doors to the real computer, and the index of a vault as a program shares it
 crates/query      list views: the notes a .base file asks for, as rows
@@ -62,7 +63,8 @@ each, all `impl Shell`:
 | `lookups.rs` | what the panels ask the index off the UI thread: backlinks, the palette's text search, the front matter of list pages |
 | `replacing.rs` | replacing in the whole vault, and undoing it |
 | `sync.rs` | git sync and cloning |
-| `sync_live.rs`, `sync_hand.rs`, `sync_turn.rs` | Stacks Sync of the open vault (`Shell::stacks`): started by `open_stacks` when a vault opens, followed, paused, ended. `replica::live::Live` is started and dropped on other threads only (`Running`), one at a time for a folder (`Turn`), and never while the folder is being set up, left or given another key (`Claimed`). `Hand` asks the engine about the devices: the one that runs, or one beside it when that one is off or busy |
+| `places.rs`, `rail.rs` | the left side: the open panel's column (head row, palette field, places, strip of buttons), and the rail of icons it folds into; the button that folds and unfolds it is the same in both (`panel_button`) |
+| `sync_live.rs`, `sync_hand.rs`, `sync_turn.rs` | Stacks Sync of the open vault (`Shell::stacks`): started by `open_stacks` when a vault opens, followed, paused, ended. `replica::live::Live` is started and dropped on other threads only (`Running`), one at a time for a folder (`Turn`), and never while the folder is being set up, left or given another key (`Claimed`): what ends such work on the open vault calls `open_stacks`, since a start refused meanwhile is not tried again. `Hand` asks the engine about the devices: the one that runs, or one beside it when that one is off or busy |
 | `sync_state.rs`, `sync_page.rs`, `sync_lists.rs` | what sync is doing in words (`Said`, for the settings, the rail and the status line), the question about missing files; its rows in the settings; the same as lists for the keyboard |
 | `sync_setup.rs`, `sync_access.rs`, `sync_pairing.rs` | its dialogs: the bucket and keys, the rules, leaving, taking a device off; another access key; adding a device and joining a vault, each side asking the bucket while its dialog is shown. The views are in `views/sync/` |
 | `sidebar.rs`, `files.rs`, `menu.rs`, `listing.rs` | the side panel, file operations, the context menu, list pages |
@@ -125,7 +127,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | colours, themes, page width | `ui/theme.rs` |
 | icons and fonts | `ui/assets.rs` |
 | the text editor | `views/editor/`: `edit.rs` (changes, undo), `cursor.rs`, `style.rs`, `table.rs`, `blocks.rs`, `find.rs`, `completion.rs`, `links.rs` (links and comments, in a table too), `notes.rs` (which rows, columns and cells of a table carry a comment, for the marks drawn on it), `embed.rs` (sections of other notes shown in place), `format_bar.rs`, `mouse.rs`, `clipboard.rs`, `input.rs` (IME) |
-| Vim mode | `logic/vim/` (pure: keys in, `EditOp`s out; its contract is at the top of `mod.rs`); the editor's side in `views/editor/vim/`: `keys.rs` (keys caught before the shortcuts), `apply.rs` (the operations carried out), `page.rs` (the note as Vim reads it, the block cursor). One `VimKeys` a window, owned by the editor that has the keys |
+| Vim mode | `logic/vim/` (pure: keys in, `EditOp`s out; its contract is in `docs/design.md`); the editor's side in `views/editor/vim/`: `keys.rs` (keys caught before the shortcuts), `apply.rs` (the operations carried out), `page.rs` (the note as Vim reads it, the block cursor). One `VimKeys` a window, owned by the editor that has the keys |
 | what a keystroke costs | `views/editor/layout.rs` (`plan` redoes only the damaged lines) then `paint.rs`; the test `layout_reuse_matches_full_layout` checks every reuse against a full layout |
 | the tree, recent notes, calendar | `views/nav.rs` (state), `shell/sidebar.rs` (drawing) |
 | the command palette | `views/palette.rs`, `shell/palette_open.rs` |
@@ -141,7 +143,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 | the list views (`.base`): which notes, the columns, the order | `crates/query` (`view.rs` runs a view, `columns.rs` what an id stands for); expressions in `logic/base/` |
 | the list views: the table, its keys, its selection | `views/base/` (`load.rs` reads off the UI thread, `select.rs`, `typing.rs`, `cells.rs`, `render.rs`); opening them and writing the cells: `shell/bases.rs` |
 | the CSV/TSV grid | `views/sheet/` (`disk.rs` loading and saving, `edit.rs`, `clipboard.rs`, `mouse.rs`, `render.rs`) |
-| a shortcut | `shell/command_table.rs`, or `shell/command_table/library.rs` for the library (one `CommandSpec`: action, label, icon, group, help, editable, keys, handler), `shell/keymap.rs` (`help_sections` layout), `ui/keys.rs` (how keys are read and shown; `keys::context`: the key-context names) |
+| a shortcut | `shell/command_table.rs`, or a file of `shell/command_table/` for one subject (`library.rs`, `sync.rs`, `upkeep.rs`, `menu_bar.rs`) (one `CommandSpec`: action, label, icon, group, help, editable, keys, handler), `shell/keymap.rs` (`help_sections` layout), `ui/keys.rs` (how keys are read and shown; `keys::context`: the key-context names) |
 | Stacks Sync | the engine in `crates/sync`, this computer's side in `crates/replica` (the command line `apps/sync` uses it too); the window only shows it: `shell/sync_*.rs`, `views/sync/`. What sync writes reaches open notes as any change made elsewhere (`take_outside`) |
 | a key typed in a field (dots, no copy, wiped) | `Field::secret` in `views/field.rs`, `Line::secret` in `ui/line.rs` |
 | a QR code | `ui/qr.rs` |
@@ -212,7 +214,7 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
 
 - **Nothing is destroyed or overwritten on disk**: atomic writes (`vault::write`), a `.trash`
   folder, and a taken name is refused.
-- **Interface text** always goes through `tr("English", "Français")`. Tests run in French.
+- **Interface text** always goes through `tr("English", "Français")`. The app and its tests run in English.
 - **Pure first**: logic that can be a pure function lives in `logic/` and is unit-tested there;
   every user journey is tested end to end with simulated keystrokes (GPUI's test platform).
 - **No new dependency** without asking: `Cargo.lock` descends from GPUI's own: add one at a time, never a global update.

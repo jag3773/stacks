@@ -1,5 +1,3 @@
-//! Links in a note's text, ported from the plugin's `links.test.ts`.
-
 use library::links::{FoundLink, LinkKind, find_links, retarget, rewrite_links};
 
 fn targets(links: &[FoundLink]) -> Vec<&str> {
@@ -32,7 +30,6 @@ fn find_links_reads_markdown_links_decoded_and_skips_external_urls() {
 #[test]
 fn find_links_skips_links_in_code() {
     assert_eq!(targets(&find_links("`[[a]]` and\n\n```\n[[b]]\n```\n\n[[c]]")), ["c"]);
-    // A fence left open runs to the end; two backticks close only on two; a blank line ends inline code.
     assert_eq!(targets(&find_links("[[a]]\n~~~é\n[[b]]\n```\n[[c]]")), ["a"]);
     assert_eq!(targets(&find_links("``é ` [[a]]`` [[b]]")), ["b"]);
     assert_eq!(targets(&find_links("`x\n\n[[a]]` [[b]]")), ["a", "b"]);
@@ -61,7 +58,6 @@ fn find_links_reads_markdown_destinations_with_parentheses_angle_brackets_and_ti
         ("My note (draft).md", "[angle](<My note (draft).md> \"Title\")"),
         ("plain.md", "[t](plain.md 'Title')"),
         ("nested.md", "[p](nested.md (Title))"),
-        // Plain spaces are not CommonMark, but a merge must still find these links.
         ("Smith (2020).md", "[space](Smith (2020).md)"),
         ("my note.md", "[space title](my note.md \"Title\")"),
     ];
@@ -86,7 +82,6 @@ fn text_that_only_looks_like_a_link_is_left() {
     }
 }
 
-/// The plugin loses it: it takes the text from the note with its code blanked.
 #[test]
 fn a_rewrite_keeps_code_in_a_link() {
     let (text, count) = rewrite_links("[`é` note](old.md)", |l| l.target == "old.md", "new");
@@ -101,7 +96,6 @@ fn a_link_written_inside_another_is_not_rewritten_twice() {
     assert_eq!((text.as_str(), count), ("[a](new.md) [[new]]", 2));
 }
 
-/// The plugin sees only the image, and leaves the link around it broken after a merge.
 #[test]
 fn an_image_that_is_itself_a_link_gives_both_links() {
     let text = "a [![the cover](img/c%20d.png)](Notes/b.md#x \"t\") [![w](https://e.org/i.png)](b.md) ![e](f.png)](g)";
@@ -129,11 +123,9 @@ fn an_image_and_the_link_around_it_are_changed_at_once() {
 fn code_that_only_looks_open_hides_no_link() {
     assert_eq!(targets(&find_links("````\n```\n````\n[[a]]\n  ```x``` [[b]]\n")), ["a", "b"]);
     assert_eq!(targets(&find_links("one ` tick\r\n\r\n`code` [[a]] `[[b]]`")), ["a"]);
-    // A block in a list is code too.
     assert_eq!(targets(&find_links("- x\n  ```\n  [[a]]\n     ```\n[[b]]")), ["b"]);
 }
 
-/// A link a merge does not see is left to the note that goes to the trash.
 #[test]
 fn links_beside_or_around_other_marks_are_found() {
     for (text, wanted) in [
@@ -157,7 +149,6 @@ fn a_mark_of_addresses_in_a_name_is_read_and_written_as_one() {
     assert_eq!(find_links(&new)[0].subpath, links[0].subpath);
 }
 
-/// Thousands of brackets on one line, as a hostile page may give a clipper.
 #[test]
 fn a_line_of_brackets_is_read_in_one_go() {
     for part in ["[", "[[", "[[a|", "[a](", "](", "[![", "\\]", "[`"] {

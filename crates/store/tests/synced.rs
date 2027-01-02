@@ -1,7 +1,4 @@
-//! What sync sees of a vault, and what it changes in it.
-
-// The tests play the other programs that write in a vault.
-#![allow(clippy::disallowed_methods)]
+#![allow(clippy::disallowed_methods, reason = "the tests play the other programs that write in a vault")]
 
 mod common;
 
@@ -36,7 +33,6 @@ fn obsidian_settings_are_written_only_by_a_vault_open_for_sync() {
     let (own, other) = (path(".obsidian/app.json"), path(".Obsidian/new.json"));
     let refused = |done: Result<(), StoreError>| assert!(matches!(done, Err(StoreError::Outside(_))), "{done:?}");
     refused(app.stage(&own).map(drop));
-    // A disk that ignores capitals has that folder already, under its own letters.
     let other_refused = |done: Result<(), StoreError>| {
         assert!(matches!(done, Err(StoreError::Outside(_) | StoreError::NameTaken(_))), "{done:?}");
     };
@@ -60,7 +56,6 @@ fn hidden_files_are_seen_and_what_the_rules_leave_out_is_not_entered() {
             (".hidden/b.bin", "b"),
             (".obsidian/app.json", "{}"),
             (".git/HEAD", "x"),
-            // Two names for one path: said, where a folder is read.
             (".git/Cafe\u{301}", "x"),
             (".git/Caf\u{e9}", "x"),
             ("sub/.git", "gitdir: x"),
@@ -73,7 +68,6 @@ fn hidden_files_are_seen_and_what_the_rules_leave_out_is_not_entered() {
     assert!(found.skipped.is_empty() && found.blind.is_empty(), "{found:?}");
     let all = vault.find_files(&rules(&[]));
     assert_eq!(all.files.len(), 7);
-    // Too large for the rules, and there all the same.
     assert_eq!(vault.look(&path("sub/big.pdf")).unwrap().unwrap().size, 10);
     let at = |list: &[&str]| {
         let list: Vec<_> = list.iter().map(|p| path(p)).collect();
@@ -110,10 +104,8 @@ fn what_cannot_be_synced_is_said_and_not_followed() {
     let found = vault.find_files(&rules(&["*.tmp"]));
     assert_eq!(names(&found), ["Caf\u{e9}.md", "real/a.md", "\u{c9}/other.md"]);
     assert_eq!(found.skipped.len(), 8, "{:#?}", found.skipped);
-    assert!(found.skipped.contains(&"out : un lien symbolique, que la synchronisation ne suit pas".to_string()));
-    // Under the name of two folders, one is not seen.
+    assert!(found.skipped.contains(&"out: a symbolic link, which sync does not follow".to_string()));
     assert_eq!(paths(&found.blind), ["\u{c9}"]);
-    // None of these is a file deleted, and none can be read or written over.
     for odd in ["link.md", "broken.md", "pipe.md", "out", "out/secret.md", "out/none.md"] {
         assert!(vault.look(&path(odd)).unwrap().is_some(), "{odd}");
         assert!(matches!(vault.open_file(&path(odd)), Err(StoreError::NotAFile(_))), "{odd}");
@@ -135,7 +127,6 @@ fn a_folder_that_cannot_be_read_is_blind() {
     let (root, vault) = synced("sync-closed", &[("closed/a.md", "a"), ("names/b.md", "b"), ("c.md", "c")]);
     let mode = |dir: &str, m| fs::set_permissions(root.join(dir), fs::Permissions::from_mode(m)).unwrap();
     mode("closed", 0o000);
-    // Its names can be read, and nothing about them.
     mode("names", 0o444);
     let enforced = fs::read_dir(root.join("closed")).is_err();
     let found = vault.find_files(&rules(&[]));
@@ -187,14 +178,12 @@ fn a_file_moves_if_it_is_the_one_expected() {
     assert!(matches!(go("z.md", "new/z.md", "other"), Err(StoreError::ChangedOnDisk(_))));
     assert!(matches!(go("none.md", "new/z.md", "z"), Err(StoreError::NotFound(_))));
     assert!(!root.join("new").exists());
-    // Its letters alone, then those of a folder, which is another folder here or the same one.
     let stamp = go("z.md", "Z.md", "z").unwrap();
     assert!(store::fs::listed(&root.join("Z.md")) && !store::fs::listed(&root.join("z.md")));
     assert_eq!(vault.look(&path("Z.md")).unwrap(), Some(stamp));
     assert_eq!(vault.look(&path("z.md")).unwrap(), None);
     go("a/b/x.md", "A/b/x.md", "x").unwrap();
     assert!(store::fs::listed(&root.join("A")) && root.join("A/b/x.md").exists());
-    // Done already, with its folder or before a kill: nothing more to do.
     go("a/b/x.md", "A/b/x.md", "x").unwrap();
     go("A/b/x.md", "c/x.md", "x").unwrap();
     assert!(!root.join("A/b").exists(), "a folder left empty is removed");
@@ -219,7 +208,6 @@ fn a_file_deleted_elsewhere_goes_to_the_trash_with_the_folders_it_leaves_empty()
     assert!(root.exists());
     assert_eq!(text(&root.join(".trash/x.md")), "x");
     assert!(matches!(go("top.md", "t"), Err(StoreError::NotFound(_))));
-    // What a user lets sync out of the trash is not moved from one name to another for ever.
     assert!(matches!(go(".trash/x.md", "x"), Err(StoreError::Io(..))));
     assert_eq!(text(&root.join(".trash/x.md")), "x");
 }

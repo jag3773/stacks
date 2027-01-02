@@ -1,6 +1,3 @@
-//! Opening a vault: its index at once if it was read before, what changed since next, then the watch on what
-//! other programs change. Nothing of it is on the UI thread.
-
 use std::{
     io,
     sync::{
@@ -19,13 +16,10 @@ use store::{
     watch::{self, Seen, Watch},
 };
 
-/// Between two looks at a vault the system does not watch, and two checks of the task for another vault.
 const ROUND: Duration = Duration::from_secs(2);
-/// Between two whole looks at a vault that is watched: an event may have been lost.
 const CHECK: Duration = Duration::from_secs(30);
 
 impl Shell {
-    /// Opens the index of the vault. The lists show what it knew at once, then what changed since.
     pub(super) fn open_index(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         self.load_vimrc(&root, cx);
         self.load_habits(&root, cx);
@@ -34,7 +28,6 @@ impl Shell {
             find.forget_documents();
         }
         self.library = Default::default();
-        // What a message or a dialog would do is about the files of the vault that was left.
         self.toasts.retain(|toast| toast.job.is_none() && toast.undo.is_none() && toast.offer.is_none());
         self.dialog = None;
         self.scanning = true;
@@ -96,7 +89,6 @@ impl Shell {
         .detach();
     }
 
-    /// While the vault is read for the first time, the panel says how far it is.
     fn show_progress(
         this: gpui::WeakEntity<Self>,
         index: Arc<VaultIndex>,
@@ -122,22 +114,15 @@ impl Shell {
         .detach();
     }
 
-    /// Follows what other programs change in the vault. The system says which files changed; a whole look
-    /// still happens now and then, in case it lost an event, and often when it watches nothing (a network
-    /// folder, its limit reached). Tests install no watcher: their clock is simulated.
-    // ponytail: the whole look never takes more than 0.5 % of a core: a big vault is looked at less often.
     pub(super) fn watch(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             let (signal, seen) = (Arc::new(Signal::default()), Arc::new(Mutex::new(Look::default())));
-            // The library's settings changed: they are not in the index.
             let settings = Arc::new(AtomicBool::new(false));
             let mut watched: Option<(Arc<VaultIndex>, Option<Watch>)> = None;
             let clock = cx.background_executor().clone();
             let (mut pause, mut check) = (ROUND, clock.now());
             loop {
                 signal.wait(cx.background_executor().timer(pause)).await;
-                // A vault still being read for the first time is left alone: a second reading beside it would
-                // cost its time twice.
                 let Ok((index, took)) = this
                     .update(cx, |this, _| (this.indexing.index.clone().filter(|_| !this.scanning), this.indexing.took))
                 else {
@@ -169,7 +154,6 @@ impl Shell {
                         false => cx.background_executor().spawn(async move { watch_vault(&vault, tell) }).await,
                     };
                     watched = Some((index, watch));
-                    // What changed between the first reading and the watch.
                     check = clock.now();
                 }
                 let missed = watched.as_ref().and_then(|(_, watch)| watch.as_ref().map(Watch::missed));
@@ -196,11 +180,7 @@ impl Shell {
     }
 }
 
-/// Whether the whole vault is looked at now; `check` is then when it is again. `missed` counts the folders the
-/// system does not watch, `None` when it watches nothing: an event says nothing of those, so it does not bring the
-/// next whole look forward, or a program that keeps writing one file would have the vault read without a stop.
 fn whole_look(missed: Option<usize>, took: Duration, now: Instant, check: &mut Instant) -> bool {
-    // Nothing is watched: only the pause between two looks wakes this up.
     if missed.is_some() && now < *check {
         return false;
     }
@@ -213,7 +193,6 @@ fn watch_vault(vault: &Vault, tell: impl Fn(Seen) + Send + 'static) -> Option<Wa
     watch::watch(vault, settings.as_slice(), tell)
 }
 
-/// What the lists say of a vault that could not be opened.
 pub(super) fn kind_of(e: &StoreError) -> io::ErrorKind {
     match e {
         StoreError::Denied(_) => io::ErrorKind::PermissionDenied,
@@ -227,7 +206,6 @@ pub(super) fn kind_of(e: &StoreError) -> io::ErrorKind {
 mod tests {
     use super::*;
 
-    /// A program writes a file five times a second for a minute, in a vault that takes 100 ms to look at.
     #[test]
     fn events_do_not_bring_whole_looks_forward() {
         let start = Instant::now();
@@ -236,9 +214,7 @@ mod tests {
             let times = (0..300).map(|n| start + Duration::from_millis(200) * n);
             times.filter(|now| whole_look(missed, Duration::from_millis(100), *now, &mut check)).count()
         };
-        // Every folder watched, then some refused: at 0, 30 s, then at 0, 20 and 40 s.
         assert_eq!((looks(Some(0)), looks(Some(20))), (2, 3));
-        // Nothing watched: each time the pause ends.
         assert_eq!(looks(None), 300);
     }
 }

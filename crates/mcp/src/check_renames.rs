@@ -1,6 +1,3 @@
-//! What an agent renames or moves is still reached by the links to it, and nothing another program saves at that
-//! moment is lost.
-
 use std::{
     fs,
     sync::atomic::{AtomicBool, Ordering},
@@ -29,7 +26,6 @@ fn links_by_path_follow_a_note_that_moves() {
     assert_eq!((&out.structured["rewritten"], &out.structured["relink_errors"]), (&json!(2), &json!(0)));
 }
 
-/// Two notes have the old name: each link follows the note it means.
 #[test]
 fn a_link_follows_the_note_it_means() {
     let root = TempDir::new("mcp-same-name");
@@ -62,7 +58,6 @@ fn what_another_program_saves_during_a_rename_is_kept() {
         });
         let mut lost = 0;
         for n in 1..=200 {
-            // As the app: it saves only over what it has just read.
             loop {
                 let now = fs::read_to_string(&link).unwrap();
                 let rest = now.split_once('\n').unwrap().1;
@@ -70,7 +65,6 @@ fn what_another_program_saves_during_a_rename_is_kept() {
                     break;
                 }
             }
-            // The line is never written by the agent: gone once is gone for good.
             std::thread::sleep(Duration::from_millis(15));
             lost += usize::from(!fs::read_to_string(&link).unwrap().starts_with(&format!("{n}\n")));
         }

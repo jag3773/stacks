@@ -1,20 +1,14 @@
-//! The crate graph of the design: dependencies only point down the tiers. Cargo itself refuses a
-//! cycle; this refuses an arrow that skips the rules (`logic` on SQLite, a library crate on GPUI).
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
 
 use serde_json::Value;
 
-/// This machine's target: its dependencies are on disk already, so the test asks nothing of the network.
 fn host() -> String {
     let out = Command::new("rustc").arg("-vV").output().unwrap();
     let text = String::from_utf8(out.stdout).unwrap();
     text.lines().find_map(|l| l.strip_prefix("host: ")).unwrap().to_string()
 }
 
-/// Every dependency of each workspace member, followed through the whole tree. Dev-dependencies are
-/// left out: a test may borrow a helper from anywhere.
 fn reach() -> BTreeMap<String, BTreeSet<String>> {
     let out = Command::new(env!("CARGO"))
         .args(["metadata", "--format-version", "1", "--locked", "--offline", "--filter-platform", &host()])
@@ -55,7 +49,6 @@ fn reach() -> BTreeMap<String, BTreeSet<String>> {
 #[test]
 fn dependencies_only_point_down() {
     let reach = reach();
-    // Each crate and what it may never reach, however far down.
     let rules: &[(&str, &[&str])] = &[
         (
             "logic",
@@ -75,7 +68,6 @@ fn dependencies_only_point_down() {
         ),
         ("query", &["gpui", "pdf", "library", "sync", "replica", "host", "mcp", "stacks"]),
         ("library", &["gpui", "rusqlite", "store", "platform", "query", "sync", "replica", "host", "mcp", "stacks"]),
-        // The phone will have the same engine with other doors: nothing of a computer may be in it.
         (
             "sync",
             &[
@@ -97,12 +89,10 @@ fn dependencies_only_point_down() {
         ),
         ("replica", &["gpui", "pdf", "query", "library", "host", "mcp", "stacks"]),
         ("host", &["gpui", "sync", "replica", "mcp", "stacks"]),
-        // It runs on a server with no window.
         ("stacks-sync", &["gpui", "pdf", "query", "library", "host", "mcp", "stacks"]),
         ("mcp", &["gpui", "stacks"]),
     ];
     for (name, banned) in rules {
-        // A crate the plan has not built yet has nothing to check.
         let Some(deps) = reach.get(*name) else { continue };
         for b in *banned {
             assert!(!deps.contains(*b), "`{name}` reaches `{b}`");

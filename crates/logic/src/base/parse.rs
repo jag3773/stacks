@@ -1,5 +1,3 @@
-//! Reading a `.base` file. Its shape is checked as it is read, with the words of the plugin.
-
 use std::fmt;
 
 use saphyr::{LoadableYamlNode, Scalar, Yaml};
@@ -8,18 +6,13 @@ use saphyr_parser::{Event, Parser};
 use super::{BaseConfig, BaseFilter, BaseProperty, BaseSort, BaseView};
 use crate::lang::tr;
 
-/// Why a file is not a base we can use.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BaseError {
-    /// It is not YAML; the text is the YAML reader's.
     Yaml(String),
-    /// It is YAML, but not a base.
     NotABase,
-    /// One part has the wrong shape: where it is (`views[0].order`), and what it must be.
     Shape { at: String, must: Must },
 }
 
-/// What a part of a base must be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Must {
     BeMapping,
@@ -66,13 +59,10 @@ fn wrong<T>(at: impl Into<String>, must: Must) -> Result<T, BaseError> {
     Err(BaseError::Shape { at: at.into(), must })
 }
 
-/// How deep a base may nest. No real one comes near, and what reads the YAML into a tree has no limit
-/// of its own: deep enough, a file would end the program by exhausting the stack.
 const DEEPEST: usize = 100;
 
 fn too_deep(yaml: &str) -> bool {
     let mut depth = 0usize;
-    // An error ends the walk: the reading that follows reports it.
     Parser::new_from_str(yaml).map_while(Result::ok).any(|(event, _)| {
         match event {
             Event::SequenceStart(..) | Event::MappingStart(..) => depth += 1,
@@ -83,7 +73,6 @@ fn too_deep(yaml: &str) -> bool {
     })
 }
 
-/// The base written in `yaml`.
 pub fn parse_base(yaml: &str) -> Result<BaseConfig, BaseError> {
     let yaml = yaml.trim_start_matches('\u{feff}');
     if too_deep(yaml) {
@@ -162,13 +151,11 @@ fn filter(node: &Yaml, at: &str) -> Result<BaseFilter, BaseError> {
     })
 }
 
-/// A sort without a property sorts nothing.
 fn sort(node: &Yaml) -> Option<BaseSort> {
     let descending = field(node, "direction").is_some_and(|d| plain(d).eq_ignore_ascii_case("desc"));
     Some(BaseSort { property: field(node, "property").and_then(text)?, descending })
 }
 
-/// The keys and values under `key`; none when it is absent.
 fn entries<'a>(top: &'a Yaml, key: &str) -> Result<impl Iterator<Item = (String, &'a Yaml<'a>)>, BaseError> {
     let map = match field(top, key) {
         None => None,
@@ -190,7 +177,6 @@ fn text(node: &Yaml) -> Option<String> {
     }
 }
 
-/// A single value as text: a view may be named `2026`.
 fn plain(node: &Yaml) -> String {
     match node {
         Yaml::Value(Scalar::String(s)) => s.to_string(),
@@ -204,7 +190,6 @@ fn plain(node: &Yaml) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lang::in_english;
 
     #[test]
     fn what_is_not_a_base_says_why() {
@@ -228,9 +213,8 @@ mod tests {
             ("formulas: x", "formulas must be a mapping"),
         ] {
             let error = parse_base(yaml).unwrap_err();
-            assert_eq!(in_english(|| error.to_string()), why, "{yaml}");
+            assert_eq!(error.to_string(), why, "{yaml}");
         }
-        assert_eq!(parse_base("views: {}").unwrap_err().to_string(), "views doit être une liste");
         assert_eq!(parse_base("{}"), Ok(BaseConfig::default()));
     }
 }

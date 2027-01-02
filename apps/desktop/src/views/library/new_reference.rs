@@ -1,5 +1,3 @@
-//! « New reference »: a source whose identifier nobody has, described by hand.
-
 use ::library::{
     identifiers::detect_identifier,
     manual::{MANUAL_TYPES, ManualInput},
@@ -22,12 +20,10 @@ use crate::{
 
 pub enum NewReferenceEvent {
     Create(ManualInput),
-    /// The note the library has already.
     Open(VaultPath),
     Cancel,
 }
 
-/// What the form begins with.
 #[derive(Default)]
 pub struct Known {
     pub title: String,
@@ -36,7 +32,6 @@ pub struct Known {
 }
 
 impl Known {
-    /// `typed` was given to « Add source »: an identifier, or a title.
     pub fn typed(typed: &str, author: &str) -> Known {
         let known = detect_identifier(typed).is_some() || (!typed.is_empty() && !typed.contains(' '));
         let (title, identifier) = if known { ("", typed) } else { (typed, "") };
@@ -51,7 +46,6 @@ pub struct NewReference {
     authors: Entity<Lines>,
     date: Entity<Field>,
     identifier: Entity<Field>,
-    /// The note the library has of this source: nothing was filed.
     there: Option<VaultPath>,
     pub step: Step,
     theme: Theme,
@@ -91,7 +85,6 @@ impl NewReference {
         NewReference { card, kind, title, authors, date, identifier, there, step, theme }
     }
 
-    /// The library has the source in `note`: said in the form, which keeps what was typed.
     pub fn is_there(&mut self, note: VaultPath, citekey: &str, cx: &mut Context<Self>) {
         let there = logic::lang::colon(tr("Already in your library", "Déjà dans votre bibliothèque"), citekey);
         let next = tr(
@@ -128,7 +121,6 @@ impl NewReference {
         cx.emit(NewReferenceEvent::Create(input));
     }
 
-    /// Also while the source is filed, which may wait for an import: a message then says what came of it.
     fn cancel(&mut self, cx: &mut Context<Self>) {
         cx.emit(NewReferenceEvent::Cancel);
     }

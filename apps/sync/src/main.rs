@@ -1,8 +1,3 @@
-//! `stacks-sync`: the sync of the app for a computer with no window. It reads the command line, asks and tells; what it
-//! does is all in `replica`.
-
-/// Says something to whoever listens, and goes on if nobody does any more: a pipe that closes must not end a pairing or
-/// a sync half done, as `println` would.
 macro_rules! say {
     ($($text:tt)*) => {{
         use std::io::Write as _;
@@ -10,7 +5,6 @@ macro_rules! say {
     }};
 }
 
-/// The same, on the error output.
 macro_rules! tell {
     ($($text:tt)*) => {{
         use std::io::Write as _;
@@ -25,7 +19,7 @@ mod work;
 
 use std::{ffi::OsString, path::PathBuf, process::ExitCode};
 
-use logic::lang::{self, tr};
+use logic::lang::tr;
 use replica::settings::Settings;
 use sync::SyncError;
 
@@ -34,7 +28,6 @@ use args::Args;
 const HELP: &str = include_str!("help.txt");
 
 fn main() -> ExitCode {
-    lang::speak(platform::locale::system_is_french());
     match run(std::env::args_os().skip(1)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
@@ -75,7 +68,6 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Result<(), String> {
     told.map_err(|e| e.to_string())
 }
 
-/// What each command answers when it fails: a text for the user.
 type Done = Result<(), String>;
 
 fn folder(args: &Args) -> Result<PathBuf, String> {
@@ -96,7 +88,6 @@ fn text(e: SyncError) -> String {
     e.to_string()
 }
 
-/// A name another device chose, for a terminal: it may hold what makes one do something else than show it.
 fn clean_name(name: &str) -> String {
     name.chars().filter(|c| !c.is_control()).collect()
 }

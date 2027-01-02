@@ -1,15 +1,10 @@
-//! JSON from other programs: read as JavaScript reads it, and by pieces when it is broken.
-
 use logic::lang::tr;
 use serde_json::{Map, Value};
 
 use super::record::{Diagnostic, fill};
 
-/// Records whose end is not found before the search for it is given up: each one reads the rest of the file.
 const MOST_UNCLOSED: usize = 20;
 
-/// The value of a JSON text. Half of a character written `\ud83d` alone, which JavaScript lets through, is
-/// read as the replacement character that it would be in a file.
 pub(crate) fn parse(text: &str) -> Result<Value, serde_json::Error> {
     serde_json::from_str(text).or_else(|e| match mend_surrogates(text) {
         Some(mended) => serde_json::from_str(&mended),
@@ -17,7 +12,6 @@ pub(crate) fn parse(text: &str) -> Result<Value, serde_json::Error> {
     })
 }
 
-/// The text without lone halves; `None` when it has none.
 fn mend_surrogates(text: &str) -> Option<String> {
     let unit = |at: usize| {
         let hex = text.get(at..)?.strip_prefix("\\u")?.get(..4)?;
@@ -34,22 +28,17 @@ fn mend_surrogates(text: &str) -> Option<String> {
                 at += 6;
                 copied = at;
             }
-            // The escaped character may be a `\` itself.
             _ => at += 1 + text[at + 1..].chars().next().map_or(0, char::len_utf8),
         }
     }
     (copied > 0).then(|| out + &text[copied..])
 }
 
-/// The objects of a list that is not valid JSON as a whole, and what is wrong with the others. `None` when
-/// the text is not a list, or none of its objects can be read.
 pub(crate) fn salvage(text: &str) -> Option<(Vec<Value>, Vec<Diagnostic>)> {
     let start = text.find(|c: char| !c.is_whitespace())?;
     let mut at = start + text[start..].strip_prefix('[').map(|_| 1)?;
     let (mut items, mut diagnostics, mut unclosed) = (Vec::new(), Vec::new(), 0);
-    // Counted as the text is read, so that the whole stays linear.
     let (mut line, mut counted) = (1, 0);
-    // After a record that is not closed, what looks like the next one may be a part of it, such as a name.
     let mut doubtful = false;
     while let Some(skipped) = text[at..].find(|c: char| !c.is_whitespace() && c != ',') {
         at += skipped;
@@ -66,7 +55,6 @@ pub(crate) fn salvage(text: &str) -> Option<(Vec<Value>, Vec<Diagnostic>)> {
                 items.push(item);
             }
             Some(Ok(_)) => {}
-            // The rest of the record that is not closed, which is named already.
             Some(Err(_)) if doubtful && !text[at..].starts_with('{') => {}
             _ => {
                 let label = fill(tr("line {}", "ligne {}"), &[&line.to_string()]);
@@ -78,7 +66,6 @@ pub(crate) fn salvage(text: &str) -> Option<(Vec<Value>, Vec<Diagnostic>)> {
             }
         }
         at = match end {
-            // A bracket that closes nothing is passed over.
             Some(end) => end.max(at + 1),
             None => {
                 unclosed += 1;
@@ -103,7 +90,6 @@ fn is_record(item: &Map<String, Value>) -> bool {
     item.contains_key("id") || item.contains_key("type") || item.contains_key("citation-key")
 }
 
-/// The end of the value that starts at `at`: where its brackets are closed, or the comma after it.
 fn end_of_value(text: &str, at: usize) -> Option<usize> {
     let bytes = text.as_bytes();
     let (mut depth, mut quoted, mut i) = (0usize, false, at);
@@ -111,11 +97,9 @@ fn end_of_value(text: &str, at: usize) -> Option<usize> {
         match b {
             b'\\' if quoted => i += 1,
             b'"' => quoted = !quoted,
-            // A text of JSON holds no line end: a quote is missing before it.
             b'\n' => quoted = false,
             _ if quoted => {}
             b'{' | b'[' => depth += 1,
-            // The bracket of the list closes no record: one of the record's own is missing.
             b']' if depth == 1 && bytes[at] == b'{' => return None,
             b'}' | b']' if depth <= 1 => return Some(i + depth),
             b'}' | b']' => depth -= 1,
@@ -127,10 +111,8 @@ fn end_of_value(text: &str, at: usize) -> Option<usize> {
     None
 }
 
-/// The next line that opens an object, indented as the line of `at` is.
 fn next_line_like(text: &str, at: usize) -> Option<usize> {
     let start = text[..at].rfind('\n').map_or(0, |end| end + 1);
-    // The first record may be on the line of the list's own bracket.
     let indent = text[start..at].trim_start_matches('[');
     if !indent.chars().all(char::is_whitespace) {
         return None;

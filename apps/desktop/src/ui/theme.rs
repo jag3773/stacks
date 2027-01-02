@@ -1,19 +1,14 @@
-//! Colours and page geometry: the themes, how one is picked from the preferences and the system
-//! appearance, and the contrast rules (WCAG) that keep text readable.
-
 use gpui::{BoxShadow, Hsla, Pixels, WindowAppearance, hsla, point, px, rgb};
 
 use logic::lang::tr;
 use logic::prefs::Prefs;
 
-/// Width of the text column ("Page width" setting).
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Page {
     Narrow,
     #[default]
     Normal,
     Wide,
-    /// The whole room of the window.
     Full,
 }
 
@@ -29,7 +24,6 @@ impl Page {
         }
     }
 
-    /// An unknown or missing setting means the normal width.
     pub fn of(key: &str) -> Self {
         Self::ALL.into_iter().find(|p| p.key() == key).unwrap_or_default()
     }
@@ -43,8 +37,6 @@ impl Page {
         }
     }
 
-    /// The widest column, for text of `size` px: it follows the body size, so that
-    /// the number of characters per line stays the same when zooming in.
     pub fn measure(self, size: f32) -> Pixels {
         let base = match self {
             Page::Narrow => 560.,
@@ -56,12 +48,9 @@ impl Page {
     }
 }
 
-/// Where a table wider than the text column goes ("Wide tables" setting).
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Wide {
-    /// It stays in the column and scrolls sideways.
     Column,
-    /// It overflows on both sides, centered on the window.
     #[default]
     Centered,
 }
@@ -92,50 +81,31 @@ pub struct Theme {
     pub bg: Hsla,
     pub text: Hsla,
     pub dim: Hsla,
-    /// Secondary text that stays readable (4.5:1 on the background and the panel): labels, hints,
-    /// counters. `dim` stays for Markdown markers, which do not need to be read.
     pub soft: Hsla,
     pub accent: Hsla,
-    /// The one loud colour: the selected thing, the main action, a state. A shape, never text: Stacks's own
-    /// orange, or the accent of another theme.
     pub signal: Hsla,
     pub selection: Hsla,
     pub code_bg: Hsla,
     pub panel: Hsla,
     pub border: Hsla,
-    /// The window's own background, a step darker than `bg` (see `ground_of`): the sheets (`bg`) lie on it.
     pub ground: Hsla,
-    /// Strings and numbers of a code block.
     pub string: Hsla,
     pub number: Hsla,
-    /// Lines that are not text but must be seen (3:1): graph edges, diagram strokes.
     pub line: Hsla,
-    /// The surface of a hovered button or row: a little of the text over what is under it, so that it
-    /// reads on `bg`, `panel`, `code_bg` and `selection` alike, and is never the colour of a line.
     pub hover: Hsla,
-    /// The same, a little stronger, while the pointer is down (`.active`).
     pub pressed: Hsla,
-    /// Size of the note's body text, in pixels.
     pub size: f32,
-    /// Scale of the interface around the note (panel, menus, help, palette): it follows the note's size,
-    /// 1 at 16, from 0.85 to 1.5 so that the panel stays usable.
     pub ui: f32,
     pub page: Page,
     pub wide: Wide,
-    /// Formatting bar at the bottom of the note.
     pub bar: bool,
-    /// Short fades when a panel, the format bar or a folder opens; off: everything is instant.
     pub motion: bool,
-    /// Fonts of the text and of the code: the chosen ones, otherwise the app's.
     pub sans: &'static str,
     pub mono: &'static str,
 }
 
-/// The orange of the Stacks logo.
 const SIGNAL: u32 = 0xff5a1f;
 
-/// Offered themes: (name, [background, text, faint, accent, code background, panel, border]).
-/// The first two are Stacks's, dark and light, which follow the system.
 pub const THEMES: &[(&str, [u32; 7])] = &[
     ("Stacks Dark", [0x12171d, 0xe3e8ee, 0x6b7685, 0xff8a5c, 0x1b2129, 0x171d24, 0x252d37]),
     ("Stacks Light", [0xffffff, 0x0f1419, 0x9aa3af, 0xb93a0b, 0xeef1f4, 0xfafbfc, 0xdadfe6]),
@@ -153,7 +123,6 @@ pub const THEMES: &[(&str, [u32; 7])] = &[
 ];
 
 impl Theme {
-    /// The chosen theme; failing that, Stacks's one matching the system appearance.
     pub fn of(prefs: &Prefs, appearance: WindowAppearance) -> Self {
         let dark = matches!(appearance, WindowAppearance::Dark | WindowAppearance::VibrantDark);
         let system = &THEMES[if dark { 0 } else { 1 }];
@@ -165,27 +134,20 @@ impl Theme {
             _ => ground_of(bg),
         };
         let (sans, mono) = crate::ui::assets::chosen_fonts(prefs);
-        // The selection, as strong as the text over it allows.
         let share = (0..=15)
             .map(|i| if bg.l < 0.5 { 0.25 } else { 0.2 } - i as f32 * 0.01)
             .find(|&a| [bg, panel].iter().all(|b| contrast(text, blend(accent, *b, a)) >= 4.5))
             .unwrap_or(0.12);
         let picked = [bg, panel, blend(accent, bg, share), blend(accent, panel, share)];
-        // Some themes' own text is under 4.5:1 on their code background or selected (Solarized).
         let text = picked.iter().chain([&code_bg, &ground]).fold(text, |c, b| legible(c, *b));
-        // The faintest grey between text and background that still reads on the page, the panel and code.
         let soft = (0..=20)
             .map(|i| blend(text, bg, 0.5 + i as f32 * 0.025))
             .find(|c| [bg, panel, code_bg, ground].iter().all(|b| contrast(*c, *b) >= 4.5))
             .unwrap_or(text);
-        // Links and tags are written in the accent: it must read like text, selected too.
-        // It also reads on the ground and in an open pill (10 % of itself over the page or the ground).
-        // The pill takes its tint from the accent it holds, so it is read again from the accent made legible, until it settles.
         let accent_read = (0..4).fold(accent, |a, _| {
             let pills = [blend(a, bg, 0.1), blend(a, ground, 0.1)];
             picked.iter().chain([&ground]).chain(&pills).fold(a, |c, b| legible(c, *b))
         });
-        // Strings and numbers take the accent shifted in hue, to match each theme without a palette of their own.
         let code = |by: f32| {
             [bg, code_bg].iter().fold(Hsla { h: (accent_read.h + by).fract(), ..accent_read }, |c, b| legible(c, *b))
         };
@@ -219,62 +181,50 @@ impl Theme {
 }
 
 impl Theme {
-    /// `v` pixels of the interface at its scale.
     pub fn px(&self, v: f32) -> Pixels {
         px(v * self.ui)
     }
 
-    /// Secondary text: labels, hints, buttons of the tools (12 px at scale 1).
     pub fn font_small(&self) -> Pixels {
         self.px(12.)
     }
 
-    /// Running interface text: rows, fields, menus (13 px at scale 1).
     pub fn font_body(&self) -> Pixels {
         self.px(13.)
     }
 
-    /// The small radius of the interface: fields, buttons, pills, rows.
     pub fn small(&self) -> Pixels {
         self.px(6.)
     }
 
-    /// The radius of a tab's pill.
     pub fn tab(&self) -> Pixels {
         self.px(9.)
     }
 
-    /// The large radius: cards, bars, panels, blocks of the note.
     pub fn large(&self) -> Pixels {
         self.px(8.)
     }
 
-    /// The radius of a sheet laid on the ground: the note, the panel, the tools.
     pub fn sheet(&self) -> Pixels {
         self.px(12.)
     }
 
-    /// The radius of a tinted band inside a sheet (`code_bg`): kanban columns, table headers.
     pub fn band(&self) -> Pixels {
         self.px(10.)
     }
 
-    /// The selection of a row in a list that has lost the focus: half of `selection`.
     pub fn selection_idle(&self) -> Hsla {
         self.selection.opacity(0.5)
     }
 
-    /// The fill of the place where a dragged item would land (a drop zone, a folder under the pointer).
     pub fn drop_tint(&self) -> Hsla {
         self.accent.opacity(0.12)
     }
 
-    /// The tint of what is open (a pill, the open row of the panel): the accent at 10 %, quieter than the selection.
     pub fn pill_tint(&self) -> Hsla {
         self.accent.opacity(0.1)
     }
 
-    /// What sits on the page: tooltips, the dragged card, the bars over a canvas.
     pub fn lifted(&self) -> Vec<BoxShadow> {
         vec![BoxShadow {
             color: hsla(0., 0., 0., 0.18),
@@ -285,7 +235,6 @@ impl Theme {
         }]
     }
 
-    /// What covers the page: palette, menus, help, toasts.
     pub fn floating(&self) -> Vec<BoxShadow> {
         vec![BoxShadow {
             color: hsla(0., 0., 0., 0.28),
@@ -296,50 +245,36 @@ impl Theme {
         }]
     }
 
-    /// Background of a highlight (`==text==`) of color `i` (see `md::MARKS`), opaque.
     pub fn highlight(&self, i: usize) -> Hsla {
         let tint = highlight_tint(i);
-        // As strong as the text over it allows.
         (0..=30)
             .map(|k| blend(tint, self.bg, 0.4 - k as f32 * 0.01))
             .find(|c| contrast(self.text, *c) >= 4.5)
             .unwrap_or(self.bg)
     }
 
-    /// One of the five hues of the recipe (`HUES`), readable on `under`: icons of the messages, pills.
     pub fn hue(&self, h: f32, under: Hsla) -> Hsla {
         legible(Hsla { h, s: 0.7, l: 0.5, a: 1. }, under)
     }
 
-    /// Hover of the close button: the red of the callout recipe, translucent like `hover`, so it lies on any surface.
     pub fn danger_hover(&self) -> Hsla {
         Hsla { a: 0.2, ..Hsla { h: RED, s: 0.7, l: 0.5, a: 1. } }
     }
 
-    /// The label of a callout of hue `tint`: legible on the callout's tint (10 % over the page), then drawn
-    /// a tenth of the way toward the text so that it does not outshine the body text. With no side band, the
-    /// label and the tint alone say the type.
     pub fn callout_label(&self, tint: Hsla) -> Hsla {
         blend(legible(tint, blend(tint, self.bg, 0.1)), self.text, 0.1)
     }
 }
 
-/// The ground under the sheets of `bg`: its lightness lowered by 7.5 %, then by 2 % more until the two tell apart
-/// (1.08:1). The hue stays and so does the saturation (up to 0.3, or a yellow sheet would get a mustard ground): a
-/// warm sheet gets a warm ground, where a blend toward black would grey it.
-/// Light themes get their 7.5 % at once; the dark ones, whose `bg` is already near black, need a third.
 fn ground_of(bg: Hsla) -> Hsla {
     let lower = |by: f32| Hsla { l: bg.l * (1. - by), s: bg.s.min(0.3), ..bg };
     (0..25).map(|i| lower(0.075 + i as f32 * 0.02)).find(|g| contrast(*g, bg) >= 1.08).unwrap_or(hsla(0., 0., 0., 1.))
 }
 
-/// Radius of the window itself when the app draws its frame (Linux): it matches the system's corners, so it is
-/// no part of the two radii of the interface.
 pub fn frame_radius() -> Pixels {
     px(12.)
 }
 
-/// The shadow around the framed window, inside the transparent margin.
 pub fn frame_shadow(blur: Pixels) -> Vec<BoxShadow> {
     vec![BoxShadow {
         color: hsla(0., 0., 0., 0.35),
@@ -350,15 +285,12 @@ pub fn frame_shadow(blur: Pixels) -> Vec<BoxShadow> {
     }]
 }
 
-/// The pure color of highlight `i`, for its badge in the formatting bar.
 pub fn highlight_tint(i: usize) -> Hsla {
     Hsla { h: HIGHLIGHTS[i.min(HIGHLIGHTS.len() - 1)], s: 0.9, l: 0.55, a: 1. }
 }
 
-/// Hues of the highlights, in the order of `md::MARKS`: yellow, green, blue, pink, purple.
 const HIGHLIGHTS: [f32; 5] = [0.14, 0.36, 0.58, 0.93, 0.76];
 
-/// The five hues of the callout recipe: green, purple, orange, red, blue.
 #[cfg(test)]
 const HUES: [f32; 5] = [GREEN, PURPLE, ORANGE, RED, BLUE];
 pub const GREEN: f32 = 0.38;
@@ -367,7 +299,6 @@ const PURPLE: f32 = 0.75;
 const ORANGE: f32 = 0.09;
 const BLUE: f32 = 0.58;
 
-/// The hue of a `[!TYPE]` callout (label with its brackets, any case): its tint tells its type.
 pub fn callout_hue(label: &str) -> f32 {
     match label.to_ascii_lowercase().as_str() {
         "[!tip]" | "[!success]" => GREEN,
@@ -378,19 +309,16 @@ pub fn callout_hue(label: &str) -> f32 {
     }
 }
 
-/// The color as three 8-bit channels, each rounded to the nearest.
 pub fn rgb8(c: Hsla) -> [u8; 3] {
     let c = c.to_rgb();
     [c.r, c.g, c.b].map(|v| (v * 255.).round() as u8)
 }
 
-/// The color as `#rrggbb` (opaque; see `rgb8`).
 pub fn hex(c: Hsla) -> String {
     let [r, g, b] = rgb8(c);
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-/// What a figure (Mermaid, formula) takes from the theme.
 pub fn look(t: &Theme) -> platform::figure::Look {
     platform::figure::Look {
         dark: t.bg.l < 0.5,
@@ -403,26 +331,21 @@ pub fn look(t: &Theme) -> platform::figure::Look {
     }
 }
 
-/// Relative luminance of a color, in the WCAG sense.
 fn luminance(color: Hsla) -> f32 {
     let c = color.to_rgb();
     let linear = |x: f32| if x <= 0.03928 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) };
     0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
 }
 
-/// Contrast ratio of two colors (WCAG): at least 4.5 for body text.
 pub fn contrast(a: Hsla, b: Hsla) -> f32 {
     let (a, b) = (luminance(a), luminance(b));
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
-/// `color`, darkened on a light background or lightened on a dark one, just enough to
-/// read on `bg`; it keeps its hue.
 pub fn legible(color: Hsla, bg: Hsla) -> Hsla {
     reach(color, bg, 4.5)
 }
 
-/// `color`, moved like `legible` until its contrast with `bg` reaches `ratio`.
 pub fn reach(color: Hsla, bg: Hsla, ratio: f32) -> Hsla {
     let step = if luminance(bg) > 0.18 { -0.02 } else { 0.02 };
     let mut color = color;
@@ -432,7 +355,6 @@ pub fn reach(color: Hsla, bg: Hsla, ratio: f32) -> Hsla {
     color
 }
 
-/// `top` laid over `under` with opacity `share`.
 pub fn blend(top: Hsla, under: Hsla, share: f32) -> Hsla {
     let (a, b) = (top.to_rgb(), under.to_rgb());
     let mix = |x: f32, y: f32| x * share + y * (1. - share);
@@ -444,7 +366,6 @@ mod tests {
     use super::*;
     use gpui::WindowAppearance;
 
-    /// A font change is a theme change: views compare themes to know whether to redraw.
     #[test]
     fn fonts_are_part_of_the_theme() {
         let theme = Theme::of(&Prefs::parse("theme=Stacks Light\n"), WindowAppearance::Light);
@@ -452,17 +373,12 @@ mod tests {
         assert!(theme != Theme { sans: "Other", ..theme } && theme != Theme { mono: "Other", ..theme });
     }
 
-    /// In each theme, secondary text, the accent (links, tags) and the title of a `[!TIP]`
-    /// callout read: at least 4.5:1 (WCAG AA).
     #[test]
     fn every_theme_reads() {
         for (name, _) in THEMES {
             let t = Theme::of(&Prefs::parse(&format!("theme={name}\n")), WindowAppearance::Light);
-            // The window is cut into zones by `bg` and `panel` alone, with no line between them.
             assert!(contrast(t.bg, t.panel) >= 1.03, "{name}: bg and panel too close to tell the zones apart");
             assert!(contrast(t.soft, t.bg) >= 4.5 && contrast(t.soft, t.panel) >= 4.5, "{name}: soft");
-            // The sheets (`bg`) lie on the ground: told apart, and the text, the secondary text and the accent
-            // (rail, tabs) read on both.
             assert!(
                 contrast(t.ground, t.bg) >= 1.08,
                 "{name}: ground and sheet too close ({:.3})",
@@ -476,7 +392,6 @@ mod tests {
                 let tint = Hsla { h, s: 0.7, l: 0.5, a: 1. };
                 let under = blend(tint, t.bg, 0.1);
                 assert!(contrast(legible(tint, under), under) >= 4.5, "{name}: panel {h}");
-                // The label of a callout reads, and stays within a step of the body text.
                 let label = contrast(t.callout_label(tint), under);
                 assert!(
                     label >= 4.5 && label <= contrast(t.text, under).max(4.5) + 1.,
@@ -486,15 +401,12 @@ mod tests {
         }
     }
 
-    /// A kanban column (`code_bg`) stands out from the page, and a card (`bg`) from its column, in every theme.
     #[test]
     fn board_columns_stand_out() {
         let mut fails = Vec::new();
         for (name, _) in THEMES {
             for look in [WindowAppearance::Light, WindowAppearance::Dark] {
                 let t = Theme::of(&Prefs::parse(&format!("theme={name}\n")), look);
-                // A card is a `bg` sheet on the column: its edge is the column's own contrast. The check
-                // box's mark (drawn in `bg`) reads on its `accent` fill.
                 let (page, mark) = (contrast(t.code_bg, t.bg), contrast(t.bg, t.accent));
                 if page < 1.05 || mark < 2.5 {
                     fails.push(format!("{name}: column on page {page:.2}, check mark on accent {mark:.2}"));
@@ -504,13 +416,10 @@ mod tests {
         assert!(fails.is_empty(), "{}", fails.join("\n"));
     }
 
-    /// `color` with its opacity, laid over `under`.
     fn over(color: Hsla, under: Hsla) -> Hsla {
         blend(Hsla { a: 1., ..color }, under, color.a)
     }
 
-    /// Every pair of colors the views draw one on the other reads, in each theme: text at 4.5:1,
-    /// lines that must be seen at 3:1. A view that puts a color on another background adds its pair here.
     #[test]
     fn every_pair_reads() {
         let mut fails = Vec::new();
@@ -518,27 +427,21 @@ mod tests {
             let t = Theme::of(&Prefs::parse(&format!("theme={name}\n")), WindowAppearance::Light);
             let (picked, picked_panel) = (over(t.selection, t.bg), over(t.selection, t.panel));
             let mut pairs = vec![
-                // Secondary text, and content that steps back (front matter, addresses, comments) in a code block too.
                 ("soft/bg", t.soft, t.bg, 4.5),
                 ("soft/panel", t.soft, t.panel, 4.5),
                 ("soft/code", t.soft, t.code_bg, 4.5),
-                // A selected row, a found passage, a commented passage: their text, and a key cap on the row.
                 ("text/selection", t.text, picked, 4.5),
                 ("text/selection panel", t.text, picked_panel, 4.5),
                 ("text/key cap", t.text, over(t.panel.opacity(0.7), picked_panel), 4.5),
-                // Links, tags, active icons: on the page, the panel and the selection.
                 ("accent/bg", t.accent, t.bg, 4.5),
                 ("accent/panel", t.accent, t.panel, 4.5),
                 ("accent/selection", t.accent, picked, 4.5),
                 ("accent/selection panel", t.accent, picked_panel, 4.5),
-                // The selected row of the panel when it has not the focus.
                 ("text/selection half", t.text, over(t.selection_idle(), t.panel), 4.5),
                 ("accent/selection half", t.accent, over(t.selection_idle(), t.panel), 4.5),
-                // Atelier: text on the ground, and the accent of an open pill (10 % over the ground or a sheet).
                 ("text/ground", t.text, t.ground, 4.5),
                 ("accent/ground", t.accent, t.ground, 4.5),
                 ("accent/pill", t.accent, over(t.pill_tint(), t.bg), 4.5),
-                // The calendar's today: the digit (drawn in `bg`) on its `accent` circle.
                 ("bg/accent", t.bg, t.accent, 4.5),
                 ("accent/pill ground", t.accent, over(t.pill_tint(), t.ground), 4.5),
                 ("string/bg", t.string, t.bg, 4.5),
@@ -567,8 +470,6 @@ mod tests {
         assert!(fails.is_empty(), "{} pairs under the bar:\n{}", fails.len(), fails.join("\n"));
     }
 
-    /// In each theme, a hovered surface shows on every background it can be over, is never the colour of a
-    /// 1 px line, and a selected row hovered then pressed shows three different states.
     #[test]
     fn hover_and_pressed_show() {
         let mut fails = Vec::new();
@@ -588,8 +489,6 @@ mod tests {
         assert!(fails.is_empty(), "{}", fails.join("\n"));
     }
 
-    /// In each theme, the open row of the panel (accent 10 %) shows on the sheet and is told from the
-    /// selection.
     #[test]
     fn the_open_row_differs_from_the_selection() {
         let mut fails = Vec::new();
@@ -609,7 +508,6 @@ mod tests {
         assert!(fails.is_empty(), "{}", fails.join("\n"));
     }
 
-    /// A commented passage shows on the sheet, the one under the caret shows more, and neither is taken for the selection.
     #[test]
     fn commented_passages_differ_from_the_selection() {
         let mut fails = Vec::new();
@@ -639,7 +537,6 @@ mod tests {
         assert!(fails.is_empty(), "{}", fails.join("\n"));
     }
 
-    /// In each theme the sheet shows on the ground behind it, and text, secondary text and accent read on that ground.
     #[test]
     fn the_ground_shows_the_sheet_and_carries_text() {
         let mut fails = Vec::new();
@@ -663,9 +560,9 @@ mod tests {
         let h = |h, s, l| hex(Hsla { h, s, l, a: 1. });
         assert_eq!(h(0., 0., 0.), "#000000");
         assert_eq!(h(0., 0., 1.), "#ffffff");
-        assert_eq!(h(0.7, 0., 0.5), "#808080"); // 127.5 rounds up, not down to 7f
+        assert_eq!(h(0.7, 0., 0.5), "#808080");
         assert_eq!(h(0., 1., 0.5), "#ff0000");
-        assert_eq!(h(1., 1., 0.5), "#ff0000"); // hue 360 is hue 0
+        assert_eq!(h(1., 1., 0.5), "#ff0000");
         assert_eq!(h(1. / 3., 1., 0.5), "#00ff00");
         assert_eq!(h(2. / 3., 1., 0.5), "#0000ff");
         assert_eq!(h(0., 1., 0.25), "#800000");
@@ -698,7 +595,6 @@ mod tests {
                 && Page::Normal.measure(16.) < Page::Wide.measure(16.)
         );
         assert!(Page::Wide.measure(16.) < Page::Full.measure(16.));
-        // Keys are read back; an unknown or missing key means the default choice.
         assert!(
             Page::ALL.into_iter().all(|p| Page::of(p.key()) == p)
                 && Wide::ALL.into_iter().all(|w| Wide::of(w.key()) == w)

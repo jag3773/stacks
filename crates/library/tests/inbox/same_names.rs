@@ -1,5 +1,3 @@
-//! Files of the inbox named like others of the vault, and paths in other letters than the disk's.
-
 use library::traits::VaultAccess;
 
 use super::*;
@@ -7,7 +5,6 @@ use super::*;
 const NOTE: &str = "References/smith2020.md";
 const FILED: &str = "References/attachments/smith2020.pdf";
 
-/// A link by name reaches the shorter path: the new file, until it moves.
 #[test]
 fn a_file_named_like_a_filed_one_does_not_take_its_links() {
     let note = "---\ncitekey: smith2020\ndoi: 10.1000/x\nattachments: [\"[[smith2020.pdf]]\"]\n---\n";
@@ -32,7 +29,6 @@ fn a_clip_named_like_a_note_does_not_take_its_links() {
     assert_eq!(s.text("Daily.md"), daily);
 }
 
-/// The user gave the file its name; the same one comes again under it.
 #[test]
 fn the_same_file_under_the_name_the_user_gave_it_is_known() {
     let note = "---\ncitekey: smith2020\ndoi: 10.1000/x\nattachments: [\"[[paper.pdf]]\"]\n---\n";
@@ -44,7 +40,6 @@ fn the_same_file_under_the_name_the_user_gave_it_is_known() {
     assert!(s.vault.disk.log().is_empty());
 }
 
-/// "references" as the inbox of a library in "References" would file every note again.
 #[test]
 fn an_inbox_that_is_the_library_in_other_letters_is_off() {
     let files = [("References/a.md", "---\nurl: https://a.example\n---\n")];
@@ -63,7 +58,6 @@ fn scan_filed_there() -> (Setup, String, String) {
     (there, note, text)
 }
 
-/// A small note often syncs before its large file. The file names no source to know the note by.
 #[test]
 fn a_note_that_synced_before_its_file_gets_the_file() {
     let (there, note, text) = scan_filed_there();
@@ -73,7 +67,6 @@ fn a_note_that_synced_before_its_file_gets_the_file() {
     assert_eq!((here.paths(), here.text(&note)), (there.paths(), text));
 }
 
-/// Killed between making the note and moving the file.
 #[test]
 fn a_note_left_without_its_file_gets_it_at_the_next_start() {
     let (there, note, text) = scan_filed_there();
@@ -83,12 +76,10 @@ fn a_note_left_without_its_file_gets_it_at_the_next_start() {
     let here = with(&[("Inbox/scan.pdf", &pdf_file("scan")), (&note, &bare)]);
     assert_eq!(here.filed("Inbox/scan.pdf"), note);
     assert_eq!(here.paths(), there.paths());
-    // Another file of the same name is another source.
     here.vault.disk.put("Inbox/scan.pdf", pdf_file("another"));
     assert_ne!(here.filed("Inbox/scan.pdf"), note);
 }
 
-/// Another program made that note, finds the file taken, and takes its note back before the file is linked.
 #[test]
 fn a_file_whose_note_goes_away_while_it_is_filed_gets_a_note() {
     let (there, note, text) = scan_filed_there();
@@ -104,7 +95,6 @@ fn a_file_whose_note_goes_away_while_it_is_filed_gets_a_note() {
     assert_eq!((here.paths(), here.text(&note)), (there.paths(), text));
 }
 
-/// The index can miss the file just filed; its note is not waiting for one.
 #[test]
 fn a_note_whose_file_the_index_does_not_know_yet_is_not_given_another() {
     let s = with(&[("Inbox/scan.pdf", &pdf_file("one"))]);

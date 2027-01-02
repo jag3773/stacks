@@ -1,5 +1,3 @@
-//! The sources that several notes describe. Nothing is merged here: each group is reviewed in a dialog of its own.
-
 use ::library::duplicates::{DuplicateGroup, shown_reason};
 use gpui::{Context, EventEmitter, FocusHandle, Focusable, ScrollHandle, Task, Window, div, prelude::*};
 use logic::lang::tr;
@@ -13,7 +11,6 @@ use crate::{
     views::palette::{Confirm, Dismiss, Next, Prev},
 };
 
-/// Groups drawn; the others come up once these are merged.
 const SHOWN: usize = 200;
 
 pub enum DuplicatesEvent {
@@ -27,7 +24,6 @@ pub struct Duplicates {
     at: usize,
     scroll: ScrollHandle,
     pub step: Step,
-    /// The search: dropped with the dialog.
     pub asking: Option<Task<()>>,
     theme: Theme,
 }
@@ -40,7 +36,6 @@ impl Focusable for Duplicates {
     }
 }
 
-/// Why the notes of a group match, one line for each pair.
 pub fn reasons(group: &DuplicateGroup) -> impl Iterator<Item = String> {
     let many = group.paths.len() > 2;
     group.pairs.iter().map(move |pair| {

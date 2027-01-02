@@ -1,5 +1,3 @@
-//! When the sync thread does what: the turns of `Live`.
-
 use std::{
     collections::BTreeSet,
     sync::{
@@ -21,27 +19,17 @@ use sync::{
 use super::{Board, Message, Phase};
 use crate::{SystemClock, VaultFolder};
 
-/// A note is often saved several times in a row: they are sent together.
-const QUIET: Duration = Duration::from_millis(1_500);
-/// How often the log is asked for what other devices wrote.
+const GATHER: Duration = Duration::from_millis(1_500);
 pub const POLL: Duration = Duration::from_secs(5);
-/// How often everything is looked at, in case the system told nothing of a change.
 const WHOLE: Duration = Duration::from_secs(3_600);
-/// The same where the system cannot tell of changes: a network folder, or too many folders to watch.
 const BLIND: Duration = Duration::from_secs(60);
-/// While git works, and after an error: doubled each time, up to a limit.
 const AGAIN: Duration = Duration::from_secs(3);
 const LONGEST: Duration = Duration::from_secs(300);
-/// The longest wait before another look at a file that changes each time it is read, as a recording under way.
 const RESTLESS: Duration = Duration::from_secs(60);
-/// Conflict copies remembered for the status.
 const CONFLICTS: usize = 100;
 
-/// When to do what next.
 struct Times {
-    /// For the paths seen, or for another try after an error.
     paths: Option<Instant>,
-    /// For the files that changed while they were read.
     again: Option<Instant>,
     poll: Instant,
     whole: Instant,
@@ -53,13 +41,9 @@ pub(super) struct Loop {
     rules: Rules,
     board: Board,
     sender: Sender<Message>,
-    /// Before the next try, if this one fails.
     wait: Duration,
-    /// Seen to change, and not synced yet.
     paths: BTreeSet<VaultPath>,
-    /// Changed while they were read, or between the look and the write. They wait apart: nothing else waits for them.
     again: BTreeSet<VaultPath>,
-    /// Before the next look at those.
     calm: Duration,
 }
 
@@ -88,7 +72,6 @@ impl Loop {
         let mut watched = self.watch();
         let now = Instant::now();
         let mut times = Times { paths: None, again: None, poll: now, whole: now };
-        // Set by an error no time will settle.
         let mut stopped = false;
         loop {
             let soonest = [times.paths, times.again].into_iter().flatten().min();
@@ -102,14 +85,12 @@ impl Loop {
                 Ok(Message::Seen(Seen::Paths(paths))) => {
                     self.paths.extend(paths.into_iter().filter(|path| !self.again.contains(path)));
                     if !self.paths.is_empty() {
-                        times.paths.get_or_insert(Instant::now() + QUIET);
+                        times.paths.get_or_insert(Instant::now() + GATHER);
                     }
                     continue;
                 }
                 Ok(Message::Seen(Seen::Lost)) => {
                     times.whole = Instant::now();
-                    // As above: what stopped the sync is the user's to settle, and a question they may be reading says
-                    // how many files it is about.
                     if stopped {
                         continue;
                     }
@@ -175,7 +156,6 @@ impl Loop {
                     }
                     self.agreed(report, &ask);
                 }
-                // Git changes many files, and some of it is not seen: everything is looked at once it is done.
                 Ok(report) => {
                     times.whole = now + AGAIN;
                     (times.poll, times.paths, times.again) = (times.whole, None, None);
@@ -190,7 +170,6 @@ impl Loop {
                         continue;
                     }
                     stopped = !may_pass(&e);
-                    // What was asked is asked again, and nothing else meanwhile.
                     let then = now + self.longer();
                     times.poll = then;
                     times.paths = (!self.paths.is_empty()).then_some(then);
@@ -202,19 +181,16 @@ impl Loop {
         }
     }
 
-    /// The user asked: that is seen at once. The bucket may take half a minute to say that it is away.
     fn begin(&self) {
         self.board.set(|s| s.phase = Phase::Working(Step::Looking));
     }
 
-    /// The time to wait now, and twice as long the next time.
     fn longer(&mut self) -> Duration {
         let now = self.wait;
         self.wait = (2 * now).min(LONGEST);
         now
     }
 
-    /// The disk may be back, and the system take it for another one.
     fn find_again(&mut self) -> bool {
         let Ok(folder) = self.folder.again() else { return false };
         let back = self.engine.back_in(Arc::new(folder.clone()));
@@ -245,7 +221,6 @@ impl Loop {
             status.conflicts.drain(..many);
             match &asked.paths {
                 None => (status.problems, status.skipped) = (report.problems, report.skipped),
-                // A look at some files says nothing of the others, but what stood in their way may be gone.
                 Some(_) => {
                     let new = |path: &VaultPath| report.problems.iter().any(|new| new.path == *path);
                     status.problems.retain(|old| self.engine.is_refused(&old.path) && !new(&old.path));
@@ -256,13 +231,9 @@ impl Loop {
     }
 }
 
-/// Time may settle it, or what the user does elsewhere: another try is worth planning. A vault that was set up worked
-/// once, so a server that answers nothing known, or that nobody vouches for, is most often a network in between: the
-/// sign-in page of a hotel. A clock is wrong until a small computer has asked for the time.
 pub fn may_pass(e: &SyncError) -> bool {
     match e {
         SyncError::Bucket(e) => !matches!(e, BucketError::Refused(_) | BucketError::TooLarge),
-        // The disk may be plugged in again.
         SyncError::Folder(_) | SyncError::State(_) | SyncError::InUse => true,
         _ => false,
     }

@@ -1,5 +1,3 @@
-//! « Change the access key »: the new keys of the bucket, for a vault that is synced already.
-
 use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, Window, div, prelude::*};
 use logic::lang::tr;
 use zeroize::Zeroizing;
@@ -26,7 +24,6 @@ pub struct Access {
     theme: Theme,
 }
 
-/// What was typed. Never printed: it has the keys.
 pub struct Typed {
     pub access: Zeroizing<String>,
     pub secret: Zeroizing<String>,
@@ -42,7 +39,6 @@ impl Focusable for Access {
 }
 
 impl Access {
-    /// `classical`: what the vault accepts now.
     pub fn new(classical: bool, t: Theme, cx: &mut Context<Self>) -> Access {
         let (access, secret) = (field("", true, t, cx), field("", true, t, cx));
         Access { card: cx.focus_handle(), access, secret, classical, step: Step::Idle, theme: t }

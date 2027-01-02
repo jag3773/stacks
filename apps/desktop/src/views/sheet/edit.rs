@@ -1,24 +1,16 @@
-//! Editing the table: the cell being typed in, undo and redo, rows and columns, sorting, clearing.
-
 use super::*;
 
-/// An edit gesture, and its inverse: undo applies the inverse and gets the gesture back.
 pub(super) enum Change {
-    /// Values to set: (row, column, text).
     Set(Vec<(usize, usize, String)>),
     Insert(usize, Vec<Vec<String>>),
     Remove(Range<usize>),
-    /// `n` columns before `at`, with their previous cells (none: empty) and widths (none: automatic).
     InsertCols(usize, usize, Vec<Vec<String>>, Vec<Option<f32>>),
     RemoveCols(Range<usize>),
-    /// The columns will start at `to` (counted once removed).
     MoveCols(Range<usize>, usize),
-    /// The rows of a window starting at `start`: row `i` becomes the old `perm[i]`.
     Reorder(usize, Vec<usize>),
 }
 
 impl Sheet {
-    /// A change: the disk gets it after a short delay, or right away on `flush`.
     pub(super) fn changed(&mut self, cx: &mut Context<Self>) {
         self.dirty = true;
         self.generation += 1;
@@ -35,19 +27,16 @@ impl Sheet {
         .detach();
     }
 
-    /// Whether the column is drawn in monospace (numbers, dates, IDs).
     #[cfg(test)]
     pub fn is_mono(&self, col: usize) -> bool {
         self.mono.get(col).copied().unwrap_or(false)
     }
 
-    /// The text of the cell being edited.
     #[cfg(test)]
     pub fn edit_text(&self) -> Option<&str> {
         self.edit.as_ref().map(|e| e.text.as_str())
     }
 
-    /// Number of gestures that can be undone.
     #[cfg(test)]
     pub fn undo_len(&self) -> usize {
         self.history.len()
@@ -64,7 +53,6 @@ impl Sheet {
         cx.notify();
     }
 
-    /// Commits the current input.
     pub(super) fn finish(&mut self, cx: &mut Context<Self>) {
         let Some(edit) = self.edit.take() else {
             return;
@@ -103,8 +91,6 @@ impl Sheet {
                 self.table.remove_rows(range);
                 Change::Insert(at, rows)
             }
-            // The chosen widths follow their columns; the others are measured again: `settle` sees the
-            // widths no longer fit the table.
             Change::InsertCols(at, n, saved, mut chosen) => {
                 let before = self.table.cols();
                 self.table.insert_cols(at, n, &saved);
@@ -144,8 +130,6 @@ impl Sheet {
         }
     }
 
-    /// Applies gestures together: a single "undo" reverts them. False when the table refuses them: the rows and the
-    /// columns they would have made are not there to be selected.
     pub(super) fn commit(&mut self, changes: Vec<Change>, cx: &mut Context<Self>) -> bool {
         if self.refuses(cx) {
             return false;
@@ -174,7 +158,6 @@ impl Sheet {
         }
     }
 
-    /// Applies a batch and gets the batch that undoes it.
     fn invert(&mut self, batch: Vec<Change>) -> Vec<Change> {
         let mut back: Vec<Change> = batch.into_iter().map(|c| self.apply(c)).collect();
         back.reverse();
@@ -191,9 +174,7 @@ impl Sheet {
         cx.notify();
     }
 
-    /// Clears the cells of the selection.
     pub(super) fn clear(&mut self, cx: &mut Context<Self>) {
-        // Two selections can overlap: each cell only once.
         let all: std::collections::BTreeSet<(usize, usize)> = self
             .selections()
             .into_iter()
@@ -213,7 +194,6 @@ impl Sheet {
         self.finish(cx);
         self.more.clear();
         let (rows, cols) = self.selection();
-        // Whole columns: as many empty columns, to their right or left, selected in turn.
         if self.whole_cols() {
             let at = if below { cols.end } else { cols.start };
             if !self.commit(vec![Change::InsertCols(at, cols.len(), Vec::new(), Vec::new())], cx) {
@@ -228,8 +208,6 @@ impl Sheet {
         }
     }
 
-    /// All selections take columns top to bottom, without taking the whole table unless it was taken by its
-    /// headers: insert and delete then act on columns, not rows.
     pub(super) fn whole_cols(&self) -> bool {
         let (tall, wide) = (self.table.rows(), self.cols());
         let all = self.selections();
@@ -237,7 +215,6 @@ impl Sheet {
             && (self.by_col || !all.iter().any(|(_, cols)| cols.start == 0 && cols.end >= wide))
     }
 
-    /// The whole rows or columns of the selection: Shift+Space and Ctrl+Space, as in a spreadsheet.
     pub(super) fn select_whole(&mut self, rows: bool, cx: &mut Context<Self>) {
         self.finish(cx);
         self.more.clear();
@@ -250,7 +227,6 @@ impl Sheet {
         cx.notify();
     }
 
-    /// Delete what is selected: the columns when they are taken whole, otherwise the rows.
     pub(super) fn delete_span(&mut self, cx: &mut Context<Self>) {
         if !self.whole_cols() {
             return self.delete_rows(cx);
@@ -270,7 +246,6 @@ impl Sheet {
         }
         let first = ranges[0].start;
         self.more.clear();
-        // Right to left: each removal leaves in place the columns still to remove.
         if !self.commit(ranges.into_iter().rev().map(Change::RemoveCols).collect(), cx) {
             return;
         }
@@ -279,7 +254,6 @@ impl Sheet {
         cx.notify();
     }
 
-    /// Removing all the columns would leave no table.
     fn keeps_a_column(&mut self, cx: &mut Context<Self>) {
         cx.emit(SheetEvent::Said(tr(
             "The last column cannot be deleted",
@@ -287,8 +261,6 @@ impl Sheet {
         )));
     }
 
-    /// A table gesture, as in a note: on the rows and columns of the selection. Columns
-    /// and sorting read the whole file, and a gesture is undone in one go.
     pub fn table_op(&mut self, op: TableOp, cx: &mut Context<Self>) {
         self.finish(cx);
         self.more.clear();
@@ -320,7 +292,6 @@ impl Sheet {
                     (self.anchor, self.cursor) = ((r, cols.end), (r, cols.end));
                 }
             }
-            // Only the body moves: the header stays at the top, and nothing leaves the table.
             TableOp::MoveRowUp if rows.start > first => {
                 let perm: Vec<usize> = (1..=rows.len()).chain([0]).collect();
                 if self.commit(vec![Change::Reorder(rows.start - 1, perm)], cx) {
@@ -356,8 +327,6 @@ impl Sheet {
         }
     }
 
-    /// The rows under the header, sorted on column `col`: natural sort, empty cells last in
-    /// both directions, equal rows in their previous order. Rows are not copied.
     pub(super) fn sort(&mut self, col: usize, ascending: bool, cx: &mut Context<Self>) {
         let (first, tall) = (self.first(), self.table.rows());
         let keys: Vec<String> = (first..tall).map(|r| self.table.cell(r, col).into_owned()).collect();
@@ -378,8 +347,6 @@ impl Sheet {
 
     pub(super) fn delete_rows(&mut self, cx: &mut Context<Self>) {
         self.finish(cx);
-        // The rows of all selections, grouped into ranges and removed from bottom to
-        // top: each removal leaves in place the rows still to remove.
         let rows: std::collections::BTreeSet<usize> =
             self.selections().into_iter().flat_map(|(rows, _)| rows).collect();
         let mut ranges: Vec<Range<usize>> = Vec::new();

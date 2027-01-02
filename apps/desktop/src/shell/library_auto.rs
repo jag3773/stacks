@@ -1,7 +1,3 @@
-//! What the app does with the library without being asked, only while the setting says so: one loop that wakes when the
-//! index took something in, when a wait is over or when a setting changed, and one quiet job at a time.
-//! `library_watch.rs` finds what there is to do.
-
 use std::collections::BTreeSet;
 
 use ::library::automatic::Due;
@@ -15,13 +11,9 @@ use indexing::Look;
 use library_watch::{News, Round, Watch};
 use library_work::{Ended, Ran, Work, carry_out};
 
-/// Nothing is expected: only a signal wakes the loop.
 const IDLE: Duration = Duration::from_secs(3600);
-/// Another copy of the app has the place: it is asked for again.
 const NEXT: Duration = Duration::from_secs(30);
-/// What ends within this time is told at once.
 const TOGETHER: Duration = Duration::from_secs(2);
-/// Lines told one by one; past that many, they are counted.
 pub(super) const LINES: usize = 3;
 
 #[derive(Default)]
@@ -34,14 +26,11 @@ pub(super) struct Automation {
     pub(super) busy: bool,
     began: Option<Instant>,
     told: Told,
-    /// The last messages that were too many to show.
     said: Vec<String>,
-    /// The command the user was told of: once.
     command: Option<String>,
 }
 
 impl Automation {
-    /// Something changed that the loop follows.
     pub(super) fn wake(&self) {
         self.signal.raise();
     }
@@ -51,7 +40,6 @@ impl Automation {
     }
 }
 
-/// What was done and not told yet.
 #[derive(Default)]
 struct Told {
     filed: Vec<String>,
@@ -60,13 +48,11 @@ struct Told {
 }
 
 impl Shell {
-    /// The index took these in.
     pub(super) fn automation_saw(&mut self, look: Look) {
         self.library.auto.seen.join(look);
         self.library.auto.wake();
     }
 
-    /// The loop of the open vault: it begins once its library is there, and ends with it.
     pub(super) fn start_automation(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.library.shelf.is_none() || self.library.auto.task.is_some() {
             return;
@@ -78,7 +64,6 @@ impl Shell {
                 let Ok(news) = this.update(cx, |this, cx| this.automation_news(cx)) else { return };
                 let mut wait = IDLE;
                 match news {
-                    // Off: another copy of the app may have the place.
                     None => watch = None,
                     Some((shelf, news)) => {
                         let held = watch.take();
@@ -144,7 +129,6 @@ impl Shell {
         );
     }
 
-    /// A pane shows this note with text that is not saved, or with its properties being typed.
     fn is_typed_in(&self, note: &VaultPath, window: &Window, cx: &App) -> bool {
         let Some(path) = self.library.shelf.as_ref().map(|shelf| shelf.index().vault().absolute(note)) else {
             return false;
@@ -182,7 +166,6 @@ impl Shell {
         }));
     }
 
-    /// Everything that ended lately, in few messages.
     fn tell(&mut self, cx: &mut Context<Self>) {
         let Told { filed, others, .. } = std::mem::take(&mut self.library.auto.told);
         match filed.as_slice() {
@@ -206,9 +189,7 @@ impl Shell {
         self.say_these(others, cx);
     }
 
-    /// One by one, or how many there are and a button that shows them.
     pub(super) fn say_these(&mut self, mut said: Vec<(Tone, String, Option<Offer>)>, cx: &mut Context<Self>) {
-        // A file looked at twice says the same thing twice.
         let mut told: BTreeSet<String> = self.toasts.iter().map(|toast| toast.text.clone()).collect();
         said.retain(|(_, line, _)| told.insert(line.clone()));
         if said.len() > LINES {
@@ -226,7 +207,6 @@ impl Shell {
         }
     }
 
-    /// The messages that were too many to show.
     pub(super) fn show_messages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let lines = std::mem::take(&mut self.library.auto.said);
         let title = tr("Done by itself", "Fait sans demander").to_string();

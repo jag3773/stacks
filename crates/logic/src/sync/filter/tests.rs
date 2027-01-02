@@ -108,7 +108,6 @@ fn the_defaults_are_lines_like_any_other() {
         "a/.DS_Store",
         "Thumbs.db",
         "a/desktop.ini",
-        // The same folders on a disk that ignores letters, and git would run what it finds there.
         ".GIT/config",
         "sub/.Obsidian/plugins/x/main.js",
     ] {
@@ -121,7 +120,6 @@ fn the_defaults_are_lines_like_any_other() {
         assert!(defaults.prunes(&path(folder)), "{folder}");
         assert!(!rules(&[]).prunes(&path(folder)));
     }
-    // Without its line, a folder is like any other.
     let open = Rules::parse(Rules::defaults().iter().filter(|line| *line != ".git")).unwrap();
     assert!(open.judge(&path(".git/HEAD"), 1) == Verdict::Synced && !open.prunes(&path(".git")));
 }
@@ -149,13 +147,10 @@ fn a_folder_is_skipped_only_if_nothing_in_it_can_come_back() {
         (&["*"], "a", true),
         (&["*"], "", true),
         (&["*/"], "", false),
-        // By something else than a path, never.
         (&["type:note", "type:pdf", "type:image", "type:media", "type:other"], "a", false),
         (&["larger:0B"], "a", false),
-        // A line before does not bring back.
         (&["!*.md", "dir/"], "dir", true),
         (&["!type:note", "dir/"], "dir", true),
-        // A later one may, as far as it can be told.
         (&["dir/", "!*.md"], "dir", false),
         (&["dir/", "!type:note"], "dir", false),
         (&["dir/", "!ext:md"], "dir", false),
@@ -178,7 +173,6 @@ fn a_folder_is_skipped_only_if_nothing_in_it_can_come_back() {
         (&["*", "!/Notes/"], "", false),
         (&["*", "!/Notes/"], "Notes", false),
         (&["*", "!/Notes/"], "Other", true),
-        // And be left out again after that.
         (&["dir/", "!*.md", "dir/"], "dir", true),
         (&["dir/", "!/dir/a/", "/dir/a/b/"], "dir/a/b", true),
         (&["Été/", "!/Été/é?/"], "Été/éà", false),
@@ -189,8 +183,6 @@ fn a_folder_is_skipped_only_if_nothing_in_it_can_come_back() {
     }
 }
 
-/// Every pair and triple of these lines, against every path of a small tree: a folder that is skipped holds nothing
-/// that is synced, and the verdict is the one reached by reading the lines one by one.
 #[test]
 fn skipping_a_folder_never_hides_a_synced_file() {
     let lines = [
@@ -256,22 +248,20 @@ fn the_lines_are_kept_as_they_were_written() {
     assert_eq!(rules(&[]).judge(&path("x.tmp"), 0), Verdict::Synced);
 }
 
-/// A pass judges every file of a large vault, several times a minute.
 #[test]
 fn a_large_vault_is_judged_in_a_moment() {
     let mut lines = Rules::defaults();
-    lines.extend((0..10).map(|i| format!("/Projets {i}/**/brouillons/*.v?")));
+    lines.extend((0..10).map(|i| format!("/Projects {i}/**/drafts/*.v?")));
     lines.extend((0..10).map(|i| format!("Archive {i}/")));
     lines.extend(
-        ["type:media", "ext:iso", "larger:50MB", "!*.keep", "[A-F]*.bak", "!/Cours/*/é*.pdf"].map(String::from),
+        ["type:media", "ext:iso", "larger:50MB", "!*.keep", "[A-F]*.bak", "!/Courses/*/é*.pdf"].map(String::from),
     );
     lines.extend(["a/**/b/**/c", "!Journal/**", "*~"].map(String::from));
     assert_eq!(lines.len(), 40);
     let rules = Rules::parse(&lines).unwrap();
     let paths: Vec<VaultPath> = (0..25_000)
-        .map(|i| path(&format!("Projets {}/Année {}/brouillons/Une note assez longue {i}.md", i % 13, i % 97)))
+        .map(|i| path(&format!("Projects {}/Café {}/drafts/A note with quite a long name {i}.md", i % 13, i % 97)))
         .collect();
-    // The fastest of three: other tests run at the same time.
     let took = (0..3).map(|_| {
         let start = Instant::now();
         assert!(paths.iter().all(|p| rules.judge(p, 1000) == Verdict::Synced));

@@ -1,6 +1,3 @@
-//! Batch actions, ported from the plugin's `batch.test.ts`. Its cases on the views of the library's base and on
-//! lost connections are about other modules, and are not here.
-
 mod common;
 
 use std::cell::{Cell, RefCell};
@@ -67,7 +64,7 @@ fn set_status_changes_only_a_different_status() {
     assert!(apply(&mut p, &reading));
     assert_eq!(p.get("status"), &"reading".into());
     assert!(!apply(&mut p, &reading));
-    assert_eq!(reason(&p, &reading).as_deref(), Some("déjà « reading »"));
+    assert_eq!(reason(&p, &reading).as_deref(), Some("already \"reading\""));
     assert_eq!(reason(&p, &BatchAction::Status("processed".into())), None);
 }
 
@@ -83,7 +80,7 @@ fn adding_a_collection_appends_a_link_once_to_a_list_or_a_single_value() {
     let mut present = one("collections", list(&["[[Topics/Climate|Climate]]"]));
     assert!(!apply(&mut present, &climate));
     assert_eq!(present.get("collections"), &list(&["[[Topics/Climate|Climate]]"]));
-    assert_eq!(reason(&present, &climate).as_deref(), Some("déjà dans Climate"));
+    assert_eq!(reason(&present, &climate).as_deref(), Some("already in Climate"));
 }
 
 #[test]
@@ -92,8 +89,8 @@ fn removing_a_collection_drops_every_link_to_it_and_keeps_the_rest() {
     let climate = remove("[[Climate]]");
     assert!(apply(&mut p, &climate));
     assert_eq!(p.get("collections"), &list(&["[[Energy]]"]));
-    assert_eq!(reason(&p, &climate).as_deref(), Some("pas dans Climate"));
-    assert_eq!(reason(&Properties::default(), &climate).as_deref(), Some("pas dans Climate"));
+    assert_eq!(reason(&p, &climate).as_deref(), Some("not in Climate"));
+    assert_eq!(reason(&Properties::default(), &climate).as_deref(), Some("not in Climate"));
 }
 
 #[test]
@@ -130,9 +127,7 @@ fn a_batch_records_each_items_error_and_carries_on() {
     assert_eq!((r.changed.as_slice(), r.unchanged.as_slice()), ([1].as_slice(), [3].as_slice()));
     assert_eq!(r.failed, [(2, LibraryError::Io("broken".into()))]);
     assert_eq!(seen.into_inner(), [(1, 3), (2, 3), (3, 3)]);
-    assert_eq!(describe_result(&r), "1 modifié(s), 1 inchangé(s), 1 en échec.");
-    let english = logic::lang::in_english(|| describe_result(&r));
-    assert_eq!(english, "1 changed, 1 unchanged, 1 failed.");
+    assert_eq!(describe_result(&r), "1 changed, 1 unchanged, 1 failed.");
 }
 
 #[test]
@@ -145,7 +140,7 @@ fn a_cancelled_batch_stops_before_the_next_item_and_lists_what_was_not_done() {
     let r: Batch<i32> = run(run_batch(vec![1, 2, 3, 4], work, || stop.get(), |_, _, _| {}));
     assert_eq!((r.changed.as_slice(), r.not_run.as_slice()), ([1, 2].as_slice(), [3, 4].as_slice()));
     assert!(r.cancelled);
-    assert!(logic::lang::in_english(|| describe_result(&r)).contains("cancelled with 2 not done"));
+    assert!(describe_result(&r).contains("cancelled with 2 not done"));
 }
 
 #[test]

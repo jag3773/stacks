@@ -1,5 +1,3 @@
-//! Another access key for the bucket of this vault: after a device was lost, or when the provider refuses the old one.
-
 use ::sync::SyncError;
 use replica::{settings::Settings, setup};
 
@@ -12,13 +10,11 @@ use crate::views::{
     sync::access::Access,
 };
 
-/// What the button and the line of the list say.
 pub(super) fn change() -> &'static str {
     tr("Change the access key…", "Changer la clé d'accès…")
 }
 
 impl Shell {
-    /// The bucket is at a provider: one in a folder has no key.
     pub(super) fn has_access(&self) -> bool {
         self.stacks.settings.as_ref().is_some_and(|settings| !settings.place.endpoint.starts_with(setup::FOLDER))
     }
@@ -38,7 +34,6 @@ impl Shell {
         self.show_dialog(&form, window, cx);
     }
 
-    /// Sync stops, the vault is looked for with the new keys, and sync starts again: with them, or as it was.
     fn reconnect_stacks(&mut self, form: &Entity<Access>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(settings) = self.stacks.settings.as_ref() else { return };
         let (root, typed) = (settings.root.clone(), form.read(cx).typed(cx));
@@ -80,7 +75,6 @@ impl Shell {
                 let shown = form.upgrade().filter(|form| this.shows_dialog(form.entity_id()));
                 match (done, shown) {
                     (Ok(_), shown) => {
-                        // The form goes, and the keys typed in it with it.
                         if shown.is_some() {
                             this.close_dialog(window, cx);
                         }

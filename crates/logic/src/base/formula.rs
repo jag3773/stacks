@@ -1,6 +1,3 @@
-//! The formulas a table can show: a property under another name, and the link to the note itself, which is how the
-//! library's own base makes titles that open, and the file of a source, as that base writes it. Any other is kept with its text, and never guessed.
-
 use super::{
     expr::property,
     lex::{Kind, tokens},
@@ -9,17 +6,12 @@ use super::{
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Formula {
-    /// The value of a property of the note.
     Property(String),
-    /// A link to the note, `file.asLink(…)`, that shows this property; its name without one, or when it is empty.
     NoteLink(Option<String>),
-    /// The main file of a source, as `starter_base` writes it.
     MainFile(MainFile),
-    /// A formula this program does not know, as written.
     Unsupported(String),
 }
 
-/// For each format in turn, the first such file that these properties name, in their order; else the first there is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MainFile {
     pub properties: Vec<String>,
@@ -27,8 +19,6 @@ pub struct MainFile {
 }
 
 impl MainFile {
-    /// The formula is long, and always made by `main_file_formula`: it is this one if the names found in it make the
-    /// same text again.
     fn parse(text: &str) -> Option<MainFile> {
         let after = |mark: &str| {
             let mut names: Vec<String> = Vec::new();
@@ -46,7 +36,6 @@ impl MainFile {
         (!sources.is_empty() && main_file_formula(&sources, &file.formats) == text.trim()).then_some(file)
     }
 
-    /// `find` gives the file that a link reaches, if there is one.
     pub fn choose<T>(
         &self,
         links: &[String],

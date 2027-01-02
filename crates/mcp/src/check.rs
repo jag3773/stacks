@@ -1,5 +1,3 @@
-//! One temporary vault per test. The tools are called the way a client calls them.
-
 use std::{
     fs,
     path::PathBuf,
@@ -17,8 +15,6 @@ fn scratch() -> PathBuf {
         std::env::temp_dir().join(format!("stacks-mcp-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
-    // Reached through a link, as macOS's temp folder (`/var` → `/private/var`) and Windows'
-    // canonical paths (`\\?\C:`) are: a path given by an agent must still find the index's note.
     #[cfg(unix)]
     {
         let link = root.with_extension("via");
@@ -80,18 +76,18 @@ fn notes_round_trip_through_the_tools() {
     let mut vault = open(&root);
     let made = ok(notes::create_note(
         &mut vault,
-        &json!({"title": "Réunion 🌿", "text": "See [[Plan]] and #work\n\nHello vault."}),
+        &json!({"title": "Résumé 🌿", "text": "See [[Plan]] and #work\n\nHello vault."}),
     ));
-    assert_eq!(made["path"], "Réunion 🌿.md");
+    assert_eq!(made["path"], "Résumé 🌿.md");
     write(&root, "Plan.md", "# Plan\n\nThe plan.\n");
     write(&root, "Templates/Journal.md", "# {{title}}\n\n{{date}}\n");
-    write(&root, "Templates/Réunion 🌿.md", "# Template\n");
+    write(&root, "Templates/Résumé 🌿.md", "# Template\n");
     vault.rescan();
     let info = ok(notes::vault_info(&vault));
     assert_eq!(info["notes"], 2);
     assert_eq!(info["templates"], 2);
     assert!(info["tags"][0]["tag"] == "work");
-    let read = ok(notes::read_note(&vault, &json!({"note": "Réunion 🌿"})));
+    let read = ok(notes::read_note(&vault, &json!({"note": "Résumé 🌿"})));
     assert!(read["text"].as_str().unwrap().contains("Hello vault"));
     assert_eq!(read["links"][0]["target"], "Plan");
     assert_eq!(read["links"][0]["path"], "Plan.md");
@@ -100,14 +96,14 @@ fn notes_round_trip_through_the_tools() {
     assert_eq!(ok(notes::search_notes(&vault, &json!({"query": "plan"})))["hits"][0]["title"], "Plan");
     assert_eq!(ok(notes::search_notes(&vault, &json!({"query": "hello vault"})))["hits"][0]["where"], "text");
     let hits = ok(notes::search_notes(&vault, &json!({"query": "hello vault", "tag": "work"})));
-    assert_eq!(hits["hits"][0]["title"], "Réunion 🌿");
+    assert_eq!(hits["hits"][0]["title"], "Résumé 🌿");
     assert!(ok(notes::search_notes(&vault, &json!({"query": "Template"})))["hits"].as_array().unwrap().is_empty());
     let listed = ok(notes::list_notes(&vault, &json!({"kind": "note", "sort": "name"})));
     assert!(listed["notes"].as_array().unwrap().len() >= 2);
-    assert_eq!(ok(notes::note_links(&vault, &json!({"note": "Plan"})))["backlinks"][0]["title"], "Réunion 🌿");
+    assert_eq!(ok(notes::note_links(&vault, &json!({"note": "Plan"})))["backlinks"][0]["title"], "Résumé 🌿");
     assert_eq!(
-        ok(notes::read_note(&vault, &json!({"note": "Templates/Réunion 🌿.md"})))["path"],
-        "Templates/Réunion 🌿.md"
+        ok(notes::read_note(&vault, &json!({"note": "Templates/Résumé 🌿.md"})))["path"],
+        "Templates/Résumé 🌿.md"
     );
     write(&root, "Templates/Skeleton.md", "# Skeleton\n");
     vault.rescan();
@@ -146,7 +142,7 @@ fn notes_round_trip_through_the_tools() {
 #[test]
 fn names_aliases_and_a_change_on_disk() {
     let root = scratch();
-    write(&root, "Alpha.md", "---\naliases: [nom]\n---\n# Alpha\n");
+    write(&root, "Alpha.md", "---\naliases: [nick]\n---\n# Alpha\n");
     write(&root, "Other/Alpha.md", "# Alpha\n\nsecond\n");
     write(&root, "Named.md", "# Named\n");
     touch(&root.join("Alpha.md"), 1_000);
@@ -154,10 +150,8 @@ fn names_aliases_and_a_change_on_disk() {
     touch(&root.join("Named.md"), 3_000);
     let mut vault = open(&root);
     let first = ok(notes::read_note(&vault, &json!({"note": "Alpha"})));
-    // The nearest to the top, not the last one written: a link means the same note tomorrow.
     assert_eq!(first["path"], "Alpha.md");
-    // The alias is not the note that is also named that way: a real name wins, and here `nom` is only an alias.
-    assert_eq!(ok(notes::read_note(&vault, &json!({"note": "nom"})))["path"], "Alpha.md");
+    assert_eq!(ok(notes::read_note(&vault, &json!({"note": "nick"})))["path"], "Alpha.md");
     fs::write(root.join("Fresh.md"), "# Fresh\n\njust written\n").unwrap();
     vault.refresh();
     assert_eq!(ok(notes::read_note(&vault, &json!({"note": "Fresh"})))["title"], "Fresh");
@@ -213,15 +207,14 @@ fn editing_a_heading_rewrites_links_to_it() {
     write(&root, "A.md", "# A\n\n## Old part\ntext\n\n## Other\n");
     write(&root, "L.md", "# L\n[[A#Old part]] ![[A#Old part]] [[A#Other]] [[A#old part|x]]\n");
     let mut vault = open(&root);
-    ok(notes::edit_note(&mut vault, &json!({"note": "A", "edits": [{"old": "## Old part", "new": "## Né ✓ part"}]})));
+    ok(notes::edit_note(&mut vault, &json!({"note": "A", "edits": [{"old": "## Old part", "new": "## Café ✓ part"}]})));
     assert_eq!(
         fs::read_to_string(root.join("L.md")).unwrap(),
-        "# L\n[[A#Né ✓ part]] ![[A#Né ✓ part]] [[A#Other]] [[A#Né ✓ part|x]]\n"
+        "# L\n[[A#Café ✓ part]] ![[A#Café ✓ part]] [[A#Other]] [[A#Café ✓ part|x]]\n"
     );
-    // Two headings changed at once: ambiguous, links stay.
     ok(notes::edit_note(
         &mut vault,
-        &json!({"note": "A", "edits": [{"old": "## Other", "new": "## Z"}, {"old": "## Né ✓ part", "new": "## Y"}]}),
+        &json!({"note": "A", "edits": [{"old": "## Other", "new": "## Z"}, {"old": "## Café ✓ part", "new": "## Y"}]}),
     ));
     assert!(fs::read_to_string(root.join("L.md")).unwrap().contains("[[A#Other]]"));
     fs::remove_dir_all(root).unwrap();
@@ -237,7 +230,6 @@ fn icons_follow_a_rename() {
     let mut vault = open(&root);
     ok(notes::rename_note(&mut vault, &json!({"note": "A", "name": "B"})));
     ok(notes::rename_note(&mut vault, &json!({"note": "X", "folder": "Other"})));
-    // A title edit renames the file too.
     ok(notes::edit_note(&mut vault, &json!({"note": "T", "edits": [{"old": "# T", "new": "# U"}]})));
     let icons = fs::read_to_string(root.join(".stacks-icons")).unwrap();
     assert_eq!(icons, "bolt\tU.md\nheart\tDir\nheart\tOther/X.md\nstar\tB.md\n");
@@ -274,7 +266,6 @@ fn editing_renames_and_comments_follow_the_app() {
         ok(notes::edit_note(&mut vault, &json!({"note": "Old.md", "edits": [{"old": "# Old", "new": "# New"}]})));
     assert_eq!(renamed["renamed"], true);
     assert_eq!(renamed["path"], "New.md");
-    // The link meant the note at the top, which was renamed, not the other one.
     assert_eq!(renamed["rewritten"], 1);
     let link = fs::read_to_string(root.join("Link.md")).unwrap();
     assert!(link.contains("[[New#part|the old]]"), "{link}");
@@ -327,20 +318,18 @@ fn bytes_on_disk_stay_bytes() {
     let read = ok(notes::read_note(&vault, &json!({"note": "Crlf"})));
     assert!(read["text"].as_str().unwrap().starts_with('\u{feff}'));
     assert!(read["text"].as_str().unwrap().contains("a: 1"));
-    ok(notes::edit_note(&mut vault, &json!({"note": "Crlf", "edits": [{"old": "word", "new": "autre"}]})));
+    ok(notes::edit_note(&mut vault, &json!({"note": "Crlf", "edits": [{"old": "word", "new": "other"}]})));
     let text = fs::read_to_string(root.join("Crlf.md")).unwrap();
-    assert!(text.starts_with('\u{feff}') && text.contains("\r\n") && text.contains("a: 1") && text.contains("autre"));
-    // What is added ends its lines as the note does.
+    assert!(text.starts_with('\u{feff}') && text.contains("\r\n") && text.contains("a: 1") && text.contains("other"));
     ok(notes::append_to_note(&mut vault, &json!({"note": "Crlf", "text": "one\ntwo"})));
     ok(notes::append_to_note(&mut vault, &json!({"note": "Crlf", "text": "three", "under": "Crlf"})));
     let text = fs::read_to_string(root.join("Crlf.md")).unwrap();
-    assert!(text.ends_with("autre\r\n\r\none\r\ntwo\r\n\r\nthree\r\n"), "{text:?}");
+    assert!(text.ends_with("other\r\n\r\none\r\ntwo\r\n\r\nthree\r\n"), "{text:?}");
     assert_eq!(text.matches('\n').count(), text.matches("\r\n").count());
     let daily = ok(notes::daily_note(&mut vault, &json!({"date": "2026-01-02", "append": "a line"})));
     assert!(daily["path"].as_str().unwrap().contains("2026-01-02"));
     assert!(fs::read_to_string(root.join("2026-01-02.md")).unwrap().contains("a line"));
     assert!(err(notes::daily_note(&mut vault, &json!({"date": "yesterday"}))).contains("YYYY-MM-DD"));
-    // A day the calendar does not have, and the last day of a leap February.
     assert!(err(notes::daily_note(&mut vault, &json!({"date": "2026-02-30"}))).contains("YYYY-MM-DD"));
     assert!(err(notes::daily_note(&mut vault, &json!({"date": "2026-13-01"}))).contains("YYYY-MM-DD"));
     ok(notes::daily_note(&mut vault, &json!({"date": "2028-02-29"})));
@@ -504,7 +493,6 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
     let id = |key: &str| held["shapes"].as_array().unwrap().iter().find(|s| s["text"] == key).unwrap()["id"].clone();
     assert_eq!(parent("app"), id("Host"));
     assert_eq!(parent("Unit"), id("app"));
-    // A link to a held shape places its holder: the node comes after the agent, not beside it.
     let layered = ok(draw::create_diagram(
         &mut vault,
         &json!({
@@ -538,8 +526,6 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
     assert!(
         talk["links"].as_array().unwrap().iter().all(|l| l["from"]["life"].is_number() && l["to"]["life"].is_number())
     );
-    // A UML sequence drawn from shapes, not Mermaid: an alt with two branches, then an opt wrapped
-    // inside the first one, and a message moved.
     let msg = |k: &str, from: &str, to: &str, relation: &str| json!({"key": k, "from": from, "to": to, "relation": relation, "text": k});
     let lives = json!([{"key": "a", "form": "lifeline", "text": "Agent"}, {"key": "s", "form": "lifeline", "text": "A server with a long name"}, {"key": "d", "form": "lifeline", "text": "Disk"}]);
     let links = json!([
@@ -567,7 +553,6 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
         (link("done")["dashed"].as_bool(), link("event")["end"].as_str(), link("event")["dashed"].as_bool()),
         (Some(true), Some("arrow"), Some(false))
     );
-    // Lifelines side by side by their width: no head runs into the next.
     let heads: Vec<(f64, f64)> = read["shapes"]
         .as_array()
         .unwrap()
@@ -588,7 +573,6 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
     let order =
         |text: &str| edited["links"].as_array().unwrap().iter().find(|l| l["text"] == text).unwrap()["order"].as_u64();
     assert_eq!((order("event"), order("call")), (Some(0), Some(1)));
-    // What cannot be: a skipped message, more branches than guards, a shape for a message, a ref.
     let mut refuse = |fragments: Value| {
         err(draw::create_diagram(
             &mut vault,
@@ -641,9 +625,8 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
         err(draw::edit_diagram(&mut vault, &json!({"path": "Types.svg", "ops": [{"op": "relayout"}]})))
             .contains("read-only")
     );
-    // The server speaks English (`lang::speak_english`); tests run in French.
-    let library = logic::lang::in_english(|| ok(draw::library(&json!({"family": "sequence"}))));
-    let every = logic::lang::in_english(|| ok(draw::library(&json!({}))));
+    let library = ok(draw::library(&json!({"family": "sequence"})));
+    let every = ok(draw::library(&json!({})));
     assert!(
         every["shapes"].as_array().unwrap().iter().all(|s| s["family"] != "other"),
         "a family of the library has no key"
@@ -752,9 +735,9 @@ fn read_only_hides_writing_and_the_guide_is_a_resource() {
     assert!(orphans.contains("in the vault") && orphans.contains("note_links"), "{orphans}");
     let orphans = text(
         &mut server,
-        r#"{"jsonrpc":"2.0","id":11,"method":"prompts/get","params":{"name":"link_orphans","arguments":{"folder":"Projets/Été"}}}"#,
+        r#"{"jsonrpc":"2.0","id":11,"method":"prompts/get","params":{"name":"link_orphans","arguments":{"folder":"Projects/Café"}}}"#,
     );
-    assert!(orphans.contains("the folder \"Projets/Été\""), "{orphans}");
+    assert!(orphans.contains("the folder \"Projects/Café\""), "{orphans}");
     let tags = text(&mut server, r#"{"jsonrpc":"2.0","id":12,"method":"prompts/get","params":{"name":"tidy_tags"}}"#);
     assert!(tags.contains("list_tags") && tags.contains("wait for the user"), "{tags}");
     assert_eq!(
@@ -788,34 +771,27 @@ fn five_thousand_notes_stay_searchable() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// Templates and families are asked for by their stable key: each one is reachable, in either
-/// language, and the key does not depend on where the entry sits in the list.
 #[test]
 fn every_template_and_family_is_reachable_by_its_key() {
     let root = scratch();
     let mut vault = Vault::open(root.clone()).unwrap();
-    for english in [false, true] {
-        let run = |f: &dyn Fn() -> Value| if english { logic::lang::in_english(f) } else { f() };
-        let all = run(&|| ok(draw::library(&json!({}))));
-        let templates = all["templates"].as_array().unwrap();
-        assert_eq!(templates.len(), logic::library::templates().len());
-        for row in templates {
-            let key = row["key"].as_str().unwrap();
-            assert_ne!(key, "diagram", "a template has no key");
-            let made = ok(draw::create_diagram(
-                &mut vault,
-                &json!({"name": format!("T-{key}-{english}"), "from": {"template": key}}),
-            ));
-            assert!(made["path"].as_str().is_some());
-        }
-        let families: std::collections::BTreeSet<&str> =
-            all["shapes"].as_array().unwrap().iter().map(|s| s["family"].as_str().unwrap()).collect();
-        assert!(families.len() >= 6 && !families.contains("other"));
-        for family in families {
-            let one = run(&|| ok(draw::library(&json!({"family": family}))));
-            let shapes = one["shapes"].as_array().unwrap();
-            assert!(!shapes.is_empty() && shapes.iter().all(|s| s["family"] == family));
-        }
+    let all = ok(draw::library(&json!({})));
+    let templates = all["templates"].as_array().unwrap();
+    assert_eq!(templates.len(), logic::library::templates().len());
+    for row in templates {
+        let key = row["key"].as_str().unwrap();
+        assert_ne!(key, "diagram", "a template has no key");
+        let made =
+            ok(draw::create_diagram(&mut vault, &json!({"name": format!("T-{key}"), "from": {"template": key}})));
+        assert!(made["path"].as_str().is_some());
+    }
+    let families: std::collections::BTreeSet<&str> =
+        all["shapes"].as_array().unwrap().iter().map(|s| s["family"].as_str().unwrap()).collect();
+    assert!(families.len() >= 6 && !families.contains("other"));
+    for family in families {
+        let one = ok(draw::library(&json!({"family": family})));
+        let shapes = one["shapes"].as_array().unwrap();
+        assert!(!shapes.is_empty() && shapes.iter().all(|s| s["family"] == family));
     }
     assert!(
         err(draw::create_diagram(&mut vault, &json!({"name": "X", "from": {"template": "nope"}})))
@@ -824,7 +800,6 @@ fn every_template_and_family_is_reachable_by_its_key() {
     fs::remove_dir_all(root).unwrap();
 }
 
-/// A note that cannot be rewritten is counted in `relink_errors`, the others still follow.
 #[cfg(unix)]
 #[test]
 fn a_note_that_cannot_be_relinked_is_counted() {
@@ -838,7 +813,6 @@ fn a_note_that_cannot_be_relinked_is_counted() {
     let moved = ok(notes::rename_note(&mut vault, &json!({"note": "Solo", "name": "Only"})));
     fs::set_permissions(root.join("ro"), fs::Permissions::from_mode(0o755)).unwrap();
     assert!(fs::read_to_string(root.join("Fine.md")).unwrap().contains("[[Only]]"));
-    // Running as root, nothing is refused: only check the count where the folder really was locked.
     let stuck = fs::read_to_string(root.join("ro/Stuck.md")).unwrap().contains("[[Solo]]");
     assert_eq!(moved["relink_errors"], u64::from(stuck));
     assert_eq!(moved["rewritten"], if stuck { 1 } else { 2 });
@@ -860,7 +834,6 @@ fn the_daily_note_goes_where_the_obsidian_settings_say() {
     let made = ok(notes::daily_note(&mut vault, &json!({"date": "2026-01-02"})));
     assert_eq!(made["path"], "Journal/2026/01/02.md");
     assert_eq!(fs::read_to_string(root.join("Journal/2026/01/02.md")).unwrap(), "# 2.1.2026\n");
-    // The same day of another month is another note; the first is found again.
     ok(notes::daily_note(&mut vault, &json!({"date": "2026-02-02", "append": "x"})));
     ok(notes::daily_note(&mut vault, &json!({"date": "2026-01-02", "append": "y"})));
     assert_eq!(fs::read_to_string(root.join("Journal/2026/01/02.md")).unwrap().matches('y').count(), 1);

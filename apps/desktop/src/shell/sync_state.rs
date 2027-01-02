@@ -1,5 +1,3 @@
-//! What Stacks Sync is doing, in words: for the settings, the rail and the status line.
-
 use ::sync::{BucketError, Member, SyncError, engine::Step};
 use logic::{
     lang::{colon, number, plural, quoted},
@@ -14,14 +12,11 @@ use replica::{
 use super::*;
 use crate::views::library::dialog;
 
-/// How it goes, for an icon or a colour.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Mood {
     Good,
     Busy,
-    /// Nothing to do: it goes on by itself.
     Waits,
-    /// It needs the user.
     Stopped,
     Off,
 }
@@ -46,11 +41,8 @@ impl Said {
     }
 }
 
-/// The most of a device's name that is shown.
 const NAME: usize = 40;
 
-/// The name another device gives itself: one line, of a length that leaves room for the question around it, and with no
-/// sign that turns the order of the letters after it.
 pub(super) fn device_name(name: &str) -> String {
     let turns =
         |c: char| matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}');
@@ -65,11 +57,8 @@ pub(super) fn device_name(name: &str) -> String {
     }
 }
 
-/// The start of a device's number: enough to tell two of one name apart, and what `stacks-sync devices` shows.
 const SHORT: usize = 8;
 
-/// A device as it is shown: with the start of its number if another one has the same name. Each chooses its own, and
-/// most keep that of the computer.
 pub(super) fn device_label(device: &Member, all: &[(Member, bool)]) -> String {
     let name = device_name(&device.name);
     match all.iter().any(|(other, _)| other.id != device.id && device_name(&other.name) == name) {
@@ -78,8 +67,6 @@ pub(super) fn device_label(device: &Member, all: &[(Member, bool)]) -> String {
     }
 }
 
-/// It waits, and time alone will not end that: the bucket is gone, the clock is wrong, the server changed. A bucket
-/// that is a folder is most often a disk to plug in, and no alarm.
 pub(super) fn needs_user(why: &SyncError, settings: Option<&Settings>) -> bool {
     match why {
         SyncError::Bucket(BucketError::Clock | BucketError::Classical) => true,
@@ -98,7 +85,6 @@ fn waits(why: &SyncError) -> Said {
     Said::new(Mood::Waits, colon(tr("Waiting", "En attente"), why))
 }
 
-/// What is said of a phase. `known`: folder and bucket agreed once, so a look at them is not news.
 pub(super) fn said_of(phase: &Phase, known: bool) -> Said {
     let of = |what: &str, done: usize, of: usize| {
         Said::new(Mood::Busy, format!("{what} {} {} {}", number(done), tr("of", "sur"), number(of)))
@@ -121,13 +107,12 @@ pub(super) fn said_of(phase: &Phase, known: bool) -> Said {
 }
 
 impl Shell {
-    /// Where the sync of the open vault is; `None` if it has none.
     pub(super) fn stacks_said(&self) -> Option<Said> {
         let sync = &self.stacks;
         if let Some(claim) = self.claimed() {
             return Some(Said::new(Mood::Busy, claim.text()));
         }
-        if let Some(why) = &sync.unread {
+        if let Some(why) = &sync.unreadable {
             return Some(stopped(why));
         }
         let settings = sync.settings.as_ref()?;
@@ -154,7 +139,6 @@ impl Shell {
         Some(said)
     }
 
-    /// When folder and bucket last agreed, and how many files there are.
     pub(super) fn stacks_counts(&self) -> Option<String> {
         let status = self.stacks.status.as_ref()?;
         let at = platform::clock::local_at(status.agreed_at? / 1000);
@@ -173,7 +157,6 @@ impl Shell {
         Some(said)
     }
 
-    /// A message for conflict copies just made: one, however many.
     pub(super) fn say_conflicts(&mut self, new: &[VaultPath], cx: &mut Context<Self>) {
         let said = match new {
             [] => return,
@@ -200,7 +183,6 @@ impl Shell {
         self.say(Tone::Failed, colon(tr("Sync stopped", "Synchronisation arrêtée"), why), cx);
     }
 
-    /// Many files are gone from the folder: nothing is deleted elsewhere without a yes, that Enter does not give.
     pub(super) fn ask_missing(&mut self, missing: usize, window: &mut Window, cx: &mut Context<Self>) {
         let count = format!(
             "{} {}",
@@ -232,7 +214,6 @@ impl Shell {
         view.update(cx, |ask, _| ask.risky = true);
     }
 
-    /// The question shown says why its work failed, or goes away.
     pub(super) fn end_question(&mut self, done: Result<(), SyncError>, window: &mut Window, cx: &mut Context<Self>) {
         match done {
             Ok(()) => self.close_dialog(window, cx),
@@ -247,15 +228,15 @@ mod tests {
 
     #[test]
     fn a_name_from_another_device_stays_on_its_line() {
-        assert_eq!(device_name("Portable\n\u{1b}[31m du\u{202e} bureau"), "Portable[31m du bureau");
+        assert_eq!(device_name("Laptop\n\u{1b}[31m of\u{202e} work"), "Laptop[31m of work");
         assert_eq!(device_name(&"é".repeat(200)).chars().count(), NAME + 1);
-        assert_eq!(device_name("\u{200b}\t"), "(sans nom)");
+        assert_eq!(device_name("\u{200b}\t"), "(no name)");
     }
 
     #[test]
     fn a_wait_only_the_user_can_end_is_marked() {
         let settings = |endpoint: &str| Settings {
-            root: "/coffre".into(),
+            root: "/vault".into(),
             vault: ::sync::VaultId(::sync::Hash([0; 32])),
             place: ::sync::bucket::s3::Place { endpoint: endpoint.into(), bucket: "b".into(), region: "auto".into() },
             name: String::new(),
@@ -264,7 +245,7 @@ mod tests {
             keys: replica::settings::KeysIn::File,
             on: true,
         };
-        let (web, disk) = (settings("https://s3.exemple.invalid"), settings("file:/media/disque"));
+        let (web, disk) = (settings("https://s3.example.invalid"), settings("file:/media/disk"));
         let gone = SyncError::Bucket(BucketError::NoBucket);
         assert!(needs_user(&gone, Some(&web)) && !needs_user(&gone, Some(&disk)));
         for why in [BucketError::Clock, BucketError::Classical] {
@@ -279,9 +260,9 @@ mod tests {
         assert_eq!(said_of(&reading, true), said_of(&Phase::UpToDate, true));
         assert_eq!(said_of(&reading, false).mood, Mood::Busy);
         let sending = said_of(&Phase::Working(Step::Sending { done: 3, of: 1200 }), true);
-        assert_eq!((sending.mood, sending.text.as_str()), (Mood::Busy, "Envoi des fichiers : 3 sur 1\u{202f}200"));
+        assert_eq!((sending.mood, sending.text.as_str()), (Mood::Busy, "Sending files: 3 of 1,200"));
         let git = said_of(&Phase::Paused(logic::sync::git_state::Busy::Merge), true);
-        assert_eq!((git.mood, git.text.as_str()), (Mood::Waits, "En attente : une fusion git est en cours"));
+        assert_eq!((git.mood, git.text.as_str()), (Mood::Waits, "Waiting: a git merge is in progress"));
         assert_eq!(said_of(&Phase::Stopped(SyncError::Revoked), true).mood, Mood::Stopped);
     }
 }

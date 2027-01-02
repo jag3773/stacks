@@ -1,5 +1,3 @@
-//! The base Stacks writes for a new library reads back as what it was made from.
-
 use logic::base::{
     BaseFilter, StarterBase, StarterField, base_display_names, base_folder, base_property_names, free_base_path,
     parse_base, starter_base,

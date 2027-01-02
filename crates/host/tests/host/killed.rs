@@ -1,6 +1,3 @@
-//! The program is killed (SIGKILL, at a random moment) in the middle of its work on a real vault, and started
-//! again. Nothing is lost, and the work ends as if it had not been stopped.
-
 use std::{
     io::{BufRead, BufReader},
     process::{Child, Command, Stdio},
@@ -12,10 +9,8 @@ use platform::atomic::staged_by;
 
 use super::{journeys::paper, *};
 
-/// The work of the child, its vault, its cache and its tablet folder: the child is this very test, run again.
 pub const JOB: &str = "STACKS_HOST_JOB";
 
-/// Kills of each work. A longer run: `STACKS_KILLS=500`.
 fn kills() -> usize {
     std::env::var("STACKS_KILLS").ok().and_then(|n| n.parse().ok()).unwrap_or(12)
 }
@@ -53,7 +48,6 @@ impl Place {
         (child, out)
     }
 
-    /// Runs a work to its end, and says how long it took.
     fn run(&self, job: &str) -> Duration {
         let (mut child, out) = self.start(job);
         let start = Instant::now();
@@ -63,13 +57,10 @@ impl Place {
         took
     }
 
-    /// Kills a work after a while. It says how many files the kill left half written, which it makes a day old:
-    /// younger ones could be those of another computer, and stay.
     fn kill(&self, job: &str, after: Duration) -> usize {
         self.kill_when(job, |_| std::thread::sleep(after))
     }
 
-    /// `kill`, as soon as `wait` returns.
     fn kill_when(&self, job: &str, wait: impl FnOnce(&mut Child)) -> usize {
         let (mut child, _out) = self.start(job);
         wait(&mut child);
@@ -95,7 +86,6 @@ impl Place {
         self.files().into_keys().collect()
     }
 
-    /// The notes and the files of the user, without the reports of the imports.
     fn visible(&self) -> BTreeMap<String, Vec<u8>> {
         let mut files = without_held(self.files());
         files.retain(|name, _| !name.starts_with('.') && !name.contains(" import "));
@@ -107,14 +97,11 @@ fn last(name: &str) -> &str {
     name.rsplit('/').next().unwrap()
 }
 
-/// Without the hidden files a kill left just as they changed places with another. Their name says their date, so they
-/// cannot be made old here; a launch a minute later deals with them, and `editor` has a test of that.
 fn without_held(mut files: BTreeMap<String, Vec<u8>>) -> BTreeMap<String, Vec<u8>> {
     files.retain(|name, _| !last(name).starts_with(".stacks-") || staged_by(last(name)).is_some());
     files
 }
 
-/// Kills `job` at random moments of its course; `after` then starts the program again and looks.
 fn killed(files: &[(String, Vec<u8>)], job: &str, after: impl Fn(&Place, usize)) {
     let whole = Place::new(files);
     if job == "trip" {
@@ -207,7 +194,6 @@ fn a_killed_merge_is_finished_by_another() {
     killed(&files, "merge", |place, n| {
         place.run("merge");
         same(&place.visible(), &done, n);
-        // One note, and the file that says where it was.
         let trash: Vec<String> = place.names().into_iter().filter(|name| name.starts_with(".trash/")).collect();
         assert_eq!(trash.iter().filter(|name| *name != ".trash/.origins").count(), 1, "kill {n}: {trash:?}");
     });
@@ -238,7 +224,6 @@ fn a_killed_filing_of_the_inbox_is_finished_by_another() {
     });
 }
 
-/// The PDF goes to the tablet, whose reader saves its highlights.
 fn send_and_read(place: &Place) {
     let settings = format!(r#"{{"tabletFolder": {:?}, "returnStatus": "reviewing"}}"#, place.tablet.to_str().unwrap());
     put(&place.root, SETTINGS_PATH, settings);
@@ -267,7 +252,6 @@ fn a_killed_return_from_the_tablet_is_finished_by_another() {
     });
 }
 
-/// Killed while it sends: the folder of the tablet, which other programs sync, keeps nothing half made.
 #[test]
 fn a_killed_send_leaves_nothing_in_the_tablet_folder() {
     let mut files = owned(&[("References/a.md", "---\nattachments: [\"[[a b.pdf]]\"]\n---\n")]);
@@ -279,12 +263,10 @@ fn a_killed_send_leaves_nothing_in_the_tablet_folder() {
     settings(&whole);
     let took = whole.run("send");
     let (mut staged, mut n) = (0, 0);
-    // The work may be quicker than when it was measured: it goes on until a kill came in the middle of the write.
     while n < kills() || staged == 0 {
         assert!(n < 40 * kills(), "no kill came in the middle of the write");
         let place = Place::new(&files);
         settings(&place);
-        // A fast disk writes the file between two moments chosen in advance: every other kill waits to see it.
         staged += if n % 2 == 0 {
             place.kill("send", took.mul_f64((n % kills()) as f64 / kills() as f64))
         } else {

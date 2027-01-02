@@ -1,5 +1,3 @@
-//! The vault and its links, on a disk.
-
 use library::{
     library::LinkResolver,
     traits::{LibraryError, VaultAccess},
@@ -28,7 +26,6 @@ fn an_edit_from_outside_between_the_read_and_the_write_is_refused() {
     assert!(d.files().is_empty(), "nothing staged is left, and the note does not come back");
 }
 
-/// The note one program takes back is the one another has just given its file.
 #[test]
 fn a_note_written_meanwhile_is_not_sent_to_the_trash() {
     let d = disk(&[("a.md", "theirs\n")]);
@@ -53,7 +50,6 @@ fn the_index_follows_every_write() {
     assert_eq!(year("Refs/a.md"), is(3.));
     vault.create(&path("New/deep/c.md"), b"---\nyear: 4\n---\n").unwrap();
     assert_eq!(year("New/deep/c.md"), is(4.));
-    // A plain rename leaves the links, and the index knows both names.
     vault.rename(&path("New/deep/c.md"), &path("Refs/d.md")).unwrap();
     assert_eq!((year("New/deep/c.md"), year("Refs/d.md")), (vec![], is(4.)));
     vault.rename_and_relink(&path("Refs/a.md"), &path("Refs/e.md")).unwrap();
@@ -98,7 +94,6 @@ fn a_taken_name_is_refused_whatever_its_case_and_accents() {
     assert!(matches!(vault.create(&path(other), b"x"), Err(LibraryError::NameTaken(_))));
     assert!(matches!(vault.rename(&path("b.md"), &path(other)), Err(LibraryError::NameTaken(_))));
     assert_eq!(vault.create(&path("b.md"), b"x"), taken("b.md"));
-    // The same file is read and written by either name, and keeps its own.
     assert_eq!(vault.read(&path(other)), Ok("kept\n".into()));
     assert_eq!(vault.properties(&path(other)), Ok(vec![]));
     vault.write(&path(other), "new\n").unwrap();
@@ -107,7 +102,6 @@ fn a_taken_name_is_refused_whatever_its_case_and_accents() {
     assert_eq!(d.text("Refs/Caf\u{e9}.md"), "new\n");
     assert_eq!(fs::read_dir(&*d.root).unwrap().count(), 2, "no second folder");
     d.index_is_current();
-    // Its own name may change case.
     vault.rename_and_relink(&path("b.md"), &path("B.md")).unwrap();
     let names: Vec<_> = fs::read_dir(&*d.root).unwrap().flatten().map(|e| e.file_name()).collect();
     assert!(names.contains(&"B.md".into()), "{names:?}");
@@ -142,7 +136,6 @@ fn nothing_is_written_under_obsidian_and_the_plugin_is_seen() {
     assert!(host::plugin_installed(d.index.vault()));
 }
 
-/// The index had not seen this link yet.
 #[test]
 fn a_link_written_a_moment_ago_follows_a_rename() {
     let d = disk(&[("a.md", ""), ("b.md", "")]);
@@ -181,12 +174,10 @@ fn links_are_answered_by_the_index() {
     let shares = |p: &str| links.shares_name(&path(p));
     assert!(shares("Refs/files/Smith.pdf") && shares("Other/smith.pdf") && shares("New/SMITH.pdf"));
     assert!(!shares("only.pdf") && !shares("Refs/smith.md") && !shares("no.pdf"));
-    // The write is known at once.
     d.vault().create(&path("Refs/only.pdf"), b"").unwrap();
     assert!(shares("only.pdf"));
 }
 
-/// Taken for an empty folder, the library would make again every reference in it.
 #[cfg(unix)]
 #[test]
 fn a_folder_that_cannot_be_read_is_not_an_empty_one() {
@@ -203,7 +194,6 @@ fn a_folder_that_cannot_be_read_is_not_an_empty_one() {
     assert!(matches!(listed, Err(LibraryError::Io(_))), "{listed:?}");
 }
 
-/// The app refreshes and asks while the library writes and renames: all of it ends, and nothing is lost.
 #[test]
 fn several_threads_share_one_index() {
     let notes: Vec<(String, String)> =

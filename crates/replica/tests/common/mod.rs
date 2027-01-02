@@ -1,7 +1,5 @@
-//! Folders of one computer, set up as devices, with a folder as the bucket.
-
-// Each test file uses a part of it, and plays the user.
-#![allow(dead_code, clippy::disallowed_methods)]
+#![allow(dead_code, reason = "each test program uses a part of it")]
+#![allow(clippy::disallowed_methods, reason = "the tests play the user")]
 
 use std::{
     fs,
@@ -45,7 +43,7 @@ pub fn pair(dir: &Path) -> (Settings, Settings) {
     let first = create(dir).unwrap();
     let second = dir.join("second");
     fs::create_dir(&second).unwrap();
-    let mut host = setup::aside(&first).unwrap();
+    let mut host = setup::engine_without_memory(&first).unwrap();
     let invitation = host.invite(first.place.clone(), None).unwrap();
     let waiting = setup::join(wish(&second), &invitation.to_text().unwrap(), None).unwrap();
     let guest = block_on(host.asked(&invitation)).unwrap().unwrap();

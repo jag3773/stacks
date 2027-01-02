@@ -1,7 +1,3 @@
-//! Reading and writing the settings, ported from the plugin's `settings.test.ts`, with what the app adds.
-//! `plugin-defaults.json` is what the plugin itself writes for its defaults. The cases on the base that
-//! shows the library are in `settings_base.rs`.
-
 mod common;
 
 use common::*;
@@ -50,10 +46,8 @@ fn settings_reloaded_from_disk_the_disk_wins_this_devices_tablet_records_are_kep
     let fresh = current.reloaded(&on_disk.to_string()).unwrap();
     assert_eq!(fresh.library_base, "Stacks.base");
     assert_eq!(fresh.statuses, ["queued", "reading", "done"]);
-    // This device's records win; one only on disk is added.
     assert_eq!(fresh.tablet_sent.keys().collect::<Vec<_>>(), ["a.pdf", "b.pdf", "c.pdf"]);
     assert_eq!(fresh.tablet_sent["b.pdf"].sent_at, "2026-11-02");
-    // The same migrations as at the start.
     assert_eq!(fresh.legacy_pdf_property, "scan");
     assert_eq!(fresh.citation_style, "", "defaults fill what the file leaves out");
     assert!(!fresh.app.automations, "a file that does not say changes nothing");
@@ -74,7 +68,7 @@ fn defaults_are_the_plugins_written_the_same_way() {
 fn a_round_trip_keeps_every_value_and_the_keys_it_does_not_know() {
     let written = json!({
         "referencesFolder": "Sources", "zNew": [1, { "b": 2.5, "a": null }], "aNew": "é",
-        "propertyNames": { "title": "name", "mood": "humeur" }, "healthStaleDays": 30.5,
+        "propertyNames": { "title": "name", "mood": "feeling" }, "healthStaleDays": 30.5,
         "exportFormat": "biblatex", "citeFormat": "both",
         "zoteroImport": { "zoteroWins": true, "later": 1, "collections": {
             "Own": { "kind": "drop" }, "To read": { "kind": "status", "status": "queued" }, "Kept": { "kind": "collection" }
@@ -150,7 +144,6 @@ fn a_first_run_copies_the_plugins_settings_and_never_writes_there() {
     assert_eq!((s.references_folder.as_str(), s.app.automations), ("Sources", false));
     assert_eq!(vault.text(SETTINGS_PATH), Some(s.to_json().unwrap()));
     assert_eq!(vault.log(), [(Op::Create, SETTINGS_PATH.to_string())]);
-    // From then on the app's own file is read, whatever the plugin's becomes.
     vault.put(PLUGIN_SETTINGS_PATH, "{}");
     assert_eq!(load(&vault).unwrap(), s);
     Settings { inbox_folder: "In".into(), ..s }.save(&vault).unwrap();

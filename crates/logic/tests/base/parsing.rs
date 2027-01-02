@@ -1,5 +1,3 @@
-//! Reading a `.base` file: what is kept, and what is refused.
-
 use logic::base::{BaseError, BaseFilter, BaseSort, parse_base};
 
 use super::GUIDE_BASE;

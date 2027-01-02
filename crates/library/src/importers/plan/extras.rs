@@ -1,5 +1,3 @@
-//! What an import writes beside the bibliography: status, tags, collections, attachments.
-
 use logic::{front::PropertyValue, lang::tr, path::VaultPath};
 
 use super::{
@@ -20,25 +18,19 @@ use crate::{
     text::as_text,
 };
 
-/// What goes in the note of a record beside its metadata.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Extras {
     pub citekey: String,
     pub status: Option<String>,
     pub collections: Vec<String>,
     pub tags: Vec<String>,
-    /// The properties the rules on tags set.
     pub tag_properties: Properties,
-    /// The attachments of the record that are in the vault, the preferred formats first.
     pub attachments: Vec<VaultPath>,
     pub added: Option<String>,
-    /// The zotero://select link of a record that has one.
     pub zotero: Option<String>,
-    /// Its notes, as HTML or text. Only a note the import creates receives them.
     pub notes: Vec<String>,
 }
 
-/// The extras of a record. `note` is the one it has, if any.
 pub(super) fn extras_of(
     r: &Record,
     citekey: String,
@@ -96,15 +88,12 @@ fn set(properties: &mut Properties, key: &str, value: &PropertyValue) {
     }
 }
 
-/// The status that comes last in the reading order. The fallback status counts for the least.
 fn furthest<'a>(statuses: &[&'a str], o: &ImportOptions) -> Option<&'a str> {
     let place = |status: &str| o.settings.statuses.iter().position(|s| s == status);
     let rank = |status: &str| place(status).filter(|_| status != o.choices.fallback_status);
-    // `max_by_key` keeps the last of several equals: the first is wanted.
     statuses.iter().rev().max_by_key(|status| rank(status)).copied()
 }
 
-/// The status of a note that already holds highlights: "To read" cannot be right.
 fn annotated_status(
     statuses: &[&str],
     note: Option<&VaultNote>,
@@ -124,7 +113,6 @@ fn annotated_status(
     Some(annotated.clone())
 }
 
-/// The files of a record that are in the vault. The report has the others.
 fn attachments(r: &Record, citekey: &str, o: &ImportOptions, report: &mut ImportReport) -> Vec<VaultPath> {
     let mut found = Vec::new();
     for path in r.attachments.iter().filter(|path| !trim(path).is_empty()) {

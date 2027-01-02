@@ -1,5 +1,3 @@
-//! `S3::check` against a service that does all sync needs, and against services that leave one thing out.
-
 use std::sync::Arc;
 
 use futures::{executor::block_on, future::BoxFuture};
@@ -18,7 +16,6 @@ fn list(keys: &[String]) -> Vec<u8> {
         .into_bytes()
 }
 
-/// A service made of what `MemoryBucket` holds, which can leave out one thing that sync needs.
 struct Service {
     bucket: MemoryBucket,
     leaves_out: &'static str,

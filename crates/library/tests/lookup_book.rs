@@ -1,5 +1,3 @@
-//! A book found by its title and its author: the cases of the plugin's `web.test.ts`.
-
 mod common;
 
 use common::*;

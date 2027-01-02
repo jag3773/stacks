@@ -1,5 +1,3 @@
-//! The rows of Stacks Sync in the settings: where it is, the devices, the rules, the files to look at, leaving.
-
 use gpui::AnyElement;
 use logic::lang::{number, plural};
 
@@ -12,7 +10,6 @@ use crate::{
     views::library::parts::more,
 };
 
-/// Files shown in their row: past that, it says how many more there are.
 const SHOWN: usize = 30;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -71,8 +68,6 @@ impl SyncRow {
 }
 
 impl Shell {
-    /// The sync button of the rail, for Stacks Sync or git: turning while `busy`, with a mark when it is `broken`. The
-    /// caller adds the click.
     pub(super) fn sync_button(
         &self,
         busy: bool,
@@ -98,7 +93,6 @@ impl Shell {
             })
     }
 
-    /// The row has something to say: a vault that is not synced has only the first.
     pub(super) fn has_sync_row(&self, row: SyncRow) -> bool {
         match row {
             SyncRow::State => true,
@@ -107,13 +101,11 @@ impl Shell {
         }
     }
 
-    /// Opens the settings on the sync of this vault.
     pub(super) fn show_stacks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_settings(Some(Section::Sync), window, cx);
         self.pick_setting(Some(settings_page::Row::Sync(SyncRow::State)));
     }
 
-    /// Enter on a row.
     pub(super) fn sync_press(&mut self, row: SyncRow, window: &mut Window, cx: &mut Context<Self>) {
         match row {
             SyncRow::State => self.stacks_now(window, cx),
@@ -124,7 +116,6 @@ impl Shell {
         }
     }
 
-    /// The control of a row, and what goes under it.
     pub(super) fn render_sync_control(
         &self,
         row: SyncRow,
@@ -181,7 +172,6 @@ impl Shell {
                 };
                 let list = div().debug_selector(|| "settings-stacks-list".into()).flex().flex_col().gap(t.px(4.));
                 let list = match &self.stacks.devices {
-                    // Not read yet, or out of reach: this one is known.
                     None => list
                         .children(self.stacks.settings.as_ref().map(|s| line(sync_state::device_name(&s.name), true))),
                     Some(devices) => list.children(devices.iter().enumerate().map(|(at, (device, me))| {

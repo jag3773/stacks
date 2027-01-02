@@ -1,5 +1,3 @@
-//! The whole index as text, to compare two of them: same files, same text, however each was reached.
-
 use std::{collections::BTreeMap, fmt::Write};
 
 use rusqlite::types::ValueRef;
@@ -7,7 +5,6 @@ use sha2::{Digest, Sha256};
 
 use super::Index;
 
-/// Every table but `search`, by its paths: the numbers of the rows say nothing.
 const TABLES: [(&str, &str); 6] = [
     (
         "files",
@@ -28,8 +25,6 @@ const TABLES: [(&str, &str); 6] = [
 ];
 
 impl Index {
-    /// Every table, sorted, as text. The words of the search are summed up by a fingerprint for each file.
-    /// For tests: it reads everything.
     pub fn dump(&self) -> String {
         let mut out = String::new();
         for (name, sql) in TABLES {
@@ -48,7 +43,6 @@ impl Index {
         out
     }
 
-    /// For each file, a fingerprint of its words and their places.
     fn words(&self) -> rusqlite::Result<BTreeMap<String, String>> {
         self.db
             .execute_batch("CREATE VIRTUAL TABLE IF NOT EXISTS temp.words USING fts5vocab(main, search, instance)")?;

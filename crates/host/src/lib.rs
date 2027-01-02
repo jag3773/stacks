@@ -1,10 +1,3 @@
-//! The library's doors to the real computer, shared by the app and the agent server. The library asks for a
-//! vault, a network, a clock and a PDF reader through traits; here they are the disk through `store`, `ureq`
-//! through `platform`, and PDFium. `Shelf` opens a vault and gives the library with all of them.
-//!
-//! Every call may wait for the disk, the network or the index: never on the UI thread. No runtime is needed,
-//! `futures::executor::block_on` on any other thread will do.
-
 mod clock;
 mod documents;
 mod http;
@@ -39,7 +32,6 @@ pub use crate::{
 use library::traits::LibraryError;
 use store::StoreError;
 
-/// What the disk refused, as the library says it.
 fn refused(e: StoreError) -> LibraryError {
     match e {
         StoreError::NameTaken(p) => LibraryError::NameTaken(p),

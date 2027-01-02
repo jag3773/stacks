@@ -1,10 +1,7 @@
-//! A device's secrets, as one JSON text in the place the user chose: the keychain, or a file for them alone.
-
 use platform::secrets::{SecretError, Store};
 use sync::{Secrets, doors::KeyStore};
 use zeroize::Zeroizing;
 
-/// Where the secrets of one synced vault are.
 #[derive(Clone)]
 pub struct Keys {
     store: Store,
@@ -12,20 +9,16 @@ pub struct Keys {
 }
 
 impl Keys {
-    /// `name` tells this vault's secrets from those of another on this computer: letters, digits, `-` and `_`.
     pub fn new(store: Store, name: impl Into<String>) -> Keys {
         Keys { store, name: name.into() }
     }
 
-    /// `None` if none were kept under this name.
     pub fn load(&self) -> Result<Option<Secrets>, String> {
         let Some(text) = self.store.load(&self.name).map_err(said)? else { return Ok(None) };
-        // The parser's own words could quote a key.
         let damaged = |_| logic::lang::tr("they are damaged", "elles sont abîmées").to_string();
         serde_json::from_slice(&text).map(Some).map_err(damaged)
     }
 
-    /// Keeps a word and erases it, to learn now whether secrets can be kept here.
     pub(crate) fn rehearse(&self) -> Result<(), String> {
         let kept = self.store.save(&self.name, b"trial").and_then(|()| self.store.load(&self.name));
         let kept = kept.map_err(|e| {
@@ -36,19 +29,15 @@ impl Keys {
         if kept.is_some_and(|kept| *kept == *b"trial") { Ok(()) } else { Err(not_kept()) }
     }
 
-    /// Erases what a save that failed may still write: a keychain that waits for a password writes it once it has it.
     pub(crate) fn forget_later(&self) {
         self.store.forget_later(&self.name);
     }
 
-    /// Erases them: this computer leaves the vault.
     pub fn forget(&self) -> Result<(), String> {
         self.store.forget(&self.name).map_err(said)
     }
 }
 
-/// The keys as an engine beside the one that syncs may write them: what the log taught it, and nothing else. While it
-/// waits for a guest, the user may change the access key, or leave the vault.
 pub(crate) struct Beside(pub Keys);
 
 impl KeyStore for Beside {
@@ -76,14 +65,12 @@ fn said(e: SecretError) -> String {
 
 impl KeyStore for Keys {
     fn keep(&self, secrets: &Secrets) -> Result<(), String> {
-        // Room for all of it at once: a buffer that grows leaves copies of the keys behind it.
         let room = 2048 + 200 * secrets.keys.len() + 80 * secrets.trusted.len();
         let room = room + 6 * (secrets.access_key.len() + secrets.secret_key.len());
         let mut text = Zeroizing::new(Vec::with_capacity(room));
         serde_json::to_writer(&mut *text, secrets).map_err(|e| e.to_string())?;
         debug_assert!(text.capacity() == room, "the keys were copied");
         self.store.save(&self.name, &text).map_err(said)?;
-        // Without these keys the vault is closed to this device: a keychain is not taken at its word.
         match self.store.load(&self.name).map_err(said)? {
             Some(kept) if *kept == *text => Ok(()),
             _ => Err(not_kept()),
@@ -160,7 +147,6 @@ mod tests {
         assert!(keys.keep(&secrets(1)).is_err());
     }
 
-    /// The keychain waits for a password longer than we wait for it, and then writes what it was asked to.
     #[test]
     fn a_trial_that_took_too_long_leaves_nothing() {
         use std::sync::{Arc, Mutex, mpsc};

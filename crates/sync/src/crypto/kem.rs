@@ -1,8 +1,3 @@
-//! Wrapping a key for a device: only the holder of its secret key can take it out.
-//!
-//! X-Wing: X25519 and ML-KEM-768 at once. What is wrapped today stays closed while either of the two holds, so a
-//! quantum computer that breaks X25519 one day opens nothing recorded now.
-
 use std::{fmt, io};
 
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -16,10 +11,8 @@ use super::seal::{self, OVERHEAD};
 use crate::doors::Chance;
 
 const LABEL: &[u8] = b"stacks sync v1 wrap";
-/// The ciphertext of the exchange, then the sealed key.
 const WRAPPED: usize = CIPHERTEXT_SIZE + 32 + OVERHEAD;
 
-/// What others wrap keys with. Written in base64.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PublicKey(Box<EncapsulationKey>);
 
@@ -28,18 +21,12 @@ impl PublicKey {
         BASE64_STANDARD.encode(self.0.to_bytes())
     }
 
-    /// `None` if it is not one: another length, or numbers ML-KEM does not have.
     pub fn from_base64(text: &str) -> Option<PublicKey> {
         let bytes = BASE64_STANDARD.decode(text).ok()?;
         EncapsulationKey::try_from(bytes.as_slice()).ok().map(|key| PublicKey(Box::new(key)))
     }
 }
 
-/// Takes out what was wrapped for this device.
-///
-/// Of the two ways to read an X-Wing ciphertext, this is the one that refuses an X25519 half that adds nothing (a
-/// point of small order, which makes the shared secret zero whatever the key). Such a half would leave ML-KEM alone to
-/// hold the door, against the purpose of two; `wrap` never makes one, so only a forger is refused.
 pub struct SecretKey(Box<DecapsulationKeyRejectNonContrib>);
 
 impl fmt::Debug for SecretKey {
@@ -59,9 +46,7 @@ impl SecretKey {
         PublicKey(Box::new(self.0.encapsulation_key().clone()))
     }
 
-    /// The key `wrap` was given, if it was for this device and with the same `context`. Otherwise `None`.
     pub fn unwrap(&self, context: &[u8], wrapped: &str) -> Option<Zeroizing<[u8; 32]>> {
-        // Looked at before it is decoded: the text may be of any length.
         if wrapped.len() != WRAPPED.div_ceil(3) * 4 {
             return None;
         }
@@ -70,7 +55,6 @@ impl SecretKey {
         let shared = self.shared(&Ciphertext::try_from(ciphertext).ok()?)?;
         let clear = Zeroizing::new(seal::open(&wrapping(&shared, context), context, sealed)?);
         let mut key = Zeroizing::new([0; 32]);
-        // A length that is not 32 cannot be here, as `wrapped` has the right one: checked all the same.
         (clear.len() == key.len()).then(|| key.copy_from_slice(&clear))?;
         Some(key)
     }
@@ -83,18 +67,12 @@ impl SecretKey {
     }
 }
 
-/// Wraps `key` for the device whose public key is `to`. `context` says what the key is for; it is not secret, and is
-/// needed again to take it out.
 pub fn wrap(to: &PublicKey, chance: &dyn Chance, context: &[u8], key: &[u8; 32]) -> io::Result<String> {
     let (ciphertext, shared) = encapsulate(to, chance)?;
     let sealed = seal::seal(&wrapping(&shared, context), chance, context, key)?;
     Ok(BASE64_STANDARD.encode([&ciphertext[..], &sealed].concat()))
 }
 
-/// A secret only the holder of `to` can find again, and the ciphertext to find it with.
-///
-/// The chance is drawn here, in full, and then handed over. The crate would rather draw it itself, but from a source
-/// that cannot fail: one that could only answer a failure by stopping the program, or by giving weak bytes.
 fn encapsulate(to: &PublicKey, chance: &dyn Chance) -> io::Result<(Ciphertext, Zeroizing<[u8; 32]>)> {
     let mut drawn = Zeroizing::new([0; ENCAPSULATION_RANDOMNESS_SIZE]);
     chance.fill(&mut *drawn)?;
@@ -104,7 +82,6 @@ fn encapsulate(to: &PublicKey, chance: &dyn Chance) -> io::Result<(Ciphertext, Z
     Ok((ciphertext, copy))
 }
 
-/// The key that seals, for one exchange and one context. X-Wing already mixes the public key and the ciphertext in.
 fn wrapping(shared: &[u8; 32], context: &[u8]) -> Zeroizing<[u8; 32]> {
     Zeroizing::new(seal::derive(shared, LABEL, context))
 }
@@ -136,7 +113,6 @@ mod tests {
         }
     }
 
-    /// The first two vectors of draft-connolly-cfrg-xwing-kem. The long values are here as their SHA-256.
     #[test]
     fn the_exchange_gives_the_published_examples() {
         for (seed, chance, shared, public, ciphertext) in [
@@ -181,7 +157,6 @@ mod tests {
         let wrapped = wrap(&secret.public(), &SeededChance::new(1), b"c", &KEY).unwrap();
         let bytes = BASE64_STANDARD.decode(&wrapped).unwrap();
         assert_eq!(bytes.len(), WRAPPED);
-        // Every byte of the X25519 half and of the sealed key, and some of the long ML-KEM half.
         for i in (0..1088).step_by(97).chain(1087..WRAPPED) {
             let mut bad = bytes.clone();
             bad[i] ^= 1;
@@ -192,8 +167,6 @@ mod tests {
         }
     }
 
-    /// Knowing the X25519 half of the exchange is not enough, and neither is knowing the ML-KEM half: change one, keep
-    /// the other, and the shared secret is another.
     #[test]
     fn neither_half_of_the_exchange_makes_the_secret_alone() {
         let secret = device(1);
@@ -237,7 +210,6 @@ mod tests {
         );
     }
 
-    /// What a phone gives a thread is smaller than what a computer does.
     #[test]
     fn a_small_stack_is_enough() {
         let work = || {

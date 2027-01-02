@@ -1,10 +1,6 @@
-//! The command palette as the shell opens it: notes, commands, outline, comments, places, questions.
-
 use super::*;
 
 impl Shell {
-    /// Asks for a line of free text (a URL) in the palette, then passes it to `then`. `why` says under the field
-    /// what it is for, when its label is not enough.
     pub(super) fn ask_text(
         &mut self,
         label: &'static str,
@@ -24,7 +20,6 @@ impl Shell {
         cx.subscribe_in(&palette, window, move |this, _, event, window, cx| {
             this.palette = None;
             match this.vault {
-                // What the pane shows: the keys given to the note would close the list or the table over it.
                 Some(_) => this.focus_pane(this.active, window, cx),
                 None => window.focus(&this.focus, cx),
             }
@@ -41,9 +36,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Outline of the note: the list of its headings, the one of the current
-    /// section preselected. The heading browsed shows as a preview, Enter leaves the cursor there,
-    /// Escape puts it back where it was.
     pub(super) fn open_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let heads = markdown::headings(self.pane().editor.read(cx).text())
             .into_iter()
@@ -53,8 +45,6 @@ impl Shell {
         self.open_places(tr("Outline", "Plan"), none, heads, window, cx)
     }
 
-    /// The note's comments, in the same list as its outline: the commented text, then
-    /// what is said about it.
     pub(super) fn open_comments(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.comments_shut = false;
         let said = markdown::all_comments(self.pane().editor.read(cx).text())
@@ -72,8 +62,6 @@ impl Shell {
         self.open_places(tr("Comments", "Commentaires"), none, said, window, cx)
     }
 
-    /// List of places in the note (label, byte), the one we are at preselected; with
-    /// none, `none` says so.
     pub(super) fn open_places(
         &mut self,
         title: &str,
@@ -135,7 +123,6 @@ impl Shell {
                 days: now.duration_since(n.mtime).ok().map(|age| age.as_secs() / 86_400),
                 ..Entry::default()
             })
-            // The vault's other files (tables, images, diagrams) are also found by their name.
             .chain(self.images.iter().map(|path| Entry {
                 name: path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
                 path: path.clone(),
@@ -160,7 +147,6 @@ impl Shell {
                 .with_dot(dot)
                 .with_commands(commands, here, context)
         });
-        // A command chosen in the palette goes to what had input before it.
         let back = window.focused(cx);
         cx.subscribe_in(&palette, window, move |this, palette, event, window, cx| {
             if let PaletteEvent::Search(words) = event {
@@ -173,7 +159,6 @@ impl Shell {
                 this.nav.give_note_room();
             }
             match event {
-                // An attachment opens in another app: no pane is made for it.
                 PaletteEvent::Open(path) if aside && !vault::is_attachment(path) => this.open_aside(path, window, cx),
                 PaletteEvent::Open(path) => this.open(path, window, cx),
                 PaletteEvent::Create(name) => this.open_wiki(name, window, cx),
@@ -197,7 +182,6 @@ impl Shell {
                 }
                 PaletteEvent::UndoSwap => this.undo_swap(cx),
                 PaletteEvent::InstallUpdate => this.install_update(window, cx),
-                // Closed without a choice: we get back what the pane showed, table or diagram included.
                 PaletteEvent::Dismiss => this.focus_pane(this.active, window, cx),
                 PaletteEvent::Search(_)
                 | PaletteEvent::Submit(_)
@@ -216,8 +200,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// The catalogue commands the view can do, with their keys, the view's own first
-    /// (how many: the second number). Those it cannot do are not offered.
     pub(super) fn palette_commands(
         &self,
         window: &mut Window,
@@ -230,7 +212,6 @@ impl Shell {
         let list = command_table::specs()
             .into_iter()
             .filter(|spec| available.contains(spec.action) && !self.idle(spec.action))
-            // Gestures of a block, a table or a diagram only count there: elsewhere, they would do nothing.
             .filter(|spec| {
                 !matches!(spec.group, Some(Group::Block | Group::Table | Group::Diagram)) || spec.group == here
             })
@@ -250,8 +231,6 @@ impl Shell {
         commands::arrange(list, here)
     }
 
-    /// The command would do nothing here: it acts on the file shown and there is none, or on a note and the pane
-    /// shows something else.
     fn idle(&self, action: &str) -> bool {
         use crate::actions::*;
         use gpui::Action as _;
@@ -283,7 +262,6 @@ impl Shell {
                 ])
     }
 
-    /// The command palette (F10, or the rail's first button): the palette, only the commands.
     pub(super) fn open_commands(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.palette.is_some() {
             return;

@@ -1,5 +1,3 @@
-//! The mouse: clicking and dragging cells, column edges and scroll bars, the wheel.
-
 use super::*;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -8,17 +6,8 @@ pub(super) enum Drag {
     Cells,
     Rows,
     Cols,
-    /// Scrollbar: vertical or not.
     Bar(bool),
-    /// The right edge of column `col`, grabbed at `from` (x in the window) when it was `start` wide and
-    /// set to `before` (Escape puts it back).
-    Width {
-        col: usize,
-        from: f32,
-        start: f32,
-        before: Option<f32>,
-        at: f32,
-    },
+    Width { col: usize, from: f32, start: f32, before: Option<f32>, at: f32 },
 }
 
 pub(super) enum Hit {
@@ -27,13 +16,10 @@ pub(super) enum Hit {
     Col(usize),
     Corner,
     Bar(bool),
-    /// The handle on the right edge of a column, in the top row.
     Edge(usize),
 }
 
 impl Sheet {
-    /// A click in the cell being typed in: the caret goes there, Shift selects up to there, two clicks take the word
-    /// and three the whole text. The grid does not see it, which would end the edit.
     pub(super) fn press_edit(&mut self, at: usize, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
         window.focus(&self.focus, cx);
@@ -58,8 +44,6 @@ impl Sheet {
             return Hit::Bar(false);
         }
         if y < ROW && x >= GUTTER {
-            // The handle wins over the column only in a narrow band around its right edge; the edge of
-            // the gutter is not one.
             let at = x - GUTTER + self.scroll.0;
             let c = self.col_at(at);
             let near = |edge: f32| (edge - at).abs() <= HANDLE;
@@ -86,8 +70,6 @@ impl Sheet {
         self.finish(cx);
         let extend = e.modifiers.shift;
         let hit = self.hit(e.position);
-        // Ctrl+click on a cell, a row or a column: what is selected stays so,
-        // another selection starts. A plain click keeps only its own.
         let adding = e.modifiers.secondary(cx);
         let mut kept = std::mem::take(&mut self.more);
         match hit {
@@ -114,14 +96,12 @@ impl Sheet {
             Hit::Col(c) => {
                 self.drag = Drag::Cols;
                 self.pick_col(c, extend, cx);
-                // Double-click on the header: write in its cell.
                 if e.click_count >= 2 && self.format.header {
                     self.select_to((0, c), false, cx);
                     self.begin_edit(None, cx);
                 }
             }
             Hit::Corner => self.select_all(cx),
-            // Double-click: the column fits its text.
             Hit::Edge(c) if e.click_count >= 2 => {
                 self.fit_cols(&[c]);
                 cx.notify();
@@ -152,7 +132,6 @@ impl Sheet {
         if let Drag::Width { col, from, start, before, .. } = self.drag {
             let x = f32::from(e.position.x);
             self.drag = Drag::Width { col, from, start, before, at: x };
-            // Only this column changes: no measure, the frame stays short on a big file.
             self.set_width(col, start + x - from, false);
             return cx.notify();
         }
@@ -166,7 +145,6 @@ impl Sheet {
         }
     }
 
-    /// The button is released, here or outside the window: a width being set is kept where it is.
     pub(super) fn let_go(&mut self, cx: &mut Context<Self>) {
         if matches!(self.drag, Drag::Width { .. }) {
             self.keep_widths();
@@ -175,7 +153,6 @@ impl Sheet {
         self.drag = Drag::None;
     }
 
-    /// Escape during a drag of a column edge: the width goes back to what it was. False when no edge is dragged.
     pub(super) fn cancel_width(&mut self, cx: &mut Context<Self>) -> bool {
         let Drag::Width { col, before, .. } = self.drag else {
             return false;
@@ -188,7 +165,6 @@ impl Sheet {
         true
     }
 
-    /// The scrollbar follows the pointer.
     pub(super) fn drag_bar(&mut self, p: Point<Pixels>, vertical: bool, cx: &mut Context<Self>) {
         let (mx, my) = self.max_scroll();
         let (w, h) = (f32::from(self.body.size.width), f32::from(self.body.size.height));
@@ -202,7 +178,6 @@ impl Sheet {
         cx.notify();
     }
 
-    /// The wheel scrolls; with Shift, sideways.
     pub(super) fn wheel(&mut self, e: &ScrollEvent, cx: &mut Context<Self>) {
         let mut delta = e.delta.pixel_delta(px(ROW));
         if e.modifiers.shift && delta.x == px(0.) {
@@ -213,8 +188,6 @@ impl Sheet {
         cx.notify();
     }
 
-    /// The whole column `c` (with `extend`, up to the anchor's). The view does not move: the active cell is
-    /// the top one, not the last row, where autoscroll would take us.
     pub(super) fn pick_col(&mut self, c: usize, extend: bool, cx: &mut Context<Self>) {
         self.finish(cx);
         let from = if extend { self.anchor.1 } else { c };
@@ -222,7 +195,6 @@ impl Sheet {
         cx.notify();
     }
 
-    /// The whole row `r`, without scrolling to the last column.
     pub(super) fn pick_row(&mut self, r: usize, extend: bool, cx: &mut Context<Self>) {
         self.finish(cx);
         let from = if extend { self.anchor.0 } else { r };

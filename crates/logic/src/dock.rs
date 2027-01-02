@@ -1,12 +1,6 @@
-//! The side panel's tools and the `layout` file line that remembers where they are: the panel's
-//! place, the widths, the tools stacked in the left dock and those of the right dock. It holds the size of the
-//! window too. Pure: the panel itself (`views/nav.rs`) turns the widths into pixels.
-
 use std::collections::HashSet;
 
-/// Default width of a dock, at scale 1.
 pub const LIST_W: f32 = 238.;
-/// Width of the right dock on a first launch, where the links of the note are.
 const LINKS_W: f32 = 264.;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
@@ -16,11 +10,8 @@ pub enum Mode {
     Recent,
     Graph,
     Tags,
-    /// The links of the open note: the notes that lead to it, and what it leads to.
     Links,
-    /// Calendar: a month, showing the days that have their note.
     Calendar,
-    /// The vault search: the matches of a search, note by note.
     Search,
 }
 
@@ -28,7 +19,6 @@ impl Mode {
     pub const ALL: [Mode; 7] =
         [Mode::Tree, Mode::Recent, Mode::Graph, Mode::Tags, Mode::Links, Mode::Calendar, Mode::Search];
 
-    /// As written in the `layout` file.
     pub fn name(self) -> &'static str {
         match self {
             Mode::Tree => "tree",
@@ -45,13 +35,11 @@ impl Mode {
         Mode::ALL.into_iter().find(|m| m.name() == name)
     }
 
-    /// Only the graph and the calendar open as a tab: they need room, the lists do not.
     pub fn tabs(self) -> bool {
         matches!(self, Mode::Graph | Mode::Calendar)
     }
 }
 
-/// Place of the panel: collapsed onto its rail, next to the note, or alone.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Panel {
     Rail,
@@ -59,28 +47,20 @@ pub enum Panel {
     Full,
 }
 
-/// What the `layout` file holds. `mode` is the first tool of the left dock, as older files say it.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Layout {
     pub mode: Mode,
     pub panel: Panel,
     pub list_w: f32,
-    /// Zero: half the window.
     pub graph_w: f32,
     pub left_shown: Vec<Mode>,
     pub right: Vec<Mode>,
     pub right_shown: Vec<Mode>,
     pub right_w: f32,
     pub folded: HashSet<Mode>,
-    /// Size of the window, when it was changed once: `window=WxH`.
     pub window: Option<(f32, f32)>,
 }
 
-/// Reads the file: `mode panel list_w graph_w`, then, in any order, `left=`, `right=`, `width=`,
-/// `show=`, `fold=` and `window=` (older files stop after the numbers). Whatever is missing or unknown
-/// takes its default.
-///
-/// Without any file, the links of the note show in the right dock.
 pub fn parse(text: &str) -> Layout {
     if text.trim().is_empty() {
         return Layout { right_w: LINKS_W, ..parse("tree right=links show=links") };
@@ -98,7 +78,6 @@ pub fn parse(text: &str) -> Layout {
         }
         tools
     };
-    // A tool on both sides stays on the left, where it always was.
     let mut left_shown = list("left");
     if !left_shown.contains(&mode) {
         left_shown.insert(0, mode);
@@ -125,14 +104,12 @@ pub fn parse(text: &str) -> Layout {
     }
 }
 
-/// `WxH`, unless it is not a size (a file edited by hand).
 fn size(word: &str) -> Option<(f32, f32)> {
     let side = |side: &str| side.parse::<f32>().ok().filter(|side| side.is_finite() && *side > 0.);
     let (width, height) = word.split_once('x')?;
     Some((side(width)?, side(height)?))
 }
 
-/// The line `parse` reads back (keys only when they say something).
 pub fn write(layout: &Layout) -> String {
     let panel = match layout.panel {
         Panel::Rail => "rail",
@@ -209,8 +186,6 @@ mod tests {
         assert_eq!((l.right.clone(), l.right_shown.clone()), (vec![Mode::Recent], vec![Mode::Recent]));
     }
 
-    /// What the file says, as (left shown, right, right shown): old files, a tool on both sides, unknown names,
-    /// a tool shown on a side it does not live on, empty.
     #[test]
     fn the_layout_file_old_new_and_odd() {
         use Mode::*;
@@ -218,10 +193,7 @@ mod tests {
             let l = parse(text);
             (l.left_shown, l.right, l.right_shown)
         };
-        // Before docks: everything on the left, as it was.
         assert_eq!(read("tags split 300 0\n"), (vec![Tags], vec![], vec![]));
-        // A tool on both sides keeps the left; an unknown one is dropped; one shown on the right that
-        // does not live there is not shown.
         assert_eq!(
             read("graph split 300 0 right=links,bogus,graph,links show=tags width=250\n"),
             (vec![Graph], vec![Links], vec![])
@@ -234,11 +206,9 @@ mod tests {
             read("tree split 260 0 left=links,tree,links right=links,tags show=tags,recent fold=links,zzz\n"),
             (vec![Links, Tree], vec![Tags], vec![Tags])
         );
-        // Empty or absent: the defaults.
         assert_eq!(read(""), (vec![Tree], vec![Links], vec![Links]));
     }
 
-    /// The size of the window is one word more, which an older version passes over; only a size is read.
     #[test]
     fn the_window_has_a_size_once_it_was_changed() {
         let line = "tree split 260 0 right=links width=264 show=links window=1000x700.5";

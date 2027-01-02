@@ -1,5 +1,3 @@
-//! What some work left to look at: a line, then lists under their titles. It can be copied.
-
 use gpui::{ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, Window, div, prelude::*};
 use logic::lang::{number, tr};
 
@@ -9,18 +7,15 @@ use crate::{
     views::palette::{Confirm, Dismiss},
 };
 
-/// Lines of a section that are drawn; the copy has them all.
 const SHOWN: usize = 200;
 
 pub struct Report {
     pub title: String,
     pub line: String,
-    /// Each with its title.
     pub sections: Vec<(String, Vec<String>)>,
 }
 
 impl Report {
-    /// All of it, as Markdown.
     fn text(&self) -> String {
         let section = |(title, lines): &(String, Vec<String>)| {
             let lines: Vec<String> = lines.iter().map(|line| format!("- {line}")).collect();

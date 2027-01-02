@@ -1,6 +1,3 @@
-//! The palette offers the commands of the command table: the vault and the help even when nothing is
-//! typed, the others when searched for by what they do.
-
 use super::*;
 
 fn shows(cx: &mut gpui::VisualTestContext, action: &str) -> bool {
@@ -17,23 +14,21 @@ fn the_palette_lists_the_table_s_commands(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_keystrokes("secondary-p");
     cx.run_until_parked();
-    // Nothing typed: the two pinned ones, and no other.
     assert!(shows(cx, "app::OpenVault") && shows(cx, "app::ToggleHelp"));
     assert!(!shows(cx, "app::OpenTerminal") && !shows(cx, "app::NewDiagram"));
     for (typed, action) in [
         ("terminal", "app::OpenTerminal"),
         ("kanban", "app::NewBoard"),
-        ("corbeille", "app::RestoreTrash"),
-        ("santé", "app::VaultHealth"),
+        ("trash", "app::RestoreTrash"),
         ("health", "app::VaultHealth"),
-        ("importer", "app::ImportDiagram"),
-        ("cloner", "app::CloneVault"),
+        ("import a diagram", "app::ImportDiagram"),
+        ("clone", "app::CloneVault"),
         ("capture", "app::SetUpCapture"),
-        ("sauvegarder", "app::BackupVault"),
+        ("back up", "app::BackupVault"),
         ("git", "app::SyncVault"),
-        ("propos", "app::ToggleHelp"),
-        ("schéma", "app::NewDiagram"),
-        ("plan", "app::Outline"),
+        ("about", "app::ToggleHelp"),
+        ("diagram", "app::NewDiagram"),
+        ("outline", "app::Outline"),
     ] {
         cx.simulate_keystrokes("secondary-a backspace");
         cx.simulate_input(typed);
@@ -51,8 +46,7 @@ fn enter_on_the_whole_name_of_a_command_runs_it(cx: &mut TestAppContext) {
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
     cx.run_until_parked();
-    // Its whole name, and the word that says it best.
-    for typed in ["réglages de la Bibliothèque", "bibliothèque"] {
+    for typed in ["library Settings", "show the library"] {
         cx.simulate_keystrokes("secondary-p");
         cx.simulate_input(typed);
         cx.run_until_parked();
@@ -60,14 +54,12 @@ fn enter_on_the_whole_name_of_a_command_runs_it(cx: &mut TestAppContext) {
         cx.run_until_parked();
         assert!(shell.read_with(cx, |shell, _| shell.notes.is_empty()), "{typed:?} made a note");
     }
-    // « Bibliothèque » asked for the list, there is none yet, and Enter accepts to make it.
     assert!(!root.join("Stacks.base").exists());
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(root.join("Stacks.base").exists());
 }
 
-/// « graph » is in « bibliographie » too: the command that has a word starting with what is typed comes first.
 #[gpui::test]
 fn a_word_that_starts_with_what_is_typed_comes_first(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "palette-order");
@@ -82,60 +74,53 @@ fn a_word_that_starts_with_what_is_typed_comes_first(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |s, _| s.tool_shown(nav::Mode::Graph)), "Enter ran another command: {said:?}");
 }
 
-/// The words typed are looked for in the name of a command and in its other names together, and what answers to all
-/// of them comes before « Créer »: Enter does not make a stray note. A note whose name has the words stays first.
 #[gpui::test]
 fn a_command_that_answers_to_every_word_comes_before_a_new_note(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "palette-words");
-    fs::write(root.join("Ajouter une source au jardin.md"), "# Ajouter une source au jardin\n").unwrap();
-    // Its letters are those of « réglages », scattered.
-    fs::write(root.join("Résumé glacé des pages lues.md"), "# Résumé glacé des pages lues\n").unwrap();
+    fs::write(root.join("Add source to the garden.md"), "# Add source to the garden\n").unwrap();
+    fs::write(root.join("Some tea tasting notes.md"), "# Some tea tasting notes\n").unwrap();
     shell.update(cx, |s, cx| s.rescan(cx));
     settle(cx);
     let count = shell.read_with(cx, |s, _| s.notes.len());
     let runs = |cx: &mut gpui::VisualTestContext| {
         shell.read_with(cx, |s, cx| s.palette.as_ref().map(|p| p.read(cx).runs()).unwrap_or_default())
     };
-    // « Ajouter une source », by a word of its name in any order.
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("source ajouter");
+    cx.simulate_input("source add");
     settle(cx);
     assert_eq!(runs(cx), ["app::AddSource"]);
     cx.simulate_keystrokes("enter");
     settle(cx);
-    assert!(shell.read_with(cx, |s, _| s.dialog.is_some()), "Enter opens « Ajouter une source »");
+    assert!(shell.read_with(cx, |s, _| s.dialog.is_some()), "Enter opens “Add source”");
     cx.simulate_keystrokes("escape");
     settle(cx);
-    // The settings too, though they are listed when nothing is typed, and before a note that only has the letters.
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("réglages");
+    cx.simulate_input("settings");
     settle(cx);
     cx.simulate_keystrokes("enter");
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.pane().settings()), "Enter opens the settings");
     assert_eq!(shell.read_with(cx, |s, _| s.notes.len()), count, "no note was made");
-    // The words are in the name of a note: it is first.
     cx.simulate_keystrokes("secondary-p");
-    cx.simulate_input("ajouter une source");
+    cx.simulate_input("add source");
     settle(cx);
     cx.simulate_keystrokes("enter");
     settle(cx);
-    assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("Ajouter une source au jardin.md")));
+    assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(root.join("Add source to the garden.md")));
 }
 
-/// The settings, the templates and the updates are found among the commands (F10) as in the palette.
 #[gpui::test]
 fn the_command_palette_finds_what_the_palette_finds(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "palette-extras");
     settle(cx);
     for keys in ["secondary-p", "f10"] {
         for (typed, key) in [
-            ("police", "font"),
-            ("largeur de page", "page"),
+            ("font", "font"),
+            ("page width", "page"),
             ("animations", "motion"),
-            ("mise à jour", "check-update"),
-            ("mises à jour", "toggle-updates"),
-            ("insérer un modèle", "template-insert"),
+            ("updates now", "check-update"),
+            ("for updates", "toggle-updates"),
+            ("insert a template", "template-insert"),
         ] {
             cx.simulate_keystrokes(keys);
             cx.simulate_input(typed);
@@ -145,14 +130,13 @@ fn the_command_palette_finds_what_the_palette_finds(cx: &mut TestAppContext) {
         }
     }
     cx.simulate_keystrokes("f10");
-    cx.simulate_input("largeur de page");
+    cx.simulate_input("page width");
     cx.simulate_keystrokes("enter");
     settle(cx);
     let first = shell.read_with(cx, |s, cx| s.palette.as_ref().and_then(|p| p.read(cx).choice_at(0)));
     assert!(first.is_some(), "Enter lists the widths");
 }
 
-/// The palette stays in the window whatever its size. Its list scrolls with the wheel, and follows the arrows.
 #[gpui::test]
 fn the_palette_fits_the_window_and_its_list_scrolls(cx: &mut TestAppContext) {
     let (_root, _shell, cx, _config) = start(cx, "palette-scroll");
@@ -180,7 +164,6 @@ fn the_palette_fits_the_window_and_its_list_scrolls(cx: &mut TestAppContext) {
             });
             settle(cx);
         };
-        // The last command is out of sight: the wheel brings it, then the arrow (up from the first is the last).
         assert!(!within(cx, "command-check-update"));
         wheel(cx, -100_000.);
         assert!(within(cx, "command-check-update"), "{height}: the wheel does not reach the end");
@@ -197,7 +180,6 @@ fn the_palette_fits_the_window_and_its_list_scrolls(cx: &mut TestAppContext) {
     }
 }
 
-/// A vault without a server: the sync button says what sync is and what it needs, and Esc changes nothing.
 #[gpui::test]
 fn the_sync_says_what_it_needs(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "palette-sync");
@@ -217,7 +199,6 @@ fn the_sync_says_what_it_needs(cx: &mut TestAppContext) {
     }
 }
 
-/// A command that would do nothing on what the page shows is not offered; from its keys, it says what it needs.
 #[gpui::test]
 fn the_palette_offers_what_works_on_the_page(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "palette-idle");
@@ -232,15 +213,14 @@ fn the_palette_offers_what_works_on_the_page(cx: &mut TestAppContext) {
     };
     assert_eq!(offered(cx), [false, true], "a new note has no file yet");
     cx.dispatch_action(nav::CopyPath);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Ouvrez d'abord un fichier")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Open a file first")));
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Alpha.md"), window, cx));
     assert_eq!(offered(cx), [true, true]);
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Table.csv"), window, cx));
     assert_eq!(offered(cx), [true, false]);
-    // The path of the table, not that of a note under it.
     cx.dispatch_action(nav::CopyPath);
     let copied = cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied, Some(root.join("Table.csv").display().to_string()));
     cx.dispatch_action(crate::actions::Outline);
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Ouvrez d'abord une note")));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Open a note first")));
 }

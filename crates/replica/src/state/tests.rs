@@ -26,7 +26,6 @@ fn piece(n: u64) -> Piece {
     Piece { id: hash(n), object: ObjectName([n as u8; 16]), at: n, len: 4096, epoch: 1 }
 }
 
-/// A row with everything in it.
 fn row(n: u64) -> Row {
     let version = Version { hash: hash(n), size: n, mtime: -5, pieces: vec![piece(n)] };
     let look = Look { size: n, mtime_ns: i64::MIN, inode: u64::MAX };
@@ -80,7 +79,6 @@ fn what_is_saved_is_loaded_by_the_next_run() {
     drop(state);
     assert_eq!(load(&file), expected);
 
-    // Only what is named changes; an empty row is forgotten.
     let mut state = SavedState::open(&file).unwrap();
     let some = Changes {
         claims: Some(vec![]),
@@ -141,7 +139,6 @@ fn a_damaged_file_is_put_aside_and_the_state_starts_empty() {
         damage(&file);
         let mut state = SavedState::open(&file).unwrap();
         assert_eq!(state.load(), Ok(Saved::default()), "{name}");
-        // It works again at once, and the next time.
         state.save(&rows([(path("a"), row(1))])).unwrap();
         drop(state);
         assert_eq!(load(&file).rows.len(), 1, "{name}");
@@ -157,7 +154,6 @@ fn sql(file: &Path, what: &str) {
     Connection::open(file).unwrap().execute_batch(what).unwrap();
 }
 
-/// Only what is surely damaged is put aside.
 #[test]
 fn a_file_that_cannot_be_opened_is_an_error_and_stays() {
     let root = TempDir::new("state-closed");
@@ -167,7 +163,6 @@ fn a_file_that_cannot_be_opened_is_an_error_and_stays() {
     assert!(file.is_dir());
 }
 
-/// `stacks-sync status`, while the service runs.
 #[test]
 fn it_can_be_read_while_a_program_syncs() {
     let root = TempDir::new("state-two");
@@ -194,13 +189,11 @@ fn the_state_is_beside_the_index_and_never_in_the_vault() {
     fs::create_dir(&vault).unwrap();
     let place = SavedState::place(&vault).unwrap();
     assert!(place.starts_with(config::cache_dir()));
-    // `store` names the folder by the same rule.
     store::index::Index::open(&store::Vault::open(&vault).unwrap(), &config::cache_dir()).unwrap();
     assert!(place.with_file_name("index.sqlite").is_file(), "{place:?}");
     assert!(SavedState::place(&root).is_err(), "this vault holds the cache");
 }
 
-/// The size of the reference vault, several times over.
 #[test]
 fn twenty_five_thousand_files_load_quickly() {
     let root = TempDir::new("state-many");
@@ -215,16 +208,13 @@ fn twenty_five_thousand_files_load_quickly() {
     assert!(start.elapsed() < Duration::from_secs(10));
 }
 
-/// Tells the child which file to write. The child is this very test, run again.
 const CHILD: &str = "STACKS_STATE_CHILD";
 
-/// Each save moves the head and one row together, so a mix would show.
 #[test]
 fn a_kill_loses_nothing_that_was_saved_and_leaves_no_half() {
     if let Some(file) = std::env::var_os(CHILD) {
         let mut state = SavedState::open(Path::new(&file)).unwrap();
         let next = state.load().unwrap().head.seq + 1;
-        // Killed long before the end, which is there for a parent that died first.
         for n in next..next + 100_000 {
             state.save(&Changes { head: Some(head(n)), ..rows([(path("a"), row(n))]) }).unwrap();
             println!("\nsaved {n}");
@@ -249,7 +239,6 @@ fn a_kill_loses_nothing_that_was_saved_and_leaves_no_half() {
         child.kill().unwrap();
         last = lines.filter_map(said).last().unwrap_or(last);
         child.wait().unwrap();
-        // The next child, and this, open what the kill left.
         let saved = load(&file);
         assert!(saved.head.seq == last || saved.head.seq == last + 1, "{} after {last}", saved.head.seq);
         assert_eq!(saved.rows[&path("a")], row(saved.head.seq));

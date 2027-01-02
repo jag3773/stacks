@@ -1,5 +1,3 @@
-//! A vault of 21,000 notes, 3,000 of them references.
-
 use std::time::Instant;
 
 use library::{
@@ -26,7 +24,6 @@ fn large() -> Disk {
     Disk { root, index: Arc::new(index), _cache: cache }
 }
 
-/// The time an add takes besides the network. The budget is that of the app as it is shipped (`--release`).
 #[test]
 fn adding_to_21_000_notes_takes_less_than_200_ms() {
     let d = large();
@@ -41,15 +38,11 @@ fn adding_to_21_000_notes_takes_less_than_200_ms() {
         assert!(matches!(added, Added::New(_)));
     }
     println!("added in {took:?}");
-    // The first may pay for a cold cache; the machine may be busy: one quick add shows it can be.
     let best = took.iter().min().unwrap();
-    // Built without optimisation, the same work takes some three times longer, and other tests run beside it: that
-    // run only catches a disaster, such as a read of the whole vault for each note.
     let budget = if cfg!(debug_assertions) { 5000 } else { 200 };
     assert!(best.as_millis() < budget, "{took:?}");
 }
 
-/// An import or a merge does this hundreds of times.
 #[test]
 #[ignore = "a measure, run by hand in release"]
 fn renames_and_merges_in_21_000_notes() {

@@ -1,10 +1,7 @@
-//! The keys of the table, and those of the filter above it.
-
 use super::*;
 use gpui::KeyDownEvent;
 
 impl ListView {
-    /// The handlers of the table's keys, on its element. A cell being typed in keeps its own.
     pub(super) fn listen<E: InteractiveElement>(element: E, cx: &mut Context<Self>) -> E {
         macro_rules! on {
             ($element:expr, $($action:ty => $act:expr),+ $(,)?) => {
@@ -42,7 +39,6 @@ impl ListView {
                 false => this.let_go(cx),
             },
         )
-        // Not shortcuts, which would be taken from what is typed: Space selects, a letter filters.
         .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
             let keys = &e.keystroke;
             let held = keys.modifiers.control || keys.modifiers.alt || keys.modifiers.platform;
@@ -61,7 +57,6 @@ impl ListView {
         }))
     }
 
-    /// Enter goes from the filter to the rows it kept, Escape clears it.
     pub(super) fn hear_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.heard.is_some() {
             return;
@@ -89,7 +84,6 @@ impl ListView {
         }
     }
 
-    /// The view after or before this one, round to the other end.
     fn turn_view(&mut self, on: bool, cx: &mut Context<Self>) {
         let count = self.base.as_ref().map_or(0, |base| base.views.len());
         if count > 1 {
@@ -105,5 +99,4 @@ impl ListView {
     }
 }
 
-/// The id of the action that copies links to the notes: the key and the bar ask for the same.
 pub const COPY_LINKS: &str = "copy-links";

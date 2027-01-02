@@ -1,12 +1,9 @@
-//! A note's properties as a citation record, and what the record lacks.
-
 mod notes;
 
 use library::{
     citation::{CslItem, csl_date, field_label, missing_fields, note_to_csl},
     properties::{PropertyKey, PropertyNames},
 };
-use logic::lang::in_english;
 use notes::{Properties, item, properties};
 use serde_json::{Value, json};
 
@@ -123,7 +120,6 @@ fn the_address_of_a_record_is_the_first_one_its_property_holds() {
     let (a, b) = ("https://a.example/ports", "http://b.example");
     assert_eq!(url(json!(["The Economist", a])).as_deref(), Some(a));
     assert_eq!(url(json!([a, b])).as_deref(), Some(a));
-    // Without any, what is there is kept as it was.
     assert_eq!(url(json!("a.example/ports")).as_deref(), Some("a.example/ports"));
     assert_eq!(url(json!(["The Economist", "Kindle"])).as_deref(), Some("The Economist"));
     assert_eq!(url(json!([])), None);
@@ -168,8 +164,7 @@ fn records_that_lack_what_their_type_needs_are_reported() {
     let book = record(json!({"citekey": "k", "type": "book", "title": "T"}));
     assert_eq!(missing_fields(&book), ["author or editor", "issued", "publisher"]);
     assert_eq!(missing_fields(&record(json!({"citekey": "k", "type": "webpage"}))), ["title", "URL"]);
-    assert_eq!(field_label("issued"), "date de publication");
-    assert_eq!(in_english(|| field_label("issued")), "issued");
+    assert_eq!(field_label("issued"), "issued");
 }
 
 #[test]

@@ -1,5 +1,3 @@
-//! Reads the log from where this device was, and what each entry means for what it remembers.
-
 use futures::future::try_join_all;
 
 use super::{Engine, Step};
@@ -11,24 +9,17 @@ use crate::{
     snapshot,
 };
 
-/// Entries asked for at once by a device that was away.
 const AHEAD: u64 = 8;
 pub(super) const MOST_ENTRY: u64 = 64 << 20;
-/// Up to this many entries, a device that has files reads the whole log rather than a snapshot: the log says which of
-/// its files are only old, where a snapshot would have them kept twice.
 const WHOLE_LOG: u64 = 5_000;
 const MOST_SNAPSHOT: u64 = 512 << 20;
-/// Snapshots kept, and tried by a new device.
 pub(super) const SNAPSHOTS: usize = 3;
 
-/// What the wrapped key of a new epoch is bound to.
 pub(crate) fn rotation(vault: &crate::VaultId, epoch: crate::Epoch) -> Vec<u8> {
     [b"stacks sync v1 rotation".as_slice(), &vault.0.0, &epoch.to_le_bytes()].concat()
 }
 
 impl Engine {
-    /// The last entry read must still be there, and the same: a bucket that was emptied or restored would otherwise
-    /// take the place of this device's newer files.
     pub(super) async fn check_head(&self) -> Result<(), SyncError> {
         let Head { seq, chain } = self.saved.head;
         if seq == 0 {
@@ -61,9 +52,6 @@ impl Engine {
         }
     }
 
-    /// A key is kept only once the entry that brought it was read, or with the invitation of a device that read it. A
-    /// log that ends before that entry was cut: by a backup put back, or by the device the entry took off, which would
-    /// then go on writing under the old key to those who start from nothing. So was one that does not know this device.
     fn check_end(&self) -> Result<(), SyncError> {
         let newest = self.secrets.keys.iter().map(|(epoch, _)| *epoch).max();
         let roster = &self.saved.roster;
@@ -71,7 +59,6 @@ impl Engine {
         if whole { Ok(()) } else { Err(SyncError::WentBack) }
     }
 
-    /// The object that follows the last one read.
     fn take(&mut self, bytes: &[u8]) -> Result<(), SyncError> {
         let Head { seq, chain } = self.saved.head;
         let (seq, object) = (seq + 1, sha256(bytes));
@@ -83,7 +70,6 @@ impl Engine {
         }
     }
 
-    /// What an entry changes. `ours`: this device wrote it, from what its folder held.
     pub(super) fn apply(&mut self, entry: &Entry, head: Head, ours: bool) -> Result<(), SyncError> {
         let mut changes = Changes { head: Some(head), ..Changes::default() };
         for file in &entry.files {
@@ -100,14 +86,12 @@ impl Engine {
             self.take_members(entry)?;
             changes.roster = Some(log::apply(&self.saved.roster, entry));
         }
-        // An entry has this number now, ours or not: no claim on it or before is of use.
         if self.saved.claims.iter().any(|c| c.seq <= head.seq) {
             changes.claims = Some(self.saved.claims.iter().filter(|c| c.seq > head.seq).cloned().collect());
         }
         self.commit(changes)
     }
 
-    /// Keeps the new key and the devices to trust, before the entry that brought them counts as read.
     fn take_members(&mut self, entry: &Entry) -> Result<(), SyncError> {
         let mut secrets = self.secrets.clone();
         if let Some(member) = &entry.admit
@@ -128,8 +112,6 @@ impl Engine {
                     let key = given.ok_or_else(|| SyncError::Keys(format!("{} {}", entry.seq, revoke.epoch)))?;
                     secrets.keys.push((revoke.epoch, *key));
                 }
-                // Read before, and another now: the device that was taken off put a removal of its own in its place. One
-                // that joined later has the key from its host, and is not named here.
                 Some(known) if wrapped.is_some() && given.is_none_or(|given| *given != *known) => {
                     return Err(SyncError::WentBack);
                 }
@@ -143,7 +125,6 @@ impl Engine {
         Ok(())
     }
 
-    /// A device that knows nothing starts from the newest snapshot it may trust, and otherwise reads the whole log.
     async fn start_from_snapshot(&mut self) -> Result<(), SyncError> {
         let names = self.doors.bucket.list(&snapshot::prefix(&self.secrets.vault), SNAPSHOTS).await?;
         let holds_files = self.saved.rows.values().any(|row| row.local.is_some());
@@ -170,15 +151,12 @@ impl Engine {
     }
 }
 
-/// A row once the log says something new of its path.
 fn learn(row: Row, remote: Remote, ours: bool) -> Row {
     let now = remote.version.as_ref();
     let held = |hash: Hash| row.local.is_some_and(|l| l.hash == hash);
     let agreed = match now {
         Some(version) if ours => Some(version.clone()),
         None if ours => None,
-        // The folder holds this very version, from before this device lost its memory, or by another way, as a `git pull`
-        // on both: what the log says next came after it.
         Some(version) if !row.left_out && held(version.hash) => Some(version.clone()),
         _ => row.agreed.clone(),
     };

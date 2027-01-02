@@ -1,5 +1,3 @@
-//! Writing in a shape or an arrow, erasing, moving and styling the selection.
-
 use super::*;
 
 impl Canvas {
@@ -15,7 +13,6 @@ impl Canvas {
         self.start_editing_slot(id, Slot::Middle, cx);
     }
 
-    /// Writes in an arrow's text at `slot` (a shape has only one).
     pub(super) fn start_editing_slot(&mut self, id: u32, slot: Slot, cx: &mut Context<Self>) {
         self.remember();
         self.context = None;
@@ -26,18 +23,15 @@ impl Canvas {
         cx.notify();
     }
 
-    /// The text of `id` (at `self.slot`) is now the one being written, cursor at its end.
     pub(super) fn begin(&mut self, id: u32) -> bool {
         self.editing = self.text_of(id).map(|text| Writing { id, field: Input::multiline(text.clone()) });
         self.editing.is_some()
     }
 
-    /// The element whose text is being written.
     pub(super) fn writing_id(&self) -> Option<u32> {
         self.editing.as_ref().map(|w| w.id)
     }
 
-    /// The field being written changed: its text goes into the diagram.
     pub(super) fn wrote(&mut self, cx: &mut Context<Self>) {
         let Some(Writing { id, field }) = &self.editing else { return };
         let (id, text) = (*id, field.text.clone());
@@ -47,7 +41,6 @@ impl Canvas {
         self.changed(cx);
     }
 
-    /// Tab: from one text of an arrow to the next; on a selected arrow, starts with its first.
     pub(super) fn next_text(&mut self, cx: &mut Context<Self>) {
         match (self.writing_id(), self.selected.as_slice()) {
             (Some(id), _) if self.diagram.link(id).is_some() => {
@@ -64,7 +57,6 @@ impl Canvas {
     pub(super) fn stop_editing(&mut self, cx: &mut Context<Self>) {
         self.slot = Slot::Middle;
         if let Some(Writing { id, .. }) = self.editing.take() {
-            // A text left empty leaves nothing behind.
             let empty = self.diagram.shape(id).is_some_and(|s| s.form == Form::Text && s.text.trim().is_empty());
             if empty {
                 self.diagram.remove(&[id]);
@@ -74,10 +66,8 @@ impl Canvas {
         }
     }
 
-    /// Inserts `text` at the cursor; outside writing, a letter picks a tool.
     pub(super) fn typed(&mut self, text: &str, cx: &mut Context<Self>) {
         let Some(writing) = &mut self.editing else {
-            // The library is open: what is typed searches it.
             if let Some(query) = &mut self.library {
                 query.push_str(text);
                 self.reset_cursor();
@@ -88,8 +78,6 @@ impl Canvas {
                 "+" | "=" => self.zoom_by(1.25, cx),
                 "-" => self.zoom_by(0.8, cx),
                 "0" => self.zoom_fit(cx),
-                // The menu of relationships: `k` opens it, then a letter picks one.
-                // The menu is open: `k` closes it, a letter picks a relationship.
                 _ if self.relations && text.eq_ignore_ascii_case(Self::RELATIONS) => self.toggle_relations(cx),
                 _ if self.relations => {
                     let relation = Relation::ALL
@@ -98,7 +86,6 @@ impl Canvas {
                     match relation {
                         Some(relation) => self.choose_relation(*relation, cx),
                         None if text.eq_ignore_ascii_case(Self::NARY) => self.set_tool(Tool::Shape(Form::Branch), cx),
-                        // Not in the menu: it closes, and the letter acts as it would have.
                         None => {
                             self.relations = false;
                             if let Some((tool, ..)) = TOOLS.iter().find(|(_, _, key)| key.eq_ignore_ascii_case(text)) {
@@ -110,7 +97,6 @@ impl Canvas {
                 }
                 _ if text.eq_ignore_ascii_case(Self::RELATIONS) => self.toggle_relations(cx),
                 _ if text.eq_ignore_ascii_case(Self::LIBRARY) => self.toggle_library(cx),
-                // 1 to 6: the colour of the selection, as the palette gives them.
                 _ if !self.selected.is_empty() && matches!(text.as_bytes(), [b'1'..=b'6']) => {
                     let color = text.as_bytes()[0] - b'1';
                     self.style(cx, move |shape, link| {
@@ -130,13 +116,10 @@ impl Canvas {
             }
             return;
         };
-        // What is typed takes the place of what is selected.
         writing.field.insert(text);
         self.wrote(cx);
     }
 
-    /// Up or Down while writing: the line above or below, at the same distance from the left, as it is drawn;
-    /// past the first line, the start of the text, past the last, its end. `select` extends the selection.
     pub(super) fn vertical(&mut self, down: bool, select: bool, cx: &mut Context<Self>) {
         let Some(writing) = &mut self.editing else { return };
         let at = writing.field.cursor();
@@ -172,9 +155,7 @@ impl Canvas {
         }
     }
 
-    /// Arrow keys: the cursor while writing, otherwise the selection, by one grid step.
     pub(super) fn nudge(&mut self, dx: f32, dy: f32, cx: &mut Context<Self>) {
-        // A menu or the library is open: up and down go along its rows, the other keys are not for the selection.
         if self.menu_open() {
             if dy != 0. {
                 self.walk(dy as isize, cx);
@@ -196,7 +177,6 @@ impl Canvas {
         }
     }
 
-    /// Moves the selection, and what its containers hold; an arrow carries its free ends.
     pub(super) fn shift(&mut self, dx: f32, dy: f32) {
         let moved = |end: &mut End| {
             if let End::Point(x, y) = end {
@@ -225,7 +205,6 @@ impl Canvas {
         }
     }
 
-    /// A transition from the selected shape to itself, a loop: its text is written at once.
     pub fn self_link(&mut self, cx: &mut Context<Self>) {
         let [id] = self.selected[..] else { return };
         if self.diagram.shape(id).is_none() {
@@ -239,14 +218,12 @@ impl Canvas {
         self.changed(cx);
     }
 
-    /// Shows the messages with their number, or not: one step of undo.
     pub fn toggle_numbers(&mut self, cx: &mut Context<Self>) {
         self.remember();
         self.diagram.numbered = !self.diagram.numbered;
         self.changed(cx);
     }
 
-    /// Makes the container selected fit what it holds.
     pub fn fit_container(&mut self, cx: &mut Context<Self>) {
         if let [id] = self.selected[..] {
             self.remember();
@@ -255,7 +232,6 @@ impl Canvas {
         }
     }
 
-    /// Selects everything: while writing, the whole text.
     pub(super) fn select_all(&mut self, cx: &mut Context<Self>) {
         if let Some(writing) = &mut self.editing {
             writing.field.select_all();
@@ -266,7 +242,6 @@ impl Canvas {
         cx.notify();
     }
 
-    /// Turns the selected arrows around: one step of undo.
     pub(super) fn reverse(&mut self, cx: &mut Context<Self>) {
         let links: Vec<u32> = self.selected.iter().copied().filter(|id| self.diagram.link(*id).is_some()).collect();
         self.remember();
@@ -278,7 +253,6 @@ impl Canvas {
         }
     }
 
-    /// The route of the selected arrows, and of those to come.
     pub(super) fn set_route(&mut self, route: Route, cx: &mut Context<Self>) {
         self.route = route;
         self.style(cx, move |_, link| {
@@ -288,7 +262,6 @@ impl Canvas {
         });
     }
 
-    /// A text, written at once, at this point of the window.
     pub(super) fn text_at(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         self.remember();
         let p = self.world(at);
@@ -298,7 +271,6 @@ impl Canvas {
         self.changed(cx);
     }
 
-    /// Applies a setting to the selected elements.
     pub(super) fn style(
         &mut self,
         cx: &mut Context<Self>,

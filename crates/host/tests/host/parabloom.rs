@@ -1,5 +1,3 @@
-//! Parabloom, the program that comes with the app, run on the PDF of a source.
-
 use super::{
     made::{Annot, Options, PageOf, annot, build_pdf, line_quad, text},
     *,
@@ -13,7 +11,6 @@ const LINES: [&str; 3] = [
     "and goes to bed when the lamp is lit.",
 ];
 
-/// A paragraph with its first words marked.
 fn marked() -> Vec<u8> {
     let page = PageOf {
         text: LINES.iter().enumerate().map(|(i, line)| text(72., 600. - 14. * i as f64, line)).collect(),
@@ -39,7 +36,6 @@ fn source() -> Option<(Disk, Shelf)> {
 #[test]
 fn a_highlight_becomes_its_paragraph_and_comes_back() {
     let Some((d, shelf)) = source() else { return };
-    // As it is, without it.
     shelf.extract(&path(NOTE)).unwrap();
     let before = d.text(NOTE);
     assert!(!before.contains("evening"), "{before}");
@@ -48,12 +44,10 @@ fn a_highlight_becomes_its_paragraph_and_comes_back() {
     assert_eq!((done.summary.count, done.summary.changed, done.trouble), (1, true, None));
     assert!(d.text(NOTE).contains("Mine.\n") && d.text(NOTE).contains(&LINES.join(" ")), "{}", d.text(NOTE));
     assert!(fs::read(d.root.join(PDF)).unwrap() != marked() && shelf.is_ours(&path(PDF)));
-    // Again: the same highlight, and nothing new in the note.
     let after = d.text(NOTE);
     let again = block_on(shelf.expand_highlights(&path(NOTE), &shelf.series())).unwrap();
     assert_eq!((again.summary.count, again.summary.changed, again.trouble), (1, false, None));
     assert_eq!(d.text(NOTE), after);
-    // The PDF is no longer as the first left it: it stays, and that is told.
     let left = block_on(shelf.take_back(&series.kept)).unwrap().left;
     assert_eq!(left.iter().map(|(file, _)| file.as_str()).collect::<Vec<_>>(), [PDF]);
 }
@@ -72,7 +66,22 @@ fn undo_gives_the_pdf_and_the_note_back() {
     assert!(shelf.is_ours(&path(PDF)), "what the app does by itself does not take it for a save of another program");
 }
 
-/// A note whose properties cannot be edited: the PDF is not written over either.
+#[test]
+fn a_note_too_large_for_undo_is_left_and_the_pdf_comes_back() {
+    let Some((d, shelf)) = source() else { return };
+    let large = d.text(NOTE) + &"A line of a very long note.\n".repeat((33 << 20) / 28);
+    put(&d.root, NOTE, &large);
+    d.index.catch_up().unwrap();
+    let series = shelf.series();
+    let done = block_on(shelf.expand_highlights(&path(NOTE), &series));
+    assert!(fs::read(d.root.join(PDF)).unwrap() != marked(), "the PDF was expanded");
+    assert!(series.kept.is_whole(), "it can be taken back");
+    assert!(done.unwrap_err().to_string().contains("too large to be taken back"));
+    assert!(d.text(NOTE) == large);
+    let back = block_on(shelf.take_back(&series.kept)).unwrap();
+    assert!(back.left.is_empty() && fs::read(d.root.join(PDF)).unwrap() == marked(), "{back:?}");
+}
+
 #[test]
 fn a_note_that_cannot_be_written_leaves_the_pdf_alone() {
     let Some((d, shelf)) = source() else { return };
@@ -83,7 +92,6 @@ fn a_note_that_cannot_be_written_leaves_the_pdf_alone() {
     assert!(!series.kept.is_whole() && fs::read(d.root.join(PDF)).unwrap() == marked());
 }
 
-/// The setting for each PDF names it without its folder, to give it options.
 #[test]
 fn the_command_of_the_settings_finds_it_too() {
     let Some((d, shelf)) = source() else { return };

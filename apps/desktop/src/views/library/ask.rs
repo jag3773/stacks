@@ -1,5 +1,3 @@
-//! A question with one answer to give: what will be done, and the button that does it.
-
 use gpui::{Context, EventEmitter, FocusHandle, Focusable, SharedString, Window, div, prelude::*};
 use logic::lang::tr;
 
@@ -13,9 +11,7 @@ pub struct Ask {
     focus: FocusHandle,
     title: SharedString,
     lines: Vec<SharedString>,
-    /// What the main button says: what it does.
     answer: SharedString,
-    /// Enter does not give the answer, only its button does: the key may be left over from what asked.
     pub risky: bool,
     pub step: Step,
     theme: Theme,
@@ -42,7 +38,6 @@ impl Ask {
         }
     }
 
-    /// What it asks, for a test.
     #[cfg(test)]
     pub fn title(&self) -> &str {
         &self.title

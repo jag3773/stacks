@@ -1,9 +1,3 @@
-//! Sealing: a secret key, and bytes no one without it can read or change. Also the SHA-256 that names things.
-//!
-//! XChaCha20-Poly1305. Its nonce is long enough to be drawn at random for every object a vault will ever have, so no
-//! device has to remember a counter, which a lost state would set back. Each purpose has its own key, and each object
-//! is tied to its vault and its place: none can stand for another.
-
 use std::{fmt, io};
 
 use chacha20poly1305::{AeadInOut, KeyInit, Tag, XChaCha20Poly1305, XNonce};
@@ -19,22 +13,18 @@ use crate::{
 const NONCE: usize = 24;
 const TAG: usize = 16;
 
-/// What sealing adds to the clear bytes: the nonce before them, the tag after.
 pub const OVERHEAD: usize = NONCE + TAG;
 
-/// What a key seals. The key of one opens nothing of another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Purpose {
     Log,
     Snapshot,
     Piece,
-    /// The two messages of a pairing.
     Ask,
     Grant,
 }
 
 impl Purpose {
-    /// Part of every key and of every sealed object: it can never change.
     fn label(self) -> &'static [u8] {
         match self {
             Purpose::Log => b"stacks sync v1 log",
@@ -46,11 +36,9 @@ impl Purpose {
     }
 }
 
-/// A key for one purpose in one vault.
 #[derive(Zeroize, ZeroizeOnDrop)]
 pub struct Key {
     secret: [u8; 32],
-    /// The purpose and the vault, checked with each object.
     #[zeroize(skip)]
     scope: Vec<u8>,
 }
@@ -62,20 +50,16 @@ impl fmt::Debug for Key {
 }
 
 impl Key {
-    /// `secret` is the vault key of an epoch, or what a pairing has in common. It must be as good as chance.
     pub fn derive(secret: &[u8; 32], vault: &VaultId, purpose: Purpose) -> Key {
         let salt = vault.0.0;
-        // The vault has a fixed length and comes last: no other purpose and vault make the same bytes.
         let scope = [purpose.label(), b"\0", &salt].concat();
         Key { secret: derive(secret, &salt, purpose.label()), scope }
     }
 
-    /// The nonce, the sealed bytes and the tag. `place` says where the object is: it opens with the same one only.
     pub fn seal(&self, chance: &dyn Chance, place: &[u8], clear: &[u8]) -> io::Result<Vec<u8>> {
         seal(&self.secret, chance, &self.at(place), clear)
     }
 
-    /// `None`: another key sealed it, for another place, or a byte of it changed. Which one cannot be told.
     pub fn open(&self, place: &[u8], sealed: &[u8]) -> Option<Vec<u8>> {
         open(&self.secret, &self.at(place), sealed)
     }
@@ -85,18 +69,15 @@ impl Key {
     }
 }
 
-/// HKDF-SHA256. The secret can be uneven; the key that comes out is not.
 pub(super) fn derive(secret: &[u8], salt: &[u8], info: &[u8]) -> [u8; 32] {
     let mut key = [0; 32];
     Hkdf::<Sha256>::new(Some(salt), secret).expand(info, &mut key).expect("32 bytes are one block of HKDF");
     key
 }
 
-/// `tied` is not in the result, and must be given again to open it.
 pub(super) fn seal(key: &[u8; 32], chance: &dyn Chance, tied: &[u8], clear: &[u8]) -> io::Result<Vec<u8>> {
     let mut nonce = XNonce::default();
     chance.fill(&mut nonce)?;
-    // Room for the whole at once: a buffer that grows would leave copies of the clear bytes behind.
     let mut sealed = Vec::with_capacity(clear.len() + OVERHEAD);
     sealed.extend_from_slice(&nonce);
     sealed.extend_from_slice(clear);
@@ -112,7 +93,6 @@ pub(super) fn open(key: &[u8; 32], tied: &[u8], sealed: &[u8]) -> Option<Vec<u8>
     let (body, tag) = rest.split_at_checked(rest.len().checked_sub(TAG)?)?;
     let (nonce, tag) = (XNonce::try_from(nonce).ok()?, Tag::try_from(tag).ok()?);
     let mut clear = Zeroizing::new(body.to_vec());
-    // The tag is checked before anything is deciphered.
     XChaCha20Poly1305::new(key.into()).decrypt_inout_detached(&nonce, tied, clear.as_mut_slice().into(), &tag).ok()?;
     Some(std::mem::take(&mut *clear))
 }
@@ -121,7 +101,6 @@ pub fn sha256(bytes: &[u8]) -> Hash {
     Hash(Sha256::digest(bytes).into())
 }
 
-/// The SHA-256 of what comes in parts.
 #[derive(Clone, Default)]
 pub struct Hasher(Sha256);
 
@@ -150,7 +129,6 @@ mod tests {
         (0..text.len()).step_by(2).map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap()).collect()
     }
 
-    /// Chance that gives these bytes, as a published example has them.
     struct Given(Vec<u8>);
 
     impl Chance for Given {
@@ -160,7 +138,6 @@ mod tests {
         }
     }
 
-    /// Appendix A.3.1 of draft-irtf-cfrg-xchacha.
     #[test]
     fn sealing_gives_the_published_example() {
         let key: [u8; 32] = std::array::from_fn(|i| 0x80 + i as u8);
@@ -179,7 +156,6 @@ mod tests {
         assert_eq!(open(&key, &tied, &expected).unwrap(), clear);
     }
 
-    /// Computed apart, with Python's `hmac`: a vault sealed today must open with every later version.
     #[test]
     fn the_key_of_each_purpose_never_changes() {
         for (purpose, expected) in [
@@ -236,7 +212,6 @@ mod tests {
         assert_eq!(Key::derive(&[6; 32], &VAULT, Purpose::Log).open(b"1", &sealed), None);
     }
 
-    /// The key alone would do: this holds even if two scopes ever had the same key.
     #[test]
     fn the_purpose_and_the_vault_are_checked_apart_from_the_key() {
         let key = Key::derive(&[7; 32], &VAULT, Purpose::Log);

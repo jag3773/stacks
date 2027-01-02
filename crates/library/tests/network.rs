@@ -1,6 +1,3 @@
-//! Keeping the inbox safe offline and while files are still arriving: the plugin's `sync.ts`. The inbox
-//! cases of its `sync.test.ts` are ported with the inbox.
-
 mod common;
 
 use common::*;
@@ -9,7 +6,6 @@ use library::{
     traits::{Http, HttpError, Request},
 };
 
-/// What a tracker says after these answers: unreachable, incomplete.
 fn after(replies: Vec<Reply>) -> (bool, bool) {
     let next = std::sync::Mutex::new(replies.clone().into_iter());
     let http = FakeHttp::new(move |_| next.lock().unwrap().next().unwrap());

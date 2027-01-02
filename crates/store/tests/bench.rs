@@ -1,7 +1,3 @@
-//! Times on a generated vault of 21,000 notes, against the budgets of the plan. Not part of the usual run:
-//! `cargo nextest run -p store --release --run-ignored only --no-capture`.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -15,10 +11,9 @@ use store::{Index, ScanPolicy, Vault, policy::Profile, walk::walk};
 const NOTES: usize = 21_000;
 const WORDS: [&str; 24] = [
     "harbour", "lamp", "keeper", "tide", "rope", "glass", "fog", "bell", "paint", "stairs", "letter", "storm", "oil",
-    "brass", "chart", "rock", "boat", "north", "été", "ship", "night", "watch", "repair", "winter",
+    "brass", "chart", "rock", "boat", "north", "café", "ship", "night", "watch", "repair", "winter",
 ];
 
-/// Notes of about 3 kB in 200 folders, each with a few links, tags and properties.
 fn generate(root: &TempDir) {
     let mut draw = Draw(21_000);
     for n in 0..NOTES {
@@ -73,7 +68,7 @@ fn a_vault_of_21_000_notes_stays_within_the_budgets() {
     timed("backlinks", 100, || index.backlinks(&path("dir17/sub7/Note 77.md")).len());
     timed("all links resolved", 1, || index.all_links().len());
     let mut slowest = 0.;
-    for query in ["Note 4242", "harbour lamp", "ete", "har", "t", "nothing-like-this", "chart"] {
+    for query in ["Note 4242", "harbour lamp", "cafe", "har", "t", "nothing-like-this", "chart"] {
         let (_, ms) = timed(&format!("search {query:?}, 50 results"), 5, || index.search(query, 50).len());
         slowest = f64::max(slowest, ms);
     }

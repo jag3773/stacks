@@ -1,12 +1,7 @@
-//! What surrounds the drawing: the dock at the bottom with the menus that open above it, the library
-//! drawer and the small cluster of buttons for the whole diagram. Nothing here touches the diagram.
-
 use super::*;
 use crate::ui::widgets::keycaps;
 use gpui::{Div, Stateful};
 
-/// A row of a menu: an icon, a name, and the key that picks it. `lit`: it is the tool, or what the selection is;
-/// `focus`: it is the row the arrow keys are on.
 fn row(
     id: impl Into<gpui::ElementId>,
     icon: &'static str,
@@ -35,17 +30,14 @@ fn row(
         .child(keycaps(&key, t, focus))
 }
 
-/// The title of a group of rows.
 fn title(text: &'static str, t: Theme) -> Div {
     div().px_2().pt_2().pb_1().text_size(t.px(11.)).text_color(t.soft).child(text.to_uppercase())
 }
 
-/// A menu that opens over the canvas.
 fn floating(t: Theme) -> Div {
     crate::ui::widgets::popover(t).p_1().occlude()
 }
 
-/// What a row of the menu of a right click does.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Ctx {
     Text,
@@ -113,7 +105,6 @@ impl Ctx {
     }
 }
 
-/// What a row of the library is: a starting point (a new diagram) or a shape.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Lib {
     Start(usize),
@@ -121,7 +112,6 @@ pub(super) enum Lib {
 }
 
 impl Canvas {
-    /// Closes the menus and the library, the one that is asked for excepted.
     fn only(&mut self, shapes: bool, relations: bool, library: bool) {
         self.context = None;
         self.cursor = 0;
@@ -135,7 +125,6 @@ impl Canvas {
         self.reset_cursor();
     }
 
-    /// Puts the cursor on the first row: in the library, the first shape (Enter draws a shape, not a new diagram).
     pub(super) fn reset_cursor(&mut self) {
         self.cursor = self.library_entries().iter().position(|e| matches!(e, Lib::Preset(_))).unwrap_or(0);
     }
@@ -150,12 +139,10 @@ impl Canvas {
         cx.notify();
     }
 
-    /// The icon of a shape tool, in the bar of tools.
     fn shape_icon(form: Form) -> &'static str {
         TOOLS.iter().find(|(tool, ..)| *tool == Tool::Shape(form)).map_or("d-rect.svg", |(_, icon, _)| icon)
     }
 
-    /// The shapes of the menu of shapes, in order.
     fn shape_entries() -> Vec<Tool> {
         TOOLS
             .iter()
@@ -164,7 +151,6 @@ impl Canvas {
             .collect()
     }
 
-    /// The rows of the menu of relationships, in the order they are listed: each family, the n-ary association after the associations.
     fn relation_entries() -> Vec<Tool> {
         let mut out = Vec::new();
         for family in
@@ -178,7 +164,6 @@ impl Canvas {
         out
     }
 
-    /// The rows of the menu of a right click, for what is selected.
     pub(super) fn context_entries(&self) -> Vec<Ctx> {
         let links = self.selected.iter().any(|id| self.diagram.link(*id).is_some());
         let single = self.selected.len() == 1;
@@ -204,7 +189,6 @@ impl Canvas {
         rows
     }
 
-    /// The rows of the library for what is typed: the starting points that answer, then the shapes.
     pub(super) fn library_entries(&self) -> Vec<Lib> {
         let Some(query) = &self.library else { return Vec::new() };
         let starts =
@@ -214,12 +198,10 @@ impl Canvas {
         starts.chain(shapes).collect()
     }
 
-    /// Whether a menu, the library or the menu of a right click is open: the keys are theirs.
     pub(super) fn menu_open(&self) -> bool {
         self.shapes || self.relations || self.library.is_some() || self.context.is_some()
     }
 
-    /// How many rows the open menu has.
     fn menu_len(&self) -> usize {
         if self.context.is_some() {
             self.context_entries().len()
@@ -234,7 +216,6 @@ impl Canvas {
         }
     }
 
-    /// Up and down in the open menu: the row the keys are on goes round.
     pub(super) fn walk(&mut self, by: isize, cx: &mut Context<Self>) {
         let n = self.menu_len() as isize;
         if n > 0 {
@@ -243,7 +224,6 @@ impl Canvas {
         }
     }
 
-    /// Enter in the open menu: the row the keys are on.
     pub(super) fn pick(&mut self, cx: &mut Context<Self>) {
         let at = self.cursor;
         if let Some(at_pointer) = self.context {
@@ -277,7 +257,6 @@ impl Canvas {
         }
     }
 
-    /// What a row of the menu of a right click does, for a click at `at`.
     pub(super) fn run(&mut self, entry: Ctx, at: Point<Pixels>, cx: &mut Context<Self>) {
         match entry {
             Ctx::Text => self.text_at(at, cx),
@@ -300,7 +279,6 @@ impl Canvas {
         cx.notify();
     }
 
-    /// The menu of shapes: the ones the bar used to show side by side, with their names.
     fn shapes_menu(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let rows = Self::shape_entries().into_iter().enumerate().map(|(i, tool)| {
@@ -316,7 +294,6 @@ impl Canvas {
         floating(t).w(px(236.)).flex().flex_col().children(rows)
     }
 
-    /// The menu of relationships, by family: a name and a letter for each; the one the selected arrow looks like is lit.
     pub(super) fn relations_menu(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let current = self.selected.iter().find_map(|id| self.diagram.link(*id)).and_then(Relation::of);
@@ -363,7 +340,6 @@ impl Canvas {
         };
         let (a, b) = (Relation::Association.group(), Relation::Generalization.group());
         let (c, d) = (Relation::Dependency.group(), Relation::Sync.group());
-        // As high as the canvas leaves room for above the dock: it scrolls beyond that.
         let room = f32::from(self.bounds.size.height);
         let max_h = if room < 1. { 560. } else { (room - DOCK - 16.).max(120.) };
         floating(t)
@@ -379,7 +355,6 @@ impl Canvas {
             .child(column(&[d], cx))
     }
 
-    /// The menu of a right click: what can be done with what is under it, or with the canvas when nothing is.
     pub(super) fn context_menu(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let at = self.context?;
         let t = self.theme;
@@ -405,7 +380,6 @@ impl Canvas {
                     }))
             })
             .collect();
-        // Where it opens: at the pointer, pushed back inside the canvas.
         let (width, height) = (216., 28. * rows.len() as f32 + 8.);
         let known = |side: Pixels, otherwise: f32| if f32::from(side) < 1. { otherwise } else { f32::from(side) };
         let (canvas_w, canvas_h) = (known(self.bounds.size.width, 800.), known(self.bounds.size.height, 600.));
@@ -425,7 +399,6 @@ impl Canvas {
         )
     }
 
-    /// The bar at the bottom: select, shapes, arrows, text, and the library.
     fn dock(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let menu = |id: &'static str, icon: &'static str, lit: bool, open: bool| {
@@ -462,8 +435,6 @@ impl Canvas {
         let divider = || div().w(px(1.)).h(px(16.)).mx_1().bg(t.border);
         div()
             .id("d-dock")
-            // What is typed after a click there (a search in the library, a letter of a menu) is for the diagram: the
-            // keys leave the other pane.
             .on_click(cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)))
             .p(px(3.))
             .flex()
@@ -527,7 +498,6 @@ impl Canvas {
             )
     }
 
-    /// The dock, and the menu that is open above it.
     pub(super) fn bottom(&self, cx: &mut Context<Self>) -> Div {
         let menu = if self.shapes {
             Some(self.shapes_menu(cx).into_any_element())
@@ -551,7 +521,6 @@ impl Canvas {
             .child(self.dock(cx))
     }
 
-    /// Undo, redo, export: what is for the whole diagram, at the top left.
     pub(super) fn cluster(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let (undo, redo) = (crate::ui::keys::of(cx, &Undo), crate::ui::keys::of(cx, &Redo));
@@ -589,7 +558,6 @@ impl Canvas {
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_numbers(cx))),
                 )
             })
-            // A diagram made before styled text keeps its texts as they are, until asked.
             .when(!self.diagram.rich, |d| {
                 let tooltip = tr(
                     "Style the text: *italic*, **bold**, <u>underlined</u>, ~~struck~~",
@@ -615,8 +583,6 @@ impl Canvas {
                             .absolute()
                             .size_full(),
                     )
-                    // The keys come to the diagram first: the menu is for the document that has them, and the button
-                    // does not take them from another pane by itself.
                     .on_click(cx.listener(|this, _, window, cx| {
                         window.focus(&this.focus, cx);
                         window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)
@@ -624,11 +590,9 @@ impl Canvas {
             )
     }
 
-    /// The zoom, at the bottom right.
     pub(super) fn zoom_box(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let percent = format!("{} %", (self.zoom * 100.).round());
-        // In a narrow canvas the zoom does not fit beside the dock: it goes above it.
         let narrow = f32::from(self.bounds.size.width) > 1. && f32::from(self.bounds.size.width) < NARROW;
         div()
             .absolute()
@@ -669,8 +633,6 @@ impl Canvas {
             )
     }
 
-    /// What the library lists, top to bottom: the search, then titles and rows. The arrow keys find the row
-    /// they are on in it, to scroll it into view.
     fn library_layout(&self) -> Vec<LibChild> {
         let mut out = vec![LibChild::Search];
         let entries = self.library_entries();
@@ -694,7 +656,6 @@ impl Canvas {
         out
     }
 
-    /// Brings the row the keys are on into view in the library.
     pub(super) fn show_cursor(&self) {
         let at = self.library_entries().get(self.cursor).copied();
         if let Some(at) = at
@@ -704,7 +665,6 @@ impl Canvas {
         }
     }
 
-    /// The library: a drawer on the left, shapes by family and starting points, searched by typing.
     pub(super) fn drawer(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let t = self.theme;
         let query = self.library.as_ref()?;
@@ -794,7 +754,6 @@ impl Canvas {
     }
 }
 
-/// A child of the scrolling list of the library.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum LibChild {
     Search,

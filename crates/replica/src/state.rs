@@ -1,8 +1,3 @@
-//! What a device remembers of its sync, in SQLite, in the cache folder. It can be deleted at any time: whatever is wrong
-//! with it has one answer, to put it aside and read the folder and the log again.
-//!
-//! The one writer of `<cache>/<folder's id>/sync.sqlite`, and of all its tables: `progress`, `paths`, `sent`.
-
 use std::{
     fmt, fs,
     path::{Path, PathBuf},
@@ -15,34 +10,26 @@ use rusqlite::{Connection, ErrorCode, OpenFlags, Row, Transaction, TransactionBe
 use serde::{Serialize, de::DeserializeOwned};
 use sync::{Changes, Saved, doors::State};
 
-/// Each brings the tables from the version of its place to the next. One is added for a change, and none is ever edited:
-/// it was applied on the computers of our users.
 const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_state.sql")];
 
-/// A program that was just killed may still hold the file for a moment.
 const PATIENCE: Duration = Duration::from_secs(3);
 
-/// The state of one vault's folder. Only the program that holds the folder's lock (`setup::open`) writes it: two that
-/// synced one folder would each take the other's work for the user's.
 pub struct SavedState {
     db: Connection,
     file: PathBuf,
 }
 
 impl SavedState {
-    /// Where the state of the vault in `folder` goes: beside its index.
     pub fn place(folder: &Path) -> Result<PathBuf, String> {
         let dir = config::cache_dir().join(format!("{:016x}", config::folder_id(folder)));
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let real = |path: &Path| fs::canonicalize(path).map_err(|e| e.to_string());
-        // Synced itself, it would change with each pass, and make another.
         if real(&dir)?.starts_with(real(folder)?) {
             return Err(tr("the cache folder is inside the vault", "le dossier de cache est dans le coffre").into());
         }
         Ok(dir.join("sync.sqlite"))
     }
 
-    /// Opens it, empty if it is not there, is damaged, or was written by a later version of the program.
     pub fn open(file: &Path) -> Result<SavedState, String> {
         file.parent().map_or(Ok(()), fs::create_dir_all).map_err(|e| e.to_string())?;
         let db = match connect(file) {
@@ -52,7 +39,6 @@ impl SavedState {
         Ok(SavedState { db, file: file.to_path_buf() })
     }
 
-    /// What it says now, changing nothing, even while another program syncs. `None` if the folder was never synced.
     pub fn peek(file: &Path) -> Result<Option<Saved>, String> {
         if !file.try_exists().map_err(|e| e.to_string())? {
             return Ok(None);
@@ -60,14 +46,12 @@ impl SavedState {
         let look = || -> Result<Saved, Trouble> {
             let mut db = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             db.busy_timeout(PATIENCE)?;
-            // One moment for the three tables.
             let now = db.transaction()?;
             read(&now)
         };
         look().map(Some).map_err(|e| e.to_string())
     }
 
-    /// Removes it, and what was put aside: this folder leaves its vault, or joins another. Fine if there is none.
     pub fn forget(file: &Path) -> Result<(), String> {
         config::remove_database(file).map_err(|e| e.to_string())
     }
@@ -77,7 +61,6 @@ impl State for SavedState {
     fn load(&mut self) -> Result<Saved, String> {
         match read(&self.db) {
             Err(Trouble::Damaged(_)) => {
-                // Closed before it is moved.
                 self.db = Connection::open_in_memory().map_err(|e| e.to_string())?;
                 self.db = renew(&self.file)?;
                 Ok(Saved::default())
@@ -90,19 +73,15 @@ impl State for SavedState {
         let write = |db: &mut Connection| -> Result<(), Trouble> {
             let write = db.transaction_with_behavior(Immediate)?;
             put(&write, changes)?;
-            // On the disk when it returns (`synchronous`).
             Ok(write.commit()?)
         };
         write(&mut self.db).map_err(|e| e.to_string())
     }
 }
 
-/// Why the file was not read or written.
 enum Trouble {
-    /// What it holds makes no sense. Nothing is lost that cannot be read again.
     Damaged(String),
     InUse,
-    /// The disk is full, a right is missing: the file may be good.
     Other(String),
 }
 
@@ -121,7 +100,6 @@ impl From<rusqlite::Error> for Trouble {
         let why = e.to_string();
         match (e.sqlite_error_code(), e) {
             (Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked), _) => Trouble::InUse,
-            // `Unknown` is what SQLite says of a table or a column that is not there: our questions are always the same.
             (Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase | ErrorCode::Unknown), _) => {
                 Trouble::Damaged(why)
             }
@@ -136,12 +114,10 @@ fn renew(file: &Path) -> Result<Connection, String> {
     connect(file).map_err(|e| e.to_string())
 }
 
-/// The database at `file`, its tables made or brought up to date.
 fn connect(file: &Path) -> Result<Connection, Trouble> {
     let mut db = Connection::open(file)?;
     db.busy_timeout(PATIENCE)?;
     db.pragma_update(None, "journal_mode", "WAL")?;
-    // What was saved outlives a power cut: a claim forgotten is an entry of ours taken for another's.
     db.pragma_update(None, "synchronous", "FULL")?;
     db.pragma_update(None, "cache_size", -16_000)?;
     let write = db.transaction_with_behavior(Immediate)?;
@@ -199,7 +175,6 @@ fn put(write: &Transaction<'_>, changes: &Changes) -> Result<(), Trouble> {
     let roster = roster.as_ref().map(written).transpose()?;
     let claims = claims.as_ref().map(written).transpose()?;
     if head.is_some() || roster.is_some() || claims.is_some() {
-        // What did not change is NULL here, and stays.
         let set =
             "UPDATE progress SET head = ifnull(?1, head), roster = ifnull(?2, roster), claims = ifnull(?3, claims)";
         write.execute(set, params![head, roster, claims])?;

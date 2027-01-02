@@ -37,7 +37,7 @@ Tabs come back at the next start. A tab out of sight keeps its text, cursor and 
 
 ## Back and forward
 
-`Alt + Left` and `Alt + Right` (`Cmd + [` and `Cmd + ]` on macOS) walk through what you opened: notes, pictures, diagrams, tables and list pages alike. So do the back and forward buttons of the mouse, the two arrows at the top of the rail, and **Back** and **Forward** in the palette.
+`Alt + Left` and `Alt + Right` (`Cmd + [` and `Cmd + ]` on macOS) walk through what you opened: notes, pictures, diagrams, tables and list pages alike. So do the back and forward buttons of the mouse, the two arrows at the top of the panel or of the rail, and **Back** and **Forward** in the palette.
 
 - You land where you were: same line, same scroll.
 - Back and forward go from tab to tab, and bring a closed file back in a tab.

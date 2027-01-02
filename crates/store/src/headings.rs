@@ -1,7 +1,3 @@
-//! Renaming a heading with the links that lead to it, `[[Note#Heading]]` and `![[Note#Heading]]`. Unlike a
-//! renamed file nothing has moved, so a kill between two notes leaves links that name the old heading and
-//! still open the note.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use logic::path::VaultPath;
@@ -9,9 +5,6 @@ use logic::path::VaultPath;
 use crate::{error::StoreError, files::Expect, index::Index, relink::Relinked};
 
 impl Index {
-    /// Heading `was` of `note` now reads `now`: the links of the other notes that reach it are rewritten, and
-    /// the index follows. Only links that reach this very note count: another note of the same name keeps
-    /// its own. The index must be up to date.
     pub fn follow_heading(&mut self, note: &VaultPath, was: &str, now: &str) -> Result<Relinked, StoreError> {
         let mut linking: BTreeMap<VaultPath, BTreeSet<String>> = BTreeMap::new();
         for link in self.backlinks(note) {
@@ -31,7 +24,6 @@ impl Index {
         Ok(done)
     }
 
-    /// False if there is nothing to change. A note written by somebody else in the meantime is read again.
     fn rename_heading_in(
         &self,
         note: &VaultPath,

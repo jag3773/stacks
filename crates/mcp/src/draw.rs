@@ -1,6 +1,3 @@
-//! Diagrams and figures. A diagram file is written only by `Diagram::to_svg`: its version
-//! stays, and a line this version cannot read is kept.
-
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -28,7 +25,6 @@ use super::{
 const FLOW: &str = "this Mermaid diagram cannot become a canvas (only classDiagram, sequenceDiagram and stateDiagram can). Put it in a note as a ```mermaid block, then render that block.";
 const NEWER: &str = "this diagram was written by a newer version of Stacks and is read-only";
 
-/// The families an agent can ask for: the stable keys of `library::Preset::family_key`.
 fn family_keys() -> Vec<&'static str> {
     let mut keys: Vec<&'static str> = Vec::new();
     for preset in library::presets() {
@@ -205,7 +201,6 @@ pub fn import_diagram(vault: &mut Vault, args: &Value) -> Outcome {
     write_diagram(vault, name, arg_opt(args, "folder"), &imported.diagram, imported.skipped).unwrap_or_else(|e| e)
 }
 
-/// What `diagram_library` returns, also served at `stacks://library`.
 pub fn library_value(family: Option<&str>) -> Result<Value, String> {
     if let Some(family) = family
         && !family_keys().contains(&family)
@@ -330,7 +325,6 @@ fn ink(dark: bool) -> u32 {
     if dark { 0xe6e6e6 } else { 0x1c1c1c }
 }
 
-/// The SVG to draw, what kind it is, and the vault path when it came from a file.
 fn picture(
     vault: &Vault,
     path: Option<&str>,
@@ -372,8 +366,6 @@ fn mermaid_blocks(text: &str) -> Vec<String> {
     let mut blocks = Vec::new();
     let mut current = String::new();
     let mut open = false;
-    // Same pairing as `markdown::walk`: a mermaid fence never closed is pushed nowhere, so it opens
-    // nothing. Kept as a loop of its own because it needs the text of the block, not the place of lines.
     for line in text.lines() {
         if logic::markdown::is_fence(line) {
             if open {
@@ -392,7 +384,6 @@ fn mermaid_blocks(text: &str) -> Vec<String> {
     blocks
 }
 
-/// A dark render is drawn on a dark ground: light ink on white is unreadable.
 fn raster(svg: &str, width: Option<f32>, dark: bool) -> Result<(Vec<u8>, u32, u32), String> {
     let tree = svg::parse(svg, APP_FONTS).ok_or("the picture could not be drawn")?;
     let (w, h) = (tree.size().width().max(1.), tree.size().height().max(1.));
@@ -461,7 +452,6 @@ fn build(from: &Value) -> Result<(Diagram, usize), String> {
         }
     }
     lay_out(&mut diagram, &unplaced);
-    // Outer fragments first: an inner one then goes inside the operand its messages are in.
     for fragment in from.get("fragments").and_then(|v| v.as_array()).into_iter().flatten() {
         let id = wrap(&mut diagram, fragment, &keys)?;
         if let Some(key) = fragment.get("key").and_then(|v| v.as_str()) {
@@ -486,8 +476,6 @@ fn lay_out(diagram: &mut Diagram, unplaced: &[u32]) {
     if !roots.is_empty() {
         let sizes: Vec<(f32, f32)> =
             roots.iter().map(|id| diagram.shape(*id).map(|s| (s.w, s.h)).unwrap_or((80., 40.))).collect();
-        // A link to a shape held by a package or a node places the holder: `agent → mcp`
-        // with `mcp` in `Poste` puts `Poste` after `agent`.
         let top = |mut id: u32| {
             for _ in 0..diagram.shapes.len() {
                 match diagram.shape(id).and_then(|s| s.parent) {
@@ -542,7 +530,6 @@ fn lay_out(diagram: &mut Diagram, unplaced: &[u32]) {
             break;
         }
     }
-    // Side by side by their width: a long name does not run into the next head.
     let mut x = 40.;
     for id in &lives {
         if let Some(shape) = diagram.shape_mut(*id) {
@@ -713,8 +700,6 @@ fn route_name(route: Route) -> &'static str {
 }
 
 fn relation_of(name: &str) -> Result<Relation, String> {
-    // The messages of a sequence diagram by their UML names: an answer is a dashed open arrow,
-    // a call that does not wait a plain one.
     match name {
         "reply" => return Ok(Relation::Dependency),
         "async" => return Ok(Relation::Navigable),
@@ -801,10 +786,6 @@ fn apply(
     Ok(())
 }
 
-/// A combined fragment (`alt`, `opt`, `loop`, `par`…) around messages, as the app's wrap does: it spans
-/// the lifelines they touch and goes inside the fragment they were in. `operands` lists, branch by
-/// branch, the messages of each (`messages` when there is one branch); together they are every message
-/// from the first to the last, in order.
 fn wrap(diagram: &mut Diagram, spec: &Value, keys: &HashMap<String, u32>) -> Result<u32, String> {
     let text = spec
         .get("text")
@@ -979,7 +960,6 @@ fn described(diagram: &Diagram, path: &str, read_only: bool) -> Value {
                 "end_text": link.end_text,
                 "dashed": link.dashed,
                 "relation": Relation::of(link).map(relation_key),
-                // A message's place from the top, and the fragment and branch it is in.
                 "order": order.iter().position(|m| *m == link.id),
                 "in": link.holder,
                 "operand": link.operand,

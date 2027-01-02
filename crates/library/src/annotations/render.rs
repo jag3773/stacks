@@ -1,6 +1,3 @@
-//! Annotations as Markdown callouts, page by page. What is written here goes into files the plugin also
-//! writes, so it is in English in every language.
-
 use super::{Annotation, AnnotationKind, ColorMap, rule_for};
 use crate::{
     js::{is_space, trim},
@@ -8,16 +5,12 @@ use crate::{
 };
 
 pub struct RenderOptions<'a> {
-    /// What a link calls the PDF, such as "smith2020.pdf".
     pub linktext: &'a str,
     pub colors: &'a ColorMap,
-    /// The level of the headings of pages: one below the annotations heading.
     pub page_heading_level: usize,
 }
 
-/// The section's text, without its markers. Empty when there is no annotation.
 pub fn render_annotations(list: &[Annotation], o: &RenderOptions) -> String {
-    // These would close the link, or start its alias.
     let link = o.linktext.replace(['[', ']', '|', '#', '^'], " ");
     let hashes = "#".repeat(o.page_heading_level.clamp(1, 6));
     let mut out: Vec<String> = Vec::new();
@@ -47,13 +40,11 @@ pub fn render_annotations(list: &[Annotation], o: &RenderOptions) -> String {
                 quote(&mut out, comment, "> >");
             }
         }
-        // The block ID of a callout stands on its own line, after an empty one.
         out.extend([String::new(), format!("^ann-{}", a.id), String::new()]);
     }
     out.join("\n").trim_end_matches(is_space).to_string()
 }
 
-/// Text from the PDF as lines of a callout, escaped, its line ends kept.
 fn quote(out: &mut Vec<String>, text: &str, prefix: &str) {
     out.extend(text.split('\n').map(trim).map(|line| match line {
         "" => prefix.to_string(),

@@ -1,5 +1,3 @@
-//! List pages: a folder or a tag shown as a table of its notes, one column per front-matter key.
-
 use super::*;
 use crate::views::field::{Field, FieldEvent};
 use crate::views::nav::*;
@@ -14,22 +12,18 @@ use std::{
 };
 use store::vault;
 
-/// Where the rows begin among the children of the page: after the title, the filter and the column titles.
 const FIRST_ROW: usize = 3;
 
-/// The list page of `of` (a folder, or `#tag`) shows this note.
 pub(super) fn lists(of: &Path, note: &Note) -> bool {
     tag_of(of).map_or_else(|| note.path.starts_with(of), |tag| note.tags.iter().any(|t| t == tag))
 }
 
 impl Shell {
-    /// Opens the list page of a folder, or of a tag (`#tag`); typing goes to its filter.
     pub(super) fn open_listing(&mut self, of: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         self.nav.give_note_room();
         let theme = self.theme;
         let filter = cx.new(|cx| Field::new("", theme, cx));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
-        // Escape clears the filter.
         cx.subscribe(&filter, |_, filter, event: &FieldEvent, cx| {
             if let FieldEvent::Cancel = event {
                 filter.update(cx, |filter, cx| filter.clear(cx));
@@ -42,16 +36,12 @@ impl Shell {
         cx.notify();
     }
 
-    /// The page that had the keys went, and a list or a table is under it: the keys go there. Given to the note, which
-    /// is under both, they would close it (`settle_pane`).
     pub(super) fn uncover_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if window.focused(cx).is_none() && self.pane().file().is_some() && !self.pane().listed() {
             self.focus_pane(self.active, window, cx);
         }
     }
 
-    /// List page: the columns ("Note", then the front-matter keys) and, sorted, the notes of the
-    /// folder or tag that the filter keeps, with their cells.
     pub(super) fn listed(&self, cx: &App) -> Option<Rc<Listed>> {
         let listing = self.pane().listing()?;
         let (shown, filter) = (self.indexing.shown, listing.filter().read(cx).text());
@@ -62,7 +52,6 @@ impl Shell {
     fn make_listed(&self, listing: &Listing, filter: &str) -> Listed {
         let (of, by, back) = (listing.of(), listing.by(), listing.reversed());
         let inside: Vec<&Note> = self.notes.iter().filter(|note| lists(of, note)).collect();
-        // Read off the UI thread (`load_fronts`): the names show first, the cells follow.
         let fronts: Vec<&str> = inside.iter().map(|note| self.fronts.of(&note.path)).collect();
         let (mut keys, cells) = markdown::list_table(&fronts);
         keys.insert(0, "Note".to_string());
@@ -82,7 +71,6 @@ impl Shell {
         (keys, rows)
     }
 
-    /// Sorts the list page by this column; asking again reverses the order.
     pub(super) fn sort_listing(&mut self, col: usize, cx: &mut Context<Self>) {
         if let Some(listing) = self.pane_mut().listing_mut() {
             listing.sort_by(col);
@@ -90,8 +78,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Opens a list page cell: the value of key `key` of this note, to rewrite.
-    /// The one being written is confirmed first.
     pub(super) fn list_write(&mut self, path: PathBuf, key: String, window: &mut Window, cx: &mut Context<Self>) {
         self.list_commit(window, cx);
         let text = match fs::read_to_string(&path) {
@@ -113,7 +99,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Closes the open cell without writing anything; typing goes back to the filter.
     pub(super) fn list_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(listing) = self.pane_mut().listing_mut()
             && listing.edit().is_some()
@@ -124,13 +109,11 @@ impl Shell {
         }
     }
 
-    /// Confirms the open cell: its key is rewritten in the note's front matter, and nothing else.
     pub(super) fn list_commit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((path, key, field)) = self.pane_mut().listing_mut().and_then(|listing| listing.edit().cloned()) else {
             return;
         };
         self.list_close(window, cx);
-        // The open note is saved first: it is the file being rewritten.
         self.flush(cx);
         let value = field.read(cx).text().to_string();
         let Ok(old) = fs::read_to_string(&path) else {
@@ -142,7 +125,6 @@ impl Shell {
         };
         let new = markdown::set_front(&old, &key, &value);
         if new == old {
-            // The same value, or a front matter that cannot be written without damage: then it is said.
             let same = markdown::front_values(&old, &key).join(", ") == value.trim();
             if let Some(problem) = front::front_matter_problem(&old).filter(|_| !same) {
                 let what = tr("Not rewritten", "Non réécrite");
@@ -161,9 +143,7 @@ impl Shell {
             );
         }
         self.note_rewritten(&path, &new);
-        // A front matter key was set: the names are left as they are.
         self.graph_changed(cx);
-        // The note shown under the list is reloaded: it just changed on disk.
         self.each_pane(|this| {
             if this.pane().path.as_ref() == Some(&path) {
                 this.reload(cx);
@@ -172,10 +152,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// The list page, in place of the note: typing filters the rows (`key:text` for a
-    /// single column), a click on a column title sorts, a click on a note's name
-    /// opens it, a click on another cell rewrites it (Enter confirms, Escape gives up).
-    // A note's name is not changed here.
     pub(super) fn render_listing(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = self.theme;
         let listed = self.listed(cx).unwrap_or_default();
@@ -185,8 +161,6 @@ impl Shell {
         };
         let (of, filter, edit, scroll) = (listing.of(), listing.filter(), listing.edit(), listing.scroll());
         let (by, back, count) = (listing.by(), listing.reversed(), rows.len());
-        // The columns share the window width, between two bounds; beyond that, the
-        // page scrolls.
         let wide = |first: bool| {
             div().flex_1().min_w(px(if first { 130. } else { 80. })).max_w(px(if first { 260. } else { 200. })).px_2()
         };
@@ -206,11 +180,7 @@ impl Shell {
                 .child(format!("{key}{arrow}"))
                 .on_click(cx.listener(move |this, _, _, cx| this.sort_listing(i, cx)))
         });
-        // A row costs about 60 us a frame: only those near the window are built, the others are a
-        // space of their height above and below. Rows are `ROW` high, but for the one being written,
-        // so all are built while a cell is open. Before the first frame, where the rows begin is unknown.
         let row = t.px(ROW);
-        // An item's bounds are where it lies unscrolled: the offset brings them to the window.
         let (view, top) = (scroll.bounds(), scroll.bounds_for_item(FIRST_ROW).map(|b| b.top() + scroll.offset().y));
         let (from, to) = match top.filter(|_| edit.is_none()) {
             Some(top) => {
@@ -219,7 +189,6 @@ impl Shell {
             }
             None => (0, count),
         };
-        // `flex_none`: in the column, a space would shrink to nothing.
         let mut lines = vec![div().flex_none().h(row * from as f32)];
         for (i, (path, cells)) in rows.iter().enumerate().skip(from).take(to - from) {
             let mut shown = Vec::new();
@@ -227,7 +196,6 @@ impl Shell {
                 let writing = edit.as_ref().filter(|(open, key, _)| open == path && *key == keys[c] && c > 0);
                 let path = path.clone();
                 let one = match (c, writing) {
-                    // The cell being written shows all its text: it wraps, its row grows.
                     (_, Some((_, _, field))) => wide(false)
                         .py(t.px(3.))
                         .rounded(t.small())
@@ -309,7 +277,6 @@ impl Shell {
             .flex_col()
             .overflow_scroll()
             .track_scroll(scroll)
-            // A click elsewhere confirms the cell being written.
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| this.list_commit(window, cx)))
             .child(
                 div()
@@ -324,7 +291,6 @@ impl Shell {
             .child(div().pb_3().px_2().child(filter_box))
             .child(div().h(t.px(ROW)).flex().items_center().border_b_1().border_color(t.border).children(head))
             .children(lines)
-            // Nothing to list: the filter keeps no row, or the folder or tag holds no note.
             .when(count == 0, |d| {
                 let said = if asked {
                     tr("No note matches the filter", "Aucune note ne correspond au filtre")

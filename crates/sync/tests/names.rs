@@ -1,5 +1,3 @@
-//! Names that stand in each other's way, and files the rules no longer see: no file leaves a folder for that.
-
 mod common;
 
 use common::{Device, converge, two};
@@ -10,7 +8,6 @@ use sync::{
     testing::Fault,
 };
 
-/// A program that runs: it looks at the log from time to time, and at everything only once an hour.
 fn poll(engine: &mut Engine) {
     block_on(engine.pass(&Ask::some(Vec::new()))).unwrap();
 }
@@ -50,7 +47,6 @@ fn a_file_keeps_its_name_while_the_new_one_is_refused() {
         poll(&mut engine);
         assert_eq!(lap.folder.names(), ["other.md", "why.md"]);
     }
-    // It gets a name this disk takes: the file follows at once.
     desk.folder.move_file("why?.md", "reason.md");
     desk.pass();
     poll(&mut engine);
@@ -76,7 +72,6 @@ fn a_name_the_trash_frees_is_taken_in_the_same_pass() {
     assert_eq!(lap.folder.files(), desk.folder.files());
 }
 
-/// A note that grew into a folder of its own, or the reverse. No disk does that in one move.
 #[test]
 fn a_file_moved_into_a_folder_of_its_name_is_followed() {
     for (from, to) in [("Plan", "Plan/Plan.md"), ("Plan/Plan.md", "Plan")] {
@@ -106,7 +101,6 @@ fn a_move_waits_for_the_one_that_frees_its_name() {
     assert_eq!(lap.folder.files(), desk.folder.files());
 }
 
-/// This device would keep the copy for itself, and the others see the file deleted: one of them gives way.
 #[test]
 fn a_file_gives_way_only_where_its_copy_is_synced() {
     let (desk, mut lap) = two();
@@ -122,7 +116,6 @@ fn a_file_gives_way_only_where_its_copy_is_synced() {
     assert_eq!(lap.folder.names(), ["Plan/x.md"]);
 }
 
-/// The file gives way, and both are there on every device.
 #[test]
 fn a_file_and_a_folder_of_one_name_are_both_kept() {
     for file_first in [true, false] {
@@ -138,13 +131,11 @@ fn a_file_and_a_folder_of_one_name_are_both_kept() {
         assert_eq!(files.len(), 2, "{files:?}");
         assert_eq!(files["Sub/c.png"], b"in a folder");
         assert!(files.values().any(|bytes| bytes == b"a file"));
-        // A third one gets the same.
         let tab = Device::join(&desk, "tab", 3);
         converge(&[&desk, &lap, &tab]);
     }
 }
 
-/// A copy's name may be one the log has and this folder does not yet: what comes there must not be written over it.
 #[test]
 fn a_copy_takes_no_name_another_device_used() {
     let names = {
@@ -169,7 +160,6 @@ fn a_copy_takes_no_name_another_device_used() {
     assert!(desk.folder.replaced().is_empty());
 }
 
-/// Saved again by its user while this device learns that it is a folder now.
 #[test]
 fn a_file_written_during_a_pass_gives_way_in_the_next() {
     let (desk, lap) = two();
@@ -214,7 +204,6 @@ fn the_same_change_made_by_git_on_both_is_no_edit() {
     }
 }
 
-/// It came here by another way, and too late for the pass that reads of both its birth and its end.
 #[test]
 fn a_file_deleted_elsewhere_before_it_was_seen_here_goes_to_the_trash() {
     let (desk, lap) = two();
@@ -225,7 +214,6 @@ fn a_file_deleted_elsewhere_before_it_was_seen_here_goes_to_the_trash() {
     desk.folder.remove("a.md");
     desk.pass();
     lap.write("a.md", "a");
-    // Written again while it is read: it waits for the next pass.
     lap.folder.before_open(lap.folder.opens() + 1, |folder| drop(folder.write("a.md", "a")));
     let report = lap.pass();
     assert_eq!(report.again, [common::path("a.md")]);
@@ -234,7 +222,6 @@ fn a_file_deleted_elsewhere_before_it_was_seen_here_goes_to_the_trash() {
     assert_eq!(lap.folder.trashed().len(), 1);
 }
 
-/// The user makes room while the line is down, then changes their mind.
 #[test]
 fn a_rule_that_came_and_went_offline_deletes_nothing() {
     let (desk, lap) = two();
@@ -255,7 +242,6 @@ fn a_rule_that_came_and_went_offline_deletes_nothing() {
     assert_eq!(lap.folder.names(), ["a.md", "film.mp4"]);
 }
 
-/// Refused its new name here, and edited under the old one: the edit does not wait for the next look at everything.
 #[test]
 fn a_file_that_kept_its_name_is_sent_when_it_is_edited() {
     let (desk, lap) = two();
@@ -270,7 +256,6 @@ fn a_file_that_kept_its_name_is_sent_when_it_is_edited() {
         lap.clock.advance(10_000);
         block_on(engine.pass(&Ask::some(vec![common::path("why.md")]))).unwrap()
     };
-    // Saved as it was: it is the same file, and stays.
     lap.write("why.md", "because");
     told();
     assert_eq!(lap.folder.names(), ["other.md", "why.md"]);

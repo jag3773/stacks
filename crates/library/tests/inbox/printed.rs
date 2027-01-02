@@ -1,5 +1,3 @@
-//! A real PDF through the inbox, read by PDFium: the last case of `pdffront.test.ts`.
-
 #[path = "../../../pdf/tests/common/mod.rs"]
 mod made;
 
@@ -7,7 +5,6 @@ use made::{Options, PageOf, Text, build_pdf, pdfium, text};
 
 use super::*;
 
-/// The app's reader, as far as the inbox needs it.
 struct Pdfium;
 
 impl PdfReader for Pdfium {

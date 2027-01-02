@@ -1,6 +1,3 @@
-//! Stacks Sync sends nothing, and deletes nothing, that the user did not mean: a rule half typed, the defaults put back,
-//! a yes given before other files went missing, rules changed while it waits.
-
 use futures::executor::block_on;
 
 use super::{
@@ -12,14 +9,13 @@ fn kept(root: &Path) -> Vec<String> {
     replica::settings::Settings::load(root).unwrap().unwrap().rules
 }
 
-/// A vault whose folder `Prive` stays on this device.
 fn private(shell: &Entity<Shell>, lab: &Path, cx: &mut Cx) -> PathBuf {
     let (root, bucket) = (vault(shell, lab, cx), lab.join("bucket"));
-    fs::create_dir_all(root.join("Prive")).unwrap();
-    fs::write(root.join("Prive/secret.md"), "secret\n").unwrap();
+    fs::create_dir_all(root.join("Private")).unwrap();
+    fs::write(root.join("Private/secret.md"), "secret\n").unwrap();
     fs::create_dir_all(&bucket).unwrap();
-    let mut wish = sync_setup::wish(&root, "Portable".into(), false);
-    wish.rules.push("Prive/".into());
+    let mut wish = sync_setup::wish(&root, "Laptop".into(), false);
+    wish.rules.push("Private/".into());
     replica::setup::create(&wish, place(&bucket), "", "").unwrap();
     cx.simulate_resize(gpui::size(px(1200.), px(2400.)));
     root
@@ -28,13 +24,12 @@ fn private(shell: &Entity<Shell>, lab: &Path, cx: &mut Cx) -> PathBuf {
 fn sent(shell: &Entity<Shell>, cx: &mut Cx) -> bool {
     let there = shell.read_with(cx, |s, _| {
         s.stacks.live().unwrap().with(|engine| {
-            engine.saved().rows.iter().any(|(path, row)| path.as_str() == "Prive/secret.md" && row.there().is_some())
+            engine.saved().rows.iter().any(|(path, row)| path.as_str() == "Private/secret.md" && row.there().is_some())
         })
     });
     block_on(there).unwrap()
 }
 
-/// Opens the editor, and takes three letters off the last rule.
 fn half_type(shell: &Entity<Shell>, root: &Path, cx: &mut Cx) -> usize {
     shell.update_in(cx, |s, window, cx| s.edit_stacks_rules(window, cx));
     settle(cx);
@@ -62,7 +57,6 @@ fn a_rule_half_typed_lets_nothing_through(cx: &mut TestAppContext) {
     cx.update(|window, _| window.refresh());
     settle(cx);
     assert_eq!(kept(&root), before, "another window was looked at");
-    // Nor by a box, nor by the cross of a rule.
     click(cx, "sync-kind-pdf");
     click(cx, leak(format!("sync-rule-remove-{}", at + 1)));
     assert_eq!(kept(&root), before);
@@ -78,12 +72,11 @@ fn a_rule_half_typed_lets_nothing_through(cx: &mut TestAppContext) {
     assert_eq!(kept(&root), before);
     up_to_date(&shell, cx);
     assert!(!sent(&shell, cx));
-    // Enter is a yes.
     let line = cx.debug_bounds(leak(format!("sync-rule-{at}"))).unwrap();
     cx.simulate_click(gpui::point(line.origin.x + px(40.), line.center().y), gpui::Modifiers::default());
     cx.simulate_keystrokes("enter");
     settle(cx);
-    assert_eq!(kept(&root)[at], "Pri");
+    assert_eq!(kept(&root)[at], "Priva");
     assert!(!shown(cx, "dialog-sync-rules"));
 }
 
@@ -113,13 +106,13 @@ fn rules_changed_while_another_program_syncs_are_those_that_count(cx: &mut TestA
     let (lab, shell, cx, _config) = start(cx, "stacks-late-rules");
     let root = private(&shell, &lab, cx);
     let mut settings = replica::settings::Settings::load(&root).unwrap().unwrap();
-    assert_eq!(settings.rules.pop().as_deref(), Some("Prive/"));
+    assert_eq!(settings.rules.pop().as_deref(), Some("Private/"));
     settings.save().unwrap();
     let held = replica::setup::open(&settings).unwrap();
     shell.update_in(cx, |s, window, cx| s.open_stacks(window, cx));
-    let waits = |cx: &mut Cx| said(&shell, cx).contains("un autre programme");
+    let waits = |cx: &mut Cx| said(&shell, cx).contains("another program");
     assert!(until(cx, waits), "{}", said(&shell, cx));
-    settings.rules.push("Prive/".into());
+    settings.rules.push("Private/".into());
     let lines = settings.rules.clone();
     shell.update_in(cx, |s, window, cx| s.set_stacks_rules(lines, window, cx)).unwrap();
     drop(held);
@@ -130,7 +123,7 @@ fn rules_changed_while_another_program_syncs_are_those_that_count(cx: &mut TestA
 #[gpui::test]
 fn a_yes_is_for_the_files_that_were_missing_then(cx: &mut TestAppContext) {
     let (lab, shell, cx, _config) = start(cx, "stacks-yes");
-    let (root, bucket, away) = (vault(&shell, &lab, cx), lab.join("bucket"), lab.join("parti"));
+    let (root, bucket, away) = (vault(&shell, &lab, cx), lab.join("bucket"), lab.join("away"));
     for n in 0..90 {
         fs::write(root.join(format!("N{n}.md")), format!("# {n}\n")).unwrap();
     }
@@ -140,14 +133,12 @@ fn a_yes_is_for_the_files_that_were_missing_then(cx: &mut TestAppContext) {
     };
     lose(0, 50);
     assert!(until(cx, |cx| shown(cx, "dialog-confirm")), "{}", said(&shell, cx));
-    // The bucket goes away, then comes the yes, then other files disappear.
     fs::rename(&bucket, &away).unwrap();
     click(cx, "dialog-confirm");
     let started = std::time::Instant::now();
-    assert!(until(cx, |cx| !said(&shell, cx).contains("50 fichiers")), "{}", said(&shell, cx));
+    assert!(until(cx, |cx| !said(&shell, cx).contains("50 files")), "{}", said(&shell, cx));
     assert!(started.elapsed() < std::time::Duration::from_secs(10), "the yes is seen at once");
-    // The bucket is tried for half a minute before it is said to be away: about as long as one `until`.
-    let waits = |cx: &mut Cx| said(&shell, cx).contains("En attente");
+    let waits = |cx: &mut Cx| said(&shell, cx).contains("Waiting");
     assert!(until(cx, waits) || until(cx, waits), "{}", said(&shell, cx));
     lose(50, 89);
     fs::rename(&away, &bucket).unwrap();
@@ -162,9 +153,9 @@ fn a_yes_is_for_the_files_that_were_missing_then(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_disk_in_the_place_of_the_bucket_is_waited_for(cx: &mut TestAppContext) {
     let (lab, shell, cx, _config) = start(cx, "stacks-disk");
-    let (root, bucket, away) = (vault(&shell, &lab, cx), lab.join("bucket"), lab.join("parti"));
+    let (root, bucket, away) = (vault(&shell, &lab, cx), lab.join("bucket"), lab.join("away"));
     fs::create_dir_all(&bucket).unwrap();
-    let wish = sync_setup::wish(&root, "Portable".into(), false);
+    let wish = sync_setup::wish(&root, "Laptop".into(), false);
     replica::setup::create(&wish, place(&bucket), "", "").unwrap();
     fs::rename(&bucket, &away).unwrap();
     shell.update_in(cx, |s, window, cx| s.open_stacks(window, cx));
@@ -187,13 +178,13 @@ fn a_bucket_that_is_gone_is_told_once_and_the_keys_can_be_changed(cx: &mut TestA
     let gone = ::sync::SyncError::Bucket(::sync::BucketError::NoBucket);
     shell.update(cx, |s, cx| {
         s.stop_stacks();
-        s.stacks.settings.as_mut().unwrap().place.endpoint = "https://s3.exemple.invalid".into();
+        s.stacks.settings.as_mut().unwrap().place.endpoint = "https://s3.example.invalid".into();
         s.stacks.held = Some(gone.clone());
         s.say_waits(&gone, cx);
         s.say_waits(&gone, cx);
         assert_eq!(s.toasts.iter().filter(|toast| toast.tone == Tone::Failed).count(), 1);
         let said = s.stacks_said().unwrap();
-        assert_eq!((said.mood, said.text.starts_with("En attente")), (sync_state::Mood::Stopped, true));
+        assert_eq!((said.mood, said.text.starts_with("Waiting")), (sync_state::Mood::Stopped, true));
         cx.notify();
     });
     settle(cx);

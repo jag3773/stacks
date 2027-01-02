@@ -1,12 +1,8 @@
-//! Colours by name, and the callout each one is written as.
-
 use std::collections::BTreeMap;
 
 use super::{Annotation, AnnotationKind};
 use crate::js::{re, trim};
 
-/// Where each colour ends on the wheel, in degrees. Readers use different shades of the same few
-/// colours; the ranges put each shade on its name.
 const HUES: [(f64, &str); 9] = [
     (15., "red"),
     (42., "orange"),
@@ -21,7 +17,6 @@ const HUES: [(f64, &str); 9] = [
 
 pub const COLOR_NAMES: [&str; 9] = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "magenta", "gray"];
 
-/// The name of a colour. One that is almost grey, black or white is "gray".
 pub fn color_name(rgb: [u8; 3]) -> &'static str {
     let [r, g, b] = rgb.map(|v| f64::from(v) / 255.);
     let (max, min) = (r.max(g).max(b), r.min(g).min(b));
@@ -42,7 +37,6 @@ pub fn color_name(rgb: [u8; 3]) -> &'static str {
     HUES.iter().find(|(end, _)| hue < *end).map_or("red", |(_, name)| name)
 }
 
-/// How annotations of a colour are written: `> [!callout] Label`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ColorRule {
     pub callout: String,
@@ -55,10 +49,8 @@ impl ColorRule {
     }
 }
 
-/// By name of colour, and "default" and "note".
 pub type ColorMap = BTreeMap<String, ColorRule>;
 
-/// The rules of a vault that sets none. The plugin writes the same.
 pub const DEFAULT_COLOR_MAP: &str = "yellow: quote, Quote
 red: important, Important
 green: tip, Follow up
@@ -66,9 +58,6 @@ blue: example, Image
 default: quote, Highlight
 note: note, Note";
 
-/// Reads the rules of the setting, one `colour: callout, Label` to a line. "default" is for the colours
-/// without a rule, "note" for sticky notes and text boxes; `#rrggbb` stands for the colour of that name.
-/// Also gives the lines that are not a rule, to show the user.
 pub fn parse_color_map(text: &str) -> (ColorMap, Vec<String>) {
     let mut map = ColorMap::new();
     let mut errors = Vec::new();
@@ -97,13 +86,12 @@ fn parse_rule(line: &str) -> Option<(String, ColorRule)> {
     let callout = m[2].to_ascii_lowercase();
     let label = m.get(3).map(|label| trim(label.as_str())).filter(|label| !label.is_empty());
     let label = label.map(str::to_string).unwrap_or_else(|| {
-        let (first, rest) = callout.split_at(1); // ASCII, by the pattern
+        let (first, rest) = callout.split_at(1);
         first.to_ascii_uppercase() + rest
     });
     Some((color, ColorRule { callout, label }))
 }
 
-/// The colour written `#rrggbb`.
 fn hex(s: &str) -> Option<[u8; 3]> {
     let digits = s.strip_prefix('#').filter(|d| d.len() == 6 && d.bytes().all(|b| b.is_ascii_hexdigit()))?;
     let [_, r, g, b] = u32::from_str_radix(digits, 16).ok()?.to_be_bytes();

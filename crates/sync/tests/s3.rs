@@ -1,6 +1,3 @@
-//! The bucket over S3, against answers recorded from MinIO and written from the documentation of Amazon and Cloudflare
-//! (`fixtures/s3/README.md`). No network.
-
 use std::{
     collections::VecDeque,
     path::Path,
@@ -20,7 +17,6 @@ use sync::{
 
 const ENTRY: &str = "stacks/t/log/0000000001";
 
-/// A server that gives its answers in order, and remembers what it was asked.
 #[derive(Default)]
 struct Recorded {
     answers: Mutex<VecDeque<Response>>,
@@ -170,7 +166,6 @@ fn a_part_of_an_object_is_read() {
         assert_eq!(read(answer, Some((10, 3)), 3), Ok(Some(Vec::new())), "{answer}");
     }
     assert!(read("minio/read_part", Some((3, 3)), 3).is_err(), "another part than the one asked");
-    // A service that gives the whole object all the same.
     assert_eq!(read("minio/read", Some((2, 3)), 3), Ok(Some(b"234".to_vec())));
 }
 
@@ -208,7 +203,6 @@ fn a_list_that_cannot_be_trusted_is_refused() {
         vec![page(&["a/2", "a/1"], None)],
         vec![page(&["a/1", "a/1"], None)],
         vec![page(&["b/1"], None)],
-        // The same page for ever, or never a name.
         vec![page(&["a/1"], Some("x")), page(&["a/1"], Some("x"))],
         (0..50).map(|_| page(&[], Some("x"))).collect(),
         vec![Response { status: 200, body: b"<html>".to_vec(), ..Response::default() }],
@@ -250,7 +244,6 @@ fn an_address_is_taken_as_people_paste_it() {
         assert_eq!(asked(typed).as_deref(), Ok("https://a.example/vault-test/k"), "{typed}");
     }
     assert_eq!(asked("http://127.0.0.1:9000").as_deref(), Ok("http://127.0.0.1:9000/vault-test/k"));
-    // In clear only to this computer.
     for bad in
         ["http://a.example", "http://10.0.0.2:9000", "ftp://a.example", "", "https://", "https://me:pass@a.example"]
     {

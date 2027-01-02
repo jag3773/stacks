@@ -1,5 +1,3 @@
-//! Note bodies and file names, ported from the template cases of the plugin's `identifiers.test.ts`.
-
 use library::{
     js::decode_uri_component,
     template::{
@@ -62,7 +60,7 @@ fn safe_filenames_are_bounded_by_encoded_length_and_avoid_windows_device_names()
 }
 
 #[test]
-#[allow(clippy::disallowed_methods)] // a folder of its own, outside any vault
+#[allow(clippy::disallowed_methods)]
 fn long_non_ascii_filenames_can_actually_be_written_with_a_collision_suffix() {
     let dir = std::env::temp_dir().join(format!("stacks-library-names-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

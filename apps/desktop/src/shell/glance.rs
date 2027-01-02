@@ -1,49 +1,36 @@
-//! The preview of a link: the first lines of the note it leads to, in a card under it, when the pointer rests on the
-//! link or when the command asks for it. The index finds the note and the file is read off the UI thread.
-
 use gpui::{Anchor as Corner, anchored, deferred};
 
 use super::*;
 use crate::views::editor::{Aimed, Glimpse};
 use store::vault::stem;
 
-/// How long the pointer rests on a link before the card shows, and is away before it goes.
 const REST: Duration = Duration::from_millis(350);
 const AWAY: Duration = Duration::from_millis(250);
-/// The card, at scale 1: the width of its text, and the most it shows of it.
 const WIDTH: f32 = 380.;
 const HEIGHT: f32 = 240.;
-/// What is read of the note.
 const LINES: usize = 12;
 const BYTES: usize = 2_000;
 
-/// The card shown.
 pub(super) struct Card {
     aimed: Aimed,
-    /// The note, and its first lines; no note when nothing answers the link.
     pub(super) path: Option<PathBuf>,
     pub(super) title: String,
     pub(super) text: Option<Entity<Editor>>,
-    /// The pointer opened it, and takes it away by leaving.
     pointed: bool,
 }
 
 #[derive(Default)]
 pub(super) struct Glance {
     pub(super) card: Option<Card>,
-    /// The link the pointer waits on.
     waits: Option<Bounds<Pixels>>,
     opens: Option<Task<()>>,
     closes: Option<Task<()>>,
-    /// The pointer is on the card.
     pub(super) over: bool,
 }
 
-/// What was found of a link: the note and the text to show.
 type Found = Option<(PathBuf, Option<String>)>;
 
 impl Shell {
-    /// The pointer came onto a link of the note, or left it.
     pub(super) fn aim_glance(&mut self, aimed: Option<Aimed>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(aimed) = aimed else { return self.leave_glance(cx) };
         if self.glance.card.as_ref().is_some_and(|card| card.aimed == aimed) {
@@ -54,7 +41,6 @@ impl Shell {
         self.load_glance(aimed, REST, window, cx);
     }
 
-    /// The pointer moved in the window, off the card: away from the link, the card goes.
     pub(super) fn move_glance(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let link = self.glance.waits.or(self.glance.card.as_ref().filter(|card| card.pointed).map(|c| c.aimed.at));
         if link.is_some_and(|link| !link.dilate(px(3.)).contains(&at)) {
@@ -88,7 +74,6 @@ impl Shell {
         }
     }
 
-    /// The command: previews the link the cursor is on, or closes the preview.
     pub(super) fn preview_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.glance.card.is_some() {
             return self.close_glance(cx);
@@ -117,7 +102,6 @@ impl Shell {
 
     fn show_glance(&mut self, aimed: Aimed, title: String, found: Found, pointed: bool, cx: &mut Context<Self>) {
         let (path, text) = found.unzip();
-        // A picture or an attachment has no first lines, and is not waited for.
         if pointed && matches!(text, Some(None)) {
             return;
         }
@@ -125,7 +109,6 @@ impl Shell {
         let host = self.pane().editor.clone();
         let text = text.flatten().zip(path.as_ref()).map(|(text, path)| {
             let dirs = path.parent().into_iter().map(Path::to_path_buf).chain(self.vault.clone()).collect();
-            // Made from the note under it: the same theme, the same vault.
             host.update(cx, |host, cx| host.glimpse(text, dirs, cx))
         });
         self.glance = Glance { card: Some(Card { aimed, path, title, text, pointed }), ..Glance::default() };
@@ -151,7 +134,6 @@ impl Shell {
             (_, None) => Some(tr("Nothing to preview", "Aucun aperçu")),
             _ => None,
         };
-        // The gesture that follows a link is not one to guess. A missing file has nothing to open.
         let does = match &card.path {
             Some(_) => Some(tr("on the link opens it", "sur le lien l'ouvre")),
             None if self.wiki_dir(&card.title).is_some() => Some(tr("on the link opens it", "sur le lien l'ouvre")),
@@ -199,7 +181,6 @@ impl Shell {
     }
 }
 
-/// The note `name` leads to from the note `from`, and the first lines of what it points at.
 fn find(index: &::host::VaultIndex, name: &str, from: &Path) -> Found {
     let from = index.vault().relative(from)?;
     let to = index.read(|index| index.resolve(name, &from))?;
@@ -210,7 +191,6 @@ fn find(index: &::host::VaultIndex, name: &str, from: &Path) -> Found {
     let anchor = embed::link_target(name).map_or(embed::Anchor::Whole, |target| target.anchor);
     let text = index.vault().read_text(&to).ok()?;
     let text = embed::excerpt(&text, &anchor, LINES, BYTES)
-        // The heading is gone: the note itself.
         .or_else(|| embed::excerpt(&text, &embed::Anchor::Whole, LINES, BYTES));
     Some((path, text))
 }

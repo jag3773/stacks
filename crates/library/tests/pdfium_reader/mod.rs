@@ -1,8 +1,5 @@
-//! PDFium as the library's reader of annotations.
-
 use library::pdf::{AnnotatedPage, AnnotatedPdf, Opening, PdfReadError, PdfReader, RawAnnotation, TextItem};
 
-/// As the app does: the same shapes, from one crate to the other.
 pub fn item(i: pdf::TextItem) -> TextItem {
     let pdf::TextItem { text, transform, width, height, ends_line, font } = i;
     TextItem { text, transform, width, height, ends_line, font }

@@ -1,7 +1,3 @@
-//! A `.bib` file as entries, with its macros in place. As in BibTeX, all that is outside an entry is a
-//! comment. An entry that is not well formed is named and skipped; reading goes on at the next line that
-//! starts one.
-
 use std::collections::HashSet;
 
 use logic::lang::tr;
@@ -9,14 +5,10 @@ use logic::lang::tr;
 use super::reader::Reader;
 use crate::importers::record::{Diagnostic, fill};
 
-/// An entry as written.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Entry {
-    /// In lower case, without its `@`.
     pub kind: String,
-    /// Empty when the entry has none.
     pub key: String,
-    /// Names in lower case and values without their delimiters, in the order of the file.
     pub fields: Vec<(String, String)>,
     pub line: usize,
 }
@@ -27,7 +19,6 @@ impl Entry {
     }
 }
 
-/// The entries of a file, and what is wrong with the others.
 pub fn parse_entries(text: &str) -> (Vec<Entry>, Vec<Diagnostic>) {
     let mut reader = Reader::new(text);
     reader.read();
@@ -35,7 +26,6 @@ pub fn parse_entries(text: &str) -> (Vec<Entry>, Vec<Diagnostic>) {
 }
 
 impl Reader<'_> {
-    /// The type of the entry after an `@`, and what closes it; `None` when the `@` is in a comment.
     fn head(&mut self) -> Option<(String, u8)> {
         let start = self.at;
         self.skip_space();
@@ -84,7 +74,6 @@ impl Reader<'_> {
         Ok(())
     }
 
-    /// `@string{name = value}`.
     fn define(&mut self, close: u8, line: usize) -> Result<(), String> {
         self.at += 1;
         self.skip_space();
@@ -108,7 +97,6 @@ impl Reader<'_> {
         let mut key = self.word();
         self.skip_space();
         match self.byte() {
-            // `@article{title = …`: there is no key.
             Some(b'=') => (self.at, key) = (start, ""),
             Some(b',') => self.at += 1,
             Some(b) if b == close => {}

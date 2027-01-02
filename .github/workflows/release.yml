@@ -1,13 +1,9 @@
-# The macOS disk image, and `stacks-sync` for Linux. A tag `v1.2.3` builds them and puts them in a draft release, which
-# a person publishes. A push that touches the packaging, or a run by hand, builds and tries them too: they stay with the
-# run.
 name: release
 
 on:
   push:
     tags: ["v*"]
     branches: ["**"]
-    # Not looked at for a tag.
     paths:
       - .github/workflows/release.yml
       - packaging/macos/**
@@ -30,7 +26,6 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
-  # What PDFium asks for, and what Info.plist says.
   MACOSX_DEPLOYMENT_TARGET: "13.0"
 
 jobs:
@@ -38,7 +33,6 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 120
     steps:
-      # See ci.yml: this repository names its commits by SHA-256.
       - uses: actions/checkout@v4
         env:
           GIT_DEFAULT_HASH: sha256
@@ -60,7 +54,6 @@ jobs:
       - run: cargo xtask parabloom
       - run: scripts/bundle-macos.sh target/release/stacks "$VERSION" dist/stacks-macos.dmg target/pdfium target/parabloom
       - run: scripts/try-macos.sh dist/stacks-macos.dmg "$VERSION"
-      # Parabloom is under the AGPL: whoever gives the program gives its source, in the same place.
       - run: cargo xtask parabloom-source dist
       - run: shasum -a 256 dist/*
       - uses: actions/upload-artifact@v4
@@ -70,7 +63,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Linked with musl, whole: it starts on any Linux of this processor, however old or bare.
   sync-linux:
     strategy:
       fail-fast: false
@@ -84,7 +76,6 @@ jobs:
       TARGET: ${{ matrix.arch }}-unknown-linux-musl
       PACKAGE: dist/stacks-sync-linux-${{ matrix.arch }}.tar.gz
     steps:
-      # See ci.yml: this repository names its commits by SHA-256.
       - uses: actions/checkout@v4
         env:
           GIT_DEFAULT_HASH: sha256
@@ -99,7 +90,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --locked -p stacks-sync --target "$TARGET"
       - run: scripts/bundle-sync-linux.sh "target/$TARGET/release/stacks-sync" "$PACKAGE"
-      # From the package, as it is used. The job above compares the version with the tag.
       - name: Try it
         run: |
           version=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "stacks-sync").version')

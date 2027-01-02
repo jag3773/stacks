@@ -1,15 +1,11 @@
-//! Extraction into a note. The annotations are given by hand, so that these run without PDFium;
-//! `pdf_extraction.rs` reads them from real PDFs.
-
 use std::sync::Mutex;
 
 use library::{
     annotations::{END_MARKER, START_MARKER},
-    extract::{ExtractSummary, describe_extraction, extract, notes_for},
+    extract::{ExtractSummary, describe_extraction, extract, extract_from, notes_for},
     pdf::{AnnotatedPage, AnnotatedPdf, Opening, PdfReadError, PdfReader, RawAnnotation, TextItem},
     traits::LibraryError,
 };
-use logic::lang::in_english;
 
 use super::*;
 
@@ -19,7 +15,6 @@ const TEXT: &str = "---\ncitekey: smith2020\nstatus: reading # soon\npdf: \"[[sm
 
 type Reading = Result<AnnotatedPdf, PdfReadError>;
 
-/// A reader that finds what the test says, and keeps the bytes it was given.
 struct Reader(Mutex<Reading>, Mutex<Vec<u8>>);
 
 impl Reader {
@@ -38,7 +33,6 @@ impl PdfReader for Reader {
     }
 }
 
-/// A line of text at a height, with a mark over the whole of it.
 fn marked(index: usize, y: f64, text: &str, color: [u8; 3], contents: &str) -> (TextItem, RawAnnotation) {
     let item = TextItem {
         text: text.into(),
@@ -79,7 +73,7 @@ fn reference() -> Setup {
 }
 
 fn go(s: &Setup, found: Reading) -> Result<ExtractSummary, LibraryError> {
-    extract(&s.library, &Reader::new(found), &path(NOTE), None)
+    extract(&s.library, &Reader::new(found), &path(NOTE))
 }
 
 #[test]
@@ -99,12 +93,10 @@ fn the_section_goes_under_the_heading_with_the_count_and_the_day_and_the_users_t
     let tip = "> [!tip] Follow up · [[smith2020.pdf#page=1|p. 1]]\n> Another one for later.\n";
     assert!(section.contains(tip), "{section}");
 
-    // Again with nothing new: nothing is written.
     let writes = s.vault.disk.log().len();
     assert!(!go(&s, two()).unwrap().changed);
     assert_eq!((s.text(NOTE), s.vault.disk.log().len()), (text, writes));
 
-    // Fewer in the PDF: the others go, the user's text stays.
     let fewer = go(&s, pdf(vec![marked(0, 600., "Another one for later.", [255, 0, 0], "")])).unwrap();
     assert_eq!(fewer.count, 1);
     let text = s.text(NOTE);
@@ -147,9 +139,9 @@ fn a_pdf_without_annotations_leaves_a_note_without_a_section_untouched() {
 fn a_note_without_a_pdf_and_a_pdf_that_cannot_be_read_say_so() {
     let s = reference();
     s.vault.disk.put("References/bare.md", "---\ncitekey: bare\n---\n");
-    let bare = in_english(|| extract(&s.library, &Reader::new(two()), &path("References/bare.md"), None));
+    let bare = extract(&s.library, &Reader::new(two()), &path("References/bare.md"));
     assert_eq!(bare, Err(LibraryError::Invalid("bare has no PDF in its attachments property.".into())));
-    let why = in_english(|| go(&s, Err(PdfReadError::Encrypted))).unwrap_err().to_string();
+    let why = go(&s, Err(PdfReadError::Encrypted)).unwrap_err().to_string();
     assert_eq!(why, "smith2020.pdf is password-protected; remove the password to extract annotations.");
     assert_eq!(s.text(NOTE), TEXT);
 }
@@ -172,9 +164,9 @@ fn a_note_of_windows_keeps_its_bytes_and_its_mark() {
 fn a_copy_just_brought_back_is_read_in_place_of_the_file() {
     let s = reference();
     let reader = Reader::new(two());
-    extract(&s.library, &reader, &path(NOTE), Some(b"newer")).unwrap();
+    extract_from(&s.library, &reader, &path(NOTE), &path(PDF), b"newer").unwrap();
     assert_eq!(*reader.1.lock().unwrap(), b"newer");
-    extract(&s.library, &reader, &path(NOTE), None).unwrap();
+    extract(&s.library, &reader, &path(NOTE)).unwrap();
     assert_eq!(*reader.1.lock().unwrap(), b"%PDF");
 }
 
@@ -190,6 +182,62 @@ fn what_the_user_saves_meanwhile_is_kept() {
     go(&s, two()).unwrap();
     let text = s.text(NOTE);
     assert!(text.contains("My newer thoughts.") && text.contains("A sentence worth keeping."), "{text}");
+}
+
+fn other_pdf() -> String {
+    TEXT.replace("smith2020.pdf", "other.pdf")
+}
+
+const TOLD: &str =
+    "The PDF of smith2020 is another one since: the highlights of smith2020.pdf were not written in the note";
+
+struct Switching<'a>(&'a Setup, Reader);
+
+impl PdfReader for Switching<'_> {
+    fn opening(&self, pdf: &[u8], pages: usize) -> Result<Opening, PdfReadError> {
+        self.1.opening(pdf, pages)
+    }
+    fn annotations(&self, pdf: &[u8]) -> Reading {
+        self.0.vault.disk.put(NOTE, other_pdf());
+        self.1.annotations(pdf)
+    }
+}
+
+#[test]
+fn the_highlights_of_one_pdf_are_not_written_as_those_of_another() {
+    let s = with(&[(NOTE, TEXT), (PDF, "%PDF"), ("References/attachments/other.pdf", "%PDF other")]);
+    for given in [false, true] {
+        s.vault.disk.put(NOTE, TEXT);
+        let reader = Switching(&s, Reader::new(two()));
+        let done = if given {
+            extract_from(&s.library, &reader, &path(NOTE), &path(PDF), b"newer")
+        } else {
+            extract(&s.library, &reader, &path(NOTE))
+        };
+        assert_eq!(s.text(NOTE), other_pdf());
+        assert_eq!(done.unwrap_err().to_string(), TOLD);
+    }
+}
+
+#[test]
+fn a_second_try_looks_at_the_pdf_again_and_the_replaced_file_still_comes_back() {
+    let s = with(&[(NOTE, TEXT), (PDF, "%PDF"), ("References/attachments/other.pdf", "%PDF other")]);
+    let (library, kept) = s.library.keeping();
+    let turn = run(library.exclusive()).unwrap();
+    turn.replace_file(&path(PDF), b"%PDF", b"newer", Some(&kept)).unwrap();
+    drop(turn);
+    let once = Mutex::new(true);
+    s.vault.after_read(move |disk, p| {
+        if p.as_str() == NOTE && std::mem::take(&mut *once.lock().unwrap()) {
+            disk.put(NOTE, other_pdf());
+        }
+    });
+    let done = extract_from(&library, &Reader::new(two()), &path(NOTE), &path(PDF), b"newer");
+    assert_eq!(s.text(NOTE), other_pdf());
+    assert_eq!(done.unwrap_err().to_string(), TOLD);
+    let back = run(async { kept.take_back(&s.library.exclusive().await.unwrap()) });
+    assert_eq!((back.restored, back.left), (vec![path(PDF)], vec![]));
+    assert_eq!(s.text(PDF), "%PDF");
 }
 
 #[test]
@@ -230,15 +278,14 @@ fn what_extraction_did_is_said_in_one_line() {
         skipped: 0,
         pages_without_text: Vec::new(),
     };
-    let say = |r: ExtractSummary| in_english(|| describe_extraction(&r));
+    let say = |r: ExtractSummary| describe_extraction(&r);
     assert_eq!(say(summary(0, false)), "no highlights or comments found in smith2020.pdf.");
     assert_eq!(say(summary(1, true)), "1 annotation written to smith2020.");
     assert_eq!(say(summary(2, false)), "smith2020 is up to date (2 annotations).");
     let scan = ExtractSummary { skipped: 1, pages_without_text: vec![2, 5], ..summary(2, true) };
     assert_eq!(
-        say(scan.clone()),
+        say(scan),
         "2 annotations written to smith2020; pages 2, 5 have no text layer (scanned?), so those highlights are \
          embedded as page images; 1 other annotation (drawings, shapes, or replies to them) skipped."
     );
-    assert!(describe_extraction(&scan).starts_with("2 annotations écrites dans smith2020 ; "));
 }

@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Usage: scripts/bundle-sync-linux.sh <stacks-sync> <output.tar.gz>
-#
-# `stacks-sync` for a Linux computer with no window: the program, its systemd unit, the licences of everything in it, and
-# how to install them. The program is refused if it needs a library: it must start on a system where nothing was added.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

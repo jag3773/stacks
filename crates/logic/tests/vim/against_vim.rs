@@ -1,5 +1,3 @@
-//! The same keys in the real Vim. Not run by default: it needs `vim` on the machine.
-
 use std::process::Command;
 
 use logic::vim::Mode;
@@ -7,8 +5,6 @@ use serde_json::{Value, json};
 
 use super::editor::{Editor, Row, marked};
 
-/// Runs each case in one Vim: the text and cursor, then commands, each a pair of the keys and what is typed after
-/// them if they open insert mode. Returns the text with `|` at the cursor, and whether a selection is open.
 fn in_vim(cases: &[(String, Vec<(String, String)>)]) -> Vec<(String, bool)> {
     const SCRIPT: &str = r#"
 set encoding=utf-8 shiftwidth=4 expandtab nojoinspaces noautoindent belloff=all viminfo=
@@ -74,7 +70,6 @@ fn press_all(text: &str, commands: &[(String, String)]) -> Editor {
     let mut editor = Editor::new(text);
     for (keys, typed) in commands {
         editor.press(keys).press(typed);
-        // The real one drops an unfinished command, and leaves insert mode, at the end of the keys.
         let unfinished = !editor.state.pending().is_empty() || editor.state.prompt().is_some();
         if editor.state.mode() == Mode::Insert || unfinished {
             editor.press("<Esc>");
@@ -104,7 +99,6 @@ const OBJECTS: &[&str] = &["iw", "aw", "i\"", "a\"", "i'", "a'", "i(", "a(", "i[
 fn command(dice: &mut Dice, visual: bool, on_empty: bool) -> (String, String) {
     let count = |dice: &mut Dice| if dice.roll(4) == 0 { (dice.roll(3) + 2).to_string() } else { String::new() };
     let typed = dice.pick(&["<Esc>", "x<Esc>", "éb<Esc>", "a<CR>b<Esc>"]).to_string();
-    // On an empty line Vim's `iw` has quirks of its own.
     let objects = if on_empty { &OBJECTS[2..] } else { OBJECTS };
     let c = count(dice);
     let keys = match dice.roll(10) {
@@ -114,14 +108,12 @@ fn command(dice: &mut Dice, visual: bool, on_empty: bool) -> (String, String) {
             match dice.roll(8) {
                 0 => c + op + op,
                 1..=3 => op.to_string() + dice.pick(objects),
-                // When words are missing before `3db`, Vim moves all the same.
                 4 => op.to_string() + dice.pick(MOTIONS),
                 _ => c + op + &count(dice) + dice.pick(MOTIONS).replace('b', "e").as_str(),
             }
         }
         3..=4 => dice.pick(&["d", "c", "y", ">", "<", "x", "ra", "J", "~", "D", "C", "p", "P"]).to_string(),
         5 | 6 if visual => dice.pick(objects).to_string(),
-        // Past the last line, Vim's `4J` moves the cursor for nothing.
         5 if !visual => "J".into(),
         6..=7 if !visual => c + dice.pick(&["x", "D", "ra", "~", "p", "P", "p", "ré", "r🙂", "ugg0", "<C-r>gg0"]),
         8 if !visual => c + dice.pick(&["i", "a", "I", "A", "o", "O"]),
@@ -143,11 +135,9 @@ fn random_keys_do_what_vim_does() {
     let seed = std::env::var("SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
     let total = 4000;
     let mut dice = Dice(seed);
-    // Vim also weighs the quotes around a bracket, which this mode does not: never both in one text.
     let common = ["a", "b", "ab", " ", " ", "\n", "\n", ".", "é", "\n\n", "  ", "x_1"];
     let brackets = [&common[..], &["(", ")", "[", "]", "{", "}", "(a)"]].concat();
     let quotes = [&common[..], &["\"", "'", "\"", "'"]].concat();
-    // What notes are made of, characters of two code points left out: Vim joins them its own way.
     let notes = [&common[..], &["🙂", "漢字", "| a | é |", "|---|", "- [ ] ", "# ", "[[", "]]", "…", "l’"]].concat();
     let steps = std::env::var("STEPS").ok().and_then(|s| s.parse().ok()).unwrap_or(3);
     let mut cases = Vec::new();
@@ -161,7 +151,6 @@ fn random_keys_do_what_vim_does() {
             at -= text[..at].chars().next_back().unwrap().len_utf8();
         }
         text.insert(at, '|');
-        // A change, a find and a search, so that `.`, `;` and `n` have one to repeat in both. Undone by going back.
         let mut commands = vec![("A".to_string(), "<Esc>0faFaj0/ab<CR>yl".to_string())];
         for _ in 0..steps {
             let (now, visual) = here(&text, &commands);
@@ -185,7 +174,6 @@ fn random_keys_do_what_vim_does() {
         }
     }
     println!("{wrong} of {total} differ");
-    // What is left is Vim moving the cursor for a command it then refuses, and the like.
     assert!(wrong * 200 < total, "{wrong} of {total} differ");
 }
 
@@ -196,7 +184,6 @@ fn the_table_says_what_vim_does() {
     let cases: Vec<_> = rows.iter().map(|r| (r.0.to_string(), vec![(r.1.to_string(), String::new())])).collect();
     let mut wrong = 0;
     for (row, theirs) in rows.iter().zip(in_vim(&cases)) {
-        // Vim leaves insert mode at the end of the keys: so must the row before it is compared.
         let expected = if row.3 == Mode::Insert {
             let mut editor = Editor::new(row.0);
             editor.press(row.1).press("<Esc>").marked()

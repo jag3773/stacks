@@ -1,6 +1,3 @@
-//! The library's settings as the settings page shows them: one entry each, with how its text is read, checked and
-//! put in `Settings`.
-
 use ::library::{
     annotations::parse_color_map,
     bibliography::parse_filter,
@@ -10,36 +7,28 @@ use ::library::{
 use logic::lang::{colon, quoted, tr};
 use store::VaultPath;
 
-/// A text in both languages.
 type Said = (&'static str, &'static str);
 
-/// What can be chosen: what `set` takes, and what is shown.
 type Choices = fn(&Settings) -> Vec<(String, String)>;
 
 #[derive(Clone, Copy)]
 pub(super) enum Kind {
     Switch,
-    /// A switch of what the app does by itself, that `app.automations` holds off.
     Automatic,
     Choice(Choices),
     Text,
-    /// Several lines.
     Lines,
-    /// A folder of the computer.
     Folder,
 }
 
-/// One setting. Its value is a text: `on` or `off` for a switch.
 pub(super) struct Spec {
     pub(super) key: &'static str,
     pub(super) group: Said,
     pub(super) name: Said,
-    /// What it changes; empty when the name says it all.
     pub(super) line: Said,
     pub(super) kind: Kind,
     pub(super) get: fn(&Settings) -> String,
     pub(super) set: fn(&mut Settings, &str),
-    /// Why a text cannot be this setting.
     pub(super) check: fn(&str) -> Result<(), String>,
 }
 
@@ -82,7 +71,6 @@ fn statuses_or_none(settings: &Settings) -> Vec<(String, String)> {
     std::iter::once(none).chain(statuses(settings)).collect()
 }
 
-/// The place of the chosen one in `all`, for a choice that is not a text.
 fn at<T: PartialEq>(all: &[T], chosen: T) -> String {
     all.iter().position(|one| *one == chosen).unwrap_or(0).to_string()
 }
@@ -95,7 +83,6 @@ fn chosen<T: Copy>(all: &[T], text: &str) -> Option<T> {
     all.get(text.parse::<usize>().ok()?).copied()
 }
 
-/// A path of the vault, or nothing.
 fn path(text: &str) -> Result<(), String> {
     let hidden = tr("the app does not read a hidden folder", "l'app ne lit pas un dossier caché");
     match setting_path(text) {
@@ -148,14 +135,12 @@ fn days(text: &str) -> Result<(), String> {
 
 fn outside_folder(text: &str) -> Result<(), String> {
     let folder = std::path::Path::new(text.trim());
-    // ponytail: one look at the disk, on the UI thread, when the text is saved.
     if text.trim().is_empty() || (folder.is_absolute() && folder.is_dir()) {
         return Ok(());
     }
     Err(tr("There is no such folder on this computer.", "Ce dossier n'existe pas sur cet ordinateur.").into())
 }
 
-/// An entry. `$field` is a text, unless what follows says how it is read and written.
 macro_rules! spec {
     ($key:literal $group:ident $name:expr, $line:expr, $kind:expr, $check:expr, $field:ident) => {
         spec!($key $group $name, $line, $kind, $check, |s| s.$field.clone(), |s, v| s.$field = v.trim().to_string())
@@ -209,7 +194,6 @@ pub(super) const TABLE: &[Spec] = &[
     spec!("export-format" BIBLIOGRAPHY ("Format", "Format"), ("", ""), Choice(|_| numbered(&BibFormat::ALL, BibFormat::label)), any,
         |s| at(&BibFormat::ALL, s.export_format),
         |s, v| if let Some(format) = chosen(&BibFormat::ALL, v) {
-            // The file keeps its name, with the extension of the format.
             if let Some(name) = s.export_path.strip_suffix(s.export_format.extension()).filter(|name| name.ends_with('.')) {
                 s.export_path = format!("{name}{}", format.extension());
             }
@@ -272,25 +256,25 @@ mod tests {
         for (key, text) in [
             ("references-folder", ""),
             ("references-folder", "/"),
-            ("references-folder", "../ailleurs"),
+            ("references-folder", "../elsewhere"),
             ("inbox-folder", ".obsidian/inbox"),
-            ("citekey-pattern", "auteur?"),
+            ("citekey-pattern", "author?"),
             ("export-filter", "reading"),
             ("stale-days", "1,5"),
             ("stale-days", "-1"),
-            ("tablet-folder", "tablette"),
-            ("color-map", "jaune"),
+            ("tablet-folder", "tablet"),
+            ("color-map", "yellow"),
         ] {
-            assert!(check(key, text).is_err(), "{key} takes « {text} »");
+            assert!(check(key, text).is_err(), "{key} takes “{text}”");
         }
         assert!(check("inbox-folder", "").is_ok());
     }
 
     #[test]
     fn the_bibliography_file_takes_the_extension_of_its_format() {
-        let mut settings = Settings { export_path: "Bib/tout.json".into(), ..Settings::default() };
+        let mut settings = Settings { export_path: "Bib/all.json".into(), ..Settings::default() };
         let format = TABLE.iter().find(|spec| spec.key == "export-format").unwrap();
         (format.set)(&mut settings, "1");
-        assert_eq!((settings.export_path.as_str(), settings.export_format), ("Bib/tout.bib", BibFormat::BibLatex));
+        assert_eq!((settings.export_path.as_str(), settings.export_format), ("Bib/all.bib", BibFormat::BibLatex));
     }
 }

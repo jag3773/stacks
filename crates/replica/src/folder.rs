@@ -1,6 +1,3 @@
-//! The vault's folder, for the engine. Every file operation is in `store::synced`; here its answers take the engine's
-//! words, and a folder that is not the vault any more is told from a file that is gone.
-
 use std::{
     fs,
     io::{self, Read, Write},
@@ -30,34 +27,27 @@ mod disks;
 
 use disks::{Disks, away};
 
-/// A git that takes its lock for longer than this was killed, and left it.
 const LOCK_LEFT: Duration = Duration::from_secs(600);
 
-/// A vault's folder on this computer.
 #[derive(Clone, Debug)]
 pub struct VaultFolder {
     vault: Vault,
-    /// The folder itself, when it was opened. An unplugged disk leaves an empty one in its place.
     identity: (u64, u64),
     disks: Disks,
 }
 
 impl VaultFolder {
-    /// `Gone` if there is no such folder. After a `Gone` from anything else, the folder is to be opened again: it may be
-    /// back, as another one for the system.
     pub fn open(root: &Path) -> Result<VaultFolder, FolderError> {
         let failed = |e| match e {
             StoreError::NotFound(_) => FolderError::Gone,
             e => told(e),
         };
-        // No rule here: each look is given its own.
         let none = Rules::parse([""; 0]).map_err(|e| FolderError::Io(VaultPath::root(), e.to_string()))?;
         let vault = Vault::for_sync(root, none).map_err(failed)?;
         let identity = vault.identity().ok_or(FolderError::Gone)?;
         Ok(VaultFolder { vault, identity, disks: Disks::default() })
     }
 
-    /// The same, with what is remembered in `file` of the disks plugged in there. `Gone` if the vault's own is not.
     pub fn remembering(mut self, file: &Path) -> Result<VaultFolder, FolderError> {
         self.disks = Disks::load(file)?;
         let root = VaultPath::root();
@@ -65,7 +55,6 @@ impl VaultFolder {
         if self.disks.lost(&self.vault, found)?.contains(&root) { Err(FolderError::Gone) } else { Ok(self) }
     }
 
-    /// After a `Gone`: the folder that is there now under the same name.
     pub fn again(&self) -> Result<VaultFolder, FolderError> {
         let new = VaultFolder::open(self.vault.root())?;
         match self.disks.file() {
@@ -74,8 +63,6 @@ impl VaultFolder {
         }
     }
 
-    /// The vault to give to `store::watch::watch`: it watches what `rules` may let through, hidden folders too. What git
-    /// does is not seen there when `.git` is left out: ask `busy` from time to time while it is.
     pub fn watched(&self, rules: &Rules) -> Result<Vault, FolderError> {
         self.held(Vault::for_sync(self.vault.root(), rules.clone()))
     }
@@ -84,8 +71,6 @@ impl VaultFolder {
         if self.vault.identity() == Some(self.identity) { Ok(()) } else { Err(FolderError::Gone) }
     }
 
-    /// What was done while the folder was there: if it is not any more, neither a file missing nor an error says
-    /// anything of the vault.
     fn held<T>(&self, done: Result<T, StoreError>) -> Result<T, FolderError> {
         self.here()?;
         done.map_err(told)
@@ -114,7 +99,6 @@ impl Folder for VaultFolder {
         self.seen(self.vault.find_files_at(paths, rules))
     }
 
-    /// Something that is no file, or the link the path goes through, has a look too: it is not a deletion.
     fn look(&self, p: &VaultPath) -> Result<Option<Look>, FolderError> {
         self.held(self.vault.look(p)).map(|stamp| stamp.map(look))
     }
@@ -195,8 +179,6 @@ fn told(e: StoreError) -> FolderError {
     }
 }
 
-/// Where git keeps its state for this folder: `.git`, in it or in the closest folder that holds it, as git looks for it.
-/// A file of this name points to the real one, as in a worktree and a submodule.
 fn git_folder(root: &Path) -> Option<PathBuf> {
     let real = fs::canonicalize(root).ok()?;
     let (root, meta) = real.ancestors().find_map(|dir| Some((dir, fs::metadata(dir.join(".git")).ok()?)))?;
@@ -204,12 +186,10 @@ fn git_folder(root: &Path) -> Option<PathBuf> {
     if meta.is_dir() {
         return Some(git);
     }
-    // The file holds one line; anything much longer is something else.
     let text = (meta.is_file() && meta.len() < 1 << 16).then(|| fs::read_to_string(&git).ok())??;
     Some(root.join(text.strip_prefix("gitdir:")?.trim()))
 }
 
-/// The lock of a git that was killed. One dated in the future is another computer's, whose clock is ahead: git is there.
 fn is_left(lock: &fs::DirEntry) -> bool {
     let date = lock.metadata().and_then(|meta| meta.modified());
     date.is_ok_and(|date| SystemTime::now().duration_since(date).is_ok_and(|age| age > LOCK_LEFT))

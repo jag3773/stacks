@@ -52,8 +52,6 @@ Each device has its own list of rules, one a line. Capitals do not count: `Draft
 | `larger:50MB` | large files |
 | `!Drafts/keep.md` | nothing: brings back what a rule above it left out |
 
-Capitals make no difference: `Drafts/` leaves out `drafts` too.
-
 What you change counts once you press Enter or **Done**; Escape leaves the rules as they were. What the rules let through is sent at once, and cannot be taken back from the bucket.
 
 The list starts with `.git`, `.trash/`, `.obsidian/` and temporary files. They are rules like the others: change or remove them. Stacks warns you if you remove the one for `.git`, because two devices that write in one repository soon damage it.
@@ -70,7 +68,7 @@ A file left out is not a file deleted. It stays on the disk where it is, and on 
 - If a large part of the vault disappears at once, as when a disk is not plugged in, nothing is deleted elsewhere. Stacks asks you first.
 - A folder of the vault that is a disk of its own, a USB disk or a network share, may be unplugged: what it held is not taken for deleted, and waits for it.
 
-Files over 32 MB come last, a part at a time, so that a film never holds back your notes. If the line drops, it goes on from there. If Stacks is closed meanwhile, that file starts again.
+Files over 32 MB are received last, a part at a time, so that a film on its way in never holds back your notes. If the line drops, it goes on from there. If Stacks is closed meanwhile, that file starts again. A large file on its way out does hold back what you write meanwhile, until it is sent.
 
 ### Beside git
 
@@ -146,7 +144,7 @@ Put the vault in a folder synced by iCloud, Dropbox, Google Drive or Syncthing. 
 
 ![The git sync: commit, then fetch, merge and push, again while the server rejects the push, three times at most](img/git-sync.svg)
 
-A message says what was sent and received, or why it failed. The sync button of the rail turns while it runs; a red dot says the last sync of this vault failed.
+A message says what was sent and received, or why it failed. The sync button, at the bottom of the panel or of the rail, turns while it runs; a red dot says the last sync of this vault failed.
 
 ### Conflicts
 

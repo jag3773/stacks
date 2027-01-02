@@ -16,7 +16,6 @@ use rustls::{
 
 use super::*;
 
-/// Made for these tests, for `localhost`; nothing else trusts it.
 const CERTIFICATE: &[u8] = include_bytes!("../../tests/fixtures/tls/certificate.der");
 const KEY: &[u8] = include_bytes!("../../tests/fixtures/tls/key.der");
 const LONG: Duration = Duration::from_secs(20);
@@ -25,17 +24,13 @@ const HYBRID: &dyn SupportedKxGroup = aws_lc_rs::kx_group::X25519MLKEM768;
 const X25519: &dyn SupportedKxGroup = aws_lc_rs::kx_group::X25519;
 const P256: &dyn SupportedKxGroup = aws_lc_rs::kx_group::SECP256R1;
 
-/// A server on this computer, and how many requests it read.
 struct Server {
     port: u16,
     asked: Arc<AtomicUsize>,
-    /// TLS connections begun.
     opened: Arc<AtomicUsize>,
 }
 
 impl Server {
-    /// Answers on each connection, for as long as it lasts: to `/echo` with what was sent, to `/long` with 2000 bytes, to
-    /// `/slow` with a byte now and then, to `/moved` with a redirection, to `/cut` with half an answer.
     fn start(groups: &[&'static dyn SupportedKxGroup], versions: &[&'static SupportedProtocolVersion]) -> Server {
         let mut provider = aws_lc_rs::default_provider();
         provider.kx_groups = groups.to_vec();
@@ -113,11 +108,9 @@ fn get(url: String) -> Request {
 
 #[test]
 fn the_key_is_agreed_by_x25519mlkem768_even_when_classical_is_allowed() {
-    // The server prefers the classical group: what counts is that both have the better one.
     let server = Server::start(&[HYBRID, X25519, P256], &[&TLS13, &TLS12]);
     for policy in [Policy::PostQuantum, Policy::AllowClassical] {
         let client = client(policy);
-        // The second one on the connection of the first.
         for _ in 0..2 {
             let answer = client.send(get(server.url("/echo"))).unwrap();
             assert_eq!((answer.status, answer.exchange), (200, Some(Exchange::PostQuantum)), "{policy:?}");
@@ -141,13 +134,11 @@ fn a_classical_server_is_used_when_the_user_allows_it_and_the_answer_says_so() {
     let server = Server::start(&[X25519], &[&TLS13]);
     let answer = client(Policy::AllowClassical).send(get(server.url("/echo"))).unwrap();
     assert_eq!((answer.status, answer.exchange), (200, Some(Exchange::Classical)));
-    // TLS 1.2 is not for sale.
     let old = Server::start(&[X25519], &[&TLS12]);
     let answer = client(Policy::AllowClassical).send(get(old.url("/echo")));
     assert!(matches!(answer, Err(Failure::Other(_))), "{answer:?}");
 }
 
-/// A mistake in the address must not send the user to the setting that lowers the protection.
 #[test]
 fn a_server_that_refuses_every_handshake_is_not_called_classical() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -159,7 +150,6 @@ fn a_server_that_refuses_every_handshake_is_not_called_classical() {
             stream.read_exact(&mut head).unwrap();
             let mut hello = vec![0; usize::from(u16::from_be_bytes([head[3], head[4]]))];
             stream.read_exact(&mut hello).unwrap();
-            // An alert, fatal, handshake_failure: what a shared host answers to a name it does not know.
             stream.write_all(&[21, 3, 3, 0, 2, 2, 40]).unwrap();
         }
     });
@@ -170,7 +160,6 @@ fn a_server_that_refuses_every_handshake_is_not_called_classical() {
 #[test]
 fn a_certificate_nobody_vouches_for_is_refused() {
     let server = Server::start(&[HYBRID], &[&TLS13]);
-    // The system does not know the certificate of the tests.
     let Ok(client) = Client::new(Policy::PostQuantum) else { return eprintln!("no list of certificates: skipped") };
     let answer = client.send(get(server.url("/echo")));
     assert!(matches!(answer, Err(Failure::Other(_))), "{answer:?}");
@@ -223,7 +212,6 @@ fn a_body_over_the_limit_or_cut_short_is_not_an_answer() {
 #[test]
 fn a_slow_or_silent_server_is_left_when_the_time_is_over() {
     let server = Server::start(&[HYBRID], &[&TLS13]);
-    // It takes the connection, and never answers the handshake.
     let silent = TcpListener::bind("127.0.0.1:0").unwrap();
     let silent = format!("https://localhost:{}/", silent.local_addr().unwrap().port());
     let start = Instant::now();
@@ -234,7 +222,6 @@ fn a_slow_or_silent_server_is_left_when_the_time_is_over() {
     assert!(start.elapsed() < Duration::from_secs(5));
 }
 
-/// A large file on a slow line has all the time it needs, and a line that died is not waited for that long.
 #[test]
 fn a_dead_line_is_told_from_a_slow_one() {
     let server = Server::start(&[HYBRID], &[&TLS13]);
@@ -244,7 +231,6 @@ fn a_dead_line_is_told_from_a_slow_one() {
     let start = Instant::now();
     let answer = client.send_within(get(silent), Duration::from_millis(300));
     assert!(matches!(answer, Err(Failure::Timeout)) && start.elapsed() < LONG, "{answer:?}");
-    // It sends a byte now and then: only the whole time ends it.
     let (start, all) = (Instant::now(), Duration::from_secs(2));
     let answer = client.send_within(Request { timeout: all, ..get(server.url("/slow")) }, Duration::from_millis(700));
     assert!(matches!(answer, Err(Failure::Timeout)) && start.elapsed() >= all, "{answer:?}");

@@ -1,6 +1,3 @@
-//! Operations on reference notes, ported from the plugin's `vault.test.ts` and `manual.test.ts`, and what
-//! must hold when names clash, files change under the library, or the disk refuses half way.
-
 #[path = "../common/mod.rs"]
 mod common;
 mod hooked;
@@ -25,7 +22,6 @@ use library::{
 };
 use logic::front::{PropertyValue, get_property};
 
-/// A library over a vault in memory, on the last day of January 2026.
 struct Setup {
     vault: Arc<Hooked>,
     clock: Arc<FixedClock>,
@@ -42,7 +38,6 @@ fn setup(files: &[(&str, &str)], change: impl FnOnce(&mut Settings)) -> Setup {
     Setup { vault, clock, library }
 }
 
-/// The same with the default settings.
 fn with(files: &[(&str, &str)]) -> Setup {
     setup(files, |_| {})
 }
@@ -52,7 +47,6 @@ impl Setup {
         self.vault.disk.text(p).unwrap_or_else(|| panic!("no {p} in {:?}", self.vault.disk.paths()))
     }
 
-    /// A property of a note as text.
     fn prop(&self, p: &str, key: &str) -> Option<String> {
         get_property(&self.text(p), key).map(|v| v.text())
     }
@@ -74,7 +68,6 @@ fn text(s: &str) -> PropertyValue {
     PropertyValue::from(s)
 }
 
-/// A book by Ada Lovelace, 1843.
 fn book(title: &str) -> ReferenceData {
     ReferenceData {
         kind: "book".into(),
@@ -87,7 +80,6 @@ fn book(title: &str) -> ReferenceData {
     }
 }
 
-/// The app runs the library on its background threads: nothing of it may be tied to one.
 #[test]
 fn the_library_and_its_work_can_go_to_any_thread() {
     fn any_thread<T: Send + 'static>(_: T) {}

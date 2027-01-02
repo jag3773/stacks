@@ -1,13 +1,8 @@
-//! The sheet of a pane: its tabs at the top, what it shows, and, under a note, one quiet line that
-//! says whether it is saved and how long it is, with the buttons that act on the whole note.
-
 use super::*;
 use crate::ui::widgets::{button, sheet, tip};
 
-/// Height of the status line, at scale 1.
 const STATUS: f32 = 32.;
 
-/// Where the text of a note stands: on disk, on its way there, or stuck.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Saved {
     Yes,
@@ -26,7 +21,6 @@ impl Saved {
 }
 
 impl Shell {
-    /// What the status line says of the active pane; nothing for a page still empty.
     pub(super) fn saved(&self) -> Option<Saved> {
         let pane = self.pane();
         match (pane.dirty, pane.stuck) {
@@ -36,8 +30,6 @@ impl Shell {
         }
     }
 
-    /// The sheet of a pane, tabs at the top and status line at the bottom. `lit`: the active one
-    /// of several, marked by a ring.
     pub(super) fn pane_sheet(
         &self,
         group: usize,
@@ -58,7 +50,6 @@ impl Shell {
             .child(tabs)
             .child(area)
             .children(status)
-            // A 1 px ring around its sheet, the accent at 30 %. Alone, a pane needs none.
             .when(lit, |d| {
                 d.child(
                     div()
@@ -73,7 +64,6 @@ impl Shell {
             .into_any_element()
     }
 
-    /// The status line of the active pane (`in_pane`), under a note, its board or a picture.
     pub(super) fn render_status(&self, group: usize, cx: &mut Context<Self>) -> Option<Div> {
         let t = self.theme;
         let board = self.board_shown(cx);
@@ -135,7 +125,6 @@ impl Shell {
                         .debug_selector(|| "copy-all".into())
                         .size(t.px(28.))
                         .tooltip(tip(tr("Share / Export", "Partager / Exporter"), keys::of(cx, &ShareDocument), t))
-                        // The menu is for the document above the button, whatever pane has the keys.
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.keys_to(group, window, cx);
                             this.show_share(window, cx)
@@ -145,7 +134,6 @@ impl Shell {
         Some(line)
     }
 
-    /// Where Stacks Sync is, in a word: a click shows the settings that say more.
     fn sync_line(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let (t, said) = (self.theme, self.stacks_said()?);
         let line = div().id("status-sync").debug_selector(|| "status-sync".into());
@@ -156,8 +144,6 @@ impl Shell {
         Some(line.child(text).on_click(cx.listener(|this, _, window, cx| this.show_stacks(window, cx))))
     }
 
-    /// A button of pane `group` was clicked: what follows is for that pane. A button does not take the keys from
-    /// another pane by itself, and a gesture acts on the pane that has them. True if they were elsewhere.
     pub(super) fn keys_to(&mut self, group: usize, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let elsewhere = self.group() != group;
         if elsewhere {
@@ -166,7 +152,6 @@ impl Shell {
         elsewhere
     }
 
-    /// Opens and closes the comments of the note, with their number, whether they show or not.
     fn comments_button(&self, count: usize, cx: &mut Context<Self>) -> Stateful<Div> {
         let (t, group) = (self.theme, self.group());
         button("comments-toggle", "i-chat.svg", !self.comments_shut, t)
@@ -184,21 +169,18 @@ impl Shell {
                     .text_color(if self.comments_shut { t.soft } else { t.accent })
                     .child(render::badge_label(count)),
             )
-            // Only the pane with the keys shows its comments: those of another one open, even if some were shown.
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.comments_shut = !this.keys_to(group, window, cx) && !this.comments_shut;
                 cx.notify();
             }))
     }
 
-    /// A note that is a kanban board: from the board to its text, and back.
     fn board_button(&self, board: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let (t, group) = (self.theme, self.group());
         let said = if board { tr("Show the text", "Voir le texte") } else { tr("Show the board", "Voir le tableau") };
         button("board-toggle", "board.svg", board, t)
             .debug_selector(|| "board-toggle".into())
             .tooltip(tip(said, String::new(), t))
-            // On the board the button says what it does.
             .when(board, |d| d.w_auto().px_2().gap_1().text_color(t.accent).child(tr("Text", "Texte")))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.keys_to(group, window, cx);

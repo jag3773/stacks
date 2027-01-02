@@ -1,5 +1,3 @@
-//! The network, PDFium and the clock.
-
 use std::time::{Duration, Instant};
 
 use futures::future::join_all;

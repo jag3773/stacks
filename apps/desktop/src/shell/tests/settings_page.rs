@@ -1,6 +1,3 @@
-//! The settings page: opened with Ctrl+, as a tab, walked section by section with the keys, a value
-//! changed and found in the `settings` file, a search across sections, and the tab kept across a restart.
-
 use super::*;
 use crate::shell::settings_page::{self as page, Row, Section};
 use platform::config;
@@ -17,15 +14,13 @@ fn the_settings_are_a_tab_walked_by_keyboard(cx: &mut TestAppContext) {
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Alpha.md"), window, cx));
     cx.run_until_parked();
 
-    // Ctrl+, opens it as a tab of its own, next to the note, with the keys.
     cx.simulate_keystrokes("secondary-,");
     settle(cx);
     let (tabs, on_page) = shell.read_with(cx, |s, _| (s.groups[0].tabs.len(), s.pane().settings()));
     assert_eq!((tabs, on_page), (2, true), "the settings open as a second tab");
     assert!(cx.update(|window, cx| shell.read(cx).settings.focus.is_focused(window)), "the page has the keys");
     assert!(cx.debug_bounds("settings-row-theme").is_some(), "Appearance first, with the theme");
-    assert_eq!(shell.read_with(cx, |s, cx| s.tab_name(s.active, cx)), "Réglages");
-    // Ctrl+, again brings the same tab back, it does not open a second one.
+    assert_eq!(shell.read_with(cx, |s, cx| s.tab_name(s.active, cx)), "Settings");
     shell.update_in(cx, |s, window, cx| {
         let note = s.groups[0].tabs[0];
         s.focus_pane(note, window, cx);
@@ -34,7 +29,6 @@ fn the_settings_are_a_tab_walked_by_keyboard(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(shell.read_with(cx, |s, _| (s.groups[0].tabs.len(), s.pane().settings())), (2, true));
 
-    // Down walks the rows, into the next section at the end of one; Up comes back.
     cx.simulate_keystrokes("down");
     assert_eq!(sel(&shell, cx), (Section::Appearance, Some(Row::Theme)));
     let appearance = Row::ALL.iter().filter(|r| r.section() == Section::Appearance).count();
@@ -45,7 +39,6 @@ fn the_settings_are_a_tab_walked_by_keyboard(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("up");
     assert_eq!(sel(&shell, cx), (Section::Appearance, Some(Row::Motion)));
 
-    // Tab goes through every section and comes back to the first; each one shows its rows.
     cx.simulate_keystrokes("tab");
     for section in Section::ALL.iter().skip(1).chain(Section::ALL.iter().take(1)) {
         settle(cx);
@@ -62,7 +55,6 @@ fn the_settings_are_a_tab_walked_by_keyboard(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("shift-tab");
     assert_eq!(sel(&shell, cx), (Section::Appearance, Some(Row::Theme)));
 
-    // A value changed with the keys: applied at once, saved in the file.
     shell.update(cx, |s, cx| s.show_section(Section::Editor, cx));
     cx.simulate_keystrokes("down");
     assert_eq!(sel(&shell, cx).1, Some(Row::Page));
@@ -78,7 +70,6 @@ fn the_settings_are_a_tab_walked_by_keyboard(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     assert!(shell.read_with(cx, |s, _| s.theme.bar), "Enter turns it back on");
 
-    // A click on a theme card: the window and the page restyle at once.
     shell.update(cx, |s, cx| s.show_section(Section::Appearance, cx));
     settle(cx);
     let dracula = 1 + THEMES.iter().position(|t| t.0 == "Dracula").unwrap();
@@ -90,7 +81,6 @@ fn the_settings_are_a_tab_walked_by_keyboard(cx: &mut TestAppContext) {
     let bg = shell.read_with(cx, |s, _| s.theme.bg);
     assert_eq!(bg, gpui::Hsla::from(gpui::rgb(THEMES[dracula - 1].1[0])));
 
-    // A letter typed on the page starts a search across every section; Enter picks the first row found.
     cx.simulate_keystrokes("a n i m");
     settle(cx);
     assert_eq!(shell.read_with(cx, |s, cx| s.settings_rows(cx)), vec![Row::Motion], "only the animations");
@@ -100,18 +90,15 @@ fn the_settings_are_a_tab_walked_by_keyboard(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("space");
     assert!(config::load(config::File::Settings).contains("motion=off\n"));
 
-    // The file edited by hand: opening the page again shows what it says.
     let edited = config::load(config::File::Settings).replace("theme=Dracula", "theme=Nord");
     config::save(config::File::Settings, &edited).unwrap();
     cx.simulate_keystrokes("secondary-,");
     settle(cx);
     assert_eq!(shell.read_with(cx, |s, _| s.prefs.theme.clone()), "Nord");
 
-    // The tab is kept with the layout, and restored as the settings.
     let state = shell.read_with(cx, |s, _| s.panes_state());
     assert!(state.contains(page::TAB), "{state}");
 
-    // Escape clears the search, then closes the tab: the note is back.
     cx.simulate_keystrokes("escape");
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.pane().settings()), "the first Escape clears the search");
@@ -149,13 +136,11 @@ fn the_rail_gear_and_the_palette_open_it(cx: &mut TestAppContext) {
     cx.simulate_click(at, gpui::Modifiers::none());
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.pane().settings()));
-    // Typed on the page: a search; Tab leaves the field for the first setting found.
     cx.simulate_keystrokes("d r a c");
     assert!(cx.update(|window, cx| !shell.read(cx).settings.focus.is_focused(window)), "the field has the keys");
     cx.simulate_keystrokes("tab");
     assert_eq!(sel(&shell, cx).1, Some(Row::Theme));
     assert!(cx.update(|window, cx| shell.read(cx).settings.focus.is_focused(window)), "back on the rows");
-    // The agents' section: the configuration to copy names this program, read-only when asked.
     shell.update(cx, |s, cx| s.show_section(Section::Agents, cx));
     settle(cx);
     let at = cx.debug_bounds("settings-access-read-only").expect("read only").center();
@@ -186,15 +171,12 @@ fn narrow_and_large_nothing_is_cut(cx: &mut TestAppContext) {
                 );
             }
         }
-        // Narrow: the sections go above the rows instead of beside them.
         let (nav, content) =
             (cx.debug_bounds("settings-sections").unwrap(), cx.debug_bounds("settings-content").unwrap());
         assert_eq!(nav.bottom() <= content.top(), width < 500., "{width} px: sections above when narrow");
     }
 }
 
-/// A row's line never runs under its control: the control is beside the text or under it, at every
-/// width.
 #[gpui::test]
 fn a_line_never_runs_under_its_control(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "settings-overlap");
@@ -226,7 +208,6 @@ fn a_line_never_runs_under_its_control(cx: &mut TestAppContext) {
     }
 }
 
-/// What agents may do is kept like any other setting, and its arrows go the way its choices are drawn.
 #[gpui::test]
 fn what_agents_may_do_is_kept(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "settings-agents");
@@ -237,14 +218,12 @@ fn what_agents_may_do_is_kept(cx: &mut TestAppContext) {
     cx.simulate_click(at, gpui::Modifiers::none());
     settle(cx);
     assert!(config::load(config::File::Settings).contains("agents=read-only\n"));
-    // Left: « Lecture et écriture », drawn first. Right: back.
     cx.simulate_keystrokes("left");
     assert!(!config::load(config::File::Settings).contains("agents="));
     cx.simulate_keystrokes("right");
     assert!(config::load(config::File::Settings).contains("agents=read-only\n"));
 }
 
-/// The fields on screen follow the theme and the text size: what they show of the cursor and the selection is theirs.
 #[gpui::test]
 fn the_fields_on_screen_follow_the_theme(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = start(cx, "settings-fields");

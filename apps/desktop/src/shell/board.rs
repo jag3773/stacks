@@ -1,5 +1,3 @@
-//! The kanban board of a note, drawn and edited in place of its text.
-
 use crate::views::editor::{Redo, Undo};
 use gpui::{App, ClickEvent, Context, CursorStyle, DragMoveEvent, Focusable, Window, canvas, div, prelude::*, px};
 use logic::lang::tr;
@@ -9,12 +7,10 @@ use crate::views::field::{Field, FieldEvent};
 use crate::views::kanban::*;
 
 impl Shell {
-    /// The open note is shown as a board: it is one, and its text was not asked for.
     pub(super) fn board_shown(&self, cx: &gpui::App) -> bool {
         self.pane().shows_note() && !self.pane().board.shows_text() && is_board(self.pane().editor.read(cx).text())
     }
 
-    /// Switches from the board to the note's text, and back; the choice holds while it stays open.
     pub(super) fn toggle_board(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.keep_field(cx);
         if self.pane_mut().board.toggle_text() {
@@ -23,18 +19,14 @@ impl Shell {
         cx.notify();
     }
 
-    /// Applies a gesture made on the board to the note's text: it is undone like a keystroke.
     pub(super) fn board_edit(&mut self, change: impl Fn(&str) -> Option<String>, cx: &mut Context<Self>) {
         let old = self.pane().editor.read(cx).text();
         if let Some(text) = change(old).filter(|text| text != old) {
             self.pane().editor.update(cx, |e, cx| e.rewrite(&text, cx));
-            // The editor says so too, but only later: the note may be saved and left before that.
             self.pane_mut().dirty = true;
         }
     }
 
-    /// Opens an input field in the board: a card or a title to rewrite, one more card or
-    /// column. The one that was open is confirmed first.
     pub(super) fn board_write(&mut self, slot: Slot, window: &mut Window, cx: &mut Context<Self>) {
         self.board_commit(false, window, cx);
         let Some(text) = slot.text(self.pane().editor.read(cx).text()) else {
@@ -53,7 +45,6 @@ impl Shell {
         })
         .detach();
         window.focus(&field.focus_handle(cx), cx);
-        // The column being added is at the end of the board: it scrolls to it.
         if slot == Slot::NewColumn {
             self.pane().board.scroll().scroll_to_item(columns(self.pane().editor.read(cx).text()).len());
         }
@@ -61,8 +52,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Confirms what is written in the open field. After a card added with Enter
-    /// (`again`), the field reopens for the next one: chain them without reaching for the mouse.
     pub(super) fn board_commit(&mut self, again: bool, window: &mut Window, cx: &mut Context<Self>) {
         match self.keep_field(cx) {
             None => {}
@@ -71,8 +60,6 @@ impl Shell {
         }
     }
 
-    /// The open field closes, and what is typed in it goes to the note. Says where it was, and whether it had text.
-    /// Whatever leaves the board calls it: the keys go where that sends them.
     pub(super) fn keep_field(&mut self, cx: &mut Context<Self>) -> Option<(Slot, bool)> {
         let (slot, field) = self.pane_mut().board.take_field()?;
         let typed = field.read(cx).text().to_string();
@@ -91,8 +78,6 @@ impl Shell {
         Some((slot, written))
     }
 
-    /// The note, which said `old`, was changed by another program: the field that was open stays, on its own card or
-    /// column. That one gone, what is typed becomes a new one, and with nothing typed the field closes.
     pub(super) fn follow_field(&mut self, open: Option<(Slot, Entity<Field>)>, old: &str, cx: &mut Context<Self>) {
         let Some((was, field)) = open else { return };
         let new = self.pane().editor.read(cx).text();
@@ -100,7 +85,6 @@ impl Shell {
         let slot = was.follow(old, new).or_else(|| typed.then(|| was.instead(old, new)));
         let board = &mut self.pane_mut().board;
         if slot != Some(was) {
-            // The spot the keys were on may be another card now.
             board.set_at(None);
         }
         if let Some(slot) = slot {
@@ -109,7 +93,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// `keep_field` for the boards in sight a moment ago, where a page or a picture now is.
     pub(super) fn keep_hidden_fields(&mut self, cx: &mut Context<Self>) {
         for tab in self.groups.iter().map(|group| group.shown).collect::<Vec<_>>() {
             self.in_pane(tab, |this| {
@@ -120,20 +103,16 @@ impl Shell {
         }
     }
 
-    /// Undo and redo change the board under the open field, which would then be written in another card: it closes first,
-    /// and what it adds is the first step undone.
     fn board_step(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.board_commit(false, window, cx);
         self.pane().editor.update(cx, |e, cx| if back { e.undo(cx) } else { e.redo(cx) });
     }
 
-    /// An arrow on the board: the keys go from spot to spot, and the board scrolls to it.
     fn board_walk(&mut self, by: (isize, isize), cx: &mut Context<Self>) {
         if self.pane().board.field().is_some() {
             return;
         }
         let counts: Vec<usize> = columns(self.pane().editor.read(cx).text()).iter().map(|c| c.cards.len()).collect();
-        // The first arrow lands on the first card, or the first title.
         let at = match self.pane().board.at() {
             Some(at) => walk(&counts, at, by),
             None => walk(&counts, (0, 1), (0, 0)),
@@ -143,7 +122,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Alt+arrow: the card the keys are on goes along, and the keys with it.
     fn board_carry(&mut self, by: (isize, isize), cx: &mut Context<Self>) {
         let Some(at) = self.pane().board.at().filter(|_| self.pane().board.field().is_none()) else { return };
         if let Some((text, spot)) = carry(self.pane().editor.read(cx).text(), at, by) {
@@ -154,7 +132,6 @@ impl Shell {
         }
     }
 
-    /// What the spot the keys are on is: a title, a card, "Add a card", "Add a column".
     fn board_slot(&self, cx: &App) -> Option<Slot> {
         let (c, r) = self.pane().board.at().filter(|_| self.pane().board.field().is_none())?;
         let all = columns(self.pane().editor.read(cx).text());
@@ -166,25 +143,20 @@ impl Shell {
         })
     }
 
-    /// Delete: the card the keys are on, or the column whose title they are on, with its cards.
-    /// Undone like any gesture of the board.
     fn board_remove(&mut self, cx: &mut Context<Self>) {
         match self.board_slot(cx) {
             Some(Slot::Card(c, i)) => self.board_edit(|text| retitle(text, (c, i), ""), cx),
             Some(Slot::Column(c)) => self.board_edit(|text| remove_column(text, c), cx),
             _ => return,
         }
-        // The keys stay where they were, inside what is left.
         let counts: Vec<usize> = columns(self.pane().editor.read(cx).text()).iter().map(|c| c.cards.len()).collect();
         let at = self.pane().board.at().map(|at| walk(&counts, at, (0, 0)));
         self.pane_mut().board.set_at(at);
         cx.notify();
     }
 
-    /// The column goes with its cards: the message says how to have it back.
     fn board_drop_column(&mut self, c: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.board_edit(|text| remove_column(text, c), cx);
-        // The keys that undo go to the board.
         window.focus(self.pane().board.focus(), cx);
         let undo = crate::ui::keys::of(cx, &Undo);
         let gone = tr("Column removed with its cards", "Colonne supprimée avec ses cartes");
@@ -193,20 +165,13 @@ impl Shell {
         cx.notify();
     }
 
-    /// Space on a card: checks it, or unchecks it.
     fn board_tick(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(Slot::Card(c, i)) = self.board_slot(cx) else { return false };
         self.board_edit(|text| tick(text, (c, i)), cx);
         true
     }
 
-    /// The board, in place of the note. A grabbed card leaves its place and follows the
-    /// pointer; a dotted slot opens where it would land, between two cards or
-    /// at the bottom of a column. A click on its checkbox ticks it, a double-click rewrites it in place
-    /// (emptied, it is removed). "+" adds a card, or a column. The keys do the same: arrows go from
-    /// spot to spot, Alt+arrows carry the card, Enter writes, Space ticks, Delete removes.
     pub(super) fn render_board(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        // The pane this board occupies: gestures starting from it, later, target it.
         let (pane, group) = (self.active, self.group());
         let t = self.theme;
         let text = self.pane().editor.read(cx).text().to_string();
@@ -214,10 +179,8 @@ impl Shell {
         let field_at = |slot: Slot| writing.as_ref().filter(|(open, _)| *open == slot).map(|(_, field)| field.clone());
         let all = columns(&text);
         let drag = self.pane().board.drag().filter(|_| cx.has_active_drag());
-        // The spot the keys are on: the same look as a chosen row elsewhere.
         let keys = self.pane().board.at();
         let lit = |spot: (usize, usize)| keys == Some(spot);
-        // The slot the held card would take: its exact size, empty.
         let held = drag
             .and_then(|(from, _)| all.get(from.0)?.cards.get(from.1))
             .map(|card| (card.text.to_string(), card.done));
@@ -231,7 +194,6 @@ impl Shell {
                     .into_any_element(),
             )
         };
-        /// A double-click opens the input field at this spot.
         fn twice(slot: Slot, cx: &mut Context<Shell>) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
             cx.listener(move |this, e: &ClickEvent, window, cx| {
                 if e.click_count() >= 2 {
@@ -248,7 +210,6 @@ impl Shell {
                 if drag.is_some_and(|(_, to)| to == from) {
                     cards.extend(place());
                 }
-                // The held card has left its column: it is under the pointer.
                 if drag.is_some_and(|(held, _)| held == from) {
                     continue;
                 }
@@ -305,7 +266,6 @@ impl Shell {
                     .on_click(twice(Slot::Column(c), cx))
                     .into_any_element(),
             };
-            // At the bottom of the column: the card being written, otherwise a way to add one.
             let add = match field_at(Slot::New(c)) {
                 Some(field) => card_box(t).shadow(t.lifted()).border_color(t.accent).child(field).into_any_element(),
                 None => div()
@@ -343,7 +303,6 @@ impl Shell {
                             this.board_drop_column(c, window, cx)
                         })),
                 );
-            // The width of a card, measured when drawing: the held one keeps its own.
             let width = self.pane().board.card().clone();
             let measure = canvas(move |bounds, _, _| width.set(bounds.size.width), |_, _, _, _| ())
                 .absolute()
@@ -351,15 +310,12 @@ impl Shell {
                 .left_2()
                 .right_2()
                 .h_0();
-            // The column fills the board's height: its cards scroll inside it, and the room under them
-            // is part of it, so a card dropped there lands in this column.
             let body = div()
                 .id(("column-body", c))
                 .flex()
                 .flex_col()
                 .gap_2()
                 .min_h_0()
-                // Room for the cards' shadows, which the scroll would clip.
                 .p(t.px(4.))
                 .m(t.px(-4.))
                 .overflow_y_scroll()
@@ -382,7 +338,6 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    // On the title, the held card aims at the top of the column; below the cards, the bottom.
                     .child(head.on_drag_move(aim(pane, c, 0, false, cx)))
                     .child(body)
                     .child(rest),
@@ -400,7 +355,6 @@ impl Shell {
                 .flex()
                 .child(field)
                 .into_any_element(),
-            // No column at all: a lone « + » would float in the empty page, so the board says what it lacks.
             None if all.is_empty() => div()
                 .debug_selector(|| "board-empty".into())
                 .flex_1()
@@ -434,7 +388,6 @@ impl Shell {
                 }))
                 .into_any_element(),
         };
-        // The title, and what is left to do: the pattern a table's header takes too.
         let (open, done) = tally(&all);
         let name = heading(&text)
             .map(str::to_string)
@@ -461,7 +414,6 @@ impl Shell {
                 }
             }))
             .on_action(cx.listener(|this, _: &CardRemove, _, cx| this.board_remove(cx)))
-            // Space is a key, not a shortcut: typed in a card being written, it is a space.
             .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, window, cx| {
                 if e.keystroke.key == "space"
                     && !e.keystroke.modifiers.modified()
@@ -471,8 +423,6 @@ impl Shell {
                     cx.stop_propagation();
                 }
             }))
-            // The held card is out of the board: its slot goes back where it came from, and dropping it
-            // there moves nothing.
             .on_drag_move(cx.listener(move |this, e: &DragMoveEvent<Dragged>, _, cx| {
                 let from = e.drag(cx).from;
                 if e.drag(cx).pane != pane || pane >= this.panes.len() {
@@ -482,9 +432,6 @@ impl Shell {
                     this.panes[pane].board.set_drag(Some((from, from)));
                     cx.notify();
                 }
-                // Held near the left or right edge, the board scrolls toward it, faster closer to it.
-                // ponytail: it scrolls as the pointer moves; held still at the edge, it waits for the
-                // next move. A timer would keep it going.
                 let (x, edge) = (e.event.position.x, px(48.));
                 let step = if x < e.bounds.left() + edge {
                     (e.bounds.left() + edge - x).min(edge)
@@ -509,7 +456,6 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(t.px(16.))
-            // A click elsewhere confirms what was being written; the keys' spot goes with the mouse.
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
@@ -517,7 +463,6 @@ impl Shell {
                     this.board_commit(false, window, cx)
                 }),
             )
-            // The dropped card, wherever on the board, goes to the slot opened for it.
             .on_drop(cx.listener(move |this, dragged: &Dragged, _, cx| {
                 if dragged.pane == pane && pane < this.panes.len() {
                     this.in_pane(pane, |this| {
@@ -543,8 +488,6 @@ impl Shell {
             )
     }
 }
-/// While a card is held, the pointer over this zone says where it would land: before the
-/// card of rank `i` in column `c`, or after it if it is in its lower half (`halves`).
 pub(super) fn aim(
     pane: usize,
     c: usize,

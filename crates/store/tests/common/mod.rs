@@ -1,5 +1,4 @@
-//! What the tests of the store share: a copy of the fixture vault, and numbers drawn from a seed.
-#![allow(dead_code)] // each test file uses its part
+#![allow(dead_code)]
 
 use std::{
     fs,
@@ -20,8 +19,6 @@ pub fn paths(list: &[VaultPath]) -> Vec<&str> {
     list.iter().map(|p| p.as_str()).collect()
 }
 
-/// A copy of the fixture vault, with the files that git or a disk could change written here: accents both
-/// ways, CRLF, a byte-order mark, a note of 2 MB.
 pub fn fixture(name: &str) -> TempDir {
     let root = TempDir::new(name);
     copy(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/vault"), &root);
@@ -55,7 +52,6 @@ pub fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// Every file under `dir`, hidden ones included, with its bytes.
 pub fn bytes(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     let mut all = Vec::new();
     let mut dirs = vec![dir.to_path_buf()];
@@ -73,7 +69,6 @@ pub fn bytes(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     all
 }
 
-/// A copy of the fixture vault and a place for its index.
 pub struct Setup {
     pub root: TempDir,
     pub cache: TempDir,
@@ -82,13 +77,11 @@ pub struct Setup {
 
 pub fn setup(name: &str) -> Setup {
     let root = fixture(name);
-    // Parsed at each build, it would be most of the time of these tests.
     fs::remove_file(root.join("Big.md")).unwrap();
     let vault = Vault::open(&root).unwrap();
     Setup { cache: TempDir::new(&format!("{name}-cache")), vault, root }
 }
 
-/// The same from a few files instead of the fixtures.
 pub fn small(name: &str, files: &[(&str, &str)]) -> Setup {
     let root = TempDir::new(name);
     for (file, text) in files {
@@ -104,27 +97,23 @@ impl Setup {
     }
 }
 
-/// The two dumps are the same; if not, says which lines differ.
 #[track_caller]
 pub fn same_dump(is: &str, should: &str, when: &str) {
     let only = |a: &str, b: &str| a.lines().filter(|l| !b.lines().any(|m| m == *l)).collect::<Vec<_>>().join("\n");
     assert!(is == should, "{when}\nonly in this index:\n{}\nmissing from it:\n{}", only(is, should), only(should, is));
 }
 
-/// Another program writes a file.
 pub fn write(root: &Path, file: &str, text: impl AsRef<[u8]>) {
     let path = root.join(file);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
 }
 
-/// Moves the date of a file by some seconds, content untouched.
 pub fn touch(path: &Path, seconds: u64) {
     let later = fs::metadata(path).unwrap().modified().unwrap() + std::time::Duration::from_secs(seconds);
     fs::File::options().write(true).open(path).unwrap().set_modified(later).unwrap();
 }
 
-/// Numbers that look drawn at random and are the same at each run (xorshift).
 pub struct Draw(pub u64);
 
 impl Draw {
@@ -140,7 +129,6 @@ impl Draw {
     }
 }
 
-/// A vault open for sync.
 pub fn synced(name: &str, files: &[(&str, &str)]) -> (TempDir, Vault) {
     let root = TempDir::new(name);
     files.iter().for_each(|(file, text)| write(&root, file, text));
@@ -152,7 +140,6 @@ pub fn sum(bytes: impl AsRef<[u8]>) -> [u8; 32] {
     Sha256::digest(bytes).into()
 }
 
-/// A text received from another device.
 pub fn receive(vault: &Vault, at: &str, text: &str, over: Option<&str>, ms: i64) -> Result<store::Stamp, StoreError> {
     let mut file = vault.stage(&path(at))?;
     file.write_all(text.as_bytes()).unwrap();

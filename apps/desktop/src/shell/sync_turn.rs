@@ -1,14 +1,9 @@
-//! Who may work on a synced folder: one at a time in this program, and nobody starts its sync while it is being set up,
-//! left, or given another key.
-
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::*;
 
-/// How often a folder in use is asked for again.
 const ASK: Duration = Duration::from_millis(100);
 
-/// Work that ends in another state of the folder's sync. It may outlive the vault being open.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Claim {
     SettingUp,
@@ -27,7 +22,6 @@ impl Claim {
 }
 
 struct Desk {
-    /// The folders being synced, until the last file of each is in place.
     held: Vec<PathBuf>,
     claims: Vec<(PathBuf, Claim)>,
 }
@@ -38,12 +32,10 @@ fn desk() -> MutexGuard<'static, Desk> {
     DESK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// One name for a folder, whatever way leads to it.
 pub(super) fn real(root: &Path) -> PathBuf {
     platform::real::real(root)
 }
 
-/// The right to work on a folder.
 pub(super) struct Turn(PathBuf);
 
 impl Turn {
@@ -56,8 +48,6 @@ impl Turn {
         Some(Turn(root.to_path_buf()))
     }
 
-    /// Waits for the one before, which may be inside a request that no network answers. No thread is held meanwhile,
-    /// and dropping the task gives up.
     pub(super) async fn wait(root: &Path, cx: &mut gpui::AsyncApp) -> Turn {
         let root = real(root);
         loop {
@@ -75,11 +65,9 @@ impl Drop for Turn {
     }
 }
 
-/// Until it is dropped, `Shell::start_stacks` leaves the folder alone. Who drops it opens the sync again.
 pub(super) struct Claimed(PathBuf);
 
 impl Claimed {
-    /// `None`: another claim is on the folder.
     pub(super) fn new(root: &Path, claim: Claim) -> Option<Claimed> {
         let root = real(root);
         let mut desk = desk();
@@ -97,9 +85,7 @@ impl Drop for Claimed {
     }
 }
 
-/// What is under way in a folder.
 pub(super) fn claim_on(root: &Path) -> Option<Claim> {
-    // Asked at each drawing: the disk is not, most of the time.
     if desk().claims.is_empty() {
         return None;
     }
@@ -108,12 +94,10 @@ pub(super) fn claim_on(root: &Path) -> Option<Claim> {
 }
 
 impl Shell {
-    /// What is under way in this vault and ends in another state of its sync.
     pub(super) fn claimed(&self) -> Option<Claim> {
         self.vault.as_deref().and_then(claim_on)
     }
 
-    /// The same, said to the user: nothing else starts.
     pub(super) fn say_claimed(&mut self, cx: &mut Context<Self>) -> bool {
         let claim = self.claimed();
         if let Some(claim) = claim {

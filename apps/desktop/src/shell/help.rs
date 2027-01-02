@@ -1,38 +1,24 @@
-//! The help panel: every shortcut by section, searchable, and editable in place.
-
 use super::*;
 use platform::config;
 
-/// The help panel: open or not, its search field, the row picked with the keyboard, and the
-/// shortcut being typed.
 #[derive(Default)]
 pub(super) struct Help {
     pub(super) open: bool,
-    /// Search field of the help panel, while it is open.
     pub(super) find: Option<Entity<field::Field>>,
-    /// The help row picked with the keyboard, and the shortcut being typed.
     pub(super) sel: Option<&'static str>,
     pub(super) edit: Option<KeyEdit>,
-    /// Receives each keystroke before shortcuts, for the one being awaited.
     pub(super) key_tap: Option<gpui::Subscription>,
-    /// The list of sections, for the table of contents to scroll it.
     pub(super) scroll: gpui::ScrollHandle,
-    /// The sections and the width of the last frame that drew them as they are: the sections far
-    /// from the window are then drawn as empty boxes of their measured height (`render_help`).
     pub(super) laid: std::cell::RefCell<Option<(Vec<&'static str>, gpui::Pixels)>>,
-    /// The picked row has just changed: the list scrolls to it when it is next drawn.
     pub(super) follow: std::rc::Rc<std::cell::Cell<bool>>,
 }
 
-/// What prevents keys from becoming a shortcut as they are.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum KeyIssue {
-    /// Already taken by these actions: to replace, or to leave.
     Taken(Vec<&'static str>),
     Refused(&'static str),
 }
 
-/// A shortcut awaited in the help panel: the next keystroke becomes it.
 pub(super) struct KeyEdit {
     pub(super) action: &'static str,
     pub(super) keys: String,
@@ -41,7 +27,6 @@ pub(super) struct KeyEdit {
 
 pub(super) const KOFI: &str = "https://ko-fi.com/T6T01WC5ZC";
 
-/// What the help is about (see `Shell::looking_at`).
 enum Looking {
     Sheet,
     Drawing,
@@ -51,7 +36,6 @@ enum Looking {
 }
 
 impl Shell {
-    /// Shows or hides the shortcuts panel; focus follows.
     pub(super) fn set_help(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.help.open = open;
         self.help.find = None;
@@ -62,10 +46,8 @@ impl Shell {
             let theme = self.theme;
             let find = cx.new(|cx| field::Field::new("", theme, cx));
             cx.observe(&find, |_, _, cx| cx.notify()).detach();
-            // Escape clears the field, then closes the panel.
             cx.subscribe_in(&find, window, |this, find, event: &field::FieldEvent, window, cx| {
                 if let field::FieldEvent::Done = event {
-                    // Enter on the picked row: its keys are awaited.
                     if let Some(action) = this.help.sel.filter(|sel| this.help_actions(cx).contains(sel)) {
                         this.key_edit(action, cx);
                     }
@@ -83,19 +65,15 @@ impl Shell {
         } else if self.vault.is_none() {
             window.focus(&self.focus, cx);
         } else {
-            // To what the pane shows: given to the note, input would clear a table or a diagram.
             self.focus_pane(self.active, window, cx);
         }
         cx.notify();
     }
 
-    /// The actions of the rows the help shows, in order.
     pub(super) fn help_actions(&self, cx: &App) -> Vec<&'static str> {
         self.help_rows(cx).into_iter().flat_map(|(_, rows)| rows).filter_map(|row| row.action).collect()
     }
 
-    /// Up and down in the help: the picked row, among those whose keys can be changed; the list follows it
-    /// (see `keep_in_sight`).
     pub(super) fn help_step(&mut self, down: bool, cx: &mut Context<Self>) {
         let actions = self.help_actions(cx);
         let at = self.help.sel.and_then(|sel| actions.iter().position(|action| *action == sel));
@@ -110,8 +88,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Laid over the picked row: once after a step, it scrolls the list so that the row is in sight. Where the row
-    /// lies is known only when it is placed, so the scroll shows at the frame after.
     fn keep_in_sight(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let (scroll, follow, me) = (self.help.scroll.clone(), self.help.follow.clone(), cx.entity());
         let slack = self.theme.px(8.);
@@ -134,16 +110,12 @@ impl Shell {
         .size_full()
     }
 
-    /// Awaits the keys of the shortcut for `action`.
     pub(super) fn key_edit(&mut self, action: &'static str, cx: &mut Context<Self>) {
         self.help.sel = Some(action);
         self.help.edit = Some(KeyEdit { action, keys: String::new(), issue: None });
         cx.notify();
     }
 
-    /// A keystroke while a shortcut is awaited: it becomes the shortcut, except Escape (give up),
-    /// Backspace (no shortcut) and Enter on keys already taken (replace).
-    /// `false` when nothing is awaited: the keystroke goes on its way.
     pub(super) fn key_pressed(&mut self, stroke: &gpui::Keystroke, cx: &mut Context<Self>) -> bool {
         let Some(edit) = &self.help.edit else { return false };
         let (action, taken) = (edit.action, matches!(edit.issue, Some(KeyIssue::Taken(_))));
@@ -181,14 +153,12 @@ impl Shell {
         true
     }
 
-    /// "Replace": the proposed keys go to the action, those that had them lose them.
     pub(super) fn key_replace(&mut self, cx: &mut Context<Self>) {
         if let Some(KeyEdit { action, keys, issue: Some(KeyIssue::Taken(others)) }) = self.help.edit.take() {
             self.key_set(action, keys, &others, cx);
         }
     }
 
-    /// Gives `keys` to `action` (empty: no shortcut) and takes them from `losers`.
     pub(super) fn key_set(
         &mut self,
         action: &'static str,
@@ -199,7 +169,6 @@ impl Shell {
         let mut usual: Vec<String> =
             defaults().into_iter().filter(|bind| bind.action == action).map(|bind| bind.keys).collect();
         usual.dedup();
-        // Back to its original keys, or to none if it had none: nothing left to remember for this action.
         if usual == [keys.clone()] || usual.is_empty() && keys.is_empty() {
             self.changes.remove(action);
         } else {
@@ -220,7 +189,6 @@ impl Shell {
         self.keep(config::File::Keys, &keys::write(&self.changes), cx);
     }
 
-    /// Restores the original keys of one action, or of all.
     pub(super) fn key_reset(&mut self, action: Option<&'static str>, cx: &mut Context<Self>) {
         match action {
             Some(action) => drop(self.changes.remove(action)),
@@ -231,11 +199,9 @@ impl Shell {
         self.keep(config::File::Keys, &keys::write(&self.changes), cx);
     }
 
-    /// Applies `changes`: the bindings in effect change right away, without restarting.
     pub(super) fn rebind(&mut self, cx: &mut Context<Self>) {
         let open = editable();
         let defaults = defaults();
-        // The commands that have no key of their own, and that can be given one.
         let mut keyless: Vec<&'static str> =
             open.iter().copied().filter(|action| !defaults.iter().any(|bind| bind.action == *action)).collect();
         keyless.sort();
@@ -244,11 +210,9 @@ impl Shell {
         cx.notify();
     }
 
-    /// The help rows the search keeps.
     pub(super) fn help_rows(&self, cx: &App) -> keys::Sections {
         let query = self.help.find.as_ref().map(|find| find.read(cx).text().to_string()).unwrap_or_default();
         let mut sections = keys::filter(help_sections(&self.bound, &self.changes), &query);
-        // Opened on a table or a diagram, the panel starts with its keys.
         if let Some(at) = self.here(cx).and_then(|here| sections.iter().position(|(title, _)| *title == here)) {
             let first = sections.remove(at);
             sections.insert(0, first);
@@ -256,9 +220,6 @@ impl Shell {
         sections
     }
 
-    /// What the help and the palette are about: a CSV table, a diagram, nothing (a picture, a list
-    /// page, a board: no text under the cursor), a table of the note, or the note's block. One chain
-    /// for both, so that they agree (a board hides its text, so it no longer offers table help).
     fn looking_at(&self, cx: &App) -> Looking {
         if self.shown_sheet().is_some() {
             Looking::Sheet
@@ -273,7 +234,6 @@ impl Shell {
         }
     }
 
-    /// The help section about what is shown; none for an ordinary note, the help starts with notes.
     pub(super) fn here(&self, cx: &App) -> Option<&'static str> {
         match self.looking_at(cx) {
             Looking::Sheet => Some(tr("CSV tables", "Tableaux CSV")),
@@ -283,7 +243,6 @@ impl Shell {
         }
     }
 
-    /// The group of commands for what is being looked at, and its name for the palette field.
     pub(super) fn here_group(&self, cx: &App) -> (Option<commands::Group>, &'static str) {
         use commands::Group;
         match self.looking_at(cx) {
@@ -295,7 +254,6 @@ impl Shell {
         }
     }
 
-    /// `short`: the window is low, the "about" footer scrolls with the list instead of taking its place.
     pub(super) fn render_help(&self, short: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
         let rows = self.help_rows(cx);
@@ -355,11 +313,7 @@ impl Shell {
                 .find(|row| row.action == Some(action))
                 .map_or("", |row| row.effect)
         };
-        // Table of contents: one link per section, which scrolls the list to it; and how a shortcut is changed.
         let titles: Vec<&'static str> = rows.iter().map(|(title, _)| *title).collect();
-        // A frame costs about 50 us a row, 230 rows: only the sections near the window are built, the
-        // others are boxes of the height they had. Their heights are those of the frame before, so
-        // everything is built again when the sections, the search or the width changed.
         let view = self.help.scroll.bounds();
         let lazy = !asked
             && self
@@ -403,7 +357,6 @@ impl Shell {
                     && (row.action == self.help.sel
                         || self.help.edit.as_ref().is_some_and(|edit| Some(edit.action) == row.action))
             });
-            // An item's bounds are where it lies unscrolled: the offset brings them to the window.
             let shift = self.help.scroll.offset().y;
             if let Some(far) = self.help.scroll.bounds_for_item(i).filter(|at| {
                 lazy && !busy
@@ -421,10 +374,7 @@ impl Shell {
                 .children(rows.into_iter().map(|row| {
                     let edit = self.help.edit.as_ref().filter(|edit| Some(edit.action) == row.action);
                     let chosen = row.action.is_some() && row.action == self.help.sel;
-                    // The keys: a button when they can be changed, text otherwise.
                     let keys = match row.action {
-                        // Badges for real keys; a line of words ("Drag from the tree") or of
-                        // alternatives ("F3 / Enter") stays text.
                         None if row.keys.contains(' ') => div()
                             .w(t.px(156.))
                             .flex_none()
@@ -469,7 +419,6 @@ impl Shell {
                                 .when(row.changed && edit.is_none(), |d| d.child(reset))
                         }
                     };
-                    // Under the row being typed: what to do, or what is wrong.
                     let note = edit.map(|edit| match &edit.issue {
                         None => div().text_size(t.font_small()).text_color(t.soft).child(tr(
                             "Backspace: no shortcut · Esc: cancel",
@@ -516,7 +465,6 @@ impl Shell {
                         .children(note)
                 }))
         });
-        // About, at the foot of the panel: what the app is, and where to find it.
         let link = |id: &'static str, icon: &'static str, label: &'static str, url: &'static str| {
             div()
                 .id(id)
@@ -557,14 +505,12 @@ impl Shell {
             .occlude()
             .p_4()
             .flex()
-            // Pinned at the top: the search field does not move when the list gets shorter.
             .items_start()
             .justify_center()
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| this.set_help(false, window, cx)))
             .child(
                 crate::ui::widgets::floating(t)
                     .id("help")
-                    // Two columns if the window is wide enough, one otherwise.
                     .w(t.px(812.))
                     .max_w_full()
                     .max_h_full()
@@ -572,7 +518,6 @@ impl Shell {
                     .flex_col()
                     .overflow_hidden()
                     .text_size(t.font_body())
-                    // A click in the panel does not close it.
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_action(cx.listener(|this, _: &palette::Prev, _, cx| this.help_step(false, cx)))
                     .on_action(cx.listener(|this, _: &palette::Next, _, cx| this.help_step(true, cx)))

@@ -1,5 +1,3 @@
-//! The commands of Stacks Sync. The sync with git is another one, with its own command.
-
 use super::*;
 
 pub(super) fn rows() -> Vec<CommandSpec> {

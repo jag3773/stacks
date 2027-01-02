@@ -1,12 +1,9 @@
-//! One program at a time: a lock on a file, which ends with the process that holds it, however it ends.
-
 use std::{
     fs::{File, TryLockError},
     io,
     path::Path,
 };
 
-/// Holds the lock as long as what it returns is kept. `None`: another program has it, or this one already.
 pub fn take(path: &Path) -> io::Result<Option<File>> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;

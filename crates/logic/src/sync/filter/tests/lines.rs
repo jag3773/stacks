@@ -1,8 +1,5 @@
-//! One line at a time: what it matches, and what is refused.
-
 use super::*;
 
-/// Each pattern, what it matches, and what it does not. Unlike git, `a` and `A` are one letter.
 #[test]
 fn a_pattern_matches_as_in_gitignore() {
     let table: &[(&str, &[&str], &[&str])] = &[
@@ -48,12 +45,11 @@ fn a_pattern_matches_as_in_gitignore() {
         ("Été", &["Été/a.md", "E\u{301}te\u{301}", "été"], &["Ete"]),
         ("E\u{301}te\u{301}/", &["Été/a.md"], &["Été"]),
         ("日本*", &["日本語.md"], &["日曜.md"]),
-        ("Mes notes", &["Mes notes/a.md"], &["Mes", "notes"]),
+        ("My notes", &["My notes/a.md"], &["My", "notes"]),
     ];
     for (pattern, yes, no) in table {
         for p in *yes {
             assert!(!synced(&[pattern], p), "{pattern:?} leaves out {p:?}");
-            // `!` matches exactly the same.
             assert!(synced(&["*", &format!("!{pattern}")], p), "!{pattern:?} brings back {p:?}");
         }
         for p in *no {
@@ -126,9 +122,8 @@ fn a_line_that_means_nothing_is_refused_with_its_reason() {
         assert_eq!(e.line, line);
         assert!(!e.why.is_empty() && e.to_string().contains(e.why) && e.to_string().contains(line), "{e}");
     }
-    let said = || Rules::parse(["type:notes"]).unwrap_err().to_string();
-    assert_eq!(crate::lang::in_english(said), "\"type:notes\": the types are note, pdf, image, media and other");
-    // The longest there are, and the heaviest to match.
+    let said = Rules::parse(["type:notes"]).unwrap_err().to_string();
+    assert_eq!(said, "\"type:notes\": the types are note, pdf, image, media and other");
     let longest = ["?".repeat(1000), "[!é]".repeat(250), "[é-ü]".repeat(200), "a/".repeat(50), "**/a/".repeat(25)];
     for long in &longest {
         assert!(Rules::parse([long]).is_ok(), "{long}");

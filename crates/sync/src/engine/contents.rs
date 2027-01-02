@@ -1,5 +1,3 @@
-//! Reads contents back from the bucket: every piece is opened and checked by itself, and the file as a whole again.
-
 use std::collections::HashMap;
 
 use futures::{StreamExt, stream};
@@ -12,18 +10,14 @@ use crate::{
     model::{Hash, ObjectName, Piece, Version},
 };
 
-/// Requests under way at once.
 pub(super) const AT_ONCE: usize = 4;
-/// Two pieces of an object this close are read in one request: the bytes between cost less than another one.
 const GAP: u64 = 256 << 10;
-/// The most one request reads.
 const SPAN: u64 = 16 << 20;
 
 pub(super) fn object_key(vault: &crate::VaultId, object: &ObjectName) -> String {
     format!("stacks/{vault}/data/{object}")
 }
 
-/// Pieces of one object, side by side.
 struct Span<'a> {
     object: ObjectName,
     at: u64,
@@ -52,7 +46,6 @@ fn spans<'a>(pieces: impl IntoIterator<Item = &'a Piece>) -> Vec<Span<'a>> {
 }
 
 impl Engine {
-    /// The clear bytes of these pieces, or why some could not be asked for.
     pub(super) async fn gather(
         &self,
         pieces: impl IntoIterator<Item = &Piece>,
@@ -61,8 +54,6 @@ impl Engine {
         ended.map(|()| clear)
     }
 
-    /// The same, with what arrived before a failure. One that is missing, damaged or under an unknown key is not in the answer: the
-    /// file that needs it is the only one to suffer.
     pub(super) async fn gather_some(
         &self,
         pieces: impl IntoIterator<Item = &Piece>,
@@ -95,7 +86,6 @@ impl Engine {
         (clear, Ok(()))
     }
 
-    /// A whole content, for a merge or to show a file this device does not hold. At most `most` bytes.
     pub async fn content(&self, version: &Version, most: u64) -> Result<Vec<u8>, SyncError> {
         if version.size > most {
             return Err(SyncError::Bucket(crate::BucketError::TooLarge));
@@ -105,7 +95,6 @@ impl Engine {
     }
 }
 
-/// The content in one block, if every piece is there and they make what was announced.
 pub(super) fn whole(version: &Version, pieces: &HashMap<Hash, Vec<u8>>) -> Option<Vec<u8>> {
     let parts: Option<Vec<&[u8]>> = version.pieces.iter().map(|p| pieces.get(&p.id).map(Vec::as_slice)).collect();
     parts.map(|parts| parts.concat()).filter(|all| sha256(all) == version.hash)
@@ -132,7 +121,6 @@ mod tests {
         assert_eq!(found, [(1, 0, 150, 2), (1, 150 + far, 160 + far, 1), (2, 0, 10, 1)]);
     }
 
-    /// The numbers come from another device: none may overflow.
     #[test]
     fn absurd_places_are_only_read_in_vain() {
         let pieces = [piece(1, u64::MAX - 1, u32::MAX), piece(1, 0, u32::MAX)];

@@ -1,22 +1,16 @@
-//! Reading `.obsidian.vimrc`. The caller reads the file; a line this build cannot follow gives a warning.
-
 use super::mapping::{Mapping, Modes};
 use super::read::StrText;
 use super::state::VimState;
 use super::{Key, KeyCode, Mode, feed, timeout};
 use crate::lang::tr;
 
-/// What the file asks for, for `VimState::configure`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Vimrc {
     pub mappings: Vec<Mapping>,
-    /// `set clipboard=unnamed`: every yank, deletion and put goes through the system clipboard.
     pub clipboard_unnamed: bool,
-    /// One a line left out, to show once.
     pub warnings: Vec<String>,
 }
 
-/// Reads the whole file. Lines run in order: a later mapping of the same keys wins, and `unmap` drops one.
 pub fn parse_vimrc(src: &str) -> Vimrc {
     let mut rc = Vimrc::default();
     let mut origins: Vec<(usize, &str)> = Vec::new();
@@ -43,7 +37,6 @@ pub fn parse_vimrc(src: &str) -> Vimrc {
             Err(why) => warnings.push((i, warning(i, line, why))),
         }
     }
-    // A mapping to keys this build does not know would only kill the keys it is on: `nmap j gx` must leave `j`.
     let mut trial = VimState::new();
     trial.configure(&rc);
     let all = std::mem::take(&mut rc.mappings);
@@ -115,7 +108,6 @@ fn warning(i: usize, line: &str, why: &str) -> String {
     format!("{lead} {} ({line}){colon} {why}", i + 1)
 }
 
-/// The keys written in Vim's notation: `jj`, `<Esc>`, `<C-r>`. None when a name is unknown.
 fn keys(s: &str) -> Option<Vec<Key>> {
     let mut out = Vec::new();
     let mut rest = s;
@@ -178,7 +170,6 @@ fn named(name: &str) -> Option<Key> {
     Some(key)
 }
 
-/// Tries the mapping on a small text: false when it types a command that does not exist, or never ends.
 fn understood(trial: &mut VimState, mapping: &Mapping) -> bool {
     let text = StrText { text: "un (mot) \"a\" 'b'\ndeux [c] {d} mot\n\ntrois\n", cursor: 25 };
     let mut run = |mode: Mode| {

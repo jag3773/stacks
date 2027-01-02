@@ -1,11 +1,7 @@
-//! Words: what one is, and `w`, `b`, `e` from word to word over the line breaks. Follows Vim's own walk.
-
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::read::{Line, TextRead, line, line_after, line_before};
 
-/// The kind of a character: words are runs of one kind. 0 is blank (and the end of a line), 1 punctuation,
-/// 2 letters and digits; scripts written without spaces and emoji have their own kinds, as in Vim.
 pub(super) fn class(cluster: &str) -> u32 {
     match cluster.chars().next() {
         None | Some(' ' | '\t' | '\r' | '\n' | '\u{a0}' | '\u{3000}') => 0,
@@ -19,16 +15,13 @@ pub(super) fn class(cluster: &str) -> u32 {
     }
 }
 
-/// How a step went.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Step {
     Inside,
-    /// Onto the end of the line, or over it.
     LineEnd,
     Blocked,
 }
 
-/// A place that moves one character at a time, holding the text of its line.
 struct Walk<'a> {
     text: &'a dyn TextRead,
     line: Line,
@@ -74,7 +67,6 @@ impl<'a> Walk<'a> {
         Step::LineEnd
     }
 
-    /// Leaves the run of `class` forward; false at the end of the text.
     fn leave(&mut self, class: u32) -> bool {
         while self.class() == class {
             if self.inc() == Step::Blocked {
@@ -86,8 +78,6 @@ impl<'a> Walk<'a> {
 }
 
 impl Walk<'_> {
-    /// Over the blanks of the line; with `on`, over the line breaks too, up to a word or an empty line. False when
-    /// there is none.
     fn skip_blanks(&mut self, on: bool) -> bool {
         let start = self.at;
         while self.class() == 0 && (on || self.at < self.line.end) && !(self.on_empty_line() && self.at > start) {
@@ -99,7 +89,6 @@ impl Walk<'_> {
     }
 }
 
-/// `w`. For an operator, the last word stops at the end of its line.
 pub(super) fn next(text: &dyn TextRead, at: usize, count: usize, operator: bool) -> Option<usize> {
     let mut w = Walk::new(text, at);
     for left in (0..count).rev() {
@@ -130,7 +119,6 @@ pub(super) fn next(text: &dyn TextRead, at: usize, count: usize, operator: bool)
     Some(w.at)
 }
 
-/// `b`. An operator does not run when words are missing.
 pub(super) fn back(text: &dyn TextRead, at: usize, count: usize, operator: bool) -> Option<usize> {
     let mut w = Walk::new(text, at);
     'words: for _ in 0..count {
@@ -156,7 +144,6 @@ pub(super) fn back(text: &dyn TextRead, at: usize, count: usize, operator: bool)
     (w.at != at).then_some(w.at)
 }
 
-/// `e`. With `stay`, a word that ends under the cursor counts: `cw` changes no more than that word.
 pub(super) fn end(text: &dyn TextRead, at: usize, count: usize, stay: bool, operator: bool) -> Option<usize> {
     let mut w = Walk::new(text, at);
     for turn in 0..count {
@@ -182,8 +169,6 @@ pub(super) fn end(text: &dyn TextRead, at: usize, count: usize, stay: bool, oper
     (operator || w.at != at).then_some(w.at)
 }
 
-/// `iw` and `aw`: from the first character to after the last. Blanks between words count as words for `iw`; `aw`
-/// takes the blanks after the word, or before it when there are none after.
 pub(super) fn object(text: &dyn TextRead, at: usize, around: bool, count: usize) -> Option<(usize, usize)> {
     let mut w = Walk::new(text, at);
     let kind = w.class();
@@ -201,7 +186,6 @@ pub(super) fn object(text: &dyn TextRead, at: usize, around: bool, count: usize)
         }
         let blank = w.class() == 0;
         if !around || kind == 0 || !blank {
-            // A run of blanks, then for `aw` the word after it; or a word.
             if blank && !w.skip_blanks(around) {
                 return None;
             }
@@ -217,7 +201,6 @@ pub(super) fn object(text: &dyn TextRead, at: usize, around: bool, count: usize)
         }
     }
     let end = w.at;
-    // The last word of a line has no blank after it: the ones before go, unless they are the indent.
     if around && kind != 0 && w.dec() == Step::Inside && w.class() != 0 {
         let mut w = Walk::new(text, start);
         while w.at > w.line.start {

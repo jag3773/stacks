@@ -1,5 +1,3 @@
-//! Every reason an entry is void, and what must not make it so. What an attacker can do is in `threats`.
-
 use serde_json::json;
 
 use super::{
@@ -41,14 +39,12 @@ fn an_entry_of_another_number_log_or_key_is_void() {
     assert_eq!(void(Entry { epoch: 2, ..good.clone() }), "it says it is another entry");
     let other = vault.object(&json!(Entry { prev: Hash::default(), ..good.clone() }), &vault.desk);
     assert_eq!(vault.read(&other), Err(SyncError::WentBack));
-    // The header says another key: one that is not there yet, or was never.
     for epoch in [0, 2, u32::MAX] {
         let bytes = vault.forge(&json!(good), epoch, vault.secret(1), &vault.desk);
         let newer = epoch > 1;
         let expected = if newer { Err(SyncError::WentBack) } else { Ok(Read::Void("not under the key in force")) };
         assert_eq!(vault.read(&bytes), expected);
     }
-    // It names the right key, and another sealed it.
     let bytes = vault.forge(&json!(good), 1, &[99; 32], &vault.desk);
     assert_eq!(vault.read(&bytes), Ok(Read::Void("it does not open")));
 }
@@ -58,13 +54,11 @@ fn only_a_device_of_the_vault_writes_in_its_own_name() {
     let vault = Vault::of_two();
     let stranger = device(3);
     assert_eq!(vault.void(&vault.next(&stranger), &stranger), "its device is not in the vault");
-    // Each in the other's name.
     assert_eq!(vault.void(&vault.next(&vault.desk), &vault.lap), "its signature is wrong");
     assert_eq!(vault.void(&vault.next(&vault.lap), &vault.desk), "its signature is wrong");
     assert_eq!(vault.void(&vault.next(&vault.desk), &stranger), "its signature is wrong");
 }
 
-/// Each half of the signature, and each half of the key, by someone who broke the other one.
 #[test]
 fn both_halves_of_a_signature_must_be_right() {
     let vault = Vault::of_two();
@@ -116,7 +110,6 @@ fn an_entry_names_a_file_once_and_not_too_many() {
     let of = |files| Entry { files, ..vault.next(&vault.desk) };
     let twice = of(vec![change("a.md"), change("b.md"), change("a.md")]);
     assert_eq!(vault.void(&twice, &vault.desk), "it names a file twice, or the vault itself");
-    // Two files where the disk tells letters apart.
     assert!(vault.counts(&of(vec![change("a.md"), change("A.md")]), &vault.desk));
     let many = |n: usize| of((0..n).map(|i| change(&format!("{i}"))).collect());
     assert!(vault.counts(&many(MOST_FILES), &vault.desk));
@@ -148,7 +141,6 @@ fn an_object_cut_short_anywhere_is_void() {
     }
 }
 
-/// Clocks differ, and some are years off.
 #[test]
 fn an_entry_counts_whatever_its_clock_said() {
     let vault = Vault::new();
@@ -157,7 +149,6 @@ fn an_entry_counts_whatever_its_clock_said() {
     }
 }
 
-/// The others may count the entry: to pass over it would be to part from them.
 #[test]
 fn a_key_this_device_lacks_is_an_error() {
     let mut vault = Vault::of_two();
@@ -166,7 +157,6 @@ fn a_key_this_device_lacks_is_an_error() {
     assert!(matches!(vault.read(&bytes), Ok(Read::Counts(_))));
     vault.keys.pop();
     assert_eq!(vault.read(&bytes), Err(SyncError::Keys("2".into())));
-    // Under the old key, it is void for all: no need of the new one to know.
     let old = vault.forge(&json!(vault.next(&vault.desk)), 1, vault.secret(1), &vault.desk);
     assert_eq!(vault.read(&old), Ok(Read::Void("not under the key in force")));
 }
@@ -186,7 +176,6 @@ fn a_device_is_let_in_with_its_own_name_and_whole_keys() {
     ] {
         assert_eq!(vault.void(&admit(member), &vault.lap), wrong);
     }
-    // Names that fit keys no one can use.
     for (sign, kem) in [("".to_owned(), guest.kem.clone()), (guest.sign.clone(), "AAAA".to_owned())] {
         let id = crate::crypto::identity::device_id(&sign, &kem);
         assert_eq!(vault.void(&admit(Member { id, sign, kem, ..guest.clone() }), &vault.lap), wrong);
@@ -221,7 +210,6 @@ fn a_device_is_taken_off_with_a_new_key_for_each_that_stays() {
     assert_eq!((vault.roster.epoch, vault.roster.member(&vault.lap.id).unwrap().until), (2, Some(3)));
     let again = Entry { revoke: Some(Revoke { epoch: 3, ..good.revoke.unwrap() }), ..vault.next(&vault.desk) };
     assert_eq!(vault.void(&again, &vault.desk), "the device it takes off is not in the vault");
-    // Let in again, it is one member, and may write.
     vault.add(&Entry { admit: Some(vault.lap.member("lap", 4)), ..vault.next(&vault.desk) }, 1);
     assert_eq!(vault.roster.members.len(), 2);
     assert!(vault.counts(&vault.next(&vault.lap), &vault.lap));

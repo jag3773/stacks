@@ -1,6 +1,3 @@
-//! The citations of a vault: which sources a note, a folder, a base or a draft stands for, and their
-//! citation or bibliography in the style of the settings.
-
 #[cfg(feature = "citeproc")]
 mod format;
 mod insert;
@@ -39,7 +36,6 @@ pub enum Kind {
     Bibliography,
 }
 
-/// The records of some notes, one for each citekey, and the notes that have none.
 pub fn records(sources: &[BibSource], names: &PropertyNames) -> (Vec<CslItem>, Vec<String>) {
     let (mut items, mut skipped, mut seen) = (Vec::new(), Vec::new(), HashSet::new());
     for source in sources {
@@ -52,21 +48,16 @@ pub fn records(sources: &[BibSource], names: &PropertyNames) -> (Vec<CslItem>, V
     (items, skipped)
 }
 
-/// A formatted citation or bibliography, and what there is to say about it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Copied {
     pub kind: Kind,
     pub formatted: Formatted,
     pub items: Vec<CslItem>,
-    /// Notes without a citekey.
     pub skipped: Vec<String>,
-    /// Citekeys that are not in the library.
     pub missing: Vec<String>,
-    /// The title of the style.
     pub style: String,
 }
 
-/// The first three of a list, then how many more there are.
 fn list(items: &[String]) -> String {
     let more = items.len().saturating_sub(3);
     let shown = items[..items.len() - more].join("; ");
@@ -74,7 +65,6 @@ fn list(items: &[String]) -> String {
 }
 
 impl Copied {
-    /// What was copied, in which style, and what was left out or lacks something.
     pub fn message(&self) -> String {
         let n = self.items.len();
         let copied = match self.kind {

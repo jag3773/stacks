@@ -1,11 +1,7 @@
-//! What `logic::vim` asks for, done through the editor's own ways of changing the text, moving and undoing.
-
 use super::*;
 use logic::vim::{EditOp, Key, KeyCode, matcher};
 
 impl Editor {
-    /// Runs the operations of one key: one step to undo. `inserting`: insert mode was on before it. False when the
-    /// key itself is for the editor.
     pub(in crate::views::editor) fn carry_out(
         &mut self,
         ops: Vec<EditOp>,
@@ -38,7 +34,6 @@ impl Editor {
                     (self.sel, self.reversed) = (self.clamp(range.start + base)..self.sel.end, backwards);
                 }
                 EditOp::SetMode(mode) => {
-                    // What was typed is one step; what a mapping does after leaving insert mode is another.
                     if std::mem::take(&mut inserting)
                         && mode != Mode::Insert
                         && let Some(vim) = &mut self.vim
@@ -51,7 +46,6 @@ impl Editor {
                 EditOp::Redo => self.redo(cx),
                 EditOp::Yank { text, .. } => cx.write_to_clipboard(ClipboardItem::new_string(text)),
                 EditOp::Search { pattern, .. } => {
-                    // The search comes before the move to what it found.
                     let said = (i == last).then(|| format!("{}{pattern}", tr("Not found: ", "Introuvable : ")));
                     if let Some(vim) = &mut self.vim {
                         (vim.lit, vim.said) = (matcher(&pattern), said);
@@ -87,10 +81,6 @@ impl Editor {
         }
     }
 
-    /// A key a mapping wrote, or one held in vain: a letter is typed, the rest goes through the window once the
-    /// operations are done.
-    // ponytail: with several such keys in one mapping, the operations between them run first. Queue them with the
-    // operations if a vimrc needs it.
     fn pass_key(&mut self, key: Key, live: bool, cx: &mut Context<Self>) {
         match key.code {
             KeyCode::Char(c) if !key.ctrl && !key.alt && !key.cmd => {
@@ -105,7 +95,6 @@ impl Editor {
         }
     }
 
-    /// Sends the window the keys the operations left for it.
     pub(in crate::views::editor) fn pass_on(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let keys = self.vim.as_mut().map(|vim| std::mem::take(&mut vim.passed)).unwrap_or_default();
         if keys.is_empty() {
@@ -124,7 +113,6 @@ impl Editor {
         });
     }
 
-    /// In a table the cursor stands on what a cell holds: not on the bars, nor on the dashes, which are not shown.
     fn on_a_cell(&self, from: usize, to: usize) -> usize {
         let Some(mut r) = self.row_at(to).filter(|&r| !self.stale() && self.rows[r].kind == Kind::Table) else {
             return to;
@@ -140,7 +128,6 @@ impl Editor {
         let line = self.line_range(to);
         let cells = md::cells(&self.content[line.clone()]);
         let at = to - line.start;
-        // The last character of a cell, or the place of an empty one.
         let last = |cell: &Range<usize>| self.vim_rest(line.start + cell.end, line.start + cell.start);
         if cells.iter().any(|cell| (cell.start..cell.end.max(cell.start + 1)).contains(&at)) {
             return to;

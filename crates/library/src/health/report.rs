@@ -1,5 +1,3 @@
-//! The note the check writes its report in. The plugin writes the same one, so it stays in its English.
-
 use logic::path::VaultPath;
 
 use super::{HealthReport, problem_count};
@@ -9,7 +7,6 @@ use crate::{
     properties::{PropertyKey, PropertyNames},
 };
 
-/// The names of the commands, as the user finds them.
 #[derive(Clone, Copy, Debug)]
 pub struct Commands<'a> {
     pub check: &'a str,
@@ -19,16 +16,13 @@ pub struct Commands<'a> {
 }
 
 pub struct ReportContext<'a> {
-    /// When the check ran, as it is shown.
     pub date: &'a str,
     pub stale_days: f64,
     pub commands: Commands<'a>,
     pub names: &'a PropertyNames,
-    /// The property earlier versions kept the PDF in.
     pub legacy_pdf_property: &'a str,
 }
 
-/// A link that leads to this file even when another has its name.
 pub fn path_link(path: &VaultPath) -> String {
     let bare = |s: &str| s.strip_suffix(".md").unwrap_or(s).to_string();
     let (target, shown) = (bare(path.as_str()), bare(path.name()));
@@ -39,7 +33,6 @@ fn code(s: &str) -> String {
     format!("`{}`", s.replace('`', "'"))
 }
 
-/// A part of the report. One without items is left out, but not from the table at the top.
 struct Section {
     heading: String,
     items: Vec<String>,
@@ -50,7 +43,6 @@ fn section(heading: impl Into<String>, items: Vec<String>, note: impl Into<Strin
     Section { heading: heading.into(), items, note: note.into() }
 }
 
-/// The report: a table of the checks, then the problems of each and what to do about them.
 pub fn health_report_markdown(r: &HealthReport, c: &ReportContext) -> String {
     let mut lines = vec![
         "# Library health check".to_string(),
@@ -79,7 +71,6 @@ pub fn health_report_markdown(r: &HealthReport, c: &ReportContext) -> String {
     lines.join("\n") + "\n"
 }
 
-/// What is wrong with the notes as such.
 fn notes(r: &HealthReport) -> Vec<Section> {
     let links = |paths: &[VaultPath]| paths.iter().map(path_link).collect::<Vec<_>>();
     let broken = r
@@ -110,7 +101,6 @@ fn notes(r: &HealthReport) -> Vec<Section> {
     ]
 }
 
-/// What is wrong with the attachments.
 fn files(r: &HealthReport, c: &ReportContext) -> Vec<Section> {
     let (attachments, legacy, relink) =
         (c.names.get(PropertyKey::Attachments), c.legacy_pdf_property, c.commands.relink);
@@ -146,7 +136,6 @@ fn files(r: &HealthReport, c: &ReportContext) -> Vec<Section> {
     ]
 }
 
-/// What is wrong with what the notes say of their sources.
 fn content(r: &HealthReport, c: &ReportContext) -> Vec<Section> {
     let stale =
         r.stale.iter().map(|s| format!("{}: {} for at least {} days", path_link(&s.path), code(&s.status), s.days));

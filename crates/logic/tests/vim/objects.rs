@@ -1,19 +1,17 @@
-//! `iw aw i" a" i' a' i( a( i[ a[ i{ a{ ip ap` after an operator.
-
 use super::editor::{I, N, Row, check};
 
 pub const ROWS: &[Row] = &[
-    ("un de|ux trois", "diw", "un | trois", N),
-    ("un| deux", "diw", "un|deux", N),
-    ("un de|ux trois", "daw", "un |trois", N),
-    ("un de|ux", "daw", "u|n", N),
-    ("|un deux trois", "2daw", "|trois", N),
-    ("|un deux trois", "3diw", "| trois", N),
-    ("  u|n", "daw", " | ", N),
-    ("un |a b", "ciwx<Esc>", "un |x b", N),
-    ("un |a", "ciw", "un |", I),
-    ("un d|eux", "yiwP", "un deu|xdeux", N),
-    ("un d|éjà vu", "ciwx<Esc>", "un |x vu", N),
+    ("we ha|ve three", "diw", "we | three", N),
+    ("we| have", "diw", "we|have", N),
+    ("we ha|ve three", "daw", "we |three", N),
+    ("we ha|ve", "daw", "w|e", N),
+    ("|we have three", "2daw", "|three", N),
+    ("|we have three", "3diw", "| three", N),
+    ("  w|e", "daw", " | ", N),
+    ("we |a b", "ciwx<Esc>", "we |x b", N),
+    ("we |a", "ciw", "we |", I),
+    ("we h|ave", "yiwP", "we hav|ehave", N),
+    ("we d|éjà vu", "ciwx<Esc>", "we |x vu", N),
     ("x \"a |b\" y", "di\"", "x \"|\" y", N),
     ("x \"a |b\" y", "da\"", "x |y", N),
     ("|x \"a b\"", "ci\"z<Esc>", "x \"|z\"", N),
@@ -23,7 +21,7 @@ pub const ROWS: &[Row] = &[
     ("x \"|a", "di\"", "x \"|a", N),
     ("x 'a |b' y", "di'", "x '|' y", N),
     ("x 'a |b' y", "da'", "x |y", N),
-    ("l'été '|a'", "ci'x<Esc>", "l'été '|x'", N),
+    ("olé's '|a'", "ci'x<Esc>", "olé's '|x'", N),
     ("f(a, |b)", "di(", "f(|)", N),
     ("f(a, |b)", "da(", "|f", N),
     ("f|(a)", "di(", "f(|)", N),
@@ -46,7 +44,6 @@ pub const PARAGRAPHS: &[Row] = &[
     ("a\nb|c\n\nd", "dip", "|\nd", N),
     ("a\n|bc\n\nd", "dap", "|d", N),
     ("a\n\n|b\n\nc", "dip", "a\n\n|\nc", N),
-    // At the end of the note, the blank lines before go.
     ("a\n\nb\n|c", "dap", "|a", N),
     ("a\n|\n\nb", "dip", "a\n|b", N),
     ("a\n|\n\nb\nc\n\nd", "dap", "a\n|\nd", N),

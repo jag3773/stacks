@@ -1,6 +1,3 @@
-//! Finding the same source filed twice, and what merging one note into another changes. Nothing here is a
-//! guess: two notes match only on the same DOI, ISBN or URL, or the same title and year.
-
 mod body;
 mod choice;
 mod properties;
@@ -31,7 +28,6 @@ pub struct DupNote {
 
 pub struct DupOptions<'a> {
     pub names: &'a PropertyNames,
-    /// Other properties a URL is read from, such as the `source` of a clip.
     pub url_properties: &'a [String],
 }
 
@@ -43,7 +39,6 @@ pub enum MatchKind {
     Url,
 }
 
-/// What two notes share, as it was compared.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MatchReason {
     pub kind: MatchKind,
@@ -59,13 +54,10 @@ pub struct DuplicatePair {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DuplicateGroup {
-    /// The notes, in path order.
     pub paths: Vec<VaultPath>,
-    /// Every two of them that match, and why.
     pub pairs: Vec<DuplicatePair>,
 }
 
-/// The first value of a property, as text.
 pub(crate) fn first(v: &PropertyValue) -> String {
     match v {
         PropertyValue::List(items) => trim(items.first().map_or("", |s| s)).to_string(),
@@ -73,14 +65,12 @@ pub(crate) fn first(v: &PropertyValue) -> String {
     }
 }
 
-/// A title as titles are compared: without accents, case and punctuation.
 pub fn normalize_title(title: &str) -> String {
     let plain: String = title.nfkd().filter(|c| !('\u{300}'..='\u{36f}').contains(c)).collect();
     let words = plain.to_lowercase();
     re!(r"[^\p{L}\p{N}]+").replace_all(&words, " ").trim().to_string()
 }
 
-/// A URL as URLs are compared: its scheme and host in lower case, without the usual port or a final slash.
 pub fn normalize_url(raw: &str) -> Option<String> {
     let s = trim(raw);
     if !re!("(?i)^https?://").is_match(s) {
@@ -97,7 +87,6 @@ pub fn normalize_url(raw: &str) -> Option<String> {
     Some(format!("{}://{host}{port}{path}{query}{fragment}", url.scheme()))
 }
 
-/// What a note is matched on.
 pub fn match_keys(p: &Properties, o: &DupOptions) -> Vec<MatchReason> {
     let field = |key| p.get(o.names.get(key));
     let mut out = Vec::new();
@@ -121,7 +110,6 @@ pub fn match_keys(p: &Properties, o: &DupOptions) -> Vec<MatchReason> {
     out
 }
 
-/// Why two notes match, in the words of the report, which the plugin writes too.
 pub fn describe_reason(r: &MatchReason) -> String {
     let what = match r.kind {
         MatchKind::Doi => "same DOI",
@@ -132,7 +120,6 @@ pub fn describe_reason(r: &MatchReason) -> String {
     format!("{what} {}", r.value)
 }
 
-/// `describe_reason` in the language of the interface.
 pub fn shown_reason(r: &MatchReason) -> String {
     let what = match r.kind {
         MatchKind::Doi => tr("same DOI", "même DOI"),
@@ -143,7 +130,6 @@ pub fn shown_reason(r: &MatchReason) -> String {
     format!("{what} {}", r.value)
 }
 
-/// The note that stands for the group of `i`.
 fn root(parent: &[usize], mut i: usize) -> usize {
     while parent[i] != i {
         i = parent[i];
@@ -151,7 +137,6 @@ fn root(parent: &[usize], mut i: usize) -> usize {
     i
 }
 
-/// The notes that share a DOI, an ISBN, a URL, or a title and year, always in the same order.
 pub fn find_duplicates(notes: &[DupNote], o: &DupOptions) -> Vec<DuplicateGroup> {
     let mut notes: Vec<&DupNote> = notes.iter().collect();
     notes.sort_by(|a, b| a.path.cmp(&b.path));
@@ -167,7 +152,6 @@ pub fn find_duplicates(notes: &[DupNote], o: &DupOptions) -> Vec<DuplicateGroup>
         for (n, &a) in same.iter().enumerate() {
             for &b in &same[n + 1..] {
                 pairs.entry((a, b)).or_default().push(reason.clone());
-                // The first note in path order stands for the group.
                 let (ra, rb) = (root(&parent, a), root(&parent, b));
                 parent[ra.max(rb)] = ra.min(rb);
             }
@@ -190,8 +174,6 @@ pub fn find_duplicates(notes: &[DupNote], o: &DupOptions) -> Vec<DuplicateGroup>
     groups
 }
 
-/// The note to keep unless the user says otherwise: the only one named after its own citekey. `None` when
-/// none or several are.
 pub fn preferred_keeper(notes: &[DupNote], citekey_property: &str) -> Option<VaultPath> {
     let mut named = notes.iter().filter(|n| {
         let key = first(n.properties.get(citekey_property));

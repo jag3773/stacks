@@ -1,6 +1,3 @@
-//! Reading and writing notes. The rules are the app's: a taken name is refused, a write is
-//! atomic, a rename rewrites the links to the note, and nothing is deleted.
-
 use std::{fs, path::Path};
 
 use serde_json::{Value, json};
@@ -17,7 +14,6 @@ use super::{
     vault::{self, Followed, Vault},
 };
 
-/// How many times a change begins again because another program wrote the note first.
 const TRIES: usize = 5;
 
 pub fn vault_info(vault: &Vault) -> Outcome {
@@ -334,7 +330,6 @@ fn open<'a>(vault: &'a Vault, args: &Value) -> Result<&'a logic::note::Note, Out
     vault.find_note(name).map_err(Outcome::err)
 }
 
-/// Writes a new file. One that took its name a moment ago stays as it is.
 pub(super) fn create(path: &Path, text: &str) -> Result<(), String> {
     match files::write_if(path, None, text).map_err(disk)? {
         true => Ok(()),
@@ -400,8 +395,6 @@ fn template_path(vault: &Vault, name: &str) -> Option<std::path::PathBuf> {
     vault.notes.iter().find(|n| vault.is_template(n) && n.name.to_lowercase() == want).map(|n| n.path.clone())
 }
 
-/// Changes the text of a note, and returns it before and after. The app or another program may write the note between
-/// the reading and the writing: the change is then made again, on what that one wrote.
 fn change(
     path: &Path,
     revision: Option<&str>,
@@ -449,7 +442,6 @@ pub fn edit_note(vault: &mut Vault, args: &Value) -> Outcome {
         Err(message) => return Outcome::err(message),
     };
     let (path, renamed, reason, mut followed) = follow_title(vault, &path, &text, &next);
-    // A renamed heading is followed by the links that point at it, as in the app.
     if let Some((was, now)) = embed::renamed_heading(&text, &next) {
         match vault.follow_heading(&path, &was, &now) {
             Ok(more) => {
@@ -470,8 +462,6 @@ pub fn edit_note(vault: &mut Vault, args: &Value) -> Outcome {
     }))
 }
 
-/// A changed `# title` renames the file and the links, unless the new name is taken:
-/// the text is kept and the file keeps its name, as the app does.
 fn follow_title(
     vault: &mut Vault,
     path: &Path,
@@ -496,7 +486,7 @@ fn follow_title(
         Ok(followed) => followed,
         Err(message) => return (path.to_path_buf(), false, Some(message), Followed::default()),
     };
-    let _ = files::relocate_icons(&vault.root, path, &dest); // ponytail: a failed icon save is not worth undoing the rename
+    let _ = files::relocate_icons(&vault.root, path, &dest);
     (dest, true, None, followed)
 }
 
@@ -553,7 +543,6 @@ fn append_under(text: &str, heading: &str, extra: &str) -> Result<String, String
     Ok(out)
 }
 
-/// `text` with the line endings of the note it is added to.
 fn with_ending(text: &str, end: &str) -> String {
     text.lines().collect::<Vec<_>>().join(end)
 }
@@ -578,7 +567,6 @@ pub fn rename_note(vault: &mut Vault, args: &Value) -> Outcome {
     if name.is_none() && folder.is_none() {
         return Outcome::err("`name` or `folder` is missing");
     }
-    // Without a folder the file stays where it is, as in the app.
     let dir = match folder.as_deref() {
         None => path.parent().map(Path::to_path_buf).unwrap_or_else(|| vault.root.clone()),
         Some(_) => match place(vault, folder.as_deref()) {
@@ -614,7 +602,6 @@ pub fn rename_note(vault: &mut Vault, args: &Value) -> Outcome {
     }
     let new_stem = files::stem(&dest);
     let note = dest.extension().is_some_and(|e| e == "md");
-    // A note whose title was its name keeps the title in step.
     let followed = match dest != path {
         true => vault.rename(&path, &dest, note && old_stem != new_stem),
         false => Ok(Followed::default()),
@@ -637,13 +624,11 @@ pub fn rename_note(vault: &mut Vault, args: &Value) -> Outcome {
     }))
 }
 
-/// Asks the open Stacks window to show a note or file: the user sees at once what the agent did.
 pub fn show(vault: &mut Vault, args: &Value) -> Outcome {
     let path = match arg_str(args, "note").map(str::to_string).and_then(|note| vault.find_file(&note)) {
         Ok(path) => path,
         Err(message) => return Outcome::err(message),
     };
-    // The window compares absolute paths; `--vault` may have been given relative.
     let absolute = std::path::absolute(&path).unwrap_or(path.clone());
     match link::show(&absolute) {
         Ok(()) => Outcome::ok(json!({"shown": vault::rel(&vault.root, &path)})),
@@ -702,7 +687,6 @@ pub fn daily_note(vault: &mut Vault, args: &Value) -> Outcome {
     };
     let daily = platform::obsidian::habits(&vault.root).daily;
     let path = vault.root.join(format!("{}.md", daily.path(date)));
-    // Its file, or, if its name tells the day alone, the note of that name wherever it is.
     let filed = vault::rel(&vault.root, &path);
     let name = if daily.by_path() || vault.find_note(&filed).is_ok() { filed } else { daily.name(date) };
     if vault.find_note(&name).is_err() {
@@ -748,7 +732,6 @@ fn parse_date(text: &str) -> Result<(i32, u32, u32), String> {
     let month = parts.next().and_then(|p| p.parse().ok());
     let day = parts.next().and_then(|p| p.parse().ok());
     match (year, month, day, parts.next()) {
-        // A day the calendar has comes back unchanged from a day number: 2026-02-30 does not.
         (Some(year), Some(month), Some(day), None)
             if (1..=12).contains(&month)
                 && logic::dates::day_of(logic::dates::day_number((year, month, day))) == (year, month, day) =>
@@ -784,7 +767,6 @@ pub fn add_comment(vault: &mut Vault, args: &Value) -> Outcome {
     Outcome::ok(json!({"path": vault::rel(&vault.root, &path), "revision": vault::revision(next.as_bytes())}))
 }
 
-/// `{==passage==}{>>comment<<}`. In a table cell a `|` of the comment is written `\|`.
 fn comment_on(text: &str, passage: &str, comment: &str) -> Result<String, String> {
     if passage.is_empty() {
         return Err("the passage is empty".into());
@@ -817,7 +799,6 @@ fn vault_note(vault: &Vault, args: &Value) -> Result<std::path::PathBuf, Outcome
     vault.find_note(name).map(|n| n.path.clone()).map_err(Outcome::err)
 }
 
-/// Backlinks with the line each one is written on. Lives next to the tool that shows them.
 pub mod wiki {
     use super::*;
 

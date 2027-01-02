@@ -1,5 +1,3 @@
-//! Cursors and selections: moving, extending, several cursors at once.
-
 use super::*;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -24,15 +22,12 @@ impl Editor {
         self.cursor()
     }
 
-    /// Puts the cursor at byte `at` (the nearest valid one).
     #[cfg(test)]
     pub fn place_cursor(&mut self, at: usize, cx: &mut Context<Self>) {
         let at = self.clamp(at);
         self.move_to(at, cx);
     }
 
-    /// Places the cursor at `at`; with `top`, its line goes up to the top of the view (a heading keeps
-    /// its section under it), otherwise it scrolls just enough to be seen.
     pub fn jump(&mut self, at: usize, top: bool, cx: &mut Context<Self>) {
         self.more.clear();
         self.move_to(self.clamp(at), cx);
@@ -85,13 +80,11 @@ impl Editor {
         cx.notify();
     }
 
-    /// Number of cursors, the main one included.
     #[cfg(test)]
     pub fn cursors(&self) -> usize {
         self.more.len() + 1
     }
 
-    /// Sorts the other cursors in text order, and removes those touching another one.
     pub(super) fn tidy(&mut self) {
         self.more.sort_by_key(|(sel, _)| sel.start);
         let (mut kept, main): (Vec<(Range<usize>, bool)>, _) = (Vec::new(), self.sel.clone());
@@ -104,8 +97,6 @@ impl Editor {
         self.more = kept;
     }
 
-    /// Alt+click: one more cursor at byte `at`, which becomes the main one. Not in a
-    /// table, which has its own gestures.
     pub(super) fn add_cursor(&mut self, at: usize, cx: &mut Context<Self>) {
         if self.table_at(at).is_some() || self.table_at(self.sel.start).is_some() {
             return self.move_to(at, cx);
@@ -115,8 +106,6 @@ impl Editor {
         self.tidy();
     }
 
-    /// Selects the word under the cursor; then, on each call, the next occurrence of the
-    /// selection gets one more cursor (it is searched in a loop, case matters).
     pub(super) fn select_next(&mut self, cx: &mut Context<Self>) {
         if self.sel.is_empty() {
             let word = self.unit_at(self.sel.start, false);
@@ -140,7 +129,6 @@ impl Editor {
         self.rows.partition_point(|r| r.start <= i).checked_sub(1)
     }
 
-    /// Neighbouring visible line: a table's dash line is skipped.
     pub(super) fn neighbour(&self, r: usize, down: bool) -> Option<usize> {
         let step = |r: usize| if down { Some(r + 1) } else { r.checked_sub(1) };
         let mut r = step(r)?;
@@ -150,8 +138,6 @@ impl Editor {
         Some(r)
     }
 
-    /// The visual line under or over the line `v` of row `r`, as a row and a line of it; `i`: the byte one is at.
-    /// In a cell, visual line after visual line, then the next row.
     pub(super) fn beside(&self, r: usize, v: i32, i: usize, down: bool) -> Option<(usize, i32)> {
         if down {
             if v + 1 < self.rows[r].lines_at(i) { Some((r, v + 1)) } else { Some((self.neighbour(r, true)?, 0)) }
@@ -177,7 +163,6 @@ impl Editor {
     }
 
     pub(super) fn go(&mut self, m: Motion, select: bool, cx: &mut Context<Self>) {
-        // Table picker: the arrows set its size.
         if let Some((cols, rows)) = &mut self.grid {
             match m {
                 Motion::Left => *cols = (*cols - 1).max(1),

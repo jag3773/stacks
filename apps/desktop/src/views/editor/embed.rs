@@ -1,73 +1,48 @@
-//! A section of another note shown in place: `![[Note#Heading]]` alone on a line (what it points at is
-//! `logic/embed.rs`). The section is laid out by a read-only editor of its own, framed under the line,
-//! and follows its note: the file is looked at again from time to time.
-
 use std::time::{Instant, SystemTime};
 
 use super::*;
 use logic::embed::{self, Anchor, Target};
 
-/// Inside the frame: the bar on its left, the space after it and on its right, the strip of its label, the
-/// space under the section.
 const BAR: Pixels = px(3.);
 const PAD: Pixels = px(12.);
 const HEAD: Pixels = px(24.);
 const FOOT: Pixels = px(8.);
-/// Between the line and the frame.
 const GAP: Pixels = px(4.);
-/// How many embeds deep a section goes: the note's embed is the first.
 const DEPTH: usize = 3;
-/// How often a note shown in an embed is looked at again.
 const LOOK: Duration = Duration::from_millis(500);
 
-/// An embed laid out: what its frame shows under the line.
 pub(super) struct EmbedRow {
     pub(super) target: Target,
-    /// The section's editor; none when the frame only says why there is no section.
     pub(super) child: Option<Entity<Editor>>,
-    /// Why there is no section: a circular embed, a missing note or heading, too deep.
     pub(super) message: Option<String>,
-    /// Height of the section.
     pub(super) inner: Pixels,
-    /// What the section's editor is kept under.
     key: Option<(PathBuf, Anchor)>,
 }
 
 impl EmbedRow {
-    /// Room under the line: the frame, with its strip and its margins.
     pub(super) fn height(&self) -> Pixels {
         GAP + HEAD + self.inner + FOOT
     }
 }
 
-/// What was read of a file: when it was looked at, its date and size, its text.
 type Read = (Instant, Option<(SystemTime, u64)>, Rc<str>);
 
-/// The notes an editor can show in embeds, and what it keeps of them.
 #[derive(Default)]
 pub(super) struct Embeds {
-    /// The note shown, and the embeds above it when this editor is itself an embed: a note
-    /// already in the chain would loop.
     pub(super) trail: Vec<String>,
-    /// What was read of each file: when it was looked at, its date, its text.
     texts: HashMap<PathBuf, Read>,
-    /// One editor per embedded section, kept while the line stays.
     slots: HashMap<(PathBuf, Anchor), Slot>,
-    /// A note changed since the last layout.
     stale: bool,
-    /// The notes must be looked at again now, not after the usual delay.
     pub(super) recheck: bool,
 }
 
 struct Slot {
     child: Entity<Editor>,
-    /// The text last given to it.
     text: Rc<str>,
     seen: u64,
 }
 
 impl Embeds {
-    /// The text of the file, read again only if its date changed since it was last looked at.
     fn text(&mut self, path: &Path) -> Option<Rc<str>> {
         let now = Instant::now();
         if let Some((looked, _, text)) = self.texts.get(path)
@@ -78,7 +53,6 @@ impl Embeds {
         self.look(path, now)
     }
 
-    /// Looks at the file's date, and reads it if it is not the one that was known.
     fn look(&mut self, path: &Path, now: Instant) -> Option<Rc<str>> {
         let stamp = fs::metadata(path).and_then(|m| Ok((m.modified()?, m.len()))).ok();
         if let Some((looked, known, text)) = self.texts.get_mut(path)
@@ -88,7 +62,6 @@ impl Embeds {
             return Some(text.clone());
         }
         let text: Rc<str> = fs::read_to_string(path).ok()?.into();
-        // ponytail: the notes read are kept to see them change; forgotten all at once when there are many.
         if self.texts.len() > 64 {
             self.texts.clear();
         }
@@ -96,8 +69,6 @@ impl Embeds {
         Some(text)
     }
 
-    /// Looks again at the notes that are shown, those not looked at for a while (all of them if `force`): true if
-    /// one changed, and the layout must be redone.
     pub(super) fn poll(&mut self) -> bool {
         let (now, force) = (Instant::now(), std::mem::take(&mut self.recheck));
         let due: Vec<PathBuf> = self
@@ -112,12 +83,10 @@ impl Embeds {
         std::mem::take(&mut self.stale)
     }
 
-    /// The file `name` stands for, in the vault.
     fn path_of(host: &Editor, name: &str) -> Option<PathBuf> {
         host.vault.sources.get(&name.to_lowercase()).cloned()
     }
 
-    /// The text of what the embed points at, or why there is none.
     fn section(&mut self, target: &Target, host: &Editor) -> Result<(PathBuf, Rc<str>), String> {
         let path =
             Self::path_of(host, &target.note).ok_or_else(|| tr("note not found", "note introuvable").to_string())?;
@@ -129,7 +98,6 @@ impl Embeds {
         Ok((path, shown.into()))
     }
 
-    /// Lays out the embed of `target` at `width`: its editor is made, or given its text again, and measured.
     pub(super) fn row(
         &mut self,
         target: &Target,
@@ -198,8 +166,6 @@ impl Embeds {
         EmbedRow { target: target.clone(), child: Some(child), message: None, inner, key: Some(key) }
     }
 
-    /// The editors of embeds that are no longer on a line go: the lines laid out again this time, and the ones
-    /// that were kept as they were, `rows`, hold theirs.
     pub(super) fn sweep(&mut self, rows: &[Row], frame: u64) {
         let kept: Vec<&(PathBuf, Anchor)> = rows.iter().filter_map(|r| r.embed.as_ref()?.key.as_ref()).collect();
         self.slots.retain(|key, slot| slot.seen == frame || kept.contains(&key));
@@ -209,21 +175,18 @@ impl Embeds {
         !self.slots.is_empty()
     }
 
-    /// Whether some embedded editor still waits for a picture or a diagram.
     pub(super) fn loading(&self, cx: &App) -> bool {
         self.slots.values().any(|slot| slot.child.read(cx).loading)
     }
 }
 
 impl Editor {
-    /// The name of the note shown changed: an embed may not lead back to it.
     pub fn set_trail(&mut self, me: Option<String>) {
         self.embeds.trail = me.into_iter().map(|m| m.to_lowercase()).collect();
         self.epoch += 1;
         self.laid_out = None;
     }
 
-    /// A note may have changed on disk: its embeds are looked at again.
     pub fn refresh_embeds(&mut self, cx: &mut Context<Self>) {
         if self.embeds.has_slots() {
             self.embeds.recheck = true;
@@ -231,7 +194,6 @@ impl Editor {
         }
     }
 
-    /// Lays out this embedded section at `width` and says how tall it is.
     pub(super) fn fit(&mut self, width: Pixels, window: &mut Window, cx: &mut App) -> Pixels {
         let bounds = Bounds::new(point(px(0.), px(0.)), size(width + SIDE * 2., px(10_000.)));
         let key = LayoutKey {
@@ -250,7 +212,6 @@ impl Editor {
         self.total_y
     }
 
-    /// Draws the frame of an embed and its section, under its line: `top` is where the frame starts.
     pub(super) fn paint_embed(&self, row: &Row, embed: &EmbedRow, window: &mut Window, cx: &mut App) {
         let t = self.theme;
         let top = self.origin.y + row.y + row.height - embed.height() + GAP;
@@ -260,7 +221,6 @@ impl Editor {
         }
         window.paint_quad(fill(area, t.code_bg.opacity(0.5)).corner_radii(px(4.)));
         window.paint_quad(fill(Bounds::new(area.origin, size(BAR, area.size.height)), t.accent));
-        // The source's name, on the right of the strip; a click on it opens the note there.
         let label = embed.target.label();
         let run = |color| TextRun {
             len: label.len(),
@@ -311,14 +271,12 @@ impl Editor {
         });
     }
 
-    /// The zone of the source's name, in the frame under `row`.
     pub(super) fn embed_label(&self, row: &Row, embed: &EmbedRow) -> Option<Bounds<Pixels>> {
         let top = self.origin.y + row.y + row.height - embed.height() + GAP;
         let width = px(7.) * embed.target.label().chars().count() as f32 + PAD;
         Some(Bounds::new(point(self.origin.x + self.width - width - PAD, top), size(width + PAD, HEAD)))
     }
 
-    /// The embed whose frame holds `at`, and whether `at` is on its label.
     pub(super) fn embed_at(&self, at: Point<Pixels>) -> Option<(&Row, &EmbedRow, bool)> {
         self.rows.iter().find_map(|row| {
             let embed = row.embed.as_ref()?;
@@ -328,25 +286,21 @@ impl Editor {
         })
     }
 
-    /// The embed on the line holding byte `at`.
     pub(super) fn embed_target_at(&self, at: usize) -> Option<Target> {
         let line = self.line_range(self.clamp(at));
         (!self.in_code(line.start)).then(|| embed::parse(&self.content[line])).flatten()
     }
 
-    /// The note to open for an embed line, the pointer's or the cursor's.
     pub(super) fn open_embed(&mut self, target: Target, aside: bool, cx: &mut Context<Self>) {
         cx.emit(EditorEvent::OpenAt(target, aside));
     }
 
-    /// `Alt+Enter` on the line of an embed: opens its note, at the section.
     pub(super) fn open_embed_here(&mut self, cx: &mut Context<Self>) {
         if let Some(target) = self.embed_target_at(self.cursor()) {
             self.open_embed(target, false, cx);
         }
     }
 
-    /// The embeds of the note, for the tests: what each is written as, and what its frame says if it has no section.
     #[cfg(test)]
     pub fn embeds_shown(&self) -> Vec<(String, Option<String>, f32)> {
         self.rows
@@ -356,7 +310,6 @@ impl Editor {
             .collect()
     }
 
-    /// For each embed, a point in its frame and a point on its source's name, for the tests.
     #[cfg(test)]
     pub fn embed_points(&self) -> Vec<(Point<Pixels>, Point<Pixels>)> {
         self.rows
@@ -370,13 +323,11 @@ impl Editor {
             .collect()
     }
 
-    /// The editor of the first embedded section, for the tests.
     #[cfg(test)]
     pub fn first_child(&self, _: &App) -> Option<Entity<Editor>> {
         self.rows.iter().find_map(|r| r.embed.as_ref())?.child.clone()
     }
 
-    /// What the first embedded section shows, line by line, for the tests.
     #[cfg(test)]
     pub fn first_section(&self, cx: &App) -> Option<String> {
         let child = self.rows.iter().find_map(|r| r.embed.as_ref())?.child.as_ref()?;

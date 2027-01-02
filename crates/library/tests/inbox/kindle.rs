@@ -1,5 +1,3 @@
-//! Notes of the Kindle Highlights plugin, completed as references: `kindle.test.ts`.
-
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
 use library::{batch::BatchAction, batch_actions::BatchActions, completion::Completed, traits::VaultAccess};
@@ -11,7 +9,6 @@ const REF: &str = "References/forsgrenAccelerate2018.md";
 const SECTION: &str = "## Kindle highlights\n\nSpeed depends on stability. ^ref-11111\n\n---\n\n\
                        Measure outcomes, not output. ^ref-22222\n\n---\n";
 
-/// A note as the Kindle plugin writes it, with more properties before its own.
 fn kindle(more: &str) -> String {
     format!(
         "---\n{more}kindle-bookId: B07B9F83WM-1\nkindle-title: \"Accelerate: The Science of Lean Software\"\n\
@@ -20,7 +17,6 @@ fn kindle(more: &str) -> String {
     )
 }
 
-/// Open Library finds the book by its title, and knows this ISBN.
 fn catalogue(isbn: &'static str) -> impl Fn(&Request) -> Reply + Send + Sync {
     move |req| {
         let authors = r#"[{"name": "Nicole Forsgren"}, {"name": "Jez Humble"}, {"name": "Gene Kim"}]"#;
@@ -60,7 +56,6 @@ fn a_kindle_note_with_an_isbn_is_completed_in_place() {
 
 #[test]
 fn a_kindle_note_for_a_book_in_the_library_goes_into_that_reference() {
-    // The library has the print edition; the Kindle edition's ISBN is another one.
     let print = "---\ncitekey: forsgrenAccelerate2018\ntitle: \"Accelerate: the science behind DevOps\"\n\
                  authors: [\"[[Nicole Forsgren]]\", \"[[Jez Humble]]\"]\nisbn: 978-1-942788-33-1\nstatus: processed\n---\n\
                  # Accelerate\n\nMy notes on it.\n";
@@ -125,7 +120,6 @@ fn a_kindle_note_waits_when_the_catalogues_cannot_be_reached_or_ask_to_wait() {
     assert_eq!(s.text(NOTE), note);
 }
 
-/// A network that counts how many requests are under way together.
 #[derive(Default)]
 struct Busy {
     now: AtomicUsize,
@@ -171,19 +165,18 @@ fn the_command_on_a_kindle_note_outside_the_library_says_what_the_kindle_plugin_
     let s = with(&[(REF, known), ("Kindle/Accelerate.md", &kindle(""))]);
     let settings = s.library.settings();
     let merged = complete(&s, "Kindle/Accelerate.md", Mode::Asked);
-    let message = logic::lang::in_english(|| merged.message(&settings)).unwrap();
+    let message = merged.message(&settings).unwrap();
     assert!(message.contains("outside References") && message.contains("won't find it"), "{message}");
     assert_eq!(s.paths(), [REF], "the reference stays in the library");
     assert_eq!(s.prop(REF, "kindle-bookId"), "B07B9F83WM-1");
 
     let s = with(&[("Kindle/Accelerate.md", &kindle(""))]);
     let completed = complete(&s, "Kindle/Accelerate.md", Mode::Asked);
-    let message = logic::lang::in_english(|| completed.message(&settings)).unwrap();
+    let message = completed.message(&settings).unwrap();
     assert!(message.contains("out of the Kindle plugin's folder"), "{message}");
     assert!(done(completed).starts_with("References/forsgrenAccelerate"));
 }
 
-/// Highlights synced during the lookup would go to the trash unseen.
 #[test]
 fn highlights_synced_during_the_lookup_are_not_lost() {
     let known = "---\ncitekey: forsgrenAccelerate2018\ntitle: Accelerate\nauthors: [\"[[Nicole Forsgren]]\"]\n---\n";
@@ -197,7 +190,6 @@ fn highlights_synced_during_the_lookup_are_not_lost() {
     assert!(s.vault.read(&note).unwrap().contains("^ref-33333"));
 }
 
-/// The highlights of one book must not go into the reference of another.
 #[test]
 fn a_kindle_note_that_became_another_book_during_the_lookup_is_left() {
     let known = "---\ncitekey: forsgrenAccelerate2018\ntitle: Accelerate\nauthors: [\"[[Nicole Forsgren]]\"]\n---\n";
@@ -212,8 +204,6 @@ fn a_kindle_note_that_became_another_book_during_the_lookup_is_left() {
     assert_eq!((s.text(NOTE), s.text(REF)), (other, known.to_string()));
 }
 
-/// On a disk that ignores case, the note itself would be the reference its highlights go into, and then go
-/// to the trash.
 #[test]
 fn a_note_asked_in_other_letters_is_not_a_duplicate_of_itself() {
     let s = with(&[(NOTE, &kindle("isbn: \"9781942788331\"\n"))]);
@@ -223,7 +213,6 @@ fn a_note_asked_in_other_letters_is_not_a_duplicate_of_itself() {
     assert_eq!((s.paths(), s.vault.disk.trashed()), (vec![note], vec![]));
 }
 
-/// Automatic completion being off, as `BatchActions` runs over the references: the plan, then each note.
 fn batch(s: &Setup, net: &dyn Http) -> (usize, Vec<Result<bool, LibraryError>>) {
     let complete = |note: &VaultPath| s.completer.complete_in_batch(note);
     let batch = BatchActions::new(&s.library, net).with_kindle(&complete);
@@ -260,7 +249,7 @@ fn completing_metadata_in_a_batch_puts_the_highlights_in_the_reference_there_is(
 fn completing_metadata_in_a_batch_leaves_a_kindle_note_offline() {
     let s = off(&[(NOTE, &kindle(""))]);
     s.offline();
-    let (skipped, done) = logic::lang::in_english(|| batch(&s, &*s.net));
+    let (skipped, done) = batch(&s, &*s.net);
     assert!(matches!(&done[..], [Err(why)] if why.to_string().contains("offline")), "{done:?}");
     assert_eq!((skipped, s.text(NOTE)), (0, kindle("")));
 }

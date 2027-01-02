@@ -1,12 +1,8 @@
-//! The library's reader of links and the app's, `logic::markdown::read`, agree on notes made of every form
-//! they share. Where they do not is named at the top of `links.rs`, and each difference is shown here.
-
 use library::links::{LinkKind, find_links};
 use logic::markdown::{LinkStyle, read};
 
 type Link = (std::ops::Range<usize>, bool, bool, String, String);
 
-/// The links to files, each as its place, whether it is a wikilink and an embed, its target and its anchor.
 fn ours(text: &str) -> Vec<Link> {
     let links = find_links(text).into_iter();
     let links = links.filter(|l| !l.target.is_empty());
@@ -32,7 +28,7 @@ fn theirs(text: &str) -> Vec<Link> {
 
 const INLINE: &[&str] = &[
     "word",
-    "été",
+    "café",
     "[[a]]",
     "[[F/b c]]",
     "![[p.png]]",
@@ -78,7 +74,6 @@ const FRONT: &[&str] = &[
     "\u{feff}---\r\nlist:\r\n  - \"[[A]]\"\r\n  - '[[F/b c#d]]'\r\n---\r\n",
 ];
 
-/// Numbers that are the same at each run.
 struct Dice(u64);
 
 impl Dice {
@@ -125,7 +120,6 @@ fn both_readers_find_the_same_links_in_generated_notes() {
     assert!(found > 20_000, "{found}");
 }
 
-/// Each form that only one of them reads, with what the library and the app find in it.
 #[test]
 fn they_differ_only_where_the_library_says_so() {
     let cases: &[(&str, &[&str], &[&str])] = &[

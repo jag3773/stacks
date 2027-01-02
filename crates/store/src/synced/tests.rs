@@ -1,5 +1,3 @@
-//! Another program writes, or ours is killed, between two steps of a change. The looks are in `tests/synced.rs`.
-
 use std::{
     cell::Cell,
     fs,
@@ -12,7 +10,6 @@ use platform::scratch::TempDir;
 use super::*;
 use crate::fs::rename_new;
 
-/// A process that no longer runs.
 const DEAD: u32 = i32::MAX as u32 - 7;
 
 fn path(s: &str) -> VaultPath {
@@ -33,14 +30,12 @@ fn text(at: &Path) -> String {
     fs::read_to_string(at).unwrap()
 }
 
-/// Another program saves atomically.
 fn save(at: &Path, text: &str) {
     let new = at.with_file_name("other");
     fs::write(&new, text).unwrap();
     fs::rename(new, at).unwrap();
 }
 
-/// Every file and folder there is, with the texts.
 fn all(root: &Path) -> Vec<String> {
     let (mut all, mut dirs) = (Vec::new(), vec![root.to_path_buf()]);
     while let Some(dir) = dirs.pop() {
@@ -60,7 +55,6 @@ fn all(root: &Path) -> Vec<String> {
     all
 }
 
-/// Answers as `holding` does with this text, after `then` has been told the number of the look.
 fn look_then(wanted: &str, then: impl Fn(u32, &Path)) -> impl Fn(&Path) -> io::Result<Option<Stamp>> {
     let (looks, sum) = (Cell::new(0), sum(wanted));
     move |at| {
@@ -107,7 +101,6 @@ fn a_save_after_the_last_look_is_not_moved() {
     let done = vault.rename_if(&path("a/x.md"), &path("b/c/y.md"), look);
     assert!(matches!(done, Err(StoreError::ChangedOnDisk(_))), "{done:?}");
     assert_eq!(all(&root), ["a/", "a/x.md=theirs"]);
-    // And its name is taken again before it is given back: both stay.
     let look = look_then("theirs", |n, _| fs::write(&real, format!("save {n}")).unwrap());
     let done = vault.rename_if(&path("a/x.md"), &path("b/y.md"), look);
     assert!(matches!(done, Err(StoreError::ChangedOnDisk(_))), "{done:?}");
@@ -131,7 +124,6 @@ fn a_save_after_the_last_look_is_not_trashed() {
     assert_eq!(all(&root), [".trash/", ".trash/x.md=save 1", "a/", "a/x.md=save 2"]);
 }
 
-/// Stops at the look number `at`, as a kill does: nothing of the operation runs after it.
 fn killed(at: u32, run: impl FnOnce(&dyn Fn(u32, &Path))) {
     let stop = move |n: u32, _: &Path| assert!(n != at, "killed, as wanted");
     assert!(panic::catch_unwind(AssertUnwindSafe(|| run(&stop))).is_err());
@@ -151,14 +143,12 @@ fn a_move_or_a_deletion_cut_short_is_done_again_to_its_end() {
         killed(at, |stop| drop(vault.trash_if(&from, look_then("old", stop))));
         match vault.trash_holding(&from, &sum("old")) {
             Ok(()) => assert_eq!(at, 1),
-            // Nothing is there any more: what was asked.
             Err(e) => assert!(at == 2 && matches!(e, StoreError::NotFound(_)), "{e:?}"),
         }
         assert!(all(&root).contains(&".trash/x.md=old".to_string()) && !root.join("a/x.md").exists());
     }
 }
 
-/// The names of our files as if the process that made them had died.
 fn die(dir: &Path) {
     for entry in fs::read_dir(dir).unwrap().flatten() {
         let name = entry.file_name().into_string().unwrap();
@@ -173,7 +163,6 @@ fn age(at: &Path) {
     fs::File::options().write(true).open(at).unwrap().set_modified(date).unwrap();
 }
 
-/// At each step of a file received over another in a hidden folder, where the app's own cleaning does not go.
 #[test]
 fn a_kill_while_a_file_is_received_leaves_one_or_the_other_and_nothing_else_after_a_scan() {
     let rules = Rules::parse([".trash/", "*.tmp"]).unwrap();
@@ -202,7 +191,6 @@ fn a_kill_while_a_file_is_received_leaves_one_or_the_other_and_nothing_else_afte
                 file.place_if(Some(|at: &Path| look(at).unwrap().is_some()), 0).ok();
             });
         }
-        // While the process may run, its files are left alone, and the rules keep them out of the vault.
         assert_eq!(vault.find_files(&rules).files.len(), 1);
         assert_eq!(all(&root).len(), 3, "{:?}", all(&root));
         die(&root.join(".obsidian"));
@@ -213,7 +201,6 @@ fn a_kill_while_a_file_is_received_leaves_one_or_the_other_and_nothing_else_afte
     }
 }
 
-/// What a move to another disk does: a test has only one.
 #[test]
 fn a_file_carried_to_another_disk_is_whole_there_before_it_goes_here() {
     let (root, vault) = vault("carried", &[("a/x.md", "old"), ("b/other.md", "other")]);
@@ -224,7 +211,6 @@ fn a_file_carried_to_another_disk_is_whole_there_before_it_goes_here() {
             false => rename_new(copy, &to).map(|()| to.clone()),
         })
     };
-    // Another program saves before the look number `before`, or after the look number `after`.
     let look = |before: u32, after: u32| {
         let (looks, from) = (Cell::new(0), from.clone());
         move |at: &Path| {
@@ -255,7 +241,6 @@ fn a_file_carried_to_another_disk_is_whole_there_before_it_goes_here() {
     drop(vault);
 }
 
-/// Under the lock of its folder, where a note may wait to be saved.
 #[test]
 fn a_file_at_rest_is_read_whole_once() {
     for rests in [true, false] {

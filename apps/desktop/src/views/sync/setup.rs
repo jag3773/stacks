@@ -1,5 +1,3 @@
-//! « Set up Stacks Sync »: where the bucket is, and the keys that open it.
-
 use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, Window, div, prelude::*};
 use logic::lang::tr;
 use zeroize::Zeroizing;
@@ -30,7 +28,6 @@ pub struct SetUp {
     theme: Theme,
 }
 
-/// What was typed. Never printed: it has the keys.
 pub struct Typed {
     pub address: String,
     pub bucket: String,
@@ -50,7 +47,6 @@ impl Focusable for SetUp {
 }
 
 impl SetUp {
-    /// `name`: what this computer is called.
     pub fn new(name: &str, t: Theme, cx: &mut Context<Self>) -> SetUp {
         SetUp {
             card: cx.focus_handle(),

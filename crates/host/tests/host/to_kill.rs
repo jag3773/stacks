@@ -1,12 +1,10 @@
-//! The program `killed` starts and kills.
-
 use std::path::PathBuf;
 
 use futures::{FutureExt, future::BoxFuture, lock::Mutex};
 use host::{Computer, Pdfium};
 use library::{
     automatic::Mode,
-    extract::extract,
+    extract::extract_from,
     file_import,
     maintenance::{apply_repair, check, duplicate_groups},
     merge::{merge, plan_merge},
@@ -21,7 +19,6 @@ use super::{
     *,
 };
 
-/// The computer, but for the waits.
 struct Quick(Computer);
 
 impl TabletHost for Quick {
@@ -63,12 +60,16 @@ impl TabletHost for Quick {
 struct Extract<'a>(&'a Shelf);
 
 impl Extraction for Extract<'_> {
-    fn extract<'a>(&'a self, note: &'a VaultPath, pdf: &'a [u8]) -> BoxFuture<'a, Result<String, LibraryError>> {
-        async move { extract(&self.0.library, &Pdfium, note, Some(pdf)).map(|done| format!("{done:?}")) }.boxed()
+    fn extract<'a>(
+        &'a self,
+        note: &'a VaultPath,
+        pdf: &'a VaultPath,
+        bytes: &'a [u8],
+    ) -> BoxFuture<'a, Result<String, LibraryError>> {
+        async move { extract_from(&self.0.library, &Pdfium, note, pdf, bytes).map(|done| format!("{done:?}")) }.boxed()
     }
 }
 
-/// The program, as it is started each time.
 #[test]
 fn the_child() {
     let Ok(job) = std::env::var(JOB) else { return };
@@ -93,7 +94,6 @@ fn the_child() {
             assert!(done.left.is_empty(), "{:?}", done.left);
         }
         "undo" => {
-            // Killed before the backup was announced, the import had changed nothing.
             if !shelf.library.settings().last_import_backup.is_empty() {
                 let undone = block_on(shelf.undo_import()).unwrap();
                 assert!(undone.skipped.is_empty(), "{undone:?}");

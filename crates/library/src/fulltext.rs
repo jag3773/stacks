@@ -1,6 +1,3 @@
-//! "Find PDF": an open-access PDF of a reference is looked for, the user chooses where to take it from, and
-//! it is downloaded, checked and attached. Only ever on request.
-
 use std::sync::Arc;
 
 use logic::{lang::tr, path::VaultPath};
@@ -15,14 +12,12 @@ use crate::{
     traits::{Http, LibraryError},
 };
 
-/// What the search is made with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Identity {
     doi: Option<String>,
     url: Option<String>,
 }
 
-/// The places a PDF of a note may be taken from: at least one, for the user to choose.
 #[derive(Clone, Debug)]
 pub struct PdfOffer {
     pub note: VaultPath,
@@ -45,7 +40,6 @@ impl FullText {
         FullText { library, http }
     }
 
-    /// The note's first PDF as its property has it, whether or not the file is there.
     fn existing_pdf(&self, note: &VaultPath, p: &Properties) -> Option<String> {
         let is_pdf = |v: &String| {
             let file = self.library.resolve_link(v, note);
@@ -62,7 +56,6 @@ impl FullText {
         }
     }
 
-    /// Looks for places to take a PDF from. `Invalid` says for the user why there is none.
     pub async fn search(&self, note: &VaultPath) -> Result<PdfOffer, LibraryError> {
         let (settings, name) = (self.library.settings(), note.stem());
         if !self.library.is_reference(note) {
@@ -105,8 +98,6 @@ impl FullText {
         Ok(PdfOffer { note: note.clone(), search, identity })
     }
 
-    /// Downloads the PDF chosen and attaches it. Nothing is saved when it is not a PDF, or when the note was
-    /// changed to another source or got a PDF since the search. It gives the file's path.
     pub async fn save(&self, offer: &PdfOffer, chosen: &PdfCandidate) -> Result<VaultPath, LibraryError> {
         let (note, name) = (&offer.note, offer.note.stem());
         let bytes = download_pdf(&*self.http, &chosen.url).await.map_err(|why| {

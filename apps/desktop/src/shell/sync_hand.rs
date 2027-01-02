@@ -1,5 +1,3 @@
-//! The engine of Stacks Sync, held from the window: started and dropped on other threads, and asked about the devices.
-
 use std::sync::{Mutex, PoisonError};
 
 use ::sync::{Member, SyncError, engine::Engine};
@@ -16,14 +14,11 @@ use super::{
     *,
 };
 
-/// How often an answer of the sync thread is looked for.
 const ASK: Duration = Duration::from_millis(100);
 
-/// Dropping `Live` waits for its thread: here another thread waits, wherever this is dropped.
 pub(super) struct Running(Option<(Live, Turn)>);
 
 impl Running {
-    /// With the settings as they are written now: they may have changed while another program had the folder.
     pub(super) fn start(root: &Path, turn: Turn, signal: Arc<Signal>) -> Result<(Running, Settings), SyncError> {
         let settings = Settings::load(root)?.ok_or(SyncError::Stopped)?;
         let tell = move |_: &Status| {
@@ -42,7 +37,6 @@ impl Running {
 impl Drop for Running {
     fn drop(&mut self) {
         if let Some((live, turn)) = self.0.take() {
-            // The process may end first: what sync does can be cut short at any moment.
             std::thread::spawn(move || {
                 drop(live);
                 drop(turn);
@@ -51,9 +45,6 @@ impl Drop for Running {
     }
 }
 
-/// Waits for an answer of the sync thread; `None` if it ended.
-// ponytail: looked for ten times a second while something is asked, rather than woken: tests forbid another thread to
-// wake a task, and one way is simpler than two.
 pub(super) async fn heard<T>(mut answer: oneshot::Receiver<T>, cx: &mut gpui::AsyncApp) -> Option<T> {
     loop {
         match answer.try_recv() {
@@ -64,8 +55,6 @@ pub(super) async fn heard<T>(mut answer: oneshot::Receiver<T>, cx: &mut gpui::As
     }
 }
 
-/// Who answers about the devices: the sync that runs, or an engine beside it when it is off, held by another program,
-/// or busy with files for long.
 #[derive(Clone)]
 pub(super) enum Hand {
     Live,
@@ -79,11 +68,10 @@ impl Hand {
         if free {
             return Ok(Hand::Live);
         }
-        let open = async move { setup::aside(&settings) };
+        let open = async move { setup::engine_without_memory(&settings) };
         Ok(Hand::Aside(Arc::new(Mutex::new(cx.background_executor().spawn(open).await?))))
     }
 
-    /// Runs `work` with the engine, off the interface's thread.
     pub(super) async fn ask<T: Send + 'static>(
         &self,
         this: &gpui::WeakEntity<Shell>,
@@ -98,7 +86,6 @@ impl Hand {
             }
             Hand::Aside(engine) => {
                 let (engine, (answer, receive)) = (engine.clone(), oneshot::channel());
-                // A thread of its own: with no network it waits for half a minute, and those of the window are few.
                 std::thread::spawn(move || {
                     answer.send(work(&mut engine.lock().unwrap_or_else(PoisonError::into_inner))).ok();
                 });
@@ -109,10 +96,8 @@ impl Hand {
 }
 
 impl Shell {
-    /// Reads who is in the vault, for the settings. Out of reach, what was known stays.
     pub(super) fn read_devices(&mut self, cx: &mut Context<Self>) {
         let Some(root) = self.stacks.settings.as_ref().map(|settings| settings.root.clone()) else { return };
-        // One at a time: with no network, each would hold a thread for half a minute.
         if std::mem::replace(&mut self.stacks.reading, true) {
             self.stacks.read_again = true;
             return;
@@ -120,7 +105,6 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let devices = list(&this, cx).await;
             this.update(cx, |this, cx| {
-                // Another vault may be open by now: it has its own devices.
                 if this.stacks.settings.as_ref().is_none_or(|settings| settings.root != root) {
                     return;
                 }
@@ -138,15 +122,12 @@ impl Shell {
         .detach();
     }
 
-    /// Stops syncing this folder on this computer, once what runs has ended.
     pub(super) fn leave_stacks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(settings) = self.stacks.settings.clone() else { return };
-        // The question may have been open for long.
         let Some(claimed) = Claimed::new(&settings.root, Claim::Leaving) else {
             self.say_claimed(cx);
             return;
         };
-        // If the program ends before, it does not start again by itself.
         self.change_stacks(|settings| settings.on = false).ok();
         self.stop_stacks();
         cx.notify();
@@ -180,13 +161,11 @@ impl Shell {
         .detach();
     }
 
-    /// `root` is the open vault, whatever way leads to it.
     pub(super) fn is_synced_root(&self, root: &Path) -> bool {
         self.vault.as_deref().is_some_and(|vault| real(vault) == real(root))
     }
 }
 
-/// The devices of the vault, and which is this one.
 async fn list(this: &gpui::WeakEntity<Shell>, cx: &mut gpui::AsyncApp) -> Result<Vec<(Member, bool)>, SyncError> {
     let hand = Hand::take(this, cx).await?;
     let fresh = matches!(hand, Hand::Aside(_));

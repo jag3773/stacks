@@ -1,5 +1,3 @@
-//! Sources found while writing, and the citations written into notes.
-
 mod common;
 mod notes;
 

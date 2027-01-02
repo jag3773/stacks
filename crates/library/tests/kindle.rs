@@ -1,6 +1,3 @@
-//! Notes of the Kindle Highlights plugin, ported from the pure half of the plugin's `kindle.test.ts`. The
-//! other half completes notes in a vault: it comes with completion.
-
 use library::kindle::*;
 use logic::front::{PropertyValue, properties};
 
@@ -65,7 +62,7 @@ fn a_family_name_first_is_put_in_display_order() {
     assert_eq!(kindle_authors("Lewis, C. S."), ["C. S. Lewis"]);
     assert_eq!(kindle_authors("Forsgren, Nicole;Humble, Jez"), ["Nicole Forsgren", "Jez Humble"]);
     assert_eq!(kindle_authors("Jez Humble, Gene Kim"), ["Jez Humble", "Gene Kim"]);
-    assert_eq!(kindle_authors(" ; "), [""; 0]);
+    assert_eq!(kindle_authors("; "), [""; 0]);
 }
 
 #[test]
@@ -104,7 +101,7 @@ fn a_reference_made_from_the_kindle_note_says_where_it_comes_from() {
     let data = from_kindle(&book("T", "Lewis, C. S."));
     assert_eq!((data.kind.as_str(), data.title.as_str()), ("book", "T"));
     assert_eq!((data.authors, data.family_names), (vec!["C. S. Lewis".to_string()], vec!["Lewis".to_string()]));
-    assert_eq!(data.source, "l'extension Kindle");
+    assert_eq!(data.source, "the Kindle plugin");
 }
 
 #[test]
@@ -112,13 +109,11 @@ fn highlights_are_added_once() {
     let reference = "# Accelerate\n\nMy notes.\n";
     let kindle = format!("# Accelerate\n\n## Kindle highlights\n\n{HIGHLIGHTS}\n");
     let once = add_kindle_highlights(reference, &kindle).unwrap();
-    // The title is left out, and so is the separator at the end.
     let added = HIGHLIGHTS.strip_suffix("\n\n---").unwrap();
     assert_eq!(once, format!("{reference}\n## Kindle highlights\n\n{added}\n"));
     assert_eq!(add_kindle_highlights(&once, &kindle), None);
     let edited = once.replace("Speed depends on stability.", "Speed depends on stability (my edit).");
     assert_eq!(add_kindle_highlights(&edited, HIGHLIGHTS), None, "an edited highlight keeps its block ID");
-    // An old line separator ends a line too.
     assert_eq!(add_kindle_highlights(&once, "Edited. ^ref-11111 \u{2028}more"), None);
     let more = add_kindle_highlights(&once, &format!("{HIGHLIGHTS}\n\nNew one. ^ref-33333")).unwrap();
     assert!(more.ends_with(" ^ref-22222\n\nNew one. ^ref-33333\n"), "{more}");

@@ -1,5 +1,3 @@
-//! Document-aware local sharing. A copy never adopts a new path or saves the source.
-
 use super::*;
 use crate::views::nav::{Menu, Share};
 use logic::sharing;
@@ -11,7 +9,6 @@ impl Shell {
         if !pane.page() || pane.listed() {
             return Vec::new();
         }
-        // Enlarged from a note, a figure hides it: only an SVG has a file of its own to give.
         if let Some(figure) = pane.figure() {
             return figure.read(cx).file().map_or_else(Vec::new, |_| vec![Share::SvgCopy, Share::SvgSave]);
         }
@@ -25,7 +22,6 @@ impl Shell {
         }
     }
 
-    /// Where the export button of what the active pane shows was drawn, if that view has its own.
     fn export_button(&self, cx: &App) -> Option<Bounds<Pixels>> {
         let pane = self.pane();
         if let Some(figure) = pane.figure() {
@@ -40,13 +36,10 @@ impl Shell {
     }
 
     pub(super) fn show_share(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // A button may just have given the keys to its pane: that pane is the active one from now on.
         self.sync_after_change(window, cx);
         if self.share_choices(self.active, cx).is_empty() {
             return;
         }
-        // A view with a button of its own, far from the status line: the menu opens under it, or over it at the foot
-        // of the window.
         if let Some(button) = self.export_button(cx) {
             let gap = self.theme.px(4.);
             let menu = match window.viewport_size().height - button.bottom() < self.theme.px(190.) {
@@ -55,7 +48,6 @@ impl Shell {
             };
             return self.show_menu(menu.by_keys(), window, cx);
         }
-        // Anchored clamps the common floating menu to the window, including narrow panes.
         let area = self.pane_box.get();
         let whole = layout::Rect { x: 0., y: 0., w: 1., h: 1. };
         let rect = if self.alone().is_some() {
@@ -65,7 +57,7 @@ impl Shell {
         };
         let right = area.left() + area.size.width * (rect.x + rect.w);
         let bottom = area.top() + area.size.height * (rect.y + rect.h);
-        let at = point((right - self.theme.px(290.)).max(px(8.)), (bottom - self.theme.px(190.)).max(px(8.)));
+        let at = point((right - self.theme.px(240.)).max(px(8.)), (bottom - self.theme.px(190.)).max(px(8.)));
         self.show_menu(Menu::share(at, self.active).by_keys(), window, cx);
     }
 
@@ -139,8 +131,6 @@ impl Shell {
             .unwrap_or_else(|| PathBuf::from("."));
         let stem = source.as_deref().map(vault::stem).unwrap_or_else(|| tr("Untitled", "Sans titre").to_string());
         let name = format!("{stem}{}.{extension}", tr(" copy", " copie"));
-        // Bytes and suggested directory belong to this document, even if tabs change
-        // while the native dialog is open. Cancellation performs no write.
         let selected = cx.prompt_for_new_path(&dir, Some(&name));
         cx.spawn(async move |this, cx| {
             let selected = selected.await;
@@ -199,8 +189,6 @@ impl Shell {
     }
 }
 
-/// The path chosen, its name numbered if a file has it, as for a PDF: nothing is replaced, even when the system's window
-/// asked to, and the copy the user wants is written all the same. The message says its name.
 fn unused(chosen: PathBuf) -> PathBuf {
     let extension = chosen.extension().and_then(|extension| extension.to_str());
     match (chosen.parent(), extension) {

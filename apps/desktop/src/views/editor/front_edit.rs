@@ -1,5 +1,3 @@
-//! What the card of the properties asks, written in the text of the note: a step to undo, and nothing else moves.
-
 use super::*;
 use crate::views::properties::{CardEvent, Exit, PropertyCard};
 
@@ -46,7 +44,6 @@ impl Editor {
         cx.notify();
     }
 
-    /// A value or a name typed in the card.
     fn apply_card(&mut self, change: &CardEvent, cx: &mut Context<Self>) {
         use logic::front::{rename_property, set_property};
         let text = &self.content;
@@ -68,8 +65,6 @@ impl Editor {
         }
     }
 
-    /// The note is about to be left or its window closed: what is typed in the card, or held by a Vim mapping, is
-    /// kept. True when it changed the note.
     pub fn keep_card(&mut self, cx: &mut Context<Self>) -> bool {
         let before = self.revision;
         self.flush_vim(cx);
@@ -80,14 +75,11 @@ impl Editor {
         self.revision != before
     }
 
-    /// The note with a property rewritten elsewhere (a list view): `new` differs from the text by it alone.
     pub fn set_front(&mut self, new: &str, cx: &mut Context<Self>) {
         self.write_front(new, true, cx);
         cx.notify();
     }
 
-    /// The note with other properties: what differs is one step to undo, and nothing else moves. `wanted`: something
-    /// should differ, and a value the YAML cannot take is said.
     fn write_front(&mut self, new: &str, wanted: bool, cx: &mut Context<Self>) {
         let old = &self.content;
         if new == old {
@@ -106,7 +98,6 @@ impl Editor {
             same -= 1;
         }
         let (range, text) = (from..old.len() - same, new[from..new.len() - same].to_string());
-        // The caret keeps its place in the body, whatever the block became.
         let body = |text: &str, at: usize| at.saturating_sub(md::front_matter(text));
         let (sel, reversed) = (body(old, self.sel.start)..body(old, self.sel.end), self.reversed);
         let meta = md::front_matter(new);

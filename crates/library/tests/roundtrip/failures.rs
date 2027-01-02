@@ -1,5 +1,3 @@
-//! Copies that cannot be used, commands that fail, and a program killed on the way.
-
 use super::{crashing::Failure, *};
 
 #[test]
@@ -118,7 +116,6 @@ fn a_tablet_copy_saved_while_the_new_one_is_sent_is_not_overwritten() {
     let mut s = setup();
     s.send().unwrap();
     s.vault.disk.put(PDF, ONE);
-    // Every look sees a newer file, so it is not the one that was read.
     s.host.never_settles = true;
     assert!(s.send().unwrap_err().to_string().contains("has changes that aren't in the vault yet"));
     assert_eq!(s.host.text(NAME).unwrap(), CLEAN);
@@ -135,7 +132,6 @@ fn an_extraction_that_fails_is_told_and_the_pdf_is_home() {
     assert!(s.ui.told("extraction failed: ") && s.ui.told("no room"));
 }
 
-/// Every version of the PDF the user could miss: in the vault, in its trash, or on the tablet.
 fn versions(s: &Setup) -> Vec<String> {
     let paths = s.vault.disk.paths().into_iter().filter(|p| p.ends_with(".pdf"));
     paths.filter_map(|p| s.vault.disk.text(&p)).chain(s.host.text(NAME)).collect()
@@ -166,14 +162,12 @@ fn a_program_killed_anywhere_loses_no_copy_and_the_next_one_finishes() {
                 s.vault.heal();
                 let ours = if conflict { ONE } else { HIGHLIGHTED };
                 assert!(versions(&s).iter().any(|v| v == ours), "{failure:?} at {at}");
-                // The next launch.
                 let settings = library::settings::load(&s.vault.disk).unwrap();
                 let next = open(s.vault.clone(), settings, s.host);
                 next.ui.choose(ConflictChoice::Tablet);
                 next.check().unwrap();
                 assert_eq!(next.text(PDF), HIGHLIGHTED, "{failure:?} at {at}");
                 let filed = (next.prop("status"), next.prop("highlights")) == ("reviewing".into(), "2".into());
-                // The disk refused the note once, and the user was told so.
                 let told = s.ui.told("its status was not set") || s.ui.told("extraction failed");
                 assert!(filed || failure == Failure::Once && told, "{failure:?} at {at}");
                 assert_eq!(next.record().external_hash, sha256(HIGHLIGHTED.as_bytes()), "{failure:?} at {at}");

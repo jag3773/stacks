@@ -1,5 +1,3 @@
-//! The ways between the side panel and the page: what is asked for shows, and what the page shows stays.
-
 use super::*;
 use crate::views::nav::{Do, Menu, Mode, Panel};
 use gpui::Modifiers;
@@ -18,7 +16,6 @@ fn shown(shell: &Entity<Shell>, cx: &mut Cx) -> Option<PathBuf> {
     shell.read_with(cx, |s, _| s.pane().displayed_path().cloned())
 }
 
-/// A vault with notes, one linked to the other, and a file of each kind that is no note.
 fn vault<'a>(cx: &'a mut TestAppContext, name: &str) -> (TempDir, Entity<Shell>, &'a mut Cx, config::Isolated) {
     let (root, shell, cx, config) = start(cx, name);
     fs::create_dir(root.join("Sub")).unwrap();
@@ -38,8 +35,6 @@ fn vault<'a>(cx: &'a mut TestAppContext, name: &str) -> (TempDir, Entity<Shell>,
     (root, shell, cx, config)
 }
 
-/// Escape in the panel, its button and its shortcut give the keys back to the table, the picture or the list on
-/// the page: none is closed for the empty note under it.
 #[gpui::test]
 fn leaving_the_panel_keeps_the_page(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = vault(cx, "ways-leave");
@@ -63,8 +58,6 @@ fn leaving_the_panel_keeps_the_page(cx: &mut TestAppContext) {
     }
 }
 
-/// At the size of a first launch the right dock has no room: the button is not lit for nothing, and the links it is
-/// asked for show under the tree.
 #[gpui::test]
 fn the_links_show_in_a_small_window_too(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = vault(cx, "ways-links");
@@ -81,8 +74,6 @@ fn the_links_show_in_a_small_window_too(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("tool-links").is_none() && cx.debug_bounds("tool-tree").is_some());
 }
 
-/// So do the search of the vault, kept on the right, and a view added to the others with Shift: the keys never go to
-/// a field that is not drawn.
 #[gpui::test]
 fn what_lives_on_the_right_shows_on_the_left_without_room(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = vault(cx, "ways-no-room");
@@ -112,7 +103,6 @@ fn what_lives_on_the_right_shows_on_the_left_without_room(cx: &mut TestAppContex
     assert_eq!(cx.read_from_clipboard().and_then(|item| item.text()).as_deref(), Some("beta"));
 }
 
-/// In the graph's tab a click selects a dot and a drag moves it: the page stays the graph.
 #[gpui::test]
 fn a_dot_of_the_graph_page_is_selected_and_dragged(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = vault(cx, "ways-graph");
@@ -132,7 +122,6 @@ fn a_dot_of_the_graph_page_is_selected_and_dragged(cx: &mut TestAppContext) {
     assert_eq!(state(cx).0, Some(Mode::Graph));
 }
 
-/// « Notes » leads back to the note read last from the graph and from the library's list; one place is lit at a time.
 #[gpui::test]
 fn the_notes_come_back_from_the_graph_and_the_library(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = vault(cx, "ways-back");
@@ -149,19 +138,16 @@ fn the_notes_come_back_from_the_graph_and_the_library(cx: &mut TestAppContext) {
     assert_eq!(lit(cx), None);
     click(cx, "nav-tree");
     assert_eq!((shown(&shell, cx), lit(cx)), (Some(alpha.clone()), Some(Mode::Tree)));
-    // No tab has a note: the last one opens again.
     shell.update_in(cx, |s, window, cx| s.close_all_files(window, cx));
     click(cx, "nav-graph");
     click(cx, "nav-tree");
     assert_eq!(shown(&shell, cx), Some(alpha));
-    // The calendar under the tree.
     shell.update_in(cx, |s, window, cx| s.stack_tool(Mode::Calendar, window, cx));
     settle(cx);
     assert!(cx.debug_bounds("tool-calendar").is_some() && cx.debug_bounds("tool-tree").is_some());
     assert_eq!(lit(cx), Some(Mode::Calendar));
 }
 
-/// The panel on the whole window gives the page its place back when something opens there.
 #[gpui::test]
 fn what_opens_is_seen_from_a_panel_on_the_whole_window(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = vault(cx, "ways-full");
@@ -193,7 +179,6 @@ fn what_opens_is_seen_from_a_panel_on_the_whole_window(cx: &mut TestAppContext) 
     assert!(cx.debug_bounds("pane-0").is_some(), "a note of the palette opens out of sight");
 }
 
-/// The last tool of the panel opened as a tab: the button of the panel brings the tree, at the first press.
 #[gpui::test]
 fn the_panel_opens_on_the_tree_when_its_tool_went_to_a_tab(cx: &mut TestAppContext) {
     let (_root, shell, cx, _config) = vault(cx, "ways-toggle");
@@ -210,7 +195,6 @@ fn the_panel_opens_on_the_tree_when_its_tool_went_to_a_tab(cx: &mut TestAppConte
     }
 }
 
-/// Another app opens an attachment: « Open to the side » is not offered for it, and makes no pane.
 #[gpui::test]
 fn an_attachment_makes_no_empty_pane(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = vault(cx, "ways-attachment");
@@ -219,7 +203,7 @@ fn an_attachment_makes_no_empty_pane(cx: &mut TestAppContext) {
         let menu = Menu::on_entry(point(px(60.), px(60.)), Some(root.join(file)));
         shell.update_in(cx, |s, window, cx| s.show_menu(menu, window, cx));
         settle(cx);
-        let there = cx.debug_bounds("menu-entry-Ouvrir à côté").is_some();
+        let there = cx.debug_bounds("menu-entry-Open to the side").is_some();
         shell.update_in(cx, |s, window, cx| s.close_menu(window, cx));
         there
     };
@@ -229,7 +213,6 @@ fn an_attachment_makes_no_empty_pane(cx: &mut TestAppContext) {
     assert_eq!(shell.read_with(cx, |s, _| (s.groups.len(), s.panes.len())), (1, 1));
 }
 
-/// The menu of a tab opens again the one closed last, once there is one.
 #[gpui::test]
 fn the_menu_of_a_tab_reopens_the_one_closed(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = vault(cx, "ways-reopen");
@@ -242,18 +225,16 @@ fn the_menu_of_a_tab_reopens_the_one_closed(cx: &mut TestAppContext) {
         let at = cx.debug_bounds(leak(format!("tab-{tab}"))).unwrap().center();
         cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
         settle(cx);
-        cx.debug_bounds("menu-entry-Rouvrir l'onglet fermé").is_some()
+        cx.debug_bounds("menu-entry-Reopen closed tab").is_some()
     };
     assert!(!menu(cx), "nothing was closed");
-    click(cx, "menu-entry-Fermer");
+    click(cx, "menu-entry-Close");
     assert_eq!(shown(&shell, cx), Some(root.join("Alpha.md")));
     assert!(menu(cx));
-    click(cx, "menu-entry-Rouvrir l'onglet fermé");
+    click(cx, "menu-entry-Reopen closed tab");
     assert_eq!(shown(&shell, cx), Some(root.join("Beta.md")));
 }
 
-/// A file the app files by itself neither unfolds the tree nor takes the selection; a move that was asked for shows
-/// where the file went.
 #[gpui::test]
 fn a_file_moved_by_the_app_leaves_the_tree_alone(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = vault(cx, "ways-moved");
@@ -270,7 +251,6 @@ fn a_file_moved_by_the_app_leaves_the_tree_alone(cx: &mut TestAppContext) {
     };
     moved("Beta.md", cx);
     assert_eq!(tree(cx), (false, Some(root.join("Alpha.md"))));
-    // The open note itself: the selection keeps to it, its folder stays shut.
     moved("Alpha.md", cx);
     assert_eq!(tree(cx), (false, Some(root.join("Sub/Alpha.md"))));
     shell.update(cx, |s, cx| s.move_all(&[root.join("Table.csv")], &root.join("Sub"), cx));
@@ -279,7 +259,6 @@ fn a_file_moved_by_the_app_leaves_the_tree_alone(cx: &mut TestAppContext) {
     assert_eq!(tree(cx), (true, Some(root.join("Sub/Table.csv"))));
 }
 
-/// A vault kept in git has one button more: the strip still holds in one row.
 #[gpui::test]
 fn the_strip_of_a_vault_that_syncs_is_one_row(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = vault(cx, "ways-strip");

@@ -1,7 +1,4 @@
-//! How what other devices send is put in a vault.
-
-// The tests play the other programs that write in a vault.
-#![allow(clippy::disallowed_methods)]
+#![allow(clippy::disallowed_methods, reason = "the tests play the other programs that write in a vault")]
 
 mod common;
 
@@ -33,7 +30,6 @@ fn a_received_file_is_put_in_place_only_over_what_is_expected() {
     assert_eq!(vault.look(&path("x/y/deep.md")).unwrap(), Some(stamp));
     let date = fs::metadata(root.join("x/y/deep.md")).unwrap().modified().unwrap();
     assert_eq!(date, UNIX_EPOCH - Duration::from_secs(5));
-    // A date no disk holds does not stop a file.
     for ms in [i64::MAX, i64::MIN] {
         receive(&vault, &format!("{}.md", ms < 0), "x", None, ms).unwrap();
     }
@@ -79,7 +75,6 @@ fn a_received_file_keeps_the_permissions_of_the_one_it_replaces() {
 #[test]
 fn a_name_the_disk_cannot_hold_is_told_before_anything_is_received() {
     let (root, vault) = synced("sync-long", &[("a.md", "a")]);
-    // Linux counts bytes, and a Mac letters.
     let long = "é".repeat(260);
     for at in [format!("{long}.md"), format!("new/{long}.md"), format!("new/{long}/a.md")] {
         assert!(vault.stage(&path(&at)).is_err_and(|e| e.is_unholdable()), "{at}");
@@ -90,7 +85,6 @@ fn a_name_the_disk_cannot_hold_is_told_before_anything_is_received() {
     assert!(!root.join("new").exists());
 }
 
-/// The most memory this process ever had, in kilobytes.
 #[cfg(target_os = "linux")]
 fn peak() -> usize {
     let status = fs::read_to_string("/proc/self/status").unwrap();

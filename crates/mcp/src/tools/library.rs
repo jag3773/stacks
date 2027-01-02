@@ -1,6 +1,3 @@
-//! The library's tools: adding a source by its identifier, finding one, citing some. The library is the app's
-//! own (`host`), so a note made here is the note the app would have made.
-
 use std::sync::Arc;
 
 use ::library::{
@@ -76,20 +73,14 @@ pub(super) fn tools() -> Vec<Tool> {
     ]
 }
 
-/// The library of the vault. Its index is the one the app keeps in the cache folder, which two programs may use
-/// at the same time; this program opens it once.
 pub struct Shelved {
     library: Library,
-    /// `None` when the server is read-only: opening a `Shelf` may write in the vault.
     shelf: Option<Shelf>,
-    /// The citation style, kept ready between two calls.
     citations: Citations,
 }
 
 impl Shelved {
-    /// `network` stands for the web in the tests.
     fn open(index: Arc<VaultIndex>, network: Option<Arc<dyn Http>>, read_only: bool) -> Result<Shelved, String> {
-        // A read-only server leaves the clean-up of the vault to the programs that write in it.
         let ready = if read_only { index.write(|index| index.refresh().map(drop)) } else { index.catch_up() };
         ready.map_err(|e| e.to_string())?;
         let (library, shelf) = if read_only {
@@ -118,12 +109,10 @@ fn answer(server: &mut Server, name: &str, args: &Value) -> Result<Value, String
         server.shelf = Some(Shelved::open(vault.index()?, None, server.read_only)?);
     }
     let shelf = server.shelf.as_ref().ok_or("the library is not open")?;
-    // The app or a sync may have changed them since the last call.
     shelf.library.set_settings(settings::peek(shelf.library.vault()).map_err(say)?);
     match name {
         "library_add" => {
             let added = add(shelf, args);
-            // The other tools know the new note at once.
             vault.rescan();
             added
         }
@@ -158,14 +147,12 @@ fn add(shelf: &Shelved, args: &Value) -> Result<Value, String> {
         });
     };
     let status = library.settings().default_status.clone();
-    // Looked for again among the notes: what was found may have a DOI that the identifier does not say.
     let done = block_on(async { library.exclusive().await?.add(&data, &status) }).map_err(say)?;
     Ok(added(library, done.path(), matches!(done, Added::Existing(_)), Some(&data.source), &found.failed))
 }
 
 fn added(library: &Library, note: &VaultPath, there: bool, source: Option<&str>, failed: &[SourceFailure]) -> Value {
     let known = cite_ref(library.properties(note).as_slice(), &library.settings().property_names, note);
-    // A note of the user's may have no citekey yet.
     let mut row = known.map_or_else(|| json!({"path": note.as_str(), "citekey": null}), |known| row(&known));
     row["already_there"] = json!(there);
     row["source"] = json!(source);
@@ -210,7 +197,6 @@ fn cite(shelf: &Shelved, vault: &Vault, args: &Value) -> Result<Value, String> {
     let (all, _) = records(&library_sources(library).map_err(say)?, &settings.property_names);
     let (mut items, mut missing) = (Vec::<CslItem>::new(), Vec::new());
     for key in keys {
-        // As a draft cites it: `@key`.
         let key = key.trim().trim_start_matches('@');
         match all.iter().find(|item| item.id == key) {
             Some(item) if items.contains(item) => {}
@@ -244,7 +230,6 @@ fn cite(shelf: &Shelved, vault: &Vault, args: &Value) -> Result<Value, String> {
     }))
 }
 
-/// A style of the vault, as the settings name one.
 fn style_file(vault: &Vault, style: &str) -> Result<String, String> {
     let path = vault.inside(style, false)?;
     if path.extension().is_none_or(|e| !e.eq_ignore_ascii_case("csl")) {

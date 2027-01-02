@@ -1,5 +1,3 @@
-//! The rows of a base over a vault on disk.
-
 use logic::{
     base::{BaseSort, StarterBase, parse_base, starter_base},
     front::PropertyValue,
@@ -23,7 +21,7 @@ fn library(name: &str) -> Library {
             "Refs/Mind.md",
             "---\ntitle: The Extended Mind\nyear: 1998\nstatus: reading\nauthors: [\"[[Clark]]\", Chalmers]\n---\n#mind/body\n",
         ),
-        ("Refs/Été.md", "---\ntitle:\nyear: 1945\nstatus: Reading\n---\n"),
+        ("Refs/Élan.md", "---\ntitle:\nyear: 1945\nstatus: Reading\n---\n"),
         ("Refs/old/Shallows.md", "---\ntitle: The Shallows\nyear: \"2010\"\n---\n"),
         ("Refs2/Other.md", "---\nstatus: read\nyear: 3\n---\n"),
         ("Daily.md", "no properties\n"),
@@ -52,21 +50,20 @@ fn names(rows: &RowSet) -> Vec<&str> {
 #[test]
 fn in_folder_filter_limits_rows() {
     let rows = library("query-folder").rows("filters: file.inFolder(\"Refs\")");
-    assert_eq!(names(&rows), ["Été", "Mind", "Shallows", "Walden"], "a folder that begins alike is another");
+    assert_eq!(names(&rows), ["Élan", "Mind", "Shallows", "Walden"], "a folder that begins alike is another");
     assert_eq!((rows.total, rows.unsupported.len(), rows.columns.len()), (4, 0, 1));
-    assert_eq!(rows.columns[0].title, "Nom");
-    assert_eq!(rows.rows[0].cells, ["Été".into()]);
+    assert_eq!(rows.columns[0].title, "Name");
+    assert_eq!(rows.rows[0].cells, ["Élan".into()]);
 }
 
 #[test]
 fn property_equals_filter() {
     let library = library("query-equals");
     assert_eq!(names(&library.rows("filters: status == \"read\"")), ["Other", "Walden"], "a template is not listed");
-    // The base's filter and the view's add up.
     let base =
         "filters: {and: ['file.inFolder(\"Refs\")']}\nviews:\n  - {name: A}\n  - {name: B, filters: 'year < 1990'}\n";
     assert_eq!(library.view(base, 0).total, 4);
-    assert_eq!(names(&library.view(base, 1)), ["Été", "Walden"]);
+    assert_eq!(names(&library.view(base, 1)), ["Élan", "Walden"]);
     assert_eq!(library.view(base, 9).total, 4, "a view that is gone shows what the base keeps");
     assert_eq!(names(&library.rows("filters: file.hasTag(\"mind\")")), ["Mind"]);
     assert_eq!(names(&library.rows("filters: {not: ['file.hasProperty(\"year\")']}")), ["Daily"]);
@@ -76,15 +73,17 @@ fn property_equals_filter() {
 fn sort_by_property() {
     let library = library("query-sort");
     let base = |sort: &str| format!("filters: file.inFolder(\"Refs\")\nviews: [{{order: [year], sort: [{sort}]}}]");
-    assert_eq!(names(&library.rows(&base("{property: year}"))), ["Walden", "Été", "Mind", "Shallows"]);
+    assert_eq!(names(&library.rows(&base("{property: year}"))), ["Walden", "Élan", "Mind", "Shallows"]);
     assert_eq!(
         names(&library.rows(&base("{property: note.title, direction: DESC}"))),
-        ["Walden", "Shallows", "Mind", "Été"]
+        ["Walden", "Shallows", "Mind", "Élan"]
     );
-    // Asked by the window, in place of the view's.
     let config = parse_base(&base("{property: year}")).unwrap();
     let asked = [BaseSort { property: "file.name".into(), descending: true }];
-    assert_eq!(names(&View::new(&config, 0, Some(&asked)).rows(&library.index)), ["Walden", "Shallows", "Mind", "Été"]);
+    assert_eq!(
+        names(&View::new(&config, 0, Some(&asked)).rows(&library.index)),
+        ["Walden", "Shallows", "Mind", "Élan"]
+    );
 }
 
 #[test]
@@ -119,7 +118,7 @@ views:
   - {order: [formula.name, authors, note.year, file.folder, file.tags, file.ext, file.mtime, formula.odd, file.ctime]}",
     );
     let titles: Vec<_> = rows.columns.iter().map(|c| c.title.as_str()).collect();
-    assert_eq!(titles, ["Title", "Authors", "year", "Dossier", "Tags", "Extension", "Modifiée", "odd", "file.ctime"]);
+    assert_eq!(titles, ["Title", "Authors", "year", "Folder", "Tags", "Extension", "Modified", "odd", "file.ctime"]);
     let cells = &rows.rows[0].cells;
     assert_eq!(cells[0], "The Extended Mind".into());
     assert_eq!(cells[1], vec!["[[Clark]]".to_string(), "Chalmers".to_string()].into());
@@ -135,10 +134,9 @@ views:
     let value =
         |id: &str, formula: Option<&str>| Unsupported::Value { id: id.into(), formula: formula.map(Into::into) };
     assert_eq!(rows.unsupported, [value("formula.odd", Some("price * 2")), value("file.ctime", None)]);
-    // Without a title, the name of the note stands for it.
     let rows =
         library.rows("filters: year == 1945\nformulas: {n: 'file.asLink(title)'}\nviews: [{order: [formula.n]}]");
-    assert_eq!(rows.rows[0].cells, ["Été".into()]);
+    assert_eq!(rows.rows[0].cells, ["Élan".into()]);
 }
 
 #[test]

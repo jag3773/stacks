@@ -1,8 +1,5 @@
-//! A table or a diagram that another program saves while it is edited here: both versions stay.
-
 use super::*;
 
-/// The other files of the vault called like `name`: the versions kept beside it.
 fn copies(root: &Path, name: &str) -> Vec<String> {
     let (stem, extension) = name.rsplit_once('.').unwrap();
     let names = fs::read_dir(root).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
@@ -25,7 +22,6 @@ fn a_table_written_elsewhere_while_edited_keeps_both(cx: &mut TestAppContext) {
         assert!(sheet.read_with(cx, |s, _| s.is_dirty()));
     };
     edit(cx, "9");
-    // Same length, so that only the content tells.
     fs::write(&path, "a,b\n1,7\n").unwrap();
     assert!(shell.update(cx, |s, cx| s.flush_sheet(cx)));
     cx.run_until_parked();
@@ -33,7 +29,6 @@ fn a_table_written_elsewhere_while_edited_keeps_both(cx: &mut TestAppContext) {
     assert!(ours.contains('9') && !ours.contains('7'), "{ours}");
     assert_eq!(copies(&root, "data.csv"), ["a,b\n1,7\n"]);
     assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "data (")));
-    // The save in the background does the same, and a save over our own text keeps nothing more.
     edit(cx, "8");
     cx.executor().advance_clock(Duration::from_secs(1));
     cx.run_until_parked();
@@ -43,7 +38,6 @@ fn a_table_written_elsewhere_while_edited_keeps_both(cx: &mut TestAppContext) {
     cx.executor().advance_clock(Duration::from_secs(1));
     cx.run_until_parked();
     assert!(copies(&root, "data.csv").contains(&"theirs\n".to_string()), "{:?}", copies(&root, "data.csv"));
-    // Deleted elsewhere: what is edited makes it again.
     edit(cx, "4");
     fs::remove_file(&path).unwrap();
     assert!(shell.update(cx, |s, cx| s.flush_sheet(cx)));

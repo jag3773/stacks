@@ -1,6 +1,3 @@
-//! A bucket in a folder: a network disk, a USB disk, or a folder of a test. An object is a file, its key the path. The
-//! folder itself is never made: when it is missing, its disk is not plugged in.
-
 use std::{
     fs,
     io::{self, Read, Seek, SeekFrom},
@@ -22,13 +19,10 @@ use sync::{
 #[derive(Clone, Debug)]
 pub struct FolderBucket {
     root: PathBuf,
-    /// Something was in it. The log of a vault is never deleted, so an empty folder is then the one that stays where a
-    /// disk was mounted.
     used: Arc<AtomicBool>,
 }
 
 impl FolderBucket {
-    /// `NoBucket` if the folder does not exist. What killed writes left in it is removed.
     pub fn open(root: &Path) -> Result<FolderBucket, BucketError> {
         if !root.is_dir() {
             return Err(BucketError::NoBucket);
@@ -38,8 +32,6 @@ impl FolderBucket {
         bucket.here().map(|()| bucket)
     }
 
-    /// Where the object is. A key is made of letters, digits, `-` and `_` between `/`: no key leads out of the folder, or
-    /// to a file that is not an object.
     fn place(&self, key: &str) -> Result<PathBuf, BucketError> {
         match key.split('/').all(is_part) {
             true => Ok(self.root.join(key)),
@@ -75,7 +67,6 @@ impl FolderBucket {
         let path = self.place(key)?;
         self.here()?;
         let mut file = match fs::File::open(&path) {
-            // The disk may have gone just now, and every object with it.
             Err(e) if e.kind() == io::ErrorKind::NotFound => return self.here().map(|()| None),
             file => file.map_err(told)?,
         };
@@ -105,8 +96,6 @@ impl FolderBucket {
     }
 }
 
-/// Adds the keys of `dir`, which all start with `above`, in the order of their text: a folder is sorted by its name and
-/// the `/` that follows it.
 fn list(dir: &Path, above: &str, start: &str, max: usize, found: &mut Vec<String>) -> Result<(), BucketError> {
     let entries = match fs::read_dir(dir) {
         Err(e) if matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => return Ok(()),
@@ -166,7 +155,6 @@ fn told(e: io::Error) -> BucketError {
     }
 }
 
-/// Each answer is ready at once: a disk is waited for where it is asked, on a thread that may wait.
 impl Bucket for FolderBucket {
     fn create<'a>(&'a self, key: &'a str, bytes: Vec<u8>) -> BoxFuture<'a, Result<Created, BucketError>> {
         Box::pin(future::lazy(move |_| self.create_now(key, &bytes)))

@@ -1,5 +1,3 @@
-//! The inbox page: what waits, why it is still there, and filing it now, one item, all of them, or by hand.
-
 use ::library::{
     automatic::Mode,
     inbox::{Outcome, Tally},
@@ -15,10 +13,8 @@ use crate::views::library::{
 };
 use library_jobs::Finished;
 
-/// What filing came to: each item with its outcome.
 type Filed = Vec<(VaultPath, Result<Outcome, LibraryError>)>;
 
-/// What the message about an item that stayed offers.
 pub(super) fn next_for(outcome: &Outcome, item: &VaultPath) -> Offer {
     match outcome {
         Outcome::NoUrl => Offer::AddAddress(item.clone()),
@@ -36,7 +32,6 @@ impl Shell {
             InboxEvent::ByHand(item) => this.file_by_hand(item, window, cx),
             InboxEvent::Open(item) => {
                 this.close_dialog(window, cx);
-                // One that was tried and stayed is opened to put right what it lacks.
                 if item.is_note() && this.library.stayed.contains_key(item) {
                     return this.add_address(item, window, cx);
                 }
@@ -55,7 +50,6 @@ impl Shell {
         self.reread_inbox(cx);
     }
 
-    /// The page, if it is shown, lists the folder again.
     pub(super) fn reread_inbox(&mut self, cx: &mut Context<Self>) {
         let (Some(shelf), Some(view)) = (self.library.shelf.clone(), self.dialog_of::<InboxList>()) else { return };
         if view.read(cx).folder.is_none() {
@@ -88,7 +82,6 @@ impl Shell {
         .detach();
     }
 
-    /// Opens a clip, its web address to type if it has none.
     pub(super) fn add_address(&mut self, clip: &VaultPath, window: &mut Window, cx: &mut Context<Self>) {
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         if self.dialog_of::<InboxList>().is_some() {
@@ -97,13 +90,11 @@ impl Shell {
         let path = shelf.index().vault().absolute(clip);
         self.open(&path, window, cx);
         let lacks = shelf.inbox.address_property(clip);
-        // The note may be gone, or what was open refuse to be left.
         if let Some(name) = lacks.filter(|_| self.pane().path.as_ref() == Some(&path)) {
             self.pane().editor.update(cx, |editor, cx| editor.ask_property(name, cx));
         }
     }
 
-    /// What became of an item, for the page.
     pub(super) fn inbox_tried(&mut self, item: &VaultPath, why: Option<String>, cx: &mut Context<Self>) {
         match why {
             Some(why) => _ = self.library.stayed.insert(item.clone(), why),
@@ -112,7 +103,6 @@ impl Shell {
         self.reread_inbox(cx);
     }
 
-    /// « Process inbox now »: everything, without the page.
     pub(super) fn process_inbox(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         if shelf.library.inbox_folder().is_none() {
@@ -121,9 +111,7 @@ impl Shell {
         self.file_items(None, window, cx);
     }
 
-    /// Files these items, or all there are.
     fn file_items(&mut self, items: Option<Vec<VaultPath>>, window: &mut Window, cx: &mut Context<Self>) {
-        // A clip may be open with something typed in it.
         if !self.ready_for_library(None, cx) {
             return;
         }
@@ -175,7 +163,6 @@ impl Shell {
         let mut tally = Tally { done: 0, total };
         let (mut last, mut offer) = (None, None);
         for (item, done) in filed {
-            // The inbox is in sight, or was asked for: only what is done elsewhere is offered.
             offer = done.as_ref().ok().map(|done| next_for(done, &item)).filter(|next| *next != Offer::ShowInbox);
             let (went, said) = match done {
                 Ok(done) => (done.note().is_some(), done.message(&item)),
@@ -194,7 +181,6 @@ impl Shell {
         Finished { offer: offer.filter(|_| one), ..Finished::said(tone, text) }
     }
 
-    /// A file no service knows: the source is described by hand, and the file goes with it.
     fn file_by_hand(&mut self, item: &VaultPath, window: &mut Window, cx: &mut Context<Self>) {
         let known = Known { title: item.stem().into(), ..Known::default() };
         self.describe_source(&known, Some(item.clone()), window, cx);

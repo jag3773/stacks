@@ -1,12 +1,7 @@
-//! The tabs of a pane: the top row of its sheet, always there, so that the window has its handle and
-//! one always sees what is open.
-
 use super::*;
 
-/// Height of the row of tabs, at scale 1, its bottom line included.
 pub(super) const TAB_BAR: f32 = 43.;
 
-/// A tab being dragged: a small card with its name follows the pointer.
 #[derive(Clone)]
 pub(super) struct TabDragged {
     pub tab: usize,
@@ -30,7 +25,6 @@ impl Render for TabDragged {
 }
 
 impl Shell {
-    /// What a tab is called: its file, its list page, or a new note's first line.
     pub(super) fn tab_name(&self, tab: usize, cx: &App) -> String {
         let pane = &self.panes[tab];
         if pane.settings() {
@@ -51,7 +45,6 @@ impl Shell {
             };
         }
         if let Some(path) = pane.displayed_path() {
-            // The library's list is called by what it is: its file has the name of the app.
             if pane.list_view().is_some() && self.library_list().as_deref() == Some(path) {
                 return tr("Library", "Bibliothèque").to_string();
             }
@@ -64,7 +57,6 @@ impl Shell {
         }
     }
 
-    /// The labels of a pane's tabs, in order; two tabs of the same name (two folders) say their folder.
     pub(super) fn tab_labels(&self, group: usize, cx: &App) -> Vec<String> {
         let tabs = &self.groups[group].tabs;
         let names: Vec<String> = tabs.iter().map(|&tab| self.tab_name(tab, cx)).collect();
@@ -82,7 +74,6 @@ impl Shell {
             .collect()
     }
 
-    /// Where a dragged tab would land in a bar; the pane under it is not aimed at meanwhile.
     fn aim_tab(&mut self, aim: Option<(usize, usize)>, cx: &mut Context<Self>) {
         if aim != self.tab_aim {
             self.tab_aim = aim;
@@ -93,11 +84,8 @@ impl Shell {
         }
     }
 
-    /// Ctrl+W or the cross of a tab: that tab closes; input stays where it was unless it was there. The last tab of
-    /// the window gives way to a new empty note.
     pub(super) fn close_tab(&mut self, tab: usize, window: &mut Window, cx: &mut Context<Self>) {
         if self.panes.len() == 1 {
-            // A note only browsed closes like another: nothing opens in its place.
             self.pane_mut().preview = false;
             return self.close_tabs(&[tab], None, window, cx);
         }
@@ -111,29 +99,24 @@ impl Shell {
         }
     }
 
-    /// "Close other tabs": the other tabs of `tab`'s pane close; it stays, shown, with input.
     pub(super) fn close_other_tabs(&mut self, tab: usize, window: &mut Window, cx: &mut Context<Self>) {
         let others: Vec<usize> = self.groups[self.group_of(tab)].tabs.iter().copied().filter(|t| *t != tab).collect();
         self.close_tabs(&others, Some(tab), window, cx);
     }
 
-    /// "Close all tabs in this pane": the other panes keep theirs.
     pub(super) fn close_tabs_in_pane(&mut self, group: usize, window: &mut Window, cx: &mut Context<Self>) {
         let tabs = self.groups[group].tabs.clone();
         let keep = (self.group_of(self.active) != group).then_some(self.active);
         self.close_tabs(&tabs, keep, window, cx);
     }
 
-    /// "Close all files": every tab of every pane; one pane is left, on a new empty note.
     pub(super) fn close_all_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let all: Vec<usize> = (0..self.panes.len()).collect();
         self.close_tabs(&all, None, window, cx);
     }
 
-    /// The tabs of `group` in a list: the way to those the bar has no room for.
     fn list_tabs(&mut self, group: usize, window: &mut Window, cx: &mut Context<Self>) {
         let names = self.tab_labels(group, cx);
-        // Followed by their editors: a tab may close by itself while the list is open.
         let ids: Vec<_> = self.groups[group].tabs.iter().map(|&tab| self.panes[tab].editor.entity_id()).collect();
         let shown = self.groups[group].tabs.iter().position(|tab| *tab == self.groups[group].shown).unwrap_or(0);
         let theme = self.theme;
@@ -156,14 +139,10 @@ impl Shell {
         cx.notify();
     }
 
-    /// The tabs of `group`. The one shown is underlined, in the signal colour in the active pane; one
-    /// that is not saved yet has a dot in place of its cross.
     pub(super) fn render_tabs(&mut self, group: usize, client: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let tabs = self.groups[group].tabs.clone();
         let shown = self.groups[group].shown;
-        // Brought into view once when it changes, so the wheel stays free afterwards; again when its width or the
-        // room does, seen once the row is laid out (below). A bar not drawn yet (at startup) asks for one more frame.
         if self.groups[group].seen != Some(shown)
             && let Some(at) = tabs.iter().position(|tab| *tab == shown)
         {
@@ -178,15 +157,9 @@ impl Shell {
         }
         let active = self.group() == group;
         let labels = self.tab_labels(group, cx);
-        // Each tab is a box and its text; the cross and the dot are drawn only where they show (the
-        // tab shown, the one under the pointer), so that a long bar stays cheap to draw.
-        // ponytail: every tab is laid out at each frame (about 20 µs a tab: 2 ms for a hundred, measured
-        // by `hundred_tabs`); draw only those in view, or cache the bar as its own view, if that matters.
         let hovered = self.tab_hover;
-        // While a tab is dragged over this bar: a line where it would land.
         let aim = self.tab_aim.filter(|(over, _)| *over == group).map(|(_, at)| at);
         let count = tabs.len();
-        // The new empty note a window is left with: there is nothing to close.
         let bare = self.panes.len() == 1 && !self.pane().preview && self.spare_tab(cx);
         let line =
             move || div().absolute().top_0().bottom_0().w(t.px(2.)).bg(t.accent).debug_selector(|| "tab-aim".into());
@@ -210,7 +183,6 @@ impl Shell {
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(move |this, _, window, cx| this.close_tab(tab, window, cx))),
                 ),
-                // Not saved yet: a dot, which turns into the cross under the pointer.
                 (false, true) => slot.child(div().size(t.px(6.)).rounded_full().bg(t.soft)),
                 (false, false) => slot,
             };
@@ -228,8 +200,6 @@ impl Shell {
                 .gap(t.px(6.))
                 .cursor_pointer()
                 .text_color(if on || over { t.text } else { t.soft })
-                // The tab shown stands on a line, in the signal colour where the keys are; the others are
-                // bare text.
                 .when(on, |d| {
                     d.font_weight(gpui::FontWeight::SEMIBOLD).child(
                         div()
@@ -247,8 +217,6 @@ impl Shell {
                 .child(slot)
                 .when(aim == Some(at), |d| d.child(line().left_0()))
                 .when(aim == Some(count) && at + 1 == count, |d| d.child(line().right_0()))
-                // Taken, it follows the pointer; over a tab, the half under the pointer says on
-                // which side of it it would land.
                 .on_drag(TabDragged { tab, name: label, theme: t }, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
                 .on_drag_move(cx.listener(move |this, e: &gpui::DragMoveEvent<TabDragged>, _, cx| {
                     let p = e.event.position;
@@ -271,7 +239,6 @@ impl Shell {
                     MouseButton::Middle,
                     cx.listener(move |this, _, window, cx| this.close_tab(tab, window, cx)),
                 )
-                // Right click: what to close, this tab, the others or the whole pane.
                 .on_mouse_down(
                     MouseButton::Right,
                     cx.listener(move |this, e: &gpui::MouseDownEvent, window, cx| {
@@ -280,11 +247,7 @@ impl Shell {
                     }),
                 )
         });
-        // The window buttons sit over the top right corner: the right pane's bar stops before them,
-        // so that no tab scrolls under them.
         let corner = client && group == self.corner_group();
-        // More tabs than the bar holds: a button lists them all. Known once the bar is laid out: a change asks for
-        // one more frame.
         let scroll = self.groups[group].scroll.clone();
         let (more, me) = (scroll.max_offset().x > px(0.), cx.entity());
         let place = tabs.iter().position(|tab| *tab == shown);
@@ -300,7 +263,6 @@ impl Shell {
             .border_color(t.border)
             .text_size(t.font_body())
             .when(corner, |d| d.pr(t.px(render::PILL_ROOM)))
-            // Past the last tab, it lands at the end; out of the bar, nowhere in it.
             .on_drag_move(cx.listener(move |this, e: &gpui::DragMoveEvent<TabDragged>, _, cx| {
                 let mine = this.tab_aim.is_some_and(|(over, _)| over == group);
                 match e.bounds.contains(&e.event.position) {
@@ -327,7 +289,6 @@ impl Shell {
                     .overflow_x_scroll()
                     .track_scroll(&self.groups[group].scroll)
                     .children(cells)
-                    // Past the last tab: a handle to move the window, where the app draws its title bar.
                     .child(
                         div()
                             .debug_selector(move || format!("tabs-free-{group}"))
@@ -339,8 +300,6 @@ impl Shell {
             .child(
                 gpui::canvas(
                     move |_, window, cx| {
-                        // The tab shown has another name, or the row another width: it may be cut. Nothing is known
-                        // of before when the row was not drawn, behind a pane that had the whole window.
                         let now = place
                             .and_then(|at| scroll.bounds_for_item(at))
                             .map(|tab| (tab.size.width, scroll.bounds().size.width));

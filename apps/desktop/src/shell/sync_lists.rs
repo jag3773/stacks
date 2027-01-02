@@ -1,18 +1,13 @@
-//! The devices of a synced vault and its files to look at, as lists in the palette: what the settings show with buttons,
-//! for the keyboard.
-
 use logic::lang::colon;
 
 use super::{sync_page::SyncRow, *};
 
-/// What a row of the files says, and the file it opens.
 pub(super) struct Look {
     pub(super) text: String,
     pub(super) file: Option<PathBuf>,
 }
 
 impl Shell {
-    /// Conflict copies, the newest first, then what could not be synced.
     pub(super) fn looks(&self) -> Vec<Look> {
         let (Some(status), Some(root)) = (&self.stacks.status, &self.vault) else { return Vec::new() };
         let file = |path: &logic::path::VaultPath| Some(root.join(path.as_str()));
@@ -33,8 +28,6 @@ impl Shell {
         }
     }
 
-    /// The devices as a list for the keyboard: the chosen one is taken off, after a question; the
-    /// lines after them add one, and change the access key.
     pub(super) fn list_devices(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let others: Vec<_> =
             self.stacks.devices.iter().flatten().filter(|(_, me)| !me).map(|(device, _)| device.clone()).collect();
@@ -66,7 +59,6 @@ impl Shell {
         });
     }
 
-    /// A list in the palette; `then` gets the place of the line chosen.
     fn choose_one(
         &mut self,
         label: &str,

@@ -1,6 +1,3 @@
-//! Reading CSL-JSON and RIS files, and telling the formats apart. Ported from the plugin's
-//! `importers.test.ts`; BibTeX is in `bibtex.rs`, what an import does with the records in `import_plan.rs`.
-
 use library::{
     importers::{
         Diagnostic, Importer, Parsed, Record,
@@ -11,7 +8,6 @@ use library::{
     },
     names::PersonName,
 };
-use logic::lang::in_english;
 use serde_json::json;
 
 fn told(diagnostics: &[Diagnostic]) -> Vec<String> {
@@ -29,8 +25,7 @@ fn literal(name: &str) -> PersonName {
 #[test]
 fn csl_json_gives_fields_names_dates_identifiers_and_keys() {
     let file = include_bytes!("fixtures/importers/library.csl.json");
-    let Parsed { records, diagnostics, .. } = in_english(|| CslJson.parse(file)).unwrap();
-    // The entry that is not an object and the second doe2020 are skipped.
+    let Parsed { records, diagnostics, .. } = CslJson.parse(file).unwrap();
     let [a, b, odd, no_id] = &records[..] else { panic!("{} records", records.len()) };
     assert_eq!(a.citekey.as_deref(), Some("doe2020"));
     assert_eq!(a.data.kind, "article");
@@ -79,13 +74,10 @@ fn csl_json_comes_in_other_shapes() {
     assert_eq!(count(r#"{"id": "one", "type": "book", "title": "T"}"#), 1, "a single item");
     assert_eq!(count(r#"{"items": [{"id": "x", "type": "book", "title": "T"}]}"#), 1);
     assert_eq!(CslJson.parse(b"\xef\xbb\xbf[]").unwrap().records.len(), 0, "a byte-order mark and an empty list");
-    in_english(|| {
-        let refused = |text: &str| parse_csl_json(text).unwrap_err().to_string();
-        assert!(refused("[{").starts_with("Not valid JSON"));
-        assert!(refused("42").starts_with("Not CSL-JSON"));
-        assert!(refused("{\"items\": []}").starts_with("Not CSL-JSON"));
-    });
-    assert!(parse_csl_json("[{").unwrap_err().to_string().starts_with("JSON non valide"), "in French elsewhere");
+    let refused = |text: &str| parse_csl_json(text).unwrap_err().to_string();
+    assert!(refused("[{").starts_with("Not valid JSON"));
+    assert!(refused("42").starts_with("Not CSL-JSON"));
+    assert!(refused("{\"items\": []}").starts_with("Not CSL-JSON"));
     assert_eq!(csl_date_to_iso(&json!({"literal": "Spring 2003"})).as_deref(), Some("2003"));
     assert_eq!(csl_date_to_iso(&json!("2021-05")).as_deref(), Some("2021-05"));
     let film = r#"[{"id": "f", "type": "motion_picture", "title": "F", "citation-key": "lee2000",
@@ -113,7 +105,7 @@ fn a_zotero_group_address_keeps_its_library() {
 #[test]
 fn ris_gives_tags_repeats_continuations_and_diagnostics() {
     let file = include_bytes!("fixtures/importers/library.ris");
-    let Parsed { records, diagnostics, .. } = in_english(|| Ris.parse(file)).unwrap();
+    let Parsed { records, diagnostics, .. } = Ris.parse(file).unwrap();
     let [doe, book, odd] = &records[..] else { panic!("{} records", records.len()) };
     assert_eq!(doe.citekey.as_deref(), Some("doe2020"));
     assert_eq!(doe.data.kind, "article");
@@ -168,7 +160,6 @@ fn the_format_is_told_by_the_content_then_the_extension() {
     assert_eq!(format_of(b"% c\n@article{a, title={T}}", "refs.txt"), Some(Format::Bibtex));
     assert_eq!(format_of(b"", "refs.bib"), Some(Format::Bibtex));
     assert_eq!(format_of(b"hello", "notes.md"), None);
-    // One importer answers for each.
     for (bytes, name) in [(&b"[{}]"[..], "CSL-JSON"), (zotero, "Zotero"), (b"TY  - JOUR", "RIS"), (b"@a{b,}", "BibTeX")]
     {
         let importer = library::importers::detect(bytes, "x.txt").unwrap();

@@ -1,8 +1,3 @@
-//! Secrets, each under a name: in the system's keychain, or in a file only its user reads. The caller chooses, and is
-//! told when the choice fails: nothing here goes from the keychain to a file by itself.
-//!
-//! Owns the folder `config::secrets_dir()`, and the entries of the keychain under the service `stacks`.
-
 use std::{
     fmt, fs,
     io::{self, Read, Write},
@@ -21,32 +16,24 @@ mod keychain;
 pub use keychain::Chain;
 pub use keychain::{Keychain, available};
 
-/// No secret is as large: a larger file is another one.
 const LARGEST: u64 = 1 << 20;
-/// A file staged by a write cut short holds a secret too. None is under way for so long.
 const ABANDONED: Duration = Duration::from_secs(3600);
 
-/// Where secrets are kept.
 #[derive(Clone)]
 pub enum Store {
     Keychain(Keychain),
-    /// One file for each, in a folder of ours.
     Folder(PathBuf),
 }
 
 impl Store {
-    /// The system's keychain. A call that gets no answer within `patience` fails: a locked keychain may be waiting for
-    /// a password nobody is there to type.
     pub fn keychain(patience: Duration) -> Store {
         Store::Keychain(Keychain::system(patience))
     }
 
-    /// Files in the user's configuration folder.
     pub fn folder() -> Store {
         Store::Folder(config::secrets_dir())
     }
 
-    /// `None` if there is none of this name.
     pub fn load(&self, name: &str) -> Result<Option<Zeroizing<Vec<u8>>>, SecretError> {
         check(name)?;
         match self {
@@ -55,7 +42,6 @@ impl Store {
         }
     }
 
-    /// Replaces it whole, and says so once it is safe. After `TimedOut` it may have been replaced or not.
     pub fn save(&self, name: &str, secret: &[u8]) -> Result<(), SecretError> {
         check(name)?;
         if secret.len() as u64 > LARGEST {
@@ -67,7 +53,6 @@ impl Store {
         }
     }
 
-    /// `forget`, after all that was asked before it, however long that takes. Nobody hears if it fails.
     pub fn forget_later(&self, name: &str) {
         match self {
             Store::Keychain(keychain) => keychain.forget_later(name),
@@ -75,7 +60,6 @@ impl Store {
         }
     }
 
-    /// Fine if it was not there.
     pub fn forget(&self, name: &str) -> Result<(), SecretError> {
         check(name)?;
         match self {
@@ -91,12 +75,10 @@ impl Store {
     }
 }
 
-/// Why a secret was not read or kept.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SecretError {
     NoKeychain(String),
     TimedOut,
-    /// Others can read the file: it is no secret any more.
     Exposed(PathBuf),
     TooLarge,
     BadName,
@@ -136,7 +118,6 @@ impl From<io::Error> for SecretError {
     }
 }
 
-/// Letters, digits, `-`, `_` and dots inside: the same name for a file on every system and for a keychain.
 fn check(name: &str) -> Result<(), SecretError> {
     let fine = |b: u8| b.is_ascii_alphanumeric() || b"-_.".contains(&b);
     let good =
@@ -150,7 +131,6 @@ fn read(path: &Path) -> Result<Option<Zeroizing<Vec<u8>>>, SecretError> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(SecretError::Other(format!("{}: {e}", path.display()))),
     };
-    // Asked of the file that was opened: the path may lead to another by now.
     let meta = file.metadata()?;
     if !meta.is_file() {
         return Err(SecretError::Other(format!("{}: {}", path.display(), tr("not a file", "pas un fichier"))));
@@ -161,13 +141,11 @@ fn read(path: &Path) -> Result<Option<Zeroizing<Vec<u8>>>, SecretError> {
     if meta.len() > LARGEST {
         return Err(SecretError::TooLarge);
     }
-    // All the room at once: a buffer that grows leaves copies of the secret behind it.
     let mut secret = Zeroizing::new(Vec::with_capacity(meta.len() as usize + 1));
     file.take(meta.len()).read_to_end(&mut secret)?;
     Ok(Some(secret))
 }
 
-/// Whether others than the user may read it.
 fn exposed(meta: &fs::Metadata) -> bool {
     #[cfg(unix)]
     {
@@ -189,7 +167,6 @@ fn write(dir: &Path, name: &str, secret: &[u8]) -> Result<(), SecretError> {
         return Err(SecretError::Other(format!("{}: {}", path.display(), tr("not a file", "pas un fichier"))));
     }
     let fill = |file: &mut fs::File| {
-        // Before its first byte, whatever the file it replaces allowed.
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -200,7 +177,6 @@ fn write(dir: &Path, name: &str, secret: &[u8]) -> Result<(), SecretError> {
     atomic::write_with(&path, fill).map_err(|e| SecretError::Other(format!("{}: {e}", path.display())))
 }
 
-/// The folder, for its user alone.
 fn make_private(dir: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -215,7 +191,6 @@ fn make_private(dir: &Path) -> io::Result<()> {
     fs::create_dir_all(dir)
 }
 
-/// Removes what a write cut short left.
 fn sweep(dir: &Path) {
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         let old = || {

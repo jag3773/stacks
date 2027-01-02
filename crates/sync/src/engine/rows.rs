@@ -1,5 +1,3 @@
-//! What the engine remembers, read and written down.
-
 use logic::path::VaultPath;
 
 use super::Engine;
@@ -9,7 +7,6 @@ use crate::{
 };
 
 impl Engine {
-    /// The entry that last spoke of a path.
     pub(super) fn seq(&self, path: &VaultPath) -> u64 {
         self.saved.rows.get(path).and_then(|row| row.remote.as_ref()).map_or(0, |r| r.seq)
     }
@@ -18,7 +15,6 @@ impl Engine {
         self.saved.rows.get(path).cloned().unwrap_or_default()
     }
 
-    /// Writes the changes down, then holds them for true.
     pub(super) fn commit(&mut self, changes: Changes) -> Result<(), SyncError> {
         self.state.save(&changes).map_err(SyncError::State)?;
         let saved = &mut self.saved;

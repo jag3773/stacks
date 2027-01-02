@@ -1,10 +1,3 @@
-//! Which files a device syncs: one list of lines, where the last one that matches a file decides.
-//!
-//! A line alone leaves out, `!` brings back, `#` starts a comment. A line is a pattern as in `.gitignore` (`*.tmp`,
-//! `/Top only`, `Archive/`, `a/**/b`), or one of `type:pdf`, `ext:mp4`, `larger:50MB`. Unlike git, a file comes back
-//! even if its folder is left out, and `a` and `A` are one letter: on many disks `.GIT` is `.git`.
-//! No path is special in the code: the defaults are lines like any other.
-
 use std::{fmt, path::Path};
 
 use regex::{RegexSet, RegexSetBuilder};
@@ -20,7 +13,6 @@ mod pattern;
 #[cfg(test)]
 mod tests;
 
-/// What is left out unless the user says otherwise. `.git` without a slash: in a worktree or a submodule it is a file.
 const DEFAULTS: [&str; 11] = [
     ".git",
     ".trash/",
@@ -35,43 +27,32 @@ const DEFAULTS: [&str; 11] = [
     "desktop.ini",
 ];
 
-/// Sound and video, by extension.
 const MEDIA: [&str; 25] = [
     "mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "wmv", "flv", "3gp", "ogv", "mp3", "m4a", "m4b", "wav",
     "ogg", "oga", "opus", "flac", "aac", "aif", "aiff", "wma", "mka",
 ];
 
-/// Memory the compiled patterns may take. Thousands of lines fit.
 const MOST_MEMORY: usize = 256 << 20;
 
-/// The list, ready to judge files.
 #[derive(Clone, Debug)]
 pub struct Rules {
     lines: Vec<String>,
     rules: Vec<Rule>,
-    /// For each rule, the paths its pattern matches. A rule that is not a pattern matches none here.
     hits: RegexSet,
-    /// For each rule, the folders that may hold a file it matches. A rule that is not a pattern may match in any.
     reach: RegexSet,
 }
 
 #[derive(Clone, Debug)]
 struct Rule {
-    /// Its place in `Rules::lines`.
     line: usize,
-    /// It starts with `!`.
     back: bool,
     what: What,
 }
 
 #[derive(Clone, Debug)]
 enum What {
-    /// `whole`: where it matches one possible entry of a folder by its place alone, it matches all of them.
-    Path {
-        whole: bool,
-    },
+    Path { whole: bool },
     Kind(Kind),
-    /// In lowercase, without its dot.
     Extension(String),
     Larger(u64),
 }
@@ -85,15 +66,12 @@ enum Kind {
     Other,
 }
 
-/// What the rules say of a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict<'a> {
     Synced,
-    /// The line that left it out.
     LeftOut(&'a str),
 }
 
-/// A line that says nothing that can be followed. It is refused, never skipped: files would leave against a rule.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BadRule {
     pub line: String,
@@ -108,7 +86,6 @@ impl fmt::Display for BadRule {
 
 impl std::error::Error for BadRule {}
 
-/// The same lines are the same rules.
 impl PartialEq for Rules {
     fn eq(&self, other: &Rules) -> bool {
         self.lines == other.lines
@@ -127,7 +104,6 @@ impl Rules {
                 reach.push(read.reach);
             }
         }
-        // Each line was checked: only their sum can be too much.
         let set = |all: &[String]| {
             RegexSetBuilder::new(all).case_insensitive(true).size_limit(MOST_MEMORY).build().map_err(|_| BadRule {
                 line: lines.last().cloned().unwrap_or_default(),
@@ -138,18 +114,15 @@ impl Rules {
         Ok(Rules { lines, rules, hits, reach })
     }
 
-    /// The line that leaves out what `pattern` says, whatever it starts with: a file may be called `#1.md`.
     pub fn leaving_out(pattern: &str) -> String {
         let escape = if pattern.starts_with(['#', '!']) { "\\" } else { "" };
         format!("{escape}{pattern}")
     }
 
-    /// The lines of a new list, for its user to change.
     pub fn defaults() -> Vec<String> {
         DEFAULTS.map(String::from).to_vec()
     }
 
-    /// The lines as they were given, comments included.
     pub fn lines(&self) -> &[String] {
         &self.lines
     }
@@ -168,8 +141,6 @@ impl Rules {
         }
     }
 
-    /// The folder can be skipped whole: a rule leaves out everything in it, and no later rule may bring a part back.
-    /// In doubt it is false, and its files are judged one by one.
     pub fn prunes(&self, folder: &VaultPath) -> bool {
         let own = self.hits.matches(folder.as_str());
         let entry = if folder.is_root() { "x".to_string() } else { format!("{folder}/x") };
@@ -188,7 +159,6 @@ impl Rules {
     }
 }
 
-/// One line, read.
 struct Read {
     back: bool,
     what: What,
@@ -196,7 +166,6 @@ struct Read {
     reach: String,
 }
 
-/// `None` for a blank line or a comment.
 fn read(line: &str) -> Result<Option<Read>, &'static str> {
     let text = trim(line);
     if text.is_empty() || text.starts_with('#') {
@@ -214,7 +183,6 @@ fn read(line: &str) -> Result<Option<Read>, &'static str> {
         Some((word, value)) if word.eq_ignore_ascii_case("ext") => What::Extension(extension(value.trim())?),
         Some((word, value)) if word.eq_ignore_ascii_case("larger") => What::Larger(size(value.trim())?),
         _ => {
-            // Paths are in this form too: an accent typed apart from its letter is the same name.
             let pattern = pattern::read(&text.nfc().collect::<String>())?;
             let what = What::Path { whole: pattern.whole };
             return Ok(Some(Read { back, what, hits: pattern.hits, reach: pattern.reach }));
@@ -223,7 +191,6 @@ fn read(line: &str) -> Result<Option<Read>, &'static str> {
     Ok(Some(Read { back, what, hits: pattern::NOTHING.into(), reach: String::new() }))
 }
 
-/// Without the spaces around it, unless `\` keeps the last one, as in git.
 fn trim(text: &str) -> &str {
     let text = text.trim_start();
     let end = text.trim_end();
@@ -251,7 +218,6 @@ fn kind_of(path: &VaultPath) -> Kind {
     match extension.as_str() {
         "md" => Kind::Note,
         "pdf" => Kind::Pdf,
-        // The pictures of a phone: the app does not show them, and they are pictures all the same.
         "heic" | "heif" => Kind::Image,
         _ if is_image(Path::new(path.name())) => Kind::Image,
         e if MEDIA.contains(&e) => Kind::Media,
@@ -267,7 +233,6 @@ fn extension(text: &str) -> Result<String, &'static str> {
     Ok(text.to_lowercase().nfc().collect())
 }
 
-/// `50MB`, `1.5 GB`: thousands of bytes, as the system's file manager and the bucket's bill count them.
 fn size(text: &str) -> Result<u64, &'static str> {
     let wrong = tr("write a size, like larger:50MB", "écrivez une taille, comme larger:50MB");
     let digits = text.find(|c: char| !c.is_ascii_digit() && c != '.').ok_or(wrong)?;

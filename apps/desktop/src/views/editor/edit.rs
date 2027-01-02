@@ -1,14 +1,8 @@
-//! Changing the text: one undoable edit at a time, applied to every cursor.
-
 use super::*;
 
-/// States of the text that can be restored, oldest to newest. Only the
-/// last is kept whole: each of the others only keeps what sets it
-/// apart from the next, i.e. a few bytes per keystroke rather than a copy of the note.
 #[derive(Default)]
 pub(super) struct Snapshots {
     pub(super) last: Option<(String, Range<usize>)>,
-    /// (start of the difference, its length in the next state, its text here, selection).
     pub(super) earlier: Vec<(usize, usize, String, Range<usize>)>,
 }
 
@@ -45,9 +39,6 @@ impl Snapshots {
 }
 
 impl Editor {
-    // ponytail: each undo step (200 max) copies the note once to
-    // get the difference; move to an operation log if notes
-    // exceed a MB.
     pub(super) fn push_undo(&mut self, boundary: bool) {
         let stale = self.last_edit.is_none_or(|t| t.elapsed() > Duration::from_millis(600));
         let keep = self.vim_keeps().unwrap_or(boundary || stale);
@@ -58,7 +49,6 @@ impl Editor {
         self.last_edit = Some(Instant::now());
     }
 
-    /// To call before replacing `range` in the text: the layout will know what moved.
     pub(super) fn damaged(&mut self, range: &Range<usize>) {
         let len = self.content.len();
         let (prefix, suffix) = (range.start, len - range.end);
@@ -84,10 +74,6 @@ impl Editor {
         cx.notify();
     }
 
-    /// The one way to rewrite a block of the text, in the order the layout and the cursors need: the other
-    /// cursors follow through `map` (where a byte of the old text lands), the layout is told what moved,
-    /// the text is replaced, then the selection is `sel` (a collapsed one forgets which end was dragged).
-    /// The caller pushes the undo step first, unless the rewrite belongs to the one before (a realigned table).
     pub(super) fn rewrite_block(
         &mut self,
         block: Range<usize>,
@@ -104,7 +90,6 @@ impl Editor {
         self.changed(cx);
     }
 
-    /// Replaces `range` with `text`, keeping the selection as well as possible.
     pub(super) fn splice(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
         self.push_undo(text.contains('\n') || text == " ");
         let scopes = self.scopes_before(&range, text);
@@ -124,19 +109,10 @@ impl Editor {
         }
     }
 
-    /// The other cursors follow a change of the text: `map` says where a byte of the old text
-    /// lands. Every change calls it (`splice`, or the rewrites of a whole block: a realigned
-    /// table, emptied cells, reindented lines), or the other cursors point into the wrong text.
     pub(super) fn follow(&mut self, map: impl Fn(usize) -> usize) {
         self.more.iter_mut().for_each(|(sel, _)| *sel = map(sel.start)..map(sel.end));
     }
 
-    /// Makes each cursor do `act`: each in turn becomes the main cursor,
-    /// while `splice` keeps the others in place. The whole is a single undo
-    /// step, the first one's.
-    // ponytail: the column aimed at by Up and Down (`goal_x`) is not kept per cursor: it
-    // is recomputed at each step. Keep it per cursor if the drift bothers on lines
-    // of uneven lengths.
     pub(super) fn each(&mut self, cx: &mut Context<Self>, act: impl Fn(&mut Self, &mut Context<Self>)) {
         if self.more.is_empty() {
             return act(self, cx);
@@ -145,7 +121,6 @@ impl Editor {
         act(self, cx);
         self.held = true;
         for i in 0..self.more.len() {
-            // A gesture that brings back a single cursor (a reloaded note) stops the round.
             if i >= self.more.len() {
                 break;
             }
@@ -166,13 +141,11 @@ impl Editor {
         cx.notify();
     }
 
-    /// The selected text.
     #[cfg(test)]
     pub fn selected_text(&self) -> String {
         self.content[self.sel.clone()].to_string()
     }
 
-    /// Replaces `range` with `text` and puts the cursor right after.
     pub(super) fn edit(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
         let end = range.start + text.len();
         self.splice(range, text, cx);
@@ -231,8 +204,6 @@ impl Editor {
         let range = if self.sel.is_empty() {
             let (c, t) = (self.cursor(), self.plain_target(m, px(0.)));
             let mut range = c.min(t)..c.max(t);
-            // In a table, deleting does not cross from one cell to another: that would merge
-            // the columns. A `\|` is deleted as one block, as it is shown.
             if let Some((_, k)) = self.table_cells(c) {
                 let line = self.line_range(c);
                 let bars = md::bars(&self.content[line.clone()]);
@@ -260,10 +231,6 @@ impl Editor {
         if let Some((cols, rows)) = self.grid {
             return self.insert_table(cols, rows, cx);
         }
-        // In a table: one more row under the cursor's; on a
-        // last row left empty, remove it and leave the table.
-        // A very big table is not reparsed: Enter adds an empty row under the current one (under the dashes
-        // when on the header), without touching the rest.
         if self.sel.is_empty() && self.in_big(self.cursor()) {
             let line = self.line_range(self.cursor());
             let cells = md::cells(&self.content[line.clone()]).len().max(1);
@@ -296,7 +263,6 @@ impl Editor {
         let lr = self.line_range(c);
         let line = self.content[lr.clone()].to_string();
         let in_code = self.in_code(lr.start);
-        // Opening a code block: also put the closing fence.
         if md::is_fence(&line) && !in_code && c == lr.end && self.fences_before(self.content.len()) % 2 == 1 {
             self.edit(c..c, "\n\n```", cx);
             return self.move_to(c + 1, cx);
@@ -344,7 +310,6 @@ impl Editor {
         self.push_undo(true);
         let total: isize = deltas.iter().sum();
         let old = self.content[block.clone()].to_string();
-        // A byte keeps its place in its line; one in the removed indent goes to the line's start.
         let map = |p: usize| {
             if p < block.start {
                 return p;
@@ -363,7 +328,6 @@ impl Editor {
         self.renumber(cx);
     }
 
-    /// A filled template, in place of the selection: the cursor goes to its mark, a single undo step.
     pub fn insert_filled(&mut self, text: &str, cursor: usize, cx: &mut Context<Self>) {
         let at = self.sel.start;
         self.push_undo(true);
@@ -371,13 +335,10 @@ impl Editor {
         self.move_to(at + cursor.min(text.len()), cx);
     }
 
-    /// The number of text changes: a drop that took time to copy knows before writing whether the note moved.
     pub fn revision(&self) -> u64 {
         self.revision
     }
 
-    /// What another program changed in the note while it was typed in (`merge::onto`), put into
-    /// the text: a single undo step, the cursors staying in the text around them.
     pub fn absorb(&mut self, edits: &[(Range<usize>, String)], cx: &mut Context<Self>) {
         if edits.is_empty() {
             return;
@@ -390,8 +351,6 @@ impl Editor {
         (self.held, self.typing) = (held, typing);
     }
 
-    /// Lines put at the start of line `at` (or after the last), typed or dropped:
-    /// a single undo step, the cursor at their end.
     pub fn insert_lines(&mut self, at: usize, lines: &[String], cx: &mut Context<Self>) {
         let at = self.clamp(at);
         let before = if at > 0 && !self.content[..at].ends_with('\n') { "\n" } else { "" };

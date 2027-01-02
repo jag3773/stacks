@@ -1,7 +1,3 @@
-//! Renames drawn at random in small vaults where names, aliases and paths are easily taken for one another: every
-//! link still leads to the file it led to.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -40,13 +36,11 @@ fn note(draw: &mut Draw) -> String {
     text
 }
 
-/// Where each link of each note leads, but for those that lead nowhere.
 fn reached(index: &Index) -> BTreeMap<(String, usize), String> {
     let links = index.all_links().into_iter();
     links.filter_map(|l| Some(((l.from.to_string(), l.line), l.to?.to_string()))).collect()
 }
 
-/// Once `from`, a file or a folder, is called `to`.
 fn moved(p: &str, from: &VaultPath, to: &VaultPath) -> String {
     if path(p).is_in(from) { format!("{to}{}", &p[from.as_str().len()..]) } else { p.to_string() }
 }

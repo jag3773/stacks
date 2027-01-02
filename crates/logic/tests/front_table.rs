@@ -1,5 +1,3 @@
-//! Every nasty value on every nasty note: it reads back, and no line of another key moves.
-
 use logic::front::{PropertyValue, front_matter_problem, properties, remove_property, rename_property, set_property};
 
 const TEXTS: &[&str] = &[
@@ -75,7 +73,6 @@ const TEXTS: &[&str] = &[
     "k: v",
 ];
 
-/// What the entry of `k` is, with the comments that may follow it.
 const ENTRIES: &[&str] = &[
     "",
     "k:\n",
@@ -114,7 +111,6 @@ const AROUND: &[(&str, &str)] = &[
     ("---\na: |+\n  x\n\n", "---"),
 ];
 
-/// `lists`: each text inside a list too, which only one of the surroundings tries.
 fn values(lists: bool) -> Vec<PropertyValue> {
     let texts = TEXTS.iter().map(|s| PropertyValue::from(*s));
     let all = PropertyValue::List(TEXTS.iter().filter(|s| !s.is_empty()).map(|s| s.to_string()).collect());
@@ -134,13 +130,11 @@ fn values(lists: bool) -> Vec<PropertyValue> {
         .collect()
 }
 
-/// The notes with these surroundings: what is before the entry, the entry, what is after.
 fn notes(around: usize, end: &str) -> impl Iterator<Item = [String; 3]> {
     let (before, after) = AROUND[around];
     ENTRIES.iter().map(move |entry| [before, entry, after].map(|part| part.replace('\n', end)))
 }
 
-// One test each: they run side by side.
 #[test]
 fn every_value_goes_in_a_short_note() {
     every_value_goes_in(0, "\n");
@@ -182,7 +176,6 @@ fn every_value_goes_in(around: usize, end: &str) {
             assert_eq!(properties(&edited), wanted, "{value:?} on {note:?} gave {edited:?}");
             assert_eq!(set_property(&edited, "k", value), edited);
             if entry.is_empty() {
-                // A new key: the note is the same without its lines.
                 assert_eq!(remove_property(&edited, "k").replace(before, ""), note.replace(before, ""), "{value:?}");
             } else {
                 assert!(edited.starts_with(before) && edited.ends_with(after), "{value:?} on {note:?} gave {edited:?}");

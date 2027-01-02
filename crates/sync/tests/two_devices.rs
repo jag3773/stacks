@@ -1,5 +1,3 @@
-//! What two people, or one on two computers, can do to the same vault.
-
 mod common;
 
 use common::{Device, NOON, converge, path, two};
@@ -20,7 +18,6 @@ fn one_device_alone_sends_all_it_has_and_then_nothing() {
     assert_eq!(desk.pass().sent, 2);
     let calls = desk.bucket.calls();
     assert_eq!(desk.pass(), Report::default());
-    // The head is checked, the next entry is asked for, and that is all.
     assert_eq!(desk.bucket.calls() - calls, 2, "{:?}", desk.bucket.told());
 }
 
@@ -53,12 +50,10 @@ fn what_one_writes_moves_and_deletes_the_other_gets() {
     converge(&[&desk, &lap]);
     assert_eq!(desk.folder.names(), ["Done/b.md", "a.md"]);
     assert_eq!(desk.folder.text("a.md").unwrap(), "one, longer");
-    // The one that was moved is not in the trash; the one that was deleted is.
     let trashed: Vec<_> = desk.folder.trashed().into_iter().map(|(p, _)| p).collect();
     assert_eq!(trashed, [path("Photos/big.png")]);
 }
 
-/// Review focus 1.
 #[test]
 fn changes_to_different_lines_are_merged() {
     let (desk, lap) = two();
@@ -82,7 +77,6 @@ fn changes_to_the_same_line_are_both_kept() {
         device.write("p.png", text);
     }
     converge(&[&desk, &lap]);
-    // The laptop came second: its text keeps the name, and the one it met is beside it, under the desk's name.
     assert_eq!(desk.folder.text("n.md").unwrap(), "lap\n");
     assert_eq!(desk.folder.text("n (conflict 2027-01-01 desk).md").unwrap(), "desk\n");
     assert_eq!(desk.folder.text("p (conflict 2027-01-01 desk).png").unwrap(), "desk\n");
@@ -150,7 +144,6 @@ fn a_name_this_disk_cannot_hold_is_told_and_never_deleted() {
     assert_eq!(desk.folder.names(), ["ok.md", "why?.md"]);
 }
 
-/// Another program writes between the decision and the change.
 #[test]
 fn what_is_written_at_the_worst_moment_is_not_lost() {
     for mine in ["a\nb\nlap\n", "lap\n"] {
@@ -170,7 +163,6 @@ fn what_is_written_at_the_worst_moment_is_not_lost() {
     }
 }
 
-/// Review focus 4.
 #[test]
 fn nothing_moves_while_git_works() {
     let (desk, lap) = two();
@@ -186,7 +178,6 @@ fn nothing_moves_while_git_works() {
     assert_eq!(desk.folder.text("b.md").unwrap(), "merged");
 }
 
-/// Wherever the line is cut, the yes is used for those files, and is not one to the same number of others.
 #[test]
 fn a_yes_is_to_the_files_that_were_counted() {
     for cut in 1..8 {
@@ -207,12 +198,10 @@ fn a_yes_is_to_the_files_that_were_counted() {
             desk.folder.remove(&format!("{n}.md"));
         }
         assert_eq!(block_on(engine.pass(&ask)), Err(SyncError::ManyDeletions(30)), "cut {cut}");
-        // Put back in time, they are not missing.
         (50..80).for_each(|n| desk.write(&format!("{n}.md"), &n.to_string()));
         desk.clock.advance(10_000);
         block_on(engine.pass(&ask)).unwrap();
         assert_eq!(engine.saved().rows.values().filter(|row| row.there().is_some()).count(), 40, "cut {cut}");
-        // Used once: the same names, lost another day, are asked about again.
         for n in 0..50 {
             desk.write(&format!("{n}.md"), &n.to_string());
         }
@@ -235,7 +224,6 @@ fn a_folder_that_lost_most_of_its_files_deletes_nothing_elsewhere() {
     desk.folder.gone(true);
     assert!(matches!(desk.try_pass(), Err(SyncError::Folder(_))));
     desk.folder.gone(false);
-    // All moved to a folder: nothing is lost, and nothing to ask.
     for n in 0..50 {
         desk.folder.move_file(&format!("{n}.md"), &format!("Old/{n}.md"));
     }
@@ -266,7 +254,6 @@ fn a_folder_that_cannot_be_read_is_not_empty() {
     assert_eq!(lap.folder.names(), ["Shut/a.md"]);
 }
 
-/// A bucket emptied, or put back to an older state, must not pass for the newest one.
 #[test]
 fn a_bucket_that_went_back_is_refused() {
     let (desk, lap) = two();

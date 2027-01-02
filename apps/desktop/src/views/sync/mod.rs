@@ -1,6 +1,3 @@
-//! The dialogs of Stacks Sync. Each keeps what is typed in it and says what to do by its events; the shell asks the
-//! engine (`shell/sync_*.rs`).
-
 pub mod access;
 pub mod guest;
 pub mod host;
@@ -15,14 +12,12 @@ use super::{
 };
 use crate::ui::{keys::context, theme::Theme};
 
-/// What the fields of a form tell it.
 trait Form: Sized + 'static {
     fn changed(&mut self, cx: &mut Context<Self>);
     fn confirm(&mut self, cx: &mut Context<Self>);
     fn cancel(&mut self, cx: &mut Context<Self>);
 }
 
-/// A field of a form. `secret`: a key is typed in it.
 fn field<F: Form>(text: &str, secret: bool, theme: Theme, cx: &mut Context<F>) -> Entity<Field> {
     let field = cx.new(|cx| match secret {
         true => Field::secret(theme, cx).in_form(),
@@ -37,8 +32,6 @@ fn field<F: Form>(text: &str, secret: bool, theme: Theme, cx: &mut Context<F>) -
     field
 }
 
-/// The switch that lets a server without post-quantum encryption in, and what it means. The caller adds the click to
-/// the switch through `flip`.
 fn classical(on: bool, t: Theme, flip: impl FnOnce(Stateful<Div>) -> Stateful<Div>) -> Div {
     use logic::lang::tr;
     let name =
@@ -51,7 +44,6 @@ fn classical(on: bool, t: Theme, flip: impl FnOnce(Stateful<Div>) -> Stateful<Di
     div().flex().items_start().gap(t.px(12.)).child(text).child(flip(knob("sync-classical", on, t)))
 }
 
-/// The number both screens show, large enough to be read from one to the other.
 fn number(number: &str, t: Theme) -> Div {
     div()
         .debug_selector(|| "sync-number".into())
@@ -63,7 +55,6 @@ fn number(number: &str, t: Theme) -> Div {
         .child(number.to_string())
 }
 
-/// A button that is only an icon, reached with Tab. The caller adds the click.
 fn mark(id: String, icon: &'static str, t: Theme) -> Stateful<Div> {
     let name = SharedString::from(id.clone());
     div()

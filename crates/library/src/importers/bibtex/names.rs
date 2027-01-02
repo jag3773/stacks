@@ -1,19 +1,14 @@
-//! People as BibTeX writes them: "First von Last", "von Last, First" or "von Last, Jr, First", with
-//! " and " between two. Braces protect a word, or a whole name, from being split.
-
 use super::latex::{decode_latex, is_word_space};
 use crate::{
     js::{is_space, trim},
     names::PersonName,
 };
 
-/// What a splitter finds where it looks, and its length in bytes.
 enum At {
     Separator(usize),
     Text(usize),
 }
 
-/// Splits outside braces, keeping them in the pieces. Empty pieces are left out.
 fn split_top(s: &str, look: impl Fn(&str) -> At) -> Vec<&str> {
     let mut out = Vec::new();
     let (mut depth, mut start, mut at) = (0usize, 0, 0);
@@ -53,7 +48,6 @@ fn words(s: &str) -> Vec<&str> {
     split_at(s, is_word_space)
 }
 
-/// " and ", in any case. A run of spaces that is not one is skipped whole, so that it is read once.
 fn and(rest: &str) -> At {
     let spaces = rest.len() - rest.trim_start_matches(is_space).len();
     let word = rest[spaces..].get(..3).filter(|word| spaces > 0 && word.eq_ignore_ascii_case("and"));
@@ -64,7 +58,6 @@ fn and(rest: &str) -> At {
     }
 }
 
-/// A word that starts in lower case, as "von" does. One in braces never counts.
 fn is_lower_word(word: &str) -> bool {
     if word.starts_with('{') && !word.starts_with("{\\") {
         return false;
@@ -73,7 +66,6 @@ fn is_lower_word(word: &str) -> bool {
     text.chars().find(|c| c.is_alphabetic()).is_some_and(|c| c.to_lowercase().eq([c]) && !c.to_uppercase().eq([c]))
 }
 
-/// One pair of braces holds the whole text.
 fn is_whole(s: &str) -> bool {
     if !s.starts_with('{') || !s.ends_with('}') {
         return false;
@@ -101,7 +93,6 @@ fn is_others(name: &str) -> bool {
     trim(name).eq_ignore_ascii_case("others")
 }
 
-/// One name; `None` for "others", or when nothing of it can be read.
 pub fn bib_name(raw: &str) -> Option<PersonName> {
     let s = trim(raw);
     if s.is_empty() || is_others(s) {
@@ -142,7 +133,6 @@ pub fn bib_name(raw: &str) -> Option<PersonName> {
     Some(PersonName { given: first, family: last, particle: von, suffix, literal: None })
 }
 
-/// The names of a list, and whether it ends with "and others".
 pub fn bib_names(raw: &str) -> (Vec<PersonName>, bool) {
     let pieces = split_top(raw, and);
     (pieces.iter().filter_map(|p| bib_name(p)).collect(), pieces.iter().any(|p| is_others(p)))

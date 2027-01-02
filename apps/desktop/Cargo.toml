@@ -23,7 +23,6 @@ library.workspace = true
 logic.workspace = true
 mcp.workspace = true
 platform.workspace = true
-# The code of a pairing, as a picture a phone can read.
 qrcode = { version = "0.15", default-features = false }
 regex.workspace = true
 replica.workspace = true

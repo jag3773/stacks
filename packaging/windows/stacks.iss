@@ -1,5 +1,3 @@
-; Windows installer of Stacks. Built by .github/workflows/release-binaries.yml:
-;   STACKS_VERSION=0.2.0 iscc packaging/windows/stacks.iss   (makes dist/stacks-windows-x86_64-setup.exe)
 #define Version GetEnv("STACKS_VERSION")
 
 [Setup]
@@ -10,7 +8,6 @@ AppPublisher=Stacks contributors
 AppPublisherURL=https://github.com/jag3773/stacks
 DefaultDirName={autopf}\Stacks
 DefaultGroupName=Stacks
-; Installed for the current user only (%LOCALAPPDATA%\Programs\Stacks): no administrator prompt.
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 MinVersion=10.0
@@ -28,7 +25,6 @@ DisableProgramGroupPage=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
@@ -43,7 +39,6 @@ Name: "{autodesktop}\Stacks"; Filename: "{app}\stacks.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\stacks.exe"; Description: "{cm:LaunchProgram,Stacks}"; Flags: nowait postinstall skipifsilent
-; Update started by the app (setup /VERYSILENT ... /RELAUNCH=1): the app opens again by itself.
 Filename: "{app}\stacks.exe"; Flags: nowait runasoriginaluser; Check: Relaunch
 
 [Code]

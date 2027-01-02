@@ -1,5 +1,3 @@
-//! The computer's clock.
-
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use library::traits::{Clock, Date};

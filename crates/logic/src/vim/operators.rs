@@ -1,5 +1,3 @@
-//! What a command does to the text: the stretch an operator takes, and the one replacement it makes there.
-
 use std::ops::Range;
 
 use unicode_segmentation::UnicodeSegmentation;
@@ -18,35 +16,26 @@ pub(super) enum Operator {
     Yank,
     Indent,
     Outdent,
-    /// `~` and `r` over a selection.
     Toggle,
     Fill(char),
 }
 
-/// What an operator works on.
 #[derive(Clone, Debug)]
 pub(super) enum Target {
     Motion(Motion),
-    /// The object, and whether its surroundings go too.
     Object(Object, bool),
-    /// Whole lines from the cursor's: `dd`.
     Lines,
     Shape(Shape),
 }
 
-/// The extent of a selection, so that `.` takes as much text again somewhere else.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Shape {
     pub lines: bool,
-    /// Lines below the first.
     pub down: usize,
-    /// Characters taken in the last line: from the cursor when there is one line, else from its start.
     pub width: usize,
-    /// The last line break goes too.
     pub to_end: bool,
 }
 
-/// Where an insertion starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Place {
     Before,
@@ -57,31 +46,22 @@ pub(super) enum Place {
     Above,
 }
 
-/// A command that changes the text, as `.` remembers it.
 #[derive(Clone, Debug)]
 pub(super) enum Change {
     Operate(Operator, Target),
     Insert(Place),
-    Put {
-        before: bool,
-    },
-    /// `p` over a selection; `P` keeps the register (`keep`).
-    PutOver {
-        shape: Shape,
-        keep: bool,
-    },
+    Put { before: bool },
+    PutOver { shape: Shape, keep: bool },
     Fill(char),
     Toggle,
     Join,
 }
 
-/// The outcome of a command, still to be told to the editor.
 #[derive(Debug, Default)]
 pub(super) struct Done {
     pub yank: Option<Register>,
     pub edit: Option<(Range<usize>, String)>,
     pub cursor: usize,
-    /// Insert mode opens at `cursor`.
     pub insert: bool,
 }
 
@@ -89,7 +69,6 @@ struct Region {
     start: usize,
     end: usize,
     lines: bool,
-    /// The motion counts the character it lands on. On an empty line `C` then empties the register.
     inclusive: bool,
 }
 
@@ -100,7 +79,6 @@ impl Region {
     }
 }
 
-/// Runs a change from `at`. None when it cannot be done there.
 pub(super) fn perform(change: &Change, from: From, register: &Register) -> Option<Done> {
     let From { text, at, count, .. } = from;
     let n = count.unwrap_or(1);
@@ -112,7 +90,6 @@ pub(super) fn perform(change: &Change, from: From, register: &Register) -> Optio
     match change {
         Change::Operate(op, target) => {
             let (region, cursor) = region(*op, target, from)?;
-            // Over a selection a count means so many indents; elsewhere it chose the lines.
             let times = if matches!(target, Target::Shape(_)) { n } else { 1 };
             Some(operate(*op, region, cursor, text, times))
         }
@@ -144,7 +121,6 @@ pub(super) fn perform(change: &Change, from: From, register: &Register) -> Optio
             if text.slice(at..end).graphemes(true).count() < n {
                 return None;
             }
-            // A line break replaces all the characters by one.
             let with = if *c == '\n' { line_end(text, at).to_string() } else { c.to_string().repeat(n) };
             let cursor = at + with.len() - if *c == '\n' { 0 } else { c.len_utf8() };
             edited(at..end, with, &|t| rest(t, cursor))
@@ -163,7 +139,6 @@ pub(super) fn perform(change: &Change, from: From, register: &Register) -> Optio
     }
 }
 
-/// The text the operator takes, and where a yank leaves the cursor.
 fn region(op: Operator, target: &Target, from: From) -> Option<(Region, usize)> {
     let From { text, at, count, .. } = from;
     let here = line(text, at);
@@ -222,8 +197,6 @@ fn region(op: Operator, target: &Target, from: From) -> Option<(Region, usize)> 
     }
 }
 
-/// Vim's rule for a motion that ends at the start of a line: the line break before it stays, and when the start
-/// is in the indent the lines go whole.
 fn exclusive(op: Operator, text: &dyn TextRead, start: usize, end: usize) -> Region {
     let (first, last) = (line(text, start), line(text, end));
     if end != last.start || first == last {
@@ -236,7 +209,6 @@ fn exclusive(op: Operator, text: &dyn TextRead, start: usize, end: usize) -> Reg
     whole_lines(op, text, Region { start, end, lines: false, inclusive: false })
 }
 
-/// A deletion over several lines that would leave only blanks takes the lines whole.
 fn whole_lines(op: Operator, text: &dyn TextRead, region: Region) -> Region {
     let (first, last) = (line(text, region.start), line(text, region.end));
     let blank_after = || text.slice(region.end..last.end).chars().all(|c| c == ' ' || c == '\t');
@@ -252,7 +224,6 @@ fn operate(op: Operator, region: Region, cursor: usize, text: &dyn TextRead, tim
     let counts = match op {
         Operator::Yank => true,
         Operator::Change => !nothing || inclusive,
-        // An empty note has nothing to take, not even its line.
         _ => !nothing && !text.is_empty(),
     };
     let taken = || counts.then(|| region.taken(text));
@@ -265,7 +236,6 @@ fn operate(op: Operator, region: Region, cursor: usize, text: &dyn TextRead, tim
             return Done { yank: taken(), edit: Some((start..end, String::new())), cursor: start, insert: true };
         }
         Operator::Delete if lines => {
-            // The last lines take the line break before them instead of the one after.
             let last = line(text, end);
             let range = match (last.next, line_before(text, line(text, start))) {
                 (Some(next), _) => start..next,

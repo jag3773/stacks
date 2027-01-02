@@ -1,5 +1,3 @@
-//! What each note of an import becomes, worked out before anything is written.
-
 use std::collections::HashSet;
 
 use logic::{
@@ -20,29 +18,24 @@ use crate::{
     traits::LibraryError,
 };
 
-/// A note the import leaves as it is, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Left {
     pub note: VaultPath,
     pub why: String,
 }
 
-/// A note to change.
 pub(super) struct Update<'a> {
     pub planned: &'a PlannedUpdate,
     pub before: String,
-    /// What the import writes, but for the links to notes it renames.
     pub after: String,
     pub rename_to: Option<&'a VaultPath>,
 }
 
-/// A note to create, whole.
 pub(super) struct Create<'a> {
     pub path: &'a VaultPath,
     pub text: String,
 }
 
-/// Everything an import will do, and the backup that undoes it.
 pub(super) struct Work<'a> {
     pub updates: Vec<Update<'a>>,
     pub creates: Vec<Create<'a>>,
@@ -50,7 +43,6 @@ pub(super) struct Work<'a> {
     pub left: Vec<Left>,
 }
 
-/// Works out an import. The notes are read again: the user may have edited some since the preview.
 pub(super) fn prepare<'a>(
     library: &Library,
     plan: &'a ImportPlan,
@@ -85,7 +77,6 @@ pub(super) fn prepare<'a>(
 }
 
 impl Work<'_> {
-    /// Leaves a note out. An error of the disk ends the import instead: the next notes would have it too.
     pub fn leave(&mut self, note: &VaultPath, e: LibraryError) -> Result<(), LibraryError> {
         if matches!(e, LibraryError::Io(_) | LibraryError::Cancelled) {
             return Err(e);
@@ -94,7 +85,6 @@ impl Work<'_> {
         Ok(())
     }
 
-    /// Fills the backup with all that is to be done.
     fn back_up(&mut self, library: &Library, date: &str) -> Result<(), LibraryError> {
         let renamed = |u: &Update| Some(Renamed { from: u.planned.note.to_string(), to: u.rename_to?.to_string() });
         let renamed = self.updates.iter().filter_map(renamed).collect();
@@ -105,18 +95,15 @@ impl Work<'_> {
             text: before.to_string(),
             written: Some(moved.mark(after)),
         };
-        // A note already as the import wants it is not touched.
         let changes = self.updates.iter().filter(|u| u.rename_to.is_some() || u.before != u.after);
         backup.modified = changes.map(|u| saved(&u.planned.note, &u.before, &u.after)).collect();
         if !backup.renamed.is_empty() {
-            // The vault rewrites the links to a note it renames, in any other note.
             let known: HashSet<String> = backup.modified.iter().map(|note| note.path.clone()).collect();
             let all = library.vault().list(&VaultPath::root())?;
             for note in all.iter().filter(|p| p.is_note() && !known.contains(p.as_str())) {
                 match library.vault().read(note) {
                     Ok(text) if moved.touches(&text) => backup.modified.push(saved(note, &text, &text)),
                     Err(e @ LibraryError::Io(_)) => return Err(e),
-                    // Not text, or gone: it has no link the vault could rewrite.
                     _ => {}
                 }
             }
@@ -130,8 +117,6 @@ impl Work<'_> {
     }
 }
 
-/// The text of a note once it has the metadata of its record. Its body never changes. A value that is there
-/// stays, unless the file's values win, which is for the bibliography only.
 pub(super) fn updated(
     library: &Library,
     u: &PlannedUpdate,
@@ -152,7 +137,6 @@ pub(super) fn updated(
     if renamed {
         new.set(&name, u.extras.citekey.as_str().into());
     } else if u.rename_to.is_some() && is_empty(old.get(&name)) {
-        // The new name was taken since the plan: the file name stays the citekey.
         new.set(&name, u.note.stem().into());
     }
     for (key, value) in workflow.iter() {
@@ -163,7 +147,6 @@ pub(super) fn updated(
     new.write(&old, &text)
 }
 
-/// The text with its properties repaired, when they cannot be read.
 fn repaired(note: &VaultPath, text: &str) -> String {
     let block = front::block(text).filter(|_| front::read_problem(text).is_some());
     match block.zip(VaultNote::read(note.clone(), text).repaired) {
@@ -172,7 +155,6 @@ fn repaired(note: &VaultPath, text: &str) -> String {
     }
 }
 
-/// The text of a new note: the template's body, the notes of the record, and its properties.
 fn created(library: &Library, c: &PlannedCreate, source: &str) -> Result<String, LibraryError> {
     let mut record = c.record.clone();
     if record.data.title.is_empty() {
@@ -192,10 +174,8 @@ fn created(library: &Library, c: &PlannedCreate, source: &str) -> Result<String,
     new.write(&old, &body)
 }
 
-/// The properties a record gives a note: those of the bibliography, then those of the reading workflow.
 fn properties(library: &Library, record: &Record, extras: &Extras, note: &VaultPath) -> (Properties, Properties) {
     let mut biblio = library.properties_for(&record.data, &extras.citekey, None);
-    // An import says when a source was added only if its file does.
     biblio.remove(&library.prop(PropertyKey::Added));
     let mut workflow = Properties::default();
     let mut put = |key: &str, value: PropertyValue| {

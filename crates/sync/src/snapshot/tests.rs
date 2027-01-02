@@ -1,5 +1,3 @@
-//! Whose word is taken, and for what.
-
 use serde_json::{Value, json};
 
 use super::*;
@@ -23,7 +21,6 @@ fn snapshot(vault: &Vault, by: &Identity) -> Snapshot {
     Snapshot { seq: vault.seq(), chain: vault.chain(), roster: vault.roster.clone(), device: by.id, files }
 }
 
-/// What a device that trusts `trusted` makes of a snapshot that says this.
 fn read_json(vault: &Vault, says: &Value, by: &Identity, trusted: &[&Identity]) -> Option<Snapshot> {
     let epoch = vault.roster.epoch;
     let spot = Spot { kind: &SNAPSHOT, vault: &vault.id, seq: vault.seq() };
@@ -51,7 +48,6 @@ fn a_snapshot_by_a_trusted_device_is_read_as_it_was_written() {
     assert_eq!(read_by(&[&vault.desk]), Ok(Some(whole.clone())));
     assert_eq!(read_by(&[&vault.lap]), Ok(None), "its author is not trusted");
     assert_eq!(read_by(&[]), Ok(None));
-    // A field added later does not stop this version.
     let mut more = says(&whole);
     more["texts"] = json!([1]);
     assert_eq!(read_json(&vault, &more, &vault.desk, &[&vault.desk]), Some(whole));
@@ -80,13 +76,11 @@ fn a_snapshot_is_good_for_its_own_number_and_vault_only() {
         assert_eq!(read(&bytes[..length], LAST - 2, &secrets), Ok(None), "{length}");
     }
     assert_eq!(read(b"STKS\x02", LAST - 2, &secrets), Err(SyncError::TooNew));
-    // Signed for another number, and sealed again here.
     let mut moved = says(&snapshot(&vault, &vault.desk));
     moved["seq"] = json!(3);
     assert_eq!(read_json(&vault, &moved, &vault.desk, &[&vault.desk]), None);
 }
 
-/// Anyone with the key can write a roster where a trusted name has keys of their own.
 #[test]
 fn a_trusted_name_with_another_devices_keys_is_not_believed() {
     let vault = Vault::of_two();
@@ -112,7 +106,6 @@ fn an_author_outside_its_own_roster_is_not_believed() {
     assert_eq!(read_json(&vault, &says(&off), &vault.desk, trusted), None);
 }
 
-/// `lap` was taken off, and this device trusted it once. It writes, under the key it has, a past where it is still in.
 #[test]
 fn a_device_taken_off_is_not_believed_by_who_knows_a_newer_key() {
     let mut vault = Vault::of_two();
@@ -122,14 +115,12 @@ fn a_device_taken_off_is_not_believed_by_who_knows_a_newer_key() {
     assert_eq!(read(&bytes, LAST - 2, &trusting(&vault)), Ok(Some(old)));
     vault.add(&vault.revocation(), 1);
     assert_eq!(read(&bytes, LAST - 2, &trusting(&vault)), Ok(None));
-    // The new key under the number of the old one, and the other way round.
     let mut lies = snapshot(&vault, &vault.desk);
     assert!(read_json(&vault, &says(&lies), &vault.desk, &[&vault.desk]).is_some());
     lies.roster.epoch = 1;
     assert_eq!(read_json(&vault, &says(&lies), &vault.desk, &[&vault.desk]), None);
     lies.roster.epoch = 3;
     assert_eq!(read_json(&vault, &says(&lies), &vault.desk, &[&vault.desk]), None);
-    // A device that has not learned the new key yet reads the log, which gives it.
     let newer = write_by(&vault, &snapshot(&vault, &vault.desk), 1);
     vault.keys.pop();
     assert_eq!(read(&newer, LAST - 3, &trusting(&vault)), Ok(None));

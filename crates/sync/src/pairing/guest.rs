@@ -1,5 +1,3 @@
-//! The side of the device that joins.
-
 use base64::{Engine as _, prelude::BASE64_STANDARD};
 use logic::lang::tr;
 
@@ -15,7 +13,6 @@ use crate::{
     model::Secrets,
 };
 
-/// A device that used an invitation, and waits to be let in.
 pub struct Joining {
     invitation: Invitation,
     seeds: Seeds,
@@ -23,7 +20,6 @@ pub struct Joining {
 }
 
 impl Joining {
-    /// Answers the invitation. It is used then, even if nothing more comes of it.
     pub async fn ask(
         invitation: Invitation,
         name: &str,
@@ -46,7 +42,6 @@ impl Joining {
         }
     }
 
-    /// The number the other device must show too, once it saw this one; `None` until then.
     pub async fn number(&self, bucket: &dyn Bucket, clock: &dyn Clock) -> Result<Option<String>, SyncError> {
         let name = self.invitation.object("nonce");
         let Some(bytes) = bucket.read(&name, None, MOST).await? else {
@@ -57,7 +52,6 @@ impl Joining {
         Ok(Some(self.invitation.number(&nonce, &self.me.id)))
     }
 
-    /// The keys, once the other device let this one in; `None` until then.
     pub async fn granted(&self, bucket: &dyn Bucket, clock: &dyn Clock) -> Result<Option<Secrets>, SyncError> {
         let Some(sealed) = bucket.read(&self.invitation.object("grant"), None, MOST).await? else {
             return if self.invitation.is_over(clock) { Err(too_old()) } else { Ok(None) };
@@ -70,7 +64,6 @@ impl Joining {
         let json = invitation.key(Purpose::Grant).open(&invitation.id.0, sealed)?;
         let answer: Answer = serde_json::from_slice(&json).ok()?;
         let grant: Grant = serde_json::from_str(&answer.body).ok()?;
-        // The invitation names the device that made it: another's word, even signed, is worth nothing.
         let signature = BASE64_STANDARD.decode(&answer.signature).ok()?;
         let signer = PublicKey::from_base64(&grant.sign)?;
         if device_id(&grant.sign, &grant.kem) != invitation.host
@@ -92,11 +85,9 @@ impl Joining {
         })
     }
 
-    /// Removes what the two devices said to each other. To do once the keys are kept.
     pub async fn clear(&self, bucket: &dyn Bucket) -> Result<(), SyncError> {
         bucket.delete(&self.invitation.object("grant")).await?;
         bucket.delete(&self.invitation.object("nonce")).await?;
-        // The question stays: as long as it is there, the invitation is used.
         Ok(())
     }
 }

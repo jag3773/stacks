@@ -25,8 +25,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
-      # This repository names its commits by SHA-256. The action knows only the older names: it would make a
-      # copy of that kind, and take the commit's name for a branch's.
       - uses: actions/checkout@v4
         env:
           GIT_DEFAULT_HASH: sha256
@@ -38,7 +36,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang libfontconfig-dev libwayland-dev \
             libx11-xcb-dev libxkbcommon-x11-dev
-      # rust-toolchain.toml names the version, the components and the wasm target.
       - name: Toolchain
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
@@ -46,8 +43,6 @@ jobs:
         with:
           tool: cargo-nextest,cargo-deny
       - run: make check
-      # The PDF tests need both. Pinned, and checked against their SHA-256.
-      # The tests run even when a check failed: one push then shows everything there is to fix.
       - run: cargo xtask pdfium
         if: ${{ !cancelled() }}
       - run: cargo xtask parabloom

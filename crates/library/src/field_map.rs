@@ -1,7 +1,3 @@
-//! Which property of a vault holds each field. A `.base` file names the properties it shows, but not
-//! what each one means: display names say so first (a base Stacks made records each field there), then
-//! exact names, then common synonyms.
-
 use std::collections::{HashMap, HashSet};
 
 use logic::path::VaultPath;
@@ -12,20 +8,14 @@ use crate::{
     traits::{LibraryError, VaultAccess},
 };
 
-/// What the library needs of a `.base` file. The reader of bases (`logic::base`) fills it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BaseFields {
-    /// The properties the base refers to, in the order it first does. Not those of `file.` or `formula.`.
     pub properties: Vec<String>,
-    /// The properties the base gives a display name, each with that name, in the order of the file.
     pub display_names: Vec<(String, String)>,
-    /// The one folder every row must be in, when the base requires exactly one.
     pub folder: Option<VaultPath>,
 }
 
 impl BaseFields {
-    /// Adds the properties found on the notes of the base's folder, the most used first. A note that
-    /// cannot be read adds none.
     pub fn add_properties_of_notes(&mut self, vault: &dyn VaultAccess) -> Result<(), LibraryError> {
         let Some(folder) = &self.folder else { return Ok(()) };
         let mut counts: Vec<(String, usize)> = Vec::new();
@@ -46,7 +36,6 @@ impl BaseFields {
     }
 }
 
-/// Other names a vault may use for a field, the most likely first.
 fn synonyms(key: PropertyKey) -> &'static [&'static str] {
     use PropertyKey::*;
     match key {
@@ -58,11 +47,9 @@ fn synonyms(key: PropertyKey) -> &'static [&'static str] {
         Translators => &["translator", "translatedBy"],
         Contributors => &["contributor", "otherContributors"],
         Year => &["publicationYear", "yearPublished", "pubYear"],
-        // Web Clipper writes the publication date as "published".
         Published => &["date", "datePublished", "publishDate", "publicationDate", "pubDate", "issued", "releaseDate"],
         Publisher => &["publishedBy"],
         Place => &["publisherPlace", "publisher-place", "location", "city"],
-        // Not "source": Web Clipper uses that for the address.
         Journal => &["publication", "publicationTitle", "container", "containerTitle", "site", "siteName"],
         Volume => &["vol"],
         Issue => &["number", "no"],
@@ -75,7 +62,6 @@ fn synonyms(key: PropertyKey) -> &'static [&'static str] {
         Url => &["source", "link", "href", "website"],
         Accessed => &["accessDate", "dateAccessed", "retrieved"],
         Language => &["lang", "inLanguage"],
-        // Web Clipper writes the summary of a page as "description"; Zotero calls it abstractNote.
         Abstract => &["description", "abstractNote", "summary", "synopsis"],
         Collections => &["collection", "topics"],
         Status => &["state", "reading", "readingStatus"],
@@ -87,13 +73,10 @@ fn synonyms(key: PropertyKey) -> &'static [&'static str] {
     }
 }
 
-/// A name without its case, spaces, `-` and `_`.
 fn plain(name: &str) -> String {
     name.to_lowercase().chars().filter(|c| !is_space(*c) && !matches!(c, '-' | '_')).collect()
 }
 
-/// Finds each field among the properties available. A property holds one field at most; a field with no
-/// match keeps its default name.
 pub fn match_properties(available: &[String], display_names: &[(String, String)]) -> PropertyNames {
     let mut by_plain: HashMap<String, &str> = HashMap::new();
     for name in available {
@@ -122,7 +105,6 @@ pub fn match_properties(available: &[String], display_names: &[(String, String)]
             found.insert(key, name);
         }
     };
-    // Exact names before synonyms, so that a synonym cannot take another field's own name.
     for &key in PropertyKey::ALL {
         take(key, key.as_str());
     }

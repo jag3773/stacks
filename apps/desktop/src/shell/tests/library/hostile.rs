@@ -1,9 +1,6 @@
-//! What the network answers is somebody else's: long, wrong, endless, or made to write elsewhere.
-
 use super::*;
 use crate::views::library::{add::Add, choose::Choose, dialog::Step};
 
-/// The files of the vault, without the app's own.
 fn made(root: &Path) -> impl Iterator<Item = PathBuf> {
     files(root).into_iter().filter(|file| !file.to_string_lossy().contains("/.config/"))
 }
@@ -18,11 +15,10 @@ fn look_up(shell: &Entity<Shell>, typed: &str, cx: &mut Cx) -> Entity<Add> {
     add
 }
 
-/// Markup, line ends, slashes and links in a title or a name stay text, and the note stays in its folder.
 #[gpui::test]
 fn a_hostile_record_stays_in_its_note(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "hostile-record");
-    let title = "../../<b>Évadé</b>\\n---\\ninjected: true\\n[[Climat]] `x` \\u202e ../x/";
+    let title = "../../<b>Escapée</b>\\n---\\ninjected: true\\n[[Climate]] `x` \\u202e ../x/";
     let long = "z".repeat(200_000);
     let record = format!(
         r#"{{"message": {{"type": "journal-article", "title": ["{title}"], "DOI": "10.5555/quiet",
@@ -43,7 +39,7 @@ fn a_hostile_record_stays_in_its_note(cx: &mut TestAppContext) {
     assert!(button.bottom() < cx.update(|window, _| window.viewport_size().height));
     drop(add);
     cx.simulate_keystrokes("enter");
-    message(&shell, Tone::Done, "Ajoutée", cx);
+    message(&shell, Tone::Done, "Added", cx);
     let made: Vec<_> = made(&root).filter(|file| !outside.contains(file)).collect();
     assert_eq!(made.len(), 1, "{made:?}");
     assert_eq!(made[0].parent(), Some(root.join("References").as_path()));
@@ -51,7 +47,6 @@ fn a_hostile_record_stays_in_its_note(cx: &mut TestAppContext) {
     assert!(!text.lines().any(|line| line.starts_with("injected") || line.starts_with("- d")), "{text:.600}");
 }
 
-/// A service that never answers, or answers nonsense: the window stays live, Escape leaves, an error is a sentence.
 #[gpui::test]
 fn a_service_that_fails_lets_go(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "hostile-service");
@@ -74,20 +69,19 @@ fn a_service_that_fails_lets_go(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.dialog.is_none()));
-    cx.simulate_input("encore là");
-    assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().contains("encore là")));
+    cx.simulate_input("still here");
+    assert!(shell.read_with(cx, |s, cx| s.pane().editor.read(cx).text().contains("still here")));
     assert!(!root.join("References").exists());
 }
 
-/// An address of this computer or its network in a note or a clip is asked for by nobody, by itself or on request.
 #[gpui::test]
 fn a_local_address_is_not_asked_for(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "hostile-local");
-    let server = server::serve(|_| Some((200, "text/html", "<title>Routeur</title>".into())));
+    let server = server::serve(|_| Some((200, "text/html", "<title>Router</title>".into())));
     settings(&root, r#"{"app": {"automations": true}}"#, cx);
     ask(&shell, &server, cx);
     pass(1000, cx);
-    write(&root, "Inbox/clip.md", "---\nurl: http://192.168.1.1/admin?reset=1\n---\nLu.\n");
+    write(&root, "Inbox/clip.md", "---\nurl: http://192.168.1.1/admin?reset=1\n---\nRead.\n");
     write(&root, "References/a.md", "---\ncitekey: a\ntitle: A\nurl: http://localhost:8080/stop\n---\n");
     write(&root, "References/b.md", "---\nurl: http://127.0.0.1/stop\n---\n");
     for _ in 0..10 {

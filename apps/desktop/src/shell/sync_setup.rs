@@ -1,5 +1,3 @@
-//! The dialogs that start, set and end Stacks Sync in this folder: the bucket and its keys, the rules, leaving.
-
 use ::sync::{SyncError, bucket::s3::Place};
 use logic::sync::filter::Rules;
 use replica::{
@@ -21,16 +19,13 @@ use crate::views::{
     },
 };
 
-/// Where the app keeps the keys. Tests have no keychain.
 pub(super) const KEYS: KeysIn = if cfg!(test) { KeysIn::File } else { KeysIn::Keychain };
 
-/// What a new device starts with. A name left empty is this computer's.
 pub(super) fn wish(root: &Path, name: String, classical: bool) -> Wish {
     let name = Some(name).filter(|name| !name.is_empty()).unwrap_or_else(git::host);
     Wish { root: root.to_path_buf(), name, rules: Rules::defaults(), classical, keys: KEYS }
 }
 
-/// Another set-up of the same folder is not over: two would make two vaults, and the last would hide the first.
 pub(super) fn busy_folder() -> &'static str {
     tr(
         "This folder is being set up already: wait until it is done.",
@@ -39,13 +34,11 @@ pub(super) fn busy_folder() -> &'static str {
 }
 
 impl Shell {
-    /// « Set up Stacks Sync… »: where the bucket is. A vault that is synced shows its settings.
     pub(super) fn set_up_stacks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else { return };
-        if self.stacks.settings.is_some() || self.stacks.unread.is_some() {
+        if self.stacks.settings.is_some() || self.stacks.unreadable.is_some() {
             return self.open_settings(Some(settings_page::Section::Sync), window, cx);
         }
-        // One that is under way goes on without its form.
         if self.say_claimed(cx) {
             return;
         }
@@ -61,7 +54,6 @@ impl Shell {
 
     fn create_stacks(&mut self, root: &Path, form: &Entity<SetUp>, window: &mut Window, cx: &mut Context<Self>) {
         let typed = form.read(cx).typed(cx);
-        // A bucket in a folder (a network disk) has neither name nor keys.
         let folder = typed.address.starts_with(setup::FOLDER);
         let missing = match () {
             _ if typed.address.is_empty() => Some(tr("Give the bucket's address.", "Indiquez l'adresse du bucket.")),
@@ -98,7 +90,6 @@ impl Shell {
                 let shown = form.upgrade().filter(|form| this.shows_dialog(form.entity_id()));
                 match (made, shown) {
                     (Ok(made), shown) => {
-                        // The form goes, and the keys typed in it with it.
                         if shown.is_some() {
                             this.close_dialog(window, cx);
                         }
@@ -124,7 +115,6 @@ impl Shell {
         .detach();
     }
 
-    /// A folder was just set up or joined: if it is the open vault, its sync starts.
     pub(super) fn begin_stacks(&mut self, made: &Settings, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_synced_root(&made.root) {
             self.open_stacks(window, cx);
@@ -132,7 +122,6 @@ impl Shell {
         }
     }
 
-    /// The editor of this device's rules.
     pub(super) fn edit_stacks_rules(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(settings) = self.stacks.settings.clone() else { return };
         let (theme, rules) = (self.theme, settings.rules.clone());
@@ -153,7 +142,6 @@ impl Shell {
         self.show_dialog(&editor, window, cx);
     }
 
-    /// Asks before this folder stops being synced.
     pub(super) fn ask_leave_stacks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.stacks.settings.is_none() || self.say_claimed(cx) {
             return;
@@ -177,7 +165,6 @@ impl Shell {
         view.update(cx, |ask, _| ask.risky = true);
     }
 
-    /// Asks before a device is taken off the vault.
     pub(super) fn ask_take_off(&mut self, device: ::sync::Member, window: &mut Window, cx: &mut Context<Self>) {
         let all = self.stacks.devices.as_deref().unwrap_or_default();
         let name = logic::lang::quoted(sync_state::device_label(&device, all));
@@ -197,7 +184,6 @@ impl Shell {
                 "Créez-en une nouvelle là-bas, donnez-la à chaque appareil qui reste avec « Changer la clé d'accès… », et supprimez l'ancienne seulement après.",
             ),
         ];
-        // A bucket in a folder has no key to change.
         let lines = if web { &lines[..] } else { &lines[..1] };
         let id = device.id;
         let act = move |this: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
@@ -218,7 +204,6 @@ impl Shell {
                 };
                 this.update_in(cx, |this, window, cx| {
                     let fine = done.is_ok();
-                    // It may have been closed meanwhile, for another.
                     match asked.is_some_and(|id| this.shows_dialog(id)) {
                         true => this.end_question(done, window, cx),
                         false => done.err().into_iter().for_each(|e| this.say(Tone::Failed, e.to_string(), cx)),

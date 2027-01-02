@@ -1,6 +1,3 @@
-//! Names that stand in each other's way: a file and a folder of one name, letters that change, an old name to free
-//! before the new one is taken.
-
 use std::collections::{BTreeMap, HashSet};
 
 use logic::{lang::tr, path::VaultPath};
@@ -15,7 +12,6 @@ use crate::{
     model::{Changes, Local, Row},
 };
 
-/// Names that will be free once the files that have them are gone.
 pub(super) struct Freed(BTreeMap<String, usize>);
 
 impl Freed {
@@ -27,8 +23,6 @@ impl Freed {
         Freed(keys)
     }
 
-    /// `path` may be refused until then: one has its name in other letters, is a file where it needs a folder, or is in
-    /// a folder where it needs a file. `from`, the file to move there, is not in its own way.
     pub fn block(&self, path: &VaultPath, from: Option<&VaultPath>) -> bool {
         let key = path.fold_key();
         let own = usize::from(from.is_some_and(|from| from.fold_key() == key));
@@ -39,7 +33,6 @@ impl Freed {
     }
 }
 
-/// The outermost folder of a move that only changes its letters: its old name, and the new.
 fn letters(from: &VaultPath, to: &VaultPath) -> Option<[VaultPath; 2]> {
     let (from, to) = (from.as_str(), to.as_str());
     let folders = from.match_indices('/').zip(to.match_indices('/'));
@@ -49,7 +42,6 @@ fn letters(from: &VaultPath, to: &VaultPath) -> Option<[VaultPath; 2]> {
 }
 
 impl Engine {
-    /// A file moved elsewhere, moved here.
     pub(super) fn follow(&mut self, from: &VaultPath, to: &VaultPath) -> Result<(), SyncError> {
         let (old, new) = (self.row(from), self.row(to));
         let Some(Local { hash, .. }) = old.local else { return Ok(()) };
@@ -61,9 +53,7 @@ impl Engine {
         Ok(())
     }
 
-    /// A folder took its new letters for all it holds: one of its other files tells.
     fn followed(&self, old: &VaultPath, new: &VaultPath) -> bool {
-        // What is in a folder is between its name with `/` and its name with `0`, the next character.
         let Ok(end) = VaultPath::new(&format!("{old}0")) else { return false };
         let files = self.saved.rows.range(old.clone()..end).rev();
         let mut files = files.filter(|(path, row)| path.is_in(old) && row.local.is_some());
@@ -77,30 +67,24 @@ impl Engine {
         }) == Some(true)
     }
 
-    /// A file and a folder cannot have one name. The file gives way, on whichever device sees it first, and under a
-    /// name all of them would choose.
     pub(super) fn find_ways(&self, plan: &mut Plan, aside: &Aside) {
         let leaving: HashSet<&VaultPath> = plan.trash.iter().chain(plan.rename.iter().map(|(from, _)| from)).collect();
         let busy: HashSet<&VaultPath> = plan.fetch.iter().chain(&plan.merge).chain(&plan.keep_both).collect();
         let sent: HashSet<&VaultPath> = plan.send.iter().collect();
         let (mut ways, mut wait) = (BTreeMap::new(), HashSet::new());
         for path in plan.fetch.iter().chain(plan.rename.iter().map(|(_, to)| to)) {
-            // Files where this one needs folders.
             let mut at = path.parent();
             while !at.is_root() {
                 let row = self.saved.rows.get(&at).filter(|row| row.local.is_some() && !aside.contains(&at));
-                // One written in the middle of the last pass is still marked as left out, and is not if it is planned.
                 let row = row.filter(|row| !row.left_out || busy.contains(&at) || sent.contains(&at));
                 if row.is_some() && !leaving.contains(&at) {
                     wait.insert(path.clone());
-                    // What changed elsewhere too is settled first, under its own name.
                     if !busy.contains(&at) {
                         ways.insert(at.clone(), ());
                     }
                 }
                 at = at.parent();
             }
-            // A folder where this one needs a file.
             let under =
                 self.saved.rows.range(path.clone()..).take_while(|(p, _)| p.as_str().starts_with(path.as_str()));
             let mut under = under.filter(|(p, row)| *p != path && p.is_in(path) && !row.left_out);
@@ -116,7 +100,6 @@ impl Engine {
         plan.give_way = ways.into_keys().collect();
     }
 
-    /// Writes the file under the name of a conflict copy. It is sent next, and the deletion of the old name with it.
     pub(super) async fn give_way(&mut self, path: &VaultPath, report: &mut Report) -> Result<(), SyncError> {
         let row = self.row(path);
         let version = row.there().cloned();
@@ -127,14 +110,12 @@ impl Engine {
         let (day, name) = (self.doors.clock.day(at), self.device_name(&device));
         let content = row.local.map(|l| (l.hash, l.look.size)).or(version.as_ref().map(|v| (v.hash, v.size)));
         let Some(content) = content else { return Ok(()) };
-        // Where the copy is refused, a device that syncs it gives way.
         let why = tr("is a folder elsewhere", "est un dossier ailleurs");
         let copy = self.synced_name(path, content, &day, &name, why)?;
         let copy = match (row.local, &version) {
             (Some(local), _) => {
                 match self.doors.folder.look(&copy)? {
                     None => drop(self.doors.folder.rename(path, &copy, local.hash)?),
-                    // Another device chose it first, and it came.
                     Some(_) => self.doors.folder.trash(path, local.hash)?,
                 }
                 self.look_again(&copy)?;

@@ -1,12 +1,9 @@
-//! The library's tools on a real vault, with a server on this computer for the whole web.
-
 #[path = "../../../../host/tests/host/server.rs"]
 mod server;
 
 use std::{fs, path::Path, sync::Arc};
 
 use host::VaultIndex;
-use logic::lang::in_english;
 use platform::scratch::TempDir;
 use serde_json::{Value, json};
 use server::{json as answer, not_found, serve};
@@ -21,7 +18,6 @@ const NOTE: &str = "References/quistQuietHarbours2020.md";
 const TIDES: &str = "---\ntitle: Tides at Night\nauthors: [Bo Marsh, Ada Quist]\nyear: 2011\ntype: book\n\
     publisher: Low Water\ncitekey: marsh2011\ndoi: 10.5555/TIDES\n---\n";
 
-/// A server whose lookups go to `web`, as if the first library tool had just been called.
 fn over(root: &Path, cache: &Path, web: &server::Server, read_only: bool) -> Server {
     let index = Arc::new(VaultIndex::open_in(root, cache).unwrap());
     let shelf = Shelved::open(index, Some(web.network()), read_only).unwrap();
@@ -35,7 +31,6 @@ fn put(root: &Path, file: &str, text: &str) {
     fs::write(path, text).unwrap();
 }
 
-/// Every file of the vault, hidden ones included.
 fn files(dir: &Path) -> Vec<String> {
     let mut all = Vec::new();
     for entry in fs::read_dir(dir).unwrap().flatten() {
@@ -50,14 +45,14 @@ fn files(dir: &Path) -> Vec<String> {
 
 #[track_caller]
 fn ok(server: &mut Server, tool: &str, args: Value) -> Value {
-    let done = in_english(|| tools::call(server, tool, &args));
+    let done = tools::call(server, tool, &args);
     assert!(!done.is_error, "{}", done.structured);
     done.structured
 }
 
 #[track_caller]
 fn err(server: &mut Server, tool: &str, args: Value) -> String {
-    let done = in_english(|| tools::call(server, tool, &args));
+    let done = tools::call(server, tool, &args);
     assert!(done.is_error, "{}", done.structured);
     done.structured["error"].as_str().unwrap().to_string()
 }
@@ -83,7 +78,6 @@ fn a_source_is_added_once() {
     );
     let text = fs::read_to_string(root.join(NOTE)).unwrap();
     assert!(text.contains("doi: 10.5555/quiet") && text.contains("status: queued"), "{text}");
-    // The other tools see it at once.
     assert_eq!(ok(&mut server, "read_note", json!({"note": "quistQuietHarbours2020"}))["path"], NOTE);
 
     let asked = web.asked().len();
@@ -94,7 +88,6 @@ fn a_source_is_added_once() {
     assert_eq!(files(&root).len(), 1);
 }
 
-/// A page names the work the library has under its DOI: only the lookup can tell.
 #[test]
 fn a_source_the_lookup_recognises_is_not_added_twice() {
     let page = r#"<html><head><title>Quiet</title><meta name="citation_title" content="Quiet Harbours">
@@ -131,7 +124,6 @@ fn a_service_that_fails_is_named_and_nothing_is_written() {
     assert!(why.contains("10.5555/quiet") && why.contains("Crossref (") && why.contains("503"), "{why}");
     assert!(why.contains("nothing was written"), "{why}");
     assert!(files(&root).is_empty());
-    // Another service had it: the note is made, and the failure told.
     let made = ok(&mut server, "library_add", json!({"identifier": "978-0-306-40615-7"}));
     assert_eq!((&made["title"], &made["already_there"]), (&json!("Low Water"), &json!(false)));
     assert_eq!(made["failed"][0]["service"], "Open Library", "{made}");
@@ -144,7 +136,6 @@ fn what_is_no_source_is_refused_before_any_request() {
     let mut server = over(&root, &cache, &web, false);
     assert_eq!(err(&mut server, "library_add", json!({})), "`identifier` is missing");
     assert!(err(&mut server, "library_add", json!({"identifier": "a quiet book"})).contains("is not a DOI"));
-    // An agent may repeat what a note told it: it never asks this computer or its network.
     for near in ["http://127.0.0.1:631/", "http://2130706433/", "http://[::1]/", "http://nas.local/", "192.168.1.1/x"] {
         let why = err(&mut server, "library_add", json!({"identifier": near}));
         assert!(why.contains("not on the web"), "{near}: {why}");
@@ -177,7 +168,6 @@ fn sources_are_found_best_first() {
     let one = ok(&mut server, "library_find", json!({"query": "marsh", "limit": 1}));
     assert_eq!((keys(&one), &one["total"]), (vec!["marsh2011".into()], &json!(2)));
     assert_eq!(ok(&mut server, "library_find", json!({"query": "nothing"}))["total"], 0);
-    // Written by another program since the library was opened.
     put(&root, "References/late.md", "---\ntitle: Late\ncitekey: late2024\n---\n");
     assert_eq!(keys(&ok(&mut server, "library_find", json!({"query": "late"}))), ["late2024"]);
     put(&root, "References/late.md", "---\ntitle: Later still\ncitekey: later2025\n---\n");
@@ -218,7 +208,6 @@ fn sources_are_cited_in_a_style() {
     assert_eq!(why(styled("References/marsh2011.md")), "`style` must be a .csl file");
 }
 
-/// Read-only: nothing at all is written in the vault, not even the plugin's settings copied on first run.
 #[test]
 fn a_read_only_server_leaves_every_byte() {
     let (root, cache, web) = (TempDir::new("mcp-library"), TempDir::new("mcp-cache"), server::empty());
@@ -232,7 +221,6 @@ fn a_read_only_server_leaves_every_byte() {
     assert_eq!(files(&root), before);
 }
 
-/// The app, or a hand, changes `.stacks/library.json` while the server runs.
 #[test]
 fn settings_changed_on_disk_are_followed() {
     let (root, cache, web) = (TempDir::new("mcp-library"), TempDir::new("mcp-cache"), crossref());
@@ -245,7 +233,6 @@ fn settings_changed_on_disk_are_followed() {
     assert!(why.contains(".stacks/library.json"), "{why}");
 }
 
-/// The first call opens the library by itself, with an index in the system's cache folder.
 #[test]
 fn the_library_opens_on_the_first_call() {
     let (home, root) = (TempDir::new("mcp-home"), TempDir::new("mcp-library"));

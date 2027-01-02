@@ -1,6 +1,3 @@
-//! The TLS of `transfer`: which key exchanges are offered, and which one a connection took. `ureq` has a connector of its
-//! own, which keeps that to itself.
-
 use std::{cell::Cell, fmt, io::Read, io::Write, sync::Arc};
 
 use rustls::{
@@ -17,18 +14,15 @@ use ureq::{
 
 use super::{Exchange, Policy};
 
-/// Which certificates are trusted.
 pub(super) enum Roots {
     System,
     #[cfg(any(test, feature = "testing"))]
     Only(Vec<u8>),
 }
 
-/// How a probe says that the handshake went through.
 const SHOOK_HANDS: &str = "the handshake went through";
 
 thread_local! {
-    /// The key exchange of the connection this thread last read from. A request is one thread from end to end.
     static AGREED: Cell<Option<NamedGroup>> = const { Cell::new(None) };
 }
 
@@ -43,10 +37,8 @@ pub(super) fn exchange() -> Option<Exchange> {
     })
 }
 
-/// Whether a server that refused the handshake has no post-quantum key exchange.
 pub(super) enum Refusal {
     Certain,
-    /// It gave the alert that means it, among other things.
     Perhaps,
 }
 
@@ -57,7 +49,6 @@ pub(super) fn refusal(e: &Error) -> Option<Refusal> {
         _ => return None,
     };
     match e {
-        // It speaks TLS 1.2 at best, which has no such exchange, or insists on a group that was not offered.
         rustls::Error::PeerIncompatible(_)
         | rustls::Error::AlertReceived(AlertDescription::ProtocolVersion)
         | rustls::Error::PeerMisbehaved(PeerMisbehaved::IllegalHelloRetryRequestWithUnofferedNamedGroup) => {
@@ -74,10 +65,8 @@ pub(super) fn shook_hands(e: &Error) -> bool {
     matches!(e, Error::Tls(SHOOK_HANDS))
 }
 
-/// Opens TLS over the connection it is given.
 pub(super) struct TlsConnector {
     config: Arc<ClientConfig>,
-    /// Ends after the handshake, before anything is asked.
     probe: bool,
 }
 
@@ -98,13 +87,11 @@ impl TlsConnector {
     }
 }
 
-/// The provider is always named: with two compiled in, rustls has no default.
 fn config(provider: CryptoProvider, roots: &Roots) -> Result<Arc<ClientConfig>, rustls::Error> {
     let provider = Arc::new(provider);
     let builder =
         ClientConfig::builder_with_provider(provider.clone()).with_protocol_versions(&[&rustls::version::TLS13])?;
     let builder = match roots {
-        // The system's own judgement, as `ureq` asks it: nothing is waved through.
         Roots::System => builder
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(rustls_platform_verifier::Verifier::new(provider)?)),
@@ -123,7 +110,6 @@ impl<In: Transport> Connector<In> for TlsConnector {
 
     fn connect(&self, details: &ConnectionDetails, chained: Option<In>) -> Result<Option<Self::Out>, Error> {
         let Some(transport) = chained else { return Ok(None) };
-        // A proxy reached through TLS is wrapped again: what it carries is not for it to read.
         if !details.needs_tls() {
             return Ok(Some(Either::A(transport)));
         }
@@ -149,7 +135,6 @@ impl fmt::Debug for TlsConnector {
     }
 }
 
-/// A connection under TLS.
 pub(super) struct Sealed {
     buffers: LazyBuffers,
     stream: StreamOwned<ClientConnection, TransportAdapter>,

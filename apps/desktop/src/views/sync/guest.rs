@@ -1,5 +1,3 @@
-//! « Join a vault »: the code another device shows, and the folder that receives the vault.
-
 use std::path::{Path, PathBuf};
 
 use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, Window, div, prelude::*};
@@ -21,7 +19,6 @@ use crate::{
 
 pub enum GuestEvent {
     Join,
-    /// A folder is to be chosen with the system's window.
     Choose,
     Cancel,
 }
@@ -32,13 +29,11 @@ pub struct Guest {
     name: Entity<Field>,
     pub folder: Option<PathBuf>,
     classical: bool,
-    /// What the other screen must show too, once the code was used.
     pub number: Option<String>,
     pub step: Step,
     theme: Theme,
 }
 
-/// What was typed. Never printed: the code opens a bucket.
 pub struct Typed {
     pub code: Zeroizing<String>,
     pub name: String,
@@ -83,7 +78,6 @@ impl Guest {
         self.changed(cx);
     }
 
-    /// The code was used: it is good for nothing more.
     pub fn wait(&mut self, shown: String, cx: &mut Context<Self>) {
         self.number = Some(shown);
         self.code.update(cx, |code, cx| code.clear(cx));
@@ -91,7 +85,6 @@ impl Guest {
         cx.notify();
     }
 
-    /// It did not work: the form is there again, with what was typed.
     pub fn failed(&mut self, why: String, cx: &mut Context<Self>) {
         (self.number, self.step) = (None, Step::Failed(why));
         cx.notify();

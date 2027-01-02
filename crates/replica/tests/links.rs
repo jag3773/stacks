@@ -1,8 +1,5 @@
-//! A link, which sync does not follow, where a file or a folder of the vault should be.
-
-// The tests play the user.
 #![cfg(unix)]
-#![allow(clippy::disallowed_methods)]
+#![allow(clippy::disallowed_methods, reason = "the tests play the user")]
 
 mod common;
 
@@ -18,7 +15,6 @@ use replica::{
 };
 use sync::engine::Ask;
 
-/// Something that is no file has the name of one that comes: it stays, and the user is told.
 #[test]
 fn a_link_in_the_way_of_a_file_is_told() {
     let dir = TempDir::new("live-link");
@@ -34,7 +30,6 @@ fn a_link_in_the_way_of_a_file_is_told() {
     assert!(second.root.join("a.md").is_symlink());
 }
 
-/// It is in the vault under that name, and nowhere else: it must not go to the trash here.
 #[test]
 fn a_file_keeps_its_name_while_a_link_has_the_new_one() {
     let dir = TempDir::new("link-moved");
@@ -57,7 +52,6 @@ fn a_file_keeps_its_name_while_a_link_has_the_new_one() {
     assert!(!old.exists() && fs::read_to_string(&new).unwrap() == "a note");
 }
 
-/// The link is told for the file that is to come, not for the one that is gone; and no more once it is removed.
 #[test]
 fn a_link_in_the_place_of_a_folder_is_told_until_it_goes() {
     let dir = TempDir::new("link-folder");

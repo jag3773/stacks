@@ -1,5 +1,3 @@
-//! What the library adds to the menu of files: the same commands as its own, on what the menu is about.
-
 use ::library::citations::Kind;
 use store::VaultPath;
 
@@ -7,14 +5,12 @@ use super::*;
 use crate::views::nav::Do;
 
 impl Shell {
-    /// The files of the menu, by their names in the vault, that are references.
     fn sources_of(&self, files: &[PathBuf]) -> Vec<VaultPath> {
         let Some(shelf) = &self.library.shelf else { return Vec::new() };
         let paths = files.iter().filter_map(|path| shelf.index().vault().relative(path));
         paths.filter(|path| shelf.library.is_reference(path)).collect()
     }
 
-    /// The folder of the menu, when references are in it or around it.
     fn folder_of_sources(&self, files: &[PathBuf]) -> Option<VaultPath> {
         let shelf = self.library.shelf.as_ref()?;
         let [folder] = files else { return None };

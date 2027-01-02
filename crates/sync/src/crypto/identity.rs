@@ -1,5 +1,3 @@
-//! A device's own keys, and the name they give it.
-
 use std::{fmt, fmt::Write, io};
 
 use serde::{Deserialize, Serialize};
@@ -11,7 +9,6 @@ use crate::{
     model::{DeviceId, Member},
 };
 
-/// All a device must keep to be itself: every key it has is made from these. Written in hexadecimal.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]
 pub struct Seeds {
     #[serde(with = "secret_hex")]
@@ -29,7 +26,6 @@ impl fmt::Debug for Seeds {
 }
 
 impl Seeds {
-    /// A new device. Without chance there is none: seeds half drawn are wiped, and not given.
     pub fn new(chance: &dyn Chance) -> io::Result<Seeds> {
         let mut seeds = Seeds { ed: [0; 32], ml: [0; 32], kem: [0; 32] };
         for seed in [&mut seeds.ed, &mut seeds.ml, &mut seeds.kem] {
@@ -39,7 +35,6 @@ impl Seeds {
     }
 }
 
-/// The keys at work. Making them from the seeds takes a moment: once a run is enough.
 #[derive(Debug)]
 pub struct Identity {
     pub id: DeviceId,
@@ -55,7 +50,6 @@ impl Identity {
         Identity { id, sign, kem }
     }
 
-    /// This device as the others will know it, let in by entry `since`.
     pub fn member(&self, name: &str, since: u64) -> Member {
         Member {
             id: self.id,
@@ -68,8 +62,6 @@ impl Identity {
     }
 }
 
-/// The name of the device that has these public keys, in base64. No other pair gives the same one: the length of each
-/// is counted too, so that no end of the first can pass for the start of the second.
 pub fn device_id(sign: &str, kem: &str) -> DeviceId {
     let mut hasher = Hasher::new();
     hasher.update(b"stacks device v1");
@@ -80,7 +72,6 @@ pub fn device_id(sign: &str, kem: &str) -> DeviceId {
     hasher.finish()
 }
 
-/// A secret as 64 hexadecimal digits. The text in between is wiped, unlike what `Hash` would leave.
 mod secret_hex {
     use serde::{Deserializer, Serializer, de::Error};
     use zeroize::Zeroizing;
@@ -88,7 +79,6 @@ mod secret_hex {
     use super::*;
 
     pub fn serialize<S: Serializer>(secret: &[u8; 32], s: S) -> Result<S::Ok, S::Error> {
-        // Room for the whole at once: a text that grows would leave copies behind.
         let mut text = Zeroizing::new(String::with_capacity(64));
         for byte in secret {
             write!(text, "{byte:02x}").map_err(serde::ser::Error::custom)?;
@@ -98,7 +88,6 @@ mod secret_hex {
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; 32], D::Error> {
         let text = Zeroizing::new(String::deserialize(d)?);
-        // The text stays out of the message: it may be most of a secret.
         let mut hash: crate::model::Hash = text.parse().map_err(D::Error::custom)?;
         let secret = hash.0;
         hash.0.zeroize();
@@ -142,7 +131,6 @@ mod tests {
         assert_eq!(identity.kem.unwrap(b"c", &wrapped).as_deref(), Some(&[42; 32]));
     }
 
-    /// Computed apart, with Python's `hashlib`.
     #[test]
     fn the_name_of_a_device_never_changes() {
         let expected = "ff88135c01ff96bcdd08356e6caeeb4c1774f310062737dbd89bd673cb191e43";

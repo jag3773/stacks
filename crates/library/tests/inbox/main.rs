@@ -1,7 +1,3 @@
-//! What waits to become a reference: files and clips of the inbox, notes given an identifier, and a PDF
-//! looked for on request. Ported from the plugin's `inbox-formats`, `fulltext`, `sync`, `scholarly`,
-//! `pdffront`, `kindle` and `vault` tests.
-
 #[path = "../common/mod.rs"]
 mod common;
 #[path = "../vault/hooked.rs"]
@@ -40,7 +36,6 @@ use library::{
 };
 use logic::{front::get_property, path::VaultPath};
 
-/// A network whose answers can change during a test.
 struct Net(Mutex<Arc<FakeHttp>>);
 
 impl Http for Net {
@@ -50,7 +45,6 @@ impl Http for Net {
     }
 }
 
-/// A reader that finds this text in every PDF, or cannot read any.
 struct FakePdf(Option<&'static str>);
 
 impl PdfReader for FakePdf {
@@ -94,18 +88,15 @@ fn setup_with(files: &[(&str, &str)], pdf: Arc<dyn PdfReader>, change: impl FnOn
     }
 }
 
-/// A vault with these files, PDFs that hold no text, and a network that knows nothing.
 fn with(files: &[(&str, &str)]) -> Setup {
     setup_with(files, Arc::new(FakePdf(Some(""))), |_| {})
 }
 
-/// The same, whose PDFs all hold this text.
 fn with_pdfs(files: &[(&str, &str)], text: &'static str) -> Setup {
     setup_with(files, Arc::new(FakePdf(Some(text))), |_| {})
 }
 
 impl Setup {
-    /// From now on the network answers so.
     fn answer(&self, handler: impl Fn(&Request) -> Reply + Send + Sync + 'static) {
         *self.net.0.lock().unwrap() = Arc::new(FakeHttp::new(handler));
     }
@@ -114,7 +105,6 @@ impl Setup {
         self.answer(|_| Reply::offline());
     }
 
-    /// The addresses asked since the last `answer`.
     fn urls(&self) -> Vec<String> {
         self.net.0.lock().unwrap().urls()
     }
@@ -127,7 +117,6 @@ impl Setup {
         self.process(file, Mode::Automatic).unwrap()
     }
 
-    /// Processes a file that must be filed, and gives its note.
     fn filed(&self, file: &str) -> String {
         let done = self.automatic(file);
         done.note().unwrap_or_else(|| panic!("{done:?}")).to_string()
@@ -137,7 +126,6 @@ impl Setup {
         self.vault.disk.text(p).unwrap_or_else(|| panic!("no {p} in {:?}", self.paths()))
     }
 
-    /// A property of a note as text; empty when it has none.
     fn prop(&self, p: &str, key: &str) -> String {
         get_property(&self.text(p), key).map(|v| v.text()).unwrap_or_default()
     }
@@ -154,13 +142,11 @@ impl Setup {
         self.paths().iter().any(|q| q == p)
     }
 
-    /// The reference notes there are.
     fn references(&self) -> Vec<String> {
         self.library.reference_files().unwrap().iter().map(VaultPath::to_string).collect()
     }
 }
 
-/// Crossref knows one work, by Ada Lovelace in 1843.
 fn crossref(doi: &'static str, title: &'static str) -> impl Fn(&Request) -> Reply + Send + Sync + 'static {
     let asked = doi.replace('/', "%2F");
     move |req| {
@@ -176,12 +162,10 @@ fn crossref(doi: &'static str, title: &'static str) -> impl Fn(&Request) -> Repl
     }
 }
 
-/// Every address gives this web page.
 fn page(html: &'static str) -> impl Fn(&Request) -> Reply + Send + Sync + 'static {
     move |_| Reply::html(html)
 }
 
-/// The whole of a small PDF, told apart by its text.
 fn pdf_file(text: &str) -> String {
     format!("%PDF-1.7 {text}\nstartxref\n0\n%%EOF\n")
 }

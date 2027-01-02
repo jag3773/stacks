@@ -1,5 +1,3 @@
-//! The side of a device that is in: it lets others in, and takes them off.
-
 use std::sync::PoisonError;
 
 use base64::{Engine as _, prelude::BASE64_STANDARD};
@@ -16,11 +14,9 @@ use crate::{
     model::{DeviceId, Member},
 };
 
-/// A device that answered an invitation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Guest {
     pub name: String,
-    /// What its screen must show too, before its user says yes.
     pub number: String,
     member: Member,
 }
@@ -31,7 +27,6 @@ impl Engine {
         Invitation::new(place, self.secrets(), self.me(), access, &*doors.clock, &*doors.chance)
     }
 
-    /// The device that answered, if one did. The first one read is the only one this invitation can let in.
     pub async fn asked(&self, invitation: &Invitation) -> Result<Option<Guest>, SyncError> {
         let doors = self.doors();
         let Some(held) = &invitation.held else {
@@ -60,19 +55,16 @@ impl Engine {
         let id = device_id(&sign, &kem);
         let member = Member { id, name: name.clone(), sign, kem, since: 0, until: None };
         let guest = Guest { name, number: invitation.number(&held.nonce, &id), member };
-        // Chosen first, and told after: once the nonce is out, keys that give a number can be looked for.
         let guest = chosen().get_or_insert(guest).clone();
         self.tell_nonce(invitation, &held.nonce).await?;
         Ok(Some(guest))
     }
 
     async fn tell_nonce(&self, invitation: &Invitation, nonce: &Nonce) -> Result<(), SyncError> {
-        // Taken: it was told before, or someone put another, which the guest refuses.
         self.doors().bucket.create(&invitation.object("nonce"), nonce.to_vec()).await?;
         Ok(())
     }
 
-    /// Lets a device in, once its user compared the numbers. Done again after being cut short, it ends the work.
     pub async fn admit(&mut self, invitation: &Invitation, guest: &Guest) -> Result<(), SyncError> {
         if invitation.is_over(&*self.doors().clock) {
             return Err(too_old());
@@ -88,8 +80,7 @@ impl Engine {
                 break;
             }
         }
-        // The new device starts from here, and need not read the whole log.
-        self.shorten().await;
+        self.try_write_snapshot().await;
         let failed = |e: std::io::Error| SyncError::Keys(e.to_string());
         let to = kem::PublicKey::from_base64(&guest.member.kem).ok_or(SyncError::Keys(String::new()))?;
         let (doors, mut keys) = (self.doors(), Vec::new());
@@ -103,13 +94,10 @@ impl Engine {
         let answer = serde_json::to_vec(&Answer { body, signature }).map_err(json)?;
         let key = invitation.key(Purpose::Grant);
         let sealed = key.seal(&*doors.chance, &invitation.id.0, &answer).map_err(failed)?;
-        // Taken: this was done before.
         doors.bucket.create(&invitation.object("grant"), sealed).await?;
         Ok(())
     }
 
-    /// Takes a device off: a new vault key is made, and given to all the others. What the device read already it keeps;
-    /// its access to the bucket must be taken away at the provider's.
     pub async fn revoke(&mut self, device: DeviceId) -> Result<(), SyncError> {
         if device == self.me() {
             return Err(SyncError::Pairing(tr(
@@ -133,10 +121,8 @@ impl Engine {
                 let key = kem::wrap(&to, &*doors.chance, &context, &key).map_err(failed)?;
                 keys.push(Wrapped { to: member.id, key });
             }
-            // This device reads its own new key from the entry, as the others do: one way to learn it, and none to be
-            // left with a key nobody has.
             if self.append(Vec::new(), None, Some(Revoke { device, epoch, keys })).await? {
-                self.shorten().await;
+                self.try_write_snapshot().await;
                 return Ok(());
             }
         }

@@ -1,5 +1,3 @@
-//! The commands of the research library.
-
 use super::*;
 use library_citations::Form;
 

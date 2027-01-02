@@ -1,7 +1,3 @@
-//! `Vault`: every read and write of the user's files, by their place in the vault. Every write is atomic,
-//! says what it expects to replace, and a taken name is refused. Nothing is written under `.obsidian`, but by a vault
-//! open for sync (`synced`).
-
 use std::{
     fs, io,
     io::Write,
@@ -24,27 +20,20 @@ use crate::{
 
 type Result<T> = std::result::Result<T, StoreError>;
 
-/// What a write expects to find.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Expect<'a> {
-    /// The file with the content that was read. Otherwise `ChangedOnDisk`: read again and merge. Its date and size
-    /// would not do: two saves in the same step of the disk's clock can leave them as they were.
     Content(&'a [u8]),
-    /// No file. Otherwise `NameTaken`.
     Absent,
 }
 
-/// A vault: a folder of notes.
 #[derive(Clone, Debug)]
 pub struct Vault {
     pub(crate) root: PathBuf,
-    /// `root` once every link is followed.
     pub(crate) real: PathBuf,
     pub(crate) policy: ScanPolicy,
 }
 
 impl Vault {
-    /// The vault in the folder `root`, scanned as `ScanPolicy::for_root` says.
     pub fn open(root: &Path) -> Result<Vault> {
         Vault::with_policy(root, ScanPolicy::for_root(root))
     }
@@ -58,12 +47,10 @@ impl Vault {
         Ok(Vault { root: std::path::absolute(root).map_err(failed)?, real, policy })
     }
 
-    /// The vault's folder, as it was given.
     pub fn root(&self) -> &Path {
         &self.root
     }
 
-    /// The vault's folder once every link is followed: the same for every way to it.
     pub fn real_root(&self) -> &Path {
         &self.real
     }
@@ -72,12 +59,10 @@ impl Vault {
         &self.policy
     }
 
-    /// Where `p` is on the disk, spelled as the disk spells it.
     pub fn absolute(&self, p: &VaultPath) -> PathBuf {
         locate(&self.root, p)
     }
 
-    /// The place in the vault of a path of the disk; `None` outside it.
     pub fn relative(&self, path: &Path) -> Option<VaultPath> {
         let inside = path.strip_prefix(&self.root).or_else(|_| path.strip_prefix(&self.real)).ok()?;
         VaultPath::new(inside.to_str()?).ok()
@@ -99,7 +84,6 @@ impl Vault {
         self.read_stamped(p).map(|(bytes, _)| bytes)
     }
 
-    /// The content with the state it was read in, to give back to `write_expecting`.
     pub fn read_stamped(&self, p: &VaultPath) -> Result<(Vec<u8>, Stamp)> {
         read_file(&self.absolute(p)).map_err(|e| match e.kind() {
             io::ErrorKind::InvalidInput => StoreError::NotAFile(p.clone()),
@@ -107,7 +91,6 @@ impl Vault {
         })
     }
 
-    /// The text of a note, as written: byte-order mark and line endings included.
     pub fn read_text(&self, p: &VaultPath) -> Result<String> {
         self.read_text_stamped(p).map(|(text, _)| text)
     }
@@ -117,9 +100,6 @@ impl Vault {
         text_of(bytes).map(|text| (text, stamp)).ok_or_else(|| StoreError::NotText(p.clone()))
     }
 
-    /// Replaces the content of a file, or creates it and its folders (`NameTaken` if the name exists in other
-    /// letters). For what is not merged; a note being
-    /// edited goes through `write_expecting`.
     pub fn write(&self, p: &VaultPath, bytes: &[u8]) -> Result<()> {
         let path = self.writable(p)?;
         if path.symlink_metadata().is_err() {
@@ -129,10 +109,6 @@ impl Vault {
             .map(drop)
     }
 
-    /// Writes the file if it is still as expected, and returns its new state. The check comes last, as the file
-    /// takes its place.
-    // ponytail: on Windows and on disks that cannot exchange two files, a program that writes between that
-    // check and the rename is overwritten; it lasts some microseconds.
     pub fn write_expecting(&self, p: &VaultPath, bytes: &[u8], expect: Expect<'_>) -> Result<Stamp> {
         let path = self.writable(p)?;
         match expect {
@@ -159,14 +135,10 @@ impl Vault {
         }
     }
 
-    /// Creates a file, and its folders. `NameTaken` if something has this name, whatever its case or accent
-    /// encoding.
     pub fn create(&self, p: &VaultPath, bytes: &[u8]) -> Result<Stamp> {
         self.write_expecting(p, bytes, Expect::Absent)
     }
 
-    /// Moves or renames a file or a folder, creating the folders it goes to. `NameTaken` rather than
-    /// replace; the case or accents of its own name may change.
     pub fn rename(&self, from: &VaultPath, to: &VaultPath) -> Result<()> {
         let (old, new) = (self.writable(from)?, self.writable(to)?);
         old.symlink_metadata().map_err(|e| StoreError::from_io(from, e))?;
@@ -183,7 +155,6 @@ impl Vault {
         moved.map_err(|e| StoreError::from_io(to, e))
     }
 
-    /// Moves a file or a folder to `.trash`, under a free name, and returns where it is now.
     pub fn trash(&self, p: &VaultPath) -> Result<VaultPath> {
         let path = self.writable(p)?;
         let _alone = alone(&path);
@@ -191,22 +162,16 @@ impl Vault {
         self.relative(&gone).ok_or_else(|| StoreError::Outside(p.clone()))
     }
 
-    /// `trash`, unless another program wrote the file since it was read as `was`: it comes back then, and the error is
-    /// `ChangedOnDisk`. It is looked at once it is out of reach, so that no write falls between the look and the move.
     pub fn trash_as_read(&self, p: &VaultPath, was: &[u8]) -> Result<VaultPath> {
         let trashed = self.trash(p)?;
         let gone = self.absolute(&trashed);
         if fs::read(&gone).is_ok_and(|now| now == was) {
             return Ok(trashed);
         }
-        // That program may have made it again already: the newer one stays, this one is in the trash.
         crate::vault::rename(&gone, &self.absolute(p)).ok();
         Err(StoreError::ChangedOnDisk(p.clone()))
     }
 
-    /// Where `p` is on the disk, if it may be written. Refused: the vault's folder itself, anything under `.obsidian`
-    /// (but for sync, whose user decides of it by a rule), and what a link takes out of the vault, unless the scan
-    /// follows such links (`ScanPolicy::follow_outside_root`): what is shown as a note of the vault can be edited as one.
     pub(crate) fn writable(&self, p: &VaultPath) -> Result<PathBuf> {
         let outside = || Err(StoreError::Outside(p.clone()));
         let settings = |part: &str| self.policy.sync.is_none() && name_key(part) == ".obsidian";
@@ -214,7 +179,6 @@ impl Vault {
             return outside();
         }
         let path = self.absolute(p);
-        // The deepest part that exists tells where the rest will go.
         let real = path.ancestors().find_map(|at| fs::canonicalize(at).ok()).unwrap_or_default();
         let inside = real.strip_prefix(&self.real);
         if inside.as_ref().unwrap_or(&real.as_path()).components().any(|c| settings(&c.as_os_str().to_string_lossy())) {
@@ -226,7 +190,6 @@ impl Vault {
         Ok(path)
     }
 
-    /// Creates the folders `p` goes in.
     fn make_folder(&self, p: &VaultPath, path: &Path) -> Result<()> {
         let Some(dir) = path.parent().filter(|dir| !dir.is_dir()) else { return Ok(()) };
         fs::create_dir_all(dir).map_err(|e| StoreError::from_io(&p.parent(), e))
@@ -237,7 +200,6 @@ impl Vault {
         if taken.is_some() { Err(StoreError::NameTaken(p.clone())) } else { Ok(()) }
     }
 
-    /// Writes `bytes` beside `path`, then lets `swap` put them in place.
     fn put(
         &self,
         p: &VaultPath,
@@ -252,14 +214,12 @@ impl Vault {
     }
 }
 
-/// Writes `bytes` beside `path`, then lets `swap` put them in place, the app's other processes kept out.
 fn put<E>(path: &Path, bytes: &[u8], swap: impl FnOnce(&Path, &Path) -> std::result::Result<(), E>) -> Placed<E> {
     place(
         path,
         |file| Ok(file.write_all(bytes)?),
         |staged, real| {
             let _alone = alone(real);
-            // The state of our own file, not of what another program may write a moment later.
             let stamp = Stamp::of(&fs::metadata(staged)?);
             swap(staged, real).map_err(Failed::Told)?;
             Ok(stamp)
@@ -267,10 +227,7 @@ fn put<E>(path: &Path, bytes: &[u8], swap: impl FnOnce(&Path, &Path) -> std::res
     )
 }
 
-/// `Vault::write_expecting` for a path of the disk: writes `bytes` if the file still holds `was` (`None`: if there
-/// is still no file), and says whether it did.
 pub(crate) fn write_over(path: &Path, was: Option<&[u8]>, bytes: &[u8]) -> io::Result<bool> {
-    // `None`: another program was there first.
     let done = put(path, bytes, |staged, real| {
         let placed = match was {
             Some(was) => replace_if(staged, real, |file| fs::read(file).is_ok_and(|now| now == was)),
@@ -290,7 +247,6 @@ pub(crate) fn write_over(path: &Path, was: Option<&[u8]>, bytes: &[u8]) -> io::R
 
 type Placed<E> = std::result::Result<Stamp, Failed<E>>;
 
-/// An error on the way of `place`: from the disk, or one that says what happened already.
 enum Failed<E> {
     Disk(io::Error),
     Told(E),

@@ -1,5 +1,3 @@
-//! Reading properties, through a YAML parser.
-
 use std::ops::Range;
 
 use saphyr::{Scalar, ScalarStyle, Yaml, YamlLoader};
@@ -8,8 +6,6 @@ use saphyr_parser::{BufferedInput, Event, Parser, ScanError, SpannedEventReceive
 use super::PropertyValue;
 use crate::{lang::tr, markdown::front_matter};
 
-/// Where the YAML of the note is: the bytes between its opening and closing lines, without them.
-/// `None` when the note has no block. A byte-order mark before the block does not hide it.
 pub fn block(note: &str) -> Option<Range<usize>> {
     let mark = if note.starts_with('\u{feff}') { '\u{feff}'.len_utf8() } else { 0 };
     let text = &note[mark..];
@@ -19,14 +15,9 @@ pub fn block(note: &str) -> Option<Range<usize>> {
     (start <= close).then_some(mark + start..mark + close)
 }
 
-/// Lists inside lists, at most. The tree is walked by functions that call themselves: a file of thousands of
-/// dashes would end the program.
 const DEEPEST: usize = 100;
 
-/// What the parser could not read, in plain words, with the line counted from the top of the file.
-// ponytail: the parser stops where it is lost, which may be after the fault: "near" says so.
 pub(super) fn unreadable(e: &ScanError) -> String {
-    // The parser counts from the line after the first `---`.
     let line = e.marker().line() + 1;
     let (near, what) = (
         tr("look near line", "regardez vers la ligne"),
@@ -35,10 +26,8 @@ pub(super) fn unreadable(e: &ScanError) -> String {
     format!("{near} {line}, {what}")
 }
 
-/// The top of the YAML block, or why it cannot be read.
 fn load(yaml: &str) -> Result<Option<Yaml<'_>>, String> {
     let mut loader = YamlLoader::<Yaml>::default();
-    // Scalars are resolved in `scalar`, which still sees how they were written.
     loader.early_parse(false);
     let mut depth = 0;
     let mut parser = Parser::new(BufferedInput::new(yaml.chars()));
@@ -60,8 +49,6 @@ fn load(yaml: &str) -> Result<Option<Yaml<'_>>, String> {
     Ok(loader.into_documents().into_iter().next())
 }
 
-/// Why the note's block cannot be read as properties: invalid YAML, a key written twice, something
-/// else than keys and values. `None` when it can, or when there is no block.
 pub fn read_problem(note: &str) -> Option<String> {
     match load(&note[block(note)?]) {
         Err(why) => Some(why),
@@ -71,7 +58,6 @@ pub fn read_problem(note: &str) -> Option<String> {
     }
 }
 
-/// Every property of the note, in order. A block that is not valid YAML has none: `read_problem` says why.
 pub fn properties(note: &str) -> Vec<(String, PropertyValue)> {
     let Some(at) = block(note) else { return Vec::new() };
     match load(&note[at]) {
@@ -80,12 +66,10 @@ pub fn properties(note: &str) -> Vec<(String, PropertyValue)> {
     }
 }
 
-/// The property `key`, its name matched as written. `None` when the note does not have it.
 pub fn get_property(note: &str, key: &str) -> Option<PropertyValue> {
     properties(note).into_iter().find(|(k, _)| k == key).map(|(_, v)| v)
 }
 
-/// The names of the properties whose value has keys or lists inside it, which `properties` gives as one text.
 pub(super) fn nested(note: &str) -> Vec<String> {
     let Some(Ok(Some(Yaml::Mapping(map)))) = block(note).map(|at| load(&note[at])) else { return Vec::new() };
     let plain = |node: &Yaml| is_link(node).is_some() || !matches!(node, Yaml::Sequence(_) | Yaml::Mapping(_));
@@ -96,8 +80,6 @@ pub(super) fn nested(note: &str) -> Vec<String> {
     map.iter().filter(|(_, node)| nested(node)).map(|(key, _)| inline(key)).collect()
 }
 
-/// What someone who types `text` in a cell means: a number or yes/no when it is spelled as we write them, a
-/// text otherwise. `1.10` and `007` stay texts, since a number would change them.
 pub fn typed(text: &str) -> PropertyValue {
     match scalar(&Yaml::Representation(text.into(), ScalarStyle::Plain, None)) {
         Some(value @ (PropertyValue::Number(_) | PropertyValue::Bool(_))) if value.text() == text => value,
@@ -105,8 +87,6 @@ pub fn typed(text: &str) -> PropertyValue {
     }
 }
 
-/// Every item of the list `key` holds, the empty ones included, in the order they are written. `None` when it
-/// is not a list.
 pub(super) fn raw_items(yaml: &str, key: &str) -> Option<Vec<String>> {
     let Ok(Some(Yaml::Mapping(map))) = load(yaml) else { return None };
     let (_, node) = map.iter().find(|(k, _)| inline(k) == key)?;
@@ -116,7 +96,6 @@ pub(super) fn raw_items(yaml: &str, key: &str) -> Option<Vec<String>> {
     }
 }
 
-/// The property `key` holds keys, at any depth: `value` only gives a text about them.
 pub(super) fn is_nested(yaml: &str, key: &str) -> bool {
     fn has_keys(node: &Yaml) -> bool {
         match node {
@@ -139,12 +118,9 @@ fn value(node: &Yaml) -> PropertyValue {
     }
 }
 
-/// The value of a node that holds one.
 fn scalar(node: &Yaml) -> Option<PropertyValue> {
     let resolved = match node {
         Yaml::Representation(text, style, tag) => {
-            // `007` and `0306406152` are codes: a number would lose their zeros. So would `1_000`, and
-            // more digits than a number holds.
             let digits = text.trim_start_matches(['-', '+']);
             let code = digits.len() > 1 && digits.starts_with('0') && digits.bytes().all(|b| b.is_ascii_digit());
             if *style == ScalarStyle::Plain && (code || digits.len() > 15 && digits.bytes().all(|b| b.is_ascii_digit()))
@@ -166,7 +142,6 @@ fn scalar(node: &Yaml) -> Option<PropertyValue> {
     })
 }
 
-/// `[[Note]]` without quotes is, for YAML, a list in a list: here it is the link its author meant.
 fn is_link(node: &Yaml) -> Option<String> {
     let Yaml::Sequence(outer) = node else { return None };
     let [Yaml::Sequence(inner)] = &outer[..] else { return None };
@@ -176,7 +151,6 @@ fn is_link(node: &Yaml) -> Option<String> {
     }
 }
 
-/// A node on one line: what a list shows of an item that is not a plain value.
 fn inline(node: &Yaml) -> String {
     match node {
         Yaml::Sequence(items) => {
@@ -185,7 +159,6 @@ fn inline(node: &Yaml) -> String {
         Yaml::Mapping(map) => {
             map.iter().map(|(k, v)| format!("{}: {}", inline(k), inline(v))).collect::<Vec<_>>().join(", ")
         }
-        // A number keeps its spelling: `1.10` is not `1.1`.
         Yaml::Representation(text, ScalarStyle::Plain, None) => match scalar(node) {
             Some(PropertyValue::Null) => String::new(),
             _ => text.to_string(),

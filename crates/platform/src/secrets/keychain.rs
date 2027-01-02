@@ -1,10 +1,3 @@
-//! The system's keychain: the Keychain of macOS, the Secret Service of a Linux desktop. Its calls have no time limit
-//! of their own, so one thread makes them all, in order, and who asks waits only so long.
-//!
-//! The crates behind it are those `keyring` is made of. That one picks a store once for the whole program and keeps its
-//! first failure for ever; here each call opens the keychain again, since a program that runs for days may outlive the
-//! keychain's own.
-
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{
@@ -21,17 +14,12 @@ use zeroize::Zeroizing;
 
 use super::SecretError;
 
-/// The name all our entries share.
-#[cfg_attr(any(test, feature = "testing"), allow(dead_code))]
+#[cfg_attr(any(test, feature = "testing"), allow(dead_code, reason = "tests never reach the real keychain"))]
 const SERVICE: &str = "stacks";
-/// Calls that wait for the one under way. Each may hold a secret.
 const WAITING: usize = 16;
-/// To know if there is a keychain at all.
 const QUICK: Duration = Duration::from_secs(5);
 
-/// What a keychain does, for as long as it takes.
 pub trait Chain: Send + Sync {
-    /// Whether it is there, locked or not.
     fn reach(&self) -> Result<(), SecretError>;
     fn load(&self, name: &str) -> Result<Option<Zeroizing<Vec<u8>>>, SecretError>;
     fn save(&self, name: &str, secret: &[u8]) -> Result<(), SecretError>;
@@ -40,20 +28,17 @@ pub trait Chain: Send + Sync {
 
 type Job = Box<dyn FnOnce(&dyn Chain) + Send>;
 
-/// A keychain, and how long to wait for it.
 #[derive(Clone)]
 pub struct Keychain {
     jobs: SyncSender<Job>,
     patience: Duration,
 }
 
-/// Whether this computer has a keychain that answers, locked or not.
 pub fn available() -> bool {
     Keychain::system(QUICK).call(|chain| chain.reach()).is_ok()
 }
 
 impl Keychain {
-    /// The system's. In the tests there is none, whatever the computer has.
     pub(super) fn system(patience: Duration) -> Keychain {
         static JOBS: LazyLock<SyncSender<Job>> = LazyLock::new(|| {
             #[cfg(any(test, feature = "testing"))]
@@ -64,7 +49,6 @@ impl Keychain {
         Keychain { jobs: JOBS.clone(), patience }
     }
 
-    /// A keychain of the tests' own.
     #[cfg(any(test, feature = "testing"))]
     pub fn over(chain: impl Chain + 'static, patience: Duration) -> Keychain {
         Keychain { jobs: work(Box::new(chain)), patience }
@@ -101,7 +85,6 @@ impl Keychain {
         let state = Arc::new(AtomicU8::new(WAITS));
         let theirs = state.clone();
         let job: Job = Box::new(move |chain| {
-            // Nobody waits any more: an old secret must not be written after a newer one.
             if theirs.compare_exchange(WAITS, BEGUN, SeqCst, SeqCst).is_ok() {
                 done.send(ask(chain)).ok();
             }
@@ -124,21 +107,17 @@ fn stopped() -> SecretError {
     SecretError::Other(tr("the keychain failed", "le trousseau a échoué").into())
 }
 
-/// The thread that makes the calls, for as long as a `Keychain` leads to it.
 fn work(chain: Box<dyn Chain>) -> SyncSender<Job> {
     let (jobs, next) = sync_channel::<Job>(WAITING);
     let work = move || {
         for job in next {
-            // A panic in the client of the keychain ends that call alone.
             catch_unwind(AssertUnwindSafe(|| job(&*chain))).ok();
         }
     };
-    // Without a thread, each call says that the keychain failed.
     thread::Builder::new().name("keychain".into()).spawn(work).ok();
     jobs
 }
 
-/// No keychain.
 #[cfg(any(test, feature = "testing"))]
 struct Nowhere;
 
@@ -161,11 +140,10 @@ impl Chain for Nowhere {
     }
 }
 
-/// The real one.
-#[cfg_attr(any(test, feature = "testing"), allow(dead_code))]
+#[cfg_attr(any(test, feature = "testing"), allow(dead_code, reason = "tests never reach the real keychain"))]
 struct System;
 
-#[cfg_attr(any(test, feature = "testing"), allow(dead_code))]
+#[cfg_attr(any(test, feature = "testing"), allow(dead_code, reason = "tests never reach the real keychain"))]
 impl System {
     fn open() -> Result<Arc<keyring_core::CredentialStore>, SecretError> {
         #[cfg(target_os = "linux")]
@@ -185,7 +163,6 @@ impl System {
     }
 }
 
-/// An error is told by its text alone: some carry the bytes that were read.
 fn refused(e: keyring_core::Error) -> SecretError {
     SecretError::Other(match e {
         keyring_core::Error::Ambiguous(_) => {

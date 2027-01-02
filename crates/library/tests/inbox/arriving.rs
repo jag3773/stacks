@@ -1,6 +1,3 @@
-//! Files that are not all there yet, and what happens when something fails: the #30 cases of
-//! `sync.test.ts`, and the #6 ones of `vault.test.ts`.
-
 use super::*;
 
 const CUT: &str = "%PDF-1.7\n1 0 obj";
@@ -43,7 +40,6 @@ fn a_command_files_a_pdf_that_looks_incomplete_as_it_is() {
     assert_eq!(s.text("References/attachments/odd.pdf"), odd);
 }
 
-/// The plugin files these too, and the rest of the download then has nowhere to go.
 #[test]
 fn a_command_leaves_a_file_that_is_empty_or_was_just_written() {
     let s = with(&[("Inbox/empty.pdf", ""), ("Inbox/now.pdf", CUT)]);

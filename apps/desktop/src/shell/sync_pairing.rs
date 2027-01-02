@@ -1,5 +1,3 @@
-//! A device joins the vault, seen from both sides: the one that shows a code and says yes, and the one that uses it.
-
 use ::sync::{
     SyncError,
     pairing::{GOOD_MS, Guest as Asking, Invitation},
@@ -22,10 +20,8 @@ use crate::views::{
     },
 };
 
-/// How often each side asks the bucket whether the other one answered.
 const EACH: Duration = Duration::from_millis(1500);
 
-/// The side that invites, once a code is made.
 #[derive(Clone)]
 struct Inviting {
     hand: Hand,
@@ -36,7 +32,6 @@ struct Inviting {
 type Invited = std::rc::Rc<std::cell::RefCell<Option<Inviting>>>;
 
 impl Shell {
-    /// « Add a device… »: shows a code, then asks whether the number of the device that used it is the same.
     pub(super) fn add_device(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.stacks.settings.is_none() {
             return self.set_up_stacks(window, cx);
@@ -49,7 +44,6 @@ impl Shell {
             HostEvent::Admit => this.admit_device(view, &kept, window, cx),
             HostEvent::Refuse => {
                 this.close_dialog(window, cx);
-                // The code has the keys of the bucket in it, and no provider knows that it is over.
                 let said = match this.has_access() {
                     true => tr(
                         "The device was not let in. If you do not know it, change the access key (Settings, Sync & backup): the code it used still opens the bucket",
@@ -109,7 +103,6 @@ impl Shell {
         .detach();
     }
 
-    /// « Join a vault… »: the code of another device, and a folder. Also without a vault open.
     pub(super) fn join_stacks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let theme = self.theme;
         let form = cx.new(|cx| Guest::new(&git::host(), theme, cx));
@@ -152,7 +145,6 @@ impl Shell {
                 if !this.read_with(cx, |this, _| shown(this)).unwrap_or(false) {
                     return Ok(None);
                 }
-                // First the number, once the other device saw this one; then the keys, once its user said yes.
                 let mut numbered = false;
                 loop {
                     let asked = waiting.clone();
@@ -166,12 +158,10 @@ impl Shell {
                             form.update(cx, |form, cx| form.wait(number, cx));
                         }
                         Ok(_) => {}
-                        // The network went for a moment: the other device may have said yes already.
                         Err(SyncError::Bucket(e)) if e.passes() => {}
                         Err(e) => return Err(e),
                     }
                     cx.background_executor().timer(EACH).await;
-                    // Closed: nothing more is asked, and the vault is not joined.
                     if !this.read_with(cx, |this, _| shown(this)).unwrap_or(false) {
                         return Ok(None);
                     }
@@ -195,8 +185,6 @@ impl Shell {
                         if this.is_synced_root(&made.root) {
                             return this.say(Tone::Done, said, cx);
                         }
-                        // The switch was refused (git at work, a note that cannot be saved): nothing is synced until
-                        // it is opened, and the list of vaults has it.
                         this.remember_vault(&folder);
                         let open = tr(
                             "open it with \"Switch vault\" to sync it",
@@ -214,13 +202,11 @@ impl Shell {
     }
 }
 
-/// What a device that asked to join is told.
 enum Answer {
     Number(Option<String>),
     In(Option<replica::settings::Settings>),
 }
 
-/// Makes a code, shows it, and waits for the device that uses it. Ends when the dialog is closed.
 async fn invite(
     this: &gpui::WeakEntity<Shell>,
     view: &Entity<Host>,

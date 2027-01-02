@@ -27,9 +27,7 @@ zeroize.workspace = true
 
 [dev-dependencies]
 logic = { workspace = true, features = ["testing"] }
-# Its own doubles, for the tests in `tests/`.
 sync = { path = ".", features = ["testing"] }
 
 [features]
-# The bucket, folder, state and clock in memory that other crates' tests use. Dev-dependencies only.
 testing = []

@@ -1,6 +1,4 @@
-//! `stacks mcp` over real pipes: one session, the way a client drives the binary.
-
-#![allow(clippy::disallowed_methods)] // tests build their own folders
+#![allow(clippy::disallowed_methods)]
 
 use std::{
     fs,
@@ -20,16 +18,12 @@ struct Client {
 
 impl Client {
     fn start(root: &Path, read_only: bool) -> Self {
-        // No proxy listens there: a session that is given no web reaches none.
         Self::start_on(root, read_only, "127.0.0.1:9")
     }
 
-    /// `web` is the address of a proxy: every request of the server goes there.
     fn start_on(root: &Path, read_only: bool, web: &str) -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_stacks"));
-        // A French system: what the server tells the model stays in English.
         command.arg("mcp").arg("--vault").arg(root).env("LC_ALL", "fr_FR.UTF-8").env("LANG", "fr_FR.UTF-8");
-        // A config of its own: `show` must never reach a Stacks window open on this machine.
         let config = config(root);
         command
             .env("XDG_CONFIG_HOME", &config)
@@ -84,7 +78,6 @@ fn config(root: &Path) -> std::path::PathBuf {
     root.with_extension("config")
 }
 
-/// Where the app writes its door (`platform::link`) under the config folder `config`.
 fn door(config: &Path) -> std::path::PathBuf {
     let dir = if cfg!(target_os = "macos") { config.join("Library/Application Support") } else { config.to_path_buf() };
     dir.join("stacks/agent")
@@ -133,11 +126,9 @@ fn a_session_over_pipes() {
     assert_eq!(library["result"]["structuredContent"]["shapes"][0]["name"], "Class");
     let guide = client.ask("resources/read", json!({"uri": "stacks://guide/links"}));
     assert!(guide["result"]["contents"][0]["text"].as_str().unwrap().contains("[["));
-    // `show` with no Stacks open: a sentence, the note is there all the same.
     let alone = client.ask("tools/call", json!({"name": "show", "arguments": {"note": "Session"}}));
     assert_eq!(alone["result"]["isError"], true);
     assert!(alone["result"]["content"][0]["text"].as_str().unwrap().contains("Stacks is not open"));
-    // A window listening at its door: it is asked for the note's absolute path, with the secret.
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let door = door(&config(&root));
     fs::create_dir_all(door.parent().unwrap()).unwrap();
@@ -156,7 +147,6 @@ fn a_session_over_pipes() {
     assert_eq!(asked["secret"], "s3cret");
     let path = Path::new(asked["show"].as_str().unwrap());
     assert!(path.is_absolute() && path.ends_with("Session.md"), "{path:?}");
-    // A note that is not there is refused before the window is asked.
     let missing = client.ask("tools/call", json!({"name": "show", "arguments": {"note": "Nowhere"}}));
     assert!(missing["result"]["content"][0]["text"].as_str().unwrap().contains("no "), "{missing}");
     let unknown = client.ask("nope", json!({}));
@@ -194,7 +184,6 @@ fn read_only_offers_no_writing_tool() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// A proxy that stands for the whole web: `example.org` has one page, and nothing else can be reached.
 fn web() -> String {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap().to_string();
@@ -219,12 +208,10 @@ fn web() -> String {
     address
 }
 
-/// Two servers on one vault, as an agent beside the app: they share one index on the disk.
 #[test]
 fn the_library_over_pipes() {
     let (root, web) = (scratch("library"), web());
     let (mut one, mut two) = (Client::start_on(&root, false, &web), Client::start_on(&root, false, &web));
-    // Both have the library open before anything is in it.
     for client in [&mut one, &mut two] {
         assert_eq!(client.tool("library_find", json!({"query": "ebb"}))["structuredContent"]["total"], 0);
     }
@@ -245,7 +232,6 @@ fn the_library_over_pipes() {
     let list = &two.tool("library_cite", json!({"citekeys": [key], "form": "bibliography"}))["structuredContent"];
     assert!(list["markdown"].as_str().unwrap().contains("Ebb and Flow"), "{list}");
 
-    // No service can be reached: a sentence that names them, in English, and no note.
     let lost = one.tool("library_add", json!({"identifier": "10.5555/lost"}));
     assert_eq!(lost["isError"], true);
     let why = lost["content"][0]["text"].as_str().unwrap();

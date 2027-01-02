@@ -1,6 +1,3 @@
-//! What every dialog is drawn with: a card over the dimmed page, its title, its body that scrolls, one line that says
-//! where the work is, its buttons. Tab goes round inside it.
-
 use gpui::{
     AnimationExt, AnyElement, App, Div, Entity, FocusHandle, Focusable, MouseButton, SharedString, Stateful,
     Transformation, Window, div, percentage, prelude::*, relative, svg,
@@ -19,28 +16,20 @@ use crate::{
     },
 };
 
-/// Where the work of a dialog is.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
-    /// It waits for something to be typed or chosen.
     Idle,
-    /// It reads or asks: Escape drops that.
     Loading(String),
-    /// Why it did not work, and what to do next.
     Failed(String),
-    /// All is there: the main button does it.
     Ready,
-    /// It writes.
     Running(String),
 }
 
-/// What a dialog without an event of its own says.
 pub enum DialogEvent {
     Confirm,
     Cancel,
 }
 
-/// Tab stops looked at to come back in the card: more than a window has.
 const STOPS: usize = 2000;
 
 fn go(card: &FocusHandle, next: bool, window: &mut Window, cx: &mut App) {
@@ -57,8 +46,6 @@ fn go(card: &FocusHandle, next: bool, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// The card of the dialog `name`. `card` holds the keys when none of its fields does. The dialog adds what Enter
-/// (`Confirm`, and `ConfirmAside` from a field of several lines) and Escape (`Dismiss`) do.
 pub fn frame(
     name: &'static str,
     title: impl Into<SharedString>,
@@ -93,7 +80,6 @@ pub fn frame(
         .child(div().flex_none().flex().flex_wrap().justify_end().gap(t.px(8.)).children(buttons))
 }
 
-/// The line that says where the work is.
 fn said(step: &Step, t: Theme) -> Option<Div> {
     let line = |name: &'static str, icon: AnyElement, text: &str| {
         div()
@@ -124,10 +110,7 @@ fn said(step: &Step, t: Theme) -> Option<Div> {
     }
 }
 
-/// A button of a dialog; `main`: what the dialog is for, in the signal colour. The caller adds the click, and says
-/// with `off` that it has nothing to do yet.
 pub fn button(id: &'static str, label: impl Into<SharedString>, main: bool, off: bool, t: Theme) -> Stateful<Div> {
-    // The signal is a shape, never a text: the ink over it is whichever of the theme's own reads best.
     let ink =
         [t.text, t.bg, t.ground].into_iter().max_by(|a, b| contrast(*a, t.signal).total_cmp(&contrast(*b, t.signal)));
     let button = div()
@@ -161,12 +144,10 @@ pub fn button(id: &'static str, label: impl Into<SharedString>, main: bool, off:
         )
 }
 
-/// The label over a field or a group of choices.
 pub fn label(text: impl Into<SharedString>, t: Theme) -> Div {
     div().font_family(t.sans).text_size(t.font_small()).text_color(t.soft).child(text.into())
 }
 
-/// A field under its label.
 pub fn labelled(
     id: &'static str,
     name: impl Into<SharedString>,

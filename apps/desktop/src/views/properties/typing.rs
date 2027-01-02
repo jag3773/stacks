@@ -1,11 +1,7 @@
-//! Typing in a cell: the field over it, what is kept of it, and the names offered for a new property.
-
 use super::*;
 
-/// Names offered at once under the field.
 const OFFERED: usize = 8;
 
-/// The value as the line that is typed over.
 pub fn line_of(value: &PropertyValue) -> String {
     match value {
         PropertyValue::List(items) => join_items(items),
@@ -14,7 +10,6 @@ pub fn line_of(value: &PropertyValue) -> String {
 }
 
 impl PropertyCard {
-    /// The names other notes use that hold what is typed and that this note does not have yet.
     pub(super) fn offered(&self, cx: &App) -> Vec<String> {
         let Some(typing) = self.typing.as_ref().filter(|t| self.draft.is_some() && t.part == Part::Name) else {
             return Vec::new();
@@ -45,7 +40,6 @@ impl PropertyCard {
                     cx.notify();
                 }
             }),
-            // A click elsewhere keeps what was typed.
             cx.on_blur(&handle, window, |this, window, cx| {
                 if window.is_window_active() {
                     this.commit(cx);
@@ -58,7 +52,6 @@ impl PropertyCard {
         cx.notify();
     }
 
-    /// Enter in a field: what is typed is kept. The name of a new property leads to its value.
     pub(super) fn done(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let naming = self.draft.is_some() && self.typing.as_ref().is_some_and(|t| t.part == Part::Name);
         if !naming {
@@ -72,7 +65,6 @@ impl PropertyCard {
             return self.give_up(window, cx);
         }
         self.typing = None;
-        // The note has it already: its value is what there is to type.
         if let Some(row) = self.rows.iter().position(|row| row.name == name) {
             self.draft = None;
             return self.edit_named(row, window, cx);
@@ -81,7 +73,6 @@ impl PropertyCard {
         self.type_in(self.rows.len(), Part::Value, "", window, cx);
     }
 
-    /// Escape in a field: nothing changes.
     fn give_up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         (self.typing, self.draft) = (None, None);
         self.at.0 = self.at.0.min(self.rows.len().saturating_sub(1));
@@ -92,14 +83,12 @@ impl PropertyCard {
         cx.notify();
     }
 
-    /// Writes what is typed.
     pub(super) fn commit(&mut self, cx: &mut Context<Self>) {
         if let Some(change) = self.typed_change(cx) {
             cx.emit(change);
         }
     }
 
-    /// The typing ends: what it changes, if it says something else. A name given to no value yet changes nothing.
     pub fn typed_change(&mut self, cx: &mut Context<Self>) -> Option<CardEvent> {
         let typing = self.typing.take()?;
         cx.notify();
@@ -121,7 +110,6 @@ impl PropertyCard {
         }
     }
 
-    /// The cell that has the keys is typed in; a box is checked; a value that no line holds is shown as YAML.
     pub(super) fn edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (row, part) = self.at;
         let Some(Property { name, value, one_line }) = self.rows.get(row).cloned() else { return self.add(window, cx) };
@@ -136,7 +124,6 @@ impl PropertyCard {
         }
     }
 
-    /// The value of a row found by its name is typed in. A box only takes the keys: to edit it is to check it.
     pub(super) fn edit_named(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.at = (row, Part::Value);
         match self.rows[row].value {

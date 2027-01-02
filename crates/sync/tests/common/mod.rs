@@ -1,6 +1,4 @@
-//! Devices that share one bucket in memory. Each has its own folder, memory, keys and power.
-
-#![allow(dead_code)] // each test file uses a part of it
+#![allow(dead_code, reason = "each test program uses a part of it")]
 
 use std::sync::Arc;
 
@@ -15,7 +13,6 @@ use sync::{
     testing::{FakeClock, MemoryBucket, MemoryFolder, MemoryKeys, MemoryState, Power, SeededChance},
 };
 
-/// 2027-01-01 at noon.
 pub const NOON: i64 = 1_798_804_800_000;
 
 #[derive(Clone)]
@@ -59,7 +56,6 @@ impl Device {
         device
     }
 
-    /// Joins the vault of `host`, as a user would.
     pub fn join(host: &Device, name: &str, seed: u64) -> Device {
         let device = Device::off(&host.bucket, &host.clock, seed);
         let mut engine = host.engine();
@@ -77,7 +73,6 @@ impl Device {
         device
     }
 
-    /// On a disk that takes `a` and `A` for one letter, as those of a Mac and of Windows do.
     pub fn with_one_case(self) -> Device {
         let clock = Arc::new(self.clock.clone());
         Device { folder: MemoryFolder::new().with_power(&self.power).with_clock(clock).with_one_case(), ..self }
@@ -98,7 +93,6 @@ impl Device {
         self.keys.kept().unwrap()
     }
 
-    /// The program, started again.
     pub fn engine(&self) -> Engine {
         self.try_engine().unwrap()
     }
@@ -124,7 +118,6 @@ impl Device {
     }
 }
 
-/// Every device syncs until none has anything to do; then all folders are the same.
 pub fn converge(devices: &[&Device]) {
     for _ in 0..10 {
         let quiet = devices.iter().map(|d| d.pass()).filter(|r| *r == Report::default()).count();

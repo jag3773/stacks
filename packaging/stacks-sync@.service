@@ -1,6 +1,3 @@
-# Syncs one folder as long as its user is logged in; `loginctl enable-linger` keeps it running after.
-#   systemctl --user enable --now "stacks-sync@$(systemd-escape --path ~/Notes).service"
-# The folder was first set up with `stacks-sync init` or `stacks-sync join`.
 [Unit]
 Description=Stacks Sync of %f
 Documentation=https://github.com/jag3773/stacks
@@ -8,7 +5,6 @@ StartLimitIntervalSec=600
 StartLimitBurst=5
 
 [Service]
-# The colon: a `$` in the name of the folder is a `$`.
 ExecStart=:stacks-sync run "%f"
 Restart=on-failure
 RestartSec=30

@@ -1,18 +1,11 @@
-//! What the statuses and error codes of S3 services mean. They differ from one service to the next: what is here was
-//! read in the documentation of Amazon and Cloudflare, or recorded from MinIO (`tests/fixtures/s3`).
-
 use logic::lang::tr;
 
 use crate::{bucket::http::Response, error::BucketError};
 
-/// The longest text of a server shown to the user.
 const MOST_TEXT: usize = 200;
 
-/// The code and the message of an error: `<Error><Code>NoSuchKey</Code><Message>…</Message></Error>`. Empty for a body
-/// that is not one.
 pub fn code(response: &Response) -> (String, String) {
     let body = String::from_utf8_lossy(&response.body);
-    // ponytail: two fields found by their names, not XML read. An XML reader if a third one is ever needed.
     let field = |name: &str| {
         let after = body.split_once(&format!("<{name}>"))?.1;
         Some(plain(after.split_once(&format!("</{name}>"))?.0))
@@ -23,14 +16,12 @@ pub fn code(response: &Response) -> (String, String) {
     (field("Code").unwrap_or_default(), field("Message").unwrap_or_default())
 }
 
-/// One line, short, with its XML escapes undone.
 fn plain(text: &str) -> String {
     let text = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'");
     let text = text.replace("&#39;", "'").replace("&#34;", "\"").replace("&amp;", "&");
     text.chars().map(|c| if c.is_control() { ' ' } else { c }).take(MOST_TEXT).collect()
 }
 
-/// Why a request was not done. Not for what has a meaning of its own: 412 on a write, `NoSuchKey` and 416 on a read.
 pub fn failure(response: &Response) -> BucketError {
     let (code, message) = code(response);
     let said = || match (code.as_str(), message.as_str()) {
@@ -43,12 +34,10 @@ pub fn failure(response: &Response) -> BucketError {
         (_, "RequestTimeTooSkewed" | "ExpiredRequest" | "RequestExpired") => BucketError::Clock,
         (403, _) if out_of_time(&message) => BucketError::Clock,
         (408, _) | (_, "RequestTimeout") => BucketError::Timeout,
-        // The body did not arrive whole: the network, not the request.
         (_, "IncompleteBody" | "ClientDisconnect") => BucketError::Offline(said()),
         (409, "ConditionalRequestConflict" | "OperationAborted") | (429, _) | (500 | 502..=504 | 520..=529, _) => {
             BucketError::Busy(format!("{}: {}", tr("the bucket is busy", "le bucket est occupé"), said()))
         }
-        // Cloudflare says the first for a wrong key, Amazon the others for a token that ended.
         (401 | 403, _) | (_, "ExpiredToken" | "InvalidToken" | "ObjectLockedByBucketPolicy") => {
             BucketError::Refused(said())
         }
@@ -63,14 +52,11 @@ pub fn failure(response: &Response) -> BucketError {
     }
 }
 
-/// Amazon and MinIO give no code of its own to a signed address used too late or too early, only these words.
 fn out_of_time(message: &str) -> bool {
     let message = message.to_lowercase();
     ["request has expired", "not yet valid", "not valid yet"].iter().any(|words| message.contains(words))
 }
 
-/// The part of an object that was asked for, from byte `at` over `len`: from an answer that has it alone (206), or the
-/// whole object (200) from a service that does not read `Range`. Shorter if the object ends before.
 pub fn part(response: Response, at: u64, len: u64) -> Result<Vec<u8>, BucketError> {
     let wrong = || {
         BucketError::Other(
@@ -83,7 +69,6 @@ pub fn part(response: Response, at: u64, len: u64) -> Result<Vec<u8>, BucketErro
         let (from, to) = (at.min(end) as usize, end as usize);
         return Ok(response.body[from..to].to_vec());
     }
-    // `bytes 10-19/200`
     let range = response.header("content-range").and_then(|r| r.trim().strip_prefix("bytes ")).ok_or_else(wrong)?;
     let (from, rest) = range.split_once('-').ok_or_else(wrong)?;
     let to = rest.split('/').next().and_then(|to| to.parse::<u64>().ok()).ok_or_else(wrong)?;
@@ -133,7 +118,6 @@ mod tests {
             body: body.to_vec(),
         };
         assert_eq!(part(body(206, Some("bytes 2-4/9"), b"cde"), 2, 3), Ok(b"cde".to_vec()));
-        // The object ends before.
         assert_eq!(part(body(206, Some("bytes 2-4/5"), b"cde"), 2, 30), Ok(b"cde".to_vec()));
         for (range, bytes) in [
             (Some("bytes 0-2/9"), &b"abc"[..]),
@@ -146,7 +130,6 @@ mod tests {
         ] {
             assert!(part(body(206, range, bytes), 2, 3).is_err(), "{range:?}");
         }
-        // The whole object, from a service that does not read `Range`.
         assert_eq!(part(body(200, None, b"abcdef"), 2, 3), Ok(b"cde".to_vec()));
         assert_eq!(part(body(200, None, b"abc"), 2, 3), Ok(b"c".to_vec()));
         assert_eq!(part(body(200, None, b"abc"), 9, u64::MAX), Ok(Vec::new()));

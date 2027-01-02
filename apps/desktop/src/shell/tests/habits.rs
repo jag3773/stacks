@@ -1,5 +1,3 @@
-//! The Obsidian settings of a vault: read, followed, never written.
-
 use super::*;
 
 const APP: &str = r#"{"attachmentFolderPath": "files", "newFileLocation": "folder", "newFileFolderPath": "Inbox",
@@ -28,19 +26,17 @@ fn a_vault_of_obsidian_keeps_its_habits(cx: &mut TestAppContext) {
     });
     settle(cx);
 
-    // The note of the day, in its folder and from its template; the calendar and `@` agree.
     let (year, month, day) = today();
     let date = format!("{year:04}-{month:02}-{day:02}");
     let file = root.join(format!("Journal/{year:04}/{date}.md"));
     cx.dispatch_action(crate::actions::Today);
     settle(cx);
     assert_eq!(shell.read_with(cx, |s, _| s.pane().path.clone()), Some(file.clone()));
-    let (_, french) = logic::dates::MONTHS[month as usize - 1];
-    assert_eq!(read(file.clone()), format!("# {date}\n\n{day} {french} \n"));
+    let (month_name, _) = logic::dates::MONTHS[month as usize - 1];
+    assert_eq!(read(file.clone()), format!("# {date}\n\n{day} {month_name} \n"));
     assert_eq!(shell.read_with(cx, |s, _| s.day_note(today())), Some(file));
     assert!(!root.join(format!("{date}.md")).exists());
 
-    // A new note, and one that a link names without a folder.
     shell.update_in(cx, |s, window, cx| s.follow(&Link::Wiki("Later".into()), window, cx));
     settle(cx);
     assert!(root.join("Inbox/Later.md").exists());
@@ -49,7 +45,6 @@ fn a_vault_of_obsidian_keeps_its_habits(cx: &mut TestAppContext) {
     shell.update(cx, |s, cx| s.flush(cx));
     assert!(root.join("Inbox/Idea.md").exists());
 
-    // Links with their path, in the editor and for a dropped file, which goes to its folder.
     shell.update_in(cx, |s, window, cx| {
         s.open(&root.join("d/Plan.md"), window, cx);
         s.pane().editor.update(cx, |e, cx| e.jump(e.text().len(), false, cx));
@@ -72,7 +67,6 @@ fn a_vault_of_obsidian_keeps_its_habits(cx: &mut TestAppContext) {
     assert!(text.contains("[[Inbox/Later|Later]]") && text.contains("[[files/scan.pdf|scan.pdf]]"), "{text}");
     assert!(root.join("files/scan.pdf").exists());
 
-    // « New note here » on a folder of the tree is filed in that folder, whatever the vault says.
     let here = root.join("Archive");
     shell.update_in(cx, |s, window, cx| s.menu_do(crate::views::nav::Do::NewNote, Some(here.clone()), window, cx));
     cx.simulate_input("# Kept here");
@@ -80,11 +74,9 @@ fn a_vault_of_obsidian_keeps_its_habits(cx: &mut TestAppContext) {
     settle(cx);
     assert!(here.join("Kept here.md").exists(), "{:?}", files(&root));
 
-    // What the vault leaves out is not searched, and still opens.
     assert!(
         shell.read_with(cx, |s, _| s.excluded(&root.join("Archive/Old.md")) && !s.excluded(&root.join("d/Plan.md")))
     );
-    // Nothing was written there.
     assert_eq!(
         (read(root.join(".obsidian/app.json")), read(root.join(".obsidian/daily-notes.json"))),
         (APP.into(), DAILY.into())

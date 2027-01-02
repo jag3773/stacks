@@ -1,5 +1,3 @@
-//! The one walk over the lines of a note that knows where the code blocks are, and what else is not text.
-
 use std::ops::Range;
 
 use super::{
@@ -7,32 +5,22 @@ use super::{
     scan::{Found, What, scan_around},
 };
 
-/// A line of a note, and where it stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Line<'a> {
-    /// Byte where the line starts.
     pub at: usize,
-    /// Byte after the line, its `\n` included.
     pub end: usize,
-    /// The line without its `\n`.
     pub text: &'a str,
-    /// A line of ``` or `~~~`: the one that opens a block, the one that closes it or a stray one.
     pub fence: bool,
-    /// Inside a code block, fences excluded.
     pub code: bool,
-    /// Wholly inside a comment (`%%`, `<!--`) or a formula (`$$`) of several lines.
     pub hidden: bool,
 }
 
 impl Line<'_> {
-    /// Neither code, comment nor formula: the lines whose links, tags and headings count.
     pub fn outside(&self) -> bool {
         !self.fence && !self.code && !self.hidden
     }
 }
 
-/// Every line of `text` with its place. A fence opens a block only if its closing line follows, so a stray
-/// fence opens nothing and what follows stays text.
 pub fn lines(text: &str) -> impl Iterator<Item = Line<'_>> {
     let blocks = blocks(text);
     let hidden = hidden_blocks(text, &blocks);
@@ -56,7 +44,6 @@ pub fn lines(text: &str) -> impl Iterator<Item = Line<'_>> {
     })
 }
 
-/// The comments and formulas that run over several lines.
 fn hidden_blocks(text: &str, blocks: &[Block]) -> Vec<Range<usize>> {
     if !["%%", "<!--", "$$"].iter().any(|mark| text.contains(mark)) {
         return Vec::new();
@@ -85,7 +72,6 @@ mod tests {
         assert!(l[1].fence && l[2].code && l[3].fence);
     }
 
-    /// A stray fence opens nothing, as on screen: what follows it is text for links, headings and embeds.
     #[test]
     fn an_unclosed_fence_opens_no_block() {
         assert_eq!(outside("a\n```\nb"), ["a", "b"]);
@@ -99,9 +85,7 @@ mod tests {
         assert_eq!(outside("a\n%%\n# b\n\nc\n%%\nd"), ["a", "d"]);
         assert_eq!(outside("a\n<!--\n# b\n-->\r\nd"), ["a", "d"]);
         assert_eq!(outside("$$\n# b\n$$\nd"), ["d"]);
-        // What shares its line with the comment is text.
         assert_eq!(outside("%%\nb\nc %% d"), ["c %% d"]);
-        // Never closed, or closed in a code block only: nothing is hidden.
         assert_eq!(outside("%%\nb"), ["%%", "b"]);
         assert_eq!(outside("%%\n```\n%% x\n```"), ["%%"]);
     }

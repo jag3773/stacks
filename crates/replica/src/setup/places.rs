@@ -1,5 +1,3 @@
-//! What a synced folder must not hold, and where this computer keeps what it remembers of it.
-
 use std::path::{Path, PathBuf};
 
 use logic::lang::tr;
@@ -9,8 +7,6 @@ use sync::{FolderError, SyncError, bucket::s3::Place};
 use super::FOLDER;
 use crate::SavedState;
 
-/// Where this folder's state is. Refused if that is inside the folder itself, or if the keys and the settings of sync
-/// are: another device would receive them, and take itself for this one.
 pub(super) fn state_place(root: &Path) -> Result<PathBuf, SyncError> {
     if !root.is_dir() {
         return Err(FolderError::Gone.into());
@@ -28,12 +24,10 @@ pub(super) fn state_place(root: &Path) -> Result<PathBuf, SyncError> {
     SavedState::place(root).map_err(SyncError::State)
 }
 
-/// Through links too.
 fn is_inside(place: &Path, folder: &Path) -> bool {
     real(place).starts_with(real(folder))
 }
 
-/// A bucket in the vault would be synced into itself, without end.
 pub(super) fn apart(root: &Path, place: &Place) -> Result<(), SyncError> {
     match place.endpoint.strip_prefix(FOLDER) {
         Some(bucket) if is_inside(Path::new(bucket), root) => Err(SyncError::Refused(
@@ -43,7 +37,6 @@ pub(super) fn apart(root: &Path, place: &Place) -> Result<(), SyncError> {
     }
 }
 
-/// Of the disks plugged in the vault, next to its state.
 pub(super) fn disks(state: &Path) -> PathBuf {
     state.with_file_name("sync.disks")
 }

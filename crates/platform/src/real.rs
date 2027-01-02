@@ -1,15 +1,10 @@
-//! Where a path really leads, even while the disk it is on is not there.
-
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
-/// More links in a row than this turn in a circle.
 const LINKS: usize = 32;
 
-/// The same for every way to a folder, before it is there and after: links are followed as far as the disk tells, those
-/// that lead to an unplugged disk too.
 pub fn real(path: &Path) -> PathBuf {
     let mut at = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     for _ in 0..LINKS {
@@ -22,11 +17,9 @@ pub fn real(path: &Path) -> PathBuf {
     at
 }
 
-/// The real place, or where the first link that leads nowhere says to go on.
 fn follow(path: &Path) -> Result<PathBuf, Option<PathBuf>> {
     for at in path.ancestors() {
         let Ok(rest) = path.strip_prefix(at) else { break };
-        // A folder joined with nothing would end with a separator.
         let with = |found: PathBuf| if rest.as_os_str().is_empty() { found } else { found.join(rest) };
         if let Ok(found) = fs::canonicalize(at) {
             return Ok(with(found));

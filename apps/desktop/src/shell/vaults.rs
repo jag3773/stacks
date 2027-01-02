@@ -1,9 +1,3 @@
-//! Several vaults, switched in one shortcut. Stacks remembers the vaults it opened (`logic::vaults`); `Ctrl+O`
-//! lists them in the palette, and switching brings back what each one had on screen: its tabs and panes, its
-//! panel, its recent notes, its back and forward. A vault can wear a short name and a colour (a band at the
-//! top of the rail). Taking one off the list never touches its folder; one whose folder is gone stays listed,
-//! faded, to be found again.
-
 use crate::ui::theme::highlight_tint;
 use logic::{
     layouts,
@@ -12,18 +6,15 @@ use logic::{
 
 use super::*;
 
-/// The names of the colours a vault can wear, in the order of `COLORS` (the highlights' hues).
 fn color_names() -> [&'static str; COLORS] {
     [tr("Yellow", "Jaune"), tr("Green", "Vert"), tr("Blue", "Bleu"), tr("Pink", "Rose"), tr("Purple", "Violet")]
 }
 
-/// Seconds since 1970, as the list keeps the last use.
 fn now() -> u64 {
     SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
 impl Shell {
-    /// The open vault, as the list knows it.
     pub(super) fn known_vault(&self) -> Option<&Known> {
         let root = self.vault.as_ref()?;
         self.vaults.iter().find(|k| k.path == *root)
@@ -33,13 +24,11 @@ impl Shell {
         config::keep(config::File::Vaults, &vaults::write(&self.vaults));
     }
 
-    /// The vault at `root` was just opened, or cloned: the list remembers it, and when.
     pub(super) fn remember_vault(&mut self, root: &Path) {
         vaults::remember(&mut self.vaults, root, now());
         self.save_vaults();
     }
 
-    /// The index of the open vault is built: the list keeps how many notes it has, for the switcher.
     pub(super) fn count_notes(&mut self) {
         let count = self.notes.iter().filter(|n| !self.is_template(n)).count();
         let Some(root) = self.vault.clone() else { return };
@@ -51,13 +40,10 @@ impl Shell {
         }
     }
 
-    /// Opens another vault, keeping what this one had on screen and bringing back what that one had. Every way
-    /// of changing vault goes through here, but the first one at startup.
     pub(super) fn switch_to(&mut self, root: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         if self.vault.as_ref() == Some(&root) {
             return;
         }
-        // A sync works in the folder it started in; it ends before another vault takes the window.
         if self.syncing {
             return self.say(
                 Tone::Info,
@@ -68,21 +54,28 @@ impl Shell {
                 cx,
             );
         }
-        // Unsaved work stops the switch, as it stops closing the window.
+        if self.library.jobs.must_end_first() {
+            return self.say(
+                Tone::Info,
+                tr(
+                    "The library is changing files of this vault: switch once it is done",
+                    "La bibliothèque modifie des fichiers de ce coffre : changez une fois terminé",
+                ),
+                cx,
+            );
+        }
         if !self.may_close_window(window, cx) {
             return;
         }
         self.keep_session(cx);
         self.set_vault(root.clone(), window, cx);
         if self.vault.as_ref() == Some(&root) {
-            // How the sync went, and with which server, was the other vault's.
             self.sync_broken = false;
             (self.settings.synced, self.settings.remote) = (None, None);
             self.bring_back(&root, window, cx);
         }
     }
 
-    /// What the open vault has on screen goes to its session file; its back and forward stay in memory.
     fn keep_session(&mut self, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else { return };
         self.count_notes();
@@ -93,8 +86,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// The vault just opened gets back its session: panel, recent notes, tabs and panes, history. A vault never
-    /// left has none: it opens on a new note, as before.
     fn bring_back(&mut self, root: &Path, window: &mut Window, cx: &mut Context<Self>) {
         self.history = self.histories.remove(root).unwrap_or_default();
         let Some(id) = self.known_vault().map(|k| k.id) else { return };
@@ -109,7 +100,6 @@ impl Shell {
         }
         let (tree, saved) = read_panes(&session.panes);
         self.restore_panes(tree, saved, session.panes.starts_with("v3 "), root, window, cx);
-        // Reopening the tabs touched their notes: the recent notes are set after, in their own order.
         self.recent = session.recent.into_iter().filter(|p| p.starts_with(root) && p.is_file()).collect();
         config::save_config(root, &self.recent);
         self.panes_saved = self.panes_state();
@@ -117,8 +107,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// `Ctrl+O`: the vaults of the list in the palette, the open one first selected and marked, then « Open
-    /// another folder… ». Without a vault, the folder dialog straight away.
     pub(super) fn open_vaults(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.vault.is_none() {
             return self.choose_vault(window, cx);
@@ -126,7 +114,6 @@ impl Shell {
         self.show_vaults(None, window, cx);
     }
 
-    /// The switcher, row `at` selected, or the open vault's.
     fn show_vaults(&mut self, at: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         let current =
             at.unwrap_or_else(|| self.vaults.iter().position(|k| Some(&k.path) == self.vault.as_ref()).unwrap_or(0));
@@ -160,8 +147,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// The switcher's rows: each vault, what it says (open, its notes, or that its folder is gone) and when
-    /// it was last used; then the row that opens the folder dialog.
     fn vault_entries(&self) -> Vec<Entry> {
         let now = now();
         let mut entries: Vec<Entry> = self
@@ -194,7 +179,6 @@ impl Shell {
         entries
     }
 
-    /// Shift+Delete in the switcher: the vault leaves the list, its folder stays. The open one stays listed.
     fn forget_vault(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(known) = self.vaults.get(at).cloned() else { return };
         if Some(&known.path) == self.vault.as_ref() {
@@ -222,7 +206,6 @@ impl Shell {
         self.reopen_vaults(at.min(self.vaults.len().saturating_sub(1)), window, cx);
     }
 
-    /// Alt+Up / Alt+Down in the switcher: the vault moves one place, the selection with it.
     fn shift_vault(&mut self, at: usize, up: bool, window: &mut Window, cx: &mut Context<Self>) {
         if vaults::shift(&mut self.vaults, at, up) {
             self.save_vaults();
@@ -230,14 +213,11 @@ impl Shell {
         }
     }
 
-    /// The switcher drawn again after an edit of the list, `at` selected.
     fn reopen_vaults(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.palette = None;
         self.show_vaults(Some(at), window, cx);
     }
 
-    /// A vault whose folder is gone (a drive not plugged in, a folder renamed): the folder dialog, and the folder
-    /// chosen takes its place in the list, with its name, colour and session.
     fn find_vault(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions {
             files: false,
@@ -255,13 +235,11 @@ impl Shell {
         .detach();
     }
 
-    /// The vault at `at` lives at `root` now. A folder already listed under another entry is simply opened.
     pub(super) fn found_vault(&mut self, at: usize, root: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         if self.vaults.iter().all(|k| k.path != root)
             && let Some(known) = self.vaults.get_mut(at)
         {
             let old = std::mem::replace(&mut known.path, root.clone());
-            // Its recent notes and tabs were under the old folder: they follow.
             let text = config::load(config::File::Session(known.id));
             if !text.is_empty() {
                 let session = vaults::relocate(vaults::read_session(&text), &old, &root);
@@ -277,7 +255,6 @@ impl Shell {
         self.switch_to(root, window, cx);
     }
 
-    /// « Name this vault »: a short name for the switcher and the band of the rail; empty, the folder's name.
     pub(super) fn name_vault(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(known) = self.known_vault() else { return };
         let current = known.name.clone().unwrap_or_default();
@@ -302,7 +279,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// « Colour of this vault »: none, or one of five, previewed on the band of the rail as the list is browsed.
     pub(super) fn color_vault(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(known) = self.known_vault() else { return };
         let before = known.color;
@@ -338,8 +314,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// The band at the top of the rail: the colour of the open vault, its name in a tooltip, the switcher on a
-    /// click. Its room is kept, empty, for a vault without a colour: the rail's buttons never move on a switch.
     pub(super) fn vault_band(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let slot = div()
@@ -366,7 +340,6 @@ impl Shell {
         )
     }
 
-    /// The vaults of the list whose folder is there, but the lost one: the welcome page offers them.
     pub(super) fn other_vaults(&self) -> Vec<Known> {
         self.vaults.iter().filter(|k| Some(&k.path) != self.lost.as_ref() && k.path.is_dir()).cloned().collect()
     }

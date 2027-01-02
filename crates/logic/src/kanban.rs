@@ -1,6 +1,3 @@
-//! Kanban board read from a note: each `##` heading is a column, each `- [ ]` task under it a card.
-//! Pure functions over the Markdown text; the board is kept by `views/kanban.rs` and drawn by the shell.
-
 use std::ops::Range;
 
 use crate::{
@@ -12,45 +9,36 @@ use crate::{
 pub struct Card<'a> {
     pub text: &'a str,
     pub done: bool,
-    /// Its line in the note, line ending included.
     pub line: Range<usize>,
 }
 
 #[derive(Debug, PartialEq)]
 pub struct Column<'a> {
     pub title: &'a str,
-    /// The line of its heading, line ending included.
     pub line: Range<usize>,
-    /// Where to put one more card: after the last one and its details, or after the heading.
     pub end: usize,
     pub cards: Vec<Card<'a>>,
 }
 
-/// The note opens as a board: its front matter carries the `kanban` key (or `kanban-plugin`).
 pub fn is_board(text: &str) -> bool {
     markdown::front_keys(text).iter().any(|key| matches!(*key, "kanban" | "kanban-plugin"))
 }
 
-/// The `# ` title at the top of the note, as written.
 pub fn heading(text: &str) -> Option<&str> {
     let first = text[markdown::front_matter(text)..].lines().find(|l| !l.trim().is_empty())?;
     Some(first.strip_prefix("# ")?.trim()).filter(|t| !t.is_empty())
 }
 
-/// How many cards are still open and how many are done, over all the columns.
 pub fn tally(all: &[Column]) -> (usize, usize) {
     let done = all.iter().flat_map(|c| &c.cards).filter(|k| k.done).count();
     (all.iter().map(|c| c.cards.len()).sum::<usize>() - done, done)
 }
 
-/// `6 open · 2 done`. French agrees with « carte »: « 0 ouverte », « 1 faite », « 2 faites ».
 pub fn summary(open: usize, done: usize) -> String {
     let (o, d) = (if open < 2 { "ouverte" } else { "ouvertes" }, if done < 2 { "faite" } else { "faites" });
     format!("{} {} · {} {}", number(open), tr("open", o), number(done), tr("done", d))
 }
 
-/// The note's columns and their cards. An indented task is a card's detail, not
-/// a card; what comes before the first `##` is in no column.
 pub fn columns(text: &str) -> Vec<Column<'_>> {
     let mut found: Vec<Column> = Vec::new();
     let mut at = markdown::front_matter(text);
@@ -72,8 +60,6 @@ pub fn columns(text: &str) -> Vec<Column<'_>> {
     found
 }
 
-/// Where the block of a card ends, whose own line ends at `end`: the indented lines right under it are
-/// its details, even task lines that look like cards themselves.
 fn block_end(text: &str, end: usize) -> usize {
     let details = text[end..].split_inclusive('\n').take_while(|line| {
         let content = line.trim_end_matches(['\n', '\r']);
@@ -82,16 +68,12 @@ fn block_end(text: &str, end: usize) -> usize {
     end + details.map(str::len).sum::<usize>()
 }
 
-/// The note once card `from` (column, rank) is put in column `to.0`, before the card
-/// of rank `to.1` (or at the end if that rank does not exist).
 pub fn move_card(text: &str, from: (usize, usize), to: (usize, usize)) -> Option<String> {
     let all = columns(text);
     let card = all.get(from.0)?.cards.get(from.1)?;
     let column = all.get(to.0)?;
     let into = column.cards.get(to.1).map_or(column.end, |next| next.line.start);
-    // Carry the indented block with the card.
     let block_end = block_end(text, card.line.end);
-    // Dropped on itself or just after itself: nothing moves.
     if (card.line.start..=block_end).contains(&into) {
         return None;
     }
@@ -108,7 +90,6 @@ pub fn move_card(text: &str, from: (usize, usize), to: (usize, usize)) -> Option
         moved.push_str(&text[block_end..]);
     } else {
         moved.push_str(&text[block_end..second]);
-        // The target column ends the file without a line ending: the card starts one.
         if !moved.ends_with('\n') {
             moved.push('\n');
         }
@@ -118,7 +99,6 @@ pub fn move_card(text: &str, from: (usize, usize), to: (usize, usize)) -> Option
     Some(moved)
 }
 
-/// The note once the card is checked, or unchecked.
 pub fn tick(text: &str, at: (usize, usize)) -> Option<String> {
     let all = columns(text);
     let card = all.get(at.0)?.cards.get(at.1)?;
@@ -127,26 +107,22 @@ pub fn tick(text: &str, at: (usize, usize)) -> Option<String> {
     Some(format!("{}{mark}{}", &text[..open + 1], &text[open + 2..]))
 }
 
-/// The note with card `card` added at the bottom of the column.
 pub fn add_card(text: &str, column: usize, card: &str) -> Option<String> {
     let end = columns(text).get(column)?.end;
     let lead = if text[..end].ends_with('\n') { "" } else { "\n" };
     Some(format!("{}{lead}- [ ] {}\n{}", &text[..end], card.trim(), &text[end..]))
 }
 
-/// The note once the card is rewritten; rewritten empty, it is removed with its details.
 pub fn retitle(text: &str, at: (usize, usize), card: &str) -> Option<String> {
     let all = columns(text);
     let old = all.get(at.0)?.cards.get(at.1)?;
     if card.trim().is_empty() {
         return Some(format!("{}{}", &text[..old.line.start], &text[block_end(text, old.line.end)..]));
     }
-    // The card's text is a slice of the note: its place follows from it.
     let start = old.text.as_ptr() as usize - text.as_ptr() as usize;
     Some(format!("{}{}{}", &text[..start], card.trim(), &text[start + old.text.len()..]))
 }
 
-/// The note once the column is renamed; an empty heading changes nothing.
 pub fn rename_column(text: &str, column: usize, title: &str) -> Option<String> {
     let all = columns(text);
     let old = all.get(column)?;
@@ -155,8 +131,6 @@ pub fn rename_column(text: &str, column: usize, title: &str) -> Option<String> {
         .then(|| format!("{}{}{}", &text[..start], title.trim(), &text[start + old.title.len()..]))
 }
 
-/// Where the columns end: before the settings that the Kanban plugin of Obsidian keeps at the bottom of the file,
-/// which are in no column.
 fn columns_end(text: &str) -> usize {
     let last = columns(text).last().map_or(0, |column| column.line.end);
     let mut at = last;
@@ -169,7 +143,6 @@ fn columns_end(text: &str) -> usize {
     text.len()
 }
 
-/// The note with one more column, after the others.
 pub fn add_column(text: &str, title: &str) -> Option<String> {
     let (text, after) = text.split_at(columns_end(text));
     let gap = if after.is_empty() { "" } else { "\n" };
@@ -183,7 +156,6 @@ pub fn add_column(text: &str, title: &str) -> Option<String> {
     (!title.trim().is_empty()).then(|| format!("{text}{lead}## {}\n{gap}{after}", title.trim()))
 }
 
-/// The note without the column, its cards and what is under its heading.
 pub fn remove_column(text: &str, column: usize) -> Option<String> {
     let all = columns(text);
     let start = all.get(column)?.line.start;
@@ -191,9 +163,6 @@ pub fn remove_column(text: &str, column: usize) -> Option<String> {
     Some(format!("{}{}", &text[..start], &text[end..]))
 }
 
-/// Where the keys are on the board, moved by `by` (columns, rows): a spot is (column, row), row 0
-/// the column's title, then its cards, then "Add a card"; the column after the last is "Add a column".
-/// `counts`: the cards of each column.
 pub fn walk(counts: &[usize], at: (usize, usize), by: (isize, isize)) -> (usize, usize) {
     let n = counts.len();
     let c = (at.0.min(n) as isize + by.0).clamp(0, n as isize) as usize;
@@ -202,8 +171,6 @@ pub fn walk(counts: &[usize], at: (usize, usize), by: (isize, isize)) -> (usize,
     (c, r)
 }
 
-/// The note once the card on spot `at` is carried one step along `by` (up, down: in its column;
-/// sideways: into the next column, at the same rank or at its end), and the card's new spot.
 pub fn carry(text: &str, at: (usize, usize), by: (isize, isize)) -> Option<(String, (usize, usize))> {
     let all = columns(text);
     let (c, r) = at;
@@ -222,7 +189,6 @@ pub fn carry(text: &str, at: (usize, usize), by: (isize, isize)) -> Option<(Stri
     Some((move_card(text, (c, i), to)?, spot))
 }
 
-/// The text of a new board: its three columns, and the key that makes it open as a board.
 pub fn new_board() -> String {
     let columns = [tr("To do", "À faire"), tr("Doing", "En cours"), tr("Done", "Fait")]
         .map(|title| format!("## {title}\n\n"))
@@ -238,21 +204,17 @@ pub fn new_board() -> String {
 mod tests {
     use super::*;
 
-    const BOARD: &str = "---\nkanban: true\n---\n# Projet\n\n## À faire\n\n- [ ] Écrire\n    - [ ] un détail\n- [ ] Relire\n\n## En cours\n\n## Fait\n- [x] Planifier";
+    const BOARD: &str = "---\nkanban: true\n---\n# Project\n\n## To do\n\n- [ ] Café\n    - [ ] a detail\n- [ ] Review\n\n## Doing\n\n## Done\n- [x] Plan";
 
     #[test]
     fn reads_and_moves_cards() {
-        assert!(is_board(BOARD) && is_board("---\nkanban-plugin: basic\n---\n") && !is_board("## À faire\n- [ ] x"));
+        assert!(is_board(BOARD) && is_board("---\nkanban-plugin: basic\n---\n") && !is_board("## To do\n- [ ] x"));
         let all = columns(BOARD);
         let shape: Vec<(&str, Vec<(&str, bool)>)> =
             all.iter().map(|c| (c.title, c.cards.iter().map(|k| (k.text, k.done)).collect())).collect();
         assert_eq!(
             shape,
-            [
-                ("À faire", vec![("Écrire", false), ("Relire", false)]),
-                ("En cours", vec![]),
-                ("Fait", vec![("Planifier", true)])
-            ]
+            [("To do", vec![("Café", false), ("Review", false)]), ("Doing", vec![]), ("Done", vec![("Plan", true)])]
         );
         let titles = |text: &str| {
             columns(text)
@@ -260,120 +222,97 @@ mod tests {
                 .map(|c| c.cards.iter().map(|k| k.text.to_string()).collect::<Vec<_>>())
                 .collect::<Vec<_>>()
         };
-        // Into an empty column, then at the end of the last one (the file has no line ending).
         let moved = move_card(BOARD, (0, 0), (1, usize::MAX)).unwrap();
-        assert_eq!(titles(&moved), [vec!["Relire"], vec!["Écrire"], vec!["Planifier"]]);
+        assert_eq!(titles(&moved), [vec!["Review"], vec!["Café"], vec!["Plan"]]);
         assert!(
-            moved.contains("## En cours\n- [ ] Écrire\n    - [ ] un détail\n\n## Fait")
-                && !moved.contains("    - [ ] un détail\n- [ ] Relire")
+            moved.contains("## Doing\n- [ ] Café\n    - [ ] a detail\n\n## Done")
+                && !moved.contains("    - [ ] a detail\n- [ ] Review")
         );
         let moved = move_card(&moved, (1, 0), (2, usize::MAX)).unwrap();
-        assert!(moved.ends_with("- [x] Planifier\n- [ ] Écrire\n    - [ ] un détail\n"));
-        // Before another card, upward as well as downward; onto itself, nothing.
+        assert!(moved.ends_with("- [x] Plan\n- [ ] Café\n    - [ ] a detail\n"));
         assert_eq!(
             titles(&move_card(BOARD, (2, 0), (0, 1)).unwrap()),
-            [vec!["Écrire", "Planifier", "Relire"], vec![], vec![]]
+            [vec!["Café", "Plan", "Review"], vec![], vec![]]
         );
-        assert_eq!(titles(&move_card(BOARD, (0, 0), (0, 2)).unwrap())[0], ["Relire", "Écrire"]);
+        assert_eq!(titles(&move_card(BOARD, (0, 0), (0, 2)).unwrap())[0], ["Review", "Café"]);
         assert_eq!(
             (move_card(BOARD, (0, 1), (0, 1)), move_card(BOARD, (0, 1), (0, 2)), move_card(BOARD, (5, 0), (0, 0))),
             (None, None, None)
         );
-        // Check, uncheck, add.
         assert!(
-            tick(BOARD, (0, 1)).unwrap().contains("- [x] Relire")
-                && tick(BOARD, (2, 0)).unwrap().ends_with("- [ ] Planifier")
+            tick(BOARD, (0, 1)).unwrap().contains("- [x] Review")
+                && tick(BOARD, (2, 0)).unwrap().ends_with("- [ ] Plan")
         );
-        assert!(add_card(BOARD, 1, " Coder ").unwrap().contains("## En cours\n- [ ] Coder\n\n## Fait"));
-        assert!(add_card(BOARD, 2, "Fêter").unwrap().ends_with("- [x] Planifier\n- [ ] Fêter\n"));
-        // Rewrite a card (emptied: it goes), rename a column, add one.
-        assert!(retitle(BOARD, (0, 1), "Relire deux fois").unwrap().contains("- [ ] Relire deux fois\n\n## En cours"));
-        assert!(retitle(BOARD, (2, 0), "Prévoir").unwrap().ends_with("- [x] Prévoir"));
-        assert_eq!(titles(&retitle(BOARD, (0, 0), " ").unwrap())[0], ["Relire"]);
+        assert!(add_card(BOARD, 1, " Code ").unwrap().contains("## Doing\n- [ ] Code\n\n## Done"));
+        assert!(add_card(BOARD, 2, "Celebrate").unwrap().ends_with("- [x] Plan\n- [ ] Celebrate\n"));
+        assert!(retitle(BOARD, (0, 1), "Review twice").unwrap().contains("- [ ] Review twice\n\n## Doing"));
+        assert!(retitle(BOARD, (2, 0), "Foresee").unwrap().ends_with("- [x] Foresee"));
+        assert_eq!(titles(&retitle(BOARD, (0, 0), " ").unwrap())[0], ["Review"]);
         assert!(
-            rename_column(BOARD, 1, "En route").unwrap().contains("\n## En route\n\n## Fait")
+            rename_column(BOARD, 1, "On the way").unwrap().contains("\n## On the way\n\n## Done")
                 && rename_column(BOARD, 1, "").is_none()
         );
         assert!(
-            add_column(BOARD, "Plus tard").unwrap().ends_with("- [x] Planifier\n\n## Plus tard\n")
+            add_column(BOARD, "Later").unwrap().ends_with("- [x] Plan\n\n## Later\n")
                 && add_column(BOARD, " ").is_none()
         );
-        // A column goes with its cards and what is under its heading; the last one too.
-        assert_eq!(titles(&remove_column(BOARD, 0).unwrap()), [vec![], vec!["Planifier"]]);
-        assert!(remove_column(BOARD, 0).unwrap().starts_with("---\nkanban: true\n---\n# Projet\n\n## En cours"));
-        assert!(remove_column(BOARD, 2).unwrap().ends_with("## En cours\n\n") && remove_column(BOARD, 3).is_none());
+        assert_eq!(titles(&remove_column(BOARD, 0).unwrap()), [vec![], vec!["Plan"]]);
+        assert!(remove_column(BOARD, 0).unwrap().starts_with("---\nkanban: true\n---\n# Project\n\n## Doing"));
+        assert!(remove_column(BOARD, 2).unwrap().ends_with("## Doing\n\n") && remove_column(BOARD, 3).is_none());
         let fresh = new_board();
         assert!(
             is_board(&fresh)
-                && columns(&fresh).iter().map(|c| c.title).collect::<Vec<_>>() == ["À faire", "En cours", "Fait"]
-                && fresh.ends_with("## Fait\n")
+                && columns(&fresh).iter().map(|c| c.title).collect::<Vec<_>>() == ["To do", "Doing", "Done"]
+                && fresh.ends_with("## Done\n")
         );
     }
 
-    /// The Kanban plugin of Obsidian keeps its settings at the bottom of the file: no gesture on the last column
-    /// takes them along, nor goes after them.
     #[test]
     fn the_settings_of_the_plugin_stay_at_the_bottom() {
         let settings = "%% kanban:settings\n```\n{\"kanban-plugin\":\"basic\"}\n```\n%%";
         let text =
-            format!("---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] un\n\n\n## B\n\n- [ ] deux\n\n\n\n{settings}");
+            format!("---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] one\n\n\n## B\n\n- [ ] two\n\n\n\n{settings}");
         let removed = remove_column(&text, 1).unwrap();
-        assert_eq!(removed, format!("---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] un\n\n\n{settings}"));
+        assert_eq!(removed, format!("---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] one\n\n\n{settings}"));
         let added = add_column(&text, "C").unwrap();
-        assert!(added.ends_with(&format!("- [ ] deux\n\n\n\n## C\n\n{settings}")), "{added}");
-        // The last one goes too, and one comes back.
+        assert!(added.ends_with(&format!("- [ ] two\n\n\n\n## C\n\n{settings}")), "{added}");
         let none = remove_column(&removed, 0).unwrap();
         assert_eq!(none, format!("---\nkanban-plugin: basic\n---\n\n{settings}"));
         let again = add_column(&none, "D").unwrap();
         assert_eq!(again, format!("---\nkanban-plugin: basic\n---\n\n## D\n\n{settings}"));
     }
 
-    /// The header counts: French agrees for 0 and 1 (singular) and 2 and more, thousands are set apart,
-    /// done cards are not open ones, and the title is the `# ` line as written.
     #[test]
     fn the_header_counts_the_cards() {
         assert_eq!(tally(&columns(BOARD)), (2, 1));
         assert_eq!(tally(&columns("---\nkanban: true\n---\n")), (0, 0));
         assert_eq!(
             (summary(0, 0), summary(1, 1), summary(2, 2)),
-            ("0 ouverte · 0 faite".into(), "1 ouverte · 1 faite".into(), "2 ouvertes · 2 faites".into())
+            ("0 open · 0 done".into(), "1 open · 1 done".into(), "2 open · 2 done".into())
         );
-        assert_eq!(summary(1000, 100_000), "1\u{202f}000 ouvertes · 100\u{202f}000 faites");
+        assert_eq!(summary(1000, 100_000), "1,000 open · 100,000 done");
+        assert_eq!((number(0), number(999), number(1_234_567)), ("0".into(), "999".into(), "1,234,567".into()));
         assert_eq!(
-            (number(0), number(999), number(1_234_567)),
-            ("0".into(), "999".into(), "1\u{202f}234\u{202f}567".into())
-        );
-        assert_eq!(
-            (
-                heading(BOARD),
-                heading("# Un `titre`  \n"),
-                heading("## Non"),
-                heading("---\nkanban: true\n---\n\n#  \n")
-            ),
-            (Some("Projet"), Some("Un `titre`"), None, None)
+            (heading(BOARD), heading("# A `title`  \n"), heading("## No"), heading("---\nkanban: true\n---\n\n#  \n")),
+            (Some("Project"), Some("A `title`"), None, None)
         );
     }
 
-    /// Spots are (column, row): row 0 the title, then the cards, then "Add a card"; the column after the
-    /// last is "Add a column", alone on its row.
     #[test]
     fn walks_the_board() {
         let counts = [2, 0, 1];
         let go = |at, by| walk(&counts, at, by);
         assert_eq!((go((0, 0), (0, 1)), go((0, 3), (0, 1)), go((0, 0), (0, -1))), ((0, 1), (0, 3), (0, 0)));
-        // Sideways, the row stays when it can, else the nearest one; then "Add a column", then nothing more.
         assert_eq!((go((0, 2), (1, 0)), go((0, 3), (1, 0)), go((1, 1), (1, 0))), ((1, 1), (1, 1), (2, 1)));
         assert_eq!(
             (go((2, 2), (1, 0)), go((3, 0), (1, 0)), go((3, 0), (0, 1)), go((3, 0), (-1, 0))),
             ((3, 0), (3, 0), (3, 0), (2, 0))
         );
         assert_eq!(go((0, 1), (-1, 0)), (0, 1));
-        // A board without columns: only "Add a column"; a spot left behind by a removed card comes back inside.
         assert_eq!((walk(&[], (0, 0), (1, 0)), walk(&[], (2, 5), (0, 1))), ((0, 0), (0, 0)));
         assert_eq!(walk(&counts, (1, 7), (0, 0)), (1, 1));
     }
 
-    /// Alt+arrows carry the card on a spot: up and down in its column, sideways at the same rank.
     #[test]
     fn carries_cards() {
         let titles = |text: &str| {
@@ -383,15 +322,14 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let (text, at) = carry(BOARD, (0, 1), (0, 1)).unwrap();
-        assert_eq!((titles(&text)[0].clone(), at), (vec!["Relire".to_string(), "Écrire".to_string()], (0, 2)));
+        assert_eq!((titles(&text)[0].clone(), at), (vec!["Review".to_string(), "Café".to_string()], (0, 2)));
         let (text, at) = carry(&text, (0, 2), (1, 0)).unwrap();
         assert_eq!(
             (titles(&text), at),
-            (vec![vec!["Relire".to_string()], vec!["Écrire".to_string()], vec!["Planifier".to_string()]], (1, 1))
+            (vec![vec!["Review".to_string()], vec!["Café".to_string()], vec!["Plan".to_string()]], (1, 1))
         );
         let (text, at) = carry(&text, (1, 1), (1, 0)).unwrap();
-        assert_eq!((titles(&text)[2].clone(), at), (vec!["Écrire".to_string(), "Planifier".to_string()], (2, 1)));
-        // At an edge, on a title or on "Add a card": nothing moves.
+        assert_eq!((titles(&text)[2].clone(), at), (vec!["Café".to_string(), "Plan".to_string()], (2, 1)));
         assert!(
             carry(BOARD, (0, 1), (0, -1)).is_none()
                 && carry(BOARD, (0, 2), (0, 1)).is_none()
@@ -406,7 +344,6 @@ mod tests {
 
     const DETAILED: &str = "## A\n- [ ] One\n    of One\n- [ ] Two\n    of Two\n\n## B\n- [ ] Three\n    of Three\n";
 
-    /// The indented lines under a card are its own: another card never comes between them.
     #[test]
     fn a_card_put_last_leaves_the_details_of_the_one_above() {
         let added = add_card(DETAILED, 0, "New").unwrap();
@@ -415,12 +352,10 @@ mod tests {
         assert!(moved.ends_with("- [ ] Three\n    of Three\n- [ ] One\n    of One\n"), "moved:\n{moved}");
         let carried = carry(DETAILED, (0, 1), (0, 1)).unwrap().0;
         assert!(carried.contains("- [ ] Two\n    of Two\n- [ ] One\n    of One\n"), "carried:\n{carried}");
-        // The note ends with the details, without a line ending.
         let added = add_card(DETAILED.trim_end(), 1, "New").unwrap();
         assert!(added.ends_with("    of Three\n- [ ] New\n"), "added:\n{added}");
     }
 
-    /// A card removed goes with its details, as it moves with them.
     #[test]
     fn a_card_removed_takes_its_details_along() {
         let left = retitle(DETAILED, (0, 1), "").unwrap();

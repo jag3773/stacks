@@ -1,5 +1,3 @@
-//! The properties where duplicates disagree, the values side by side: one of them is kept.
-
 use std::collections::BTreeSet;
 
 use gpui::{Context, Div, MouseButton, Stateful, div, prelude::*};
@@ -8,11 +6,9 @@ use logic::lang::tr;
 use super::{dialog::label, merge::Merge, parts::aside};
 use crate::ui::{keys::context, widgets::card};
 
-/// Lines of a long value that are shown, such as an abstract.
 const LINES: usize = 5;
 
 impl Merge {
-    /// One value of a property, in the note `name`. `from`: the plan of that note, none for the note that stays.
     fn value(
         &self,
         row: usize,
@@ -50,7 +46,6 @@ impl Merge {
             }))
     }
 
-    /// Nothing when the notes agree.
     pub(super) fn table(&self, cx: &mut Context<Self>) -> Option<Div> {
         let t = self.theme;
         let keep = self.kept()?.stem().to_string();

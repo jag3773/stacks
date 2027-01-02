@@ -1,6 +1,3 @@
-//! Doors for tests: no disk, no network, and a clock and chance that do the same thing each time. Never for real use:
-//! whoever knows the seed knows every key made from it.
-
 mod bucket;
 mod folder;
 mod power;
@@ -28,7 +25,6 @@ pub use self::{
     stores::{MemoryKeys, MemoryState},
 };
 
-/// Bytes that look like chance, and are the same for the same seed. Clones share one sequence.
 #[derive(Clone, Debug)]
 pub struct SeededChance {
     seed: u64,
@@ -55,7 +51,6 @@ impl Chance for SeededChance {
     }
 }
 
-/// A system that has no chance to give: whatever needs some must fail, and make nothing.
 #[derive(Clone, Copy, Debug)]
 pub struct NoChance;
 
@@ -65,12 +60,10 @@ impl Chance for NoChance {
     }
 }
 
-/// A clock that moves only when told to, or when someone waits on it: then at once. Clones show the same time.
 #[derive(Clone, Debug)]
 pub struct FakeClock(Arc<AtomicI64>);
 
 impl FakeClock {
-    /// `now_ms`: milliseconds since 1970.
     pub fn new(now_ms: i64) -> FakeClock {
         FakeClock(Arc::new(AtomicI64::new(now_ms)))
     }
@@ -85,7 +78,6 @@ impl FakeClock {
 }
 
 impl Default for FakeClock {
-    /// 2027-01-01, at midnight.
     fn default() -> FakeClock {
         FakeClock::new(1_798_761_600_000)
     }
@@ -96,7 +88,6 @@ impl Clock for FakeClock {
         self.0.load(Ordering::Relaxed)
     }
 
-    /// The day in UTC, so that a test says the same everywhere.
     fn day(&self, at_ms: i64) -> String {
         let (year, month, day) = date(at_ms.div_euclid(86_400_000));
         format!("{year:04}-{month:02}-{day:02}")
@@ -108,7 +99,6 @@ impl Clock for FakeClock {
     }
 }
 
-/// The date of a day counted from 1970-01-01. Years start in March here, so that the leap day ends one.
 fn date(days: i64) -> (i64, i64, i64) {
     let since_year_0 = days + 719_468;
     let (era, day) = (since_year_0.div_euclid(146_097), since_year_0.rem_euclid(146_097));

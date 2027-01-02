@@ -1,5 +1,3 @@
-//! The commands that sync, and that say how it goes.
-
 use std::{sync::mpsc, time::Duration};
 
 use futures::executor::block_on;
@@ -20,10 +18,8 @@ use sync::{
 
 use crate::{Done, args::Args, settings, text};
 
-/// Between two tries at a folder that another program syncs, or that is not there.
 const BUSY: Duration = Duration::from_secs(5);
 
-/// The settings for this run: the options of the line come after the rules kept, and are not kept.
 fn for_now(args: &Args) -> Result<Settings, String> {
     let mut settings = settings(args)?;
     settings.rules = args.rules_after(settings.rules);
@@ -38,10 +34,7 @@ pub fn run(args: &Args) -> Done {
     let mut waits: Option<SyncError> = None;
     let _live = loop {
         let tell = tell.clone();
-        // Read again each time: the rules may have changed in the app meanwhile.
         match Live::start(&for_now(args)?, move |status| drop(tell.send(status.clone()))) {
-            // The app syncs the folder itself, most often: the turn of this one comes when it closes. Or a disk is not
-            // plugged in yet, at the start of the computer.
             Err(e) if may_pass(&e) => {
                 if waits.as_ref() != Some(&e) {
                     tell!("{e}");
@@ -52,7 +45,6 @@ pub fn run(args: &Args) -> Done {
             live => break live.map_err(text)?,
         }
     };
-    // The thread alone tells now: when it ends, so does this.
     drop(tell);
     let mut last: Option<Status> = None;
     for status in told {
@@ -60,7 +52,6 @@ pub fn run(args: &Args) -> Done {
             say!("{line}");
         }
         if let Phase::Stopped(why) = &status.phase {
-            // A service manager would start it again for nothing, and hide why: the reason is the last line.
             return Err(why.to_string());
         }
         last = Some(status);
@@ -68,7 +59,6 @@ pub fn run(args: &Args) -> Done {
     Ok(())
 }
 
-/// What a journal is told: each change of state once, and never each step.
 fn news(last: Option<&Status>, now: &Status) -> Vec<String> {
     let settled = |s: &Status| !matches!(s.phase, Phase::Working(_));
     let mut lines = Vec::new();

@@ -1,6 +1,3 @@
-//! Two versions of one file. A text is merged line by line, as git does; where that cannot be done, both are kept, and
-//! nothing is ever chosen for the user.
-
 use logic::{
     lang::tr,
     merge,
@@ -16,13 +13,10 @@ use crate::{
     model::{DeviceId, Hash, Local, Row, Version},
 };
 
-/// A text larger than this is not merged: no one wrote it by hand.
 const MOST_TEXT: u64 = 4 << 20;
-/// Names tried for a conflict copy before giving up.
 const NAMES: u32 = 100;
 
 impl Engine {
-    /// Both sides changed since they agreed. What the log says is brought in, and what the user wrote keeps the name.
     pub(super) async fn merge(&mut self, path: &VaultPath, report: &mut Report) -> Result<(), SyncError> {
         let row = self.row(path);
         let (Some(local), Some(base), Some(remote)) = (row.local, row.agreed.clone(), row.remote.clone()) else {
@@ -38,7 +32,6 @@ impl Engine {
                 let look = staged.place(Expect::Holds(local.hash), now)?;
                 let local = Some(Local::new(look, hash, now));
                 report.merged += 1;
-                // The folder is ahead of the log now, and starts from it: it is sent next.
                 return self.commit_row(path, Row { local, agreed: Some(version), ..row });
             }
             return self.commit_row(path, Row { agreed: Some(version), ..row });
@@ -52,7 +45,6 @@ impl Engine {
         self.commit_row(path, Row { agreed: Some(version), ..row })
     }
 
-    /// The three versions as one text, when all three are text and no line changed twice.
     async fn merged(
         &self,
         path: &VaultPath,
@@ -66,7 +58,6 @@ impl Engine {
         }
         let pieces = self.gather(base.pieces.iter().chain(&theirs.pieces)).await?;
         let Some(theirs) = super::contents::whole(theirs, &pieces) else { return Err(super::contents::damaged()) };
-        // Without its base, a merge would be a guess.
         let Some(base) = super::contents::whole(base, &pieces) else { return Ok(None) };
         let ours = self.held(path, local)?;
         let (Ok(base), Ok(ours), Ok(theirs)) =
@@ -82,7 +73,6 @@ impl Engine {
         Ok(Some(all))
     }
 
-    /// What the file holds, if it is what was last read.
     fn held(&self, path: &VaultPath, local: &Local) -> Result<Vec<u8>, SyncError> {
         let mut all = Vec::new();
         let mut file = self.doors.folder.open(path)?;
@@ -90,8 +80,6 @@ impl Engine {
         if sha256(&all) == local.hash { Ok(all) } else { Err(FolderError::Changed(path.clone()).into()) }
     }
 
-    /// Nothing says which of the two is newer: this device was away from sync, or has just joined. The vault's version
-    /// takes the name, as every other device has it, and this device's goes beside it.
     pub(super) async fn keep_both(&mut self, path: &VaultPath, report: &mut Report) -> Result<(), SyncError> {
         let row = self.row(path);
         let (Some(local), Some(version)) = (row.local, row.there().cloned()) else { return Ok(()) };
@@ -110,14 +98,10 @@ impl Engine {
             return Err(FolderError::Changed(path.clone()).into());
         }
         report.conflicts.push(copy);
-        // The file is safe under its other name: the vault's version is fetched as any other. The size goes with the
-        // content: an empty version has no pieces and is whole, and this one is not.
         let agreed = Version { hash: local.hash, size: local.look.size, pieces: Vec::new(), ..version };
         self.commit_row(path, Row { agreed: Some(agreed), ..row })
     }
 
-    /// Writes the log's version beside ours, or finds it there already if a pass was cut short.
-    /// `None`: there is more of it to receive.
     pub(super) async fn fetch_to(
         &mut self,
         path: &VaultPath,
@@ -134,8 +118,6 @@ impl Engine {
         Ok(Some(copy))
     }
 
-    /// The first name of a conflict copy that is free, or that holds this very content: in the folder, and in the log, for
-    /// what it has under that name may not have come here yet.
     pub(super) fn free_name(
         &self,
         path: &VaultPath,
@@ -158,8 +140,6 @@ impl Engine {
         Err(crowded())
     }
 
-    /// The name of a conflict copy that is to go to the other devices too. Refused if the rules leave it out here: what is
-    /// sent next would take the file from them, and the copy would stay with this device alone.
     pub(super) fn synced_name(
         &self,
         path: &VaultPath,

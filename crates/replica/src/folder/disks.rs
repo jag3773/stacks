@@ -1,9 +1,3 @@
-//! The folders of the vault that are disks of their own: a USB disk, a network share. Once one is unplugged, an empty
-//! folder is left, or none: what it held is not there to see, and nobody deleted it.
-//!
-//! They are remembered on this computer, since a disk may be unplugged while no program syncs. One is never forgotten:
-//! if its files were moved here for good, they are synced like the others, and only their deletions are not.
-
 use std::{
     collections::BTreeSet,
     fs,
@@ -18,7 +12,6 @@ use sync::FolderError;
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct Disks {
-    /// One path a line; the vault's own folder is an empty one.
     file: Option<PathBuf>,
     known: Arc<Mutex<BTreeSet<VaultPath>>>,
 }
@@ -38,7 +31,6 @@ impl Disks {
         self.file.as_deref()
     }
 
-    /// Those not there now. `found` were just seen.
     pub fn lost(&self, vault: &Vault, found: Vec<VaultPath>) -> Result<Vec<VaultPath>, FolderError> {
         let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
         let before = known.len();
@@ -52,7 +44,6 @@ impl Disks {
         Ok(known.iter().filter(|path| !vault.is_disk(path)).cloned().collect())
     }
 
-    /// `p` would be written where a disk is to come back, and be hidden by it.
     pub fn refuse(&self, vault: &Vault, p: &VaultPath) -> Result<(), FolderError> {
         let empty = |folder: &VaultPath| {
             fs::read_dir(vault.absolute(folder)).map_or(true, |mut entries| entries.next().is_none())

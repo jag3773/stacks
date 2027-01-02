@@ -1,5 +1,3 @@
-//! Merges where the plugin's own way would break a note, or point a link to the wrong file.
-
 use super::{
     merge::{go, plan},
     *,
@@ -8,7 +6,6 @@ use super::{
 const A: &str = "References/a.md";
 const B: &str = "References/b.md";
 
-/// The kept note once the other is merged into it.
 fn merged(keep: &str, drop: &str) -> String {
     let s = with(&[(A, keep), (B, drop)]);
     let r = go(&s, &[plan(&s, A, B)]);
@@ -21,7 +18,6 @@ fn a_property_that_holds_others_is_carried_as_it_is_written() {
     let sync = "kindle-sync:\n  bookId: '123'\n  title: A title # as sold\n";
     let kept = merged("---\ncitekey: a\n---\nx\n", &format!("---\ncitekey: b\n{sync}---\nx\n"));
     assert_eq!(kept, format!("---\ncitekey: a\n{sync}---\nx\n"));
-    // At the place of an empty one there is none: it goes at the end.
     let kept = merged("---\nkindle-sync:\ncitekey: a\n---\n", &format!("---\n{sync}---\n"));
     assert_eq!(kept, format!("---\ncitekey: a\n{sync}---\n"));
 }
@@ -95,7 +91,6 @@ fn a_file_that_is_not_utf8_stops_the_merge_only_when_it_links_to_the_note() {
 
 #[test]
 fn what_another_program_saves_during_the_merge_is_kept() {
-    // Into the kept note, and into a note whose link is being changed.
     let s = with(&[(A, "Mine.\n"), (B, "Theirs.\n"), ("n.md", "[[b]]\n")]);
     let plan_of = plan(&s, A, B);
     let seen = std::sync::Mutex::new(Vec::new());
@@ -116,7 +111,6 @@ fn what_another_program_saves_during_the_merge_is_kept() {
 fn an_edit_of_the_other_note_at_the_last_moment_keeps_it_out_of_the_trash() {
     let s = with(&[(A, "Mine.\n"), (B, "Theirs.\n"), ("n.md", "[[b]]\n")]);
     let plan_of = plan(&s, A, B);
-    // Saved while the links of another note are being changed, after the text was copied.
     s.vault.after_read(|disk, p| {
         if p.as_str() == "n.md" {
             disk.put(B, "Theirs.\n\nLast thought.\n");

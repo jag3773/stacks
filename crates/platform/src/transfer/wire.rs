@@ -1,5 +1,3 @@
-//! One request on the wire, and what its errors mean.
-
 use std::{
     io::{self, Read},
     time::{Duration, Instant},
@@ -14,7 +12,6 @@ use ureq::{
 use super::{Failure, Method, Request, Response, tls};
 use crate::http::{self, is_loopback};
 
-/// Why one request has no answer.
 pub(super) enum Failed {
     Net(Error),
     Given(Failure),
@@ -26,7 +23,6 @@ impl From<Error> for Failed {
     }
 }
 
-/// One request and its answer, by `end`. `alive` is called for each part of the answer.
 pub(super) fn run(agent: &Agent, request: &Request, end: Instant, alive: &dyn Fn()) -> Result<Response, Failed> {
     let left = || {
         let left = end.saturating_duration_since(Instant::now());
@@ -71,13 +67,11 @@ pub(super) fn run(agent: &Agent, request: &Request, end: Instant, alive: &dyn Fn
     Ok(Response { status, headers, body, exchange: tls::exchange() })
 }
 
-/// The request with its time, and without a proxy for this computer's own servers.
 fn ready<B: ureq::AsSendBody>(agent: &Agent, head: Head<B>, timeout: Duration, url: &str) -> Head<B> {
     let config = agent.configure_request(head).timeout_global(Some(timeout));
     if is_loopback(url) { config.proxy(None).build() } else { config.build() }
 }
 
-/// What an error of the client is for the caller.
 pub(super) fn explain(e: Error) -> Failure {
     use io::ErrorKind::*;
     if let Error::Io(cut) = &e
@@ -86,7 +80,6 @@ pub(super) fn explain(e: Error) -> Failure {
         return Failure::Offline(e.to_string());
     }
     match e {
-        // It repeats the address.
         Error::BadUri(_) => Failure::Other(tr("an address is not valid", "une adresse n'est pas valide").into()),
         e => match http::Failure::from(e) {
             http::Failure::Offline(why) => Failure::Offline(why),

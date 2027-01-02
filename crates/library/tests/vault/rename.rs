@@ -22,7 +22,6 @@ fn rename_refuses_case_only_collision() {
     assert_eq!(s.text(&at), SMITH.replace("citekey: old", "citekey: smith2020a"));
 }
 
-/// The key is free, but not the file name.
 #[test]
 fn a_file_name_in_use_in_another_case_gets_a_number() {
     let s = setup(&[("References/old.md", SMITH), ("References/t.md", "mine")], |s| {
@@ -32,7 +31,6 @@ fn a_file_name_in_use_in_another_case_gets_a_number() {
     let (key, at) = regenerate(&s, "References/old.md").unwrap();
     assert_eq!((key.as_str(), at.as_str()), ("smith2020", "References/T 1.md"));
     assert_eq!(s.text("References/t.md"), "mine");
-    // Asked again, it keeps the name it has.
     assert_eq!(regenerate(&s, &at).unwrap().1, at);
 }
 
@@ -45,7 +43,6 @@ fn rename_refuses_nfc_nfd_collision() {
     let (_, at) = regenerate(&s, "References/old.md").unwrap();
     assert_eq!(at, "References/Caf\u{e9} 1.md");
     assert_eq!(s.text("References/CAF\u{c9}.md"), "mine");
-    // A citekey with an accent, from a literal of the pattern.
     let s = setup(&[("References/old.md", SMITH), ("References/E\u{301}t.md", "mine")], |s| {
         s.citekey_pattern = "\"\u{e9}t\"".into();
     });
@@ -80,12 +77,10 @@ fn a_failed_rename_gives_back_the_old_citekey() {
     assert_eq!(s.library.citekey_of(&path("References/old.md")), "old");
 }
 
-/// The disk refuses the way back too: the message says what the note holds now.
 #[test]
 fn a_failure_that_cannot_be_undone_says_what_was_done() {
     let s = smith("n.md");
     s.vault.disk.fail(Op::Rename, "", LibraryError::Io("busy".into()));
-    // The first write passes; from the rename that follows it, none does.
     s.vault.before(|disk, op, _| {
         if op == Op::Rename {
             disk.fail(Op::Write, "", LibraryError::Io("read-only".into()));

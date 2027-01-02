@@ -1,5 +1,3 @@
-//! Works by their DOI: Crossref, and doi.org, which answers for the other registrars too.
-
 use serde_json::Value;
 
 use super::{
@@ -14,7 +12,6 @@ use crate::{
     traits::Http,
 };
 
-/// The kind of work a CSL or Crossref type stands for.
 fn kind_of(csl: &str) -> &'static str {
     match csl {
         "book" | "monograph" | "edited-book" | "reference-book" => "book",
@@ -28,7 +25,6 @@ fn kind_of(csl: &str) -> &'static str {
     }
 }
 
-/// A value, or the first of a list: CSL-JSON has either.
 fn first<'a>(work: &'a Value, key: &str) -> Option<&'a Value> {
     match work.get(key)? {
         Value::Array(items) => items.first(),
@@ -36,19 +32,16 @@ fn first<'a>(work: &'a Value, key: &str) -> Option<&'a Value> {
     }
 }
 
-/// A text or a number as text.
 fn written(v: Option<&Value>) -> Option<String> {
     let v = v.filter(|v| v.is_string() || v.is_number())?;
     Some(trim(&json_text(v)).to_string()).filter(|s| !s.is_empty())
 }
 
-/// The first identifier of a list, or of a text that holds several ("0-14-312837-X 978-0-14-312837-3").
 fn identifier(work: &Value, key: &str) -> Option<String> {
     let s = text(first(work, key)?)?;
     re!(r"[\s,;]+").split(s).next().map(String::from)
 }
 
-/// A name in its parts; an organization, or a name in one field, stays whole.
 fn person(p: &Value) -> Option<PersonName> {
     let part = |key| field(p, key).map(String::from);
     let family = part("family");
@@ -64,7 +57,6 @@ fn person(p: &Value) -> Option<PersonName> {
     })
 }
 
-/// A work in CSL-JSON or Crossref's own form of it; `None` without a title.
 pub fn parse_csl(work: &Value, doi: &str, source: &str) -> Option<ReferenceData> {
     let title = text(first(work, "title")?)?;
     let [authors, editors, translators] =
@@ -73,7 +65,6 @@ pub fn parse_csl(work: &Value, doi: &str, source: &str) -> Option<ReferenceData>
     let date = date_of("issued").or_else(|| date_of("published")).map_or(&[][..], Vec::as_slice);
     let kind = kind_of(field(work, "type").unwrap_or_default());
     let shown = |people: &[PersonName]| people.iter().map(display_name).collect();
-    // The citekey of an edited book uses its editors.
     let leading = if authors.is_empty() { &editors } else { &authors };
     Some(ReferenceData {
         kind: kind.to_string(),
@@ -84,7 +75,6 @@ pub fn parse_csl(work: &Value, doi: &str, source: &str) -> Option<ReferenceData>
         translators: shown(&translators),
         date: parse_date(&date.iter().take(3).map(json_text).collect::<Vec<_>>().join("-")),
         year: date.first().and_then(|year| year_from(&json_text(year))),
-        // What holds a chapter is its book; an article, its journal.
         journal: written(first(work, "container-title")).filter(|_| kind != "book"),
         volume: written(work.get("volume")),
         issue: written(work.get("issue")),
@@ -110,7 +100,6 @@ pub fn parse_csl(work: &Value, doi: &str, source: &str) -> Option<ReferenceData>
     })
 }
 
-/// Crossref answers faster those who leave an address to write to.
 pub async fn lookup_crossref(
     http: &dyn Http,
     doi: &str,

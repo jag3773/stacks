@@ -1,5 +1,3 @@
-//! Editing one property: what changes, what stays, and what is refused.
-
 use logic::front::{
     PropertyValue, front_matter_problem, get_property, properties, read_problem, remove_property, set_property,
 };
@@ -8,7 +6,6 @@ fn list(items: &[&str]) -> PropertyValue {
     PropertyValue::List(items.iter().map(|s| s.to_string()).collect())
 }
 
-/// Sets `k` in a note made of these lines, and checks the lines it becomes and the value read back.
 #[track_caller]
 fn becomes(old: &str, value: impl Into<PropertyValue>, new: &str) {
     let value = value.into();
@@ -47,7 +44,6 @@ fn set_appends_new_key_at_end() {
     assert_eq!(set_property(note, "a", &PropertyValue::Null), "---\nb: 1\n# why\na:\n---\nx\n");
     let links = list(&["[[Ada]]", "Bob"]);
     assert_eq!(set_property(note, "a", &links), "---\nb: 1\n# why\na:\n  - \"[[Ada]]\"\n  - Bob\n---\nx\n");
-    // The keys of this block are all two spaces in.
     let indented = "---\n  b: 1\n---\n";
     assert_eq!(set_property(indented, "a", &list(&["x"])), "---\n  b: 1\n  a:\n    - x\n---\n");
 }
@@ -64,13 +60,11 @@ fn list_keeps_block_style() {
     becomes("k: # who\n  # all\n  - x\n  - y\n", list(&["y"]), "k: # who\n  # all\n  - y\n");
     becomes("k:\n\n  - x\n  -\n  - y\n", list(&["y", "x", "n"]), "k:\n\n  - y\n  - x\n  - n\n");
     becomes("k: # c\n  - x\n", list(&[]), "k: [] # c\n");
-    // An item that is itself a list, a map or a text of several lines moves in one piece.
     becomes(
         "k:\n  - - a\n    - b\n  - c: 1\n    d: 2\n  - |\n    # t\n",
         list(&["c: 1, d: 2", "e", "# t\n"]),
         "k:\n  - c: 1\n    d: 2\n  - e\n  - |\n    # t\n",
     );
-    // Years written as numbers are joined by a number.
     becomes("k:\n  - 2020\n", list(&["2020", "2021"]), "k:\n  - 2020\n  - 2021\n");
     becomes("k:\n  - x\n", list(&["x", "2021"]), "k:\n  - x\n  - \"2021\"\n");
 }
@@ -112,7 +106,6 @@ fn a_block_text_is_replaced_whole() {
     becomes("k: | # c\n  one\n", "t", "k: t # c\n");
     becomes("k: old # c\n", "one\n\n two", "k: |- # c\n  one\n\n   two\n");
     becomes("k: old\n", "one: 1\n---\n", "k: |\n  one: 1\n  ---\n");
-    // Under `|` this comment would join the text.
     becomes("k: old\n  # c\n", "one\ntwo", "k: \"one\\ntwo\"\n  # c\n");
 }
 
@@ -120,7 +113,6 @@ fn a_block_text_is_replaced_whole() {
 fn a_nested_map_is_replaced_whole() {
     becomes("k:\n  b: 1\n  c:\n    - 2\n  # in\n\n", "t", "k: t\n  # in\n\n");
     becomes("k: {b: 1,\n  c: 2} # c\n", list(&["x"]), "k: # c\n  - x\n");
-    // Its text is how the map reads: giving it back changes nothing.
     becomes("k:\n  b: 1\n", "b: 1", "k:\n  b: 1\n");
 }
 
@@ -231,7 +223,6 @@ fn a_crlf_note_gets_crlf_lines() {
     }
 }
 
-/// `note` cannot be edited: a reason is given, and every edit returns it as it is.
 #[track_caller]
 fn refused(note: &str) {
     assert!(front_matter_problem(note).is_some(), "{note:?}");
@@ -277,11 +268,9 @@ fn the_value_it_has_returns_the_note() {
     for (key, value) in properties(note) {
         assert_eq!(set_property(note, &key, &value), note, "{key}");
     }
-    // An empty item says nothing: it is not written, nor a reason to change the list.
     assert_eq!(set_property(note, "d", &list(&["", "x"])), note);
 }
 
-/// The line named is the line of the file, and the words are not those of the parser.
 #[test]
 fn what_is_wrong_with_the_properties_is_said_plainly() {
     for (note, line) in [
@@ -289,7 +278,7 @@ fn what_is_wrong_with_the_properties_is_said_plainly() {
         ("\u{feff}---\r\na: 1\r\nb: \"never closed\r\nc: 2\r\n---\r\n", 3),
     ] {
         for said in [front_matter_problem(note).unwrap(), read_problem(note).unwrap()] {
-            assert!(said.contains(&format!("ligne {line},")), "{said}");
+            assert!(said.contains(&format!("line {line},")), "{said}");
             assert!(!said.contains("scalar") && !said.contains("byte"), "{said}");
         }
     }

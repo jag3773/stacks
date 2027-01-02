@@ -1,12 +1,9 @@
-//! The page of a folder over a list or a table: when it goes, what was under it is there again, with the keys.
-
 use super::bases::list;
 use super::properties::{Window, open};
 use super::*;
 
-const BASE: &str = "views:\n  - name: Tout\n    order: [file.name]\n";
+const BASE: &str = "views:\n  - name: All\n    order: [file.name]\n";
 
-/// The page of the vault's folder, over what the pane shows; its filter has the keys.
 fn cover(w: &mut Window) {
     let folder = w.root.to_path_buf();
     w.shell.update_in(w.cx, |s, window, cx| s.open_listing(folder, window, cx));
@@ -14,7 +11,6 @@ fn cover(w: &mut Window) {
     assert!(w.shell.read_with(w.cx, |s, _| s.pane().listing().is_some()));
 }
 
-/// The list is shown, has its ticked row and the keys.
 fn list_is_back(w: &mut Window) {
     w.settle();
     w.shell.update_in(w.cx, |s, window, cx| {
@@ -27,12 +23,11 @@ fn list_is_back(w: &mut Window) {
 
 #[gpui::test]
 fn a_list_is_back_when_its_page_goes(cx: &mut TestAppContext) {
-    let mut w = open(cx, "over-list", "# Fiche\n");
+    let mut w = open(cx, "over-list", "# Page\n");
     list(&mut w, "B.base", BASE);
     w.keys("space");
     cover(&mut w);
-    // A PDF opens in its own application: the page goes, and nothing takes its place.
-    let pdf = w.root.join("rapport.pdf");
+    let pdf = w.root.join("report.pdf");
     fs::write(&pdf, "").unwrap();
     w.shell.update(w.cx, |s, cx| s.open_note(&pdf, cx));
     list_is_back(&mut w);
@@ -40,7 +35,7 @@ fn a_list_is_back_when_its_page_goes(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn back_from_a_page_returns_to_its_list(cx: &mut TestAppContext) {
-    let mut w = open(cx, "over-back", "# Fiche\n");
+    let mut w = open(cx, "over-back", "# Page\n");
     list(&mut w, "B.base", BASE);
     w.keys("space");
     cover(&mut w);
@@ -50,7 +45,7 @@ fn back_from_a_page_returns_to_its_list(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_table_is_back_when_its_page_goes(cx: &mut TestAppContext) {
-    let mut w = open(cx, "over-table", "# Fiche\n");
+    let mut w = open(cx, "over-table", "# Page\n");
     let table = w.root.join("Table.csv");
     fs::write(&table, "a,b\n1,2\n").unwrap();
     w.shell.update_in(w.cx, |s, window, cx| s.open(&table, window, cx));

@@ -1,6 +1,3 @@
-//! A note nobody edited keeps every byte, whatever its encoding quirks (design, section 9).
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -20,7 +17,6 @@ fn roundtrip_changes_no_byte() {
     assert!(notes.len() >= 40, "{}", notes.len());
     for note in &notes {
         let text = vault.read_text(note).unwrap_or_else(|e| panic!("{note}: {e}"));
-        // Both ways to save: whatever is there, then only what was read.
         vault.write(note, text.as_bytes()).unwrap();
         let other = format!("{text}more");
         assert!(matches!(
@@ -30,7 +26,6 @@ fn roundtrip_changes_no_byte() {
         let after = vault.write_expecting(note, text.as_bytes(), Expect::Content(text.as_bytes())).unwrap();
         assert_eq!(vault.stamp(note).unwrap(), after, "the stamp returned is that of the file written");
     }
-    // Same names, spelled the same, same bytes, and no file more.
     let now = bytes(&root);
     assert_eq!(now.len(), before.len());
     for (was, is) in before.iter().zip(&now) {
@@ -38,7 +33,6 @@ fn roundtrip_changes_no_byte() {
     }
 }
 
-/// The fixtures hold what they are there for: git or an editor may have cleaned them.
 #[test]
 fn the_fixtures_are_as_odd_as_they_should_be() {
     let root = fixture("odd");
@@ -51,7 +45,6 @@ fn the_fixtures_are_as_odd_as_they_should_be() {
     assert!(read("Odd Front Matter.md").contains("# a comment between keys"));
     assert!(fs::metadata(root.join("Big.md")).unwrap().len() > 2_000_000);
     assert_eq!(made_here().len(), 6);
-    // The decomposed name is found by its path, which is composed.
     let vault = Vault::open(&root).unwrap();
     assert!(vault.read_text(&path("R\u{e9}sum\u{e9} NFD.md")).unwrap().starts_with("# Decomposed"));
 }

@@ -1,9 +1,6 @@
 use super::*;
 use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent};
 
-/// Column widths of a CSV: the edge of a header dragged (narrowest, widest, Escape, release), double-clicked
-/// to fit, widened and narrowed by the keyboard, reset; widths that follow moved and deleted columns and
-/// their undo, kept for the file when it is reopened and renamed, never a change of the file.
 #[gpui::test]
 fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "sheet-widths");
@@ -41,7 +38,6 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     let (auto, _) = widths(cx);
     assert!(auto[1] <= px_of(cx, 40.) + 1., "the long column is cut at 40 characters: {auto:?}");
 
-    // Drag the right edge of the first column 60 px to the right: it grows by 60, the next one moves by 60.
     let (a, b) = (col(cx, 0), col(cx, 1));
     let edge = point(a.right(), a.center().y);
     cx.simulate_mouse_down(edge, MouseButton::Left, Modifiers::none());
@@ -49,7 +45,6 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     draw(cx);
     assert!(cx.debug_bounds("sheet-width").is_some(), "the width shows in a pill while dragging");
     cx.simulate_mouse_up(edge + point(px(60.), px(0.)), MouseButton::Left, Modifiers::none());
-    // The pill goes with the drag.
     assert!(!sheet.read_with(cx, |s, _| s.resizing()), "released");
     draw(cx);
     let (a2, b2) = (col(cx, 0), col(cx, 1));
@@ -63,11 +58,9 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     assert_eq!(b2.size.width, b.size.width);
     let set = widths(cx).1[0].expect("the width is chosen");
     assert!(tables().contains(&format!("codes.csv\t\t\t\t{set}")), "kept without pinning the format: {:?}", tables());
-    // Not a change of the file: nothing to save, nothing to undo.
     assert!(!sheet.read_with(cx, |s, _| s.is_dirty()));
     assert_eq!(sheet.read_with(cx, |s, _| s.undo_len()), 0);
 
-    // Escape mid-drag puts the width back; a drag back to the start keeps it; 1 px moves at most a tenth.
     let edge = point(col(cx, 0).right(), a.center().y);
     let before = widths(cx);
     cx.simulate_mouse_down(edge, MouseButton::Left, Modifiers::none());
@@ -80,7 +73,6 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(edge, MouseButton::Left, Modifiers::none());
     cx.simulate_mouse_up(edge, MouseButton::Left, Modifiers::none());
     assert_eq!(widths(cx), before, "back to the start, the same width");
-    // Double-click on the edge of the long column: it fits its 80 characters, beyond the cap of 40.
     let b = col(cx, 1);
     let edge = point(b.right() - px(1.), b.center().y);
     for count in [1, 2] {
@@ -105,7 +97,6 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
         "description",
         "the header was not edited"
     );
-    // A double-click in a header cell, away from the edge, still edits it.
     draw(cx);
     let c = col(cx, 2).center();
     cx.simulate_event(MouseDownEvent {
@@ -132,14 +123,12 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     assert_eq!(widths(cx).1[2], None, "a click in the cell sets no width");
 
-    // To the narrowest and past it, then the widest and past it.
     draw(cx);
     let edge = point(col(cx, 0).right(), a.center().y);
     cx.simulate_mouse_down(edge, MouseButton::Left, Modifiers::none());
     cx.simulate_mouse_move(edge - point(px(5000.), px(0.)), MouseButton::Left, Modifiers::none());
     assert_eq!(widths(cx).0[0], px_of(cx, 3.), "never narrower than three characters");
     cx.simulate_mouse_move(edge + point(px(9000.), px(0.)), MouseButton::Left, Modifiers::none());
-    // Released outside the window: the drag ends where it is.
     cx.simulate_event(MouseUpEvent {
         position: point(px(5000.), px(-50.)),
         button: MouseButton::Left,
@@ -148,14 +137,12 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     });
     let widest = widths(cx).0[0];
     assert!(widest <= 4000. && widest > 3900., "the widest is bounded: {widest}");
-    // The horizontal scroll reaches the new right edge.
     sheet.update(cx, |s, _| s.scroll_by(100_000., 0.));
     let (scroll, _) = sheet.read_with(cx, |s, _| s.view_state());
     assert!(scroll.0 > 3000., "the scroll range follows the widths: {scroll:?}");
     sheet.update(cx, |s, _| s.scroll_by(-100_000., 0.));
     draw(cx);
 
-    // Keyboard: one character wider, then narrower; a hundred times narrower stops at the narrowest.
     cx.simulate_keystrokes("secondary-home");
     let start = widths(cx).0[0];
     cx.simulate_keystrokes("alt-,");
@@ -169,7 +156,6 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("right right");
     cx.simulate_keystrokes(&["alt-,"; 100].join(" "));
     assert_eq!(widths(cx).0[2], px_of(cx, 3.), "a hundred times narrower: the narrowest");
-    // Two columns selected: both a character wider (the first, at the widest, does not move).
     cx.simulate_keystrokes("secondary-home right shift-right");
     let before = widths(cx).0;
     cx.simulate_keystrokes("alt-.");
@@ -179,7 +165,6 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
         "{before:?} → {after:?}"
     );
 
-    // Columns moved and deleted: the widths go with them, and come back with an undo.
     let set = widths(cx).1;
     cx.simulate_keystrokes("secondary-home");
     sheet.update(cx, |s, cx| s.table_op(editor::TableOp::MoveColRight, cx));
@@ -195,7 +180,6 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     sheet.update(cx, |s, cx| s.table_op(editor::TableOp::ColLeft, cx));
     assert_eq!(widths(cx).1, vec![None, set[0], set[1], set[2]], "a new column is automatic");
     cx.simulate_keystrokes("secondary-z");
-    // A sort changes no width; an edit does not widen a chosen column.
     sheet.update(cx, |s, cx| s.table_op(editor::TableOp::SortDesc, cx));
     cx.simulate_keystrokes("secondary-z");
     assert_eq!(widths(cx).1, set);
@@ -203,7 +187,6 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(fs::read_to_string(&csv).unwrap(), original, "the file has its bytes back");
 
-    // Zoom: the widths keep their characters.
     let chars = widths(cx).1;
     cx.simulate_keystrokes("secondary-= secondary-= secondary-=");
     draw(cx);
@@ -211,7 +194,6 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     assert_eq!(widths(cx).0[1], px_of(cx, chars[1].unwrap()));
     cx.simulate_keystrokes("secondary-0");
 
-    // Closed and opened again: the same widths. Renamed in the app: still them.
     let note = root.join("Note.md");
     fs::write(&note, "# Note\n").unwrap();
     shell.update(cx, |s, cx| s.open_note(&note, cx));
@@ -226,7 +208,6 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     let sheet = open(cx, &renamed);
     assert_eq!(sheet.read_with(cx, |s, _| s.col_widths().1), chars, "the widths follow a rename");
     assert!(!tables().contains("codes.csv"));
-    // To the trash and put back: the widths come back with the file.
     let trashed = shell.update(cx, |s, cx| {
         s.trash(&root, &renamed, cx);
         vault::trashed(&root)[0].clone()
@@ -235,7 +216,6 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     shell.update(cx, |s, cx| s.put_back(&trashed, &renamed, cx));
     let sheet = open(cx, &renamed);
     assert_eq!(sheet.read_with(cx, |s, _| s.col_widths().1), chars, "the widths come back from the trash");
-    // Edited elsewhere with one column less, then one more: the widths that still have a column apply.
     fs::write(&renamed, "code,description\nA1,x\n").unwrap();
     sheet.update(cx, |s, cx| s.reload_if_changed(cx));
     assert_eq!(sheet.read_with(cx, |s, _| s.col_widths().1), chars[..2]);
@@ -243,9 +223,8 @@ fn the_columns_take_the_width_the_user_gives_them(cx: &mut TestAppContext) {
     sheet.update(cx, |s, cx| s.reload_if_changed(cx));
     assert_eq!(sheet.read_with(cx, |s, _| s.col_widths().1), vec![chars[0], chars[1], None, None]);
 
-    // Reset from the palette: automatic widths again, nothing kept.
     cx.simulate_keystrokes("f10");
-    cx.simulate_input("remettre les largeurs");
+    cx.simulate_input("reset the column widths");
     cx.simulate_keystrokes("enter");
     let (now, chosen) = sheet.read_with(cx, |s, _| s.col_widths());
     assert_eq!(chosen, vec![None; 4]);

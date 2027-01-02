@@ -1,7 +1,3 @@
-//! Puts in one folder the licences that go with a package. For the app: ours, those of the fonts, of PDFium, of
-//! Parabloom and of the files built into it, and those of every crate in it and in `stacks-sync`, which goes with it.
-//! For `stacks-sync` alone: ours, and those of its crates.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -10,19 +6,14 @@ use std::{env, fs};
 
 use serde_json::Value;
 
-/// What a package holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Of {
-    /// The app, with `stacks-sync` beside it.
     App,
-    /// `stacks-sync` alone.
     Sync,
 }
 
-/// The files of this repository that go with every package, under the name they get.
 const OURS: [(&str, &str); 2] = [("LICENSE", "Stacks.txt"), ("NOTICE.md", "NOTICE.md")];
 
-/// Those of what only the app holds.
 const APP: [(&str, &str); 8] = [
     ("packaging/parabloom/licences.txt", "Parabloom.txt"),
     ("crates/platform/fonts/OFL-Inter.txt", "Inter.txt"),
@@ -30,12 +21,10 @@ const APP: [(&str, &str); 8] = [
     ("crates/platform/fonts/OFL-SpaceGrotesk.txt", "Space Grotesk.txt"),
     ("crates/library/src/csl/citeproc/CPAL-1.0.txt", "citeproc-js, CPAL 1.0.txt"),
     ("crates/library/src/csl/citeproc/LICENSE", "citeproc-js.txt"),
-    // Its own first lines name its authors and its licence, as those of the locale do.
     ("crates/library/src/csl/chicago-author-date.csl", "Chicago author-date style, CC BY-SA 3.0.csl"),
     ("crates/library/src/csl/locales-en-US.xml", "US English locale, CC BY-SA 3.0.xml"),
 ];
 
-/// How the licence files of a crate begin, in capitals.
 const NAMES: [&str; 6] = ["LICENSE", "LICENCE", "COPYING", "COPYRIGHT", "NOTICE", "UNLICENSE"];
 
 struct Part {
@@ -45,7 +34,6 @@ struct Part {
     folder: PathBuf,
 }
 
-/// Writes the folder `to`, made if it is not there. `pdfium`: where `cargo xtask pdfium` unpacked it, for the app.
 pub fn write(to: &Path, of: Of, pdfium: &Path) -> Result<(), String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().ok_or("no repository")?;
     fs::create_dir_all(to).map_err(|e| said(to, e))?;
@@ -92,8 +80,6 @@ fn cargo(root: &Path, args: &[&str]) -> Result<String, String> {
     String::from_utf8(out.stdout).map_err(|e| e.to_string())
 }
 
-/// The crates in the programs built for this machine, as `name v1.2.3`: neither those of the tests nor those that only
-/// help to build them.
 fn tree(root: &Path, of: Of) -> Result<String, String> {
     let mut args = vec!["tree", "--locked", "-e", "normal", "--prefix", "none", "-f", "{p}", "-p", "stacks-sync"];
     if of == Of::App {
@@ -102,7 +88,6 @@ fn tree(root: &Path, of: Of) -> Result<String, String> {
     cargo(root, &args)
 }
 
-/// Those of others, with what they say of their licence.
 fn crates(root: &Path, of: Of) -> Result<Vec<Part>, String> {
     let tree = tree(root, of)?;
     let used: BTreeSet<(&str, &str)> = tree
@@ -128,7 +113,6 @@ fn crates(root: &Path, of: Of) -> Result<Vec<Part>, String> {
     Ok(found)
 }
 
-/// Each crate with its licence and its source, then each text once, under the crates that have it.
 fn text(crates: &[Part]) -> Result<String, String> {
     let mut out =
         String::from("The crates built into Stacks, unmodified. The source of each is at the address given.\n\n");
@@ -163,7 +147,6 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let (app, sync) = (tree(root, Of::App).unwrap(), tree(root, Of::Sync).unwrap());
         let holds = |tree: &str, name: &str| tree.lines().any(|line| line.starts_with(&format!("{name} v")));
-        // The C code of sync's connections, and what only a window or a library needs.
         assert!(holds(&sync, "aws-lc-sys") && holds(&app, "aws-lc-sys"));
         assert!(["gpui", "pdfium-render", "rquickjs"].iter().all(|name| holds(&app, name) && !holds(&sync, name)));
     }

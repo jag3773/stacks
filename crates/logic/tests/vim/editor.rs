@@ -1,10 +1,7 @@
-//! The smallest editor that keeps the contract of `logic::vim`: it types, undoes, selects and holds a clipboard.
-
 use std::ops::Range;
 
 use logic::vim::{EditOp, Key, KeyCode, Mode, StrText, VimState, feed, parse_vimrc, rest, timeout};
 
-/// A text with `|` at the cursor, the keys, the text and cursor after them, and the mode.
 pub type Row = (&'static str, &'static str, &'static str, Mode);
 
 pub const N: Mode = Mode::Normal;
@@ -12,7 +9,6 @@ pub const I: Mode = Mode::Insert;
 pub const V: Mode = Mode::Visual;
 pub const L: Mode = Mode::VisualLine;
 
-/// Checks every row and tells all the wrong ones at once.
 pub fn check(rows: &[Row]) {
     let wrong: Vec<String> = rows
         .iter()
@@ -31,25 +27,20 @@ pub struct Editor {
     pub text: String,
     pub cursor: usize,
     pub state: VimState,
-    /// The mode the operations led to.
     pub mode: Mode,
     pub selection: Option<Range<usize>>,
     pub clipboard: String,
-    /// An insertion began and nothing changed yet.
     fresh_insertion: bool,
-    /// The searches and `:` commands asked for.
     pub asked: Vec<String>,
     undo: Vec<(String, usize)>,
     redo: Vec<(String, usize)>,
 }
 
-/// Splits `a|b` into the text `ab` and the cursor 1.
 pub fn marked(s: &str) -> (String, usize) {
     let at = s.find('|').expect("a | marks the cursor");
     (s.replacen('|', "", 1), at)
 }
 
-/// The keys of `dw<Esc>`.
 pub fn keys(s: &str) -> Vec<Key> {
     let names = [
         ("<Esc>", Key::named(KeyCode::Escape)),
@@ -103,7 +94,6 @@ impl Editor {
         self.apply(&ops);
     }
 
-    /// The text with `|` at the cursor.
     pub fn marked(&self) -> String {
         let mut s = self.text.clone();
         s.insert(self.state.head().unwrap_or(self.cursor), '|');
@@ -112,7 +102,6 @@ impl Editor {
 
     fn apply(&mut self, ops: &[EditOp]) {
         let before = (self.text.clone(), self.cursor);
-        // The change that opened an insertion and what was typed in it are one step.
         let joined = self.mode == Mode::Insert && !self.fresh_insertion;
         self.fresh_insertion = false;
         for op in ops {
@@ -152,7 +141,6 @@ impl Editor {
         }
     }
 
-    /// A key the state left to the editor.
     fn handle(&mut self, key: &Key) {
         let before = self.text[..self.cursor].chars().next_back().map_or(0, char::len_utf8);
         let typed = match key.code {

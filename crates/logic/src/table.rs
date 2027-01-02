@@ -1,10 +1,3 @@
-//! CSV/TSV tables: reading, editing and writing, with no dependency on GPUI.
-//!
-//! The decoded text is kept once (`Arc<String>`); only the record bounds are
-//! indexed (12 bytes each). Fields are parsed on
-//! demand. An edited row becomes "owned" (`Vec<String>`); the others
-//! are rewritten byte for byte from the source text.
-
 use crate::lang::tr;
 use std::borrow::Cow;
 use std::fmt::{self, Write as _};
@@ -12,13 +5,9 @@ use std::io::{self, Write};
 use std::ops::Range;
 use std::sync::Arc;
 
-/// Largest accepted size (index positions are `u32`).
 pub const MAX_BYTES: usize = 1 << 30;
-/// Size of the sample examined for detection.
 const SAMPLE: usize = 64 * 1024;
-/// Number of records examined to guess the delimiter.
 const SAMPLE_RECORDS: usize = 50;
-/// Write buffer flush threshold.
 const FLUSH: usize = 64 * 1024;
 
 pub const DELIMITERS: [u8; 6] = *b",;\t|: ";
@@ -34,8 +23,6 @@ pub fn delimiter_label(d: u8) -> &'static str {
         _ => tr("Other", "Autre"),
     }
 }
-
-// ───────────────────────── Encodings ─────────────────────────
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Encoding {
@@ -87,8 +74,6 @@ impl Encoding {
     }
 }
 
-/// Windows-1252, bytes 0x80..=0x9F. The five undefined bytes give the identical
-/// code point (U+0081…), which keeps the round trip lossless.
 const CP1252: [u16; 32] = [
     0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D,
     0x017D, 0x008F, 0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A,
@@ -125,13 +110,10 @@ fn detect_encoding(bytes: &[u8]) -> Encoding {
     }
 }
 
-/// `decode`, but `None` when the text is longer than `max` bytes: Latin-1 and UTF-16 grow when
-/// decoded, so the size of the file on disk does not bound the size of the text.
 pub fn decode_within(bytes: Vec<u8>, enc: Encoding, max: usize) -> Option<String> {
     Some(decode(bytes, enc)).filter(|text| text.len() <= max)
 }
 
-/// Whether reading the file in this encoding loses something of it: written back, it would not be the same file.
 pub fn loses(bytes: &[u8], enc: Encoding) -> bool {
     match enc {
         Encoding::Utf8 | Encoding::Utf8Bom => std::str::from_utf8(bytes).is_err(),
@@ -145,7 +127,6 @@ pub fn loses(bytes: &[u8], enc: Encoding) -> bool {
     }
 }
 
-/// Decodes losslessly, unless `loses` says otherwise: valid UTF-8 reuses the buffer (zero copy).
 pub fn decode(mut bytes: Vec<u8>, enc: Encoding) -> String {
     match enc {
         Encoding::Utf8 | Encoding::Utf8Bom => {
@@ -173,7 +154,6 @@ pub fn decode(mut bytes: Vec<u8>, enc: Encoding) -> String {
     }
 }
 
-/// Encodes `s` after `buf`, without BOM. Error: first character that cannot be represented.
 fn push_encoded(buf: &mut Vec<u8>, s: &str, enc: Encoding) -> Result<(), char> {
     match enc {
         Encoding::Utf8 | Encoding::Utf8Bom => buf.extend_from_slice(s.as_bytes()),
@@ -208,8 +188,6 @@ pub fn encode(text: &str, enc: Encoding) -> Result<Vec<u8>, char> {
     Ok(out)
 }
 
-// ───────────────────────── Detection ─────────────────────────
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Format {
     pub encoding: Encoding,
@@ -217,10 +195,6 @@ pub struct Format {
     pub header: bool,
 }
 
-/// Most plausible delimiter among `cands`, or `None`. For each candidate we
-/// count the fields of the first records (quotes respected); the winner is
-/// the one whose same field count (>1) comes back most often (at least
-/// `min_score` times), then the largest field count, then the leftmost.
 fn best_delimiter(text: &str, cands: &[u8], min_score: usize) -> Option<u8> {
     let mut end = text.len().min(SAMPLE);
     while !text.is_char_boundary(end) {
@@ -230,7 +204,7 @@ fn best_delimiter(text: &str, cands: &[u8], min_score: usize) -> Option<u8> {
     let mut best: Option<(usize, usize, u8)> = None;
     for &d in cands {
         let table = Table::parse(sample.to_string(), d);
-        let mut hist: Vec<(usize, usize)> = Vec::new(); // (fields, records)
+        let mut hist: Vec<(usize, usize)> = Vec::new();
         for r in 0..table.rows().min(SAMPLE_RECORDS) {
             let n = table.row(r).len();
             if n < 2 {
@@ -269,17 +243,12 @@ pub fn detect(bytes: &[u8]) -> Format {
     if encoding.is_utf16() {
         end &= !1;
     }
-    // A character cut at the end of the sample becomes U+FFFD: no effect on detection.
     let sample = decode(bytes[..end].to_vec(), encoding);
     let delimiter = detect_delimiter(&sample);
     let header = detect_header(&Table::parse(sample, delimiter));
     Format { encoding, delimiter, header }
 }
 
-// ───────────────────────── Fields ─────────────────────────
-
-/// Index of the closing quote of a field whose content starts at `i`
-/// (`b.len()` if it is never closed). `""` is an escaped quote.
 fn quote_close(b: &[u8], mut i: usize) -> usize {
     while i < b.len() {
         if b[i] == b'"' {
@@ -294,9 +263,6 @@ fn quote_close(b: &[u8], mut i: usize) -> usize {
     b.len()
 }
 
-/// End of the field starting at `i`: index of its delimiter, or `b.len()`.
-/// A quote opens a field only in first position; the rest after the
-/// closing quote is taken as is (lenient reading).
 fn field_end(b: &[u8], i: usize, d: u8) -> usize {
     let mut j = i;
     if b.get(i) == Some(&b'"') {
@@ -311,7 +277,6 @@ fn field_end(b: &[u8], i: usize, d: u8) -> usize {
     j
 }
 
-/// Content of a raw field: quotes removed, `""` becomes `"`.
 fn unquote(f: &str) -> Cow<'_, str> {
     let b = f.as_bytes();
     if b.first() != Some(&b'"') {
@@ -341,9 +306,6 @@ fn split_fields(s: &str, d: u8) -> Vec<Cow<'_, str>> {
     }
 }
 
-/// The `range` fields of a raw record, in a single pass; missing ones are empty.
-/// Reading cell by cell would reread everything before each one: on a row of thousands of
-/// columns, the time would be quadratic.
 fn fields_in(s: &str, d: u8, range: std::ops::Range<usize>) -> Vec<Cow<'_, str>> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(range.len());
@@ -382,7 +344,6 @@ fn nth_field(s: &str, d: u8, col: usize) -> Cow<'_, str> {
     unquote(&s[i..field_end(b, i, d)])
 }
 
-/// Appends a field, quoted if it contains the delimiter, `"` or a line break.
 fn push_field(out: &mut String, f: &str, d: u8) {
     if f.bytes().any(|c| c == d || matches!(c, b'"' | b'\n' | b'\r')) {
         out.push('"');
@@ -411,9 +372,6 @@ fn index(n: usize) -> u32 {
     u32::try_from(n).expect("table too large")
 }
 
-// ───────────────────────── Table ─────────────────────────
-
-/// A record: bounds in the source text (without line ending), or owned row.
 #[derive(Clone, Copy)]
 enum Rec {
     Raw(u32, u32),
@@ -424,17 +382,14 @@ enum Rec {
 pub struct Table {
     text: Arc<String>,
     recs: Vec<Rec>,
-    /// Edited rows; a deleted row leaves an empty `Vec` (no reuse).
     owned: Vec<Vec<String>>,
     delimiter: u8,
     eol: &'static str,
     final_newline: bool,
-    // ponytail: never shrinks after remove_rows/clear, an empty column may remain.
     cols: usize,
 }
 
 impl Table {
-    /// A single pass over the bytes. `text.len()` must be <= `MAX_BYTES`.
     pub fn parse(text: String, delimiter: u8) -> Table {
         assert!(text.len() <= MAX_BYTES, "file too large");
         let b = text.as_bytes();
@@ -509,9 +464,6 @@ impl Table {
         }
     }
 
-    /// Which columns hold only codes (numbers, dates, times, IDs) in the `sample` rows from `first`:
-    /// those are drawn in monospace so that they align, the others in the note's font. Empty cells
-    /// say nothing; a column with no value at all is text.
     pub fn code_columns(&self, first: usize, sample: usize) -> Vec<bool> {
         let mut seen = vec![false; self.cols];
         let mut codes = vec![true; self.cols];
@@ -526,9 +478,6 @@ impl Table {
         codes.iter().zip(&seen).map(|(&code, &any)| code && any).collect()
     }
 
-    /// Fields of the row; may be shorter than `cols()`.
-    /// The `cols` cells of the row, empty where the row is shorter: in a single pass,
-    /// whereas `cell` column by column would be quadratic on a very wide row.
     pub fn cells(&self, row: usize, cols: std::ops::Range<usize>) -> Vec<Cow<'_, str>> {
         match self.recs.get(row) {
             Some(&Rec::Raw(s, e)) => fields_in(self.raw(s, e), self.delimiter, cols),
@@ -548,7 +497,6 @@ impl Table {
         }
     }
 
-    /// Owned row (created, and the missing empty rows added, if needed).
     fn owned_row(&mut self, row: usize) -> &mut Vec<String> {
         while self.recs.len() <= row {
             self.recs.push(Rec::Owned(index(self.owned.len())));
@@ -575,7 +523,6 @@ impl Table {
         self.cols = self.cols.max(width);
     }
 
-    /// Inserts an empty row before `at` (`at <= rows()`).
     pub fn insert_row(&mut self, at: usize) {
         let at = at.min(self.recs.len());
         self.recs.insert(at, Rec::Owned(index(self.owned.len())));
@@ -594,7 +541,6 @@ impl Table {
         }
     }
 
-    /// Number of fields of row `row`.
     fn width_of(&self, row: usize) -> usize {
         match self.recs.get(row) {
             Some(&Rec::Raw(s, e)) => split_fields(self.raw(s, e), self.delimiter).len(),
@@ -603,11 +549,6 @@ impl Table {
         }
     }
 
-    /// Inserts `n` columns before `at`. `saved[r]` gives the cells of row `r` (an empty list: the
-    /// row had none); a row shorter than `at` with no cell to place has nothing to shift:
-    /// it stays as is on disk.
-    // ponytail: every row with cells to shift becomes owned in memory; on a file of
-    // hundreds of thousands of rows, the room of a copy of its fields.
     pub fn insert_cols(&mut self, at: usize, n: usize, saved: &[Vec<String>]) {
         let at = at.min(self.cols);
         for r in 0..self.recs.len() {
@@ -626,8 +567,6 @@ impl Table {
         self.cols += n;
     }
 
-    /// Removes the columns `range` and returns their cells, row by row (a row that had
-    /// none returns an empty list): enough to put them back as they were.
     pub fn remove_cols(&mut self, range: Range<usize>) -> Vec<Vec<String>> {
         let range = range.start..range.end.min(self.cols);
         let n = range.len();
@@ -645,10 +584,6 @@ impl Table {
         saved
     }
 
-    /// The columns `range` will start at `to` (counted once they are removed). A row that has
-    /// nothing as far right as the nearer of the two edges stays as is on disk.
-    // ponytail: a row shorter than the moved columns keeps, once moved back, empty
-    // cells at the end of the row (`5` becomes `5,,`): same cells, a few more bytes.
     pub fn move_cols(&mut self, range: Range<usize>, to: usize) {
         let near = range.start.min(to);
         for r in 0..self.recs.len() {
@@ -668,8 +603,6 @@ impl Table {
         self.cols = self.cols.max(to + range.len());
     }
 
-    /// Rows `start..start + perm.len()` take the order of `perm`: row `i` of the window
-    /// becomes the old `perm[i]`. Rows are neither read nor copied.
     pub fn reorder(&mut self, start: usize, perm: &[usize]) {
         let old: Vec<Rec> = self.recs[start..start + perm.len()].to_vec();
         for (i, &from) in perm.iter().enumerate() {
@@ -677,7 +610,6 @@ impl Table {
         }
     }
 
-    /// Writes as a stream: untouched rows byte for byte, edited rows serialized.
     pub fn write_to(&self, out: &mut impl Write, enc: Encoding) -> Result<(), WriteError> {
         let mut buf = Vec::with_capacity(FLUSH + 4096);
         buf.extend_from_slice(enc.bom());
@@ -693,7 +625,6 @@ impl Table {
                 }
             };
             push_encoded(&mut buf, text, enc).map_err(WriteError::Unrepresentable)?;
-            // A last empty row without line ending would vanish on rereading.
             if i < last || self.final_newline || text.is_empty() {
                 push_encoded(&mut buf, self.eol, enc).map_err(WriteError::Unrepresentable)?;
             }
@@ -706,13 +637,10 @@ impl Table {
         Ok(())
     }
 
-    /// Cheap copy for writing in the background: the source text is shared.
     pub fn snapshot(&self) -> Table {
         self.clone()
     }
 
-    /// Text of a selection (bounds clamped to the table). Rows separated by `\n`,
-    /// without a final `\n`.
     pub fn text_range(&self, rows: Range<usize>, cols: Range<usize>, style: Style) -> String {
         let rows = rows.start..rows.end.min(self.rows());
         let cols = cols.start..cols.end.min(self.cols);
@@ -728,8 +656,6 @@ impl Table {
         render(&grid, style)
     }
 }
-
-// ───────────────────────── Writing ─────────────────────────
 
 pub enum WriteError {
     Io(io::Error),
@@ -768,13 +694,9 @@ impl std::error::Error for WriteError {}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Style {
-    /// Tabs; clipboard.
     Tsv,
-    /// RFC 4180 with the given delimiter.
     Csv(u8),
-    /// `| a | b |` with a dash line after the first row.
     Markdown,
-    /// Array of objects, the first row gives the keys.
     Json,
 }
 
@@ -870,23 +792,13 @@ fn json_string(out: &mut String, s: &str) {
     out.push('"');
 }
 
-/// Grid of pasted text: tabs if present, otherwise a detected delimiter
-/// (`,` `;` `|` on at least two matching lines), otherwise a single column.
-/// Never a final empty row from the final `\n`.
 pub fn parse_grid(text: &str) -> Vec<Vec<String>> {
-    let delimiter = if text.contains('\t') {
-        b'\t'
-    } else {
-        // Neither space nor colon: pasting a sentence must not split it.
-        best_delimiter(text, &DELIMITERS[..4], 2).unwrap_or(b'\t')
-    };
+    let delimiter =
+        if text.contains('\t') { b'\t' } else { best_delimiter(text, &DELIMITERS[..4], 2).unwrap_or(b'\t') };
     let table = Table::parse(text.to_string(), delimiter);
     (0..table.rows()).map(|r| table.row(r).into_iter().map(Cow::into_owned).collect()).collect()
 }
 
-/// A value made to align: no space, only letters, digits and `- _ . , : / # + %`, and a digit
-/// somewhere (`-12`, `1,5`, `2026-01-31`, `08:30`, `A-1001`, `12%`; not `Paris`, `a@b.c`).
-// ponytail: `1 000` and `+33 6 12…` have a space, so their column stays text.
 pub fn is_code(value: &str) -> bool {
     value.chars().any(|c| c.is_ascii_digit())
         && value.chars().all(|c| c.is_ascii_alphanumeric() || "-_.,:/#+%".contains(c))
@@ -913,12 +825,12 @@ mod tests {
 
     #[test]
     fn says_which_encoding_loses_something() {
-        let accented = "Zoé,€\n";
+        let accented = "Zoë,€\n";
         for enc in Encoding::ALL.into_iter().filter(|enc| *enc != Encoding::Latin1) {
             assert!(!loses(&encode(accented, enc).unwrap(), enc), "{}", enc.label());
         }
         for (bytes, enc) in [
-            (&b"Zo\xe9,X"[..], Encoding::Utf8),
+            (&b"Zo\xeb,X"[..], Encoding::Utf8),
             (b"\xff\xfea\0,", Encoding::Utf16Le),
             (b"\xff\xfe\x00\xd8a\0", Encoding::Utf16Le),
             (b"\xfe\xff\xd8\x00\0a", Encoding::Utf16Be),
@@ -935,7 +847,7 @@ mod tests {
         assert_eq!(detect_encoding(b"\xFE\xFF\0a"), Encoding::Utf16Be);
         assert_eq!(detect_encoding("é€".as_bytes()), Encoding::Utf8);
         assert_eq!(detect_encoding(b"caf\xE9"), Encoding::Windows1252);
-        assert_eq!(detect_encoding(b"prix \x80 5"), Encoding::Windows1252);
+        assert_eq!(detect_encoding(b"cost \x80 5"), Encoding::Windows1252);
         assert_eq!(detect_encoding(b""), Encoding::Utf8);
     }
 
@@ -956,7 +868,6 @@ mod tests {
             assert!(bytes.starts_with(e.bom()));
             assert_eq!(decode(bytes, e), text, "{}", e.label());
         }
-        // Outside Latin1: only UTF-8, UTF-16 and Windows-1252 (for €).
         let euro = "5€ 😀";
         for e in [Encoding::Utf8, Encoding::Utf8Bom, Encoding::Utf16Le, Encoding::Utf16Be] {
             assert_eq!(decode(encode(euro, e).unwrap(), e), euro);
@@ -977,11 +888,9 @@ mod tests {
 
     #[test]
     fn decoded_text_longer_than_the_limit_is_refused() {
-        // Latin-1 `é` is one byte on disk and two once decoded.
         let bytes = vec![0xE9; 10];
         assert_eq!(decode_within(bytes.clone(), Encoding::Latin1, 20).map(|t| t.len()), Some(20));
         assert!(decode_within(bytes, Encoding::Latin1, 19).is_none());
-        // UTF-16 `€` (2 bytes) is three bytes in UTF-8.
         assert!(decode_within(vec![0xAC, 0x20, 0xAC, 0x20], Encoding::Utf16Le, 5).is_none());
         assert!(decode_within(Vec::new(), Encoding::Utf8, 0).is_some());
     }
@@ -1009,11 +918,10 @@ mod tests {
         assert_eq!(detect_delimiter("a\tb\tc\n1\t2\t3\n"), b'\t');
         assert_eq!(detect_delimiter("a|b|c\n1|2|3\n"), b'|');
         assert_eq!(detect_delimiter("a b c\n1 2 3\n"), b' ');
-        // The delimiter inside a quoted field does not count.
         assert_eq!(detect_delimiter("n;note\nx;\"a,b,c,d\"\ny;\"e,f\"\n"), b';');
         assert_eq!(
             detect_delimiter(
-                "rien
+                "nothing
 special
 "
             ),
@@ -1024,18 +932,18 @@ special
 
     #[test]
     fn header_detection() {
-        let t = table("nom,age\nbob,3\n", b',');
+        let t = table("name,age\nbob,3\n", b',');
         assert!(detect_header(&t));
         assert!(!detect_header(&table("bob,3\nann,4\n", b',')));
-        assert!(!detect_header(&table("nom,age\n", b',')), "a single line");
+        assert!(!detect_header(&table("name,age\n", b',')), "a single line");
         assert!(!detect_header(&table("1,5;2\nx,y\n", b';')), "decimal comma");
     }
 
     #[test]
     fn detect_whole_format() {
-        let bytes = "nom;ville\nzoé;Orléans\n".as_bytes();
+        let bytes = "name;town\nzoë;Málaga\n".as_bytes();
         assert_eq!(detect(bytes), Format { encoding: Encoding::Utf8, delimiter: b';', header: true });
-        let latin = b"nom;ville\nzo\xE9;Orl\xE9ans\n";
+        let latin = b"name;town\nzo\xEB;M\xE1laga\n";
         assert_eq!(detect(latin).encoding, Encoding::Windows1252);
         let utf16 = encode("a\tb\n1\t2\n", Encoding::Utf16Le).unwrap();
         let f = detect(&utf16);
@@ -1065,10 +973,8 @@ special
         assert_eq!(t.row(2).len(), 1);
         assert_eq!(t.cols(), 2);
         assert_eq!(table("a,\n", b',').row(0), vec!["a", ""]);
-        // Quote in the middle of a field: literal.
         let t = table("5\" pipe,x\nb,c\n", b',');
         assert_eq!((t.rows(), t.cell(0, 0).into_owned()), (2, "5\" pipe".to_string()));
-        // Quote never closed: up to the end.
         assert_eq!(table("a,\"b\nc", b',').rows(), 1);
     }
 
@@ -1078,7 +984,7 @@ special
             let mut t = table(src, b',');
             assert_eq!(text_of(&t), src);
             let v = t.cell(0, 0).into_owned();
-            t.set_cell(0, 0, v); // rewrites the 1st row, the rest untouched
+            t.set_cell(0, 0, v);
             assert_eq!(text_of(&t), src);
         }
         assert_eq!(table("a\r\nb\n", b',').eol, "\r\n");
@@ -1103,7 +1009,6 @@ special
         assert_eq!(t.cols(), 4);
         assert_eq!(t.cell(0, 1), "x,y");
         assert_eq!(text_of(&t), "a,\"x,y\"\n\"say \"\"hi\"\"\nnow\",d,,far\n");
-        // Identical rereading.
         let back = table(&text_of(&t), b',');
         assert_eq!(back.cell(1, 0), "say \"hi\"\nnow");
         assert_eq!(back.cell(0, 1), "x,y");
@@ -1119,7 +1024,7 @@ special
         t.set_cell(3, 0, "end".into());
         t.remove_rows(1..2);
         assert_eq!(text_of(&t), "a,b\nc,d\nend\n");
-        t.remove_rows(5..9); // out of bounds: no effect
+        t.remove_rows(5..9);
         assert_eq!(t.rows(), 3);
     }
 
@@ -1128,15 +1033,12 @@ special
         let text = "a,b,c\n1,2,3\n4\n,,\n";
         let mut t = table(text, b',');
         let flat = |t: &Table| (0..t.rows()).map(|r| t.row(r).join("|")).collect::<Vec<_>>().join("/");
-        // Inserting an empty column: the too-short row is not touched, an empty row gains its cell.
         t.insert_cols(1, 1, &[]);
         assert_eq!((flat(&t), t.cols()), ("a||b|c/1||2|3/4/|||".to_string(), 4));
         assert_eq!(written_text(&t), "a,,b,c\n1,,2,3\n4\n,,,\n");
-        // Removing it gives back the original file byte for byte.
         let saved = t.remove_cols(1..2);
         assert_eq!((flat(&t), t.cols()), ("a|b|c/1|2|3/4/||".to_string(), 3));
         assert_eq!(written_text(&t), text);
-        // Remove a full column, put it back: nothing changes, even for a shorter row.
         let mut t = table(text, b',');
         let took = t.remove_cols(1..3);
         assert_eq!((flat(&t), t.cols()), ("a/1/4/".to_string(), 1));
@@ -1144,7 +1046,6 @@ special
         assert_eq!((flat(&t), t.cols()), ("a|b|c/1|2|3/4/||".to_string(), 3));
         assert_eq!(written_text(&t), text);
         drop(saved);
-        // A column removed entirely: the last one stays (a table keeps one column).
         let mut one = table("x\ny\n", b',');
         one.remove_cols(0..1);
         assert_eq!(one.cols(), 1);
@@ -1154,16 +1055,13 @@ special
     fn columns_move_as_a_block() {
         let mut t = table("a,b,c,d\n1,2,3,4\n5\n", b',');
         t.move_cols(1..3, 0);
-        // The short row keeps its value in the same column, which has moved.
         assert_eq!(written_text(&t), "b,c,a,d\n2,3,1,4\n,,5\n");
-        // The reverse gesture gives back the same cells; the short row keeps two empty cells at the end.
         t.move_cols(0..2, 1);
         assert_eq!(written_text(&t), "a,b,c,d\n1,2,3,4\n5,,\n");
         t.move_cols(0..1, 3);
         assert_eq!(written_text(&t), "b,c,d,a\n2,3,4,1\n,,,5\n");
     }
 
-    /// By hand: `cargo test --release --locked big_table_columns -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn big_table_columns() {
@@ -1171,7 +1069,7 @@ special
         let text: String = std::iter::once("id,name,score\n".to_string())
             .chain((0..rows).map(|i| {
                 format!(
-                    "{},nom{},{}\n",
+                    "{},name{},{}\n",
                     (i * 7919) % rows,
                     i,
                     if i % 50 == 0 { String::new() } else { (i % 97).to_string() }
@@ -1206,7 +1104,6 @@ special
         let mut t = table("c\na\nb\nd\n", b',');
         t.reorder(1, &[1, 2, 0]);
         assert_eq!(written_text(&t), "c\nb\nd\na\n");
-        // The inverse permutation undoes.
         t.reorder(1, &[2, 0, 1]);
         assert_eq!(written_text(&t), "c\na\nb\nd\n");
         t.reorder(0, &[]);
@@ -1245,18 +1142,18 @@ special
 
     #[test]
     fn text_range_each_style() {
-        let t = table("nom,note\nbob,\"a|b\"\nann,\"x\ny\"\n", b',');
+        let t = table("name,note\nbob,\"a|b\"\nann,\"x\ny\"\n", b',');
         assert_eq!(t.text_range(1..3, 0..2, Style::Tsv), "bob\ta|b\nann\t\"x\ny\"");
-        assert_eq!(t.text_range(0..1, 0..2, Style::Tsv), "nom\tnote");
-        assert_eq!(t.text_range(0..2, 0..2, Style::Csv(b';')), "nom;note\nbob;a|b");
+        assert_eq!(t.text_range(0..1, 0..2, Style::Tsv), "name\tnote");
+        assert_eq!(t.text_range(0..2, 0..2, Style::Csv(b';')), "name;note\nbob;a|b");
         assert_eq!(t.text_range(1..2, 1..2, Style::Csv(b'|')), "\"a|b\"");
         assert_eq!(
             t.text_range(0..3, 0..2, Style::Markdown),
-            "| nom | note |\n| --- | --- |\n| bob | a\\|b |\n| ann | x y |"
+            "| name | note |\n| --- | --- |\n| bob | a\\|b |\n| ann | x y |"
         );
         assert_eq!(
             t.text_range(0..3, 0..2, Style::Json),
-            "[\n  {\"nom\": \"bob\", \"note\": \"a|b\"},\n  {\"nom\": \"ann\", \"note\": \"x\\ny\"}\n]"
+            "[\n  {\"name\": \"bob\", \"note\": \"a|b\"},\n  {\"name\": \"ann\", \"note\": \"x\\ny\"}\n]"
         );
         assert_eq!(t.text_range(0..1, 0..2, Style::Json), "[]");
         assert_eq!(t.text_range(0..0, 0..2, Style::Tsv), "");
@@ -1277,20 +1174,19 @@ special
         assert_eq!(parse_grid("a\tb\r\nc\td\r\n"), vec![vec!["a", "b"], vec!["c", "d"]]);
         assert_eq!(parse_grid("a,b\nc,\"d,e\"\n"), vec![vec!["a", "b"], vec!["c", "d,e"]]);
         assert_eq!(parse_grid("a;b;c\n1;2;3"), vec![vec!["a", "b", "c"], vec!["1", "2", "3"]]);
-        assert_eq!(parse_grid("bonjour"), vec![vec!["bonjour"]]);
-        assert_eq!(parse_grid("une phrase, avec virgule"), vec![vec!["une phrase, avec virgule"]]);
-        assert_eq!(parse_grid("deux mots\n"), vec![vec!["deux mots"]]);
+        assert_eq!(parse_grid("hello"), vec![vec!["hello"]]);
+        assert_eq!(parse_grid("one phrase, with comma"), vec![vec!["one phrase, with comma"]]);
+        assert_eq!(parse_grid("two words\n"), vec![vec!["two words"]]);
         assert!(parse_grid("").is_empty());
     }
 
     #[test]
     fn delimiter_labels_cover_all() {
         for d in DELIMITERS {
-            assert_ne!(delimiter_label(d), tr("Other", "Autre"));
+            assert_ne!(delimiter_label(d), "Other");
         }
     }
 
-    /// Resident memory of the process, in MB (Linux).
     fn rss_mb() -> f64 {
         std::fs::read_to_string("/proc/self/statm")
             .ok()
@@ -1298,8 +1194,6 @@ special
             .map_or(0.0, |pages| pages * 4096.0 / 1_048_576.0)
     }
 
-    /// Ceiling of one pass over a big table in the measurements by hand: generous, so that only a hang or a
-    /// complexity blow-up fails, never the noise of the machine.
     fn within(what: &str, took: std::time::Duration) {
         println!("{what}: {took:?}");
         assert!(took <= std::time::Duration::from_secs(60), "{what}: {took:?} is over a minute");
@@ -1311,7 +1205,7 @@ special
         let t0 = Instant::now();
         let mut s = String::with_capacity(48_000_000);
         for i in 0..1_000_000u32 {
-            writeln!(s, "{i},nom{},{}.5,\"a, b\",x{},ligne {},{},fin", i % 977, i % 31, i % 13, i % 7, i * 3).unwrap();
+            writeln!(s, "{i},name{},{}.5,\"a, b\",x{},line {},{},end", i % 977, i % 31, i % 13, i % 7, i * 3).unwrap();
         }
         let mb = s.len() as f64 / 1_048_576.0;
         println!("generation: {:?}, text {mb:.1} MB, RSS {:.0} MB", t0.elapsed(), rss_mb());
@@ -1364,26 +1258,21 @@ special
     #[test]
     fn a_column_of_codes_is_monospace_the_rest_is_text() {
         let t = table(
-            "id,name,amount,mixed,date,mail,empty,one\nA-1,Léa,\"-1,5\",12,2026-01-31,a@b.c,,x\nA-2,Zoé,3.25,mot,08:30,b@b.c,,\n,李雷,1000000,3,2026/2/3,c@b.c,,\n",
+            "id,name,amount,mixed,date,mail,empty,one\nA-1,Chloë,\"-1,5\",12,2026-01-31,a@b.c,,x\nA-2,Zoë,3.25,word,08:30,b@b.c,,\n,李雷,1000000,3,2026/2/3,c@b.c,,\n",
             b',',
         );
         let codes = t.code_columns(1, 200);
-        // The header names are words: they are skipped, not judged.
         assert_eq!(codes, [true, false, true, false, true, false, false, false]);
-        // With the header counted as a row, every column of words stays text.
         assert_eq!(t.code_columns(0, 200), [false; 8]);
-        // Only the sampled rows count: a word further down does not change the column.
         assert!(!t.code_columns(1, 2)[3]);
-        let long: String = (0..300).map(|i| format!("{i}\n")).chain(["mot\n".to_string()]).collect();
+        let long: String = (0..300).map(|i| format!("{i}\n")).chain(["word\n".to_string()]).collect();
         assert_eq!(table(&long, b',').code_columns(0, 200), [true]);
         assert_eq!(table(&long, b',').code_columns(0, 301), [false]);
-        // No data row, no table at all, one cell, an empty cell, spaces.
         assert_eq!(table("a,b\n", b',').code_columns(1, 200), [false, false]);
         assert!(table("", b',').code_columns(0, 200).is_empty());
         assert_eq!(table("7", b',').code_columns(0, 200), [true]);
         assert_eq!(table(" 7 \n\n", b',').code_columns(0, 200), [true]);
         assert_eq!(table("1 000\n", b',').code_columns(0, 200), [false]);
-        // Accents, fullwidth digits, emoji, `|`, `\`, a line break, words, a dash alone, nothing.
         for (value, code) in [
             ("-12", true),
             ("+3", true),

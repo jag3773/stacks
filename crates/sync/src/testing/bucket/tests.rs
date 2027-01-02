@@ -71,7 +71,6 @@ fn nothing_is_done_before_it_is_waited_on() {
     assert_eq!((bucket.calls(), bucket.keys().len()), (0, 0));
 }
 
-/// Two devices and more, each on its own thread, claim the numbers of one log.
 #[test]
 fn of_many_at_once_one_wins_each_name() {
     let bucket = MemoryBucket::new();

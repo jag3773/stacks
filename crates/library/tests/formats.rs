@@ -1,6 +1,3 @@
-//! The formats the inbox files, ported from the plugin's `formats.test.ts`. The readers are tested in
-//! `format_readers.rs`.
-
 use library::{
     formats::{FileInfo, InboxFormat, identifiers_of, inbox_format},
     identifiers::{Identifier, IdentifierKind::*},

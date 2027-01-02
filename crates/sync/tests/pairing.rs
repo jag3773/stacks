@@ -1,5 +1,3 @@
-//! Letting a device in, and taking one off.
-
 mod common;
 
 use common::{Device, converge, path, place, two};
@@ -16,7 +14,6 @@ fn invitation(host: &Device) -> String {
     host.engine().invite(place(), None).unwrap().to_text().unwrap()
 }
 
-/// Review focus 6.
 #[test]
 fn an_invitation_is_good_once_and_for_ten_minutes() {
     let desk = Device::first(&MemoryBucket::new());
@@ -48,8 +45,6 @@ fn an_invitation_holds_no_vault_key_and_survives_a_cut_line() {
     assert!(!json.windows(key.len()).any(|w| w == key));
 }
 
-/// The number differs as soon as another device answered: that is what the user compares. Nothing that gives it is told
-/// before the one device that can be let in is chosen.
 #[test]
 fn another_device_shows_another_number() {
     let desk = Device::first(&MemoryBucket::new());
@@ -62,19 +57,15 @@ fn another_device_shows_another_number() {
     let number = |joining: &Joining| block_on(joining.number(&desk.bucket, &desk.clock));
     let guest = block_on(desk.engine().asked(&made)).unwrap().unwrap();
     assert_eq!(number(&thief), Ok(Some(guest.number.clone())));
-    // Another that takes its place once the nonce is known changes nothing: the first was chosen.
     desk.bucket.remove(&find("/ask").unwrap());
     let mine = block_on(Joining::ask(parse(), "lap", &desk.bucket, &desk.chance)).unwrap();
     assert_ne!(number(&mine), number(&thief));
     assert_eq!(block_on(desk.engine().asked(&made)), Ok(Some(guest)));
-    // A nonce made to fit a number is not the one the code names.
     desk.bucket.put(&find("/nonce").unwrap(), &[7; 32]);
     assert!(matches!(number(&mine), Err(SyncError::Damaged(_))));
-    // And only the device that made the code can choose.
     assert!(matches!(block_on(desk.engine().asked(&parse())), Err(SyncError::Pairing(_))));
 }
 
-/// Someone who has the bucket and the invitation, but is not the device that made it.
 #[test]
 fn a_grant_of_someone_else_is_refused() {
     let desk = Device::first(&MemoryBucket::new());
@@ -88,7 +79,6 @@ fn a_grant_of_someone_else_is_refused() {
     assert!(matches!(block_on(joining.granted(&desk.bucket, &desk.clock)), Err(SyncError::Damaged(_))));
 }
 
-/// Review focus 7.
 #[test]
 fn a_device_taken_off_reads_and_writes_nothing_more() {
     let (desk, lap) = two();
@@ -104,18 +94,15 @@ fn a_device_taken_off_reads_and_writes_nothing_more() {
     lap.write("c.md", "from a device taken off");
     assert_eq!(lap.try_pass(), Err(SyncError::Revoked));
     assert_eq!(lap.folder.names(), ["a.md", "c.md"]);
-    // What came after is under a key it was not given.
     let keys = desk.secrets().keys.clone();
     assert_eq!(keys.len(), 2);
     assert!(old.keys.iter().all(|(epoch, _)| *epoch == 1));
     let piece = desk.state.saved().rows[&path("b.md")].there().unwrap().pieces[0].clone();
     assert_eq!(piece.epoch, 2);
-    // A device that joins later reads what was written under both keys.
     let new = Device::join(&tab, "new", 4);
     converge(&[&desk, &tab, &new]);
 }
 
-/// It still has its token and its old keys, and takes the next number with an entry of its own.
 #[test]
 fn what_a_device_taken_off_puts_in_the_log_changes_nothing() {
     let (desk, lap) = two();
@@ -146,7 +133,6 @@ fn what_a_device_taken_off_puts_in_the_log_changes_nothing() {
     assert_eq!(desk.state.saved().head.seq, head.seq + 2);
 }
 
-/// Killed anywhere between the yes and the keys, the same yes done again ends the work.
 #[test]
 fn letting_a_device_in_can_be_done_again() {
     for cut in 0..6 {
@@ -169,8 +155,6 @@ fn letting_a_device_in_can_be_done_again() {
     }
 }
 
-/// It still has its token: it deletes the entry that took it off, and writes on. A device that reads the log from its
-/// start holds the newer key, and is not fooled.
 #[test]
 fn a_device_taken_off_cannot_undo_it_for_one_that_starts_again() {
     let (desk, lap) = two();
@@ -194,7 +178,6 @@ fn a_device_taken_off_cannot_undo_it_for_one_that_starts_again() {
     assert_eq!(tab.folder.text("a.md").unwrap(), "a");
 }
 
-/// The same, by writing anything over that entry. What the others wrote since is under a key it brought.
 #[test]
 fn an_overwritten_removal_is_noticed_by_those_who_missed_it() {
     let (desk, lap) = two();
@@ -210,7 +193,6 @@ fn an_overwritten_removal_is_noticed_by_those_who_missed_it() {
     assert_eq!(tab.folder.text("a.md").unwrap(), "a");
 }
 
-/// The same, but in the place of that entry it puts a removal of its own, which has the same number of key.
 #[test]
 fn a_device_taken_off_cannot_take_off_the_one_that_did_it() {
     let (desk, lap) = two();

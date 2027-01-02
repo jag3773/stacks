@@ -1,5 +1,3 @@
-//! The commands about the devices of a vault. They work while `run` syncs the same folder.
-
 use std::time::Duration;
 
 use futures::executor::block_on;
@@ -11,10 +9,9 @@ use crate::{Done, args::Args, clean_name, settings, start::ask, text};
 
 pub fn invite(args: &Args) -> Done {
     let settings = settings(args)?;
-    let mut engine = setup::aside(&settings).map_err(text)?;
+    let mut engine = setup::engine_without_memory(&settings).map_err(text)?;
     let invitation = engine.invite(settings.place.clone(), None).map_err(text)?;
     let code = invitation.to_text().map_err(text)?;
-    // Alone on the standard output: it can be sent to a file, or to another program.
     say!("{code}");
     tell!(
         "{}",
@@ -45,12 +42,11 @@ pub fn invite(args: &Args) -> Done {
 }
 
 fn read(args: &Args) -> Result<Engine, String> {
-    let mut engine = setup::aside(&settings(args)?).map_err(text)?;
+    let mut engine = setup::engine_without_memory(&settings(args)?).map_err(text)?;
     block_on(engine.catch_up()).map_err(text)?;
     Ok(engine)
 }
 
-/// The start of a device's name in hexadecimal: enough to tell two devices of one name apart.
 fn short(member: &Member) -> String {
     member.id.to_string()[..8].to_owned()
 }

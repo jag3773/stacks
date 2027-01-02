@@ -1,15 +1,3 @@
-//! Citekeys, from a subset of Better BibTeX's formulas. The terms, joined by `+`:
-//!
-//! - `auth`: the first author's family name;
-//! - `authors(n)`: the first n family names, together;
-//! - `shorttitle(n, m)`: the first n significant words of the title, the first m with a capital;
-//! - `veryshorttitle`: `shorttitle(1, 1)`;
-//! - `title`: every significant word, with a capital;
-//! - `year`: four digits;
-//! - `"literal"` or `'literal'`: itself.
-//!
-//! A term but a literal may end with `.lower` or `.upper`.
-
 use logic::lang::tr;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
@@ -19,7 +7,6 @@ use crate::{
     traits::LibraryError,
 };
 
-/// What a citekey is made of. `authors` are family names in order, whole names for organizations.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CitekeyInput<'a> {
     pub title: &'a str,
@@ -27,7 +14,6 @@ pub struct CitekeyInput<'a> {
     pub year: Option<i32>,
 }
 
-/// Better BibTeX's own list of the words a title key leaves out.
 const SKIP: &str = "a ab aboard about above across after against al along amid among an and anti around as at before \
     behind below beneath beside besides between beyond but by d da das de del dell dello dei degli della delle dem den \
     der des despite die do down du during ein eine einem einen einer eines el en et except for from gli i il in inside \
@@ -35,7 +21,6 @@ const SKIP: &str = "a ab aboard about above across after against al along amid a
     than the through to toward towards un una unas uno unos under underneath une unlike until up upon versus via von \
     while with within without yet zu zum";
 
-/// Without accents, and with the letters that have no plain form spelled out.
 pub fn ascii_fold(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.nfkd().filter(|c| !is_combining_mark(*c)) {
@@ -59,13 +44,10 @@ pub fn ascii_fold(s: &str) -> String {
     out
 }
 
-/// In ASCII, letters and digits only.
 pub fn fold(s: &str) -> String {
     ascii_fold(s).chars().filter(char::is_ascii_alphanumeric).collect()
 }
 
-/// The words of a title, as Better BibTeX splits it. Apostrophes, hyphens and periods join ("Paul's" is
-/// "Pauls", "Amazon.com" is "Amazoncom"); spaces and any other punctuation split ("24:14" is "24", "14").
 pub fn title_words(title: &str) -> Vec<String> {
     let joined = title.replace(['\'', '\u{2019}', '\u{2bc}', '`', '.', '-', '\u{2010}', '\u{2011}'], "");
     re!(r"[^\p{L}\p{N}]+").split(&joined).map(fold).filter(|w| !w.is_empty()).collect()
@@ -82,7 +64,6 @@ fn capital(w: &str) -> String {
     chars.next().map(|first| first.to_ascii_uppercase()).into_iter().chain(chars).collect()
 }
 
-/// Family names keep periods and hyphens ("abbott-smith", "a.benwagner"), as in Better BibTeX.
 fn family_name(name: &str) -> String {
     ascii_fold(name).chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')).collect()
 }
@@ -97,21 +78,11 @@ pub enum Case {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Term {
     Literal(String),
-    /// The first `count` family names.
-    Authors {
-        count: usize,
-        case: Case,
-    },
-    /// The first `count` significant words of the title, the first `capitals` with a capital.
-    Title {
-        count: usize,
-        capitals: usize,
-        case: Case,
-    },
+    Authors { count: usize, case: Case },
+    Title { count: usize, capitals: usize, case: Case },
     Year,
 }
 
-/// Reads a formula. The error says, for the user, which term is not one.
 pub fn parse_pattern(pattern: &str) -> Result<Vec<Term>, LibraryError> {
     pattern.split('+').map(trim).filter(|raw| !raw.is_empty()).map(parse_term).collect()
 }
@@ -127,7 +98,6 @@ fn parse_term(raw: &str) -> Result<Term, LibraryError> {
     };
     let args: Vec<&str> =
         m.get(2).map_or("", |a| a.as_str()).split(',').map(trim).filter(|arg| !arg.is_empty()).collect();
-    // A count that is not a number takes nothing, as in the plugin.
     let arg =
         |i: usize, default: usize| args.get(i).map_or(default, |arg| arg.parse::<f64>().map_or(0, |n| n as usize));
     let case = match m.get(3).map(|c| c.as_str()) {
@@ -149,7 +119,6 @@ fn parse_term(raw: &str) -> Result<Term, LibraryError> {
     }
 }
 
-/// The citekey a formula gives, "untitled" when it gives nothing.
 pub fn generate_citekey(input: &CitekeyInput, pattern: &str) -> Result<String, LibraryError> {
     let cased = |s: String, case: Case| match case {
         Case::Kept => s,
@@ -177,7 +146,6 @@ pub fn generate_citekey(input: &CitekeyInput, pattern: &str) -> Result<String, L
     Ok(if out.is_empty() { "untitled".to_string() } else { out })
 }
 
-/// The first free key of `key`, `keya`, `keyb`… `keyz`, `keyaa`…, as Better BibTeX tells them apart.
 pub fn disambiguate(key: &str, taken: impl Fn(&str) -> bool) -> Result<String, LibraryError> {
     let letters = || (b'a'..=b'z').map(char::from);
     let two = letters().flat_map(|first| letters().map(move |second| format!("{key}{first}{second}")));
@@ -191,8 +159,6 @@ pub fn disambiguate(key: &str, taken: impl Fn(&str) -> bool) -> Result<String, L
         })
 }
 
-/// The family name a citekey uses, from "First Last", "Last, First", "{Organization}" or the name of an
-/// organization, which is used whole.
 pub fn family_from_full_name(name: &str) -> String {
     let family = family_of(&parse_name(name));
     if family.is_empty() { trim(name).to_string() } else { family }
