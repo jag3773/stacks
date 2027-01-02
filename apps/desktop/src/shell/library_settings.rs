@@ -73,8 +73,8 @@ impl LibraryRow {
 
 fn beside_plugin() -> &'static str {
     tr(
-        "The Stacks plugin is installed in this vault. Turn off its automatic processing in Obsidian first: both would act on the same files.",
-        "Le greffon Stacks est installé dans ce coffre. Désactivez d'abord son traitement automatique dans Obsidian : les deux agiraient sur les mêmes fichiers.",
+        "Stacks for Obsidian is installed in this vault. Turn off its automatic processing in Obsidian first: both would act on the same files.",
+        "Stacks for Obsidian est installé dans ce coffre. Désactivez d'abord son traitement automatique dans Obsidian : les deux agiraient sur les mêmes fichiers.",
     )
 }
 

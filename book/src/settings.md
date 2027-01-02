@@ -46,7 +46,7 @@ The **Library** section holds the settings of [the library](library.md): its fol
 - A value that cannot be used is not saved, and the line under it says why.
 - When another program changes the file, the page follows. If the file cannot be read, the page says so, the settings in use stay, and Stacks does not write over the file.
 
-**File, complete and export by itself** decides if Stacks may work on the library without being asked. When the Stacks plugin for Obsidian is installed in the vault it is off, because both would act on the same files. Turning it on then asks you first. Turn off the plugin's own automatic work before you do.
+**File, complete and export by itself** decides if Stacks may work on the library without being asked. When Stacks for Obsidian, the plugin, is installed in the vault it is off, because both would act on the same files. Turning it on then asks you first. Turn off the plugin's own automatic work before you do.
 
 The settings of citations say how [one is inserted](library.md#cite-a-source), and in which [style](library.md#bibliographies). Those of the bibliography file say [what is exported](library.md#export-for-pandoc-quarto-or-latex), and where.
 
