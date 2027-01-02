@@ -63,7 +63,7 @@ Type to find a command by what it does, then `Enter` runs it where you were. Any
 - A link per section sits at the top.
 - Type to search, by key or by effect (`ctrl+p`, `graph`). `Esc` empties the search, then closes.
 - Click the keys of a row to [change them](settings.md#changing-a-shortcut).
-- At its foot: the version of Stacks, and links to its source and to its Ko-fi page.
+- At its foot: the version of Stacks, and a link to its source.
 
 The full list is also in [Keyboard shortcuts](shortcuts.md).
 

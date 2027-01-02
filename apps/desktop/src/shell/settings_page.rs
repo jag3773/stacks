@@ -1156,7 +1156,6 @@ impl Shell {
                         .gap_1()
                         .child(link("guide", tr("User guide", "Guide"), GUIDE))
                         .child(link("github", "GitHub", env!("CARGO_PKG_REPOSITORY")))
-                        .child(link("kofi", tr("Support on Ko-fi", "Soutenir sur Ko-fi"), KOFI))
                         .into_any_element(),
                 )
             }

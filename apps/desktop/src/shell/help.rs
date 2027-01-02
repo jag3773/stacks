@@ -25,8 +25,6 @@ pub(super) struct KeyEdit {
     pub(super) issue: Option<KeyIssue>,
 }
 
-pub(super) const KOFI: &str = "https://ko-fi.com/T6T01WC5ZC";
-
 enum Looking {
     Sheet,
     Drawing,
@@ -496,8 +494,7 @@ impl Shell {
                 "Research library and Markdown notes app, in plain files you own.",
                 "Bibliothèque de recherche et notes Markdown, dans de simples fichiers qui vous appartiennent.",
             )))
-            .child(link("about-github", "code.svg", "GitHub", env!("CARGO_PKG_REPOSITORY")))
-            .child(link("about-kofi", "heart.svg", tr("Support on Ko-fi", "Soutenir sur Ko-fi"), KOFI));
+            .child(link("about-github", "code.svg", "GitHub", env!("CARGO_PKG_REPOSITORY")));
         let (inside, below) = if short { (Some(about), None) } else { (None, Some(about)) };
         div()
             .absolute()
