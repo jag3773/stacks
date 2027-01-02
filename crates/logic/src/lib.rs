@@ -33,6 +33,7 @@ pub mod prefs;
 pub mod rank;
 pub mod recall;
 pub mod relation;
+pub mod release;
 pub mod richtext;
 pub mod rows;
 pub mod search;

@@ -3669,6 +3669,7 @@ dependencies = [
 name = "logic"
 version = "0.1.0"
 dependencies = [
+ "ed25519-dalek",
  "regex",
  "roxmltree 0.20.0",
  "saphyr",
@@ -4884,6 +4885,7 @@ dependencies = [
  "mermaid-rs-renderer",
  "pdf-writer",
  "resvg 0.45.1",
+ "rustix",
  "rustls",
  "rustls-platform-verifier",
  "serde_json",
@@ -8732,6 +8734,8 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "getrandom 0.4.0",
+ "logic",
  "serde_json",
  "sha2 0.10.9",
 ]

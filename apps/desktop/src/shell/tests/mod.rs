@@ -80,6 +80,7 @@ mod table_open;
 mod tabs;
 mod tabs_in_view;
 mod two_editors;
+mod updates;
 mod vault_find;
 mod vault_health;
 mod vault_switch;

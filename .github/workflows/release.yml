@@ -14,6 +14,7 @@ on:
       - xtask/src/licences.rs
       - xtask/src/parabloom.rs
       - xtask/src/pdfium.rs
+      - xtask/src/signing.rs
   workflow_dispatch:
 
 permissions:
@@ -103,9 +104,39 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  sign:
+    if: github.ref_type == 'tag'
+    needs: macos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          ref: ${{ github.ref }}
+      - name: Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo build --locked -p xtask
+      - uses: actions/download-artifact@v4
+        with:
+          name: stacks-macos
+          path: dist
+      - name: Sign the update
+        env:
+          STACKS_UPDATE_KEY: ${{ secrets.STACKS_UPDATE_KEY }}
+        run: target/debug/xtask sign-update dist/stacks-macos.dmg "${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stacks-macos-signature
+          path: dist/stacks-macos.dmg.sig
+          if-no-files-found: error
+          retention-days: 14
+
   draft:
     if: github.ref_type == 'tag'
-    needs: [macos, sync-linux]
+    needs: [macos, sync-linux, sign]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

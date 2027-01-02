@@ -81,4 +81,8 @@ What was chosen, and why. Each can be changed by the owner. [design.md](design.m
 | Dependencies optimised in development builds | Text shaping and layout run in most tests |
 | `GIT_DEFAULT_HASH: sha256` in the workflows | This repository names its commits by SHA-256, and the checkout action assumes the older names |
 | The macOS image is signed ad hoc | There is no Apple Developer account, so it is not notarized |
+| Updates are signed with an Ed25519 key of our own | Anyone who can replace a file of a release can replace its sum too. A key that is not in the repository makes an automatic installation safe without an Apple Developer account, which would also take away the warning at the first launch |
+| What is signed is a statement: version, file name and sum | A signature of the file alone would let an older version, or another file, be served as the new one |
+| The key is a secret of the `release` environment, which only version tags reach | The release workflow also runs on branches, and those runs must not be able to sign |
+| `rustix` for the exchange of the two apps | It is in the lock file already, and offers the system's exchange of two names without `unsafe` |
 | `ExecStart=:` in the service of `stacks-sync` | The colon stops systemd from replacing a `$` in the name of the folder |

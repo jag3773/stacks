@@ -465,6 +465,14 @@ STACKS_VAULT=~/Vault-trial cargo nextest run -p stacks --release --run-ignored o
 
 The [performance page](../book/src/performance.md) has what was measured on Linux.
 
+## Releases and updates
+
+Pushing a tag `v<version>` runs the [release workflow](../.github/workflows/release.yml): it builds the packages, signs the macOS image with the update key, and makes a draft release. An image without its `.sig` file is never installed by the app, which then links to the download page. [Updates](../book/src/updates.md) says what the user sees.
+
+- **The keys.** `packaging/update-keys.txt` has the public keys the app accepts, one a line. The private one is the secret `STACKS_UPDATE_KEY` of the GitHub environment `release`, and a copy is kept offline. Signing fails when the secret matches no line.
+- **Changing the key.** `cargo xtask update-key <file>` makes one and prints its public half. Add that line, publish a release signed with the old key, then change the secret. Remove the old line in a later release: a copy of the app that never had the new line has to be updated by hand.
+- **A lost key** cannot be replaced from afar: every installed copy has to be updated by hand once. The same goes for a stolen one, which could sign for its thief until then.
+
 ## Safety tests
 
 | Test | Asserts |
@@ -510,6 +518,8 @@ Tests use made-up vaults and never ask the network anything. They cannot tell wh
 
 **The rest**
 
+- An update that cannot be installed at the moment of quitting is not told. The old version opens again, and downloads it again.
+- The app replaced by an update has to be on a disk that can exchange two names, as APFS and HFS+ do.
 - On Windows, and on disks that cannot exchange two files, another program's save between the last check and the rename is overwritten. It lasts some microseconds.
 - On Windows, and on disks with no rename that refuses a taken name (some network shares), the name is checked first: a file that another program makes in the microseconds before the rename is replaced.
 - On macOS and Windows, a folder outside the vault that is reached through a link is not watched: a change made there by another program is not seen at once.

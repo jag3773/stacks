@@ -286,8 +286,7 @@ fn an_update_waits_for_a_note_that_cannot_be_saved(cx: &mut TestAppContext) {
     store::vault::refuse_writes(&alpha, true);
     cx.simulate_keystrokes("secondary-end");
     cx.simulate_input(" added");
-    let release =
-        update::Release { version: "9.9.9".into(), asset: Some("file:///absent".into()), ..Default::default() };
+    let release = update::Release { version: "9.9.9".into(), asset: Some("file:///absent".into()) };
     shell.update_in(cx, |s, window, cx| {
         s.update = Some(release);
         s.install_update(window, cx);
@@ -296,8 +295,10 @@ fn an_update_waits_for_a_note_that_cannot_be_saved(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!shell.read_with(cx, |s, _| s.told(Tone::Failed, "Update failed")), "nor failed");
     assert!(shell.read_with(cx, |s, cx| s.pane().dirty && s.pane().editor.read(cx).text().ends_with(" added")));
-    shell.update_in(cx, |s, window, cx| s.installed(Ok(()), window, cx));
-    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Update installed") && s.update.is_none()));
+    let ready = update::Ready::of("9.9.9", &root.join("absent"), &root.join("absent.app"));
+    shell.update_in(cx, |s, window, cx| s.installed(Ok(ready), window, cx));
+    assert!(shell.read_with(cx, |s, _| s.told(Tone::Info, "Update ready") && s.update.is_none()));
+    assert!(shell.read_with(cx, |s, _| s.update_job.ready.is_some()), "it is installed at the next quit");
     assert!(shell.read_with(cx, |s, _| s.pane().dirty));
     store::vault::refuse_writes(&alpha, false);
 }

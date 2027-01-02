@@ -196,11 +196,13 @@ A view talks to the shell only through its events (`EditorEvent`, `SheetEvent`, 
   on screen until the new one is ready; a figure never exceeds 8,192 pixels a side or 16 million
   pixels. The viewer draws tiles of 512 pixels and keeps the last 64; a picture (`Source::Raster`)
   is not tiled, the graphics card draws it whole.
-- **Updates** (`platform/update.rs`): the latest release comes from the GitHub API through `curl`,
-  at most once a day, off the UI thread, and so does the download. Reading the answer and comparing
-  versions are pure functions with unit tests; swapping `Stacks.app` from a disk image is tested on a
-  real macOS by CI. `STACKS_RELEASES_API` points the check at a local `file://` release description,
-  to try an update without publishing one.
+- **Updates** (`platform/update.rs`, `platform/update/`): the latest release comes from the GitHub API
+  through `curl`, at most once a day, off the UI thread, and so does the download. `update::prepare`
+  checks the signed statement (`logic/release.rs`) and the sum, then copies the new `Stacks.app` beside
+  the installed one; `Ready::install` exchanges the two in one step, when the app quits. A kill at any
+  point leaves one whole app in place. Swapping from a disk image is tested on a real macOS by CI.
+  `STACKS_RELEASES_API` points the check at a local `file://` release description, to try an update
+  without publishing one: its files must be signed with a key of `packaging/update-keys.txt`.
 - **Startup**: the last note is read before the first frame, so the window appears with its content.
   Icons are embedded in the binary. `stacks mcp` never reaches that: `main` runs `mcp::run(&args)` and
   leaves before the window, one JSON-RPC message at a time, stdout reserved for the protocol.
