@@ -23,10 +23,12 @@ fn a_bibtex_import_creates_links_lists_and_reports() {
         "Dry run: nothing written",
         "## Problems in the file (1)",
         "`shorttitle`: 1 record (`doe2020`)",
+        "These fields aren't part of the citation record.",
     ] {
         assert!(preview.contains(line), "{line} in\n{preview}");
     }
     assert!(!preview.contains("Better BibTeX exports"), "no advice about Zotero");
+    assert!(!preview.contains("docs/"), "a vault has no such page: {preview}");
 
     let done = s.apply(&plan).unwrap();
     let doe = "References/doe2020.md";

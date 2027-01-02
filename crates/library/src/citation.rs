@@ -88,6 +88,23 @@ csl_item! {
     #[serde(rename = "abstract")] summary: String,
 }
 
+pub(crate) const TYPES: [&str; 14] = [
+    "book",
+    "chapter",
+    "article",
+    "paper",
+    "report",
+    "thesis",
+    "document",
+    "reference",
+    "webpage",
+    "video",
+    "audio",
+    "software",
+    "presentation",
+    "image",
+];
+
 pub(crate) fn csl_type(ours: &str, in_journal: bool) -> Option<&'static str> {
     Some(match ours {
         "book" => "book",
