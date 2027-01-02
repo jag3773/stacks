@@ -493,7 +493,7 @@ impl Shell {
             .child(logo(t))
             .child(format!("Stacks {}", env!("CARGO_PKG_VERSION")))
             .child(div().flex_1().min_w(t.px(200.)).text_color(t.soft).child(tr(
-                "Research library and Markdown notes, in plain files you own.",
+                "Research library and Markdown notes app, in plain files you own.",
                 "Bibliothèque de recherche et notes Markdown, dans de simples fichiers qui vous appartiennent.",
             )))
             .child(link("about-github", "code.svg", "GitHub", env!("CARGO_PKG_REPOSITORY")))

@@ -1,6 +1,6 @@
 # The library
 
-Stacks keeps your sources as notes: one note for each book, article or web page, in a folder of the vault (`References` at first). Its properties say who wrote it, when and where. Nothing is kept anywhere else, and the Stacks plugin for Obsidian reads the same notes.
+Stacks keeps your sources as notes: one note for each book, article or web page, in a folder of the vault (`References` at first). Its properties say who wrote it, when and where. Nothing is kept anywhere else, and Stacks for Obsidian, the plugin, reads the same notes.
 
 The side panel has two rows for it:
 
@@ -107,7 +107,7 @@ Without a network, a source waits and is tried again, less and less often.
 
 ## Work done without being asked
 
-While **File, complete and export by itself** is on in the settings, Stacks files the inbox, completes a source when you give it a DOI, an ISBN or an address, and follows the tablet folder. It waits until you have finished typing in the properties. If the Stacks plugin is installed in the vault, this starts off, so that they do not both do the same work. Two windows of Stacks on one vault do not either: the first one does it.
+While **File, complete and export by itself** is on in the settings, Stacks files the inbox, completes a source when you give it a DOI, an ISBN or an address, and follows the tablet folder. It waits until you have finished typing in the properties. If Stacks for Obsidian is installed in the vault, this starts off, so that they do not both do the same work. Two windows of Stacks on one vault do not either: the first one does it.
 
 Everything it does has a command too, so you can leave it off.
 
