@@ -20,7 +20,7 @@ Stacks downloads over HTTPS only, and checks the file against the SHA-256 sum th
 
 ## Privacy
 
-The check is the only network request the app makes for itself until you press **Update**. Looking up a source for the library asks the services that know it. It runs `curl` against `api.github.com/repos/jag3773/stacks/releases/latest`, which sees your IP address and the client name `stacks`, and nothing else. Without `curl`, or offline, nothing is shown.
+The check is the only network request the app makes for itself until you press **Update**. Looking up a source for the library asks the services that know it. It runs `curl` against `api.github.com/repos/thinkwithstacks/stacks/releases/latest`, which sees your IP address and the client name `stacks`, and nothing else. Without `curl`, or offline, nothing is shown.
 
 ## Controls
 
