@@ -6,7 +6,7 @@ use std::{
 use logic::{lang::tr, path::VaultPath};
 use platform::atomic::{allowed, name_key, sync_dir};
 
-use super::{Before, Result, Spot, Sum, carry::carry, holding, step};
+use super::{Before, Result, Sight, Spot, Sum, carry::carry, holding, step};
 use crate::{
     clean::clean_folder,
     error::StoreError,
@@ -24,8 +24,8 @@ pub(super) struct Target {
 }
 
 impl Vault {
-    pub fn rename_holding(&self, from: &VaultPath, to: &VaultPath, sum: &Sum) -> Result<Stamp> {
-        self.rename_if(from, to, |at| holding(at, sum))
+    pub fn rename_holding(&self, from: &VaultPath, to: &VaultPath, sum: &Sum) -> Result<Sight> {
+        self.rename_if(from, to, |at| holding(at, sum)).map(|stamp| self.sight_of(to, stamp))
     }
 
     pub fn trash_holding(&self, p: &VaultPath, sum: &Sum) -> Result<()> {

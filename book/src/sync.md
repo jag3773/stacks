@@ -52,7 +52,7 @@ Each device has its own list of rules, one a line. Capitals do not count: `Draft
 | `larger:50MB` | large files |
 | `!Drafts/keep.md` | nothing: brings back what a rule above it left out |
 
-What you change counts once you press Enter or **Done**; Escape leaves the rules as they were. What the rules let through is sent at once, and cannot be taken back from the bucket.
+A sync that runs without a window follows new rules within a few seconds. What you change counts once you press Enter or **Done**; Escape leaves the rules as they were. What the rules let through is sent at once, and cannot be taken back from the bucket.
 
 The list starts with `.git`, `.trash/`, `.obsidian/` and temporary files. They are rules like the others: change or remove them. Stacks warns you if you remove the one for `.git`, because two devices that write in one repository soon damage it.
 
@@ -94,11 +94,11 @@ Devices added with a code have the key of the one that made the code. So the ord
 2. On each device that stays, this one included, open **Settings**, **Sync & backup**, **Change the access key…**, and give the new one. Without a window: `stacks-sync reconnect`, once the sync of the folder is stopped.
 3. At your provider, delete the old key.
 
-Nothing changes on a device if the new key does not open the vault. One you forgot says that the bucket refused the access key: give it the new one then.
+Nothing changes on a device if the new key does not open the vault, or if the bucket lacks the last changes the device has seen. One you forgot says that the bucket refused the access key: give it the new one then.
 
 ### Stop syncing
 
-Leaving a vault erases its keys from this device. Your files stay. On the last device, nobody can open the bucket any more, and what was only there is lost, such as files a rule left out and you then deleted. Stacks warns you before.
+Leaving a vault erases its keys from this device. Your files stay. A device that left, or that you lost, is still in the list, so make sure that another one syncs before you leave. On the last device, nobody can open the bucket any more, and what was only there is lost, such as files a rule left out and you then deleted. Stacks asks you before.
 
 ### Without a window: `stacks-sync`
 
@@ -109,7 +109,7 @@ stacks-sync join ~/Notes            # asks for the code of another device
 stacks-sync run ~/Notes             # syncs until it is stopped
 ```
 
-`stacks-sync init` makes a new vault, `invite` adds a device, `once` syncs once and ends, `status` says where things are. `stacks-sync --help` lists everything, and the options that choose files: `--exclude Drafts/`, `--include-type pdf`, `--max-size 50MB`.
+`stacks-sync init` makes a new vault, `invite` adds a device, `once` syncs once and ends, with an error if a file or a folder could not be synced, `status` says where things are. `stacks-sync --help` lists everything, and the options that choose files: `--exclude Drafts/`, `--include-type pdf`, `--max-size 50MB`.
 
 A computer with no keychain needs `--key-file`: the keys go to a file only you can read. To start with the computer, with systemd:
 

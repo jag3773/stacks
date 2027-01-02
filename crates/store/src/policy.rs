@@ -1,9 +1,6 @@
 use std::path::Path;
 
-use logic::{
-    path::VaultPath,
-    sync::filter::{self, Rules},
-};
+use logic::{path::VaultPath, sync::filter::Rules};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Profile {
@@ -71,7 +68,7 @@ impl ScanPolicy {
             return match () {
                 () if pruned(rules, &if entry.folder { path.clone() } else { path.parent() }) => Verdict::Skip,
                 () if entry.folder => Verdict::Index,
-                () if may_sync(rules, path) => Verdict::ListOnly,
+                () if rules.may_sync(path) => Verdict::ListOnly,
                 () => Verdict::Skip,
             };
         }
@@ -111,10 +108,6 @@ pub(crate) fn pruned(rules: &Rules, folder: &VaultPath) -> bool {
         at = at.parent();
     }
     false
-}
-
-pub(crate) fn may_sync(rules: &Rules, file: &VaultPath) -> bool {
-    [0, u64::MAX].iter().any(|size| rules.judge(file, *size) == filter::Verdict::Synced)
 }
 
 #[cfg(test)]

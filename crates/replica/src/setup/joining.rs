@@ -42,7 +42,7 @@ impl Waiting {
         let Some(secrets) = block_on(self.joining.granted(&*self.bucket, &SystemClock))? else { return Ok(None) };
         let keys = keys(&self.wish.root, secrets.vault, self.wish.keys);
         let kept = keys.keep(&secrets).map_err(SyncError::Keys);
-        let settings = kept.and_then(|()| settle(&self.wish, self.place.clone(), &secrets));
+        let settings = kept.and_then(|()| settle(&self.wish, self.place.clone(), &secrets, true));
         let settings = settings.inspect_err(|_| keys.forget_later())?;
         drop(self.lock.lock().unwrap_or_else(PoisonError::into_inner).take());
         block_on(self.joining.clear(&*self.bucket)).ok();

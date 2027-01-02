@@ -8,7 +8,7 @@ use std::{
 };
 
 use futures::executor::block_on;
-use logic::{path::VaultPath, sync::filter::Rules};
+use logic::path::VaultPath;
 use store::watch::{Seen, Watch, watch};
 use sync::{
     BucketError, FolderError, SyncError,
@@ -17,7 +17,7 @@ use sync::{
 };
 
 use super::{Board, Message, Phase};
-use crate::{SystemClock, VaultFolder};
+use crate::{SystemClock, VaultFolder, following::Following};
 
 const GATHER: Duration = Duration::from_millis(1_500);
 pub const POLL: Duration = Duration::from_secs(5);
@@ -38,7 +38,7 @@ struct Times {
 pub(super) struct Loop {
     engine: Engine,
     folder: VaultFolder,
-    rules: Rules,
+    following: Following,
     board: Board,
     sender: Sender<Message>,
     wait: Duration,
@@ -51,14 +51,14 @@ impl Loop {
     pub(super) fn new(
         engine: Engine,
         folder: VaultFolder,
-        rules: Rules,
+        following: Following,
         board: Board,
         sender: Sender<Message>,
     ) -> Loop {
         Loop {
             engine,
             folder,
-            rules,
+            following,
             board,
             sender,
             wait: AGAIN,
@@ -99,13 +99,6 @@ impl Loop {
                     work(&mut self.engine);
                     continue;
                 }
-                Ok(Message::Rules(rules)) => {
-                    self.engine.set_rules(rules.clone());
-                    self.rules = rules;
-                    watched = self.watch();
-                    (times.whole, stopped) = (Instant::now(), false);
-                    self.begin();
-                }
                 Ok(Message::Now { deletions: sure }) => {
                     if sure {
                         self.engine.confirm_missing();
@@ -117,6 +110,11 @@ impl Loop {
                 Err(RecvTimeoutError::Timeout) => {}
             }
             let now = Instant::now();
+            let followed = self.following.follow(&mut self.engine);
+            if matches!(followed, Ok(Some(_))) {
+                watched = self.watch();
+                (times.whole, stopped) = (now, false);
+            }
             let (whole, due) = (times.whole <= now, times.paths.is_some_and(|t| t <= now));
             let calm = whole || times.again.is_some_and(|t| t <= now);
             if !(whole || due || calm || times.poll <= now) {
@@ -130,7 +128,7 @@ impl Loop {
                 true => Ask { brief: true, ..Ask::everything() },
                 false => Ask { brief: true, ..Ask::some(taken.iter().cloned().collect()) },
             };
-            let done = block_on(self.engine.pass(&ask));
+            let done = followed.and_then(|_| block_on(self.engine.pass(&ask)));
             let now = Instant::now();
             let more = done.as_ref().is_ok_and(|report| report.more);
             times.poll = if more { now } else { now + POLL };
@@ -202,7 +200,7 @@ impl Loop {
 
     fn watch(&self) -> Option<Watch> {
         let sender = self.sender.clone();
-        let vault = self.folder.watched(&self.rules).ok()?;
+        let vault = self.folder.watched(self.engine.rules()).ok()?;
         watch(&vault, &[], move |seen| drop(sender.send(Message::Seen(seen))))
     }
 
@@ -223,7 +221,8 @@ impl Loop {
                 None => (status.problems, status.skipped) = (report.problems, report.skipped),
                 Some(_) => {
                     let new = |path: &VaultPath| report.problems.iter().any(|new| new.path == *path);
-                    status.problems.retain(|old| self.engine.is_refused(&old.path) && !new(&old.path));
+                    let pending = |path: &VaultPath| self.engine.is_refused(path) || self.again.contains(path);
+                    status.problems.retain(|old| pending(&old.path) && !new(&old.path));
                     status.problems.extend(report.problems);
                 }
             }

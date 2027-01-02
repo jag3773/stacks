@@ -40,8 +40,8 @@ fn two_that_run_follow_each_other() {
     let busy = desk.fails("once", &[]);
     assert!(busy.contains("another program is syncing this folder"), "{busy}");
     assert!(desk.ok("status", &[]).contains("Files: 1"), "the state is read all the same");
-    for command in ["reconnect", "leave"] {
-        assert!(desk.fails(command, &[]).contains("another program is syncing this folder"), "{command}");
+    for (command, options) in [("reconnect", &[][..]), ("leave", &["--yes"])] {
+        assert!(desk.fails(command, options).contains("another program is syncing this folder"), "{command}");
     }
     let _three = start(&desk);
     std::thread::sleep(std::time::Duration::from_secs(1));
@@ -156,7 +156,7 @@ fn a_folder_is_left_with_its_files() {
     let dir = TempDir::new("sync-cli-leave");
     let (desk, _) = pair(&dir);
     assert!(desk.fails("init", &["--folder-bucket", dir.to_str().unwrap()]).contains("synced already"));
-    desk.ok("leave", &[]);
+    desk.ok("leave", &["--yes"]);
     assert_eq!(desk.read("Daily/today.md").unwrap(), "first\n");
     assert!(desk.fails("once", &[]).contains("is not synced"));
 }

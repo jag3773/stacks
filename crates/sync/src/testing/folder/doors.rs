@@ -65,6 +65,7 @@ impl MemoryFolder {
         for folder in disk.blind.iter().filter(|folder| !pruned(rules, folder)) {
             if paths.iter().any(|p| folder.is_in(p) || p.is_in(folder)) {
                 seen.blind.push(folder.clone());
+                seen.unread.push(folder.clone());
             }
         }
         for (p, file) in disk.files.iter().filter(|(p, _)| paths.iter().any(|asked| p.is_in(asked))) {
@@ -230,8 +231,8 @@ impl Staged for Filling {
                     disk.expect(&path, hash).map_err(|_| FolderError::Changed(path.clone()))?;
                 }
             }
-            let inode = disk.new_inode();
-            let look = Look { size: bytes.len() as u64, mtime_ns: mtime.saturating_mul(1_000_000), inode };
+            let (inode, changed_ns) = (disk.new_inode(), disk.now_ns());
+            let look = Look { size: bytes.len() as u64, mtime_ns: mtime.saturating_mul(1_000_000), inode, changed_ns };
             if let Some(old) = disk.files.insert(path.clone(), File { bytes: bytes.into(), look }) {
                 disk.replaced.push((path.clone(), old.bytes.to_vec()));
             }

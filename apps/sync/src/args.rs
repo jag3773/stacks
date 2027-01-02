@@ -24,7 +24,7 @@ fn takes(command: &str) -> Option<Takes> {
 const VALUED: [&str; 6] = ["endpoint", "bucket", "region", "folder-bucket", "name", "device"];
 const ALONE: [&str; 6] = ["key-file", "allow-classical", "no-default-excludes", "confirm-deletions", "yes", "reset"];
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Args {
     pub command: String,
     pub plain: Vec<OsString>,

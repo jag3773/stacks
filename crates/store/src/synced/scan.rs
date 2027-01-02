@@ -11,11 +11,11 @@ use logic::{
     sync::filter::{Rules, Verdict},
 };
 
-use super::{Result, Spot};
+use super::{Result, Sight, Spot};
 use crate::{
     clean,
     files::Vault,
-    policy::{may_sync, pruned},
+    policy::pruned,
     stamp::Stamp,
     walk::{WalkReport, children, device},
 };
@@ -24,8 +24,9 @@ const TRIES: u32 = 5;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Found {
-    pub files: Vec<(VaultPath, Stamp)>,
+    pub files: Vec<(VaultPath, Sight)>,
     pub blind: Vec<VaultPath>,
+    pub unread: Vec<VaultPath>,
     pub skipped: Vec<String>,
     pub disks: Vec<VaultPath>,
 }
@@ -52,7 +53,7 @@ impl Vault {
                 continue;
             }
             if self.add(&mut scan, path).is_err() {
-                scan.found.blind.push(path.clone());
+                scan.found.miss(path);
             }
             if scan.folders.last().is_some_and(|(folder, _)| folder == path) {
                 entered.insert(path);
@@ -70,6 +71,13 @@ impl Vault {
             Spot::Other(_) => scan.skip(path, special()),
         }
         Ok(())
+    }
+}
+
+impl Found {
+    fn miss(&mut self, folder: &VaultPath) {
+        self.blind.push(folder.clone());
+        self.unread.push(folder.clone());
     }
 }
 
@@ -99,10 +107,11 @@ impl Scan<'_> {
                     std::thread::sleep(Duration::from_millis(1 << tried));
                     continue;
                 }
-                _ => once.found.blind.push(folder.clone()),
+                _ => once.found.miss(folder),
             }
             self.found.files.append(&mut once.found.files);
             self.found.blind.append(&mut once.found.blind);
+            self.found.unread.append(&mut once.found.unread);
             self.found.skipped.append(&mut once.found.skipped);
             self.found.disks.append(&mut once.found.disks);
             self.folders.append(&mut once.folders);
@@ -157,13 +166,13 @@ impl Scan<'_> {
     }
 
     fn file(&mut self, path: VaultPath, meta: &fs::Metadata) {
-        if self.rules.judge(&path, meta.len()) == Verdict::Synced {
-            self.found.files.push((path, Stamp::of(meta)));
+        if !clean::is_staging(path.name()) && self.rules.judge(&path, meta.len()) == Verdict::Synced {
+            self.found.files.push((path, Sight::of(meta)));
         }
     }
 
     fn skip(&mut self, path: &VaultPath, why: &str) {
-        if may_sync(self.rules, path) && !self.rules.prunes(path) {
+        if self.rules.may_sync(path) && !self.rules.prunes(path) {
             self.found.skipped.push(colon(path, why));
         }
     }

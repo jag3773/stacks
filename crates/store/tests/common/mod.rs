@@ -140,7 +140,13 @@ pub fn sum(bytes: impl AsRef<[u8]>) -> [u8; 32] {
     Sha256::digest(bytes).into()
 }
 
-pub fn receive(vault: &Vault, at: &str, text: &str, over: Option<&str>, ms: i64) -> Result<store::Stamp, StoreError> {
+pub fn receive(
+    vault: &Vault,
+    at: &str,
+    text: &str,
+    over: Option<&str>,
+    ms: i64,
+) -> Result<store::synced::Sight, StoreError> {
     let mut file = vault.stage(&path(at))?;
     file.write_all(text.as_bytes()).unwrap();
     file.place(over.map(sum).as_ref(), ms)

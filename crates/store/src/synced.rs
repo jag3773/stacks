@@ -31,6 +31,32 @@ type Result<T> = std::result::Result<T, StoreError>;
 
 pub type Sum = [u8; 32];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sight {
+    pub size: u64,
+    pub mtime_ns: i64,
+    pub inode: u64,
+    pub changed_ns: i64,
+}
+
+impl Sight {
+    fn of(meta: &fs::Metadata) -> Sight {
+        #[cfg(unix)]
+        let changed_ns = {
+            use std::os::unix::fs::MetadataExt;
+            meta.ctime().saturating_mul(1_000_000_000).saturating_add(meta.ctime_nsec())
+        };
+        #[cfg(not(unix))]
+        let changed_ns = 0;
+        let Stamp { size, mtime_ns, inode } = Stamp::of(meta);
+        Sight { size, mtime_ns, inode, changed_ns }
+    }
+
+    fn stamp(&self) -> Stamp {
+        Stamp { size: self.size, mtime_ns: self.mtime_ns, inode: self.inode }
+    }
+}
+
 enum Spot {
     Absent,
     Folder,
@@ -56,11 +82,17 @@ impl Vault {
         on(&at).is_some_and(|disk| at.parent().and_then(on) != Some(disk))
     }
 
-    pub fn look(&self, p: &VaultPath) -> Result<Option<Stamp>> {
+    pub fn look(&self, p: &VaultPath) -> Result<Option<Sight>> {
         Ok(match self.spot(p)? {
             Spot::Absent | Spot::Folder => None,
-            Spot::File(_, meta) | Spot::Link(meta) | Spot::Other(meta) => Some(Stamp::of(&meta)),
+            Spot::File(_, meta) | Spot::Link(meta) | Spot::Other(meta) => Some(Sight::of(&meta)),
         })
+    }
+
+    fn sight_of(&self, p: &VaultPath, stamp: Stamp) -> Sight {
+        let Stamp { size, mtime_ns, inode } = stamp;
+        let now = self.look(p).ok().flatten().filter(|now| now.stamp() == stamp);
+        now.unwrap_or(Sight { size, mtime_ns, inode, changed_ns: 0 })
     }
 
     pub fn open_file(&self, p: &VaultPath) -> Result<fs::File> {

@@ -13,14 +13,18 @@ use serde_json::{Map, Value};
 
 pub use self::judge::{Read, read};
 use crate::{
-    crypto::{identity::Identity, seal::Hasher},
-    doors::Chance,
+    crypto::{
+        identity::Identity,
+        seal::{Hasher, sha256},
+    },
+    doors::{Bucket, Chance},
     error::SyncError,
-    model::{DeviceId, Epoch, Hash, Member, Roster, Secrets, VaultId, Version},
+    model::{DeviceId, Epoch, Hash, Head, Member, Roster, Secrets, VaultId, Version},
     signed::{ENTRY, Spot, path},
 };
 
 pub const MOST_FILES: usize = 1000;
+pub(crate) const MOST_ENTRY: u64 = 64 << 20;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileChange {
@@ -68,6 +72,11 @@ pub struct Entry {
 
 pub fn key(vault: &VaultId, seq: u64) -> String {
     format!("stacks/{vault}/log/{seq:010}")
+}
+
+pub async fn holds(bucket: &dyn Bucket, vault: &VaultId, head: Head) -> Result<bool, SyncError> {
+    let bytes = bucket.read(&key(vault, head.seq), None, MOST_ENTRY).await?;
+    Ok(bytes.is_some_and(|bytes| sha256(&bytes) == head.chain))
 }
 
 pub fn write(entry: &Entry, secrets: &Secrets, id: &Identity, chance: &dyn Chance) -> Result<Vec<u8>, SyncError> {

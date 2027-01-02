@@ -165,7 +165,13 @@ pub fn leave(args: &Args) -> Done {
     if !args.has("yes") {
         let sure = tr("Add --yes if you are sure.", "Ajoutez --yes si vous êtes sûr.");
         match &last {
-            Ok(false) => {}
+            Ok(false) => {
+                let text = tr(
+                    "this folder forgets the vault's keys. Other devices are listed, but one that was lost, or that left, is listed still: make sure that one of them syncs. Without any, nobody can open what is in the bucket.",
+                    "ce dossier oublie les clés du coffre. D'autres appareils sont listés, mais un appareil perdu ou parti l'est encore : vérifiez que l'un d'eux synchronise. Sans aucun, personne ne peut ouvrir ce qui est dans le bucket.",
+                );
+                return Err(format!("{text} {sure}"));
+            }
             Ok(true) => {
                 let text = tr(
                     "this is the only device of the vault: once its keys are erased, nobody can open what is in the bucket, and files that are left out or deleted here are lost.",

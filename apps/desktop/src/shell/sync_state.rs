@@ -241,6 +241,7 @@ mod tests {
             place: ::sync::bucket::s3::Place { endpoint: endpoint.into(), bucket: "b".into(), region: "auto".into() },
             name: String::new(),
             rules: Vec::new(),
+            unapplied: Vec::new(),
             classical: false,
             keys: replica::settings::KeysIn::File,
             on: true,

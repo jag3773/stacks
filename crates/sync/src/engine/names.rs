@@ -46,7 +46,7 @@ impl Engine {
         let (old, new) = (self.row(from), self.row(to));
         let Some(Local { hash, .. }) = old.local else { return Ok(()) };
         let look = self.doors.folder.rename(from, to, hash)?;
-        let local = Some(Local::new(look, hash, self.doors.clock.now_ms()));
+        let local = Some(Local::placed(look, hash, self.doors.clock.now_ms()));
         let rows = vec![(from.clone(), agreed(Row { local: None, ..old })), (to.clone(), agreed(Row { local, ..new }))];
         self.commit(Changes { rows, ..Changes::default() })?;
         self.relettered = letters(from, to).filter(|[old, new]| self.followed(old, new));

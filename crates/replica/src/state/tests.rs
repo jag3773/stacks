@@ -28,7 +28,7 @@ fn piece(n: u64) -> Piece {
 
 fn row(n: u64) -> Row {
     let version = Version { hash: hash(n), size: n, mtime: -5, pieces: vec![piece(n)] };
-    let look = Look { size: n, mtime_ns: i64::MIN, inode: u64::MAX };
+    let look = Look { size: n, mtime_ns: i64::MIN, inode: u64::MAX, changed_ns: 3 };
     Row {
         local: Some(Local { look, hash: hash(n), settled: true }),
         agreed: Some(version.clone()),
@@ -66,6 +66,7 @@ fn what_is_saved_is_loaded_by_the_next_run() {
         claims: Some(vec![claim(4)]),
         sent: vec![piece(2), piece(1)],
         clear_sent: false,
+        newcomer: Some(true),
     };
     state.save(&all).unwrap();
     let mut expected = Saved {
@@ -74,6 +75,7 @@ fn what_is_saved_is_loaded_by_the_next_run() {
         rows: all.rows.iter().cloned().collect(),
         claims: vec![claim(4)],
         sent: vec![piece(2), piece(1)],
+        newcomer: true,
     };
     assert_eq!(state.load().as_ref(), Ok(&expected));
     drop(state);
@@ -93,8 +95,10 @@ fn what_is_saved_is_loaded_by_the_next_run() {
     expected.rows.insert(path("c"), row(5));
     expected.sent.push(piece(3));
     assert_eq!(state.load().as_ref(), Ok(&expected));
-    state.save(&Changes { clear_sent: true, sent: vec![piece(8)], ..Changes::default() }).unwrap();
-    expected.sent = vec![piece(8)];
+    state
+        .save(&Changes { clear_sent: true, newcomer: Some(false), sent: vec![piece(8)], ..Changes::default() })
+        .unwrap();
+    (expected.sent, expected.newcomer) = (vec![piece(8)], false);
     drop(state);
     assert_eq!(load(&file), expected);
 }

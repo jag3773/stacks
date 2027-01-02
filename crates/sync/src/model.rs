@@ -98,6 +98,14 @@ pub struct Look {
     pub size: u64,
     pub mtime_ns: i64,
     pub inode: u64,
+    #[serde(default)]
+    pub changed_ns: i64,
+}
+
+impl Look {
+    pub fn is_same_file(&self, other: &Look) -> bool {
+        *self == Look { changed_ns: self.changed_ns, ..*other }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -183,6 +191,7 @@ pub struct Saved {
     pub rows: BTreeMap<VaultPath, Row>,
     pub claims: Vec<Claim>,
     pub sent: Vec<Piece>,
+    pub newcomer: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -193,6 +202,7 @@ pub struct Changes {
     pub claims: Option<Vec<Claim>>,
     pub sent: Vec<Piece>,
     pub clear_sent: bool,
+    pub newcomer: Option<bool>,
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]

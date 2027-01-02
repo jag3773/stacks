@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use logic::{
     path::VaultPath,
     sync::{
-        filter::Verdict,
+        filter::{Rules, Verdict},
         reconcile::{Action, Known, decide},
     },
 };
@@ -59,7 +59,7 @@ impl Engine {
                 }
                 continue;
             }
-            if self.left_out(path, row) {
+            if left_out(&self.rules, path, row) {
                 leave(&mut changes, path, row);
                 continue;
             }
@@ -140,18 +140,10 @@ impl Engine {
         self.sure.append(&mut self.missing);
     }
 
-    fn left_out(&self, path: &VaultPath, row: &Row) -> bool {
-        let out = |size| matches!(self.rules.judge(path, size), Verdict::LeftOut(_));
-        match (row.local, row.there()) {
-            (None, None) => out(0),
-            (local, there) => local.is_some_and(|l| out(l.look.size)) || there.is_some_and(|v| out(v.size)),
-        }
-    }
-
-    pub(super) fn mark_left_out(&mut self) -> Result<(), SyncError> {
+    pub fn leave_out(&mut self, rules: &Rules) -> Result<(), SyncError> {
         let mut changes = Changes::default();
         for (path, row) in &self.saved.rows {
-            if self.left_out(path, row) {
+            if left_out(rules, path, row) {
                 leave(&mut changes, path, row);
             }
         }
@@ -188,10 +180,24 @@ impl Engine {
     }
 
     fn missing(&self, plan: &Plan) -> BTreeSet<VaultPath> {
-        let sent: HashSet<Hash> = plan.send.iter().filter_map(|p| Some(self.saved.rows[p].local?.hash)).collect();
-        let content = |p: &VaultPath| self.saved.rows[p].agreed.as_ref().map(|v| v.hash);
-        let lost = plan.send_deletion.iter().filter(|p| content(p).is_none_or(|h| !sent.contains(&h)));
-        lost.filter(|p| !self.sure.contains(p)).cloned().collect()
+        let mut arrived: HashMap<Hash, usize> = HashMap::new();
+        for hash in plan.send.iter().filter_map(|path| Some(self.saved.rows[path].local?.hash)) {
+            *arrived.entry(hash).or_default() += 1;
+        }
+        let mut moved = |path: &VaultPath| {
+            let left = self.saved.rows[path].agreed.as_ref().and_then(|version| arrived.get_mut(&version.hash));
+            left.filter(|left| **left > 0).map(|left| *left -= 1).is_some()
+        };
+        let lost: Vec<&VaultPath> = plan.send_deletion.iter().rev().filter(|path| !moved(path)).collect();
+        lost.into_iter().filter(|path| !self.sure.contains(*path)).cloned().collect()
+    }
+}
+
+fn left_out(rules: &Rules, path: &VaultPath, row: &Row) -> bool {
+    let out = |size| matches!(rules.judge(path, size), Verdict::LeftOut(_));
+    match (row.local, row.there()) {
+        (None, None) => out(0),
+        (local, there) => local.is_some_and(|l| out(l.look.size)) || there.is_some_and(|v| out(v.size)),
     }
 }
 

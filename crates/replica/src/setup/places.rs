@@ -41,8 +41,7 @@ pub(super) fn disks(state: &Path) -> PathBuf {
     state.with_file_name("sync.disks")
 }
 
-pub(super) fn forget_state(root: &Path) -> Result<(), SyncError> {
-    let state = state_place(root)?;
-    config::remove_database(&disks(&state)).map_err(|e| SyncError::State(e.to_string()))?;
-    SavedState::forget(&state).map_err(SyncError::State)
+pub(super) fn forget_state(state: &Path) -> Result<(), SyncError> {
+    config::remove_database(&disks(state)).map_err(|e| SyncError::State(e.to_string()))?;
+    SavedState::forget(state).map_err(SyncError::State)
 }

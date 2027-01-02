@@ -14,18 +14,20 @@ Everything is encrypted before it leaves this computer.
   stacks-sync run FOLDER
       Syncs until it is stopped. While the app syncs the folder, it waits.
   stacks-sync once FOLDER [--confirm-deletions]
-      Syncs once, and ends. --confirm-deletions: the many files missing were deleted on purpose.
+      Syncs once, and ends. Fails if a file or a folder could not be synced. --confirm-deletions: the many
+      files missing were deleted on purpose.
   stacks-sync status FOLDER
   stacks-sync rules FOLDER [--reset] [options below]
       Shows which files are left out, or adds rules to the list. --reset starts again from the default ones.
+      A sync that runs follows them within a few seconds.
   stacks-sync devices FOLDER
   stacks-sync remove-device FOLDER --device NAME
       Takes a device off, and changes the vault's key. Take its access key away at your provider too.
   stacks-sync reconnect FOLDER [--endpoint URL --bucket NAME] [--allow-classical]
       Gives this device another access key, or another address of the same bucket. Stop its sync first.
   stacks-sync leave FOLDER [--yes]
-      Stops syncing this folder here, and erases its keys. The files stay. --yes: even if no other device
-      can open the bucket then.
+      Stops syncing this folder here, and erases its keys. The files stay. --yes: another device still syncs,
+      or nobody needs to open the bucket any more.
 
 Which files (init, join, rules; with run and once, for that time only). The last rule that fits a file decides:
   --exclude PATTERN        as in a .gitignore: Drafts/, *.psd, /Top.md

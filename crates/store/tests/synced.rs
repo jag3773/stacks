@@ -143,6 +143,7 @@ fn a_folder_that_cannot_be_read_is_blind() {
         blind.sort();
         blind
     };
+    assert_eq!(found.unread.len(), 2, "both are told");
     assert_eq!(sorted(&found), ["closed", "names"]);
     assert_eq!(sorted(&asked), ["closed/a.md", "names"]);
     assert!(look.is_err());
@@ -210,6 +211,18 @@ fn a_file_deleted_elsewhere_goes_to_the_trash_with_the_folders_it_leaves_empty()
     assert!(matches!(go("top.md", "t"), Err(StoreError::NotFound(_))));
     assert!(matches!(go(".trash/x.md", "x"), Err(StoreError::Io(..))));
     assert_eq!(text(&root.join(".trash/x.md")), "x");
+}
+
+#[test]
+fn a_file_being_received_is_not_seen_whatever_the_rules() {
+    let (_root, vault) = synced("sync-staging", &[("sub/a.md", "a")]);
+    let file = vault.stage(&path("sub/b.md")).unwrap();
+    let staged = |found: &Found| found.files.iter().any(|(path, _)| path.name().starts_with(".stacks-"));
+    let on_disk = fs::read_dir(vault.absolute(&path("sub"))).unwrap().flatten().map(|entry| entry.file_name());
+    let name = on_disk.map(|name| name.into_string().unwrap()).find(|name| name.starts_with(".stacks-")).unwrap();
+    assert!(!staged(&vault.find_files(&rules(&[]))));
+    assert!(!staged(&vault.find_files_at(&[path(&format!("sub/{name}"))], &rules(&[]))));
+    drop(file);
 }
 
 #[test]

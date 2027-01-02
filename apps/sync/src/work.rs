@@ -1,12 +1,14 @@
-use std::{sync::mpsc, time::Duration};
+use std::{collections::BTreeSet, sync::mpsc, time::Duration};
 
 use futures::executor::block_on;
 use logic::{
     lang::{number, tr},
+    path::VaultPath,
     sync::filter::Rules,
 };
 use platform::clock;
 use replica::{
+    following::Following,
     live::{Live, Phase, Status, may_pass},
     settings::Settings,
     setup,
@@ -19,6 +21,8 @@ use sync::{
 use crate::{Done, args::Args, settings, text};
 
 const BUSY: Duration = Duration::from_secs(5);
+const AGAIN: Duration = Duration::from_secs(1);
+const TRIES: usize = 5;
 
 fn for_now(args: &Args) -> Result<Settings, String> {
     let mut settings = settings(args)?;
@@ -34,7 +38,9 @@ pub fn run(args: &Args) -> Done {
     let mut waits: Option<SyncError> = None;
     let _live = loop {
         let tell = tell.clone();
-        match Live::start(&for_now(args)?, move |status| drop(tell.send(status.clone()))) {
+        let (settings, asked) = (settings(args)?, args.clone());
+        let following = Following::new(&settings, move |rules| asked.rules_after(rules));
+        match Live::following(&settings, following, move |status| drop(tell.send(status.clone()))) {
             Err(e) if may_pass(&e) => {
                 if waits.as_ref() != Some(&e) {
                     tell!("{e}");
@@ -86,19 +92,51 @@ fn news(last: Option<&Status>, now: &Status) -> Vec<String> {
 }
 
 pub fn once(args: &Args) -> Done {
-    let setup::Opened { mut engine, lock: _lock, .. } = setup::open(&for_now(args)?).map_err(text)?;
+    let (settings, asked) = (settings(args)?, args.clone());
+    let following = Following::new(&settings, move |rules| asked.rules_after(rules));
+    following.rules(&settings).map_err(text)?;
+    let setup::Opened { mut engine, lock: _lock, .. } = setup::open(&settings).map_err(text)?;
+    following.follow(&mut engine).map_err(text)?;
     let ask = Ask { deletions: args.has("confirm-deletions"), ..Ask::everything() };
-    let report = block_on(engine.pass(&ask)).map_err(text)?;
+    let mut report = block_on(engine.pass(&ask)).map_err(text)?;
+    for _ in 1..TRIES {
+        if report.paused.is_some() || unfinished(&report).is_empty() {
+            break;
+        }
+        std::thread::sleep(AGAIN);
+        let before = report;
+        report = block_on(engine.pass(&ask)).map_err(text)?;
+        add(&mut report, before);
+    }
     tell(&report);
     if let Some(busy) = report.paused {
         return Err(busy.text().to_owned());
     }
-    match report.problems.len() {
-        0 => Ok(()),
-        n => {
-            Err(format!("{} {}", number(n), tr("files could not be synced", "fichiers n'ont pas pu être synchronisés")))
-        }
+    let unfinished = unfinished(&report);
+    for path in &unfinished {
+        tell!("{path}: {}", tr("it changes while it is read", "il change pendant sa lecture"));
     }
+    match report.problems.len() + unfinished.len() {
+        0 => Ok(()),
+        n => Err(format!(
+            "{} {}",
+            number(n),
+            tr("files or folders could not be synced", "fichiers ou dossiers n'ont pas pu être synchronisés")
+        )),
+    }
+}
+
+fn unfinished(report: &Report) -> BTreeSet<&VaultPath> {
+    let known = |path: &VaultPath| report.problems.iter().any(|problem| problem.path == *path);
+    report.again.iter().filter(|path| !known(path)).collect()
+}
+
+fn add(report: &mut Report, before: Report) {
+    report.sent += before.sent;
+    report.received += before.received;
+    report.merged += before.merged;
+    report.trashed += before.trashed;
+    report.conflicts.splice(0..0, before.conflicts);
 }
 
 fn tell(report: &Report) {
@@ -124,7 +162,7 @@ fn tell(report: &Report) {
 }
 
 pub fn status(args: &Args) -> Done {
-    let settings = settings(args)?;
+    let settings = for_now(args)?;
     let Some(saved) = setup::remembered(&settings).map_err(text)? else {
         say!("{}", tr("never synced yet", "jamais synchronisé encore"));
         return Ok(());
@@ -134,8 +172,8 @@ pub fn status(args: &Args) -> Done {
     say!("{}: {}", tr("This device", "Cet appareil"), settings.name);
     say!("{}: {}", tr("Files", "Fichiers"), number(there().count()));
     say!("{}: {}", tr("Left out here", "Laissés de côté ici"), number(there().filter(|row| row.left_out).count()));
-    let waiting = saved.rows.values().filter(|r| !r.left_out && r.local.map(|l| l.hash) != r.there().map(|v| v.hash));
-    say!("{}: {}", tr("Waiting", "En attente"), number(waiting.count()));
+    let waiting = setup::unsent(&settings, &saved).map_err(text)?;
+    say!("{}: {}", tr("Waiting", "En attente"), number(waiting.len()));
     if let Some(at) = saved.rows.values().filter_map(|row| Some(row.remote.as_ref()?.at)).max() {
         let at = clock::local_at(at.div_euclid(1000));
         say!(
@@ -154,14 +192,15 @@ pub fn status(args: &Args) -> Done {
 pub fn rules(args: &Args) -> Done {
     let mut settings = settings(args)?;
     if !args.rules.is_empty() || args.has("reset") || args.has("no-default-excludes") {
-        let before = if args.has("reset") { Rules::defaults() } else { settings.rules };
-        settings.rules = args.rules_after(before);
-        settings.save().map_err(text)?;
+        let before = if args.has("reset") { Rules::defaults() } else { settings.rules.clone() };
+        let rules = args.rules_after(before);
+        let changed = Settings::change(&settings.root, |settings| settings.set_rules(rules)).map_err(text)?;
+        settings = changed.unwrap_or(settings);
         tell!(
             "{}",
             tr(
-                "Kept. A sync that runs must be started again to follow them.",
-                "Enregistré. Une synchronisation en cours doit être relancée pour les suivre."
+                "Kept. A sync that runs follows them within a few seconds.",
+                "Enregistré. Une synchronisation en cours les suit après quelques secondes."
             )
         );
     }

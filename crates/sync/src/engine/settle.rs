@@ -223,7 +223,7 @@ impl Engine {
         let row = self.row(path);
         let expect = row.local.map_or(Expect::Absent, |l| Expect::Holds(l.hash));
         let look = staged.place(expect, version.mtime)?;
-        let local = Some(Local::new(look, version.hash, self.doors.clock.now_ms()));
+        let local = Some(Local::placed(look, version.hash, self.doors.clock.now_ms()));
         self.commit_row(path, agreed(Row { local, ..row }))
     }
 

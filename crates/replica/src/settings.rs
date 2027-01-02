@@ -1,9 +1,17 @@
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
 
 use logic::{lang::tr, sync::filter::Rules};
-use platform::config::{self, File};
+use platform::{
+    config::{self, File},
+    lock,
+};
 use serde::{Deserialize, Serialize};
 use sync::{SyncError, VaultId, bucket::s3::Place};
+
+use crate::SavedState;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -21,11 +29,28 @@ pub struct Settings {
     pub name: String,
     pub rules: Vec<String>,
     #[serde(default)]
+    pub unapplied: Vec<Vec<String>>,
+    #[serde(default)]
     pub classical: bool,
     #[serde(default)]
     pub keys: KeysIn,
     #[serde(default = "yes")]
     pub on: bool,
+}
+
+const PATIENCE: Duration = Duration::from_secs(5);
+const ASK: Duration = Duration::from_millis(20);
+
+fn alone(root: &Path) -> Result<std::fs::File, SyncError> {
+    let file = SavedState::of(root).with_file_name("settings.lock");
+    let start = Instant::now();
+    loop {
+        match lock::take(&file).map_err(|e| SyncError::State(e.to_string()))? {
+            Some(lock) => return Ok(lock),
+            None if start.elapsed() > PATIENCE => return Err(SyncError::InUse),
+            None => std::thread::sleep(ASK),
+        }
+    }
 }
 
 fn yes() -> bool {
@@ -52,6 +77,23 @@ impl Settings {
         self.rules()?;
         let text = serde_json::to_string_pretty(self).map_err(|e| SyncError::State(e.to_string()))?;
         config::save(Settings::file(&self.root), &text).map_err(|e| SyncError::State(e.to_string()))
+    }
+
+    pub fn change(root: &Path, change: impl FnOnce(&mut Settings)) -> Result<Option<Settings>, SyncError> {
+        let _alone = alone(root)?;
+        let Some(mut settings) = Settings::load(root)? else { return Ok(None) };
+        change(&mut settings);
+        settings.save()?;
+        Ok(Some(settings))
+    }
+
+    pub fn set_rules(&mut self, rules: Vec<String>) {
+        if self.rules != rules {
+            if !self.unapplied.contains(&rules) {
+                self.unapplied.push(rules.clone());
+            }
+            self.rules = rules;
+        }
     }
 
     pub(crate) fn forget(&self) {

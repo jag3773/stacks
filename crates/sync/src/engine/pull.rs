@@ -1,16 +1,16 @@
 use futures::future::try_join_all;
+use logic::path::VaultPath;
 
 use super::{Engine, Step};
 use crate::{
     crypto::seal::sha256,
     error::SyncError,
-    log::{self, Entry, Read},
+    log::{self, Entry, MOST_ENTRY, Read},
     model::{Changes, Hash, Head, Remote, Row},
     snapshot,
 };
 
 const AHEAD: u64 = 8;
-pub(super) const MOST_ENTRY: u64 = 64 << 20;
 const WHOLE_LOG: u64 = 5_000;
 const MOST_SNAPSHOT: u64 = 512 << 20;
 pub(super) const SNAPSHOTS: usize = 3;
@@ -21,14 +21,11 @@ pub(crate) fn rotation(vault: &crate::VaultId, epoch: crate::Epoch) -> Vec<u8> {
 
 impl Engine {
     pub(super) async fn check_head(&self) -> Result<(), SyncError> {
-        let Head { seq, chain } = self.saved.head;
-        if seq == 0 {
+        let head = self.saved.head;
+        if head.seq == 0 || log::holds(&*self.doors.bucket, &self.secrets.vault, head).await? {
             return Ok(());
         }
-        match self.doors.bucket.read(&log::key(&self.secrets.vault, seq), None, MOST_ENTRY).await? {
-            Some(bytes) if sha256(&bytes) == chain => Ok(()),
-            _ => Err(SyncError::WentBack),
-        }
+        Err(SyncError::WentBack)
     }
 
     pub(super) async fn pull(&mut self) -> Result<(), SyncError> {
@@ -44,12 +41,22 @@ impl Engine {
                 .map(|seq| async move { bucket.read(&log::key(&vault, seq), None, MOST_ENTRY).await });
             let found = try_join_all(asked).await?;
             for bytes in &found {
-                let Some(bytes) = bytes else { return self.check_end() };
+                let Some(bytes) = bytes else {
+                    self.check_end()?;
+                    return self.settle_in();
+                };
                 (self.tell)(Step::Reading);
                 self.take(bytes)?;
             }
             width = (2 * width).min(AHEAD);
         }
+    }
+
+    fn settle_in(&mut self) -> Result<(), SyncError> {
+        if self.saved.newcomer {
+            self.commit(Changes { newcomer: Some(false), ..Changes::default() })?;
+        }
+        Ok(())
     }
 
     fn check_end(&self) -> Result<(), SyncError> {
@@ -80,7 +87,7 @@ impl Engine {
                 device: entry.device,
                 at: entry.at,
             };
-            changes.rows.push((file.path.clone(), learn(self.row(&file.path), remote, ours)));
+            changes.rows.push((file.path.clone(), self.learn(&file.path, remote, ours)));
         }
         if entry.admit.is_some() || entry.revoke.is_some() {
             self.take_members(entry)?;
@@ -132,11 +139,11 @@ impl Engine {
             let Some(number) = name.rsplit('/').next().and_then(|n| n.parse().ok()) else { continue };
             let Some(bytes) = self.doors.bucket.read(&name, None, MOST_SNAPSHOT).await? else { continue };
             let Some(snapshot) = snapshot::read(&bytes, number, &self.secrets)? else { continue };
-            if holds_files && snapshot.seq <= WHOLE_LOG {
+            if holds_files && !self.saved.newcomer && snapshot.seq <= WHOLE_LOG {
                 return Ok(());
             }
             let rows = snapshot.files.into_iter().map(|(path, remote)| {
-                let row = learn(self.row(&path), remote, false);
+                let row = self.learn(&path, remote, false);
                 (path, row)
             });
             let changes = Changes {
@@ -149,16 +156,15 @@ impl Engine {
         }
         Ok(())
     }
-}
 
-fn learn(row: Row, remote: Remote, ours: bool) -> Row {
-    let now = remote.version.as_ref();
-    let held = |hash: Hash| row.local.is_some_and(|l| l.hash == hash);
-    let agreed = match now {
-        Some(version) if ours => Some(version.clone()),
-        None if ours => None,
-        Some(version) if !row.left_out && held(version.hash) => Some(version.clone()),
-        _ => row.agreed.clone(),
-    };
-    Row { agreed, buried: ours && now.is_none(), remote: Some(remote), ..row }
+    fn learn(&self, path: &VaultPath, remote: Remote, ours: bool) -> Row {
+        let (row, now) = (self.row(path), remote.version.as_ref());
+        let held = |hash: Hash| !row.left_out && !self.saved.newcomer && row.local.is_some_and(|l| l.hash == hash);
+        let agreed = match now {
+            Some(version) if ours || held(version.hash) => Some(version.clone()),
+            None if ours => None,
+            _ => row.agreed.clone(),
+        };
+        Row { agreed, buried: (ours || self.saved.newcomer) && now.is_none(), remote: Some(remote), ..row }
+    }
 }

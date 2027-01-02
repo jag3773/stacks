@@ -152,8 +152,8 @@ impl Shell {
                 "Vos fichiers restent ici, dans le bucket, et sur vos autres appareils. Ce que vous modifierez désormais restera sur cet ordinateur.",
             ),
             tr(
-                "This computer forgets the vault's key. If it is the only device, nobody can open what is in the bucket any more.",
-                "Cet ordinateur oublie la clé du coffre. S'il est le seul appareil, personne ne pourra plus ouvrir ce qui est dans le bucket.",
+                "This computer forgets the vault's key. Make sure that another device still syncs: one that was lost, or that left, is listed still. Without any, nobody can open what is in the bucket any more.",
+                "Cet ordinateur oublie la clé du coffre. Vérifiez qu'un autre appareil synchronise encore : un appareil perdu ou parti reste dans la liste. Sans aucun, personne ne pourra plus ouvrir ce qui est dans le bucket.",
             ),
         ];
         let title = tr("Stop syncing this folder?", "Ne plus synchroniser ce dossier ?");

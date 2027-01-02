@@ -150,6 +150,10 @@ impl Engine {
         self.unmarked = true;
     }
 
+    pub fn rules(&self) -> &Rules {
+        &self.rules
+    }
+
     pub fn saved(&self) -> &Saved {
         &self.saved
     }
@@ -197,7 +201,7 @@ impl Engine {
         let mut report = Report::default();
         self.relettered = None;
         if self.unmarked {
-            self.mark_left_out()?;
+            self.leave_out(&self.rules.clone())?;
             self.unmarked = false;
         }
         match &ask.paths {

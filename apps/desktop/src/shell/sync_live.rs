@@ -163,10 +163,8 @@ impl Shell {
         let Some(root) = self.stacks.settings.as_ref().map(|settings| settings.root.clone()) else {
             return Err(SyncError::Stopped);
         };
-        let Some(mut settings) = Settings::load(&root)? else { return Err(SyncError::Stopped) };
-        change(&mut settings);
-        settings.save()?;
-        self.stacks.settings = Some(settings);
+        let changed = Settings::change(&root, change)?.ok_or(SyncError::Stopped)?;
+        self.stacks.settings = Some(changed);
         Ok(())
     }
 
@@ -176,14 +174,14 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
-        let rules = Rules::parse(&lines).map_err(|e| e.to_string())?;
+        Rules::parse(&lines).map_err(|e| e.to_string())?;
         if self.stacks.settings.as_ref().is_some_and(|settings| settings.rules != lines) {
             if let Some(claim) = self.claimed() {
                 return Err(claim.text().into());
             }
-            self.change_stacks(|settings| settings.rules = lines).map_err(|e| e.to_string())?;
+            self.change_stacks(|settings| settings.set_rules(lines)).map_err(|e| e.to_string())?;
             match self.stacks.live() {
-                Some(live) => live.set_rules(rules),
+                Some(live) => live.now(false),
                 None => self.start_stacks(window, cx),
             }
         }

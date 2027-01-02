@@ -117,6 +117,7 @@ fn apply(saved: &mut Saved, changes: &Changes) {
     if let Some(claims) = &changes.claims {
         saved.claims = stored(claims);
     }
+    saved.newcomer = changes.newcomer.unwrap_or(saved.newcomer);
     if changes.clear_sent {
         saved.sent.clear();
     }

@@ -30,7 +30,7 @@ impl Engine {
                 let io = |e: std::io::Error| FolderError::Io(path.clone(), e.to_string());
                 std::io::Write::write_all(&mut staged, all.as_bytes()).map_err(io)?;
                 let look = staged.place(Expect::Holds(local.hash), now)?;
-                let local = Some(Local::new(look, hash, now));
+                let local = Some(Local::placed(look, hash, now));
                 report.merged += 1;
                 return self.commit_row(path, Row { local, agreed: Some(version), ..row });
             }

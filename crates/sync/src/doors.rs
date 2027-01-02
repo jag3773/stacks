@@ -27,6 +27,7 @@ pub trait Folder: Send + Sync {
 pub struct Seen {
     pub files: Vec<(VaultPath, Look)>,
     pub blind: Vec<VaultPath>,
+    pub unread: Vec<VaultPath>,
     pub skipped: Vec<String>,
 }
 

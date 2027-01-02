@@ -141,6 +141,14 @@ impl Rules {
         }
     }
 
+    pub fn may_sync(&self, path: &VaultPath) -> bool {
+        let over = self.rules.iter().filter_map(|rule| match rule.what {
+            What::Larger(most) => most.checked_add(1),
+            _ => None,
+        });
+        over.chain([0]).any(|size| self.judge(path, size) == Verdict::Synced)
+    }
+
     pub fn prunes(&self, folder: &VaultPath) -> bool {
         let own = self.hits.matches(folder.as_str());
         let entry = if folder.is_root() { "x".to_string() } else { format!("{folder}/x") };

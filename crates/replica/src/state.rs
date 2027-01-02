@@ -10,7 +10,8 @@ use rusqlite::{Connection, ErrorCode, OpenFlags, Row, Transaction, TransactionBe
 use serde::{Serialize, de::DeserializeOwned};
 use sync::{Changes, Saved, doors::State};
 
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_state.sql")];
+const MIGRATIONS: &[&str] =
+    &[include_str!("../migrations/0001_state.sql"), include_str!("../migrations/0002_newcomer.sql")];
 
 const PATIENCE: Duration = Duration::from_secs(3);
 
@@ -20,14 +21,19 @@ pub struct SavedState {
 }
 
 impl SavedState {
+    pub fn of(folder: &Path) -> PathBuf {
+        config::cache_dir().join(format!("{:016x}", config::folder_id(folder))).join("sync.sqlite")
+    }
+
     pub fn place(folder: &Path) -> Result<PathBuf, String> {
-        let dir = config::cache_dir().join(format!("{:016x}", config::folder_id(folder)));
-        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let file = SavedState::of(folder);
+        let dir = file.parent().unwrap_or(&file);
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         let real = |path: &Path| fs::canonicalize(path).map_err(|e| e.to_string());
-        if real(&dir)?.starts_with(real(folder)?) {
+        if real(dir)?.starts_with(real(folder)?) {
             return Err(tr("the cache folder is inside the vault", "le dossier de cache est dans le coffre").into());
         }
-        Ok(dir.join("sync.sqlite"))
+        Ok(file)
     }
 
     pub fn open(file: &Path) -> Result<SavedState, String> {
@@ -134,10 +140,17 @@ fn connect(file: &Path) -> Result<Connection, Trouble> {
 }
 
 fn read(db: &Connection) -> Result<Saved, Trouble> {
-    let (head, roster, claims) = db.query_row("SELECT head, roster, claims FROM progress", [], |row| {
-        Ok((row.get::<_, Option<String>>(0)?, row.get::<_, Option<String>>(1)?, row.get::<_, Option<String>>(2)?))
+    let (texts, newcomer) = db.query_row("SELECT * FROM progress", [], |row| {
+        Ok(([row.get::<_, Option<String>>("head")?, row.get("roster")?, row.get("claims")?], row.get("newcomer")))
     })?;
-    let mut saved = Saved { head: known(head)?, roster: known(roster)?, claims: known(claims)?, ..Saved::default() };
+    let [head, roster, claims] = texts;
+    let mut saved = Saved {
+        head: known(head)?,
+        roster: known(roster)?,
+        claims: known(claims)?,
+        newcomer: newcomer.unwrap_or_default(),
+        ..Saved::default()
+    };
     let mut paths = db.prepare("SELECT path, row FROM paths")?;
     let mut rows = paths.query([])?;
     while let Some(row) = rows.next()? {
@@ -170,7 +183,7 @@ fn put(write: &Transaction<'_>, changes: &Changes) -> Result<(), Trouble> {
     fn written(value: &impl Serialize) -> Result<String, Trouble> {
         serde_json::to_string(value).map_err(|e| Trouble::Other(e.to_string()))
     }
-    let Changes { head, roster, rows, claims, sent, clear_sent } = changes;
+    let Changes { head, roster, rows, claims, sent, clear_sent, newcomer } = changes;
     let head = head.as_ref().map(written).transpose()?;
     let roster = roster.as_ref().map(written).transpose()?;
     let claims = claims.as_ref().map(written).transpose()?;
@@ -178,6 +191,9 @@ fn put(write: &Transaction<'_>, changes: &Changes) -> Result<(), Trouble> {
         let set =
             "UPDATE progress SET head = ifnull(?1, head), roster = ifnull(?2, roster), claims = ifnull(?3, claims)";
         write.execute(set, params![head, roster, claims])?;
+    }
+    if let Some(newcomer) = newcomer {
+        write.execute("UPDATE progress SET newcomer = ?1", [newcomer])?;
     }
     let mut keep = write.prepare_cached("INSERT OR REPLACE INTO paths (path, row) VALUES (?1, ?2)")?;
     let mut forget = write.prepare_cached("DELETE FROM paths WHERE path = ?1")?;

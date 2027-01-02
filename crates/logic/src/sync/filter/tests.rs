@@ -238,6 +238,15 @@ fn skipping_a_folder_never_hides_a_synced_file() {
 }
 
 #[test]
+fn a_file_may_be_synced_at_a_size_between_two_rules() {
+    let between = rules(&["*", "!larger:1KB", "larger:10KB"]);
+    assert!(between.may_sync(&path("a.bin")));
+    assert!(!rules(&["larger:1KB", "*"]).may_sync(&path("a.bin")));
+    assert!(rules(&["larger:0B"]).may_sync(&path("a.bin")), "an empty file");
+    assert!(rules(&["*", "!larger:10KB"]).may_sync(&path("a.bin")));
+}
+
+#[test]
 fn the_lines_are_kept_as_they_were_written() {
     let lines = ["# mine", "", " *.tmp ", "!a"];
     let read = rules(&lines);

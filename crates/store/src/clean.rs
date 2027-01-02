@@ -67,6 +67,10 @@ pub(crate) fn clean_folder_older(dir: &Path, age: Duration) {
     }
 }
 
+pub(crate) fn is_staging(name: &str) -> bool {
+    staged_by(name).is_some() || Held::read(name).is_some()
+}
+
 pub(crate) fn settle(path: &Path, age: Duration) -> bool {
     let Some(name) = path.file_name().and_then(|name| name.to_str()) else { return false };
     let held = Held::read(name);

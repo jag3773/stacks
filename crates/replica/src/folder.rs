@@ -14,8 +14,8 @@ use logic::{
     },
 };
 use store::{
-    Stamp, StoreError, Vault,
-    synced::{Found, StagedFile},
+    StoreError, Vault,
+    synced::{Found, Sight, StagedFile},
 };
 use sync::{
     FolderError, Hash,
@@ -78,13 +78,13 @@ impl VaultFolder {
 
     fn seen(&self, found: Found) -> Result<Seen, FolderError> {
         self.here()?;
-        let Found { files, mut blind, mut skipped, disks } = found;
+        let Found { files, mut blind, unread, mut skipped, disks } = found;
         for lost in self.disks.lost(&self.vault, disks)? {
             skipped.push(colon(&lost, away()));
             blind.push(lost);
         }
-        let files = files.into_iter().map(|(path, stamp)| (path, look(stamp))).collect();
-        Ok(Seen { files, blind, skipped })
+        let files = files.into_iter().map(|(path, sight)| (path, look(sight))).collect();
+        Ok(Seen { files, blind, unread, skipped })
     }
 }
 
@@ -100,7 +100,7 @@ impl Folder for VaultFolder {
     }
 
     fn look(&self, p: &VaultPath) -> Result<Option<Look>, FolderError> {
-        self.held(self.vault.look(p)).map(|stamp| stamp.map(look))
+        self.held(self.vault.look(p)).map(|sight| sight.map(look))
     }
 
     fn is_free(&self, p: &VaultPath) -> Result<bool, FolderError> {
@@ -164,8 +164,9 @@ impl Staged for Receiving {
     }
 }
 
-fn look(stamp: Stamp) -> Look {
-    Look { size: stamp.size, mtime_ns: stamp.mtime_ns, inode: stamp.inode }
+fn look(sight: Sight) -> Look {
+    let Sight { size, mtime_ns, inode, changed_ns } = sight;
+    Look { size, mtime_ns, inode, changed_ns }
 }
 
 fn told(e: StoreError) -> FolderError {

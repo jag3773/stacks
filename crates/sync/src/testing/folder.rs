@@ -188,7 +188,7 @@ impl Disk {
         let p = self.spelled(p);
         let known = self.files.get(&p).map(|file| file.look.inode);
         let inode = known.unwrap_or_else(|| self.new_inode());
-        let look = Look { size: bytes.len() as u64, mtime_ns, inode };
+        let look = Look { size: bytes.len() as u64, mtime_ns, inode, changed_ns: self.now_ns() };
         self.files.insert(p.clone(), File { bytes: bytes.into(), look });
         p
     }

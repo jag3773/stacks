@@ -45,7 +45,9 @@ fn without_a_keychain_nothing_is_begun_and_the_way_out_is_said() {
 fn the_last_device_is_told_what_it_erases() {
     let dir = TempDir::new("sync-care-last");
     let (desk, server) = pair(&dir);
-    server.ok("leave", &[]);
+    assert!(server.fails("leave", &[]).contains("make sure that one of them syncs"));
+    server.ok("leave", &["--yes"]);
+    assert!(desk.fails("leave", &[]).contains("or that left, is listed still"), "both may leave in turn");
     desk.ok("remove-device", &["--device", "server"]);
     assert!(desk.fails("leave", &[]).contains("the only device"));
     desk.ok("once", &[]);

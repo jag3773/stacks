@@ -357,10 +357,10 @@ Such a side must hold to this:
 
 - A change to the folder is done in one step, and only if the file is still what is expected.
 - `look` finds nothing under other letters, even on a disk that ignores capitals.
-- `scan` names in `blind` each folder it could not read. What is missing elsewhere may count as deleted.
+- `scan` names in `blind` each folder whose files it does not know, so that none counts as deleted, and in `unread` those of them it failed to read, which the user is told. What is missing elsewhere may count as deleted.
 - `save` and `keep` write everything or nothing, and `keep` answers only once the keys are safe on the disk.
 
-One program at a time syncs a folder. The other waits and says so. Both can change the settings of a synced vault, so each reads the file again just before it writes it. To let a device in or take one off meanwhile, a second engine reads the log and remembers nothing: it holds no lock, and must never make a pass over the folder.
+One program at a time syncs a folder. The other waits and says so. Both can change the settings of a synced vault, so each changes them under a lock of their own (`Settings::change`), and the program that syncs reads the rules again before each pass. Rules saved are also kept in `unapplied` until a pass has marked what they leave out: a file excluded, then deleted, then let through again while nothing ran is not taken for deleted. To let a device in or take one off meanwhile, a second engine reads the log and remembers nothing: it holds no lock, and must never make a pass over the folder.
 
 What a device remembers of the files and the log is in `sync.sqlite`, in the cache folder. Each save is on the disk before the work goes on (`synchronous = FULL`): a claim lost in a power cut would make the device take its own entry for another's. Its tables change by a new file in `crates/replica/migrations/`, never by editing one that was released. A damaged file is put aside, and the folder and the log are read again.
 
@@ -384,13 +384,15 @@ Before a service is used, and when its key changes, the program checks that it r
 - **Pairing.** A device in the vault shows a code, good once and for ten minutes. It holds the bucket's address, an access key and a one-time secret, never the vault key. Both devices then show one number of six digits, and the person says whether it is the same. The number depends on a random one that the inviting device tells only once it has chosen who asked, and whose hash is in the code.
 - **Taking a device off** changes the vault key at once. What an unfinished upload had sent under the old key is sent again under the new one, because the device taken off has the old one. Its access to the bucket is taken away at the provider, and the other devices are given another access key.
 - **Keys** are in the system's keychain, or in a file only the user can read where the user asked for it ([exceptions](exceptions.md)). A new vault key is saved there before the entry that brought it counts as read, so a program killed in between reads that entry again.
-- A bucket is refused where the last entry this device read is gone or changed, where the next one does not follow it, or where the log ends before a key this device has. An older state never counts as the newest.
+- Leaving erases the keys here and writes nothing in the log, so a device that left is listed still. Leaving always asks for a yes: nothing shows that another device still has the keys.
+- A bucket is refused where the last entry this device read is gone or changed, where the next one does not follow it, or where the log ends before a key this device has. An older state never counts as the newest. The same is checked before a device takes another address for its bucket, and nothing is changed if it fails.
 
 ### What a device syncs
 
 - Each device has its own list of rules, never synced: patterns as in `.gitignore`, kinds of files, extensions, a largest size. The last that fits decides, and capitals do not count. Unlike in git, `!` brings a file back even if its folder is left out.
 - No path is left out by the code. What is left out at first (`.git`, `.trash/`, `.obsidian/`, temporary files) is a list of ordinary rules the user can remove.
 - A file left out is never taken for a deleted one. It stays where it is, here and elsewhere.
+- The files Stacks itself writes for a moment (`.stacks-….tmp`) are never synced, whatever the rules: they are halves of files on their way in.
 - Links are not followed, and permissions are not carried.
 - Refused as a synced folder: the home folder or one that holds it, and one that holds the app's settings or cache. A bucket inside the vault is refused too.
 
@@ -398,15 +400,15 @@ Before a service is used, and when its key changes, the program checks that it r
 
 - A received file takes the place of the one on disk only if that is still the version it replaces. Deleting goes to the trash, under the same condition.
 - **Both changed.** A `.md`, `.markdown` or `.txt` file of 4 MiB at most is merged from the version both started from. When the same lines changed, or for any other file, both are kept: what was written on this device keeps the name, and the other goes beside it as a conflict copy.
-- **No common version**, as for a file made on two devices, or on a device that remembers nothing: the vault's version has the name, and this device's goes beside it.
+- **No common version**, as for a file made on two devices: the vault's version has the name, and this device's goes beside it. A device that joins has none with any file, even one equal to an older version, until it has read the log to its end. One that lost what it remembered is not new: the last version in the log equal to its file is the common one.
 - When both changed since a common version, or a file and a folder have one name, the copy is made only where the rules of this device let it reach the others. Elsewhere the file waits and the user is told. With no common version, the copy is always made, and stays here if the rules leave it out.
 - A file deleted on one device and changed on another stays, changed.
 - A file and a folder with one name: the file takes the name of a conflict copy, on every device.
 - A name this device cannot hold is told, and the file stays on the others. One that was moved to such a name keeps its old name here until its content changes.
-- **Many files missing.** When more than 20 files are gone and they are more than half of those synced, or when none is left, the pass stops until the user says so: nothing is sent and no file is received. In the window, the yes is for the files that were counted, and is used once. `stacks-sync once --confirm-deletions` is a yes to every file missing when it runs.
+- **Many files missing.** When more than 20 files are gone and they are more than half of those synced, or when none is left, the pass stops until the user says so: nothing is sent and no file is received. A new file stands for one missing file of the same content, as moved. In the window, the yes is for the files that were counted, and is used once. `stacks-sync once --confirm-deletions` is a yes to every file missing when it runs.
 - **A disk inside the vault** is remembered. Once unplugged, its files are not taken for deleted, and what arrives for it waits.
 - Files over 32 MiB are received after everything else, a few pieces at a time, and what is written meanwhile is sent between two slices. A cut line goes on from the last slice; the program started again begins the download again. An upload goes on from the pieces already sent.
-- A file is read again only when its size, date or inode changed. One read less than 2.5 seconds after it was written is read once more: some disks date files to two seconds, and a second save could look the same.
+- A file is read again only when its size, date, inode or date of change (`ctime`) changed: a program may give a file it edits its old date back. Where the system has no date of change, as on Windows, a file the watcher names is read each time, and an edit that keeps size and date while nothing watches is not seen. One read less than 2.5 seconds after it was written is read once more: some disks date files to two seconds, and a second save could look the same.
 - While git is merging or rebasing in the vault's repository, or in one that holds the vault, sync waits, so that no conflict marker reaches another device. What arrives is an uncommitted change, and what a `git pull` changes is sent.
 
 ### How fast

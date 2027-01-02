@@ -3,6 +3,7 @@
 mod clock;
 mod folder;
 mod folder_bucket;
+pub mod following;
 mod keys;
 pub mod live;
 pub mod settings;

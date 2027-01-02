@@ -45,6 +45,7 @@ What was chosen, and why. Each can be changed by the owner. [design.md](design.m
 | Three-way merge and conflict copies | Obsidian, git and any editor write plain files and keep no record of each edit, which a CRDT needs | A CRDT (Automerge, Yjs) |
 | No path left out by the code | What to sync is the user's choice, `.git` included, with a warning | A fixed list |
 | The default rule is `.git`, with no slash | In a worktree or a submodule it is a file | `.git/` |
+| Leaving always asks for a yes | A device cannot take itself off the log, and one that was lost is listed too: no list proves that another device still has the keys | A mark of departure in the log, which would say nothing of the lost ones |
 | Capitals do not count in rules | On a disk that ignores them, `.GIT` is `.git`, and git would run the commands it finds there | As in `.gitignore` |
 | Hybrid keys and signatures, and X-Wing for the first | A hybrid holds while either half does, and X-Wing is a published combination | Post-quantum alone; a combination of our own |
 | XChaCha20-Poly1305, with a random nonce for each object | Its nonce is long enough to be drawn at random for ever. A counter would go back when a device loses its state, and a nonce used twice breaks the encryption | AES-GCM or ChaCha20-Poly1305, whose nonces are too short for that; a counter |

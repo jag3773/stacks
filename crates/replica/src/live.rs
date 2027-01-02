@@ -8,17 +8,14 @@ use std::{
 };
 
 use futures::channel::oneshot;
-use logic::{
-    path::VaultPath,
-    sync::{filter::Rules, git_state::Busy},
-};
+use logic::{path::VaultPath, sync::git_state::Busy};
 use store::watch::Seen;
 use sync::{
     SyncError,
     engine::{Engine, Problem, Step},
 };
 
-use crate::{settings::Settings, setup};
+use crate::{following::Following, settings::Settings, setup};
 
 mod turns;
 
@@ -49,7 +46,6 @@ type Work = Box<dyn FnOnce(&mut Engine) + Send>;
 enum Message {
     Seen(Seen),
     Now { deletions: bool },
-    Rules(Rules),
     Do(Work),
     Stop,
 }
@@ -63,12 +59,20 @@ pub struct Live {
 
 impl Live {
     pub fn start(settings: &Settings, tell: impl Fn(&Status) + Send + Sync + 'static) -> Result<Live, SyncError> {
-        let opened = setup::open(settings)?;
-        let rules = settings.rules()?;
-        Ok(Live::run(opened, rules, tell))
+        Live::following(settings, Following::new(settings, |rules| rules), tell)
     }
 
-    fn run(opened: setup::Opened, rules: Rules, tell: impl Fn(&Status) + Send + Sync + 'static) -> Live {
+    pub fn following(
+        settings: &Settings,
+        following: Following,
+        tell: impl Fn(&Status) + Send + Sync + 'static,
+    ) -> Result<Live, SyncError> {
+        following.rules(settings)?;
+        let opened = setup::open(settings)?;
+        Ok(Live::run(opened, following, tell))
+    }
+
+    fn run(opened: setup::Opened, following: Following, tell: impl Fn(&Status) + Send + Sync + 'static) -> Live {
         let setup::Opened { mut engine, folder, lock } = opened;
         let status = Arc::new(Mutex::new(Status {
             phase: Phase::Working(Step::Looking),
@@ -86,7 +90,7 @@ impl Live {
         let sender = send.clone();
         let thread = std::thread::spawn(move || {
             let _lock = lock;
-            turns::Loop::new(engine, folder, rules, board, sender).run(&messages);
+            turns::Loop::new(engine, folder, following, board, sender).run(&messages);
         });
         Live { send, status, stopper, thread: Some(thread) }
     }
@@ -97,10 +101,6 @@ impl Live {
 
     pub fn now(&self, deletions: bool) {
         self.send.send(Message::Now { deletions }).ok();
-    }
-
-    pub fn set_rules(&self, rules: Rules) {
-        self.send.send(Message::Rules(rules)).ok();
     }
 
     pub fn with<T: Send + 'static>(

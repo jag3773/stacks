@@ -9,7 +9,7 @@ use logic::path::VaultPath;
 use platform::atomic::{allowed, place, staging, sync_dir};
 
 use super::{
-    Before, Result, Sum,
+    Before, Result, Sight, Sum,
     change::{Made, Target},
     holding,
 };
@@ -50,11 +50,10 @@ impl Vault {
 }
 
 impl StagedFile {
-    pub fn place(self, expected: Option<&Sum>, mtime_ms: i64) -> Result<Stamp> {
-        self.place_if(
-            expected.map(|sum| move |at: &Path| holding(at, sum).is_ok_and(|state| state.is_some())),
-            mtime_ms,
-        )
+    pub fn place(self, expected: Option<&Sum>, mtime_ms: i64) -> Result<Sight> {
+        let (vault, path) = (self.vault.clone(), self.path.clone());
+        let holds = expected.map(|sum| move |at: &Path| holding(at, sum).is_ok_and(|state| state.is_some()));
+        self.place_if(holds, mtime_ms).map(|stamp| vault.sight_of(&path, stamp))
     }
 
     pub(super) fn place_if(mut self, expected: Option<impl Fn(&Path) -> bool>, mtime_ms: i64) -> Result<Stamp> {

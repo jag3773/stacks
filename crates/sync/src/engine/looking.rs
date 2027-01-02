@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
-use logic::path::VaultPath;
+use logic::{lang::tr, path::VaultPath};
 
 use super::{Engine, Report, Step};
 use crate::{
@@ -15,9 +15,17 @@ const BATCH: usize = 500;
 pub(super) const READ: usize = 256 << 10;
 
 impl Local {
-    pub(super) fn new(look: Look, hash: crate::Hash, now_ms: i64) -> Local {
-        Local { look, hash, settled: now_ms - look.mtime_ns / 1_000_000 > SETTLED_MS }
+    pub(super) fn placed(look: Look, hash: crate::Hash, now_ms: i64) -> Local {
+        Local { look, hash, settled: is_old(look.mtime_ns, now_ms) }
     }
+
+    fn read(look: Look, hash: crate::Hash, now_ms: i64) -> Local {
+        Local { look, hash, settled: is_old(look.mtime_ns.max(look.changed_ns), now_ms) }
+    }
+}
+
+fn is_old(ns: i64, now_ms: i64) -> bool {
+    now_ms - ns / 1_000_000 > SETTLED_MS
 }
 
 impl Engine {
@@ -26,11 +34,21 @@ impl Engine {
             return Ok(());
         }
         (self.tell)(Step::Looking);
-        let Seen { files, blind, skipped } = match paths {
+        let Seen { files, blind, unread, skipped } = match paths {
             None => self.doors.folder.scan(&self.rules)?,
             Some(paths) => self.doors.folder.look_at(paths, &self.rules)?,
         };
         report.skipped = skipped;
+        for folder in unread {
+            report.problem(
+                &folder,
+                &tr(
+                    "it could not be read whole: what is in it may not be synced",
+                    "il n'a pas pu être lu en entier : ce qu'il contient n'est peut-être pas synchronisé",
+                ),
+            );
+            report.again.push(folder);
+        }
         let there: BTreeSet<&VaultPath> = files.iter().map(|(path, _)| path).collect();
         let gone = self.gone(paths, &there, &blind);
         let mut changes = Changes::default();
@@ -39,7 +57,7 @@ impl Engine {
         for (path, look) in &files {
             let Some(old) = other.get(&path.fold_key()).filter(|_| self.row(path).local.is_none()) else { continue };
             let row = self.row(old);
-            if row.local.is_some_and(|local| local.look == *look) {
+            if row.local.is_some_and(|local| local.look.is_same_file(look)) {
                 let new = crate::Row { local: row.local, agreed: row.agreed.clone(), ..self.row(path) };
                 let rows = vec![((*old).clone(), crate::Row { local: None, agreed: None, ..row }), (path.clone(), new)];
                 self.commit(Changes { rows, ..Changes::default() })?;
@@ -53,7 +71,8 @@ impl Engine {
         for (path, look) in &files {
             self.go_on()?;
             let row = self.row(path);
-            if row.local.is_some_and(|l| l.settled && l.look == *look) {
+            let told = look.changed_ns == 0 && paths.is_some_and(|paths| paths.contains(path));
+            if !told && row.local.is_some_and(|l| l.settled && l.look == *look) {
                 continue;
             }
             match read(&*self.doors.folder, path, self.doors.clock.now_ms()) {
@@ -111,7 +130,7 @@ pub(super) fn read(folder: &dyn Folder, path: &VaultPath, now_ms: i64) -> Result
             Err(e) => return Err(FolderError::Io(path.clone(), e.to_string())),
         }
     }
-    Ok((folder.look(path)? == Some(before)).then(|| Local::new(before, hasher.finish(), now_ms)))
+    Ok((folder.look(path)? == Some(before)).then(|| Local::read(before, hasher.finish(), now_ms)))
 }
 
 impl Report {

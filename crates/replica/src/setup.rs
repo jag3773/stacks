@@ -1,4 +1,5 @@
 use std::{
+    collections::{BTreeMap, BTreeSet},
     fs::File,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError, atomic::AtomicBool},
@@ -6,15 +7,15 @@ use std::{
 };
 
 use futures::executor::block_on;
-use logic::lang::tr;
+use logic::{lang::tr, path::VaultPath};
 use platform::{lock, secrets, transfer::Policy};
 use sync::{
-    Changes, Saved, Secrets, SyncError, VaultId,
+    Changes, Row, Saved, Secrets, SyncError, VaultId,
     bucket::{
         retry::Patient,
         s3::{Place, S3},
     },
-    doors::{Bucket, KeyStore, State},
+    doors::{Bucket, Folder, KeyStore, State},
     engine::{Doors, Engine, begin},
 };
 
@@ -25,9 +26,11 @@ use crate::{
 };
 
 mod joining;
+mod moving;
 mod places;
 
 pub use joining::{Waiting, join};
+pub use moving::reconnect;
 use places::{apart, disks, forget_state, state_place};
 
 pub const FOLDER: &str = "file:";
@@ -106,7 +109,8 @@ pub fn create(wish: &Wish, place: Place, access: &str, secret: &str) -> Result<S
     let bucket = bucket(&place, access, secret, wish.classical, &Stop::default())?;
     let kept = Arc::new(Mutex::new(None));
     let (doors, _) = doors(&wish.root, bucket, Named(wish.root.clone(), wish.keys, kept.clone()))?;
-    let made = block_on(begin(&doors, &wish.name, access, secret)).and_then(|secrets| settle(wish, place, &secrets));
+    let made =
+        block_on(begin(&doors, &wish.name, access, secret)).and_then(|secrets| settle(wish, place, &secrets, false));
     if made.is_err()
         && let Some(keys) = kept.lock().unwrap_or_else(PoisonError::into_inner).take()
     {
@@ -142,11 +146,18 @@ fn new_here(wish: &Wish) -> Result<File, SyncError> {
     }
 }
 
-fn settle(wish: &Wish, place: Place, secrets: &Secrets) -> Result<Settings, SyncError> {
-    forget_state(&wish.root)?;
+fn settle(wish: &Wish, place: Place, secrets: &Secrets, newcomer: bool) -> Result<Settings, SyncError> {
+    let state = state_place(&wish.root)?;
+    forget_state(&state)?;
+    if newcomer {
+        let begun = SavedState::open(&state)
+            .and_then(|mut state| state.save(&Changes { newcomer: Some(true), ..Changes::default() }));
+        begun.map_err(SyncError::State)?;
+    }
     let root = platform::real::real(&wish.root);
     let Wish { name, rules, classical, keys, .. } = wish.clone();
-    let settings = Settings { root, vault: secrets.vault, place, name, rules, classical, keys, on: true };
+    let unapplied = Vec::new();
+    let settings = Settings { root, vault: secrets.vault, place, name, rules, unapplied, classical, keys, on: true };
     settings.save()?;
     Ok(settings)
 }
@@ -162,35 +173,6 @@ fn kept(settings: &Settings) -> Result<(Keys, Secrets), SyncError> {
 fn lock(state: &Path) -> Result<std::fs::File, SyncError> {
     let lock = lock::take(&state.with_file_name("sync.lock")).map_err(|e| SyncError::State(e.to_string()))?;
     lock.ok_or(SyncError::InUse)
-}
-
-pub fn reconnect(
-    settings: &Settings,
-    place: Option<Place>,
-    access: Option<(String, String)>,
-    classical: bool,
-) -> Result<Settings, SyncError> {
-    let _lock = lock(&state_place(&settings.root)?)?;
-    let (keys, mut secrets) = kept(settings)?;
-    if let Some((access, secret)) = access {
-        (secrets.access_key, secrets.secret_key) = (access, secret);
-    }
-    let new = Settings { place: place.unwrap_or_else(|| settings.place.clone()), classical, ..settings.clone() };
-    apart(&new.root, &new.place)?;
-    if !new.place.endpoint.starts_with(FOLDER) {
-        block_on(s3(&new.place, &secrets.access_key, &secrets.secret_key, classical)?.check())?;
-    }
-    let bucket = bucket(&new.place, &secrets.access_key, &secrets.secret_key, classical, &Stop::default())?;
-    if block_on(bucket.read(&sync::log::key(&new.vault, 1), Some((0, 1)), 1))?.is_none() {
-        return Err(SyncError::Refused(
-            tr("this vault is not in that bucket", "ce coffre n'est pas dans ce bucket").into(),
-        ));
-    }
-    keys.keep(&secrets).map_err(SyncError::Keys)?;
-    let now = Settings::load(&new.root)?.ok_or(SyncError::Stopped)?;
-    let new = Settings { place: new.place, classical, ..now };
-    new.save()?;
-    Ok(new)
 }
 
 pub fn open(settings: &Settings) -> Result<Opened, SyncError> {
@@ -212,11 +194,35 @@ pub fn remembered(settings: &Settings) -> Result<Option<Saved>, SyncError> {
     SavedState::peek(&state_place(&settings.root)?).map_err(SyncError::State)
 }
 
+pub fn unsent(settings: &Settings, saved: &Saved) -> Result<BTreeSet<VaultPath>, SyncError> {
+    let seen = VaultFolder::open(&settings.root)?.scan(&settings.rules()?)?;
+    let known = |path: &VaultPath| saved.rows.get(path).filter(|row| !row.left_out);
+    let looks: BTreeMap<_, _> = seen.files.into_iter().collect();
+    let new = looks
+        .iter()
+        .filter(|(path, look)| known(path).and_then(|row| row.local).is_none_or(|local| local.look != **look));
+    let waits = |path: &VaultPath, row: &Row| {
+        !row.left_out && row.local.map(|l| l.hash) != row.there().map(|v| v.hash)
+            || known(path).is_some_and(|row| row.local.is_some() && !looks.contains_key(path))
+    };
+    let waiting = saved.rows.iter().filter(|(path, row)| waits(path, row)).map(|(path, _)| path);
+    Ok(new.map(|(path, _)| path).chain(waiting).cloned().collect())
+}
+
 pub fn engine_without_memory(settings: &Settings) -> Result<Engine, SyncError> {
     let (keys, secrets) = kept(settings)?;
     let bucket =
         bucket(&settings.place, &secrets.access_key, &secrets.secret_key, settings.classical, &Stop::default())?;
-    let (doors, _) = doors(&settings.root, bucket, Beside(keys))?;
+    without_memory(settings, bucket, &keys, secrets)
+}
+
+fn without_memory(
+    settings: &Settings,
+    bucket: Arc<dyn Bucket>,
+    keys: &Keys,
+    secrets: Secrets,
+) -> Result<Engine, SyncError> {
+    let (doors, _) = doors(&settings.root, bucket, Beside(keys.clone()))?;
     Engine::open(doors, Box::new(Forgetful), secrets, settings.rules()?)
 }
 
@@ -245,11 +251,10 @@ pub fn is_last(settings: &Settings) -> Result<bool, SyncError> {
 }
 
 pub fn leave(settings: &Settings) -> Result<(), SyncError> {
-    let _lock = if settings.root.is_dir() { Some(lock(&state_place(&settings.root)?)?) } else { None };
+    let state = SavedState::of(&settings.root);
+    let _lock = lock(&state)?;
     keys(&settings.root, settings.vault, settings.keys).forget().map_err(SyncError::Keys)?;
-    if settings.root.is_dir() {
-        forget_state(&settings.root)?;
-    }
+    forget_state(&state)?;
     settings.forget();
     Ok(())
 }

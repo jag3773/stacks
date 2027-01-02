@@ -122,7 +122,7 @@ fn a_write_in_place_keeps_the_file_and_moves_its_date_by_the_clock() {
     folder.write("a.md", "two");
     assert_eq!(look("a.md").mtime_ns, 7_001_000_000);
     folder.write_at("a.md", "two", 7_000);
-    assert_eq!(look("a.md"), first);
+    assert!(look("a.md").is_same_file(&first) && look("a.md") != first, "the change itself is dated");
     folder.remove("a.md");
     folder.write_at("a.md", "two", 7_000);
     assert_ne!(look("a.md").inode, first.inode);

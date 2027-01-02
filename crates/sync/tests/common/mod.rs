@@ -5,9 +5,9 @@ use std::sync::Arc;
 use futures::executor::block_on;
 use logic::{path::VaultPath, sync::filter::Rules};
 use sync::{
-    Secrets, SyncError,
+    Changes, Secrets, SyncError,
     bucket::{retry::Patient, s3::Place},
-    doors::KeyStore,
+    doors::{KeyStore, State},
     engine::{Ask, Doors, Engine, Report, begin},
     pairing::{Invitation, Joining},
     testing::{FakeClock, MemoryBucket, MemoryFolder, MemoryKeys, MemoryState, Power, SeededChance},
@@ -70,6 +70,7 @@ impl Device {
             let secrets = joining.granted(&device.bucket, &device.clock).await.unwrap().unwrap();
             device.keys.keep(&secrets).unwrap();
         });
+        device.state.clone().save(&Changes { newcomer: Some(true), ..Changes::default() }).unwrap();
         device
     }
 

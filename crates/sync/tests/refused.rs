@@ -41,7 +41,8 @@ fn a_file_gone_everywhere_is_no_problem_in_a_folder_out_of_reach() {
     desk.folder.remove("Shut/a.md");
     desk.pass();
     lap.folder.blind("Shut", true);
-    assert_eq!(lap.try_pass().unwrap().problems, []);
+    let problems = lap.try_pass().unwrap().problems;
+    assert_eq!(problems.iter().map(|problem| problem.path.as_str()).collect::<Vec<_>>(), ["Shut"]);
 }
 
 #[test]
