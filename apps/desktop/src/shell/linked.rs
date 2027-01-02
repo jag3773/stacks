@@ -1,17 +1,11 @@
-//! The links of the open note, in the right dock: « Linked from », the notes that lead to it with their line, and
-//! « Links to », what it leads to, a note still to be written included. The index gives both (`lookups.rs`); the
-//! keys are those of the panel's other lists.
-
 use gpui::{ClickEvent, ListAlignment, ListOffset, ListState, MouseDownEvent, StyledText, list};
 use logic::{lang::plural, tree::Row};
 
 use super::{lookups::Outgoing, *};
 use store::vault::stem;
 
-/// The list on the screen: rows of one or several lines, only those in sight laid out.
 pub(super) struct LinkList {
     state: ListState,
-    /// The note whose links it shows.
     of: Option<PathBuf>,
 }
 
@@ -21,7 +15,6 @@ impl Default for LinkList {
     }
 }
 
-/// An entry of the list; the numbers are those of the panel's rows.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Entry {
     Nothing,
@@ -30,12 +23,10 @@ enum Entry {
     To(usize),
 }
 
-/// How many entries the list has for `from` notes that link here and `to` links.
 fn count(from: usize, to: usize) -> usize {
     from.max(1) + if to > 0 { to + 1 } else { 0 }
 }
 
-/// What is at place `at` of the list.
 fn entry(at: usize, from: usize) -> Entry {
     let first = from.max(1);
     match at {
@@ -46,23 +37,19 @@ fn entry(at: usize, from: usize) -> Entry {
     }
 }
 
-/// The two headings of the pane.
 pub(super) fn heading<E: gpui::Styled>(e: E, t: Theme) -> E {
     e.font_weight(gpui::FontWeight::SEMIBOLD).text_size(t.font_body()).text_color(t.text).pl(t.px(8.))
 }
 
 impl Shell {
-    /// What the note the panel follows links to, once the index has said it.
     fn outgoing(&self) -> &[Outgoing] {
         if self.backlinks.of == *self.nav.anchor() { &self.backlinks.out } else { &[] }
     }
 
-    /// How many rows of the panel are notes that link here; the links of the note come after.
     fn linked_from(&self) -> usize {
         self.nav.rows_of(Mode::Links).len().saturating_sub(self.outgoing().len())
     }
 
-    /// The rows of the panel: what links here, then what this links to.
     pub(super) fn link_rows(&self) -> Vec<Row> {
         let row = |path: PathBuf, name: String| Row { path, name, depth: 0, dir: None };
         let from = self.backlinks.rows.iter().map(|(path, _)| row(path.clone(), stem(path)));
@@ -79,7 +66,6 @@ impl Shell {
         from.chain(to).collect()
     }
 
-    /// The link of the row `ix`, if nothing answers it.
     pub(super) fn missing_link(&self, ix: usize) -> Option<String> {
         let link = self.outgoing().get(ix.checked_sub(self.linked_from())?)?;
         link.to.is_none().then(|| link.target.clone())
@@ -95,7 +81,6 @@ impl Shell {
         }
     }
 
-    /// The rows changed: the list measures them again, and stays where it was in the same note.
     pub(super) fn reset_links(&mut self) {
         let (from, to) = (self.linked_from(), self.outgoing().len());
         let list = &mut self.backlinks.list;
@@ -105,7 +90,6 @@ impl Shell {
         list.state.scroll_to(top.unwrap_or(ListOffset { item_ix: 0, offset_in_item: px(0.) }));
     }
 
-    /// The row `ix` comes on screen.
     pub(super) fn reveal_link(&self, ix: usize) {
         let from = self.linked_from();
         self.backlinks.list.state.scroll_to_reveal_item(if ix < from { ix } else { ix - from + from.max(1) + 1 });
@@ -182,7 +166,6 @@ impl Shell {
                         .child(StyledText::new(detail)),
                 )
             })
-            // A click opens it, with Ctrl in the pane beside, as a link of the text does with Shift.
             .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                 this.nav.set_sel_row(ix);
                 match this.nav.rows().get(ix).map(|row| row.path.clone()) {

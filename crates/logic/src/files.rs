@@ -1,17 +1,11 @@
-//! Names and kinds of files, read from the path alone: natural sort key, what the app can show.
-//! Pure functions; the disk is `platform/vault.rs`.
-
 use std::path::{Path, PathBuf};
 
-/// Piece of a name for natural sort: a number compares by its value, before text.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub enum Chunk {
     Number(u128),
     Text(String),
 }
 
-/// "Natural" sort key, like file managers use: `Note 2` before
-/// `Note 10`, ignoring case.
 pub fn natural(name: &str) -> Vec<Chunk> {
     let mut chunks = Vec::new();
     let mut rest = name;
@@ -28,14 +22,11 @@ pub fn natural(name: &str) -> Vec<Chunk> {
     chunks
 }
 
-/// The file is an image the app can display.
 pub fn is_image(path: &Path) -> bool {
     let known = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "tif", "tiff", "avif"];
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| known.iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
 
-/// Files kept in the vault without being read: they are listed in the tree, found in
-/// the palette, targeted by `[[name.pdf]]` and opened in the system's application.
 const ATTACHMENTS: [&str; 39] = [
     "pdf", "mp4", "m4v", "mov", "mkv", "webm", "avi", "mp3", "m4a", "wav", "ogg", "opus", "flac", "zip", "7z", "tar",
     "gz", "rar", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "epub", "kepub", "mobi", "azw",
@@ -46,22 +37,18 @@ pub fn is_attachment(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| ATTACHMENTS.iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
 
-/// The file is an image, a table, a base or an attachment: what the tree shows besides notes.
 pub fn is_file_shown(path: &Path) -> bool {
     is_image(path) || is_table(path) || is_base(path) || is_attachment(path)
 }
 
-/// The file is an Obsidian base: views of the notes as lists.
 pub fn is_base(path: &Path) -> bool {
     path.extension().is_some_and(|e| e.eq_ignore_ascii_case("base"))
 }
 
-/// The file is a table (CSV or TSV) the app opens in a grid.
 pub fn is_table(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| ["csv", "tsv"].iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
 
-/// The images among the vault's files (the graph and `![[…]]` links ignore tables).
 pub fn pictures(files: &[PathBuf]) -> Vec<PathBuf> {
     files.iter().filter(|p| is_image(p)).cloned().collect()
 }

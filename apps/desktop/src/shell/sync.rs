@@ -1,19 +1,12 @@
-//! Git sync: committing, fetching, merging and pushing the vault, connecting and cloning.
-
 use super::*;
 
-/// Commands of a vault's git folder shown in the question about them.
 const SHOWN: usize = 8;
 
-/// What is kept of them once the user let them run.
 fn allowed(orders: &git::Orders) -> String {
     format!("git {}", orders.fingerprint)
 }
 
 impl Shell {
-    /// Syncs the vault in one action: commit everything, fetch, merge, push. The
-    /// network works in a background task, input stays free; a vault with no linked repository
-    /// first asks for the repository address.
     pub(super) fn git_sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else { return };
         if self.syncing {
@@ -37,7 +30,6 @@ impl Shell {
             );
             return self.ask_text(label, Some(why), window, cx, |this, url, _, cx| this.git_connect(url, cx));
         }
-        // What an interrupted sync left to settle counts as this one's.
         let settled = match git::save(&root) {
             Ok(copies) => copies.len(),
             Err(e) => return self.sync_failed(&e, cx),
@@ -47,8 +39,6 @@ impl Shell {
         let (date, host) = (date_name(today()), git::host());
         cx.spawn(async move |this, cx| {
             let (mut received, mut conflicts, mut sent) = (0, settled, 0);
-            // Rejected because another machine pushed in the meantime: fetch again,
-            // three times at most.
             let busy = tr(
                 "the server keeps receiving from another machine: try again.",
                 "le serveur reçoit sans cesse d'une autre machine : réessayez.",
@@ -60,12 +50,6 @@ impl Shell {
                     outcome = Err(e);
                     break;
                 }
-                // The local part runs in one go on this thread: nothing can slip in
-                // between saving what was just typed and the merge, so nothing
-                // typed is lost and nothing received is overwritten.
-                // ponytail: the interface is frozen during the merge (a few tenths of a
-                // second); move it to a background task with input held back if a very large
-                // vault makes it noticeable.
                 let merged = this.update(cx, |this, cx| {
                     this.flush(cx);
                     let merged = git::merge(&root, &date, &host);
@@ -141,7 +125,6 @@ impl Shell {
         .detach();
     }
 
-    /// The `.git` folder came with commands of its own: they run once the user let them, on this computer.
     fn ask_orders(&mut self, orders: git::Orders, window: &mut Window, cx: &mut Context<Self>) {
         let more = orders.list.len().saturating_sub(SHOWN);
         let more = format!("… {} {more}", tr("and others:", "et d'autres :"));
@@ -171,7 +154,6 @@ impl Shell {
         self.say(Tone::Failed, logic::lang::colon(tr("Sync failed", "Synchronisation impossible"), why.text()), cx);
     }
 
-    /// Links the vault to an empty remote repository, and pushes what it contains.
     pub(super) fn git_connect(&mut self, url: String, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else { return };
         if self.syncing {
@@ -209,7 +191,6 @@ impl Shell {
         .detach();
     }
 
-    /// "Clone a vault": the repository address, then the folder to put it in.
     pub(super) fn ask_clone(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.already_cloning(cx) {
             return;
@@ -233,7 +214,6 @@ impl Shell {
         });
     }
 
-    /// One clone at a time: a second one is refused, and said.
     fn already_cloning(&mut self, cx: &mut Context<Self>) -> bool {
         if self.settings.cloning {
             let wait = tr(
@@ -245,7 +225,6 @@ impl Shell {
         self.settings.cloning
     }
 
-    /// Clones the repository into a new folder of `parent`, which becomes the open vault.
     pub(super) fn clone_to(&mut self, url: String, parent: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         if self.already_cloning(cx) {
             return;
@@ -270,7 +249,6 @@ impl Shell {
                 if this.vault.as_ref() == Some(&into) {
                     return this.say(Tone::Done, tr("Vault cloned", "Coffre cloné"), cx);
                 }
-                // The switch was refused (a sync, a note that cannot be saved): the list of vaults has the clone.
                 this.remember_vault(&into);
                 let (cloned, open) = (
                     tr("Vault cloned into", "Coffre cloné dans"),

@@ -1,6 +1,3 @@
-//! A list of changes, each with a switch: what a lookup would change in a note, or the attachments to repair. Nothing
-//! is written before the button.
-
 use gpui::{Context, EventEmitter, FocusHandle, Focusable, SharedString, Task, Window, div, prelude::*};
 use logic::lang::{number, tr};
 
@@ -13,20 +10,16 @@ use crate::{
     views::palette::{Confirm, Dismiss},
 };
 
-/// Changes one dialog holds: past that, it is opened again for the others.
 pub const HELD: usize = 200;
 
-/// One change.
 pub struct Change {
     pub name: String,
-    /// The value it replaces.
     pub was: Option<String>,
     pub now: String,
     pub on: bool,
 }
 
 pub enum ChooseEvent {
-    /// Those switched on, by their place.
     Apply(Vec<usize>),
     Cancel,
 }
@@ -36,11 +29,9 @@ pub struct Choose {
     title: SharedString,
     pub about: SharedString,
     changes: Vec<Change>,
-    /// How many there are, more than are here.
     count: usize,
     answer: &'static str,
     pub step: Step,
-    /// What is asked of the library: dropped with the dialog.
     pub asking: Option<Task<()>>,
     theme: Theme,
 }
@@ -54,7 +45,6 @@ impl Focusable for Choose {
 }
 
 impl Choose {
-    /// `answer`: what the button does.
     pub fn new(
         title: impl Into<SharedString>,
         answer: &'static str,

@@ -1,5 +1,3 @@
-//! The rows of a file: written, replaced and removed together. Only `scan` calls this.
-
 use logic::front::PropertyValue;
 use platform::atomic::name_key;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -32,7 +30,6 @@ pub(super) fn folder(db: &Connection, entry: &Entry) -> rusqlite::Result<()> {
         .map(drop)
 }
 
-/// The file has a new date or spelling, and the same content.
 pub(super) fn touch(db: &Connection, entry: &Entry) -> rusqlite::Result<()> {
     db.prepare_cached("UPDATE files SET size = ?2, mtime = ?3, disk_name = ?4 WHERE path = ?1")?
         .execute(params![entry.path.as_str(), entry.size as i64, entry.mtime_ns, entry.disk_name()])
@@ -45,19 +42,16 @@ pub(super) fn aliases(db: &Connection, id: i64) -> rusqlite::Result<Vec<String>>
         .collect()
 }
 
-/// Removes a file and every row that comes from it.
 pub(super) fn remove(db: &Connection, path: &str) -> rusqlite::Result<()> {
     let id: Option<i64> =
         db.prepare_cached("SELECT id FROM files WHERE path = ?1")?.query_row([path], |r| r.get(0)).optional()?;
     if let Some(id) = id {
         db.prepare_cached("DELETE FROM search WHERE rowid = ?1")?.execute([id])?;
-        // The other tables follow (`ON DELETE CASCADE`).
         db.prepare_cached("DELETE FROM files WHERE id = ?1")?.execute([id])?;
     }
     Ok(())
 }
 
-/// Writes a file in place of what the index had at its path.
 pub(super) fn put(
     db: &Connection,
     entry: &Entry,
@@ -107,8 +101,6 @@ pub(super) fn put(
     for (ord, (key, value)) in parsed.properties.iter().enumerate() {
         add.execute(params![id, ord as i64, key, to_json(value)])?;
     }
-    // Found by its name, its heading and its aliases first, by its text next. A note that cannot be read is
-    // still found by its name.
     let stem = entry.path.stem();
     let title = if parsed.title == stem { stem.to_string() } else { format!("{stem}\n{}", parsed.title) };
     let title = std::iter::once(&title).chain(&parsed.aliases).map(|t| spread(t)).collect::<Vec<_>>().join("\n");
@@ -129,7 +121,6 @@ fn to_json(value: &PropertyValue) -> String {
 }
 
 pub(super) fn from_json(json: &str) -> PropertyValue {
-    // Most are plain texts, and a list view reads a hundred thousand of them at once.
     if let Some(text) = json.strip_prefix('"').and_then(|rest| rest.strip_suffix('"'))
         && !text.contains('\\')
     {

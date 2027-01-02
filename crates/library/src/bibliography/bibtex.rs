@@ -1,11 +1,8 @@
-//! Records as BibLaTeX or BibTeX entries.
-
 use crate::{
     citation::{CslDate, CslItem, CslName},
     js::{collapse_space, re},
 };
 
-/// The type of an entry, in BibLaTeX and in BibTeX.
 fn entry_type(kind: &str, biblatex: bool) -> &'static str {
     match (kind, biblatex) {
         ("book", _) => "book",
@@ -26,8 +23,6 @@ fn entry_type(kind: &str, biblatex: bool) -> &'static str {
     }
 }
 
-/// The text with LaTeX's special characters escaped, on one line. Other alphabets are kept: BibLaTeX and
-/// Biber read UTF-8.
 pub fn tex(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
@@ -42,8 +37,6 @@ pub fn tex(s: &str) -> String {
     collapse_space(&out)
 }
 
-/// A title whose words with two capitals ("NASA", "R&D", "McDonald") are in braces, or a style would write
-/// them in lowercase.
 fn tex_title(s: &str) -> String {
     let word = |w: &str| {
         let text = re!(r"\\[a-z]+\{\}|\\.").replace_all(w, "");
@@ -73,11 +66,9 @@ fn iso_date(date: &Option<CslDate>) -> Option<String> {
 
 fn entry(item: &CslItem, biblatex: bool) -> String {
     let kind = entry_type(&item.kind, biblatex);
-    // The name of a field in BibLaTeX, and in BibTeX; the fields only BibLaTeX has.
     let either = |latex: &'static str, tex: &'static str| if biblatex { latex } else { tex };
     let latex_only = |value: Option<String>| value.filter(|_| biblatex);
     let text = |value: &Option<String>| value.as_deref().map(tex);
-    // DOIs and URLs are read as they are: not escaped, only kept free of braces.
     let verbatim = |value: &Option<String>| value.as_ref().map(|v| v.replace(['{', '}'], ""));
     let container = match kind {
         "article" => either("journaltitle", "journal"),
@@ -121,7 +112,6 @@ fn entry(item: &CslItem, biblatex: bool) -> String {
     format!("@{kind}{{{},\n{}\n}}", item.id, body.join("\n"))
 }
 
-/// The records as BibLaTeX, or else as BibTeX.
 pub fn to_bib(items: &[CslItem], biblatex: bool) -> String {
     let entries: Vec<String> = items.iter().map(|item| entry(item, biblatex)).collect();
     if entries.is_empty() { String::new() } else { entries.join("\n\n") + "\n" }

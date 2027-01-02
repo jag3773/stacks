@@ -1,6 +1,3 @@
-//! Named layouts: the panel, panes and tabs of the window, kept under a name and brought back (`logic::layouts`).
-//! Each vault has its own.
-
 use super::*;
 use logic::{
     layouts::{self, Named},
@@ -22,7 +19,6 @@ impl Shell {
         }
     }
 
-    /// Asks for a name, then keeps under it what the window shows. A name already used takes the new layout.
     pub(super) fn save_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.vault.is_none() {
             return;
@@ -41,7 +37,6 @@ impl Shell {
         });
     }
 
-    /// The layouts of the vault in the palette, the last row to save the one on screen.
     pub(super) fn open_layouts(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         if self.vault.is_none() {
             return;
@@ -93,7 +88,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Takes the layout off the list, or moves it one place up or down; the list shows again.
     fn edit_layouts(&mut self, at: usize, up: Option<bool>, window: &mut Window, cx: &mut Context<Self>) {
         let mut list = self.layouts();
         if at >= list.len() {
@@ -116,8 +110,6 @@ impl Shell {
         self.open_layouts(to, window, cx);
     }
 
-    /// The window takes this layout. The tabs open now are saved and closed first; if one cannot be saved, nothing
-    /// changes but the tabs already closed.
     fn apply_layout(&mut self, named: &Named, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else { return };
         if !self.may_close_window(window, cx) {
@@ -134,13 +126,11 @@ impl Shell {
         }
         let (tree, saved) = read_panes(&named.session.panes);
         self.restore_panes(tree, saved, true, &root, window, cx);
-        // Bringing tabs back is not opening their notes.
         self.recent = recent;
         self.focus_pane(self.active, window, cx);
         cx.notify();
     }
 
-    /// The layouts follow a file or a folder that moved.
     pub(super) fn move_layouts(&mut self, from: &Path, to: &Path, cx: &mut Context<Self>) {
         let list = self.layouts();
         let moved = layouts::moved(list.clone(), from, to);

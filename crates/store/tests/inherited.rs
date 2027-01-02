@@ -1,7 +1,3 @@
-//! What the functions inherited from Bref must not do any more: hang on a pipe, take a note they cannot
-//! read for an empty one, mix line endings, leave files behind.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 use std::{fs, io, path::Path, time::Duration};
@@ -20,7 +16,6 @@ fn a_note_that_is_not_text_is_not_an_empty_one() {
     let (notes, _, _, unreadable) = rescan_full(&root, &[]);
     assert_eq!(notes.len(), 2);
     assert_eq!(unreadable, [(root.join("latin.md"), io::ErrorKind::InvalidData)]);
-    // Said again by a rescan that has nothing to read, then no more once the note is text.
     assert_eq!(rescan_full(&root, &notes).3.len(), 1);
     fs::write(root.join("latin.md"), "café").unwrap();
     let (notes, _, _, unreadable) = rescan_full(&root, &notes);
@@ -76,7 +71,6 @@ fn a_captured_line_ends_as_the_note_does() {
     }
 }
 
-/// A process number that runs nowhere: above what Linux and macOS give.
 const DEAD: u32 = i32::MAX as u32 - 7;
 
 #[cfg(unix)]
@@ -105,7 +99,6 @@ fn only_our_own_abandoned_files_are_removed() {
         fs::write(root.join(name), "x").unwrap();
     }
     fs::create_dir(root.join(format!(".stacks-{dead}-9.tmp"))).unwrap();
-    // Just written: another machine may be at it.
     assert_eq!(clean_up(&root), 0);
     assert_eq!(clean_up_older(&root, Duration::ZERO), 3);
     let there = |name: &String| root.join(name).exists();

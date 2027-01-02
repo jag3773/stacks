@@ -1,5 +1,3 @@
-//! `i a I A o O v V Esc`, undo and redo.
-
 use logic::vim::{EditOp, Key, KeyCode, Mode, StrText};
 
 use super::editor::{Editor, I, L, N, Row, V, check};
@@ -20,7 +18,6 @@ pub const ROWS: &[Row] = &[
     ("a\nb|c", "Ox<Esc>", "a\n|x\nbc", N),
     ("|abc", "i<Esc>", "|abc", N),
     ("ab|c", "i<Esc>", "a|bc", N),
-    // Counts repeat what is typed.
     ("|a", "3ixy<Esc>", "xyxyx|ya", N),
     ("|a", "2Ax<Esc>", "ax|x", N),
     ("|a\nb", "2ox<Esc>", "a\nx\n|x\nb", N),
@@ -31,7 +28,6 @@ pub const ROWS: &[Row] = &[
     ("a|bcd", "vv", "a|bcd", N),
     ("a|bcd", "vV", "a|bcd", L),
     ("a|bcd", "Vv", "a|bcd", V),
-    // Escape drops an unfinished command.
     ("a|bcd", "2d<Esc>x", "a|cd", N),
 ];
 
@@ -42,24 +38,24 @@ fn modes() {
 
 #[test]
 fn undo_and_redo_go_one_command_at_a_time() {
-    let mut e = Editor::new("|un deux trois");
+    let mut e = Editor::new("|on four three");
     e.press("dwdw").press("u");
-    assert_eq!(e.text, "deux trois");
+    assert_eq!(e.text, "four three");
     e.press("u");
-    assert_eq!(e.text, "un deux trois");
+    assert_eq!(e.text, "on four three");
     e.press("<C-r>");
-    assert_eq!(e.text, "deux trois");
+    assert_eq!(e.text, "four three");
     e.press("<C-r>").press("2u");
-    assert_eq!(e.text, "un deux trois");
+    assert_eq!(e.text, "on four three");
 }
 
 #[test]
 fn all_that_one_key_does_is_one_undo_step() {
-    let mut e = Editor::new("|un\ndeux\ntrois");
+    let mut e = Editor::new("|on\nfour\nthree");
     e.press("3J").press("u");
-    assert_eq!(e.text, "un\ndeux\ntrois");
+    assert_eq!(e.text, "on\nfour\nthree");
     e.press("cwx<Esc>j.").press("u");
-    assert_eq!(e.text, "x\ndeux\ntrois");
+    assert_eq!(e.text, "x\nfour\nthree");
 }
 
 #[test]
@@ -81,14 +77,13 @@ fn keys_that_are_not_vims_go_to_the_editor() {
     assert_eq!(e.key(&save), [EditOp::Pass(save)]);
     e.press("<Esc>");
     assert_eq!(e.key(&Key::named(KeyCode::Right)), [EditOp::Pass(Key::named(KeyCode::Right))]);
-    // In the text they would type: normal mode keeps them.
     assert_eq!(e.key(&Key::named(KeyCode::Enter)), []);
     assert_eq!(e.key(&Key::char('Z')), []);
 }
 
 #[test]
 fn a_command_being_typed_can_be_shown() {
-    let mut e = Editor::new("|un deux");
+    let mut e = Editor::new("|on four");
     e.press("\"+2d3");
     assert_eq!(e.state.pending(), "\"+2d3");
     e.press("w");
@@ -99,13 +94,13 @@ fn a_command_being_typed_can_be_shown() {
 
 #[test]
 fn reset_forgets_the_mode_but_not_the_register() {
-    let mut e = Editor::new("|un deux");
+    let mut e = Editor::new("|on four");
     e.press("yw").press("v2");
     e.state.reset();
     assert_eq!((e.state.mode(), e.state.pending(), e.state.head()), (Mode::Normal, "", None));
-    (e.text, e.cursor, e.mode) = ("autre".into(), 0, Mode::Normal);
+    (e.text, e.cursor, e.mode) = ("other".into(), 0, Mode::Normal);
     e.press("P");
-    assert_eq!(e.text, "un autre");
+    assert_eq!(e.text, "on other");
 }
 
 #[test]

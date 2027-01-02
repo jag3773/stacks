@@ -1,31 +1,22 @@
-//! The file behind the grid: loading, the format remembered per file, saving in the background, reloading what changed elsewhere.
-
 use super::*;
 use logic::lang::date_name;
 use platform::{clock::today, config};
 use store::keep::{self, Seen};
 
-/// A setting or an edit waits this long before being written to disk.
 pub(super) const SAVE_DELAY: Duration = Duration::from_millis(400);
 
-/// The file as just read.
 pub struct Loaded {
     pub(super) table: Table,
     pub(super) format: Format,
     pub(super) stamp: Option<(SystemTime, u64)>,
     pub(super) seen: Seen,
-    /// Something of the file does not show in its encoding, and saving would destroy it.
     pub(super) lossy: bool,
 }
 
-/// How a file is to be read.
 #[derive(Clone, Copy)]
 pub enum Reading {
-    /// Encoding, delimiter and header are guessed, except those the user has already chosen for this file.
     Open,
-    /// Another program wrote it: as it was read before, unless it is in another encoding now.
     Again(Format),
-    /// As the user has just asked.
     Chosen(Format),
 }
 
@@ -34,7 +25,6 @@ pub(super) fn stamp_of(path: &Path) -> Option<(SystemTime, u64)> {
     Some((meta.modified().ok()?, meta.len()))
 }
 
-/// Reads the file. An encoding it is not in any more gives way to the one it is in, unless the user has just chosen it.
 pub fn load(path: &Path, reading: Reading) -> Result<Loaded, String> {
     let fail = |e: std::io::Error| {
         logic::lang::colon(format!("{} {}", tr("Cannot open", "Impossible d'ouvrir"), path.display()), e)
@@ -43,9 +33,6 @@ pub fn load(path: &Path, reading: Reading) -> Result<Loaded, String> {
     if size > table::MAX_BYTES as u64 {
         return Err(logic::lang::colon(path.display(), tr("file too large", "fichier trop gros")));
     }
-    // ponytail: synchronous read and parse (100 MB: about 0.3 s); move to a background
-    // task with a "loading" state if files of several hundred MB get opened.
-    // Before the reading: a file written meanwhile is read again.
     let stamp = stamp_of(path);
     let bytes = fs::read(path).map_err(fail)?;
     let seen = Seen::new(&bytes);
@@ -67,23 +54,18 @@ pub fn load(path: &Path, reading: Reading) -> Result<Loaded, String> {
         _ => {}
     }
     let lossy = table::loses(&bytes, format.encoding);
-    // Checked after decoding: Latin-1 and UTF-16 text is longer than the file.
     let too_big = || logic::lang::colon(path.display(), tr("file too large", "fichier trop gros"));
     let text = table::decode_within(bytes, format.encoding, table::MAX_BYTES).ok_or_else(too_big)?;
     let table = Table::parse(text, format.delimiter);
     Ok(Loaded { table, format, stamp, seen, lossy })
 }
 
-/// What is kept for a file in the config file `tables`: the read settings the user chose (none: guessed), and
-/// the widths of the columns they set.
 #[derive(Default, Debug, PartialEq)]
 pub(super) struct Kept {
     pub(super) format: Option<Format>,
     pub(super) widths: Vec<Option<f32>>,
 }
 
-/// A line of `tables`: `path ⇥ delimiter ⇥ encoding ⇥ header ⇥ widths`. The settings are empty when only the
-/// widths are kept; a line of an older version has no widths.
 fn read_line(line: &str) -> Option<(&str, Kept)> {
     let mut parts = line.split('\t');
     let key = parts.next().filter(|k| !k.is_empty())?;
@@ -95,7 +77,6 @@ fn read_line(line: &str) -> Option<(&str, Kept)> {
     Some((key, Kept { format, widths: parts.next().map(widths::parse).unwrap_or_default() }))
 }
 
-/// The line for `key`; none when nothing is kept.
 fn write_line(key: &str, kept: &Kept) -> Option<String> {
     let widths = widths::write(&kept.widths);
     let format = match kept.format {
@@ -109,7 +90,6 @@ fn write_line(key: &str, kept: &Kept) -> Option<String> {
     })
 }
 
-/// What is kept for this file.
 pub(super) fn kept(path: &Path) -> Kept {
     let Some(key) = path.to_str() else {
         return Kept::default();
@@ -122,7 +102,6 @@ pub(super) fn kept(path: &Path) -> Kept {
         .unwrap_or_default()
 }
 
-/// Changes what is kept for this file; the config file is only written if it changes.
 fn keep(path: &Path, change: impl FnOnce(&mut Kept)) {
     let Some(key) = path.to_str().filter(|k| !k.contains(['\t', '\n'])) else {
         return;
@@ -147,14 +126,12 @@ pub(super) fn remember_widths(path: &Path, chosen: &[Option<f32>]) {
     keep(path, |kept| kept.widths = chosen.to_vec());
 }
 
-/// `from` (a table, or a folder holding some) became `to` inside the app: what is kept for its tables follows.
 pub fn move_tables(from: &Path, to: &Path) {
     if let Some(text) = moved_lines(&config::load(config::File::Tables), from, to) {
         config::keep(config::File::Tables, &text);
     }
 }
 
-/// The `tables` text once `from` became `to`; none if no line changes.
 fn moved_lines(text: &str, from: &Path, to: &Path) -> Option<String> {
     let moved = |line: &str| -> Option<String> {
         let (key, rest) = line.split_once('\t')?;
@@ -172,7 +149,6 @@ fn moved_lines(text: &str, from: &Path, to: &Path) -> Option<String> {
     if moved_lines.is_empty() {
         return None;
     }
-    // A line already there for a new path (a file renamed outside the app long ago): the moved one wins.
     let keys: std::collections::HashSet<String> =
         moved_lines.iter().filter_map(|l| l.split('\t').next()).map(String::from).collect();
     others.retain(|l| !keys.contains(l.split('\t').next().unwrap_or_default()));
@@ -180,7 +156,6 @@ fn moved_lines(text: &str, from: &Path, to: &Path) -> Option<String> {
     Some(others.join("\n"))
 }
 
-/// Last generation written, as a late write never replaces a newer one, and what the file held then.
 pub(super) struct Disk(Mutex<(usize, Seen)>);
 
 impl Disk {
@@ -188,12 +163,10 @@ impl Disk {
         Disk(Mutex::new((0, seen)))
     }
 
-    /// The file was read again.
     fn saw(&self, seen: Seen) {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).1 = seen;
     }
 
-    /// Returns the versions of another program that were kept beside the file.
     pub(super) fn write(
         &self,
         generation: usize,
@@ -207,7 +180,6 @@ impl Disk {
         }
         let beside = || platform::git::free_conflict_path(path, &date_name(today()), "");
         let mut kept = Vec::new();
-        // Atomic: a crash never leaves a truncated table.
         last.1 = keep::write(path, last.1, beside, &mut kept, |file| {
             let mut out = BufWriter::with_capacity(1 << 16, file);
             table.write_to(&mut out, encoding)?;
@@ -223,7 +195,6 @@ impl Sheet {
         self.path = path;
     }
 
-    /// An empty table keeps one empty row to write in.
     pub(super) fn fresh_table(&mut self) {
         if self.table.rows() == 0 {
             self.table.insert_row(0);
@@ -231,7 +202,6 @@ impl Sheet {
         self.measure();
     }
 
-    /// Takes a version reread from disk, keeping the cursor's place.
     pub(super) fn replace(&mut self, loaded: Loaded) {
         self.format = loaded.format;
         self.table = loaded.table;
@@ -245,7 +215,6 @@ impl Sheet {
         self.clamp();
     }
 
-    /// Another program rewrote the file and nothing is pending here: reread it.
     pub fn reload_if_changed(&mut self, cx: &mut Context<Self>) {
         if self.dirty || self.stamp == stamp_of(&self.path) {
             return;
@@ -257,8 +226,6 @@ impl Sheet {
         cx.notify();
     }
 
-    /// Changes the read settings of this file (`None`: guess them again):
-    /// what is pending is written, then the file is reread that way, and the choice remembered.
     pub fn reformat(&mut self, format: Option<Format>, cx: &mut Context<Self>) {
         self.flush(cx);
         if self.dirty {
@@ -275,7 +242,6 @@ impl Sheet {
         cx.notify();
     }
 
-    /// The table may only be read: some of the file does not show in this encoding. It is said.
     pub(super) fn refuses(&self, cx: &mut Context<Self>) -> bool {
         if self.lossy {
             let why = tr(
@@ -291,7 +257,6 @@ impl Sheet {
         self.format
     }
 
-    /// Writes in the background: a big file does not freeze the window.
     pub(super) fn save(&mut self, cx: &mut Context<Self>) {
         if !self.dirty {
             return;
@@ -329,13 +294,10 @@ impl Sheet {
         )
     }
 
-    /// Whether a write or a cell edit still needs saving.
     pub fn is_dirty(&self) -> bool {
         self.dirty || self.edit.is_some()
     }
 
-    /// Writes what is pending right away (file change, close), waiting for any older write.
-    /// False leaves the data and undo history alive for a retry.
     pub fn flush(&mut self, cx: &mut Context<Self>) -> bool {
         self.finish(cx);
         if !self.dirty {
@@ -360,20 +322,16 @@ mod tests {
     #[test]
     fn reads_and_writes_the_tables_lines() {
         let semicolon = Format { delimiter: b';', encoding: Encoding::Utf8, header: true };
-        // A line of the previous version: four fields, no widths.
         let (key, old) = read_line("/v/a.csv\t59\tUTF-8\t1").unwrap();
         assert_eq!((key, old.format, old.widths.len()), ("/v/a.csv", Some(semicolon), 0));
-        // Widths alone: the settings stay guessed.
         let only = Kept { format: None, widths: vec![None, Some(12.)] };
         let line = write_line("/v/b.csv", &only).unwrap();
         assert_eq!(line, "/v/b.csv\t\t\t\t,12");
         assert_eq!(read_line(&line).unwrap().1, only);
         let both = Kept { format: Some(semicolon), widths: vec![Some(5.5)] };
         assert_eq!(read_line(&write_line("/v/c.csv", &both).unwrap()).unwrap().1, both);
-        // Nothing to keep: no line.
         assert_eq!(write_line("/v/d.csv", &Kept::default()), None);
         assert_eq!(write_line("/v/d.csv", &Kept { format: None, widths: vec![None] }), None);
-        // Malformed widths are automatic, a broken line is skipped.
         assert_eq!(read_line("/v/e.csv\t44\tUTF-8\t0\tabc,-1,7").unwrap().1.widths, [None, None, Some(7.)]);
         assert!(read_line("/v/f.csv\t44").is_none());
         assert!(read_line("").is_none());
@@ -383,11 +341,8 @@ mod tests {
     fn moved_tables_keep_their_line() {
         let text =
             "/v/a.csv\t44\tUTF-8\t1\t9\n/v/dir/b.csv\t\t\t\t4\n/v/other.csv\t44\tUTF-8\t0\n/v/new.csv\t9\tUTF-8\t0";
-        // A file renamed: its line follows, an old line for the new name gives way.
         let renamed = moved_lines(text, Path::new("/v/a.csv"), Path::new("/v/new.csv")).unwrap();
         assert_eq!(renamed, "/v/dir/b.csv\t\t\t\t4\n/v/other.csv\t44\tUTF-8\t0\n/v/new.csv\t44\tUTF-8\t1\t9");
-        // A folder moved: the tables inside follow, not a file whose name only starts the same.
-        // The new key is joined by the system, with its own separator (`\` on Windows).
         let moved = moved_lines(text, Path::new("/v/dir"), Path::new("/v/x/dir")).unwrap();
         let key = Path::new("/v/x/dir").join("b.csv");
         assert!(moved.contains(&format!("{}\t\t\t\t4", key.display())) && !moved.contains("/v/dir/"), "{moved}");

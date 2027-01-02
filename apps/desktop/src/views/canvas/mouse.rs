@@ -1,20 +1,14 @@
-//! The pointer: selecting, creating, moving, resizing, hooking arrows; the view's pan and zoom.
-
 use super::*;
 
-/// How far out of a shape its handles are, and how near the pointer must be to take one (pixels).
 const HANDLE_OUT: f32 = 16.;
 const HANDLE_REACH: f32 = 9.;
 
 impl Canvas {
-    /// Corners of the shape, in order: top-left, top-right, bottom-right, bottom-left.
     pub(super) fn corners(shape: &diagram::Shape) -> [(f32, f32); 4] {
         let (x, y, x1, y1) = (shape.x, shape.y, shape.x + shape.w, shape.y + shape.h);
         [(x, y), (x1, y), (x1, y1), (x, y1)]
     }
 
-    /// The handles of a shape from which an arrow is drawn: the middle of each side, a little way out, and the
-    /// place of the border an arrow from there leaves by (fractions of the width and the height).
     pub(super) fn handles(shape: &diagram::Shape, zoom: f32) -> [((f32, f32), (f32, f32)); 4] {
         let (cx, cy, off) = (shape.x + shape.w / 2., shape.y + shape.h / 2., HANDLE_OUT / zoom);
         [
@@ -25,15 +19,10 @@ impl Canvas {
         ]
     }
 
-    /// Whether an arrow can be drawn from a handle of this shape: a lifeline is joined by messages, a pin
-    /// sits on a border, a fragment is drawn around messages.
     pub(super) fn drawable_from(shape: &diagram::Shape) -> bool {
         !matches!(shape.form, Form::Lifeline | Form::Pin | Form::Fragment | Form::Divider)
     }
 
-    /// The handle under this point, on the shape under the pointer: the shape, and where on its border it leaves from.
-    /// Past the four handles, anywhere just outside the border (its halo) draws too, from the nearest place of the
-    /// border: the pointer is on the edge it wants to leave by. Not near a corner: that is where a shape is resized.
     pub(super) fn handle_at(&self, p: (f32, f32)) -> Option<(u32, (f32, f32))> {
         let shape = self.hover.and_then(|id| self.diagram.shape(id)).filter(|s| Self::drawable_from(s))?;
         let reach = HANDLE_REACH / self.zoom;
@@ -53,7 +42,6 @@ impl Canvas {
         }
     }
 
-    /// Whether this point is around the shape, as far out as its handles reach.
     fn in_halo(&self, shape: &diagram::Shape, p: (f32, f32)) -> bool {
         let halo = (HANDLE_OUT + HANDLE_REACH) / self.zoom;
         p.0 >= shape.x - halo
@@ -62,19 +50,15 @@ impl Canvas {
             && p.1 <= shape.y + shape.h + halo
     }
 
-    /// What is under the pointer, when nothing is being dragged: it is lit, and a shape shows its handles.
     pub(super) fn aim_hover(&mut self, p: (f32, f32), cx: &mut Context<Self>) {
         let idle =
             self.tool == Tool::Select && self.drag == Drag::None && self.editing.is_none() && self.context.is_none();
-        // Leaving a shape toward its handles keeps it pointed at: between the border and a handle there used to be
-        // a gap where it was not, the handles went, and an arrow could only be drawn by jumping over it.
         let next = if !idle {
             None
         } else if self.handle_at(p).is_some() {
             self.hover
         } else {
             self.diagram.hit(p.0, p.1, 7. / self.zoom).or_else(|| {
-                // Coming from outside, to the edge of a shape: it is pointed at too.
                 self.diagram.shapes.iter().rev().find(|s| Self::drawable_from(s) && self.in_halo(s, p)).map(|s| s.id)
             })
         };
@@ -84,11 +68,7 @@ impl Canvas {
         }
     }
 
-    /// Arrow end for this point: attached to the shape found there, at the
-    /// edge if close to it; otherwise the snapped point. With `mid` (an association class), near
-    /// the middle of another arrow than `except`, it holds on to that.
     pub(super) fn end_at(&self, p: (f32, f32), not: Option<u32>, mid: bool, except: Option<u32>) -> End {
-        // A lifeline is joined whole, even by the arrow that began on it: a message to itself.
         let shape = self
             .diagram
             .shapes_under(p.0, p.1, 7. / self.zoom)
@@ -105,7 +85,6 @@ impl Canvas {
         }
     }
 
-    /// Zooms around the centre of the view.
     pub(super) fn zoom_by(&mut self, by: f32, cx: &mut Context<Self>) {
         let middle = (f32::from(self.bounds.size.width) / 2., f32::from(self.bounds.size.height) / 2.);
         (self.zoom, self.pan) = zoom::zoom_at(self.zoom, self.pan, self.zoom * by, ZOOM, middle);
@@ -117,7 +96,6 @@ impl Canvas {
         cx.notify();
     }
 
-    /// Places a shape at its usual size, centred on this screen point.
     pub(super) fn place(&mut self, tool: Tool, at: Point<Pixels>, cx: &mut Context<Self>) {
         let Some((form, preset)) = made_by(tool) else { return };
         self.stop_editing(cx);
@@ -134,14 +112,12 @@ impl Canvas {
         self.changed(cx);
     }
 
-    /// Writes in a shape what its preset begins with.
     pub(super) fn dress(&mut self, id: u32, preset: Option<Preset>) {
         if let (Some(preset), Some(shape)) = (preset, self.diagram.shape_mut(id)) {
             (shape.text, shape.fill, shape.dashed) = (preset.text.to_string(), preset.fill, preset.dashed);
         }
     }
 
-    /// A right click: what is under it is selected, and the menu of what can be done with it opens there.
     pub(super) fn context_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         self.set_tool(Tool::Select, cx);
@@ -156,7 +132,6 @@ impl Canvas {
         cx.notify();
     }
 
-    /// The pointer is over the text being written: on one of its lines, or inside the shape it is in.
     pub(super) fn text_under(&self, at: Point<Pixels>) -> bool {
         let Some(id) = self.writing_id() else { return false };
         let (pad, tall) = (px(4.), px(diagram::LINE * self.zoom));
@@ -168,8 +143,6 @@ impl Canvas {
         on_row || (self.diagram.shape(id).is_some() && self.diagram.hit(p.0, p.1, 0.) == Some(id))
     }
 
-    /// The byte of the text being written nearest to this point, as its lines were drawn: above its first
-    /// line, its start; below its last, its end.
     pub(super) fn byte_at(&self, at: Point<Pixels>) -> Option<usize> {
         let tall = px(diagram::LINE * self.zoom);
         let (first, last) = (self.rows.first()?, self.rows.last()?);
@@ -185,8 +158,6 @@ impl Canvas {
         Some(row.start + row.shaped.closest_index_for_x(at.x - row.origin.x))
     }
 
-    /// A press on the text being written: the cursor goes there; with Shift the selection reaches it,
-    /// a double click takes the word, a triple click the whole text; dragging selects.
     fn press_text(&mut self, e: &MouseDownEvent) -> bool {
         if self.tool != Tool::Select || !self.text_under(e.position) {
             return false;
@@ -216,11 +187,9 @@ impl Canvas {
         let handle = if self.tool == Tool::Select { self.handle_at(p) } else { None };
         self.hover = None;
         self.drag = match self.tool {
-            // A handle of a shape: the arrow that is drawn from it, with the look of the last relationship picked.
             _ if handle.is_some() => {
                 let (from, (fx, fy)) = handle.unwrap_or_default();
                 self.remember();
-                // A message needs lifelines, an association class a middle: those are not drawn from a handle.
                 let relation = match self.link_pick {
                     Relation::AssociationClass
                     | Relation::Sync
@@ -254,7 +223,6 @@ impl Canvas {
                 self.remember();
                 let held = relation == Relation::AssociationClass;
                 let from = self.end_at(p, None, held, None);
-                // The dotted line of an association class is straight, to the middle of the association.
                 let route = if held { Route::Straight } else { self.route };
                 let id = self.diagram.add_link(from, End::Point(p.0, p.1), diagram::Head::None, route);
                 if let Some(link) = self.diagram.link_mut(id) {
@@ -280,7 +248,6 @@ impl Canvas {
                     };
                     Some(Drag::Tip { id: link.id, to })
                 });
-                // Alt+click: what lies under the selection there, in the order clicks go through it, then round to the top.
                 let under = self.diagram.under(p.0, p.1, near);
                 let below = under.iter().position(|id| self.selected.contains(id)).filter(|_| e.modifiers.alt);
                 let hit = below.map_or(under.first(), |i| under.get((i + 1) % under.len())).copied();
@@ -293,8 +260,6 @@ impl Canvas {
                         self.remember();
                         drag
                     }
-                    // The text at an end of an arrow: a double click writes in it; once the arrow is
-                    // selected, it can be dragged along the stroke.
                     (None, Some((id, slot)), _) => {
                         if e.click_count >= 2 {
                             self.start_editing_slot(id, slot, cx);
@@ -307,7 +272,6 @@ impl Canvas {
                         }
                     }
                     (None, None, Some(id)) => {
-                        // Shift+click or Ctrl+click: the shape joins the selection, or leaves it.
                         if e.modifiers.shift || e.modifiers.secondary(cx) {
                             match self.selected.iter().position(|s| *s == id) {
                                 Some(i) => drop(self.selected.remove(i)),
@@ -317,18 +281,15 @@ impl Canvas {
                             self.selected = vec![id];
                         }
                         if e.click_count >= 2 {
-                            // On an arrow, near one of its ends: the text of that end.
                             let slot = self.slot_near(id, p);
                             self.start_editing_slot(id, slot, cx);
                             Drag::None
                         } else if self.diagram.messages().contains(&id) && self.selected == [id] {
-                            // A message goes up or down, among the others.
                             Drag::Reorder { id, begun: false }
                         } else {
                             Drag::Move { last: p, begun: false }
                         }
                     }
-                    // Double-click on empty space: a text, at that spot.
                     (None, None, None) if e.click_count >= 2 => {
                         self.remember();
                         let id = self.diagram.add_shape(
@@ -354,7 +315,6 @@ impl Canvas {
         cx.notify();
     }
 
-    /// The text of arrow `id` a double click at `p` asks for: that of an end it is near, or the middle.
     pub(super) fn slot_near(&self, id: u32, p: (f32, f32)) -> Slot {
         let Some(trace) = self.diagram.link(id).and_then(|l| self.diagram.trace(l)) else { return Slot::Middle };
         let close = |tip: &diagram::Tip| (tip.at.0 - p.0).hypot(tip.at.1 - p.1) <= 36.;
@@ -365,8 +325,6 @@ impl Canvas {
         }
     }
 
-    /// What the pointer announces: a shape or an arrow can be grabbed (hand), a corner drags
-    /// diagonally, an arrow end reattaches, the dragged view is held, a tool draws.
     pub(super) fn hand_at(&self, at: Point<Pixels>) -> CursorStyle {
         match self.drag {
             Drag::Text => return CursorStyle::IBeam,
@@ -445,7 +403,6 @@ impl Canvas {
                 }
             }
             Drag::Tip { id, to } => {
-                // An end does not attach to the shape the other end starts from.
                 let other = self.diagram.link(id).map(|l| if to { l.from } else { l.to });
                 let not = other.and_then(End::shape);
                 let held = self.diagram.link(id).is_some_and(|l| Relation::of(l) == Some(Relation::AssociationClass));
@@ -512,13 +469,11 @@ impl Canvas {
         match drag {
             Drag::Create { id, .. } => {
                 let Some(shape) = self.diagram.shape_mut(id) else { return };
-                // A simple click places the shape at its usual size.
                 if shape.w < diagram::GRID || shape.h < diagram::GRID {
                     (shape.w, shape.h) = usual(self.tool);
                 }
                 let text = shape.form == Form::Text;
                 self.diagram.adopt(&[id]);
-                // A container drawn around shapes takes them in.
                 self.diagram.gather(id);
                 (self.selected, self.tool) = (vec![id], Tool::Select);
                 if text {
@@ -527,15 +482,12 @@ impl Canvas {
                 self.changed(cx);
             }
             Drag::Tip { id, .. } => {
-                // A line with no length has no reason to exist.
                 let flat = self.diagram.link(id).and_then(|l| self.diagram.ends(l));
-                // One begun at a handle that is let go next to it is a click, not an arrow.
                 let least =
                     if self.from_handle.take() == Some(id) { (HANDLE_OUT + 12.) / self.zoom } else { diagram::GRID };
                 if flat.is_none_or(|(a, b)| (a.0 - b.0).hypot(a.1 - b.1) < least) {
                     self.diagram.remove(&[id]);
                     self.selected.clear();
-                    // A click on a handle changed nothing: it is no step of undo either.
                     if self
                         .history
                         .last()
@@ -550,13 +502,11 @@ impl Canvas {
                 self.changed(cx);
             }
             Drag::Move { begun: true, .. } => {
-                // Dropped on a container, the shapes dragged are held by it; dropped elsewhere, they are let go.
                 let moved = self.selected.clone();
                 self.diagram.adopt(&moved);
                 self.changed(cx);
             }
             Drag::Reorder { id, begun: true } => {
-                // Let go inside a combined fragment, the message is in it; outside, it is not.
                 self.diagram.settle(id, self.world(e.position).1);
                 self.changed(cx);
             }
@@ -583,7 +533,6 @@ impl Canvas {
         }
     }
 
-    /// The wheel moves the view; with Ctrl (Cmd), it zooms around the pointer.
     pub(super) fn scroll(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let delta = e.delta.pixel_delta(px(26.));
         if e.modifiers.secondary(cx) {

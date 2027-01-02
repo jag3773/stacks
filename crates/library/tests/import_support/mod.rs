@@ -1,6 +1,4 @@
-//! A vault as an import sees it, to plan imports into it and to play what they write.
-
-#![allow(dead_code)] // each test file uses its own part
+#![allow(dead_code)]
 
 use std::collections::BTreeMap;
 
@@ -14,11 +12,9 @@ use library::{
 };
 use logic::{
     front::{PropertyValue, set_property},
-    lang::in_english,
     path::VaultPath,
 };
 
-/// The files of the vault, by path.
 #[derive(Clone, Default)]
 pub struct Vault {
     pub files: BTreeMap<String, String>,
@@ -44,19 +40,16 @@ impl Vault {
         self.files.keys().filter(in_folder).map(|p| VaultNote::read(path(p), &self.files[p])).collect()
     }
 
-    /// The plan of the import of a file, its messages in English.
     pub fn plan(&self, file_name: &str, bytes: &[u8], choices: &ImportChoices) -> ImportPlan {
         let importer = importers::detect(bytes, file_name).unwrap();
-        // The real search, by path and then by name, comes with the import that writes.
         let find = |wanted: &str| {
             let name = wanted.rsplit(['/', '\\']).next()?;
             self.files.keys().find(|p| p.rsplit('/').next() == Some(name)).map(|p| path(p))
         };
         let options = ImportOptions { settings: &self.settings, choices, find_attachment: &find };
-        in_english(|| plan_import(importer, importer.parse(bytes).unwrap(), &self.notes(), &options)).unwrap()
+        plan_import(importer, importer.parse(bytes).unwrap(), &self.notes(), &options).unwrap()
     }
 
-    /// Writes what a plan says, with the properties by which notes are found again. `most` notes at most.
     pub fn apply(&mut self, plan: &ImportPlan, most: usize) {
         for u in plan.updates.iter().take(most) {
             let text = self.files.remove(u.note.as_str()).unwrap();
@@ -97,7 +90,6 @@ fn filled(note: &str, record: &Record, extras: &Extras) -> String {
 
 pub const ZOTERO_EXPORT: &[u8] = include_bytes!("../fixtures/importers/zotero.json");
 
-/// A note as Zotero Integration writes it.
 pub fn zotero_note(front: &str, title: &str, key: &str, annotations: &str) -> String {
     format!(
         "---\n{front}\n---\n# {title}\n## Metadata\n> [!info]\n> - URL:: \n> - [Item in Zotero](zotero://select/library/items/{key})\n\n\
@@ -105,13 +97,10 @@ pub fn zotero_note(front: &str, title: &str, key: &str, annotations: &str) -> St
     )
 }
 
-/// The files of a vault shaped like a library of Zotero Integration, in the middle of its move.
 pub fn zotero_files() -> Vec<(String, String)> {
     let highlight = "> Highlighted 2024-03-01\n> A passage.";
     let mut files: Vec<(String, String)> = [
-        // Matched by its title alone.
         ("References/someTalk.md", "---\ntitle: A Talk Found By Title\n---\n# A Talk Found By Title\n"),
-        // From a group library.
         (
             "References/groupItem.md",
             "---\n{}\n---\n# Group\n[Item in Zotero](zotero://select/groups/123/items/GGGGGGG1)\n",
@@ -122,7 +111,6 @@ pub fn zotero_files() -> Vec<(String, String)> {
     .map(|(path, text)| (path.to_string(), text.to_string()))
     .into();
     for (path, front, title, key, annotations) in [
-        // Named by its citekey, with highlights; the collection of the reading workflow says Queued.
         (
             "References/doeExampleBook2006.md",
             "cssclass: literature-note\naliases:\n  - Example Book",
@@ -130,13 +118,9 @@ pub fn zotero_files() -> Vec<(String, String)> {
             "AAAAAAA1",
             highlight,
         ),
-        // Named by an old citekey: only the zotero:// link leads to the item.
         ("References/smithOldKey2020.md", "aliases: [Changed Key Article]", "Changed Key Article", "AAAAAAA2", ""),
-        // A second note for the first item, from an earlier import.
         ("References/doeExampleBook2006a.md", "{}", "Example Book (old)", "AAAAAAA1", ""),
-        // Its item is not in Zotero any more.
         ("References/deletedItem.md", "{}", "Deleted", "ZZZZZZZ9", ""),
-        // The quotes Zotero Integration does not escape.
         (
             "References/brokenYaml2023.md",
             "cssclass: literature-note\naliases:\n  - \"Broken \"Yaml\" Post\"\ncitekey: brokenYaml2023",

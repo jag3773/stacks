@@ -1,5 +1,3 @@
-//! Looking a source up: one file for each service, and `lookup` that asks them.
-
 pub mod arxiv;
 pub mod coins;
 pub mod crossref;

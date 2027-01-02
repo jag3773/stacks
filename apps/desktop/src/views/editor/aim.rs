@@ -1,17 +1,12 @@
-//! The link under the pointer or the cursor, and the first lines of a note drawn alone, for its preview.
-
 use super::*;
 
-/// A link of the text and where it is in the window.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Aimed {
-    /// The file it names, with its `#Heading` or `#^block`.
     pub target: String,
     pub at: Bounds<Pixels>,
 }
 
 impl Editor {
-    /// Tells the shell when the pointer comes onto a link that a note can answer, or leaves it.
     pub(super) fn aim_link(&mut self, pointer: Option<Point<Pixels>>, cx: &mut Context<Self>) {
         let found = pointer.and_then(|at| {
             if self.stale() || self.rows.is_empty() || !self.viewport.contains(&at) {
@@ -26,12 +21,10 @@ impl Editor {
         }
     }
 
-    /// The link the cursor is on.
     pub fn link_here(&self) -> Option<Aimed> {
         self.link_at(self.cursor()).map(|(_, aimed)| aimed)
     }
 
-    /// The link to a file that holds byte `i`, with where it starts.
     fn link_at(&self, i: usize) -> Option<(usize, Aimed)> {
         let lr = self.line_range(self.clamp(i));
         if self.in_code(lr.start) {
@@ -51,7 +44,6 @@ impl Editor {
         let row = &self.rows[self.row_at(lr.start)?];
         let (from, to) = (row.pos(range.start), row.pos(range.end));
         let corner = self.origin + point(px(0.), row.y + row.pad);
-        // A link over several lines takes the width of the text on all of them.
         let at = match from.y == to.y {
             true => Bounds::new(corner + from, size(to.x - from.x, row.lh)),
             false => Bounds::new(corner + point(px(0.), from.y), size(self.width, to.y - from.y + row.lh)),
@@ -59,9 +51,7 @@ impl Editor {
         Some((lr.start + range.start, Aimed { target, at }))
     }
 
-    /// An editor that only shows `text`, whose pictures are looked for in `dirs`.
     pub fn glimpse(&self, text: String, dirs: Vec<PathBuf>, cx: &mut Context<Self>) -> Entity<Editor> {
-        // A little smaller than the note it comes over.
         let theme = Theme { size: self.theme.size * 0.875, ..self.theme };
         let (trail, vault) = (self.embeds.trail.clone(), self.vault.clone());
         cx.new(|cx| {
@@ -75,7 +65,6 @@ impl Editor {
     }
 }
 
-/// The text of a `glimpse` at `width`, cut at `height`.
 pub struct Glimpse {
     pub editor: Entity<Editor>,
     pub width: Pixels,

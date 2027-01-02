@@ -1,5 +1,3 @@
-//! Bibliographies exported as CSL-JSON, BibLaTeX and BibTeX.
-
 mod common;
 mod notes;
 
@@ -14,7 +12,6 @@ use library::{
     settings::{BibFormat, Settings},
     traits::VaultAccess,
 };
-use logic::lang::in_english;
 use notes::properties;
 use serde_json::{Value, json};
 
@@ -119,7 +116,6 @@ fn bibtex_has_a_year_and_a_month_and_none_of_the_fields_of_biblatex() {
     }
 }
 
-/// The value of a field of an entry of a BibTeX file, without escapes and grouping braces.
 fn bib_field(out: &str, key: &str, field: &str) -> String {
     let entry = out.split("\n}").find(|entry| entry.contains(&format!("{{{key},"))).unwrap();
     let line = entry.lines().find_map(|line| line.strip_prefix(&format!("  {field} = {{"))).unwrap();
@@ -180,16 +176,14 @@ fn missing_and_duplicate_citekeys_bad_keys_and_incomplete_records_are_reported()
         source("References/thin.md", json!({"citekey": "thin", "type": "book", "title": "Thin"})),
     ]);
     let bib = built(&sources);
-    in_english(|| {
-        let by = |at: &str| -> Vec<String> {
-            bib.problems.iter().filter(|p| p.path == path(at)).map(|p| p.problem.to_string()).collect()
-        };
-        let used = "citekey also used by References/porterCreatingSharedValue2011.md; left out";
-        assert_eq!(by("References/z/dup.md"), [used], "whatever its case, the first path wins");
-        assert_eq!(by("References/nokey.md"), ["no citekey; left out"]);
-        assert_eq!(by("References/bad.md"), ["citekey has characters BibTeX can't use"]);
-        assert_eq!(by("References/thin.md"), ["missing author or editor, issued, publisher"]);
-    });
+    let by = |at: &str| -> Vec<String> {
+        bib.problems.iter().filter(|p| p.path == path(at)).map(|p| p.problem.to_string()).collect()
+    };
+    let used = "citekey also used by References/porterCreatingSharedValue2011.md; left out";
+    assert_eq!(by("References/z/dup.md"), [used], "whatever its case, the first path wins");
+    assert_eq!(by("References/nokey.md"), ["no citekey; left out"]);
+    assert_eq!(by("References/bad.md"), ["citekey has characters BibTeX can't use"]);
+    assert_eq!(by("References/thin.md"), ["missing author or editor, issued, publisher"]);
     assert_eq!(bib.items.len(), 5);
 }
 
@@ -223,8 +217,6 @@ fn entries_follow_the_citekeys_and_not_the_files() {
     assert_eq!(ids(&built(&sources).items), ["alpha", "zeta"]);
 }
 
-// ---------------------------------------------------------------- the file
-
 fn settings() -> Settings {
     Settings { export_path: "bib/library.json".into(), auto_export: true, ..Settings::default() }
 }
@@ -236,14 +228,12 @@ fn an_export_writes_the_file_and_leaves_it_alone_when_nothing_changed() {
     let first = export(&vault, &settings, &notes(), None).unwrap();
     assert_eq!(first.outcome, Outcome::Written);
     assert_eq!(vault.text("bib/library.json"), Some(to_csl_json(&first.bibliography.items)));
-    // As the caller keeps it.
     assert!(first.is_own());
     settings.app.exported = first.path.to_string();
     assert_eq!(export(&vault, &settings, &notes(), None).unwrap().outcome, Outcome::Same);
     assert_eq!(export(&vault, &settings, &notes()[..1], None).unwrap().outcome, Outcome::Written);
 }
 
-/// The default name is one that other programs give their own export.
 #[test]
 fn an_export_leaves_a_file_it_did_not_write_unless_it_is_told_to() {
     let theirs = r#"[{"id": "zotero"}]"#;
@@ -253,7 +243,6 @@ fn an_export_leaves_a_file_it_did_not_write_unless_it_is_told_to() {
     let Outcome::Foreign(found) = &left.outcome else { panic!("{:?}", left.outcome) };
     assert!(!left.is_own());
     assert_eq!(vault.text("bib/library.json").as_deref(), Some(theirs));
-    // The yes is for that content, at that path.
     vault.write(&path("bib/library.json"), "[]").unwrap();
     vault.write(&path("bib/other.json"), theirs).unwrap();
     assert!(matches!(export(&vault, &settings, &notes(), Some(found)).unwrap().outcome, Outcome::Foreign(_)));
@@ -264,7 +253,6 @@ fn an_export_leaves_a_file_it_did_not_write_unless_it_is_told_to() {
     vault.write(&path("bib/library.json"), theirs).unwrap();
     let over = export(&vault, &settings, &notes(), Some(found)).unwrap();
     assert_eq!((&over.outcome, over.is_own()), (&Outcome::Written, true));
-    // The library's own from now on, whoever writes in it; not at another path.
     settings.app.exported = over.path.to_string();
     vault.write(&path("bib/library.json"), theirs).unwrap();
     assert_eq!(export(&vault, &settings, &notes(), None).unwrap().outcome, Outcome::Written);
@@ -272,7 +260,6 @@ fn an_export_leaves_a_file_it_did_not_write_unless_it_is_told_to() {
     assert!(matches!(export(&vault, &settings, &notes(), None).unwrap().outcome, Outcome::Foreign(_)));
 }
 
-/// What an earlier version exported: the same content is the library's, unless it is that of no source at all.
 #[test]
 fn an_export_that_would_not_change_the_file_knows_it_again() {
     let vault = MemoryVault::with(&[]);
@@ -284,7 +271,6 @@ fn an_export_that_would_not_change_the_file_knows_it_again() {
     assert_eq!((&empty.outcome, empty.is_own()), (&Outcome::Same, false));
 }
 
-/// One build kept a hash of the content where the path is now.
 #[test]
 fn a_hash_kept_by_an_earlier_build_is_read_and_asks_once() {
     let hash = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
@@ -298,7 +284,7 @@ fn a_hash_kept_by_an_earlier_build_is_read_and_asks_once() {
 fn an_export_without_a_file_says_which_setting_to_fix() {
     let vault = MemoryVault::with(&[]);
     let settings = Settings { export_path: " ".into(), ..Settings::default() };
-    let error = in_english(|| export(&vault, &settings, &notes(), None).unwrap_err().to_string());
+    let error = export(&vault, &settings, &notes(), None).unwrap_err().to_string();
     assert!(error.contains("Set a bibliography file in the Stacks settings first."), "{error}");
 }
 

@@ -1,5 +1,3 @@
-//! One view of a base, read once and run as often as the vault changes.
-
 use std::cmp::Ordering;
 
 use logic::{
@@ -17,23 +15,19 @@ use store::{
 
 use crate::{Column, Group, Row, RowSet, Unsupported, columns::Source};
 
-/// A value the rows are ordered by, its place in `Facts::values`, and whether it goes down.
 type Key = (Source, Option<usize>, bool);
 
 pub struct View {
     filter: Expr,
     asked: Asked,
-    /// Each with the place of its property in `Facts::values`.
     columns: Vec<(Column, Option<usize>)>,
     group: Option<Key>,
     sort: Vec<Key>,
     limit: Option<usize>,
-    /// The files to find, each with the places of its properties and the place it is put in.
     files: Vec<(MainFile, Vec<usize>, usize)>,
     unsupported: Vec<Unsupported>,
 }
 
-/// A note as the filters question it.
 struct Asking<'a> {
     keys: &'a [String],
     note: &'a Facts,
@@ -54,8 +48,6 @@ impl RowFacts for Asking<'_> {
 }
 
 impl View {
-    /// The view number `which` of the base; one that does not exist lists every note the base keeps, by name.
-    /// `sort` takes the place of the view's own.
     pub fn new(base: &BaseConfig, which: usize, sort: Option<&[BaseSort]>) -> View {
         let none = BaseView::default();
         let view = base.views.get(which).unwrap_or(&none);
@@ -70,7 +62,6 @@ impl View {
             files: Vec::new(),
             unsupported: unsupported(&filters).into_iter().map(Unsupported::Filter).collect(),
         };
-        // The batch view of the Stacks plugin is a table: any list has its actions here.
         if !matches!(view.kind.as_str(), "" | "table" | "stacks-batch") {
             this.unsupported.push(Unsupported::Kind(view.kind.clone()));
         }
@@ -94,7 +85,6 @@ impl View {
         this
     }
 
-    /// Notes that the source is wanted, and gives the place of its property; names it when it is not known.
     fn read(&mut self, source: &Source, id: &str) -> Option<usize> {
         match source {
             Source::Unknown(formula) => {
@@ -105,7 +95,6 @@ impl View {
             }
             Source::Tags => self.asked.tags = true,
             Source::File(file) => {
-                // A place of its own, that no property fills: no name holds this character.
                 let put = self.place(&format!("\0{id}"));
                 if !self.files.iter().any(|(.., known)| *known == put) {
                     let read = file.properties.iter().map(|name| self.place(name)).collect();
@@ -126,7 +115,6 @@ impl View {
         })
     }
 
-    /// What the filter reads.
     fn need(&mut self, filter: &Expr) {
         match filter {
             Expr::HasTag(_) => self.asked.tags = true,
@@ -140,7 +128,6 @@ impl View {
         }
     }
 
-    /// The rows, as the index is now.
     pub fn rows(&self, index: &Index) -> RowSet {
         let mut notes = index.facts(&self.asked);
         notes.retain(|note| self.filter.keeps(&Asking { keys: &self.asked.keys, note }));
@@ -153,7 +140,6 @@ impl View {
         let mut found: Vec<Found> = kept
             .map(|(at, note)| Found {
                 at,
-                // Two values that read the same are still two groups: `Read` is not `read`.
                 group: self.group.as_ref().map(|key| (made(note, key), key.0.value(note, key.1).text())),
                 sort: self.sort.iter().map(|key| made(note, key)).collect(),
                 name: SortKey::of(Some(&note.path.stem().into())),
@@ -173,7 +159,6 @@ impl View {
                 }
             }
         }
-        // A value one column shows is moved there: to copy those of a big vault takes longer than to sort it.
         let alone = |at: &Option<usize>| self.columns.iter().filter(|(_, other)| other == at).count() == 1;
         let moved: Vec<Option<usize>> =
             self.columns.iter().map(|(column, at)| at.filter(|_| column.property().is_some() && alone(at))).collect();
@@ -195,7 +180,6 @@ impl View {
         }
     }
 
-    /// Puts in its place a link to each file the view shows.
     fn find_files(&self, resolve: &impl Fn(&str, &VaultPath) -> Option<VaultPath>, note: &mut Facts) {
         for (file, read, put) in &self.files {
             let mut links = Vec::new();
@@ -213,7 +197,6 @@ impl View {
         }
     }
 
-    /// By group, then by the sorts of the view, then by name.
     fn order(&self, a: &Found, b: &Found) -> Ordering {
         let down = self.group.as_ref().is_some_and(|key| key.2);
         let group = a
@@ -229,9 +212,7 @@ impl View {
     }
 }
 
-/// A note that passed the filters, with what orders it, each value made once.
 struct Found {
-    /// Its place among the notes read.
     at: usize,
     group: Option<(SortKey, String)>,
     sort: Vec<SortKey>,

@@ -1,7 +1,3 @@
-//! The command table: one entry per action, from which the palette's commands, the default
-//! shortcuts (`keymap::defaults`) and the help's text and editable shortcuts all derive. The
-//! action is a type, so an entry that names no action does not compile.
-
 mod library;
 pub(super) mod menu_bar;
 mod upkeep;
@@ -11,21 +7,14 @@ use commands::Group::{self, *};
 use gpui::{Action, Div};
 use keys::context as ctx;
 
-/// What an action does to the window: the table registers it on the window's element.
 pub(super) type Handler = fn(&mut Shell, &mut Window, &mut Context<Shell>);
 
-/// Registers the handler of one action type on an element (one instance per action type).
 type Bind = fn(Div, &Context<Shell>, Handler, Over) -> Div;
 
-/// What a command does when something is open over the page.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Over {
-    /// It acts on the page. A list over it (the palette, « Open tabs ») closes first, so that what the command does is
-    /// seen; a dialog is answered or closed first, and until then the command does nothing.
     Page,
-    /// The same under a dialog, but a list stays: its keys, not another place to go.
     List,
-    /// It touches no page: the window itself, or the text of the field that has the keys.
     All,
 }
 
@@ -35,7 +24,6 @@ fn bind<A: Action>(element: Div, cx: &Context<Shell>, handler: Handler, over: Ov
             return;
         }
         match this.palette.clone().filter(|_| over == Over::Page) {
-            // Closed as Escape does it: what it showed for a try is taken back, and the keys return to the page.
             Some(list) => {
                 list.update(cx, |_, cx| cx.emit(PaletteEvent::Dismiss));
                 cx.defer_in(window, handler);
@@ -45,16 +33,12 @@ fn bind<A: Action>(element: Div, cx: &Context<Shell>, handler: Handler, over: Ov
     }))
 }
 
-/// A default key, with the context where it applies (`None`: everywhere).
 #[derive(Clone, Debug)]
 pub(super) struct Key {
     pub keys: String,
     pub context: Option<&'static str>,
 }
 
-/// Everything the app says about one action. The label, icon and group are what the palette
-/// offers (none: not a palette command); `help` is the line the help gives it; `editable`:
-/// the person may change its shortcut.
 #[derive(Clone, Debug)]
 pub(super) struct CommandSpec {
     pub action: &'static str,
@@ -63,12 +47,9 @@ pub(super) struct CommandSpec {
     pub group: Option<Group>,
     pub help: Option<&'static str>,
     pub editable: bool,
-    /// The palette lists it even when nothing is typed.
     pub pinned: bool,
-    /// Its own names, that put it before « Create » in the palette (`Command::also`).
     pub also: &'static str,
     pub keys: Vec<Key>,
-    /// What the window does when the action arrives (none: a view handles it).
     handler: Option<Handler>,
     bind: Bind,
     over: Over,
@@ -99,7 +80,6 @@ impl CommandSpec {
         self.pinned = true;
         self
     }
-    /// What the window does on this action.
     fn does(mut self, handler: Handler) -> Self {
         self.handler = Some(handler);
         self
@@ -108,7 +88,6 @@ impl CommandSpec {
         self.over = over;
         self
     }
-    /// Its shortcut can be changed (the help lists it).
     fn edit(mut self) -> Self {
         self.editable = true;
         self
@@ -122,15 +101,11 @@ impl CommandSpec {
             .push(Key { keys: keys::canon(keys.as_ref()).expect("default keys unreadable"), context: Some(context) });
         self
     }
-    /// A key that exists on macOS only. Given first, it is the one the menus and the tooltips show: the key named
-    /// Delete on a Mac sends "backspace", and "delete" is not on a laptop.
     fn mac(self, keys: &str, context: &'static str) -> Self {
         if cfg!(target_os = "macos") { self.key_in(keys, context) } else { self }
     }
 }
 
-/// A row menu's gesture on the file shown, and on it alone: were it one of several rows marked in the tree, the
-/// menu would take them all.
 fn on_file_shown(this: &mut Shell, what: nav::Do, window: &mut Window, cx: &mut Context<Shell>) {
     let Some(path) = this.file_shown().cloned() else {
         let none = match this.pane().shows_note() {
@@ -162,8 +137,6 @@ fn s<A: Action>() -> CommandSpec {
     }
 }
 
-/// Every command, in the palette's order: group by group, then the actions it does not offer.
-/// `word`: the key that moves by word (Alt on macOS, Ctrl elsewhere).
 pub(super) fn specs() -> Vec<CommandSpec> {
     use editor::{BlockOp, TableOp};
     let word = if cfg!(target_os = "macos") { "alt" } else { "ctrl" };
@@ -176,8 +149,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("Turn into a bulleted list", "Transformer en liste à puces")).icon("list-bullet.svg").group(Block),
         s::<editor::BlockTask>()
             .label(tr("Turn into a task list", "Transformer en liste de tâches")).icon("list-task.svg").group(Block),
-        // A table: move the row up or down, delete it; the rest via the menu, the palette or the help.
-        // Outside a table, Alt+arrow moves the cursor's block up or down; in a table, its row.
         s::<editor::BlockUp>()
             .label(tr("Move the block up", "Monter le bloc")).icon("c-up.svg").group(Block)
             .key_in("alt-up", ctx::EDITOR),
@@ -240,7 +211,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("Delete the column", "Supprimer la colonne")).icon("col-del.svg").group(Table),
         s::<editor::TableDelete>()
             .label(tr("Delete the table", "Supprimer le tableau")).icon("trash.svg").group(Table),
-        // As in a spreadsheet: the whole row, the whole column of the selection.
         s::<sheet::SelectRow>()
             .label(tr("Select the row", "Sélectionner la ligne")).icon("c-select-row.svg").group(Table)
             .help(tr("Table: select the whole rows of the selection", "Tableau : sélectionner les lignes entières de la sélection")).edit()
@@ -248,7 +218,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         s::<sheet::SelectCol>()
             .label(tr("Select the column", "Sélectionner la colonne")).icon("c-select-col.svg").group(Table)
             .help(tr("Table: select the whole columns of the selection", "Tableau : sélectionner les colonnes entières de la sélection")).edit()
-            // With two keyboard layouts, macOS takes Ctrl+Space to go from one to the other.
             .mac("ctrl-shift-space", ctx::SHEET)
             .key_in("ctrl-space", ctx::SHEET),
         s::<sheet::Copy>()
@@ -365,7 +334,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("Tick the task", "Cocher la tâche")).icon("check.svg").group(Format)
             .help(tr("Check / uncheck a task or a [ ] box; in a table cell, add one", "Cocher / décocher une tâche ou une case [ ] ; dans une cellule, en ajouter une")).edit()
             .key_in("secondary-enter", ctx::EDITOR),
-        // Search in the note: the bar has its own context as long as it receives input.
         s::<editor::Find>()
             .label(tr("Find in the note", "Chercher dans la note")).icon("search.svg").group(Note)
             .help(tr("Find in the note", "Chercher dans la note")).edit()
@@ -411,7 +379,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .does(|this, _, cx| this.export_pdf(cx))
             .label(tr("Save the note as PDF…", "Enregistrer la note en PDF…")).icon("export.svg").group(Note)
             .help(tr("Save the note as PDF (A4, unsaved edits included); pictures, figures and embeds that cannot be printed are listed", "Enregistrer la note en PDF (A4, modifications non enregistrées comprises) ; les images, figures et incorporations impossibles à imprimer sont signalées")).edit(),
-        // The row menu's entries, from the palette, on the file of the active pane.
         s::<nav::OpenAside>()
             .does(|this, window, cx| this.file_do(nav::Do::OpenAside, window, cx))
             .label(tr("Open in the other pane", "Ouvrir dans l'autre volet")).icon("c-split.svg").group(Note),
@@ -437,13 +404,11 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         s::<nav::ShowFolder>()
             .does(|this, window, cx| this.file_do(nav::Do::List, window, cx))
             .label(tr("Show the note's folder as a list", "Afficher le dossier de la note en liste")).icon("list-bullet.svg").group(Note),
-        // The file shown, whatever the tree has selected: its own actions, since those of the tree have its keys.
         s::<RenameFile>()
             .does(|this, window, cx| on_file_shown(this, nav::Do::Rename, window, cx))
             .label(tr("Rename the file…", "Renommer le fichier…")).icon("pencil.svg").group(Note)
             .also("rename renommer")
             .help(tr("Rename the open file; the links to it follow", "Renommer le fichier ouvert ; les liens vers lui suivent")).edit(),
-        // A gesture made on the kanban board is undone from the board.
         s::<editor::Undo>()
             .label(tr("Undo", "Annuler")).icon("c-undo.svg").group(Note)
             .help(tr("Undo", "Annuler")).edit()
@@ -563,7 +528,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("Calendar", "Calendrier")).icon("c-calendar.svg").group(Go)
             .help(tr("Calendar: arrows, Page Up/Down for the month, Enter opens the day (a dot marks the days with a note)", "Calendrier : flèches, Page haut/bas pour le mois, Entrée ouvre le jour (un point marque les jours qui ont une note)")).edit()
             .key_in("secondary-shift-j", ctx::SHELL),
-        // On macOS, Alt+arrow traverses words: brackets, as in a browser.
         s::<GoBack>()
             .does(|this, window, cx| this.travel(false, window, cx))
             .label(tr("Back", "Précédent")).icon("chevron-left.svg").group(Go)
@@ -600,7 +564,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .does(|this, window, cx| this.tab_to_side(Side::Down, window, cx))
             .label(tr("Move the tab to the pane below", "Déplacer l'onglet vers le volet du dessous")).icon("c-down.svg").group(Go)
             .help(tr("Move the tab to the pane below (split off if there is none)", "Déplacer l'onglet vers le volet du dessous (découpé s'il n'y en a pas)")).edit(),
-        // Before the rows that close more: Enter on « close » closes one tab.
         s::<ClosePane>()
             .does(|this, window, cx| this.close_tab(this.active, window, cx))
             .label(tr("Close tab", "Fermer l'onglet")).icon("close.svg").group(Go)
@@ -642,7 +605,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .does(|this, window, cx| this.toggle_full(window, cx))
             .label(tr("Panel on the whole window", "Panneau sur toute la fenêtre")).icon("expand.svg").group(Go)
             .help(tr("Panel on the whole window", "Panneau en pleine fenêtre")).edit()
-            // Cmd+M puts the window in the Dock on macOS.
             .key_in(if cfg!(target_os = "macos") { "cmd-ctrl-b" } else { "secondary-m" }, ctx::SHELL),
         s::<TogglePanel>()
             .does(|this, window, cx| this.toggle_panel(window, cx))
@@ -678,11 +640,8 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         s::<RestoreTrash>()
             .does(|this, window, cx| this.open_trash(window, cx))
             .label(tr("Restore from the trash…", "Restaurer depuis la corbeille…")).icon("trash.svg").group(Vault),
-        // After the row that opens the trash: Enter on « trash » shows it, and puts nothing in it.
         s::<TrashFile>()
             .does(|this, window, cx| on_file_shown(this, nav::Do::Trash, window, cx))
-            // Its other name stands in the label, not in `also`: Enter on a note called « trash » must not do it. The
-            // label does not say « move »: that is the command that takes the file to a folder.
             .label(tr("Delete the file (to the trash)", "Supprimer le fichier (à la corbeille)")).icon("trash.svg").group(Vault)
             .help(tr("Move the open file to the trash; the message that says so undoes it", "Mettre le fichier ouvert à la corbeille ; le message qui le dit l'annule")).edit(),
         s::<VaultHealth>()
@@ -762,12 +721,10 @@ pub(super) fn specs() -> Vec<CommandSpec> {
                 if this.help.open {
                     this.set_help(false, window, cx)
                 } else if this.pane().zone.is_focused(window) && this.has_note(cx) {
-                    // A pane that only shows an image: Escape goes back to its note.
                     window.focus(&this.pane().editor.focus_handle(cx), cx);
                 }
             })
             .key_in("escape", ctx::SHELL),
-        // Ctrl+1 and Ctrl+2: the first and second panes, in reading order.
         s::<FocusLeft>()
             .does(|this, window, cx| {
                 let first = this.layout.panes()[0];
@@ -784,7 +741,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             })
             .help(tr("Go to the second pane", "Aller au deuxième volet")).edit()
             .key("secondary-2"),
-        // Ctrl+Alt+arrows belong to the desktop (workspaces) on Linux: Alt+Shift there.
         s::<PaneLeft>()
             .does(|this, window, cx| this.focus_side(Side::Left, window, cx))
             .help(tr("Go to the pane on the left", "Aller au volet de gauche")).edit()
@@ -824,14 +780,11 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .does(|this, _, cx| this.move_tab(true, cx))
             .help(tr("Move the tab one place to the right", "Déplacer l'onglet d'un cran à droite")).edit()
             .key("ctrl-shift-pagedown"),
-        // The command palette: F10, like the menu bar of a desktop app.
         s::<ToggleCommands>()
             .does(|this, window, cx| this.open_commands(window, cx))
             .help(tr("Command palette: every command, found by what it does (also the first button of the rail, or > in the palette)", "Palette des commandes : toutes les commandes, trouvées par ce qu'elles font (aussi le premier bouton du rail, ou > dans la palette)")).edit()
             .key("f10")
             .key("secondary-shift-p"),
-        // From button to button, where Tab has no other use (the note indents with it). In the window's own
-        // context: a binding with none counts as the deepest and would take Tab from the views that use it.
         s::<FocusNext>()
             .over(Over::List)
             .does(|_, window, cx| window.focus_next(cx))
@@ -844,7 +797,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .does(|_, window, cx| window.focus_prev(cx))
             .help(tr("Back to the previous button", "Revenir au bouton précédent")).edit()
             .key_in("shift-tab", ctx::SHELL),
-        // The context menu of the selected row or of the cursor, as on every desktop.
         s::<ContextMenu>()
             .does(|this, window, cx| this.menu_from_keys(window, cx))
             .help(tr("The same menu from the keys, for the selected row or the cursor: arrows, Enter, Esc", "Le même menu au clavier, pour la ligne choisie ou le curseur : flèches, Entrée, Échap")).edit()
@@ -873,8 +825,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in("tab", ctx::CANVAS),
         s::<canvas::Confirm>()
             .key_in("enter", ctx::CANVAS),
-        // Escape in an enlarged figure or an SVG from elsewhere: back to the note, if its tab has one under it. A
-        // diagram is worked in, and Escape pressed once too often must not hide it: only the help beside it closes.
         s::<canvas::Cancel>()
             .does(|this, window, cx| {
                 if this.pane().drawing().is_some() {
@@ -885,7 +835,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
                 }
             })
             .key_in("escape", ctx::CANVAS),
-        // The card of the properties, at the top of a note: from cell to cell, rewrite, remove.
         s::<properties::RowUp>()
             .key_in("up", ctx::PROPERTIES),
         s::<properties::RowDown>()
@@ -910,7 +859,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .help(tr("Properties: remove the property", "Propriétés : supprimer la propriété")).edit()
             .mac("backspace", ctx::PROPERTIES)
             .key_in("delete", ctx::PROPERTIES),
-        // A list view (.base): rows, cells, selection. Letters filter and Space selects, outside this table.
         s::<base::RowUp>()
             .key_in("up", ctx::BASE),
         s::<base::RowDown>()
@@ -962,7 +910,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in("alt-pageup", ctx::BASE),
         s::<base::Release>()
             .key_in("escape", ctx::BASE),
-        // Table (CSV, TSV): arrows, selection with Shift, input, clipboard, undo.
         s::<sheet::Left>()
             .key_in("left", ctx::SHEET),
         s::<sheet::Right>()
@@ -1035,7 +982,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in("secondary-d", ctx::NAV),
         s::<nav::Trash>()
             .help(tr("Panel: move to the trash", "Panneau : mettre à la corbeille")).edit()
-            // As in the Finder: the bare key would trash a file too easily.
             .mac("cmd-backspace", ctx::NAV)
             .key_in("delete", ctx::NAV),
         s::<nav::Prev>()
@@ -1083,7 +1029,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in(format!("{word}-backspace"), ctx::EDITOR),
         s::<editor::DeleteWordRight>()
             .key_in(format!("{word}-delete"), ctx::EDITOR),
-        // Bound on macOS only, whose text fields all have it.
         s::<editor::DeleteToStart>()
             .mac("cmd-backspace", ctx::EDITOR),
         s::<editor::Left>()
@@ -1163,7 +1108,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         s::<editor::FindSwitch>()
             .key_in("tab", ctx::FIND)
             .key_in("shift-tab", ctx::FIND),
-        // Also when the bar is open but input has gone back to the note.
         s::<editor::FindCase>()
             .help(tr("Search bar: match case", "Barre de recherche : respecter la casse")).edit()
             .key_in("alt-c", ctx::FIND)
@@ -1182,7 +1126,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in("tab", ctx::EDITOR),
         s::<editor::Outdent>()
             .key_in("shift-tab", ctx::EDITOR),
-        // The four direct choices have no key: the menu and the palette offer them, and the help grants them.
         s::<editor::ListCycle>()
             .help(tr("Turn the selected lines into a list, then the next kind: bullets, numbered, tasks, plain text", "Mettre les lignes choisies en liste, puis au genre suivant : puces, numérotée, tâches, texte")).edit()
             .key_in("secondary-shift-b", ctx::EDITOR),
@@ -1210,7 +1153,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .label(tr("Paste", "Coller"))
             .help(tr("Paste text or a picture; an address over a selection makes it a link", "Coller du texte ou une image ; une adresse sur une sélection en fait un lien")).edit()
             .key_in("secondary-v", ctx::EDITOR),
-        // The board from the keys: arrows go, Alt+arrows carry (before Back and Forward there).
         s::<kanban::CardUp>()
             .key_in("up", ctx::BOARD),
         s::<kanban::CardDown>()
@@ -1237,11 +1179,8 @@ pub(super) fn specs() -> Vec<CommandSpec> {
             .key_in("f2", ctx::BOARD),
         s::<kanban::CardRemove>()
             .help(tr("Board: remove the card, or the column with its cards (undone with the board's undo)", "Tableau : retirer la carte, ou la colonne avec ses cartes (annulé par l'annulation du tableau)")).edit()
-            // A card being written has its own Backspace, deeper than the board's.
             .mac("backspace", ctx::BOARD)
             .key_in("delete", ctx::BOARD),
-        // Escape in the note, when the note has nothing to cancel: the failures said, the icon grid
-        // and the menu go.
         s::<editor::Cancel>()
             .does(|this, window, cx| {
                 this.dismiss_failures();
@@ -1258,7 +1197,6 @@ pub(super) fn specs() -> Vec<CommandSpec> {
         s::<editor::ListText>()
             .help(tr("Selected lines: plain text", "Lignes choisies : texte simple")).edit(),
     ]);
-    // The gestures of a block and of a table carry their help line in the view that knows them.
     let mut help = |action: Box<dyn Action>, text: &'static str| {
         let spec =
             all.iter_mut().find(|spec| spec.action == action.name()).expect("a gesture of the view has no entry");
@@ -1269,16 +1207,13 @@ pub(super) fn specs() -> Vec<CommandSpec> {
     all
 }
 
-/// Puts the window's handlers on its element: every entry that has one.
 pub(super) fn register(element: Div, cx: &Context<Shell>) -> Div {
-    // The table does not change: its handlers are gathered once, not at every frame.
     static HANDLERS: std::sync::OnceLock<Vec<(Bind, Handler, Over)>> = std::sync::OnceLock::new();
     let all = HANDLERS
         .get_or_init(|| specs().into_iter().filter_map(|spec| Some((spec.bind, spec.handler?, spec.over))).collect());
     all.iter().fold(element, |element, (bind, handler, over)| bind(element, cx, *handler, *over))
 }
 
-/// The label of an action, from the table (it panics if the entry has none: a bug in the table).
 pub(super) fn label<A: Action>() -> &'static str {
     specs()
         .into_iter()
@@ -1287,9 +1222,6 @@ pub(super) fn label<A: Action>() -> &'static str {
         .expect("an action the menus use has no label")
 }
 
-/// The default shortcuts. For the same keys, the last binding wins at equal depth, and one with
-/// no context counts as the deepest: the window's own come first, then the views', so that a
-/// view's key is never shadowed by one that holds everywhere. Within a rank, the table's order.
 pub(super) fn bindings() -> Vec<keys::Bind> {
     let mut all: Vec<keys::Bind> = specs()
         .into_iter()
@@ -1338,7 +1270,6 @@ mod tests {
         }
     }
 
-    /// AGENTS.md, section 7: every command is in the help panel. A line for a family of commands counts for those in it.
     #[test]
     fn every_palette_command_is_in_the_help() {
         let sections = keymap::help_sections(&keymap::defaults(), &crate::ui::keys::Changes::new());
@@ -1352,7 +1283,6 @@ mod tests {
             .map(|spec| (spec.action, spec.label))
             .collect();
         assert!(missing.is_empty(), "{missing:#?}");
-        // The panel is where keys are given: a command that can take some has a line to take them on.
         let deaf = |spec: &CommandSpec| spec.editable && lines.iter().all(|line| line.action != Some(spec.action));
         let deaf: Vec<_> = specs().into_iter().filter(deaf).map(|spec| spec.action).collect();
         assert!(deaf.is_empty(), "{deaf:#?}");
@@ -1368,7 +1298,6 @@ mod tests {
         }
     }
 
-    /// The context menu names its commands from the table (a missing label would panic when it opens).
     #[test]
     fn the_menu_s_commands_have_their_label() {
         let labels = [
@@ -1386,11 +1315,7 @@ mod tests {
             label::<nav::NewFolder>(),
         ];
         assert!(labels.iter().all(|label| !label.is_empty()));
-        assert_eq!(
-            label::<editor::Highlight>(),
-            tr("Highlight", "Surligner"),
-            "one word for the toolbar's and the menu's command"
-        );
+        assert_eq!(label::<editor::Highlight>(), "Highlight", "one word for the toolbar's and the menu's command");
     }
 
     #[test]
@@ -1410,8 +1335,6 @@ mod tests {
         }
     }
 
-    /// The defaults as they were before the table (generated from the code of that day): the same
-    /// bindings, and, for the same keys in contexts that meet, the same order, since the last one wins.
     #[test]
     #[cfg(not(target_os = "macos"))]
     fn the_defaults_are_those_of_the_frozen_snapshot() {

@@ -1,22 +1,14 @@
-//! The settings page: every choice of the app in one tab, in sections, each with its current value,
-//! applied at once and saved in the `settings` file as the palette commands do. The palette commands
-//! stay: the page is the map, the palette the shortcut.
-
 use super::*;
 use library_settings::LibraryRow;
 
 use crate::ui::widgets::{self, card, choice, switch, text_button};
 
-/// How the settings tab is written in the saved pane layout (as `@graph` for a tool).
 pub(super) const TAB: &str = "@settings";
 
-/// Under this width, the sections go above the settings as a row of pills instead of a column beside them.
 const NARROW: f32 = 560.;
 
-/// Under this width, a setting's control goes under its name and line instead of beside them.
 const STACK: f32 = 860.;
 
-/// The sections, in the order of the column on the left.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Section {
     Appearance,
@@ -54,7 +46,6 @@ impl Section {
         }
     }
 
-    /// Its name for the debug selectors (`settings-section-files`).
     pub(super) fn key(self) -> &'static str {
         match self {
             Section::Appearance => "appearance",
@@ -69,7 +60,6 @@ impl Section {
     }
 }
 
-/// One setting: a name, a line saying what it changes when it is not obvious, and its control.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Row {
     Theme,
@@ -97,12 +87,10 @@ pub(super) enum Row {
     Version,
     Updates,
     Links,
-    /// A setting of the vault's library, kept in the vault.
     Library(LibraryRow),
 }
 
 impl Row {
-    /// Every row, section by section, in the order they are shown: Up and Down walk this list.
     pub(super) const ALL: [Row; Row::OWN.len() + LibraryRow::COUNT] = {
         let mut all = [Row::Theme; Row::OWN.len() + LibraryRow::COUNT];
         let mut at = 0;
@@ -117,10 +105,8 @@ impl Row {
         all
     };
 
-    /// The rows of `OWN` that come before the library's.
     const BEFORE: usize = 15;
 
-    /// The app's own rows.
     const OWN: [Row; 25] = [
         Row::Theme,
         Row::Font,
@@ -193,7 +179,6 @@ impl Row {
         }
     }
 
-    /// One line on what the setting changes; none where the name and the value say it all.
     pub(super) fn line(self) -> Option<&'static str> {
         Some(match self {
             Row::Theme => {
@@ -277,7 +262,6 @@ impl Row {
         })
     }
 
-    /// Its name for the debug selectors (`settings-row-theme`).
     pub(super) fn key(self) -> &'static str {
         match self {
             Row::Theme => "theme",
@@ -309,7 +293,6 @@ impl Row {
         }
     }
 
-    /// Whether `query` finds it: every word, in its name, its line, its section or one of its values.
     fn matches(self, query: &str) -> bool {
         let values: Vec<&str> = match self {
             Row::Theme => THEMES.iter().map(|t| t.0).collect(),
@@ -329,28 +312,18 @@ impl Row {
     }
 }
 
-/// The state of the settings page; the tab itself is `Shown::Settings`, one at most.
 pub(super) struct SettingsPage {
-    /// Holds the keys while the page is shown and its search field does not.
     pub(super) focus: FocusHandle,
     pub(super) find: Option<Entity<field::Field>>,
     pub(super) section: Section,
-    /// The row picked with the keyboard or a click.
     pub(super) sel: Option<Row>,
-    /// The picked row must be scrolled into view on the next frame.
     reveal: bool,
-    /// The row whose text was just copied: its button says so for a moment.
     copied: Option<Row>,
-    /// The setting of the library being typed.
     pub(super) edit: Option<library_settings_edit::SettingEdit>,
-    /// The address the vault syncs with, read when the page opens (git runs once, not on every frame).
     pub(super) remote: Option<String>,
-    /// Time of the last sync that succeeded in this session.
     pub(super) synced: Option<String>,
-    /// A vault is being cloned: one at a time.
     pub(super) cloning: bool,
     scroll: gpui::ScrollHandle,
-    /// Width of the page at the last frame: under `NARROW`, the sections go above.
     width: std::rc::Rc<std::cell::Cell<Pixels>>,
 }
 
@@ -373,22 +346,18 @@ impl SettingsPage {
     }
 }
 
-/// The theme choices, in the order of the cards: the default (empty, follows the system), then each theme.
 fn theme_keys() -> Vec<&'static str> {
     std::iter::once("").chain(THEMES.iter().map(|t| t.0)).collect()
 }
 
-/// The path of this program, as an agent's client must start it.
 fn program() -> String {
     std::env::current_exe().map_or_else(|_| "stacks".to_string(), |path| path.display().to_string())
 }
 
-/// The arguments of the server: `mcp`, and `--read-only` when asked.
 fn server_args(read_only: bool) -> Vec<&'static str> {
     if read_only { vec!["mcp", "--read-only"] } else { vec!["mcp"] }
 }
 
-/// The client configuration of the server (Claude Desktop, Cursor, VS Code…): `program` started with its arguments.
 pub(super) fn client_json(program: &str, read_only: bool) -> String {
     let args = server_args(read_only).iter().map(|a| format!("\"{a}\"")).collect::<Vec<_>>().join(", ");
     let command = serde_json::to_string(program).unwrap_or_default();
@@ -397,22 +366,17 @@ pub(super) fn client_json(program: &str, read_only: bool) -> String {
     )
 }
 
-/// The command line that adds the server to Claude Code, for every project.
 pub(super) fn claude_command(program: &str, read_only: bool) -> String {
     let program = if program.contains(' ') { format!("\"{program}\"") } else { program.to_string() };
     format!("claude mcp add --scope user stacks -- {program} {}", server_args(read_only).join(" "))
 }
 
 impl Shell {
-    /// Opens the settings as a tab, or brings their tab to the front; on `section` when given.
-    // ponytail: without a vault (welcome page) there is no pane to hold the tab, so nothing opens;
-    // the welcome page could show the page in its place if the need comes.
     pub(super) fn open_settings(&mut self, section: Option<Section>, window: &mut Window, cx: &mut Context<Self>) {
         if self.vault.is_none() {
             return;
         }
         self.nav.give_note_room();
-        // The file edited by hand since: the page shows what it says now.
         let disk = Prefs::parse(&config::load(config::File::Settings));
         if disk != self.prefs {
             self.prefs = disk;
@@ -434,21 +398,18 @@ impl Shell {
         self.focus_pane(tab, window, cx);
     }
 
-    /// What the page needs before it is shown, opened or restored: its search field, and the address the vault syncs with.
     pub(super) fn prepare_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.read_remote();
         if self.settings.find.is_none() {
             let find = cx.new(|cx| field::Field::new("", self.theme, cx).scrolling());
             cx.observe(&find, |_, _, cx| cx.notify()).detach();
             cx.subscribe_in(&find, window, |this, find, event: &field::FieldEvent, window, cx| match event {
-                // Enter: to the first setting found, the keys back on the page.
                 field::FieldEvent::Done => {
                     this.settings.sel = this.settings_rows(cx).first().copied();
                     this.settings.reveal = true;
                     window.focus(&this.settings.focus, cx);
                     cx.notify();
                 }
-                // Escape clears the search, then gives the keys back to the page.
                 field::FieldEvent::Cancel => match find.read(cx).text().is_empty() {
                     true => window.focus(&this.settings.focus, cx),
                     false => find.update(cx, |find, cx| find.clear(cx)),
@@ -460,13 +421,11 @@ impl Shell {
         }
     }
 
-    /// Reads the address the vault syncs with, once, off the drawing.
     pub(super) fn read_remote(&mut self) {
         self.settings.remote =
             self.vault.as_ref().filter(|root| root.join(".git").exists()).and_then(|root| git::remote(root));
     }
 
-    /// Picks a row and brings it in sight.
     pub(super) fn pick_setting(&mut self, row: Option<Row>) {
         (self.settings.sel, self.settings.reveal) = (row, true);
     }
@@ -475,7 +434,6 @@ impl Shell {
         self.settings.find.as_ref().map(|find| find.read(cx).text().trim().to_string()).unwrap_or_default()
     }
 
-    /// The rows shown: those of the section, or, while searching, those found in every section.
     pub(super) fn settings_rows(&self, cx: &App) -> Vec<Row> {
         let query = self.settings_query(cx);
         Row::ALL
@@ -484,7 +442,6 @@ impl Shell {
             .collect()
     }
 
-    /// Up and Down: the next row, into the next section at the end of one; while searching, among those found.
     pub(super) fn settings_step(&mut self, down: bool, cx: &mut Context<Self>) {
         let searching = !self.settings_query(cx).is_empty();
         let rows = if searching { self.settings_rows(cx) } else { Row::ALL.to_vec() };
@@ -505,13 +462,9 @@ impl Shell {
         cx.notify();
     }
 
-    /// Tab and Shift+Tab: from the search field, into the settings found; on the page, the next section
-    /// (or the one before).
     pub(super) fn settings_tab(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
-        // From a text being typed: it is saved, and the next row is picked.
         if self.settings.edit.is_some() {
             self.leave_setting(window, cx);
-            // It may have asked something.
             if self.dialog.is_none() {
                 window.focus(&self.settings.focus, cx);
             }
@@ -528,7 +481,6 @@ impl Shell {
         self.settings_section(by, cx);
     }
 
-    /// The next section (or the one before), its first row picked.
     pub(super) fn settings_section(&mut self, by: isize, cx: &mut Context<Self>) {
         let at = Section::ALL.iter().position(|s| *s == self.settings.section).unwrap_or(0) as isize;
         let section = Section::ALL[(at + by).rem_euclid(Section::ALL.len() as isize) as usize];
@@ -536,7 +488,6 @@ impl Shell {
         self.settings.sel = Row::ALL.into_iter().find(|row| row.section() == section);
     }
 
-    /// Shows `section`; a search under way is cleared, since it shows every section.
     pub(super) fn show_section(&mut self, section: Section, cx: &mut Context<Self>) {
         if let Some(find) = &self.settings.find {
             find.update(cx, |find, cx| find.clear(cx));
@@ -547,7 +498,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Changes the settings with `change`: applied at once, saved, the window restyled.
     pub(super) fn set_prefs(&mut self, change: impl FnOnce(&mut Prefs), window: &mut Window, cx: &mut Context<Self>) {
         let mut prefs = self.prefs.clone();
         change(&mut prefs);
@@ -559,8 +509,6 @@ impl Shell {
         }
     }
 
-    /// Left and Right on a row of choices: the one before or after (`by` = -1 or 1), without wrapping;
-    /// on a switch, off or on. `false` when the row has no such choices.
     pub(super) fn settings_shift(&mut self, row: Row, by: isize, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let step = |keys: &[&'static str], now: &str| {
             let at = keys.iter().position(|k| *k == now).unwrap_or(0) as isize;
@@ -596,7 +544,6 @@ impl Shell {
                     self.toggle_updates(cx);
                 }
             }
-            // « Read only » is the choice on the right.
             Row::Access => self.set_read_only(by > 0, window, cx),
             _ => return false,
         }
@@ -604,8 +551,6 @@ impl Shell {
         true
     }
 
-    /// Enter or Space on a row, or a click on its control: the next choice, the other side of a
-    /// switch, or what its button does.
     pub(super) fn settings_press(&mut self, row: Row, window: &mut Window, cx: &mut Context<Self>) {
         let next = |keys: &[&'static str], now: &str| {
             let at = keys.iter().position(|k| *k == now).map_or(0, |at| (at + 1) % keys.len());
@@ -651,7 +596,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// The agents' configuration is shown for a read-only server.
     fn read_only(&self) -> bool {
         self.prefs.agents == READ_ONLY
     }
@@ -660,7 +604,6 @@ impl Shell {
         self.set_prefs(|p| p.agents = if on { READ_ONLY } else { "" }.into(), window, cx);
     }
 
-    /// Copies the agents' configuration of `row`; its button says « Copied » for a moment.
     fn settings_copy(&mut self, row: Row, cx: &mut Context<Self>) {
         let text = match row {
             Row::Claude => claude_command(&program(), self.read_only()),
@@ -682,7 +625,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// A key on the page itself (not in its search field). `true`: it was used.
     pub(super) fn settings_key(
         &mut self,
         stroke: &gpui::Keystroke,
@@ -704,7 +646,6 @@ impl Shell {
                 let Some(row) = self.settings.sel else { return false };
                 self.settings_press(row, window, cx);
             }
-            // A letter typed on the page starts a search.
             _ => {
                 let Some(typed) = stroke.key_char.as_ref().filter(|c| !c.trim().is_empty()) else { return false };
                 let Some(find) = self.settings.find.clone() else { return false };
@@ -715,7 +656,6 @@ impl Shell {
         true
     }
 
-    /// Escape on the page: the search is cleared first, then the tab closes.
     pub(super) fn settings_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.settings.find.as_ref().filter(|find| !find.read(cx).text().is_empty()) {
             Some(find) => find.update(cx, |find, cx| find.clear(cx)),
@@ -727,7 +667,6 @@ impl Shell {
         }
     }
 
-    /// The page: the search, the sections on the left, the settings of the one chosen on the right.
     pub(super) fn render_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         let t = self.theme;
         let narrow = self.settings.width.get() > px(0.) && self.settings.width.get() < t.px(NARROW);
@@ -765,7 +704,6 @@ impl Shell {
                 .child(tr("Settings", "Réglages")),
             )
             .children(find);
-        // The sections: a column on the left, or a row of pills above when the page is narrow.
         let sections = Section::ALL.into_iter().map(|section| {
             let on = !searching && section == self.settings.section;
             let key = section.key();
@@ -796,7 +734,6 @@ impl Shell {
                 }
             })
             .children(sections);
-        // The settings shown, under the title of their section; while searching, grouped by section.
         let mut list: Vec<gpui::AnyElement> = Vec::new();
         let (mut last, mut group) = (None, None);
         let mut reveal = None;
@@ -877,7 +814,6 @@ impl Shell {
             .child(
                 gpui::canvas(
                     move |bounds, _, cx| {
-                        // A new width that crosses `NARROW` asks for one more frame.
                         if width.replace(bounds.size.width) != bounds.size.width {
                             cx.defer(move |cx| me.update(cx, |_, cx| cx.notify()));
                         }
@@ -892,7 +828,6 @@ impl Shell {
                     cx.stop_propagation();
                 }
             }))
-            // Up and Down in the search field: back to the rows.
             .on_action(cx.listener(|this, _: &palette::Prev, window, cx| {
                 window.focus(&this.settings.focus, cx);
                 this.settings_step(false, cx);
@@ -909,7 +844,6 @@ impl Shell {
             .into_any_element()
     }
 
-    /// One setting: its name and line on the left, its control on the right (under them when there is no room).
     fn render_setting(&self, row: Row, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let key = row.key();
@@ -946,8 +880,6 @@ impl Shell {
             .flex()
             .flex_col()
             .gap_2()
-            // No flex_wrap here: gpui 0.2 paints a text with the lines of its last measure, and a wrapping
-            // row also measures it unbounded, so the line ran under the control on one long line.
             .child(
                 div()
                     .w_full()
@@ -966,7 +898,6 @@ impl Shell {
             }))
     }
 
-    /// The control of a row, beside its name, and what goes under it (the theme cards, a configuration).
     fn render_control(&self, row: Row, cx: &mut Context<Self>) -> (Option<gpui::AnyElement>, Option<gpui::AnyElement>) {
         let t = self.theme;
         let key = row.key();
@@ -1256,13 +1187,10 @@ impl Shell {
         (control, below)
     }
 
-    /// The themes as cards that show their colours: the page, its text and its accent; the default shows
-    /// Stacks's two halves, light and dark.
     fn render_theme_cards(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let colors =
             |name: &str| THEMES.iter().find(|th| th.0 == name).map(|th| th.1.map(|c| gpui::Hsla::from(gpui::rgb(c))));
-        // Inside the border of the card, whose corners it follows.
         let round = t.large() - px(1.);
         let swatch = |c: [gpui::Hsla; 7]| {
             let [bg, text, dim, accent, code, ..] = c;
@@ -1319,10 +1247,8 @@ impl Shell {
     }
 }
 
-/// The user guide, online: its table of contents.
 pub(super) const GUIDE: &str = "https://github.com/jag3773/stacks/blob/main/book/src/SUMMARY.md";
 
-/// The value of `Prefs::agents` for agents that may only read.
 const READ_ONLY: &str = "read-only";
 
 #[cfg(test)]
@@ -1355,7 +1281,6 @@ mod tests {
         let read: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(read["mcpServers"]["stacks"]["command"], "/usr/bin/stacks");
         assert_eq!(read["mcpServers"]["stacks"]["args"], serde_json::json!(["mcp"]));
-        // A Windows path keeps its backslashes, escaped.
         let windows: serde_json::Value = serde_json::from_str(&client_json(r"C:\Stacks\stacks.exe", true)).unwrap();
         assert_eq!(windows["mcpServers"]["stacks"]["command"], r"C:\Stacks\stacks.exe");
         assert_eq!(windows["mcpServers"]["stacks"]["args"], serde_json::json!(["mcp", "--read-only"]));
@@ -1371,8 +1296,7 @@ mod tests {
 
     #[test]
     fn search_finds_by_name_line_and_value() {
-        let found =
-            |q: &str| logic::lang::in_english(|| Row::ALL.into_iter().filter(|row| row.matches(q)).collect::<Vec<_>>());
+        let found = |q: &str| Row::ALL.into_iter().filter(|row| row.matches(q)).collect::<Vec<_>>();
         assert_eq!(found("dracula"), vec![Row::Theme]);
         assert!(found("font").contains(&Row::Font) && found("font").contains(&Row::Mono));
         assert!(found("MCP").contains(&Row::Server));

@@ -1,25 +1,19 @@
-//! The tags of a page, one by one, told apart from its text as an HTML parser does.
-
 use crate::js::re;
 
 pub struct Tag {
-    /// In lower case.
     pub name: String,
     pub start: usize,
     pub end: usize,
     pub closes: bool,
-    /// Written `<name/>`.
     pub closed: bool,
     pub attributes: usize,
 }
 
-/// The next tag from `at`, comments left out.
 pub fn next_tag(s: &str, mut at: usize) -> Option<Tag> {
     loop {
         let start = at + s[at..].find('<')?;
         let rest = &s[start..];
         if rest.starts_with("<!--") {
-            // `<!-->` is a whole comment.
             at = start + re!(r"^<!---?>|--!?>").find(rest)?.end();
         } else if let Some(m) = re!(r"^</?([a-zA-Z][^\t\n\f\r />]*)").captures(rest) {
             let name = m[1].to_ascii_lowercase();
@@ -31,7 +25,6 @@ pub fn next_tag(s: &str, mut at: usize) -> Option<Tag> {
     }
 }
 
-/// Where a tag's attributes are read.
 #[derive(Clone, Copy, PartialEq)]
 enum At {
     BeforeName,
@@ -41,7 +34,6 @@ enum At {
     Value,
 }
 
-/// Reads a tag from its attributes, at `at`, to its end.
 fn read_attributes(mut tag: Tag, bytes: &[u8], mut at: usize) -> Option<Tag> {
     let mut state = At::BeforeName;
     loop {
@@ -70,7 +62,6 @@ fn read_attributes(mut tag: Tag, bytes: &[u8], mut at: usize) -> Option<Tag> {
     }
 }
 
-/// Where the closing tag of a raw text is, the end of the page when it has none.
 pub fn raw_end(s: &str, at: usize, name: &str) -> usize {
     match name {
         "plaintext" => s.len(),
@@ -86,13 +77,11 @@ pub fn raw_end(s: &str, at: usize, name: &str) -> usize {
     }
 }
 
-/// In a script, a script written inside a comment does not end it.
 fn script_end(s: &str, mut at: usize) -> usize {
     let (mut in_comment, mut in_script) = (false, false);
     while let Some(m) = re!(r"(?i)<!--|-->|</?script[ \t\n\f\r/>]").find_at(s, at) {
         at = m.end();
         match m.as_str() {
-            // `<!-->` closes itself.
             "<!--" => (in_comment, at) = (true, m.start() + 2),
             "-->" => (in_comment, in_script) = (false, false),
             tag if tag.starts_with("</") && !in_script => return m.start(),

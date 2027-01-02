@@ -1,15 +1,10 @@
-//! The words and signs of a Bases expression, each with its place in the text.
-
 use std::ops::Range;
 
 use super::expr::Cmp;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Kind {
-    /// A name. It may hold a `-` between two letters, which Bases reads as a subtraction: `expr`
-    /// refuses such a name, `names` still reports it.
     Word(String),
-    /// A quoted text, without its quotes and escapes.
     Str(String),
     Num(f64),
     Cmp(Cmp),
@@ -20,11 +15,9 @@ pub(super) enum Kind {
     Comma,
     Open(char),
     Close(char),
-    /// Anything else: arithmetic, a stray sign.
     Other,
 }
 
-/// The parts of an expression. `whole` is false when a text does not end or the brackets do not match.
 pub(super) struct Tokens {
     pub kinds: Vec<Kind>,
     pub at: Vec<Range<usize>>,
@@ -90,13 +83,10 @@ pub(super) fn tokens(expr: &str) -> Tokens {
     out
 }
 
-/// After a value, `-` subtracts.
 fn ends_a_value(kind: Option<&Kind>) -> bool {
     matches!(kind, Some(Kind::Word(_) | Kind::Str(_) | Kind::Num(_) | Kind::Close(_)))
 }
 
-/// The text that starts `rest` with its quote, and its length there. A backslash keeps the next
-/// character as it is.
 fn quoted(rest: &str, quote: char) -> Option<(String, usize)> {
     let mut text = String::new();
     let mut chars = rest.char_indices().skip(1);

@@ -1,19 +1,11 @@
-//! The command a PDF goes through before its annotations are read. It is a setting, and the settings come with the
-//! vault: a vault from elsewhere could name any command. So the user is asked once on this computer, and what runs by
-//! itself waits for the answer.
-
 use super::*;
 
-/// Commands kept: the oldest is asked again.
 const KEPT: usize = 50;
 
-/// On one line of the file.
 fn line(command: &str) -> String {
     command.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// `command` was allowed on this computer. The git commands of a vault are kept as their fingerprint (`sync`).
-/// It reads a file: not on the UI thread for what comes back often.
 pub(super) fn is_allowed(command: &str) -> bool {
     config::load(config::File::Commands).lines().any(|known| known == line(command))
 }
@@ -29,7 +21,6 @@ impl Shell {
         self.library.auto.wake();
     }
 
-    /// Does `act`, once the user let the command of the settings run if there is one.
     pub(super) fn with_command(
         &mut self,
         window: &mut Window,

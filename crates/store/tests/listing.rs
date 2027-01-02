@@ -1,6 +1,3 @@
-//! What the app lists comes from the index, and is what a read of every file gives.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 mod common;
@@ -11,12 +8,10 @@ use common::{path, setup, small, write};
 use logic::note::Note;
 use store::vault::rescan_full;
 
-/// What the lists use of a note, but for what the index reads better.
 fn known(note: &Note) -> (PathBuf, String, Vec<String>, bool) {
     (note.path.clone(), note.name.clone(), note.tags.to_vec(), note.blank)
 }
 
-/// A link with its folders counts for the note it reaches: the old reading keeps the folders.
 fn links(note: &Note) -> BTreeSet<String> {
     note.links.iter().map(|key| key.as_str().rsplit('/').next().unwrap_or_default().to_string()).collect()
 }
@@ -24,8 +19,6 @@ fn links(note: &Note) -> BTreeSet<String> {
 #[test]
 fn the_index_lists_what_reading_every_file_gives() {
     let s = setup("listing");
-    // The old reading of every file misses front matter after a byte-order mark; the index does not.
-    // It also takes the links of an indented code block, and cuts at an escaped bar or a quoted comma.
     for odd in ["BOM.md", "Code.md", "Harbour Map.md"] {
         fs::remove_file(s.root.join(odd)).unwrap();
     }
@@ -48,7 +41,6 @@ fn the_index_lists_what_reading_every_file_gives() {
     for note in &notes {
         let listed = listing.notes.iter().find(|n| n.path == note.path).unwrap();
         assert!(note.aliases.iter().all(|alias| listed.aliases.contains(alias)), "{:?}", note.path);
-        // It takes the links of the properties too.
         assert!(links(note).is_subset(&links(listed)), "{:?}", note.path);
     }
     assert_eq!(sorted(listing.folders), sorted(folders));
@@ -89,7 +81,6 @@ fn links_follow_a_renamed_heading_of_this_very_note() {
     let text = |name: &str| fs::read_to_string(s.root.join(name)).unwrap();
     assert_eq!(text("a.md"), "[[Map#New name]] ![[map#New name|x]] [[Map#Other]] `[[Map#Old name]]`\r\n");
     assert_eq!(text("b.md"), "[[other/Map#Old name]]\n");
-    // The index followed, and a second call finds nothing.
     assert!(index.follow_heading(&path("Map.md"), "Old name", "New name").unwrap().rewritten.is_empty());
     write(&s.root, "b.md", "[[Map]]");
 }

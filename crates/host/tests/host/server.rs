@@ -1,5 +1,3 @@
-//! A server on this computer that stands for the whole web.
-
 use std::{
     io::{BufRead, BufReader, Write},
     net::TcpListener,
@@ -12,7 +10,6 @@ use futures::future::BoxFuture;
 use host::Web;
 use library::traits::{Http, HttpError, Request, Response};
 
-/// What it answers to `host/path`; `None` keeps the client waiting.
 type Answer = Arc<dyn Fn(&str) -> Option<(u16, &'static str, String)> + Send + Sync>;
 
 pub struct Server {
@@ -55,7 +52,6 @@ pub fn serve(answer: impl Fn(&str) -> Option<(u16, &'static str, String)> + Send
     Server { address, asked }
 }
 
-/// A web where nothing is found.
 pub fn empty() -> Server {
     serve(|_| not_found())
 }
@@ -70,7 +66,6 @@ impl Server {
     }
 }
 
-/// The real network of the app, every address leading to the server.
 struct Redirected {
     web: Web,
     address: String,

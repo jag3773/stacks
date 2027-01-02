@@ -1,5 +1,3 @@
-//! Pictures and other embeds: where they are in a line, and the size asked for.
-
 use std::ops::Range;
 
 use super::{
@@ -8,7 +6,6 @@ use super::{
     scan::{Found, What, scan_line},
 };
 
-/// The size asked for a picture, in pixels: `|300` or `|300x200`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Size {
     pub width: u32,
@@ -16,8 +13,6 @@ pub struct Size {
 }
 
 impl Size {
-    /// The size drawn of a picture of `natural` size where `widest` fits: the one asked for, or its own; a width alone
-    /// keeps the proportions, and so does what is brought back to `widest`.
     pub fn drawn(asked: Option<Size>, natural: (f32, f32), widest: f32) -> (f32, f32) {
         let natural = (natural.0.max(1.), natural.1.max(1.));
         let (w, h) = match asked {
@@ -30,12 +25,10 @@ impl Size {
     }
 }
 
-/// `alt|300`: the size after the bar of the text of a picture.
 pub(super) fn alt_size(alt: &str) -> Option<Size> {
     size(alt.rsplit_once('|')?.1)
 }
 
-/// `300` or `300x200`.
 pub(super) fn size(text: &str) -> Option<Size> {
     let pixels = |text: &str| {
         let digits = (1..=5).contains(&text.len()) && text.bytes().all(|c| c.is_ascii_digit());
@@ -47,17 +40,13 @@ pub(super) fn size(text: &str) -> Option<Size> {
     }
 }
 
-/// A picture, or any other embed, of a line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
-    /// From its `!` to its last bracket.
     pub range: Range<usize>,
-    /// The file or the web address, with the `#…` that follows it.
     pub path: String,
     pub size: Option<Size>,
 }
 
-/// Every `![alt](path)` and `![[path]]` of the line, in order, code and comments aside.
 pub fn images(line: &str) -> Vec<Image> {
     if !line.contains("![") {
         return Vec::new();
@@ -92,7 +81,6 @@ mod tests {
         };
         assert_eq!(drawn(None), (400., 200.));
         assert_eq!(drawn(Some((100, None))), (100., 50.));
-        // Larger than it is, as far as the page goes; stretched if both are given.
         assert_eq!(drawn(Some((450, None))), (450., 225.));
         assert_eq!(drawn(Some((1000, None))), (500., 250.));
         assert_eq!(drawn(Some((100, Some(100)))), (100., 100.));
@@ -119,7 +107,6 @@ mod tests {
             [("https://x.org/a%2Fb.png".into(), Some((9, None)))]
         );
         assert_eq!(sized("![[Note#Part]] ![](my cat.png)"), [("Note#Part".into(), None), ("my cat.png".into(), None)]);
-        // `[[a|300]]` is a link whose text is a number.
         assert_eq!(read("[[a|300]]").references[0].size, None);
         assert_eq!(read("| ![[p.png\\|300]] |").references[0].size, Some(Size { width: 300, height: None }));
     }

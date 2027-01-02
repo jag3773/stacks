@@ -35,10 +35,8 @@ fn the_older_pdf_property_moves_into_the_attachments_and_leads_to_the_pdf_named_
     let s = with(&[(NOTE, note), (PDF, "")]);
     let r = only(&s);
     assert!(apply(&s, &r).unwrap());
-    // Every byte that is not of the two properties stays.
     let wanted = "---\n# mine\ncitekey: smith2020\nattachments:\n  - \"[[smith2020.pdf]]\"\n  - \"[[notes.txt]]\"\n---\nBody  \r\n";
     assert_eq!(s.text(NOTE), wanted);
-    // Already repaired: the note is no longer what was checked.
     assert!(!apply(&s, &r).unwrap());
     assert_eq!(s.text(NOTE), wanted);
 }
@@ -86,12 +84,10 @@ fn a_note_without_attachments_gets_its_file_that_nothing_links_to() {
 fn a_repair_that_came_too_late_does_not_change_the_pdf_of_the_note() {
     let s = with(&[(NOTE, "---\ncitekey: smith2020\n---\n"), (PDF, ""), ("References/attachments/scan.pdf", "")]);
     let r = only(&s);
-    // The note gets a PDF while the preview is open.
     let changed = "---\ncitekey: smith2020\nattachments: [\"[[scan.pdf]]\"]\n---\n";
     s.vault.disk.put(NOTE, changed);
     assert!(!apply(&s, &r).unwrap());
     assert_eq!(s.text(NOTE), changed);
-    // A file in another format is linked all the same: the PDF stays.
     s.vault.disk.put(EPUB, "");
     let ebook = repairs(&s).into_iter().find(|r| r.file == Some(path(EPUB))).unwrap();
     assert!(apply(&s, &ebook).unwrap());
@@ -116,16 +112,16 @@ fn the_preview_of_a_repair_says_what_changes() {
     let line = |r| describe_repair(&r, "attachments", "pdf");
     let from = |s: &str| Some(s.to_string());
     let base = repair(Some(PDF), None, None);
-    assert_eq!(line(base.clone()), format!("(rien)  →  {PDF}"));
+    assert_eq!(line(base.clone()), format!("(nothing)  →  {PDF}"));
     let broken = AttachmentRepair { previous: from("[[a.pdf]]"), ..base.clone() };
-    assert_eq!(line(broken.clone()), format!("[[a.pdf]] (introuvable)  →  {PDF}"));
+    assert_eq!(line(broken.clone()), format!("[[a.pdf]] (not found)  →  {PDF}"));
     assert_eq!(
         line(AttachmentRepair { legacy: from("[[a.pdf]]"), ..broken.clone() }),
-        format!("pdf [[a.pdf]] (introuvable)  →  {PDF}")
+        format!("pdf [[a.pdf]] (not found)  →  {PDF}")
     );
     assert_eq!(
         line(AttachmentRepair { legacy: from("[[b.pdf]]"), ..broken }),
-        format!("pdf [[b.pdf]]  →  attachments; [[a.pdf]] (introuvable)  →  {PDF}")
+        format!("pdf [[b.pdf]]  →  attachments; [[a.pdf]] (not found)  →  {PDF}")
     );
 }
 

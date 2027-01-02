@@ -1,6 +1,3 @@
-//! PubMed records, through the summaries of NCBI's E-utilities. They have no abstract; when a record names
-//! a DOI, `lookup` asks Crossref for the rest.
-
 use serde_json::Value;
 
 use super::{
@@ -18,7 +15,6 @@ pub fn pubmed_url(pmid: &str) -> String {
     format!("https://pubmed.ncbi.nlm.nih.gov/{pmid}/")
 }
 
-/// "Smith JA", a family name then initials. A group ("WHO Study Group") stays whole.
 fn person(a: &Value) -> Option<PersonName> {
     let name = field(a, "name")?;
     let is_person = field(a, "authtype").is_none_or(|t| t.eq_ignore_ascii_case("author"));
@@ -32,7 +28,6 @@ fn person(a: &Value) -> Option<PersonName> {
     })
 }
 
-/// PubMed writes "2020 Jan 15", "2020 Jan", "2020 Jan-Feb" or "2020 Spring".
 pub fn pubmed_date(written: &str) -> Option<String> {
     let Some(m) = re!(r"^(\d{4})(?:\s+([A-Za-z]{3})[a-z]*(?:\s+(\d{1,2}))?)?").captures(trim(written)) else {
         return parse_date(written);
@@ -41,14 +36,12 @@ pub fn pubmed_date(written: &str) -> Option<String> {
     parse_date(&format!("{} {} {}", part(3), part(2), part(1))).or_else(|| parse_date(&m[1]))
 }
 
-/// A record of a summary; `None` when the number is unknown.
 pub fn parse_pubmed(json: &Value, pmid: &str) -> Option<ReferenceData> {
     let rec = json.get("result")?.get(pmid)?;
     if field(rec, "error").is_some() {
         return None;
     }
     let one = |key| field(rec, key).map(String::from);
-    // Titles end with a period, and a few hold markup.
     let title = strip_tags(field(rec, "title")?)?;
     let title = title.strip_suffix('.').unwrap_or(&title).to_string();
     let is_author = |a: &&Value| {
@@ -77,7 +70,6 @@ pub fn parse_pubmed(json: &Value, pmid: &str) -> Option<ReferenceData> {
         issue: one("issue"),
         pages: one("pages"),
         issn: one("issn").or_else(|| one("essn")),
-        // In three letters: "eng".
         language: items(rec, "lang").iter().find_map(text).map(String::from),
         publisher: one("publishername"),
         place: one("publisherlocation"),

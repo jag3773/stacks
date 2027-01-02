@@ -1,5 +1,3 @@
-//! The columns of a view: what each id of a base stands for, its title, and its value in a note.
-
 use logic::{
     base::{BaseConfig, Formula, MainFile, note_property, parse_formula},
     front::PropertyValue,
@@ -7,14 +5,10 @@ use logic::{
 };
 use store::index::Facts;
 
-/// Where the values of a column come from.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Source {
-    /// A property of the note, by its name.
     Property(String),
-    /// The name of the note, or the property that stands for it when it is filled. It opens the note.
     Note(Option<String>),
-    /// The main file of a source: a link that opens it, named after its format.
     File(MainFile),
     Path,
     Folder,
@@ -22,15 +16,12 @@ pub enum Source {
     Size,
     Modified,
     Tags,
-    /// Not known here: its formula, if it is one.
     Unknown(Option<String>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Column {
-    /// As the base writes it: `status`, `note.status`, `file.name`, `formula.age`.
     pub id: String,
-    /// The name the base gives it, or its own.
     pub title: String,
     pub source: Source,
 }
@@ -55,7 +46,6 @@ impl Column {
         Column { id: id.to_string(), title, source }
     }
 
-    /// The property a cell of this column rewrites.
     pub fn property(&self) -> Option<&str> {
         match &self.source {
             Source::Property(name) => Some(name),
@@ -63,7 +53,6 @@ impl Column {
         }
     }
 
-    /// Its cells are the way to the note.
     pub fn opens(&self) -> bool {
         matches!(self.source, Source::Note(_))
     }
@@ -95,7 +84,6 @@ impl Source {
         }
     }
 
-    /// The property it reads.
     pub(crate) fn key(&self) -> Option<&String> {
         match self {
             Source::Property(name) | Source::Note(Some(name)) => Some(name),
@@ -103,11 +91,9 @@ impl Source {
         }
     }
 
-    /// Its value in a note, as a cell shows it. `at`: where the values of its property are in `Facts::values`.
     pub(crate) fn value(&self, note: &Facts, at: Option<usize>) -> PropertyValue {
         let property = || at.and_then(|at| note.values[at].clone()).unwrap_or(PropertyValue::Null);
         match self {
-            // `View::rows` puts the file there, once it is found.
             Source::Property(_) | Source::File(_) => property(),
             Source::Note(_) => {
                 let shown = property().text();
@@ -126,10 +112,8 @@ impl Source {
         }
     }
 
-    /// Its value in a note, to sort by.
     pub(crate) fn sorted(&self, note: &Facts, at: Option<usize>) -> PropertyValue {
         match self {
-            // To the nanosecond, where the cell stops at the minute.
             Source::Modified => PropertyValue::Number(note.mtime_ns as f64),
             _ => self.value(note, at),
         }

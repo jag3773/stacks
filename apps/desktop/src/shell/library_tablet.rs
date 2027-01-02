@@ -1,6 +1,3 @@
-//! Reading on a tablet: a source's PDF sent to the folder of the settings, what comes back from it, and the question
-//! when both copies changed.
-
 use std::sync::Mutex;
 
 use ::library::{
@@ -20,12 +17,9 @@ use indexing::lock;
 use library_auto::LINES;
 use library_jobs::Finished;
 
-/// A message, and what it offers.
 type Told = (Tone, String, Option<Offer>);
 type Asked = (ConflictInfo, oneshot::Sender<ConflictChoice>);
 
-/// What a round trip says, kept until it ends. A question goes to the window if there is somebody to answer it; else
-/// both copies stay as they are, and a message says so.
 #[derive(Default)]
 pub(super) struct Listener {
     said: Mutex<Vec<String>>,
@@ -34,7 +28,6 @@ pub(super) struct Listener {
 }
 
 impl Listener {
-    /// What there is to tell. Of two copies that changed, only that there is a question.
     pub(super) fn told(self) -> Vec<Told> {
         let both = tr("Both copies of this PDF changed:", "Les deux copies de ce PDF ont changé :");
         let said = std::mem::take(&mut *lock(&self.said)).into_iter().map(|said| (Tone::Info, said, None));
@@ -53,7 +46,6 @@ impl RoundTripUi for Listener {
         let (send, answer) = oneshot::channel();
         let asked = self.ask.as_ref().is_some_and(|ask| ask.unbounded_send((info, send)).is_ok());
         async move {
-            // Without an answer (another dialog, another vault) both copies stay.
             let choice = if asked { answer.await.ok() } else { None };
             if choice.is_none() {
                 lock(&self.left).push(name);
@@ -69,7 +61,6 @@ fn day(iso: &str) -> &str {
 }
 
 impl Shell {
-    /// The PDF of the source shown goes to the tablet folder.
     pub(super) fn send_to_tablet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(note) = self.source_or_say(cx) {
             self.send_note(note, window, cx);
@@ -90,7 +81,6 @@ impl Shell {
         );
     }
 
-    /// Looks for PDFs that changed in the tablet folder, and asks about those that changed here too.
     pub(super) fn check_tablet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.with_command(window, cx, |this, window, cx| this.check_tablet_now(window, cx));
     }
@@ -131,8 +121,6 @@ impl Shell {
         );
     }
 
-    /// What the check came to. It was asked for: what does not fit in messages is shown at once, unless another dialog
-    /// is there by now.
     pub(super) fn tablet_checked(&mut self, told: Vec<Told>, window: &mut Window, cx: &mut Context<Self>) {
         if told.len() <= LINES || self.dialog.is_some() {
             return self.say_these(told, cx);
@@ -148,7 +136,6 @@ impl Shell {
         }
     }
 
-    /// The question about one PDF. Any other dialog is left alone: both copies then stay, and a message says so.
     fn ask_conflict(
         &mut self,
         info: ConflictInfo,
@@ -172,7 +159,6 @@ impl Shell {
         self.show_dialog(&view, window, cx);
     }
 
-    /// What was sent, and what came back.
     pub(super) fn show_tablet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         let settings = shelf.library.settings();
@@ -201,7 +187,6 @@ impl Shell {
         self.show_report(Report { title: tr("On the tablet", "Sur la tablette").into(), line, sections }, window, cx);
     }
 
-    /// A file or a folder has another name: what is known of the tablet's copies follows.
     pub(super) fn tablet_follows(&mut self, from: &Path, to: &Path, cx: &mut Context<Self>) {
         let Some(shelf) = self.library.shelf.clone() else { return };
         let vault = shelf.index().vault();
@@ -212,7 +197,6 @@ impl Shell {
         }
         cx.background_executor()
             .spawn(async move {
-                // Refused, the next check finds the file by what it holds.
                 shelf.round_trip(&Listener::default()).on_vault_rename(&from, &to).await.ok();
             })
             .detach();

@@ -1,5 +1,3 @@
-//! The lines of the library's health page: what the check found, in words, and what to do about each.
-
 use ::library::{
     duplicates::{DuplicateGroup, shown_reason},
     health::HealthReport,
@@ -7,20 +5,15 @@ use ::library::{
 use logic::lang::{number, tr};
 use store::VaultPath;
 
-/// What the button of a line does.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Act {
     Open(VaultPath),
     Complete(VaultPath),
-    /// A citekey, or another one.
     Citekey(VaultPath),
-    /// The name its citekey gives it.
     Rename(VaultPath, String),
-    /// Its attachments, reviewed.
     Repair(VaultPath),
     Refresh(VaultPath),
     Merge(DuplicateGroup),
-    /// Another status than this one.
     Status(VaultPath, String),
 }
 
@@ -51,7 +44,6 @@ fn row(text: String, acts: Vec<(String, Act)>) -> Row {
     Row { text, acts }
 }
 
-/// What was found, by kind, the kinds without anything left out.
 pub(super) fn sections(r: &HealthReport) -> Vec<Section> {
     let complete = |note: &VaultPath| (tr("Complete", "Compléter").to_string(), Act::Complete(note.clone()));
     let citekey = |note: &VaultPath, label: &str| (label.to_string(), Act::Citekey(note.clone()));

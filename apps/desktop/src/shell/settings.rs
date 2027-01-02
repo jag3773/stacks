@@ -1,10 +1,7 @@
-//! Settings: theme, fonts, text size and the other choices of the palette.
-
 use super::*;
 use platform::config;
 
 impl Shell {
-    /// Applies the appearance settings to the whole window.
     pub(super) fn restyle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let theme = Theme::of(&self.prefs, window.appearance());
         self.theme = theme;
@@ -24,13 +21,10 @@ impl Shell {
         cx.notify();
     }
 
-    /// Choice list for a setting: the choice
-    /// browsed applies as a preview, Enter keeps it, Escape returns to the previous one.
     pub(super) fn choose_setting(&mut self, setting: Setting, window: &mut Window, cx: &mut Context<Self>) {
         if self.vault.is_none() {
             return;
         }
-        // The theme's default is not one of the list: it follows the system, light or dark.
         let default = match setting {
             Setting::Theme => tr(
                 "Default: Stacks, light or dark like the system",
@@ -38,8 +32,6 @@ impl Shell {
             ),
             _ => tr("Default", "Par défaut"),
         };
-        // Page width and big tables: a short fixed list, without "Default"; the
-        // choice is stored under its key, its labels follow the language.
         let fixed: Option<Vec<(&'static str, &'static str)>> = match setting {
             Setting::Page => Some(Page::ALL.map(|p| (p.key(), p.label())).into()),
             Setting::Wide => Some(Wide::ALL.map(|w| (w.key(), w.label())).into()),
@@ -71,7 +63,6 @@ impl Shell {
         let current = if fixed.is_some() {
             current
         } else {
-            // The current choice moves to the top, just under "Default".
             if let Some(i) = options.iter().position(|o| o == current) {
                 let chosen = options.remove(i);
                 options.insert(0, chosen);
@@ -85,7 +76,6 @@ impl Shell {
             match event {
                 PaletteEvent::Preview(name) | PaletteEvent::Submit(name) => {
                     let value = if name == default { String::new() } else { name.clone() };
-                    // The chosen label becomes the key that is saved again.
                     let key =
                         fixed.iter().flatten().find(|o| o.1 == name).map_or_else(String::new, |o| o.0.to_string());
                     match setting {
@@ -113,7 +103,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Enlarges or shrinks the note text; `None` returns to the original size.
     pub(super) fn resize_text(&mut self, by: Option<f32>, window: &mut Window, cx: &mut Context<Self>) {
         let size = by.map_or(Prefs::SIZE, |by| self.prefs.size + by);
         self.prefs = Prefs::parse(&Prefs { size, ..self.prefs.clone() }.to_text());

@@ -1,12 +1,7 @@
-// What the app asks of citeproc-js: the same calls as the plugin's src/csl.ts, with everything passed as JSON.
-
-// QuickJS compares by character code. `collate` sorts as the plugin's JavaScript engine does.
 String.prototype.localeCompare = function (other, lang, options) {
     return collate(String(this), String(other), String(lang || ""), !!options);
 };
 
-// A style calls its macros by name thousands of times, and citeproc-js goes through the whole style for each
-// call. The macros are found once instead.
 CSL.XmlJSON.prototype.getNodesByName = (function (search) {
     return function (tree, name, called, found) {
         if (name !== "macro" || !called || found || tree !== this.dataObj) {
@@ -18,8 +13,6 @@ CSL.XmlJSON.prototype.getNodesByName = (function (search) {
     };
 })(CSL.XmlJSON.prototype.getNodesByName);
 
-// Where a style formats, a macro is built once and called. Where it sorts, citeproc-js writes each macro out
-// again at every call: 200,000 steps and 300 MB for the Chicago style. Here it is built once there too.
 (function () {
     var expand = CSL.expandMacro, targetOf = CSL.getMacroTarget, configure = CSL.configureMacro;
     var target;
@@ -47,7 +40,6 @@ CSL.XmlJSON.prototype.getNodesByName = (function (search) {
     };
 })();
 
-// Markdown is HTML with stars. A mark with a space inside it is not read, so the space goes out.
 CSL.Output.Formats.markdown = (function () {
     var starred = function (star) {
         return function (state, text) {
@@ -56,7 +48,6 @@ CSL.Output.Formats.markdown = (function () {
         };
     };
     return Object.assign({}, CSL.Output.Formats.html, {
-        // An underscore inside a word is text, and an address must keep it as it is.
         text_escape: function (text) {
             return (text || "")
                 .replace(/[\\*`\[\]<$]/g, "\\$&")
@@ -84,17 +75,14 @@ var bridge = (function () {
     var language = function (code) { return code.split("-")[0].toLowerCase(); };
 
     var system = {
-        // The exact language, else another region of it, else US English.
         retrieveLocale: function (code) {
             if (locales[code]) return locales[code];
             var near = Object.keys(locales).filter(function (known) { return language(known) === language(code); });
             return locales[near[0]] || locales["en-US"];
         },
-        // The engine may write on what it is given.
         retrieveItem: function (id) { return JSON.parse(items[id]); },
     };
 
-    // Exactly these records, without the earlier ones, so that an edited note is read again.
     var use = function (records) {
         items = {};
         records.forEach(function (record) { items[record.id] = JSON.stringify(record); });
@@ -118,7 +106,6 @@ var bridge = (function () {
             asked.locales.forEach(function (locale) { locales[locale.lang] = locale.tree; });
             engine = new CSL.Engine(system, asked.style, asked.lang, asked.force);
         },
-        // Null when the style has no bibliography.
         bibliography: function (asked) {
             use(asked.items);
             if (!engine.bibliography.tokens.length) return null;

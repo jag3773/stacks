@@ -1,5 +1,3 @@
-//! The library in a narrow window with large text: nothing is cut off, and nothing is over something else.
-
 use super::*;
 
 fn narrow(shell: &Entity<Shell>, cx: &mut Cx) {
@@ -19,7 +17,7 @@ fn inside(id: &'static str, of: gpui::Bounds<Pixels>, cx: &mut Cx) -> gpui::Boun
 #[gpui::test]
 fn the_list_keeps_its_buttons(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "narrow-list");
-    write(&root, "References/un.md", "---\ncitekey: un\ntitle: Un\n---\n");
+    write(&root, "References/one.md", "---\ncitekey: one\ntitle: One\n---\n");
     watch(cx);
     narrow(&shell, cx);
     shell.update_in(cx, |s, window, cx| s.create_library_list(window, cx));
@@ -45,18 +43,16 @@ fn a_dialog_keeps_its_field_and_buttons(cx: &mut TestAppContext) {
     }
 }
 
-/// Beside a note, down to the least window: the views of the library go as many to a line as there is room for, the
-/// buttons over them take few lines, and nothing lies over something else.
 #[gpui::test]
 fn the_top_of_the_list_takes_few_lines_in_a_narrow_pane(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "narrow-views");
-    write(&root, "References/un.md", "---\ncitekey: un\ntitle: Un\n---\n");
+    write(&root, "References/one.md", "---\ncitekey: one\ntitle: One\n---\n");
     watch(cx);
     cx.simulate_resize(size(px(1400.), px(800.)));
     shell.update_in(cx, |s, window, cx| s.create_library_list(window, cx));
     until("the list", cx, |cx| shell.read_with(cx, |s, _| s.pane().list_view().is_some()));
     let list = shell.read_with(cx, |s, _| s.active);
-    shell.update_in(cx, |s, window, cx| s.open_aside(&root.join("References/un.md"), window, cx));
+    shell.update_in(cx, |s, window, cx| s.open_aside(&root.join("References/one.md"), window, cx));
     shell.update_in(cx, |s, window, cx| s.focus_pane(list, window, cx));
     let mut widths = Vec::new();
     for wide in [360., 420., 500., 640., 760., 900., 1100., 1400.] {
@@ -69,7 +65,6 @@ fn the_top_of_the_list_takes_few_lines_in_a_narrow_pane(cx: &mut TestAppContext)
             for (at, one) in all.iter().enumerate() {
                 assert!(all[at + 1..].iter().all(|other| !one.intersects(other)), "{wide}: {all:?}");
             }
-            // Those of one line have their middles at one height.
             let mut lines: Vec<_> = all.iter().map(|of| of.center().y.round()).collect();
             lines.sort();
             lines.dedup();
@@ -79,7 +74,6 @@ fn the_top_of_the_list_takes_few_lines_in_a_narrow_pane(cx: &mut TestAppContext)
         let views: [&'static str; 8] = std::array::from_fn(|n| leak(format!("base-view-{n}")));
         let (under, views) = lines(&views, cx);
         assert!(top.iter().all(|one| one.bottom() <= views[0].top()), "{wide}: {top:?} over {views:?}");
-        // A view goes to the next line only when the whole width has no room for it.
         for pair in views.windows(2).filter(|pair| pair[1].top() > pair[0].top()) {
             let ends = pair[0].right() + px(6.) + pair[1].size.width;
             assert!(ends > page.right() - px(20.), "{wide}: {pair:?} in {page:?}");
@@ -91,13 +85,11 @@ fn the_top_of_the_list_takes_few_lines_in_a_narrow_pane(cx: &mut TestAppContext)
     assert!(widths.iter().any(|w| *w < px(320.)) && widths.iter().any(|w| *w > px(500.)), "{widths:?}");
 }
 
-/// The title of a list is whole as soon as the page has room for it alone: the filter goes under it when it must. One
-/// longer than the page is cut, inside it.
 #[gpui::test]
 fn the_title_of_a_list_is_whole_where_it_fits(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "narrow-title");
     for (name, long) in
-        [("Lectures de tout cet été", false), ("Lectures à reprendre avant la fin de tout cet été", true)]
+        [("Readings of this summer", false), ("Readings to come back to before the summer is over", true)]
     {
         let file = root.join(format!("{name}.base"));
         fs::write(&file, "views: [{order: [file.name]}]\n").unwrap();

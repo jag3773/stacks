@@ -1,14 +1,9 @@
-//! Reads the settings of an Obsidian vault that change what Stacks does (`logic::obsidian`). Nothing is ever written
-//! under `.obsidian`.
-
 use std::{fs, path::Path};
 
 use logic::obsidian::Habits;
 
-/// A settings file larger than this is not one.
 const MOST: u64 = 1_000_000;
 
-/// What the vault at `root` says; a file that is missing or cannot be read says nothing.
 pub fn habits(root: &Path) -> Habits {
     let read = |name: &str| {
         let path = root.join(".obsidian").join(name);

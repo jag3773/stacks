@@ -1,9 +1,6 @@
-//! A shape: its outline, its lines of text, where arrows meet it; and the heads of the arrows.
-
 use super::*;
 
 pub(super) fn ellipse(cx: f32, cy: f32, rx: f32, ry: f32) -> Vec<Cmd> {
-    // Four Bézier arcs: the usual circle approximation.
     let (kx, ky) = (rx * 0.5523, ry * 0.5523);
     vec![
         Cmd::Move(cx + rx, cy),
@@ -33,7 +30,6 @@ pub(super) fn rounded(x: f32, y: f32, w: f32, h: f32, r: f32) -> Vec<Cmd> {
 }
 
 impl Shape {
-    /// The paths of the outline that are always dashed: the line of a lifeline.
     pub fn dashed_paths(&self) -> &'static [usize] {
         match self.form {
             Form::Lifeline => &[1],
@@ -41,7 +37,6 @@ impl Shape {
         }
     }
 
-    /// The paths of the outline that are filled solid, in the stroke's color: a dot, a bar, the dot of a final state.
     pub fn solid(&self) -> &'static [usize] {
         match self.form {
             Form::Dot | Form::Bar => &[0],
@@ -50,12 +45,9 @@ impl Shape {
         }
     }
 
-    /// Width of the tab of a package: what its name takes.
     pub(super) fn tab_width(&self) -> f32 {
         let name = self.text.lines().next().unwrap_or("");
-        // Never wider than the package, whatever its size: it is a point while it is being drawn.
         let room = self.w.max(1.);
-        // The name is bold: a bit wider than the guess for plain text.
         (Diagram::guess_width(name) * 1.08 + 16.).max(48f32.min(room)).min(room)
     }
 
@@ -67,14 +59,11 @@ impl Shape {
         (self.x..=self.x + self.w).contains(&x) && (self.y..=self.y + self.h).contains(&y)
     }
 
-    /// The text splits the box into compartments.
-    /// (An ellipse only in a diagram that reads styles: a use case with its extension points.)
     pub(super) fn boxed(&self, rich: bool) -> bool {
         let form = matches!(self.form, Form::Rect | Form::Round) || (rich && self.form == Form::Ellipse);
         form && self.text.lines().any(|l| l.trim() == RULE)
     }
 
-    /// Where a separator at height `y` starts and ends: the whole width, or the chord of an ellipse.
     pub fn rule_span(&self, y: f32) -> (f32, f32) {
         if self.form != Form::Ellipse {
             return (self.x, self.x + self.w);
@@ -84,8 +73,6 @@ impl Shape {
         (cx - half, cx + half)
     }
 
-    /// Paths of the shape. The first is its body, which can take a
-    /// fill; the next ones are only strokes.
     pub fn outline(&self) -> Vec<Vec<Cmd>> {
         let (x, y, w, h) = (self.x, self.y, self.w, self.h);
         let (cx, cy) = self.center();
@@ -111,7 +98,6 @@ impl Shape {
                         Cmd::Curve(cx - kx, y + h, x, bottom + ky, x, bottom),
                         Cmd::Close,
                     ],
-                    // The front edge of the lid.
                     vec![
                         Cmd::Move(x, top),
                         Cmd::Curve(x, top + ky, cx - kx, top + ry, cx, top + ry),
@@ -185,7 +171,6 @@ impl Shape {
                 ]
             }
             Form::Behavior => {
-                // The rake: a stem, a bar and three prongs, in the corner at the bottom right.
                 let (rx, ry) = ((x + w - 22.).max(x), (y + h - 18.).max(y));
                 vec![
                     rounded(x, y, w, h, 14.),
@@ -204,7 +189,6 @@ impl Shape {
                 ]
             }
             Form::Component => {
-                // Its icon: a box with two small tabs on its left, in the top right corner.
                 let (ix, iy) = ((x + w - 26.).max(x), y + 6.);
                 vec![
                     rounded(x, y, w, h, 2.),
@@ -232,7 +216,6 @@ impl Shape {
                 ]
             }
             Form::Node => {
-                // The front face, then the top and the right face behind it.
                 let d = DEPTH.min(w / 3.).min(h / 3.);
                 vec![
                     vec![
@@ -284,21 +267,16 @@ impl Shape {
         }
     }
 
-    /// Where each line of text is written, and the height of the separator strokes.
-    /// A compartment box is written from the top, its first compartment
-    /// centered and bold (the class name), the next ones left-aligned.
     #[cfg(test)]
     pub(super) fn text_lines(&self) -> (Vec<TextLine<'_>>, Vec<f32>) {
         self.text_lines_for(false)
     }
 
-    /// `text_lines`, for a diagram that reads styles (`rich`) or not.
     pub(super) fn text_lines_for(&self, rich: bool) -> (Vec<TextLine<'_>>, Vec<f32>) {
         let (cx, cy) = self.center();
         let lines: Vec<&str> = self.text.split('\n').collect();
         let mut rules = Vec::new();
         if self.boxed(rich) {
-            // An ellipse (a use case, with its extension points) has them all centered, as a block in the middle.
             let round = self.form == Form::Ellipse;
             let rule_lines = lines.iter().filter(|l| l.trim() == RULE).count() as f32;
             let block = (lines.len() as f32 - rule_lines) * LINE + rule_lines * 8.;
@@ -317,7 +295,6 @@ impl Shape {
             }
             return (out, rules);
         }
-        // The name of a lifeline is in its head.
         if self.form == Form::Lifeline {
             let head = sequence::HEAD.min(self.h);
             let top = self.y + (head - lines.len() as f32 * LINE) / 2.;
@@ -335,21 +312,17 @@ impl Shape {
                 .collect();
             return (out, rules);
         }
-        // What holds shapes has its title at the top: in the tab of a package, in the header of a lane.
         if self.form.holds() {
             let mut out = Vec::new();
             for (index, text) in lines.into_iter().enumerate() {
                 let (x, y, centered) = match (self.form, index) {
                     (Form::Package, 0) => (self.x + 6., self.y + 1., false),
                     (Form::Package, i) => (self.x + 8., self.y + 22. + LINE * (i - 1) as f32, false),
-                    // The name of a horizontal swimlane is in its header, on the left, in the middle of its height.
-                    // ponytail: a name longer than the header is written from its left edge and runs into the row; wrap it if that is asked.
                     (Form::Row, 0) if Diagram::guess_width(text) * 1.08 > ROW.min(self.w) - 8. => {
                         (self.x + 6., cy - LINE / 2., false)
                     }
                     (Form::Row, 0) => (self.x + ROW.min(self.w) / 2., cy - LINE / 2., true),
                     (Form::Row, i) => (self.x + ROW.min(self.w) + 8., self.y + 6. + LINE * (i - 1) as f32, false),
-                    // In the front face of a node, under its top.
                     (Form::Node, i) => {
                         (self.x + 8., self.y + DEPTH.min(self.w / 3.).min(self.h / 3.) + 6. + LINE * i as f32, false)
                     }
@@ -364,7 +337,6 @@ impl Shape {
         let height = lines.len() as f32 * LINE;
         let (x, top, centered) = match self.form {
             Form::Text => (self.x, self.y, false),
-            // Under the stick figure.
             f if f.label_below() => (cx, self.y + self.h + 4., true),
             _ => (cx, cy - height / 2., true),
         };
@@ -377,8 +349,6 @@ impl Shape {
         )
     }
 
-    /// Arrow end for a point of the shape: in the middle, the attachment follows
-    /// the other end; near an edge, it sticks to that edge, at the nearest quarter.
     pub fn hook(&self, x: f32, y: f32) -> End {
         let (fx, fy) = (((x - self.x) / self.w.max(1.)).clamp(0., 1.), ((y - self.y) / self.h.max(1.)).clamp(0., 1.));
         if (fx - 0.5).abs() < 0.25 && (fy - 0.5).abs() < 0.25 {
@@ -395,19 +365,15 @@ impl Shape {
         End::Pin(self.id, px, py)
     }
 
-    /// Attachment points offered around the shape.
     pub fn hooks(&self) -> Vec<(f32, f32)> {
         let quarters = [0., 0.25, 0.5, 0.75, 1.];
         let around = quarters.iter().flat_map(|&q| [(q, 0.), (q, 1.), (0., q), (1., q)]);
         around.map(|(fx, fy)| self.border((self.x + fx * self.w, self.y + fy * self.h))).collect()
     }
 
-    /// Where a line parallel to side `out` (a unit direction), `spread` away from the middle, meets the
-    /// outline: the arrow's way out when it shares the side with others. Never past the side's end.
     pub(super) fn border_beside(&self, out: (f32, f32), spread: f32) -> (f32, f32) {
         let (cx, cy) = self.center();
         let (a, b) = ((self.w / 2.).max(1.), (self.h / 2.).max(1.));
-        // Along the exit's axis: `depth` is the half size there, `wide` the half size across.
         let (depth, wide) = if out.0 != 0. { (a, b) } else { (b, a) };
         let off = spread.clamp(-(wide - 6.).max(0.), (wide - 6.).max(0.));
         let reach = match self.form {
@@ -420,7 +386,6 @@ impl Shape {
         if out.0 != 0. { (cx + out.0 * reach, cy + off) } else { (cx + off, cy + out.1 * reach) }
     }
 
-    /// Point of the outline on the ray from the center toward `toward`.
     pub fn border(&self, toward: (f32, f32)) -> (f32, f32) {
         let (cx, cy) = self.center();
         let (dx, dy) = (toward.0 - cx, toward.1 - cy);
@@ -436,7 +401,6 @@ impl Shape {
     }
 }
 
-/// How far a head reaches along the stroke.
 pub(super) fn head_reach(head: Head) -> f32 {
     match head {
         Head::None => 0.,
@@ -451,9 +415,6 @@ pub(super) fn head_reach(head: Head) -> f32 {
     }
 }
 
-/// Polygon of a head set at `tip`, for a stroke arriving in the
-/// unit direction `u`: its points, whether it is closed, whether it is filled, and by
-/// how much to shorten the stroke so it stops at its base.
 pub fn head(head: Head, tip: (f32, f32), u: (f32, f32)) -> (Vec<(f32, f32)>, bool, bool, f32) {
     let n = (-u.1, u.0);
     let at = |back: f32, side: f32| (tip.0 - u.0 * back + n.0 * side, tip.1 - u.1 * back + n.1 * side);
@@ -468,12 +429,9 @@ pub fn head(head: Head, tip: (f32, f32), u: (f32, f32)) -> (Vec<(f32, f32)>, boo
     }
 }
 
-/// Path of a head set at `tip`, for a stroke arriving in the unit direction `u`: the path, whether
-/// it is filled, and by how much to shorten the stroke so it stops at its base.
 pub(super) fn head_path(kind: Head, tip: (f32, f32), u: (f32, f32)) -> (Vec<Cmd>, bool, f32) {
     let n = (-u.1, u.0);
     let at = |back: f32, side: f32| (tip.0 - u.0 * back + n.0 * side, tip.1 - u.1 * back + n.1 * side);
-    // An arc of a circle of radius `r` around `c`, from angle `a0` to `a1` (0 = along the stroke, backwards).
     let arc = |c: (f32, f32), r: f32, a0: f32, a1: f32, steps: usize| -> Vec<(f32, f32)> {
         (0..=steps)
             .map(|i| {
@@ -498,11 +456,8 @@ pub(super) fn head_path(kind: Head, tip: (f32, f32), u: (f32, f32)) -> (Vec<Cmd>
             let (a, b, c, d) = (at(3., 5.), at(13., -5.), at(3., -5.), at(13., 5.));
             (vec![Cmd::Move(a.0, a.1), Cmd::Line(b.0, b.1), Cmd::Move(c.0, c.1), Cmd::Line(d.0, d.1)], false, 0.)
         }
-        // A circle touching the tip, the stroke stopping at its edge.
         Head::Ball => (path(&arc(at(6., 0.), 6., 0., std::f32::consts::TAU, 24), true), false, 12.),
-        // A filled dot touching the tip.
         Head::Dot => (path(&arc(at(4., 0.), 4., 0., std::f32::consts::TAU, 16), true), true, 8.),
-        // A half circle around the tip, its back toward the stroke's start: the stroke stops at its apex.
         Head::Socket => {
             (path(&arc(tip, 8., -std::f32::consts::FRAC_PI_2, std::f32::consts::FRAC_PI_2, 12), false), false, 8.)
         }

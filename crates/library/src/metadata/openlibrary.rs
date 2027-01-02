@@ -1,5 +1,3 @@
-//! Books from Open Library: by ISBN, and by title and author when nothing gives the ISBN.
-
 use serde_json::Value;
 use url::form_urlencoded;
 
@@ -17,12 +15,10 @@ use crate::{
     traits::Http,
 };
 
-/// The title and subtitle of a record, together; `None` without a title.
 pub(super) fn whole_title(record: &Value) -> Option<String> {
     Some(join_title(field(record, "title")?, field(record, "subtitle").unwrap_or_default()))
 }
 
-/// A date as a catalogue writes it, and its year.
 pub(super) fn date_and_year(written: Option<&str>) -> (Option<String>, Option<i32>) {
     let date = written.and_then(parse_date);
     let year = date.as_deref().and_then(year_of).or_else(|| year_from(written?));
@@ -55,20 +51,16 @@ pub async fn lookup_open_library(http: &dyn Http, isbn: &str) -> Result<Option<R
     Ok(json.and_then(|json| parse_open_library(&json, isbn)))
 }
 
-/// A title as a catalogue may have it, and whether its end is missing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchableTitle {
     pub text: String,
     pub cut: bool,
 }
 
-/// Drops from a title the name of a site (" | Goodreads"), the author ("by …") when it is `family`, and a
-/// word cut short by "…".
 pub fn searchable_title(title: &str, family: &str) -> SearchableTitle {
     let mut t = trim(&re!(r"\s+\|\s+[^|]*$").replace(title, "")).to_string();
     let cut = truncated(&t);
     if cut {
-        // "a word ..." loses only its space: the word before it is whole.
         let left = re!(r"(…|\.\.\.)\s*$").replace(&t, "").into_owned();
         t = trim(&re!(r"\s*\S*$").replace(&left, "")).to_string();
     }
@@ -81,13 +73,10 @@ pub fn searchable_title(title: &str, family: &str) -> SearchableTitle {
     SearchableTitle { text: t, cut }
 }
 
-/// The part of a title before its subtitle.
 fn main_title(t: &str) -> &str {
     re!(r"\s*:\s+").splitn(t, 2).next().unwrap_or(t)
 }
 
-/// The ISBN of the search result that is this book: an author has this family name, and the title is the
-/// same up to its subtitle, or starts with a title that is cut short. `None` when there is any doubt.
 pub fn pick_search_match(docs: &[Value], title: &str, family: &str) -> Option<String> {
     let SearchableTitle { text: wanted, cut } = searchable_title(title, family);
     let whole = normalize_title(&wanted);
@@ -99,7 +88,6 @@ pub fn pick_search_match(docs: &[Value], title: &str, family: &str) -> Option<St
             return None;
         }
         let full = normalize_title(&whole_title(d)?);
-        // A title cut inside its subtitle still has the whole main title.
         let same = if cut && main == whole {
             full.starts_with(&whole)
         } else {
@@ -109,7 +97,6 @@ pub fn pick_search_match(docs: &[Value], title: &str, family: &str) -> Option<St
     })
 }
 
-/// The ISBN of a book, from its title and the family name of an author.
 pub async fn search_open_library(http: &dyn Http, title: &str, family: &str) -> Result<Option<String>, SourceError> {
     let wanted = searchable_title(title, family).text;
     if wanted.is_empty() || family.is_empty() {

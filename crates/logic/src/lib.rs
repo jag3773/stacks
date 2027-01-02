@@ -1,7 +1,4 @@
-//! Pure functions: they read and return values, never touch the disk, a window or gpui.
-//! Everything here is unit-tested in its own module.
-
-#![cfg_attr(test, allow(clippy::disallowed_methods))] // tests build their own folders
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 pub mod base;
 pub mod block;

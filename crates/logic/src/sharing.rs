@@ -1,10 +1,5 @@
-//! Readable text copies of Stacks's Markdown dialect. No linked files are expanded.
-
 use super::markdown as md;
 
-/// Strip presentation, keep code, list/task markers and destinations. Tables become
-/// tab-separated rows. Omit front matter and comments, keeping the annotated text.
-/// Unknown syntax stays literal; relative links and embeds remain references.
 pub fn plain_text(text: &str) -> String {
     let mut out = String::new();
     let mut fence: Option<(char, usize)> = None;
@@ -44,7 +39,6 @@ pub fn plain_text(text: &str) -> String {
                 }
                 cells.iter().map(|s| inline(s)).collect::<Vec<_>>().join("\t")
             }
-            // List indentation and completion state carry meaning in a text copy.
             _ => inline(&clean),
         };
         out.push_str(&visible);
@@ -224,15 +218,15 @@ mod tests {
     fn sharing_plain_text_rules() {
         for (source, expected) in [
             ("", ""),
-            ("# Été 😀\n\n**bold** _word_ ~~old~~ ==bright== <u>under</u>", "Été 😀\n\nbold word old bright under"),
+            ("# Élan 😀\n\n**bold** _word_ ~~old~~ ==bright== <u>under</u>", "Élan 😀\n\nbold word old bright under"),
             ("- [ ] do\n  - [x] done\n7. seven\n> quote", "- [ ] do\n  - [x] done\n7. seven\nquote"),
             (
                 "[site](https://example.org/a(b)) [[Note#Title|Alias]]",
                 "site (https://example.org/a(b)) Alias (Note#Title)",
             ),
             (
-                "![été](../été.png) ![[Note#Part]] ![](x.png)",
-                "[image: été (../été.png)] [embed: Note#Part] [image: x.png]",
+                "![café](../café.png) ![[Note#Part]] ![](x.png)",
+                "[image: café (../café.png)] [embed: Note#Part] [image: x.png]",
             ),
             ("| Name | Count |\n| :--- | ---: |\n| **é** | `a|b` |\n", "Name\tCount\né\ta|b\n"),
             (

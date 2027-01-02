@@ -1,6 +1,3 @@
-//! The annotations of a source's PDF, written in the section of its note that is theirs. The rest of the
-//! note is the user's: only that section and three properties change, in one write.
-
 use logic::{
     front::PropertyValue,
     lang::{plural, tr},
@@ -21,20 +18,16 @@ use crate::{
     traits::LibraryError,
 };
 
-/// What an extraction found and did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExtractSummary {
     pub note: VaultPath,
     pub pdf: VaultPath,
     pub count: usize,
-    /// False when the note already showed these very annotations.
     pub changed: bool,
-    /// Drawings, shapes, and the replies to them.
     pub skipped: usize,
     pub pages_without_text: Vec<usize>,
 }
 
-/// The reference notes this PDF is attached to, those it is the PDF of first.
 pub fn notes_for(library: &Library, pdf: &VaultPath) -> Result<Vec<VaultPath>, LibraryError> {
     let mut notes = library.reference_files()?;
     notes.retain(|note| library.attachment_files(note).contains(pdf));
@@ -42,30 +35,45 @@ pub fn notes_for(library: &Library, pdf: &VaultPath) -> Result<Vec<VaultPath>, L
     Ok(notes)
 }
 
-/// Reads the annotations of a note's PDF and writes them in the note, with their count, the day when they
-/// changed, and the status the settings ask for. `bytes` stands for the content of the PDF, for a copy just
-/// brought back. Slow, as `PdfReader` is; it needs no turn of the library, for it chooses no name.
-pub fn extract(
+pub fn extract(library: &Library, reader: &dyn PdfReader, note: &VaultPath) -> Result<ExtractSummary, LibraryError> {
+    let Some(pdf) = library.pdf_of(note) else {
+        let why = tr("{} has no PDF in its {p} property.", "{} n'a pas de PDF dans sa propriété {p}.");
+        let why = why.replace("{p}", library.settings().prop(Attachments)).replace("{}", note.stem());
+        return Err(LibraryError::Invalid(why));
+    };
+    extract_from(library, reader, note, &pdf, &library.vault().read_bytes(&pdf)?)
+}
+
+pub fn still_the_pdf(
+    library: &Library,
+    properties: &Properties,
+    note: &VaultPath,
+    pdf: &VaultPath,
+) -> Result<(), LibraryError> {
+    if library.pdf_among(properties, note).as_ref() == Some(pdf) {
+        return Ok(());
+    }
+    let why = tr(
+        "The PDF of {} is another one since: the highlights of {pdf} were not written in the note",
+        "Le PDF de {} a changé depuis : les surlignages de {pdf} n'ont pas été écrits dans la note",
+    );
+    Err(LibraryError::Invalid(why.replace("{pdf}", pdf.name()).replace("{}", note.stem())))
+}
+
+pub fn extract_from(
     library: &Library,
     reader: &dyn PdfReader,
     note: &VaultPath,
-    bytes: Option<&[u8]>,
+    pdf: &VaultPath,
+    bytes: &[u8],
 ) -> Result<ExtractSummary, LibraryError> {
     let settings = library.settings();
-    let Some(pdf) = library.pdf_of(note) else {
-        let why = tr("{} has no PDF in its {p} property.", "{} n'a pas de PDF dans sa propriété {p}.");
-        let why = why.replace("{p}", settings.prop(Attachments)).replace("{}", note.stem());
-        return Err(LibraryError::Invalid(why));
-    };
-    let read = match bytes {
-        Some(bytes) => reader.annotations(bytes),
-        None => reader.annotations(&library.vault().read_bytes(&pdf)?),
-    };
+    let read = reader.annotations(bytes);
     let found = collect_annotations(&read.map_err(|e| e.into_library_error(pdf.name()))?);
     let block = render_annotations(
         &found.annotations,
         &RenderOptions {
-            linktext: &library.link_path(&pdf, note, true),
+            linktext: &library.link_path(pdf, note, true),
             colors: &parse_color_map(&settings.color_map).0,
             page_heading_level: heading_level(&settings.annotations_heading).max(1) + 1,
         },
@@ -78,6 +86,7 @@ pub fn extract(
             None => !block.is_empty(),
         };
         let old = Properties::of(text)?;
+        still_the_pdf(library, &old, note, pdf)?;
         let mut new = old.clone();
         if !same_count(old.get(settings.prop(Highlights)), count) || changed {
             new.set(settings.prop(Highlights), PropertyValue::Number(count as f64));
@@ -85,7 +94,6 @@ pub fn extract(
         if changed {
             new.set(settings.prop(LastHighlighted), library.clock().today().to_string().into());
         }
-        // The status only moves when there is something to review.
         if let Some(status) = next_status(&settings, old.get(settings.prop(Status))).filter(|_| count > 0) {
             new.set(settings.prop(Status), status.into());
         }
@@ -95,17 +103,15 @@ pub fn extract(
         new.write(&old, &apply_annotation_block(text, &block, &settings.annotations_heading))
     })?;
     let (skipped, pages_without_text) = (found.skipped, found.pages_without_text);
-    Ok(ExtractSummary { note: note.clone(), pdf, count, changed, skipped, pages_without_text })
+    Ok(ExtractSummary { note: note.clone(), pdf: pdf.clone(), count, changed, skipped, pages_without_text })
 }
 
-/// The property holds this count, as a number or as a text; none is as good as 0.
 fn same_count(now: &PropertyValue, count: usize) -> bool {
     let now = as_text(now);
     let now = trim(&now);
     if now.is_empty() { count == 0 } else { now.parse() == Ok(count as f64) }
 }
 
-/// The status after an extraction, when it is a step forward in the list of statuses.
 fn next_status<'a>(settings: &'a Settings, now: &PropertyValue) -> Option<&'a str> {
     let place = |status: &str| settings.statuses.iter().position(|s| s == status);
     let (now, target) = (as_text(now), trim(&settings.status_after_extraction));
@@ -114,7 +120,6 @@ fn next_status<'a>(settings: &'a Settings, now: &PropertyValue) -> Option<&'a st
     (!target.is_empty() && forward).then_some(target)
 }
 
-/// What an extraction did, on one line.
 pub fn describe_extraction(r: &ExtractSummary) -> String {
     let (pdf, note) = (r.pdf.name(), r.note.stem());
     let annotations =

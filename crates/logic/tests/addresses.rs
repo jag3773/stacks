@@ -1,5 +1,3 @@
-//! A web address written as it is, in the middle of a sentence.
-
 use logic::markdown::{Link, links};
 
 fn addresses(line: &str) -> Vec<String> {

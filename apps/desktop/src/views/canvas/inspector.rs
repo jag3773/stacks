@@ -1,29 +1,19 @@
-//! The bar that floats over the selection: what can be changed in it, where it is, instead of in a
-//! bar at the top that grows and shrinks.
-
 use super::*;
 use crate::ui::widgets::button_turned;
 use gpui::Div;
 
-/// Side of a button, the gap between two items, and what a separator takes (a hairline and its margins).
 const BUTTON: f32 = 28.;
 const GAP: f32 = 4.;
 const DIVIDER: f32 = 9.;
-/// Width of the chip that names the relationship of an arrow.
 const CHIP: f32 = 200.;
-/// Height of a row of the bar, and the room it keeps from the selection.
 const ROW: f32 = 32.;
 const AWAY: f32 = 30.;
-/// Side of a colour in the palette.
 const SWATCH: f32 = 20.;
-/// How far right the cluster of buttons at the top left reaches (it grows with the buttons of a sequence diagram).
 const CLUSTER: f32 = 200.;
 
-/// What an item of the bar is, with the width it takes, so that the bar can be put where it fits.
 type Item = (gpui::AnyElement, f32);
 
 impl Canvas {
-    /// Where the selection is, in diagram units: left, top, right, bottom.
     fn selection_box(&self) -> Option<(f32, f32, f32, f32)> {
         let mut boxes = Vec::new();
         for id in &self.selected {
@@ -31,7 +21,6 @@ impl Canvas {
                 boxes.push((s.x, s.y, s.x + s.w, s.y + s.h));
             } else if let Some((link, trace)) = self.diagram.link(*id).and_then(|l| Some((l, self.diagram.trace(l)?))) {
                 boxes.extend(trace.points.iter().map(|p| (p.0, p.1, p.0, p.1)));
-                // What is written along it is part of it: the bar must not cover the texts it can change.
                 boxes.extend(
                     [Slot::Start, Slot::End]
                         .into_iter()
@@ -50,7 +39,6 @@ impl Canvas {
         boxes.into_iter().reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
     }
 
-    /// Duplicates the selection, a little lower and to the right.
     pub(super) fn duplicate(&mut self, cx: &mut Context<Self>) {
         if !self.selected.is_empty() {
             self.remember();
@@ -59,7 +47,6 @@ impl Canvas {
         }
     }
 
-    /// The six colours of the palette, side by side; the one the whole selection has is ringed.
     fn swatches(&self, cx: &mut Context<Self>) -> Item {
         let names = [
             tr("Neutral", "Neutre"),
@@ -104,7 +91,6 @@ impl Canvas {
         (row.into_any_element(), n * SWATCH + (n - 1.) * GAP)
     }
 
-    /// Whether the bar is over the selection: there is one, nothing is being written, dragged or drawn.
     pub(super) fn bar_wanted(&self) -> bool {
         let busy = !matches!(
             self.drag,
@@ -116,7 +102,6 @@ impl Canvas {
         !self.selected.is_empty() && self.editing.is_none() && !busy && self.tool == Tool::Select
     }
 
-    /// The bar over the selection, if there is something to change in it.
     pub(super) fn selection_bar(&self, cx: &mut Context<Self>) -> Option<gpui::Stateful<Div>> {
         if !self.bar_wanted() {
             return None;
@@ -127,7 +112,6 @@ impl Canvas {
         let shapes = self.selected.iter().any(|id| self.diagram.shape(*id).is_some());
         let alone = matches!(self.selected[..], [id] if self.diagram.shape(id).is_some_and(|s| s.form.round_outline()));
         let holder = matches!(self.selected[..], [id] if self.diagram.shape(id).is_some_and(|s| s.form.holds()) && !self.diagram.children(id).is_empty());
-        // On a mixed selection a switch sets all to the same state: on unless all are on already.
         let filled = self.selected.iter().filter_map(|id| self.diagram.shape(*id)).all(|s| s.fill);
         let dashed = self.selected.iter().all(|id| {
             self.diagram.shape(*id).map(|s| s.dashed).or_else(|| self.diagram.link(*id).map(|l| l.dashed)) == Some(true)
@@ -138,7 +122,6 @@ impl Canvas {
                 items.push((div().w(px(1.)).h(px(16.)).mx_1().bg(t.border).into_any_element(), DIVIDER));
             }
         };
-        // What an arrow is, named, and the menu to change it.
         if links {
             let current = self.selected.iter().find_map(|id| self.diagram.link(*id)).and_then(Relation::of);
             let name = current.map_or(tr("Arrow", "Flèche"), Relation::label);
@@ -171,7 +154,6 @@ impl Canvas {
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_relations(cx)));
             items.push((chip.into_any_element(), CHIP));
             divider(&mut items);
-            // The heads and the route show their state in their icon: a click goes to the next.
             let first = self.selected.iter().find_map(|id| self.diagram.link(*id));
             let (start, end, route) =
                 first.map_or((diagram::Head::None, diagram::Head::None, self.route), |l| (l.start, l.end, l.route));
@@ -217,7 +199,6 @@ impl Canvas {
                     t,
                 ))
                 .on_click(cx.listener(|this, _, _, cx| {
-                    // The chosen path also applies to arrows to come.
                     let first = this.selected.iter().find_map(|id| this.diagram.link(*id)).map(|l| l.route.next());
                     if let Some(route) = first {
                         this.set_route(route, cx);
@@ -333,18 +314,14 @@ impl Canvas {
             BUTTON,
         ));
 
-        // Where it goes: centred over the selection, above it (below if there is no room), inside the canvas.
-        // Before the first frame the canvas has no size yet.
         let known = |side: Pixels, otherwise: f32| if f32::from(side) < 1. { otherwise } else { f32::from(side) };
         let (canvas_w, canvas_h) = (known(self.bounds.size.width, 800.), known(self.bounds.size.height, 600.));
         let natural = items.iter().map(|(_, w)| *w).sum::<f32>() + GAP * (items.len() as f32 - 1.) + 12.;
         let width = natural.min(canvas_w - 16.);
         let rows = (natural / width).ceil().max(1.);
-        // Padding and border, then a row of buttons and the gap to the next.
         let height = 10. + ROW * rows - 4.;
         let middle = self.pan.0 + (x0 + x1) / 2. * self.zoom;
         let left = (middle - width / 2.).clamp(8., (canvas_w - width - 8.).max(8.));
-        // Above the selection or below it, whichever covers fewer shapes; at the top if neither fits.
         let (above, below) = (self.pan.1 + y0 * self.zoom - height - AWAY, self.pan.1 + y1 * self.zoom + AWAY);
         let room = canvas_h - DOCK - 8.;
         let covered = |top: f32| {
@@ -361,7 +338,6 @@ impl Canvas {
                 .filter(|s| s.x < r && s.x + s.w > l && s.y < b && s.y + s.h > t)
                 .count()
         };
-        // The cluster of buttons at the top left is not covered.
         let least = if left < CLUSTER { 56. } else { 8. };
         let top = match (above >= least, below + height <= room) {
             (true, true) if covered(below) < covered(above) => below,

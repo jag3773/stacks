@@ -1,9 +1,5 @@
-//! Which notes are worth searching for links to one note. A merge looks at every note of the vault, and most name
-//! it nowhere: to know that is some twenty times quicker than to read their links.
-
 use unicode_normalization::UnicodeNormalization;
 
-/// The names a link can reach a note by.
 pub(super) struct Names(Vec<String>);
 
 impl Names {
@@ -11,7 +7,6 @@ impl Names {
         Names(names.iter().map(|name| fold(name)).collect())
     }
 
-    /// The text may have a link with one of the names. It says yes in doubt: `%20` and `\_` hide a name.
     pub fn may_be_in(&self, text: &str) -> bool {
         text.contains(['%', '\\']) || {
             let text = fold(text);
@@ -20,8 +15,6 @@ impl Names {
     }
 }
 
-/// Without case or accent encoding, whatever stands around: a sigma is written in another way at the end of a word,
-/// and a name ends elsewhere in `[[name.md]]`.
 fn fold(text: &str) -> String {
     if text.is_ascii() {
         return text.to_ascii_lowercase();

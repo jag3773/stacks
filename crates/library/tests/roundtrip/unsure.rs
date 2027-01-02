@@ -1,8 +1,5 @@
-//! Copies of which it is not sure whose they are, or that hold what the library cannot write in a note.
-
 use super::{crashing::Failure, *};
 
-/// A drawing with the pen: no text, so the library does not extract it.
 const INK: &str = "%PDF-1.7\nInk 500\n%%EOF";
 
 fn adopting() -> Setup {
@@ -15,7 +12,6 @@ fn what_a_file_stacks_did_not_send_replaces_is_in_the_trash() {
     s.tablet(HIGHLIGHTED);
     assert_eq!(s.check().unwrap(), 1);
     assert_eq!(s.text(PDF), HIGHLIGHTED);
-    // Only its name said that it was the same document.
     let trashed = s.vault.disk.trashed();
     assert!(matches!(&trashed[..], [one] if one.contains("(vault copy")), "{trashed:?}");
     assert!(s.ui.told("is in the trash"));
@@ -57,7 +53,6 @@ fn a_name_two_sources_have_is_brought_back_to_none() {
 fn an_attachment_whose_record_is_lost_is_found_by_the_link_of_its_note() {
     let s = setup();
     s.send().unwrap();
-    // Renamed and annotated while the program was closed: neither its path nor its content says it.
     s.vault.disk.remove(PDF);
     s.vault.disk.put("References/attachments/renamed.pdf", ONE);
     s.vault.disk.put(NOTE, NOTE_TEXT.replace("smith2020.pdf", "renamed.pdf"));
@@ -84,7 +79,6 @@ fn a_name_the_tablet_spells_with_other_accents_is_the_same_file() {
     assert_eq!(s.check().unwrap(), 0);
 }
 
-/// A program for `pre_extraction_command` that makes another PDF of the one it gets.
 fn expand(host: &mut FakeHost) {
     host.program = Some(Box::new(|host, command| {
         let (input, output) = paths_of(command);
@@ -120,7 +114,6 @@ fn a_program_killed_after_the_users_command_finishes_without_a_question() {
         assert_eq!((next.prop("status"), next.prop("highlights")), ("reviewing".into(), "2".into()), "at {at}");
         asked += next.ui.asked();
     }
-    // Between the PDF and the record that follows it at once, nothing tells who wrote the PDF.
     assert!(asked <= 3, "{asked} questions about a PDF nobody else changed");
 }
 
@@ -141,7 +134,6 @@ fn a_file_stacks_did_not_send_is_finished_after_a_kill() {
         let _ = s.check();
         s.vault.heal();
         if s.text(PDF) == HIGHLIGHTED {
-            // As on a real disk, what was just written is newer than the tablet's file.
             s.vault.disk.set_modified(PDF, 9_000_000_000_000);
         }
         let settings = library::settings::load(&s.vault.disk).unwrap();
@@ -164,8 +156,6 @@ fn two_checks_at_once_bring_a_file_back_once() {
     assert_eq!(s.text(PDF), HIGHLIGHTED);
 }
 
-/// The record of a first send is written after the file: without it, what is read on the tablet would never
-/// come back.
 #[test]
 fn a_first_send_that_was_not_written_down_is_known_again_by_its_content() {
     let whole = setup();

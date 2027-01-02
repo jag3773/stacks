@@ -1,8 +1,3 @@
-//! Properties: the YAML block at the top of a note, read as typed values and edited one key at a time.
-//!
-//! Reading goes through a YAML parser. Writing never does: `edit` replaces the lines of one key and
-//! leaves every other byte alone, comments and order included.
-
 mod cells;
 mod edit;
 mod list;
@@ -16,7 +11,6 @@ pub use edit::{front_matter_problem, remove_property, rename_property, set_prope
 pub use raw::{add_lines, nested_lines};
 pub use read::{block, get_property, properties, read_problem, typed};
 
-/// The value of a property.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PropertyValue {
     Text(String),
@@ -27,8 +21,6 @@ pub enum PropertyValue {
 }
 
 impl PropertyValue {
-    /// The value as one text: a list is joined with commas, nothing is empty, a whole number has no
-    /// decimal point.
     pub fn text(&self) -> String {
         match self {
             PropertyValue::Text(s) => s.clone(),
@@ -39,7 +31,6 @@ impl PropertyValue {
         }
     }
 
-    /// The value as a list: one value is a list of one, nothing is an empty list.
     pub fn items(&self) -> Vec<String> {
         match self {
             PropertyValue::List(items) => items.clone(),

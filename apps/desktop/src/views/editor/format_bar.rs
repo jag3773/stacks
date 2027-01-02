@@ -1,59 +1,38 @@
-//! The formatting bar at the bottom of the note, and the colours of highlights.
-
 use super::*;
 
-/// The formatting bar of a note.
 #[derive(Default)]
 pub(super) struct BarState {
-    /// What the formatting bar offers, with the version and selection it was computed for.
     pub(super) tools: Option<((u64, Range<usize>), Tools)>,
-    /// How the bar shows (see `bar_place`).
     pub(super) at: Option<Bar>,
-    /// Bar collapsed into a button (narrow note): its buttons are open above it.
     pub(super) open: bool,
-    /// The highlight color badges are open.
     pub(super) swatches: bool,
 }
 
-/// Width of the formatting bar: eleven 26 px buttons, the colors chevron (14 px), two
-/// separators, 1 px between each of the fourteen items, 3 px of margin and the border line.
 pub(super) const BAR_WIDTH: f32 = 6. + 2. + 11. * 26. + 14. + 13. + 2. * 7.;
 
-/// Background of the button that collapses the bar: always opaque, it goes over text (the selection tint,
-/// translucent, would show what it covers).
 pub fn bar_fill(t: &Theme, open: bool) -> Hsla {
     if open { crate::ui::theme::blend(t.accent, t.bg, 0.2) } else { t.bg }
 }
 
-/// Where and how the formatting bar shows.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Bar {
-    /// In the bottom row, its left edge at this x.
     Inline(f32),
-    /// Collapsed into a button, bottom middle, which opens the bar above it.
     Compact,
 }
 
-/// What the formatting bar offers for the selection.
 #[derive(Clone, Copy)]
 pub(super) struct Tools {
-    /// The inline styles applied (`md::STYLES`).
     pub(super) styles: u16,
-    /// The list kind of the cursor's line.
     pub(super) list: Option<ListStyle>,
-    /// The cursor is in a table.
     pub(super) table: bool,
 }
 
 impl Editor {
-    /// The color badges are open.
     #[cfg(test)]
     pub fn swatches_open(&self) -> bool {
         self.bar.swatches
     }
 
-    /// Highlights the selection in color `color` (see `md::MARKS`): in the same color it already has,
-    /// the highlight goes; in another, it changes color; otherwise it is applied.
     pub(super) fn paint_with(&mut self, color: usize, cx: &mut Context<Self>) {
         let (open, close) = md::mark_signs(color);
         self.aligned(cx, |this, cx| {
@@ -75,7 +54,6 @@ impl Editor {
     }
 
     #[cfg(test)]
-    /// The formatting bar's buttons are on screen: in the bottom row, or open above the button that collapses it.
     pub fn bar_shown(&self) -> bool {
         match self.bar.at {
             Some(Bar::Inline(_)) => true,
@@ -84,8 +62,6 @@ impl Editor {
         }
     }
 
-    /// How much higher than in the bottom row the bar reaches, at the interface's scale of 1, when it is open above the
-    /// button that collapses it: its buttons then go to the next line as they need.
     pub fn bar_rise(&self) -> f32 {
         if self.bar.at != Some(Bar::Compact) || !self.bar.open {
             return 0.;
@@ -94,29 +70,21 @@ impl Editor {
         36. + 26. * ((BAR_WIDTH / room).ceil() - 1.)
     }
 
-    /// The note is too narrow for the bar: it collapses into a button.
     #[cfg(test)]
     pub fn bar_folded(&self) -> bool {
         self.bar.at == Some(Bar::Compact)
     }
 
-    /// Where to put the bar: centred on the page (the text column is centred in the pane), collapsed into a
-    /// button, at the same centre, when it no longer has room; `None` if it is off or
-    /// this is not the active pane, or as long as the note's width is not known.
     pub(super) fn bar_place(&mut self) -> Option<Bar> {
         let width = f32::from(self.viewport.size.width);
         if !self.theme.bar || !self.chrome.bar_here || width == 0. {
             return None;
         }
-        // At the interface's scale, like the counter and the buttons around.
         let (u, bar) = (self.theme.ui, BAR_WIDTH * self.theme.ui);
         let x = width / 2. - bar / 2.;
         Some(if x >= 8. * u { Bar::Inline(x) } else { Bar::Compact })
     }
 
-    /// What the bar offers for the selection, recomputed only when the text or the selection change.
-    // ponytail: nothing lights up for a selection over several lines (the gesture does handle them),
-    // unless handles took cells: computing it at each mouse move would weigh on a large selection.
     pub(super) fn tools(&mut self) -> Tools {
         let key = (self.version, self.sel.clone());
         if let Some((known, tools)) = &self.bar.tools
@@ -127,7 +95,6 @@ impl Editor {
         let line = self.line_range(self.sel.start);
         let one_line = self.sel.end <= line.end;
         let parts = if one_line || self.pick_cells().is_some() { self.mark_parts() } else { Vec::new() };
-        // A button lights when every span taken has the style, as the gesture would remove it.
         let styles = if parts.is_empty() || parts.len() > 2000 {
             0
         } else {
@@ -147,13 +114,11 @@ impl Editor {
         tools
     }
 
-    /// The styles applied on the selection (`md::STYLES`), to light up the formatting bar's buttons.
     #[cfg(test)]
     pub fn styles(&mut self) -> u16 {
         self.tools().styles
     }
 
-    /// The highlight color badges, above the bar; `aligned`: under the H button.
     pub(super) fn swatches(&mut self, aligned: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = self.theme;
         let names = [
@@ -199,14 +164,10 @@ impl Editor {
             }))
     }
 
-    /// The formatting bar: bold, italic, underline, strikethrough, highlight, code, link, then lists
-    /// and table insertion, or, in a table, its rows and columns. A button lights up
-    /// when the selection already has the style, and then removes it.
     pub(super) fn format_bar(&mut self, mode: Bar, cx: &mut Context<Self>) -> gpui::Div {
         let t = self.theme;
         let tools = self.tools();
         let width = f32::from(self.viewport.size.width);
-        // Collapsed, the bar opens above the button, on its centre, kept inside the note.
         let (left, wide, inline) = match mode {
             Bar::Inline(x) => (x, BAR_WIDTH * t.ui, true),
             Bar::Compact => {
@@ -237,7 +198,6 @@ impl Editor {
                 (tr("Table", "Tableau"), String::new()),
             ]);
         }
-        // A button: its face, its state, its tooltip; the gesture is attached next.
         let button = |i: usize, face: gpui::AnyElement, lit: bool| {
             let (label, keys) = tips[i].clone();
             div()
@@ -256,7 +216,6 @@ impl Editor {
                 .hover(|s| s.bg(t.hover).text_color(t.text))
                 .active(|s| s.bg(t.pressed))
                 .tooltip(crate::ui::widgets::tip(label, keys, t))
-                // Neither the note nor its cursor move under the click: the gesture applies to the selection.
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(face)
         };
@@ -275,7 +234,6 @@ impl Editor {
                 this.each(cx, |this, cx| this.mark(flag, cx));
             }))
         };
-        // A list kind: a second click, on its lines, turns them back into text.
         let listed = |i: usize, style: ListStyle, path: &'static str| {
             let lit = tools.list == Some(style);
             button(i, icon(path, lit), lit).on_click(cx.listener(move |this, _, window, cx| {
@@ -300,7 +258,6 @@ impl Editor {
                 listed(7, ListStyle::Bullet, "list-bullet.svg").into_any_element(),
                 listed(8, ListStyle::Ordered, "list-number.svg").into_any_element(),
                 listed(9, ListStyle::Task, "list-task.svg").into_any_element(),
-                // The size is picked on the grid, as with `/table`.
                 button(10, icon("table.svg", false), false)
                     .on_click(cx.listener(|this, _, window, cx| {
                         window.focus(&this.focus, cx);
@@ -312,8 +269,6 @@ impl Editor {
         let separator = || div().w(t.px(1.)).h(t.px(14.)).mx(t.px(3.)).bg(t.border);
         let bar = div()
             .debug_selector(|| "format-bar".into())
-            // In the page, as wide as its buttons: a width computed ahead loses to rounding at some zooms, and the
-            // bar wrapped. Folded in a narrow note, the width it has, its buttons wrapping.
             .when(!inline, |d| d.w_full())
             .min_h(t.px(30.))
             .px(t.px(3.))
@@ -343,7 +298,6 @@ impl Editor {
                     .child("H")
                     .into_any_element(),
             ))
-            // Picking the color: badges above the bar.
             .child(
                 div()
                     .id("format-colors")
@@ -375,8 +329,6 @@ impl Editor {
             })))
             .child(separator())
             .children(last);
-        // The color badges above the bar, all anchored to the bottom of the note.
-        // Collapsed, the bar opens above the button (30 px, 16 px from the bottom, 6 px apart).
         div()
             .absolute()
             .bottom(if inline { px(16.) } else { px(16.) + t.px(36.) })
@@ -390,7 +342,6 @@ impl Editor {
             .child(bar)
     }
 
-    /// The button that collapses the bar: bottom middle, it opens the bar above it and closes it.
     pub(super) fn bar_toggle(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = self.theme;
         let open = self.bar.open;

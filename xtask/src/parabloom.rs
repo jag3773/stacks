@@ -1,16 +1,11 @@
-//! Fetches Parabloom, the program that comes with the app, where the tests look for it: `target/parabloom/`.
-
 use std::env;
 use std::path::Path;
 
 use crate::download::{call, fetch as download, folder};
 
-/// One release for everyone. Move it with the sums and `packaging/parabloom/licences.txt`.
 const VERSION: &str = "0.3.0";
-/// Its whole source, with that of MuPDF. The AGPL asks whoever gives the program to give this too.
 const SOURCE: &str = "30236d9f2d8d171f0ceb62025eb155b264ac2da0e60532dd93dece5654cf004f";
 
-/// The release for a machine, and its SHA-256.
 fn target(os: &str, arch: &str) -> Option<(&'static str, &'static str)> {
     Some(match (os, arch) {
         ("linux", "x86_64") => {
@@ -29,14 +24,12 @@ fn target(os: &str, arch: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// The name of an archive, and where it is.
 fn archive(part: &str) -> (String, String) {
     let name = format!("parabloom-v{VERSION}-{part}.tar.gz");
     let url = format!("https://github.com/jag3773/parabloom/releases/download/v{VERSION}/{name}");
     (name, url)
 }
 
-/// Downloads the program unless it is there already, checks it, unpacks it, and says where it is.
 pub fn fetch() -> Result<(), String> {
     let (target, sum) = target(env::consts::OS, env::consts::ARCH)
         .ok_or_else(|| format!("no Parabloom is pinned for {} {}", env::consts::OS, env::consts::ARCH))?;
@@ -49,7 +42,6 @@ pub fn fetch() -> Result<(), String> {
     Ok(())
 }
 
-/// Puts the archive of the source in `to`, for a release to offer beside the app.
 pub fn source(to: &Path) -> Result<(), String> {
     let (name, url) = archive("source");
     download(&url, &name, SOURCE, to)

@@ -1,6 +1,3 @@
-//! A vault that stops working at a chosen operation, for good as after a kill, or once as a disk that
-//! refuses; and one where another program acts in the middle of an operation.
-
 use std::sync::{
     Mutex,
     atomic::{AtomicBool, Ordering},
@@ -15,22 +12,17 @@ type Hook = Box<dyn Fn(&MemoryVault, &str, &VaultPath) + Send + Sync>;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Failure {
-    /// Nothing works any more: the program is dead.
     Kill,
-    /// The same, and a rename under way moved its file without rewriting the links.
     KillInRename,
-    /// One operation fails, the next ones work.
     Once,
 }
 
 #[derive(Default)]
 pub struct Crashing {
     pub disk: MemoryVault,
-    /// Operations left before the failure.
     fuse: Mutex<Option<(usize, Failure)>>,
     count: Mutex<usize>,
     before: Mutex<Option<Hook>>,
-    /// Renames look for no link, which the vault in memory does by reading every note.
     pub plain_renames: AtomicBool,
 }
 
@@ -39,24 +31,20 @@ impl Crashing {
         Crashing { disk, ..Crashing::default() }
     }
 
-    /// The operation number `at`, from 0, fails.
     pub fn fail_at(&self, at: usize, failure: Failure) {
         *self.fuse.lock().unwrap() = Some((at, failure));
     }
 
-    /// Works again, and counts from 0.
     pub fn heal(&self) {
         *self.fuse.lock().unwrap() = None;
         *self.count.lock().unwrap() = 0;
     }
 
-    /// How many operations were asked since `heal`.
     pub fn count(&self) -> usize {
         *self.count.lock().unwrap()
     }
 
-    /// Runs before each operation, with its name: "read", "write", "create", "rename", "trash" or "list".
-    #[allow(dead_code)] // the round trip does not need it
+    #[allow(dead_code)]
     pub fn before(&self, hook: impl Fn(&MemoryVault, &str, &VaultPath) + Send + Sync + 'static) {
         *self.before.lock().unwrap() = Some(Box::new(hook));
     }
@@ -72,7 +60,6 @@ impl Crashing {
             *fuse = Some((left - 1, failure));
             return Ok(());
         }
-        // Only the first operation of a kill can be half done.
         *fuse = if failure == Failure::Once { None } else { Some((0, Failure::Kill)) };
         Err((failure, LibraryError::Io("the disk refuses".into())))
     }

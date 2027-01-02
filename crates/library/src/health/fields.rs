@@ -1,5 +1,3 @@
-//! The type of a note, and the fields a citation of that type needs.
-
 use super::{HealthNote, HealthReport, MissingFields};
 use crate::{
     citation::{csl_type, missing_fields, note_to_csl},
@@ -15,7 +13,6 @@ pub(super) fn check(n: &HealthNote, p: &Properties, names: &PropertyNames, r: &m
     } else if csl_type(&kind, false).is_none() {
         r.unknown_type.push((n.path.clone(), kind.clone()));
     }
-    // Without a citekey there is no citation at all, which is reported on its own.
     let Some(item) = note_to_csl(p.as_slice(), names) else { return };
     let fields: Vec<String> = missing_fields(&item).into_iter().map(|field| property_of(field, names)).collect();
     if !fields.is_empty() {
@@ -24,7 +21,6 @@ pub(super) fn check(n: &HealthNote, p: &Properties, names: &PropertyNames, r: &m
     }
 }
 
-/// The property, or the two, a person fills in for a field of `missing_fields`.
 fn property_of(field: &str, names: &PropertyNames) -> String {
     let either = |a, b| format!("{} or {}", names.get(a), names.get(b));
     let name = match field {

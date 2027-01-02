@@ -1,6 +1,3 @@
-//! Citing in a note: the sources that answer what is typed after `[@` or in « Insert citation », and the citation
-//! written in the editor.
-
 use std::sync::{Mutex, PoisonError};
 
 use ::library::{
@@ -18,24 +15,17 @@ use crate::views::{
     library::cite_suggest::{Cite, CiteEvent},
 };
 
-/// Sources offered under the cursor, and in the dialog.
 const OFFERED: usize = 8;
 const LISTED: usize = 50;
 
-/// The sources as a search reads them, and what they were read from: the state of the index and the settings.
 type Known = Option<(u64, Arc<Settings>, Arc<Vec<CiteRef>>)>;
 
 #[derive(Default)]
 pub(super) struct Cites {
-    /// Read when a citation is first typed, and again once something changed. Only off the UI thread.
     known: Arc<Mutex<Known>>,
-    /// The search for what is typed in a note: the next one takes its place.
     asking: Option<Task<()>>,
 }
 
-/// The sources that answer `query`, the best first, linked as from the note `from`.
-// ponytail: all the references are read again after any change of the vault, off the UI thread; keep those of the
-// notes that did not change if a library is so large that the list comes late.
 fn look_for(
     shelf: &Shelf,
     known: &Mutex<Known>,
@@ -46,7 +36,6 @@ fn look_for(
 ) -> Result<Vec<Citable>, LibraryError> {
     let library = &shelf.library;
     let settings = library.settings();
-    // Two searches at once wait for one reading.
     let mut known = known.lock().unwrap_or_else(PoisonError::into_inner);
     let fresh = known.as_ref().filter(|(at, with, _)| *at == state && Arc::ptr_eq(with, &settings));
     let refs = match fresh {
@@ -79,7 +68,6 @@ impl Shell {
         end: impl FnOnce(&mut Shell, Result<Vec<Citable>, LibraryError>, &mut Context<Shell>) + 'static,
     ) -> Task<()> {
         let (known, state) = (self.library.cites.known.clone(), self.indexing.state);
-        // A note without a name yet is at the root.
         let from = self.pane().path.as_ref().and_then(|path| shelf.index().vault().relative(path)).unwrap_or_default();
         let work = move |shelf: Arc<Shelf>| async move { look_for(&shelf, &known, state, &query, limit, &from) };
         self.ask_library(
@@ -91,7 +79,6 @@ impl Shell {
         )
     }
 
-    /// Text was typed in the note of the pane: the sources that answer it, if it is a citation.
     pub(super) fn offer_sources(&mut self, window: &Window, cx: &mut Context<Self>) {
         let editor = self.pane().editor.clone();
         let query = editor.read(cx).cite_query().map(String::from);
@@ -102,14 +89,12 @@ impl Shell {
         let settings = shelf.library.settings();
         let (format, ask, asked) = (settings.cite_format, settings.cite_ask_locator, query.clone());
         let task = self.find_sources(&shelf, query, OFFERED, window, cx, move |_, found, cx| {
-            // A library that cannot be read says so where it is asked for, not at each letter.
             let sources = found.unwrap_or_default();
             editor.update(cx, |editor, cx| editor.set_cited(Cited { query: asked, sources, format, ask }, cx));
         });
         self.library.cites.asking = Some(task);
     }
 
-    /// « Insert citation », at the cursor of the note.
     pub(super) fn insert_citation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         if !self.pane().shows_note() {
@@ -122,14 +107,12 @@ impl Shell {
         self.search_cite(&view, window, cx);
     }
 
-    /// The page of a source chosen under the cursor.
     pub(super) fn locate_source(&mut self, source: &Citable, window: &mut Window, cx: &mut Context<Self>) {
         let theme = self.theme;
         let view = cx.new(|cx| Cite::page_of(source.clone(), theme, window, cx));
         self.show_cite(&view, true, window, cx);
     }
 
-    /// `typing`: for what is typed after `[@`.
     fn show_cite(&mut self, view: &Entity<Cite>, typing: bool, window: &mut Window, cx: &mut Context<Self>) {
         let editor = self.pane().editor.clone();
         cx.subscribe_in(view, window, move |this, view, event, window, cx| match event {
@@ -158,7 +141,6 @@ impl Shell {
         view.update(cx, |view, _| view.asking = Some(task));
     }
 
-    /// Writes the citation in the note as the settings say.
     fn cite_in(&mut self, editor: &Entity<Editor>, choices: &[CiteChoice], typing: bool, cx: &mut Context<Self>) {
         let Some(shelf) = self.library.shelf.as_ref() else { return };
         let format = shelf.library.settings().cite_format;

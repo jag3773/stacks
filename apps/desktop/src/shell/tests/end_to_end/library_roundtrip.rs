@@ -1,5 +1,3 @@
-//! A PDF goes to the tablet by a status, comes back with its highlights, and asks when both copies changed.
-
 use super::super::library::{Cx, ask, by_itself, click, made, paper, press_button, server, settings, until, write};
 use super::*;
 use crate::views::library::conflict::Conflict;
@@ -7,7 +5,6 @@ use crate::views::library::conflict::Conflict;
 const NOTE: &str = "References/quiet.md";
 const PDF: &str = "References/attachments/quiet.pdf";
 
-/// The article, saved once more by some reader.
 fn saved(marked: bool, by: &str) -> Vec<u8> {
     let mut pdf = paper(marked);
     pdf.extend(format!("\n% {by}\n").bytes());
@@ -24,7 +21,7 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     let before = r#""app": {"automations": true}"#;
     let set = |more: &str| format!(r#"{{{before}, "sendStatus": "reading", "returnStatus": "reviewing"{more}}}"#);
     let note =
-        |status: &str| format!("---\ncitekey: quiet\nstatus: {status}\nattachments: [\"[[quiet.pdf]]\"]\n---\nMoi.\n");
+        |status: &str| format!("---\ncitekey: quiet\nstatus: {status}\nattachments: [\"[[quiet.pdf]]\"]\n---\nMine.\n");
     let text = || fs::read_to_string(root.join(NOTE)).unwrap();
     let sent = tablet.join("quiet.pdf");
     write(root, NOTE, &note("queued"));
@@ -37,7 +34,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     }
     assert!(!sent.exists(), "nothing goes there before its status says so");
 
-    // The status sends it.
     write(root, NOTE, &note("reading"));
     by_itself("sent", cx, |_| sent.exists());
     assert_eq!(fs::read(&sent).unwrap(), paper(false));
@@ -45,19 +41,16 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
         shell.read_with(cx, |s, _| !s.library.shelf.as_ref().unwrap().library.settings().tablet_sent.is_empty())
     });
 
-    // The tablet's reader saves it: it comes back, with its highlights and the status of the setting.
     fs::write(&sent, paper(true)).unwrap();
     by_itself("back", cx, |_| text().contains("quick brown"));
     by_itself("its status", cx, |_| text().contains("status: reviewing"));
-    assert!(text().contains("Moi.\n") && fs::read(root.join(PDF)).unwrap() == paper(true));
-    // Looked at from the commands: what came back.
+    assert!(text().contains("Mine.\n") && fs::read(root.join(PDF)).unwrap() == paper(true));
     shell.update_in(cx, |s, window, cx| s.show_tablet(window, cx));
     settle(cx);
     assert!(shell.read_with(cx, |s, _| s.dialog.is_some()));
     cx.simulate_keystrokes("escape");
     settle(cx);
 
-    // Both copies change. By itself the app only says so, and touches neither.
     let folder = root.join("References/attachments");
     let copies = || fs::read_dir(&folder).unwrap().count();
     let (ours, theirs) = (saved(true, "vault"), saved(true, "tablet"));
@@ -69,7 +62,6 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     let idle = |cx: &mut Cx| shell.read_with(cx, |s, _| s.dialog.is_none() && !s.library_may_rename());
     click("toast-offer", cx);
     until("the question", cx, asked);
-    // Enter chooses nothing; Escape leaves both.
     cx.simulate_keystrokes("enter");
     settle(cx);
     assert!(asked(cx));
@@ -77,17 +69,13 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     until("left", cx, idle);
     assert!(fs::read(root.join(PDF)).unwrap() == ours && fs::read(&sent).unwrap() == theirs && copies() == 1);
 
-    // The vault's copy is kept, the tablet's is beside it.
     shell.update_in(cx, |s, window, cx| s.check_tablet(window, cx));
     until("the question again", cx, asked);
-    // By the keys: the second button.
     press_button(2, cx);
     until("kept", cx, idle);
     assert!(fs::read(root.join(PDF)).unwrap() == ours && copies() == 2);
 
-    // The tablet's copy is taken, the vault's is beside it.
     let (ours, theirs) = (saved(true, "vault again"), saved(true, "tablet again"));
-    // At once: the check asked for comes before the app sees them by itself.
     fs::write(root.join(PDF), &ours).unwrap();
     fs::write(&sent, &theirs).unwrap();
     shell.update_in(cx, |s, window, cx| s.check_tablet(window, cx));
@@ -96,13 +84,12 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     until("taken", cx, idle);
     assert!(fs::read(root.join(PDF)).unwrap() == theirs && copies() == 3);
 
-    // Renamed here, the PDF still goes with its copy.
-    let renamed = root.join("References/attachments/calme.pdf");
+    let renamed = root.join("References/attachments/calm.pdf");
     fs::rename(root.join(PDF), &renamed).unwrap();
     shell.update(cx, |s, cx| s.relocate(&root.join(PDF), &renamed, false, cx));
     until("the record follows", cx, |cx| {
         let shelf = shell.read_with(cx, |s, _| s.library.shelf.clone().unwrap());
-        shelf.library.settings().tablet_sent.values().any(|sent| sent.attachment.ends_with("calme.pdf"))
+        shelf.library.settings().tablet_sent.values().any(|sent| sent.attachment.ends_with("calm.pdf"))
     });
 
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Courses.md"), window, cx));

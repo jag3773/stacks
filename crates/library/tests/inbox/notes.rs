@@ -1,6 +1,3 @@
-//! Notes completed when their identifier is typed, and by the command: the #3 and #4 cases of
-//! `vault.test.ts`.
-
 use library::completion::Completed;
 
 use super::*;
@@ -18,7 +15,6 @@ fn complete(s: &Setup, note: &str, mode: Mode) -> Result<Completed, LibraryError
     run(s.completer.complete(&path(note), mode))
 }
 
-/// Another program saves the note while its lookup is under way.
 fn edited_meanwhile(mode: Mode, text: &'static str) -> Result<Completed, LibraryError> {
     let s = draft();
     let (vault, known) = (s.vault.clone(), crossref("10.1000/abc", "Remote Title"));
@@ -60,7 +56,6 @@ fn a_note_that_may_not_be_completed_is_left_without_a_request() {
     assert!(s.urls().is_empty() && s.vault.disk.log().is_empty());
 }
 
-/// The index can be late: the note itself is what counts.
 #[test]
 fn a_citekey_the_index_does_not_show_yet_is_seen() {
     let s = draft();

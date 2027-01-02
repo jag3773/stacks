@@ -1,6 +1,3 @@
-//! Importing a Better BibTeX JSON export. Ported from the plugin's `zotero.test.ts`, up to the point where
-//! notes are written.
-
 mod import_support;
 
 use std::collections::BTreeMap;
@@ -16,10 +13,9 @@ use library::{
     settings::ImportChoices,
     zotero::{Zotero, zotero_name},
 };
-use logic::{front::PropertyValue, lang::in_english};
+use logic::front::PropertyValue;
 use serde_json::json;
 
-/// A vault shaped like a library of Zotero Integration, in the middle of its move.
 fn vault() -> Vault {
     let mut vault = Vault::default();
     for (path, text) in zotero_files() {
@@ -29,7 +25,7 @@ fn vault() -> Vault {
 }
 
 fn records(export: &[u8]) -> Vec<Record> {
-    in_english(|| Zotero.parse(export)).unwrap().records
+    Zotero.parse(export).unwrap().records
 }
 
 fn updated<'a>(plan: &'a ImportPlan, name: &str) -> &'a library::importers::plan::PlannedUpdate {
@@ -103,7 +99,6 @@ fn the_plan_has_matches_doubles_group_and_deleted_items_and_repairs() {
     assert_eq!(unmapped, [("callNumber", 1), ("extra", 1), ("shortTitle", 1)]);
     assert_eq!(r.collections, ["Climate", "Queued", "Read", "References"]);
 
-    // What the notes receive.
     let doe = &updated(&plan, "doeExampleBook2006").extras;
     assert_eq!(doe.attachments, [path("archive/zotero/doeExampleBook2006.pdf")]);
     assert_eq!(doe.zotero.as_deref(), Some("zotero://select/library/items/AAAAAAA1"));
@@ -173,7 +168,6 @@ fn without_renaming_the_keys_that_changed_are_reported() {
     assert_eq!(updated(&plan, "smithOldKey2020").extras.citekey, "smithOldKey2020", "the file name stays the key");
 }
 
-/// Plans an export of a few items into a few notes, renaming; items are (key, type, citekey, title).
 fn plan(items: &[(&str, &str, &str, &str)], notes: &[(&str, &str)], create: bool) -> ImportPlan {
     let items: Vec<_> = items
         .iter()
@@ -193,7 +187,6 @@ fn a_citekey_that_names_another_note_is_never_taken_by_a_rename() {
         ("References/other.md", "---\ntitle: Unrelated\n---\n"),
     ];
     let plan = plan(&[("KKKKKKK1", "book", "Other", "T")], &notes, true);
-    // "Other" is first of all the name of other.md; old.md is then a double, and is not renamed onto it.
     assert_eq!(plan.updates[0].note, path("References/other.md"));
     assert_eq!(plan.updates[0].rename_to, None);
     assert_eq!(plan.report.duplicate_notes[0].note, path("References/old.md"));
@@ -212,7 +205,6 @@ fn two_renames_never_take_the_same_name() {
         ("References/old1.md", "zotero://select/library/items/KKKKKKK1"),
         ("References/old2.md", "zotero://select/library/items/KKKKKKK2"),
     ];
-    // A corrupt export, with one citekey on two items.
     let plan = plan(&[("KKKKKKK1", "book", "same", "One"), ("KKKKKKK2", "book", "same", "Two")], &notes, false);
     let to: Vec<_> = plan.updates.iter().map(|u| u.rename_to.clone()).collect();
     assert_eq!(to, [Some(path("References/same.md")), None]);

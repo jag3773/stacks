@@ -1,6 +1,3 @@
-//! Readers for the sites whose useful data is not in standard tags, after the matching Zotero
-//! translators. Each gives only what it finds; the general layers give the rest.
-
 mod amazon;
 mod goodreads;
 
@@ -14,7 +11,6 @@ use super::{
 };
 use crate::js::{re, trim};
 
-/// The layer of the site a page is from, nothing for any other site.
 pub fn site_layer(page: &Page, url: &str, ld: &Found) -> Found {
     let Ok(url) = Url::parse(url) else { return Found::default() };
     let host = url.host_str().unwrap_or_default();
@@ -33,12 +29,10 @@ pub fn site_layer(page: &Page, url: &str, ld: &Found) -> Found {
     }
 }
 
-/// The description of a book, as paragraphs.
 fn description(element: Option<ElementRef>) -> Option<String> {
     block_text(element?)
 }
 
-/// Kobo puts an advertisement before the descriptions of its JSON-LD.
 fn kobo(page: &Page, ld: &Found) -> Found {
     let blurb = re!(r#"^Read "[\s\S]*?" by [\s\S]*? available from Rakuten Kobo\.\s*"#);
     let from_ld = || ld.abstract_text.as_ref().map(|a| blurb.replace(a, "").to_string()).filter(|a| !a.is_empty());
@@ -51,12 +45,10 @@ fn kobo(page: &Page, ld: &Found) -> Found {
     }
 }
 
-/// The first parts of GitHub's own addresses, which are no one's account.
 const RESERVED: &str = "about apps collections contact customer-stories enterprise events explore features issues login \
     marketplace new notifications orgs organizations pricing pulls readme search security settings site sponsors team \
     topics trending users";
 
-/// The owner and the name of the repository a GitHub address shows, at its root or in a folder or file.
 pub fn github_repo(url: &str) -> Option<(String, String)> {
     let url = Url::parse(url).ok().filter(|u| u.host_str() == Some("github.com"))?;
     let mut parts = url.path().split('/').filter(|part| !part.is_empty());
@@ -71,7 +63,6 @@ pub fn github_repo(url: &str) -> Option<(String, String)> {
 fn github(page: &Page, url: &str) -> Found {
     let Some((owner, repo)) = github_repo(url) else { return Found::default() };
     let written = page.first(sel!(r#"meta[property="og:description"]"#)).and_then(|el| el.attr("content"));
-    // GitHub adds a period and an invitation to sign up after the repository's description.
     let tail = format!(" Contribute to {owner}/{repo} development by creating an account on GitHub.");
     let about = written.map(|text| match text.strip_suffix(&tail) {
         Some(own) => trim(own.strip_suffix('.').unwrap_or(own)),

@@ -1,9 +1,3 @@
-//! The annotations of a PDF as Markdown. Pure: a PDF already read comes in, text goes out.
-//!
-//! Most PDFs do not hold the text of a highlight, only the boxes it covers: the text is the page's words
-//! under them. The plugin does the same work on the same vault, so a section must come out the same to
-//! the byte, block IDs included: otherwise each program would rewrite the other's.
-
 mod colors;
 mod render;
 mod section;
@@ -28,9 +22,7 @@ pub enum AnnotationKind {
     Underline,
     Strikeout,
     Squiggly,
-    /// A sticky note or a text box.
     Note,
-    /// A rectangle drawn around something: the page is shown.
     Image,
 }
 
@@ -47,7 +39,6 @@ impl AnnotationKind {
         })
     }
 
-    /// The kind's name in a block ID. Another spelling would break users' links.
     pub fn as_str(self) -> &'static str {
         match self {
             AnnotationKind::Highlight => "highlight",
@@ -66,21 +57,13 @@ impl AnnotationKind {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Annotation {
-    /// The same at every extraction: it is made from the page, the kind and the place, not from the
-    /// file's object numbers, which another save can change.
     pub id: String,
     pub kind: AnnotationKind,
-    /// Counted from 1, for links.
     pub page: usize,
-    /// The page's name in the PDF ("iv"), or its number.
     pub page_label: String,
-    /// One of `COLOR_NAMES`.
     pub color: Option<&'static str>,
-    /// Empty when the page has no text there.
     pub text: String,
-    /// The annotation's own comment, then the replies.
     pub comments: Vec<String>,
-    /// Its top on the page: higher comes first.
     pub top: f64,
     pub left: f64,
 }
@@ -89,13 +72,10 @@ pub struct Annotation {
 pub struct ExtractResult {
     pub annotations: Vec<Annotation>,
     pub page_count: usize,
-    /// Annotations that give no text (drawings, shapes, stamps), and replies to them.
     pub skipped: usize,
-    /// Pages with marks but no text at all: most likely scanned.
     pub pages_without_text: Vec<usize>,
 }
 
-/// Every annotation the library knows how to write, page by page and from top to bottom.
 pub fn collect_annotations(pdf: &AnnotatedPdf) -> ExtractResult {
     let mut out = ExtractResult { page_count: pdf.page_count, ..ExtractResult::default() };
     let mut ids = HashSet::new();
@@ -107,7 +87,6 @@ pub fn collect_annotations(pdf: &AnnotatedPdf) -> ExtractResult {
 }
 
 fn read_page(page: &AnnotatedPage, ids: &mut HashSet<String>, out: &mut ExtractResult) {
-    // Links, form fields and pop-up windows are part of the page, not a reader's.
     let raw: Vec<_> =
         page.annotations.iter().filter(|a| !matches!(a.subtype.as_str(), "Link" | "Widget" | "Popup")).collect();
     let mut own = Vec::new();
@@ -161,8 +140,6 @@ fn comment_of(a: &RawAnnotation) -> String {
     trim(&a.contents.replace("\r\n", "\n").replace('\r', "\n")).to_string()
 }
 
-/// The comments that answer each annotation of `kept`, a reply to a reply included, and how many answer
-/// none of them, or go round in a circle.
 fn reply_threads(raw: &[&RawAnnotation], kept: &HashSet<usize>) -> (HashMap<usize, Vec<String>>, usize) {
     let by_index: HashMap<usize, &RawAnnotation> = raw.iter().map(|a| (a.index, *a)).collect();
     let mut threads: HashMap<usize, Vec<String>> = HashMap::new();
@@ -185,7 +162,6 @@ fn reply_threads(raw: &[&RawAnnotation], kept: &HashSet<usize>) -> (HashMap<usiz
     (threads, orphans)
 }
 
-/// The block ID of an annotation. The place is rounded to whole points, so it survives another save.
 fn new_id(page: usize, kind: AnnotationKind, boxes: &[under::Area], ids: &mut HashSet<String>) -> String {
     let round = |v: f64| js::number((v + 0.5).floor());
     let place = |b: &under::Area| [b.left, b.bottom, b.right, b.top].map(round).join(",");
@@ -199,8 +175,6 @@ fn new_id(page: usize, kind: AnnotationKind, boxes: &[under::Area], ids: &mut Ha
     id
 }
 
-/// FNV-1a as six characters of `0-9a-z`: short for a block ID, wide enough for one document. Users link
-/// to these IDs, so this computation never changes.
 pub fn short_hash(s: &str) -> String {
     let mut hash = 0x811c_9dc5_u32;
     for unit in s.encode_utf16() {

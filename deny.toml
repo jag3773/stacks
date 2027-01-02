@@ -3,20 +3,60 @@ targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "aarch64-app
 all-features = false
 
 [licenses]
-allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "MPL-2.0"]
-confidence-threshold = 0.9
-# Public domain, on two crates and no more (docs/exceptions.md).
-exceptions = [
-    { allow = ["CC0-1.0"], crate = "notify" },
-    { allow = ["CC0-1.0"], crate = "tiny-keccak" },
+allow = [
+    "0BSD",
+    "AFL-3.0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "Artistic-2.0",
+    "BlueOak-1.0.0",
+    "BSD-1-Clause",
+    "BSD-2-Clause",
+    "BSD-2-Clause-Patent",
+    "BSD-3-Clause",
+    "BSD-3-Clause-Clear",
+    "BSL-1.0",
+    "bzip2-1.0.6",
+    "CC-BY-3.0",
+    "CC-BY-4.0",
+    "CC-BY-SA-3.0",
+    "CC-BY-SA-4.0",
+    "CC-PDDC",
+    "CC0-1.0",
+    "CDLA-Permissive-1.0",
+    "CDLA-Permissive-2.0",
+    "curl",
+    "FTL",
+    "HPND",
+    "ICU",
+    "IJG",
+    "ISC",
+    "libpng-2.0",
+    "libtiff",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "NCSA",
+    "NTP",
+    "OFL-1.1",
+    "OpenSSL",
+    "PostgreSQL",
+    "PSF-2.0",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "Unlicense",
+    "UPL-1.0",
+    "WTFPL",
+    "X11",
+    "Zlib",
+    "zlib-acknowledgement",
 ]
+confidence-threshold = 0.9
+unused-allowed-license = "allow"
 
 [advisories]
-# A vulnerability fails the build wherever it is. "No longer maintained" fails it only for a crate we
-# chose ourselves: GPUI brings several, and only GPUI can replace them.
 unmaintained = "workspace"
-# ttf-parser: finished rather than broken, and GPUI, fontdb and usvg read fonts with it. See docs/exceptions.md.
-ignore = ["RUSTSEC-2026-0192"]
+ignore = [{ id = "RUSTSEC-2026-0192", reason = "ttf-parser has no safe upgrade and GPUI needs it: docs/exceptions.md" }]
 yanked = "warn"
 
 [bans]

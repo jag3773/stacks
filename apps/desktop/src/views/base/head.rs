@@ -1,5 +1,3 @@
-//! The top of the view: the title, the views of the base, the filter, and what the base asks that is not done.
-
 use super::*;
 use gpui::{Div, Stateful, div, svg};
 use logic::lang::{quoted, tr};
@@ -32,7 +30,6 @@ impl ListView {
         let field = self.filter.read(cx);
         let (typing, empty) = (field.focus_handle(cx).is_focused(window), field.text().is_empty());
         let filter = field_frame("base-filter", self.filter.clone(), typing, empty, tr("Filter", "Filtrer"), t)
-            // Beside a button it gives way, down to what a word needs.
             .flex_basis(t.px(100.))
             .min_w(t.px(100.))
             .max_w(t.px(200.))
@@ -61,17 +58,13 @@ impl ListView {
                     .flex_wrap()
                     .items_center()
                     .gap(t.px(8.))
-                    // It counts for all its words: what has no room beside it goes under it, and it is cut only when
-                    // the whole line is too short.
                     .child(title.flex_grow_1().max_w_full().truncate())
                     .child(filter)
                     .children(actions),
             )
-            // The views have the whole width: a base may have many, and each line of them is one row less in sight.
             .when(!pills.is_empty(), |d| d.child(div().flex().flex_wrap().gap(t.px(6.)).children(pills)))
     }
 
-    /// What the base asks and is not done here, by name: nothing is left out in silence.
     pub(super) fn render_notice(&self) -> Option<Stateful<Div>> {
         let t = self.theme;
         let (mut filters, mut values, mut said) = (Vec::new(), Vec::new(), Vec::new());
@@ -126,7 +119,6 @@ impl ListView {
     }
 }
 
-/// A view of the base: filled when it is the one shown.
 fn view_pill(i: usize, name: String, on: bool, t: Theme) -> Stateful<Div> {
     div()
         .id(("base-view", i))

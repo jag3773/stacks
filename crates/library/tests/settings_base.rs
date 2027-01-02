@@ -1,6 +1,3 @@
-//! The settings follow the base that shows the library, ported from the plugin's `settings.test.ts`.
-//! Reading the `.base` file itself belongs to `logic::base`: here its result is written by hand.
-
 mod common;
 
 use common::*;
@@ -30,7 +27,6 @@ fn choosing_a_base_sets_the_folder_and_matches_fields_to_its_and_its_notes_prope
     ]);
     let mut books = base("Reading/Books", &["author", "date", "Citation Key"]);
     books.add_properties_of_notes(&vault).unwrap();
-    // Those of the base, then those of its notes, the most used first; no note elsewhere counts.
     assert_eq!(books.properties, ["author", "date", "Citation Key", "DOI", "source"]);
 
     let mut s = Settings::default();
@@ -97,7 +93,6 @@ fn create_base_keeps_custom_mappings_and_a_re_read_recovers_them() {
         s.property_names.set(key, name);
     }
     let before = s.property_names.clone();
-    // What a base made from these fields reads back as: every property, under its field's label.
     let made = BaseFields {
         properties: before.iter().map(|(_, name)| name.to_string()).collect(),
         display_names: PropertyKey::ALL.iter().map(|k| (before.get(*k).into(), k.label().into())).collect(),

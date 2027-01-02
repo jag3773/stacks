@@ -1,6 +1,3 @@
-//! PDFium's reading of the fixtures against PDF.js's, recorded in `<name>.input.json`, and of files that
-//! are damaged, protected or very long.
-
 mod common;
 
 use std::time::{Duration, Instant};
@@ -17,7 +14,6 @@ fn floats(v: &Value) -> Vec<f64> {
     v.as_array().into_iter().flatten().filter_map(Value::as_f64).collect()
 }
 
-/// The box around each group of four corners: readers list them in any order.
 fn boxes(quads: &[f64]) -> Vec<[f64; 4]> {
     let around = |q: &[f64]| {
         let side = |from: usize| (0..4).map(move |i| q[from + i * 2]);
@@ -43,7 +39,6 @@ fn annotations_have_the_place_the_colour_and_the_note_pdfjs_gives() {
         let with_some = pages.iter().filter(|p| !p["annotations"].as_array().unwrap().is_empty()).count();
         assert_eq!(read.pages.len(), with_some, "{name}");
         for page in &read.pages {
-            // PDF.js lists pop-ups last; nobody reads them.
             let mut left_out = 0;
             let listed: Vec<&Value> = pages[page.number - 1]["annotations"].as_array().unwrap().iter().collect();
             let listed: Vec<&&Value> = listed.iter().filter(|a| a["subtype"] != "Popup").collect();
@@ -58,13 +53,10 @@ fn annotations_have_the_place_the_colour_and_the_note_pdfjs_gives() {
                 assert_eq!(wanted["extra"]["modificationDate"].as_str(), a.modified.as_deref(), "{at}");
                 let (quads, wanted_quads) = (boxes(&a.quads.concat()), boxes(&floats(&wanted["quadPoints"])));
                 assert!(close(&quads.concat(), &wanted_quads.concat(), 1e-3), "{at}");
-                // PDF.js puts the box of the marks in place of the rectangle.
                 assert!(!a.quads.is_empty() || close(&a.rect, &floats(&wanted["rect"]), 1e-3), "{at}");
                 let color = a.color.map_or(Vec::new(), |c| c.map(f64::from).to_vec());
-                // PDFium rounds a colour down.
                 left_out += usize::from(!close(&color, &floats(&wanted["color"]), 1.));
             }
-            // An empty colour and one in CMYK: PDFium gives no way to tell them.
             assert_eq!(left_out, if name == "extra-edge-cases" { 2 } else { 0 }, "{name}, page {}", page.number);
         }
     }
@@ -140,7 +132,6 @@ fn corrupt_pdf_is_an_error_not_a_panic() {
         assert_eq!(pdf::first_pages(bytes, 3), Err(PdfError::Corrupt));
         assert_eq!(pdf::info(bytes), Err(PdfError::Corrupt));
     }
-    // Cut anywhere, a real file is read or refused: which, does not matter here.
     let whole = fixture("mimic-notes-colours-page-break.pdf");
     for length in (0..whole.len()).step_by(97) {
         let _ = pdf::annotations(&whole[..length]);
@@ -161,7 +152,6 @@ fn encrypted_pdf_reports_encrypted() {
     assert_eq!(pdf::annotations(&locked), Err(PdfError::Encrypted));
     assert_eq!(pdf::first_pages(&locked, 3), Err(PdfError::Encrypted));
     assert_eq!(pdf::info(&locked), Err(PdfError::Encrypted));
-    // Protected against changes only: it opens without a password, as in any reader.
     let open = pdf::first_pages(&fixture("owner-password.pdf"), 1).unwrap();
     assert!(open.info.encrypted);
     assert_eq!(open.pages[0][0].text, "Read me, do not print me.");
@@ -200,7 +190,6 @@ fn several_threads_take_turns() {
     });
 }
 
-/// The text to search in: the pages asked for, a line for each line, a word cut by a hyphen still cut by it.
 #[test]
 fn the_pages_are_read_as_text() {
     if !pdfium() {

@@ -1,19 +1,15 @@
-//! Another program saves, or ours is killed, between two steps of an exchange.
-
 use std::{cell::Cell, collections::BTreeSet, panic, time::Duration};
 
 use super::*;
 use crate::clean::{clean_folder_older, clean_up_older};
 use platform::scratch::TempDir;
 
-/// A process that no longer runs.
 const DEAD: u32 = i32::MAX as u32 - 7;
 
 fn text(path: &Path) -> String {
     fs::read_to_string(path).unwrap()
 }
 
-/// Another program saves atomically: a new file takes the name.
 fn save(path: &Path, text: &str) {
     let new = path.with_file_name("other");
     fs::write(&new, text).unwrap();
@@ -35,7 +31,6 @@ fn place(name: &str) -> Place {
 }
 
 impl Place {
-    /// `at_look` is told the number of each look, and says whether the file is as expected.
     fn replace(&self, at_look: impl Fn(u32) -> bool) -> io::Result<bool> {
         let looks = Cell::new(0);
         replace_if(&self.staged, &self.real, |_| {
@@ -55,7 +50,6 @@ impl Place {
         assert_eq!(self.texts(), wanted);
     }
 
-    /// Stops at the look number `at`, as a kill does: nothing after it is run.
     fn killed_at(&self, at: u32, theirs: Option<&str>) {
         let killed = panic::catch_unwind(panic::AssertUnwindSafe(|| {
             self.replace(|look| {
@@ -106,7 +100,6 @@ fn of_several_saves_the_last_one_stays() {
     p.holds(&[("a.md", "their last")]);
 }
 
-/// An editor that adds a line to the file it finds, which is ours for that moment.
 #[test]
 fn an_edit_inside_our_file_does_not_cost_the_save_before_it() {
     let p = place("inside-ours");
@@ -150,7 +143,7 @@ fn a_kill_between_the_exchange_and_the_look_loses_no_save() {
 
 #[test]
 fn a_save_whose_file_is_gone_since_the_kill_still_comes_back() {
-    for (bytes, name) in [("theirs", "Fichier récupéré.md"), ("%PDF-1.7", "Fichier récupéré.pdf")] {
+    for (bytes, name) in [("theirs", "Recovered file.md"), ("%PDF-1.7", "Recovered file.pdf")] {
         let p = place("killed-renamed");
         p.killed_at(2, Some(bytes));
         fs::rename(&p.real, p.dir.join("b.md")).unwrap();

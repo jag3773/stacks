@@ -1,19 +1,13 @@
-//! Links and comments: making a link from an address, following it, commenting a selection.
-
 use super::*;
 
 impl Editor {
-    /// Address held by the clipboard, if that is all it holds.
     pub(super) fn copied_url(cx: &mut Context<Self>) -> Option<String> {
         let text = cx.read_from_clipboard()?.text()?;
         md::is_url(text.trim()).then(|| text.trim().to_string())
     }
 
-    /// The selection, if it can become a link's text: on a single line, outside
-    /// code, and not already an address.
     pub(super) fn linkable(&self) -> bool {
         let text = &self.content[self.sel.clone()];
-        // Over several cells, a link would mean nothing: it would hold a `|`.
         let cells = self.selected_cells().is_some() || self.pick_cells().is_some_and(|c| c.len() > 1);
         !text.contains('\n')
             && !cells
@@ -21,8 +15,6 @@ impl Editor {
             && !self.in_code(self.line_range(self.sel.start).start)
     }
 
-    /// The selection without the marker of its line (`#`, `-`, `>`) nor the spaces at its edges, when it is on one line:
-    /// a sign put before a marker would make it plain text.
     pub(super) fn past_marker(&self) -> Range<usize> {
         let sel = self.sel.clone();
         let lr = self.line_range(sel.start);
@@ -33,10 +25,6 @@ impl Editor {
         self.trimmed(sel.start.max(from), sel.end).unwrap_or(sel)
     }
 
-    /// Makes a link `[text](address)`. On an existing link, its address (the note of a `[[link]]`) is selected,
-    /// ready to be replaced. Otherwise the selection becomes the link text, to the clipboard's
-    /// address if it holds one; the cursor waits for what is missing, the address between the
-    /// parentheses or the text between the brackets.
     pub(super) fn link(&mut self, cx: &mut Context<Self>) {
         let lr = self.line_range(self.sel.start);
         let (line, col) = (&self.content[lr.clone()], self.sel.start - lr.start);
@@ -56,12 +44,10 @@ impl Editor {
             self.move_to(at, cx);
             return self.select_to(end, cx);
         }
-        // On a bare address: it becomes the link.
         if let Some((r, md::Link::Url(_))) = on.filter(|_| self.sel.is_empty()) {
             self.sel = lr.start + r.start..lr.start + r.end;
         }
         let sel = self.past_marker();
-        // A selected address keeps its place: it lacks its text.
         let picked = self.content[sel.clone()].to_string();
         if !md::is_url(picked.trim()) && !self.linkable() {
             let why = match self.in_code(self.line_range(self.sel.start).start) {
@@ -84,27 +70,19 @@ impl Editor {
         self.move_to(sel.start + at, cx);
     }
 
-    /// Replaces all the text, like a keystroke: one undo step, the note needs saving.
     pub fn rewrite(&mut self, text: &str, cx: &mut Context<Self>) {
         self.more.clear();
-        // A single step: `splice` would add a second one for a multi-line text.
         self.push_undo(true);
         self.held = true;
         self.splice(0..self.content.len(), text, cx);
         self.held = false;
     }
 
-    /// Resolves the comment starting at byte `at`.
     pub fn resolve_comment(&mut self, at: usize, cx: &mut Context<Self>) {
         self.move_to(self.clamp(at), cx);
         self.comment(cx);
     }
 
-    /// Comments the selection, or the line without one: `{==text==}{>>…<<}`, the cursor in the
-    /// comment to write. A comment holds on one line: over several, it goes on the first that has text.
-    /// On a comment, resolves it: the markup goes, the text stays. In a table, a comment is on the text of
-    /// a cell, and one per cell the selection covers; handles that took a row, a column or the table comment
-    /// it on a line under the table.
     pub(super) fn comment(&mut self, cx: &mut Context<Self>) {
         self.aligned(cx, |this, cx| this.comment_here(cx));
     }
@@ -112,11 +90,9 @@ impl Editor {
     fn comment_here(&mut self, cx: &mut Context<Self>) {
         let lr = self.line_range(self.sel.start);
         let (line, col) = (self.content[lr.clone()].to_string(), self.sel.start - lr.start);
-        // A selection that starts right after a comment is on something else.
         let on = |whole: &Range<usize>| whole.contains(&col) || (self.sel.is_empty() && whole.end == col);
         if let Some((whole, noted, _)) = md::comments(&line).into_iter().find(|(whole, ..)| on(whole)) {
             self.push_undo(true);
-            // A comment alone on its line takes the line with it.
             if noted.start == whole.start && line.trim() == &line[whole.clone()] {
                 return self.remove_line(lr, cx);
             }
@@ -129,8 +105,6 @@ impl Editor {
         if self.pick_cells().is_some_and(|cells| cells.len() > 1) {
             return self.comment_scope(cx);
         }
-        // ponytail: a comment on an empty cell is refused, there is nothing to highlight. Allow it
-        // (`{====}{>>…<<}`) if the corner mark of the issue gets drawn.
         if let Some(cells) = self.comment_cells(&lr) {
             let Some(first) = cells.first().map(|c| c.start) else { return self.no_comment(false, cx) };
             let len = cells[0].len();
@@ -145,7 +119,6 @@ impl Editor {
             true => self.trimmed(lr.start + md::classify(&line, false).1, lr.end).into_iter().collect(),
             false => self.mark_parts(),
         };
-        // Not the properties, nor the `[!NOTE]` that opens a panel: written over, they would no longer be read.
         let meta = md::front_matter(&self.content);
         let plain = |part: Range<usize>| {
             let lr = self.line_range(part.start);
@@ -168,7 +141,6 @@ impl Editor {
         self.move_to(sel.start + text.len() + 9, cx);
     }
 
-    /// Why nothing was commented: `taken`, the text already has a comment.
     fn no_comment(&self, taken: bool, cx: &mut Context<Self>) {
         let lr = self.line_range(self.sel.start);
         cx.emit(EditorEvent::Hint(if taken {
@@ -180,7 +152,6 @@ impl Editor {
         }));
     }
 
-    /// Byte `at` is in the comment of a table cell: a `|` typed there is written `\|`, or it would split the cell.
     pub(super) fn in_cell_comment(&self, at: usize) -> bool {
         let lr = self.line_range(at);
         self.is_table_line(&lr)
@@ -189,9 +160,6 @@ impl Editor {
                 .any(|(_, _, said)| (said.start..=said.end).contains(&(at - lr.start)))
     }
 
-    /// What a comment is on when the selection is in a table, in reading order: the text of the
-    /// cell the cursor is in, of the one a handle took, or of each cell a selection touches (a `|`
-    /// is never inside a comment). `None` outside a table; empty if no cell has text.
     fn comment_cells(&self, line: &Range<usize>) -> Option<Vec<Range<usize>>> {
         if let Some(cells) = self.pick_cells() {
             return Some(cells.into_iter().filter_map(|c| self.trimmed(c.start, c.end)).collect());
@@ -214,8 +182,6 @@ impl Editor {
         parts.iter().any(|p| self.is_table_line(&self.line_range(p.start))).then_some(parts)
     }
 
-    /// The taken row, column or table is commented on a line of its own under the table, as
-    /// `{>>Row "Léa": …<<}`: named by its content, so that a sort leaves the comment where it belongs.
     fn comment_scope(&mut self, cx: &mut Context<Self>) {
         let Some((range, rows, _)) = self.table_at(self.sel.start) else { return };
         let Some(pick) = self.live_pick(range.start).cloned() else { return };
@@ -229,7 +195,6 @@ impl Editor {
             names[pick.rows.start].clone()
         };
         let head = scope.opening();
-        // A blank line keeps other apps from reading the comment as one more row.
         let after = &self.content[range.end..];
         let tail = if after.is_empty() || after == "\n" || after.starts_with("\n\n") { "" } else { "\n" };
         self.push_undo(true);
@@ -237,13 +202,11 @@ impl Editor {
         self.move_to(range.end + 2 + head.len(), cx);
     }
 
-    /// Deletes the line `lr` and the blank line before it, if any: the text around closes up.
     fn remove_line(&mut self, lr: Range<usize>, cx: &mut Context<Self>) {
         let at = self.drop_line(lr, cx);
         self.move_to(at, cx);
     }
 
-    /// Like `remove_line`, the cursor left to follow the text; where the text closed up.
     fn drop_line(&mut self, lr: Range<usize>, cx: &mut Context<Self>) -> usize {
         let before = self.content[..lr.start].bytes().rev().take(2).take_while(|&b| b == b'\n').count();
         let after = &self.content[lr.end..];
@@ -258,8 +221,6 @@ impl Editor {
         range.start
     }
 
-    /// The comment lines right under a table ending at `end`: each alone on its line, a single
-    /// blank line allowed before each.
     pub(super) fn comment_lines_after(&self, end: usize) -> Vec<Range<usize>> {
         let (mut found, mut at, mut blank) = (Vec::new(), end, false);
         while at < self.content.len() {
@@ -278,9 +239,6 @@ impl Editor {
         found
     }
 
-    /// Follows the rows and columns of a table that changed in the comment lines under it, in
-    /// the same undo step: each is renamed after its row or column, or goes with it
-    /// (see `md::retarget`).
     pub(super) fn retarget_comments(
         &mut self,
         lines: &[Range<usize>],
@@ -303,14 +261,11 @@ impl Editor {
         }
     }
 
-    /// Before the edit of `range` by `text`, the names that comments under the table could use,
-    /// if it is a change inside a line of a table that has such comments.
     pub(super) fn scopes_before(&self, range: &Range<usize>, text: &str) -> Option<(usize, md::Scopes)> {
         let lr = self.line_range(range.start);
         if range.end > lr.end || text.contains('\n') || !self.is_table_line(&lr) {
             return None;
         }
-        // Only a first cell or a header names something: typing elsewhere costs nothing.
         let first_cell =
             md::cells(&self.content[lr.clone()]).first().is_none_or(|c| range.start <= lr.start + c.end + 1);
         let header = lr.start == 0 || !self.is_table_line(&self.line_range(lr.start - 1));
@@ -320,8 +275,6 @@ impl Editor {
         self.name_guard(range.start)
     }
 
-    /// The table around `at`, if comments sit under it, and the names they could use: to give
-    /// back to `rename_scopes` once an edit that does not go through `splice` is done.
     pub(super) fn name_guard(&self, at: usize) -> Option<(usize, md::Scopes)> {
         if !self.content.contains("{>>") {
             return None;
@@ -330,7 +283,6 @@ impl Editor {
         (!self.comment_lines_after(table.end).is_empty()).then(|| (table.start, md::scopes(&rows)))
     }
 
-    /// After an edit in a cell: a row or a column that took another name carries its comments along.
     pub(super) fn rename_scopes(&mut self, table: usize, old: md::Scopes, cx: &mut Context<Self>) {
         let Some((range, rows, _)) = self.table_at(table) else { return };
         let new = md::scopes(&rows);
@@ -338,7 +290,6 @@ impl Editor {
             return;
         }
         let lines = self.comment_lines_after(range.end);
-        // Same undo step as the edit that renamed.
         let held = std::mem::replace(&mut self.held, true);
         let same = |n: usize| (0..n).map(Some).collect::<Vec<_>>();
         self.retarget_comments(&lines, (&same(old.0.len()), &same(old.1.len())), &old, &new, false, cx);

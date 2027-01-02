@@ -1,5 +1,3 @@
-//! How the health check reads a day and writes a link, ported from the plugin's `health.test.ts`.
-
 mod common;
 
 use common::path;

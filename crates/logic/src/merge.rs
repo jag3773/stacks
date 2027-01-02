@@ -1,19 +1,11 @@
-//! Three texts of one note: `base` as the app last read or wrote it, `ours` as typed since, and
-//! `theirs` as another program (an agent, a sync tool) wrote it in the meantime. What `theirs`
-//! changed is turned into replacements of `ours`, so the editor applies them without losing a
-//! keystroke. Lines are the unit, as in git.
-
 use std::ops::Range;
 
-/// A changed block: lines `base` of the base became lines `side` of the other text.
 #[derive(Debug, Clone, PartialEq)]
 struct Hunk {
     base: Range<usize>,
     side: Range<usize>,
 }
 
-/// What `theirs` changed, as byte replacements in `ours`, in order. `None` when both changed the
-/// same lines differently, or inserted different lines at the same place: the caller keeps both.
 pub fn onto(base: &str, ours: &str, theirs: &str) -> Option<Vec<(Range<usize>, String)>> {
     let (b, o, t) = (lines(base), lines(ours), lines(theirs));
     let (mine, others) = (hunks(&b, &o), hunks(&b, &t));
@@ -21,7 +13,6 @@ pub fn onto(base: &str, ours: &str, theirs: &str) -> Option<Vec<(Range<usize>, S
     for hunk in others {
         let same = |h: &&Hunk| h.base == hunk.base && o[h.side.clone()] == t[hunk.side.clone()];
         if mine.iter().any(|h| same(&h)) {
-            // The same change on both sides: it is already in `ours`.
             continue;
         }
         let empty = |r: &Range<usize>| r.start == r.end;
@@ -32,8 +23,6 @@ pub fn onto(base: &str, ours: &str, theirs: &str) -> Option<Vec<(Range<usize>, S
         if clash {
             return None;
         }
-        // Where the block's edges land in `ours`. An insertion of ours at the start comes before
-        // their block, one at the end comes after it.
         let shift = |at: usize, start: bool| {
             mine.iter()
                 .filter(|h| h.base.end < at || h.base.end == at && (start || !empty(&h.base)))
@@ -47,8 +36,6 @@ pub fn onto(base: &str, ours: &str, theirs: &str) -> Option<Vec<(Range<usize>, S
     Some(edits)
 }
 
-/// Where the byte `at` of `old` is in `new`, what another program made of it: at the same place in the same line. In
-/// a block that changed, as far from its start as it was.
 pub fn follow(old: &str, new: &str, at: usize) -> usize {
     let mut moved = at;
     for (range, with) in onto(old, old, new).unwrap_or_default() {
@@ -67,9 +54,6 @@ fn lines(text: &str) -> Vec<&str> {
     text.split_inclusive('\n').collect()
 }
 
-/// Above this many cells, the middle that differs is one block: coarser, never wrong.
-// ponytail: quadratic longest common subsequence on what is left once the common start and end
-// are cut (a few lines when someone types); swap for Myers' diff if big rewrites must merge finely.
 const CELLS: usize = 1_000_000;
 
 fn hunks(base: &[&str], side: &[&str]) -> Vec<Hunk> {
@@ -82,7 +66,6 @@ fn hunks(base: &[&str], side: &[&str]) -> Vec<Hunk> {
     if b.len() * s.len() > CELLS || b.is_empty() || s.is_empty() {
         return vec![Hunk { base: head..head + b.len(), side: head..head + s.len() }];
     }
-    // Length of the longest common subsequence of b[i..] and s[j..].
     let w = s.len() + 1;
     let mut lcs = vec![0u32; (b.len() + 1) * w];
     for i in (0..b.len()).rev() {
@@ -118,7 +101,6 @@ fn hunks(base: &[&str], side: &[&str]) -> Vec<Hunk> {
 mod tests {
     use super::*;
 
-    /// `ours` with what `theirs` changed put in, or `None`.
     fn merged(base: &str, ours: &str, theirs: &str) -> Option<String> {
         let mut text = ours.to_string();
         for (range, with) in onto(base, ours, theirs)?.into_iter().rev() {
@@ -129,20 +111,18 @@ mod tests {
 
     #[test]
     fn a_place_follows_its_line() {
-        let old = "---\nstatus: unread\n---\nTexte.\nFin";
+        let old = "---\nstatus: unread\n---\nText.\nEnd";
         let follows = |new: &str| {
-            for (at, part) in [(old.find("xte").unwrap(), "xte"), (old.find("Fin").unwrap(), "Fin")] {
+            for (at, part) in [(old.find("xt").unwrap(), "xt"), (old.find("End").unwrap(), "End")] {
                 assert!(new[follow(old, new, at)..].starts_with(part), "{part} in {new}");
             }
         };
-        follows("---\nstatus: reading\n---\nTexte.\nFin");
-        follows("---\n---\nTexte.\nFin\n\n## Added\n");
-        follows("---\nstatus: unread\nplus: 1\n---\nune\nTexte.\nFin\n\n## Added\n");
-        // The end stays the end of its line when something is added after it.
+        follows("---\nstatus: reading\n---\nText.\nEnd");
+        follows("---\n---\nText.\nEnd\n\n## Added\n");
+        follows("---\nstatus: unread\nplus: 1\n---\none\nText.\nEnd\n\n## Added\n");
         let new = format!("{old}\n\n## Added\n");
         assert_eq!(follow(old, &new, old.len()), old.len());
         assert_eq!(follow("a\n", "a\nb\n", 2), 2);
-        // What is gone leaves the place where it was.
         assert_eq!(follow("a\nlong line\nc", "a\nb\nc", 9), 4);
         assert_eq!(follow("abc", "", 3), 0);
     }
@@ -150,7 +130,6 @@ mod tests {
     #[test]
     fn changes_on_different_lines_are_both_kept() {
         let base = "# Note\n\nfirst\nsecond\nthird\n";
-        // An agent appends while the user types on the first lines.
         assert_eq!(
             merged(
                 base,
@@ -160,17 +139,14 @@ mod tests {
             .unwrap(),
             "# Note\n\nfirst typed\nsecond\nthird\n\n## Added\nby the agent\n"
         );
-        // The agent edits above where the user types.
         assert_eq!(
             merged(base, "# Note\n\nfirst\nsecond\nthird!\n", "# Note\n\nFIRST\nsecond\nthird\n").unwrap(),
             "# Note\n\nFIRST\nsecond\nthird!\n"
         );
-        // Neighbouring lines, one each: lines are independent.
         assert_eq!(
             merged(base, "# Note\n\nfirst\nsecond 2\nthird\n", "# Note\n\nfirst\nsecond\nthird 3\n").unwrap(),
             "# Note\n\nfirst\nsecond 2\nthird 3\n"
         );
-        // Lines removed by the agent, lines added by the user elsewhere.
         assert_eq!(
             merged(base, "# Note\nnew\n\nfirst\nsecond\nthird\n", "# Note\n\nthird\n").unwrap(),
             "# Note\nnew\n\nthird\n"
@@ -181,29 +157,22 @@ mod tests {
     fn the_same_lines_changed_twice_clash() {
         let base = "a\nb\nc\n";
         assert_eq!(merged(base, "a\nB mine\nc\n", "a\nB theirs\nc\n"), None);
-        // Two insertions at the same place: their order cannot be chosen.
         assert_eq!(merged(base, "a\nmine\nb\nc\n", "a\ntheirs\nb\nc\n"), None);
-        // A line deleted on one side, changed on the other.
         assert_eq!(merged(base, "a\nc\n", "a\nb!\nc\n"), None);
-        // Typing at the end of a last line without newline while the agent appends to it.
         assert_eq!(merged("a\nb", "a\nbX", "a\nb\nc\n"), None);
     }
 
     #[test]
     fn edges_and_identical_changes() {
-        // Nothing changed elsewhere; or only elsewhere; or the same change on both sides.
         assert_eq!(merged("a\n", "a typed\n", "a\n").unwrap(), "a typed\n");
         assert_eq!(merged("a\n", "a\n", "b\n").unwrap(), "b\n");
         assert_eq!(merged("a\nb\n", "a\nx\n", "a\nx\n").unwrap(), "a\nx\n");
-        // Empty texts.
         assert_eq!(merged("", "typed\n", "").unwrap(), "typed\n");
         assert_eq!(merged("", "", "theirs\n").unwrap(), "theirs\n");
         assert_eq!(merged("", "mine\n", "theirs\n"), None);
         assert_eq!(merged("a\n", "a\n", "").unwrap(), "");
-        // An insertion of ours right before their changed block, one of theirs right after ours.
         assert_eq!(merged("a\nb\nc\n", "a\nmine\nb\nc\n", "a\nB\nc\n").unwrap(), "a\nmine\nB\nc\n");
         assert_eq!(merged("a\nb\nc\n", "a\nB\nc\n", "a\nb\ntheirs\nc\n").unwrap(), "a\nB\ntheirs\nc\n");
-        // CRLF, accents, CJK, emoji: lines are compared byte for byte.
         assert_eq!(
             merged("é\r\n日本\r\n", "é typed\r\n日本\r\n", "é\r\n日本 🙂\r\n").unwrap(),
             "é typed\r\n日本 🙂\r\n"
@@ -219,7 +188,6 @@ mod tests {
             merged(&base, &ours, &theirs).unwrap(),
             base.replace("line 10\n", "line 10 typed\n").replace("line 4000\n", "line 4000 agent\n")
         );
-        // Every line rewritten on one side, one on the other: too big to align finely, so one clash.
         let all: String = (0..2_000).map(|n| format!("other {n}\n")).collect();
         let start = std::time::Instant::now();
         assert_eq!(merged(&base, &ours, &all), None);
@@ -228,7 +196,6 @@ mod tests {
 
     #[test]
     fn random_edits_apart_always_merge() {
-        // Each side changes lines of its own half: the result has both, whatever the changes.
         let mut seed = 7u64;
         let mut next = || {
             seed ^= seed << 13;

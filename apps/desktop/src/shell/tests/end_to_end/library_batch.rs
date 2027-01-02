@@ -1,15 +1,12 @@
-//! A folder of references gets a status after a preview; one of them cannot be written, and is named; undone, every
-//! byte is back. Cancel writes nothing.
-
 use super::super::library::{Cx, click, command, message, settings, until};
 use super::*;
 use crate::views::library::batch::Batch;
 
 const NOTES: [(&str, &str); 4] = [
-    ("References/mer/vendel1998.md", "---\ncitekey: vendel1998\ntitle: Le Large\nstatus: queued   # à lire\n---\n"),
-    ("References/mer/quist2020.md", "---\ncitekey: quist2020\ntitle: Port calme\n---\nTexte.\n"),
-    ("References/mer/ong1982.md", "---\ncitekey: ong1982\ntitle: Orality\nstatus: reading\n---\n"),
-    ("References/loin.md", "---\ncitekey: loin\ntitle: Loin\n---\n"),
+    ("References/sea/vendel1998.md", "---\ncitekey: vendel1998\ntitle: Open Sea\nstatus: queued   # to read\n---\n"),
+    ("References/sea/quist2020.md", "---\ncitekey: quist2020\ntitle: Calm Port\n---\nText.\n"),
+    ("References/sea/ong1982.md", "---\ncitekey: ong1982\ntitle: Orality\nstatus: reading\n---\n"),
+    ("References/far.md", "---\ncitekey: far\ntitle: Far\n---\n"),
 ];
 
 pub(super) fn run(j: &Journey, cx: &mut Cx) {
@@ -31,9 +28,8 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
         })
     };
 
-    // From the menu of the folder: this folder only. Cancelled, nothing is written.
     let menu = |cx: &mut Cx| {
-        let folder = [root.join("References/mer")];
+        let folder = [root.join("References/sea")];
         shell.update_in(cx, |s, window, cx| {
             let entries = s.library_entries(&folder);
             let (_, what) = entries[0];
@@ -43,7 +39,7 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     };
     menu(cx);
     let (labels, todo, skipped) = preview(cx);
-    assert_eq!(labels[0], "Références de References/mer");
+    assert_eq!(labels[0], "References in References/sea");
     assert_eq!((todo.len(), skipped), (2, 1), "vendel1998 is queued, the first status: {todo:?}");
     cx.simulate_keystrokes("escape");
     settle(cx);
@@ -54,10 +50,9 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     click("batch-status-1", cx);
     let (_, todo, skipped) = preview(cx);
     assert_eq!((todo.len(), skipped), (2, 1), "ong1982 is being read already: {todo:?}");
-    // It goes between the preview and the work: it is named, and the others are done.
-    fs::remove_file(root.join("References/mer/quist2020.md")).unwrap();
+    fs::remove_file(root.join("References/sea/quist2020.md")).unwrap();
     cx.simulate_keystrokes("enter");
-    message(shell, Tone::Failed, "1 modifié(s), 1 en échec", cx);
+    message(shell, Tone::Failed, "1 changed, 1 failed", cx);
     let done = fs::read_to_string(root.join(NOTES[0].0)).unwrap();
     assert_eq!(done, NOTES[0].1.replace("queued ", "reading "), "the rest of the line stays");
     assert!(shell.read_with(cx, |s, _| s.dialog.is_some()), "the report names it");
@@ -65,13 +60,12 @@ pub(super) fn run(j: &Journey, cx: &mut Cx) {
     fs::write(root.join(NOTES[1].0), NOTES[1].1).unwrap();
     j.settle(cx);
     click("toast-undo", cx);
-    message(shell, Tone::Done, "Annulé : 1 comme avant", cx);
+    message(shell, Tone::Done, "Undone: 1 as before", cx);
     assert!(unchanged());
 
-    // The command reaches all of them.
-    command("modifier des références par lot", cx);
+    command("batch edit references", cx);
     let (labels, _, _) = preview(cx);
-    assert_eq!(labels.last().unwrap(), "Toutes les références de References");
+    assert_eq!(labels.last().unwrap(), "All references in References");
     cx.simulate_keystrokes("escape");
     fs::remove_dir_all(root.join("References")).unwrap();
     fs::remove_file(root.join(::library::settings::SETTINGS_PATH)).unwrap();

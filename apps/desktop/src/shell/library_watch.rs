@@ -1,6 +1,3 @@
-//! What changed that the app acts on by itself: in the inbox, in the sources, in their PDFs, in the tablet folder. It
-//! looks and decides off the UI thread, and gives one thing to do at a time; `library_auto.rs` has it done.
-
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
 use ::library::{
@@ -18,37 +15,27 @@ use super::*;
 use indexing::Look;
 use library_work::{Ended, Work};
 
-/// Between two looks at the tablet folder.
-// ponytail: names, sizes and dates, asked again and again: a shared folder or a synced one often says nothing to the
-// system's watcher. `store::watch` can watch it too if a folder of thousands of PDFs is slow to list.
 const POLL_MS: u64 = 5000;
 
-/// What the window tells since the last round.
 pub(super) struct News {
     pub(super) seen: Look,
     pub(super) ended: Vec<(Work, Ended)>,
     pub(super) moved: Vec<(VaultPath, VaultPath)>,
-    /// Something is being done: nothing else begins.
     pub(super) busy: bool,
-    /// Milliseconds of a clock that only goes forward.
     pub(super) now: u64,
 }
 
 #[derive(Default)]
 pub(super) struct Round {
     pub(super) work: Option<Work>,
-    /// How long until the next round, if nothing happens before.
     pub(super) wait: Option<Duration>,
-    /// Something waits for the user to allow the command of the settings.
     pub(super) command: bool,
 }
 
-/// The size and the date of a file; for one that is no note, the date alone.
 type Stamp = (u64, i64);
 
 struct Tablet {
     folder: String,
-    /// `None` until the folder is reached: all of it is then looked at.
     files: Option<BTreeMap<String, FileStat>>,
     next: u64,
 }
@@ -59,13 +46,10 @@ pub(super) struct Watch {
     sources: Settling,
     pdfs: Settling,
     copies: Settling,
-    /// The bibliography file, written once the sources are left alone.
     export: AutoExport,
-    /// What the inbox is filed from, as it was last looked at.
     inbox_of: Option<Option<VaultPath>>,
     known: HashMap<VaultPath, Stamp>,
     version: Option<Version>,
-    /// The status of each source, while the setting sends some, and that setting.
     statuses: HashMap<VaultPath, String>,
     sends: Option<String>,
     tablet: Option<Tablet>,
@@ -81,7 +65,6 @@ fn status(shelf: &Shelf, settings: &Settings, note: &VaultPath) -> String {
 }
 
 impl Watch {
-    /// `None` while another copy of the app works by itself in this vault.
     pub(super) fn new(shelf: &Shelf) -> Option<Watch> {
         let place = shelf.index().automating()?;
         Some(Watch {
@@ -126,7 +109,6 @@ impl Watch {
         }
         let mut stopped = held && self.tablet.is_some();
         if held {
-            // Given back, they wait for the next save.
             let (pdfs, others) =
                 std::mem::take(&mut self.todo).into_iter().partition(|w| matches!(w, Work::Extract(_)));
             self.todo = others;
@@ -154,12 +136,10 @@ impl Watch {
         }
     }
 
-    /// What a setting just turned on finds is not new: only the inbox is filed from what it holds.
     fn follow_settings(&mut self, shelf: &Shelf, settings: &Settings, now: u64) {
         let folder = shelf.library.inbox_folder().filter(|_| settings.process_inbox_automatically);
         if self.inbox_of.as_ref() != Some(&folder) {
             self.inbox = Settling::inbox();
-            // A folder that cannot be read says so on the inbox page.
             shelf.inbox.at_start(&mut self.inbox, now).ok();
             self.inbox_of = Some(folder);
         }
@@ -181,7 +161,6 @@ impl Watch {
         }
     }
 
-    /// The files the app acts on, as they are now. A whole look is compared with the last one.
     fn look(&mut self, shelf: &Shelf, settings: &Settings, seen: Look, now: u64) {
         let index = shelf.index();
         let of_note = |note: &VaultPath| index.read(|index| index.note(note)).map(|row| (row.size, row.mtime_ns));
@@ -200,7 +179,6 @@ impl Watch {
             }
             return;
         }
-        // ponytail: a PDF written again, whose notice the system lost, is seen at the next change of the index.
         let version = index.read(|index| index.version());
         if self.version.replace(version) == Some(version) {
             return;
@@ -245,7 +223,6 @@ impl Watch {
         }
     }
 
-    /// A source that comes to the status of the setting goes to the tablet.
     fn follow_status(&mut self, shelf: &Shelf, settings: &Settings, note: VaultPath, event: Event) {
         let Some(sends) = &self.sends else { return };
         if event == Event::Removed || !shelf.library.is_reference(&note) {
@@ -257,7 +234,6 @@ impl Watch {
         if now != *sends || before.as_ref() == Some(sends) {
             return;
         }
-        // A note that just came: another program may have renamed it, or an import made it without a PDF.
         let known = before.is_some() || {
             let sent = |pdf: &VaultPath| settings.tablet_sent.values().any(|sent| sent.attachment == pdf.as_str());
             shelf.library.pdf_of(&note).is_some_and(|pdf| !sent(&pdf))
@@ -267,7 +243,6 @@ impl Watch {
         }
     }
 
-    /// `held`: a PDF that comes back would run a command nobody allowed yet.
     fn look_at_tablet(&mut self, shelf: &Shelf, held: bool, now: u64) {
         let Some(tablet) = self.tablet.as_mut().filter(|tablet| tablet.next <= now) else { return };
         tablet.next = now + POLL_MS;
@@ -280,7 +255,6 @@ impl Watch {
             (None, Some(_)) => self.todo.push_back(Work::CheckAll),
             (Some(before), Some(files)) => {
                 let changed = files.iter().filter(|(name, stat)| before.get(*name) != Some(stat));
-                // A name that cannot be one in the vault is no attachment's.
                 for name in changed.filter_map(|(name, _)| VaultPath::new(name).ok()) {
                     self.copies.changed(&name, now);
                 }

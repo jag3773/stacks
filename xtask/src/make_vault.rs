@@ -1,6 +1,3 @@
-//! A vault of invented notes, the same for the same seed: folders, links, tags, properties, reference
-//! notes in the library's format, and the awkward files a real vault collects.
-
 use std::{fmt::Write, fs, io, path::Path};
 
 pub struct Plan {
@@ -22,7 +19,6 @@ const FAMILIES: &[&str] = &["Alder", "Birch", "Cedar", "Dunn", "Ember", "Fenn", 
 const GIVEN: &[&str] = &["Ada", "Ben", "Cleo", "Dov", "Edda", "Finn", "Greta", "Hugo", "Ines", "Jonas"];
 const STATUS: &[&str] = &["queued", "reading", "reviewing", "processed", "shelved"];
 
-/// SplitMix64: small, and the same on every machine.
 struct Random(u64);
 
 impl Random {
@@ -43,7 +39,6 @@ impl Random {
     }
 }
 
-/// Fills `dir`, which must be empty or absent, and says how many files it wrote.
 pub fn write(dir: &Path, plan: &Plan) -> io::Result<u64> {
     if fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some()) {
         return Err(io::Error::new(io::ErrorKind::AlreadyExists, "the folder is not empty"));
@@ -59,7 +54,6 @@ pub fn write(dir: &Path, plan: &Plan) -> io::Result<u64> {
     let plain = plan.notes.saturating_sub(plan.refs);
     for i in 0..plain {
         let text = note(&mut random, i, plain, plan.refs);
-        // Twenty notes come from Windows.
         let text = if i.is_multiple_of((plain / 20).max(1)) { text.replace('\n', "\r\n") } else { text };
         put(&note_path(i), &text)?;
     }
@@ -102,7 +96,6 @@ fn sentence(random: &mut Random) -> String {
     out + "."
 }
 
-/// A note of about 1,500 characters, with some eight links.
 fn note(random: &mut Random, i: u64, notes: u64, refs: u64) -> String {
     let mut out = String::new();
     if i.is_multiple_of(3) {
@@ -126,7 +119,6 @@ fn note(random: &mut Random, i: u64, notes: u64, refs: u64) -> String {
     out
 }
 
-/// A reference note as the library writes it: see `docs/library-format.md`.
 fn reference(random: &mut Random, i: u64) -> String {
     let (key, year) = (citekey(i), 1950 + i % 76);
     let author = format!("{} {}", random.pick(GIVEN), FAMILIES[(i % 10) as usize]);
@@ -146,7 +138,6 @@ fn reference(random: &mut Random, i: u64) -> String {
     out
 }
 
-/// Five thousand lines, to type in.
 fn long_note(random: &mut Random) -> String {
     let mut out = String::from("# Long note\n");
     for line in 1..5_000 {
@@ -215,7 +206,6 @@ mod tests {
         }
         assert_eq!(read("a", "Long note.md").lines().count(), 5_000);
         assert!(read("a", &note_path(2)).contains("\r\n"));
-        // A folder with something in it is left alone.
         assert!(write(&root.join("a"), &plan).is_err());
         fs::remove_dir_all(root).unwrap();
     }

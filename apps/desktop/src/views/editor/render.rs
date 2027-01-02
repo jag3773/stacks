@@ -1,11 +1,8 @@
-//! The editor drawn as a gpui view: the page, its buttons and its popups.
-
 use super::*;
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
-        // The formatting bar, in the middle of the page.
         self.bar.at = self.bar_place();
         let folded = self.bar.at == Some(Bar::Compact);
         let bar = match self.bar.at {
@@ -16,8 +13,6 @@ impl Render for Editor {
             _ => None,
         };
         let toggle = folded.then(|| self.bar_toggle(cx));
-        // The text scrolls behind this band: it fades into the page, then hides what lies under
-        // the bar.
         let band = div().debug_selector(|| "note-band".into()).absolute().left_0().right_0().bottom_0().h(FOOTER).bg(
             gpui::linear_gradient(
                 0.,
@@ -25,7 +20,6 @@ impl Render for Editor {
                 gpui::linear_color_stop(t.bg.opacity(0.), 1.),
             ),
         );
-        // Before drawing: matches follow a note changed while the bar is open.
         self.refresh_find(cx);
         self.settle_front(window, cx);
         let card = self.front_card();
@@ -67,7 +61,6 @@ impl Render for Editor {
         )
         .on_action(cx.listener(|this, _: &DeleteToStart, _, cx| {
             this.each(cx, |this, cx| {
-                // At the start of a line, the line break before it, as the systems do.
                 let start = this.sel.is_empty() && this.line_range(this.cursor()).start == this.cursor();
                 this.delete(if start { Motion::Left } else { Motion::Home }, cx)
             })
@@ -75,7 +68,6 @@ impl Render for Editor {
         .on_action(cx.listener(|this, _: &SelectNext, _, cx| this.select_next(cx)))
         .on_action(cx.listener(|this, _: &SelectAll, _, cx| {
             this.more.clear();
-            // What the card hides is not taken: typing over the text would erase the properties, unseen.
             let hidden = this.front.shown == front::Shown::Card;
             this.move_to(if hidden { md::front_matter(&this.content) } else { 0 }, cx);
             this.select_to(this.content.len(), cx);
@@ -126,7 +118,6 @@ impl Render for Editor {
         .on_action(cx.listener(|this, _: &TableSortDesc, _, cx| this.table_op(TableOp::SortDesc, cx)))
         .on_action(cx.listener(|this, _: &TableTranspose, _, cx| this.table_op(TableOp::Transpose, cx)))
         .on_action(cx.listener(|this, _: &OpenEmbed, _, cx| this.open_embed_here(cx)))
-        // Nothing to add up here: on a Mac the key goes on, and types its character (Option+= is ≠).
         .on_action(cx.listener(|this, _: &TableAutoSum, _, cx| {
             if !this.auto_sum(cx) && cfg!(target_os = "macos") {
                 cx.propagate();
@@ -147,14 +138,12 @@ impl Render for Editor {
         .on_action(cx.listener(|this, _: &Copy, _, cx| this.copy(false, cx)))
         .on_action(cx.listener(|this, _: &Cut, _, cx| this.copy(true, cx)))
         .on_action(cx.listener(|this, _: &Paste, _, cx| {
-            // What is pasted goes on with what was being typed, or with nothing.
             let typing = this.typing;
             this.each(cx, |this, cx| this.paste(cx));
             this.typing = typing;
         }))
         .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
         .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))
-        // The bar's keys that also work from the note while it is open; its others are on the bar.
         .on_action(cx.listener(|this, _: &Find, window, cx| this.open_find(false, window, cx)))
         .on_action(cx.listener(|this, _: &FindReplace, window, cx| this.open_find(true, window, cx)))
         .on_action(cx.listener(|this, _: &FindNext, window, cx| this.find_step(true, window, cx)))
@@ -163,7 +152,6 @@ impl Render for Editor {
         .on_action(cx.listener(|this, _: &FindWord, _, cx| this.find_flip(logic::search::FindOption::Word, cx)))
         .on_action(cx.listener(|this, _: &FindRegex, _, cx| this.find_flip(logic::search::FindOption::Regex, cx)))
         .on_action(cx.listener(|this, _: &Cancel, _, cx| {
-            // Nothing to close here: up to the window (its menu).
             if !this.cancel(cx) {
                 cx.propagate();
             }
@@ -179,13 +167,11 @@ impl Render for Editor {
         .on_scroll(cx.listener(Self::scroll))
         .child(EditorElement(cx.entity()));
         let note = frame::Framed { editor: cx.entity(), text: el.into_any_element(), card };
-        // The card and the find bar beside the text, not inside it: what is typed there never reaches its keys.
         div().size_full().relative().child(note).child(band).children(toggle).children(bar).children(find_bar)
     }
 }
 
 impl Editor {
-    /// Escape: closes the first thing open over the note, or lets go of what was grabbed. False when nothing was.
     pub(super) fn cancel(&mut self, cx: &mut Context<Self>) -> bool {
         let done = self.cancel_one();
         if done {
@@ -195,21 +181,17 @@ impl Editor {
     }
 
     fn cancel_one(&mut self) -> bool {
-        // The color badges close first.
         if std::mem::take(&mut self.bar.swatches) || std::mem::take(&mut self.bar.open) {
             return true;
         }
-        // Bar open but typing in the note: Escape closes it first, keeping its search.
         if let Some(find) = self.find.take() {
             self.found = Some(find);
             return true;
         }
-        // Several cursors: Escape goes back to one.
         if !self.more.is_empty() {
             self.more.clear();
             return true;
         }
-        // A dragged handle is let go without moving anything; what it had grabbed is released.
         if self.moving.take().is_some() {
             return true;
         }

@@ -1,6 +1,3 @@
-//! What an import of a bibliography file decides. Ported from the end-to-end tests of the plugin's
-//! `importers.test.ts`, up to the point where notes are written.
-
 mod import_support;
 
 use import_support::{Vault, path};
@@ -28,7 +25,6 @@ const SMALL: &[u8] = include_bytes!("fixtures/importers/small.bib");
 fn a_bibtex_import_creates_links_lists_and_reports() {
     let vault = Vault::with(&[
         ("refs/papers/doe2020.pdf", "%PDF"),
-        // It has the ISBN of the book under another name: matched, not made again.
         ("References/My Poe Book.md", "---\nisbn: 978-0143128373\nstatus: reading\n---\n# My Poe Book\n"),
     ]);
     let choices =
@@ -51,7 +47,6 @@ fn a_bibtex_import_creates_links_lists_and_reports() {
     assert_eq!(doe.status.as_deref(), Some("queued"));
     assert_eq!(doe.attachments, [path("refs/papers/doe2020.pdf")]);
     assert_eq!(doe.zotero, None);
-    // Without a rename, the file name stays the citekey and the report has the key of the file.
     assert_eq!(plan.updates[0].extras.citekey, "My Poe Book");
     let change =
         KeyChange { note: path("References/My Poe Book.md"), citekey: "poe1999".into(), renamed: false, reason: None };
@@ -142,11 +137,8 @@ fn two_works_with_one_title_keep_their_own_notes() {
     assert_eq!(creates(&rerun), [notes[1]]);
 }
 
-// Beyond the plugin's own tests -------------------------------------------------------------------
-
 #[test]
 fn a_family_name_of_two_words_is_the_same_person() {
-    // The alias says how the name splits; the display name alone would give "Márquez".
     let note = "---\ntitle: Cien años\nyear: 1967\nauthors:\n  - \"[[Gabriel García Márquez|García Márquez, Gabriel]]\"\n---\n";
     let ris = "TY  - BOOK\nAU  - García Márquez, Gabriel\nTI  - Cien años\nPY  - 1967\nER  - ";
     let plan = Vault::with(&[("References/renamed by hand.md", note)]).plan("x.ris", ris.as_bytes(), &choices());

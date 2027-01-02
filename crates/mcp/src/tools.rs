@@ -1,6 +1,3 @@
-//! The tools an agent can call. Each one has a title, a description, both schemas,
-//! and annotations. A failure is a sentence, not a protocol error.
-
 pub mod library;
 
 use serde_json::{Value, json};
@@ -17,7 +14,6 @@ struct Tool {
     read_only: bool,
     destructive: bool,
     idempotent: bool,
-    /// It asks services on the web.
     open_world: bool,
 }
 

@@ -1,21 +1,12 @@
-//! The bytes of an answer as text. The plugin reads every answer as UTF-8; older sites still write
-//! Latin-1, whose accents it loses.
-
 use std::borrow::Cow;
 
 use crate::js::re;
 
-/// Windows-1252 from 0x80 to 0x9f, as browsers read it; the rest is Latin-1.
 const WINDOWS_1252: [char; 32] = [
     '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}', '\u{90}', '‘', '’',
     '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
 ];
 
-/// Text in the charset the content type names, else the page itself. Without either it is UTF-8, or
-/// Windows-1252 when it is not valid UTF-8, as in browsers.
-///
-// ponytail: UTF-8, Latin-1 and Windows-1252 only; any other charset is read as UTF-8. `encoding_rs` knows
-// them all, for the day a lookup needs one.
 pub fn decode_text(body: &[u8], content_type: Option<&str>) -> String {
     if let Some(utf8) = body.strip_prefix(b"\xef\xbb\xbf") {
         return String::from_utf8_lossy(utf8).into_owned();
@@ -35,7 +26,6 @@ pub fn decode_text(body: &[u8], content_type: Option<&str>) -> String {
     }
 }
 
-/// The start of a page from its first `<meta` that names a charset.
 fn meta_tag(head: &[u8]) -> Option<&[u8]> {
     let lower = head.to_ascii_lowercase();
     let find = |what: &[u8], from: usize| Some(from + lower[from..].windows(what.len()).position(|w| w == what)?);

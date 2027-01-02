@@ -1,5 +1,3 @@
-//! `h j k l w b e 0 ^ $ gg G f F t T ; , % { }` and their counts.
-
 use super::editor::{N, Row, V, check};
 
 pub const ROWS: &[Row] = &[
@@ -9,16 +7,16 @@ pub const ROWS: &[Row] = &[
     ("a|bc", "l", "ab|c", N),
     ("a|bc", "9l", "ab|c", N),
     ("ab|c\nd", "l", "ab|c\nd", N),
-    ("|un deux", "w", "un |deux", N),
-    ("|un, deux", "w", "un|, deux", N),
-    ("|un, deux trois", "3w", "un, deux |trois", N),
-    ("un |deux", "w", "un deu|x", N),
-    ("un de|ux", "b", "un |deux", N),
-    ("un |deux", "b", "|un deux", N),
-    ("un, deux |trois", "2b", "un|, deux trois", N),
-    ("|un deux", "e", "u|n deux", N),
-    ("u|n deux", "e", "un deu|x", N),
-    ("|un deux trois", "2e", "un deu|x trois", N),
+    ("|we have", "w", "we |have", N),
+    ("|we, have", "w", "we|, have", N),
+    ("|we, have three", "3w", "we, have |three", N),
+    ("we |have", "w", "we hav|e", N),
+    ("we ha|ve", "b", "we |have", N),
+    ("we |have", "b", "|we have", N),
+    ("we, have |three", "2b", "we|, have three", N),
+    ("|we have", "e", "w|e have", N),
+    ("w|e have", "e", "we hav|e", N),
+    ("|we have three", "2e", "we hav|e three", N),
     ("  ab|c", "0", "|  abc", N),
     ("  ab|c", "^", "  |abc", N),
     ("a|   ", "^", "|a   ", N),
@@ -40,16 +38,15 @@ pub const ROWS: &[Row] = &[
     ("f(a, (b)|)", "%", "f|(a, (b))", N),
     ("|{ [ ] }", "%", "{ [ ] |}", N),
     ("x |[", "%", "x |[", N),
-    // Outside of ASCII.
-    ("|été déjà", "w", "été |déjà", N),
-    ("été déj|à", "b", "été |déjà", N),
-    ("|été déjà", "e", "ét|é déjà", N),
-    ("|été déjà", "fj", "été dé|jà", N),
-    ("|été déjà", "fà", "été déj|à", N),
+    ("|olé déjà", "w", "olé |déjà", N),
+    ("olé déj|à", "b", "olé |déjà", N),
+    ("|olé déjà", "e", "ol|é déjà", N),
+    ("|olé déjà", "fj", "olé dé|jà", N),
+    ("|olé déjà", "fà", "olé déj|à", N),
     ("|漢字かな カナ", "w", "漢字|かな カナ", N),
     ("|a👍b", "l", "a|👍b", N),
     ("a👍|b", "h", "a|👍b", N),
-    ("|un 👍👍 deux", "2w", "un 👍👍 |deux", N),
+    ("|we 👍👍 have", "2w", "we 👍👍 |have", N),
 ];
 
 pub const ACROSS_LINES: &[Row] = &[
@@ -58,18 +55,16 @@ pub const ACROSS_LINES: &[Row] = &[
     ("|a\nb\nc\nd", "2j", "a\nb\n|c\nd", N),
     ("a|b", "j", "a|b", N),
     ("a|b", "k", "a|b", N),
-    // The column is remembered over a short line; $ keeps to the ends.
     ("abc|d\na\nefgh", "jj", "abcd\na\nefg|h", N),
     ("abc|d\n\nefgh", "jj", "abcd\n\nefg|h", N),
     ("|ab\na\nefgh", "$jj", "ab\na\nefg|h", N),
     ("abc|d\na\nefgh", "jhj", "abcd\na\nefg|h", N),
     ("éé|é\nabc", "j", "ééé\nab|c", N),
-    ("u|n\ndeux", "w", "un\n|deux", N),
-    ("un\n|deux", "b", "|un\ndeux", N),
-    ("u|n\ndeux", "e", "un\ndeu|x", N),
-    // An empty line is a word.
-    ("|un\n\ndeux", "w", "un\n|\ndeux", N),
-    ("un\n\n|deux", "b", "un\n|\ndeux", N),
+    ("w|e\nhave", "w", "we\n|have", N),
+    ("we\n|have", "b", "|we\nhave", N),
+    ("w|e\nhave", "e", "we\nhav|e", N),
+    ("|we\n\nhave", "w", "we\n|\nhave", N),
+    ("we\n\n|have", "b", "we\n|\nhave", N),
     ("|ab\ncd", "2$", "ab\nc|d", N),
     ("a\nb\n  c|d", "gg", "|a\nb\n  cd", N),
     ("|a\nb\n  cd", "G", "a\nb\n  |cd", N),
@@ -97,7 +92,6 @@ fn motions_across_lines() {
     check(ACROSS_LINES);
 }
 
-/// Here a character is what the reader sees. Vim counts the parts of an emoji, and the columns of the screen.
 #[test]
 fn a_character_is_a_whole_grapheme_and_a_column() {
     check(&[
@@ -105,7 +99,6 @@ fn a_character_is_a_whole_grapheme_and_a_column() {
         ("👨‍👩‍👧|b", "h", "|👨‍👩‍👧b", N),
         ("|👨‍👩‍👧b", "x", "|b", N),
         ("a|e\u{301}b", "x", "a|b", N),
-        // The accent typed as one character finds the one written as two.
         ("|abe\u{301}", "fé", "ab|e\u{301}", N),
         ("漢字|か\nabcd", "j", "漢字か\nab|cd", N),
         ("|👨‍👩‍👧🇫🇷x", "vl", "👨‍👩‍👧|🇫🇷x", V),
@@ -113,7 +106,6 @@ fn a_character_is_a_whole_grapheme_and_a_column() {
     ]);
 }
 
-/// Notes from Windows keep their line ends: the cursor never lands on one, and a line goes with the whole of it.
 #[test]
 fn windows_line_ends() {
     check(&[

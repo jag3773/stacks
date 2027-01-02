@@ -1,14 +1,6 @@
-//! Quick capture: a one-line window (`stacks --capture`) and its system shortcut.
-
 use super::*;
 use platform::{config, shortcut};
 
-/// The capture window (`stacks --capture`, to bind to a desktop shortcut): one input
-/// line, nothing else. Enter appends it to the daily note and closes; Escape closes. The vault
-/// is not read, the window is up as fast as the app.
-// ponytail: if Stacks is open on the daily note, its vault watcher reloads it;
-// a keystroke pending there is saved 400 ms later (well before anything is typed here).
-// Talk to the open instance if that delay ever grew longer.
 pub(super) struct Capture {
     pub(super) root: PathBuf,
     pub(super) theme: Theme,
@@ -23,7 +15,6 @@ impl Capture {
         Self { root, theme, field }
     }
 
-    /// The input field: the palette's, announcing `label` and starting from `text`.
     pub(super) fn ask(
         label: String,
         text: &str,
@@ -36,7 +27,6 @@ impl Capture {
             PaletteEvent::Submit(text) if !text.is_empty() => {
                 match vault::capture_in(&this.root, &platform::obsidian::habits(&this.root).daily, today(), text) {
                     Ok(_) => window.remove_window(),
-                    // Nothing is lost: the line stays, with the reason.
                     Err(e) => {
                         let label = logic::lang::colon(tr("Not saved", "Non enregistré"), logic::lang::io_reason(&e));
                         this.field = Self::ask(label, text, this.theme, window, cx);
@@ -60,8 +50,6 @@ impl Render for Capture {
 }
 
 impl Shell {
-    /// Binds capture to a desktop shortcut, and says which. Where Stacks cannot set it
-    /// itself, the command to bind is copied: all that is left is to paste it.
     pub(super) fn capture_shortcut(&mut self, cx: &mut Context<Self>) {
         let Ok(exe) = std::env::current_exe() else {
             return;
@@ -81,7 +69,6 @@ impl Shell {
     }
 }
 
-/// What the person is told of the shortcut asked for: done, or what is left to do, where it can be done.
 fn told(made: &shortcut::Shortcut) -> (Tone, String) {
     match made {
         shortcut::Shortcut::Bound(keys) => (
@@ -98,7 +85,6 @@ fn told(made: &shortcut::Shortcut) -> (Tone, String) {
                 )
             ),
         ),
-        // The settings of macOS give keys to menus and to its own services, not to a command: Shortcuts does.
         shortcut::Shortcut::Manual(_) if cfg!(target_os = "macos") => (
             Tone::Info,
             tr(
@@ -122,14 +108,13 @@ fn told(made: &shortcut::Shortcut) -> (Tone, String) {
 mod tests {
     use super::*;
 
-    /// A step left to the person is not said as a thing done, and on a Mac it is one that macOS allows.
     #[test]
     fn what_is_left_to_do_is_said_where_it_can_be_done() {
         assert_eq!(told(&shortcut::Shortcut::Bound("Super+N".into())).0, Tone::Done);
         assert_eq!(told(&shortcut::Shortcut::Unbound("Super+N".into())).0, Tone::Info);
         let (tone, text) = told(&shortcut::Shortcut::Manual("stacks --capture".into()));
         assert_eq!(tone, Tone::Info);
-        assert_eq!(text.contains("Raccourcis"), cfg!(target_os = "macos"), "{text}");
-        assert_eq!(text.contains("réglages du système"), !cfg!(target_os = "macos"), "{text}");
+        assert_eq!(text.contains("Shortcuts"), cfg!(target_os = "macos"), "{text}");
+        assert_eq!(text.contains("system settings"), !cfg!(target_os = "macos"), "{text}");
     }
 }

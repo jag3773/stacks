@@ -1,5 +1,3 @@
-//! The command of the user's own that a returned PDF goes through before it is filed.
-
 use logic::lang::tr;
 
 use super::{TabletHost, invalid};
@@ -14,8 +12,6 @@ pub(super) fn is_pdf(bytes: &[u8]) -> bool {
     bytes.len() > 5 && bytes.starts_with(b"%PDF-")
 }
 
-/// Runs the command on a copy of a PDF. It gives the PDF written at `{out}`, or at `{in}` by a command that
-/// works in place. An error has what the command printed.
 pub async fn run_pre_extraction(
     host: &dyn TabletHost,
     command: &str,
@@ -36,7 +32,6 @@ async fn run_in(
     name: &str,
 ) -> Result<Vec<u8>, LibraryError> {
     let plain = re!(r"[^\w.\-]+").replace_all(name, "_");
-    // Never the name of the output.
     let input = if plain.is_empty() || plain.eq_ignore_ascii_case("out.pdf") { "in.pdf" } else { &plain };
     let (input, output) = (host.join(dir, input), host.join(dir, "out.pdf"));
     host.write_file(&input, bytes, None)?;

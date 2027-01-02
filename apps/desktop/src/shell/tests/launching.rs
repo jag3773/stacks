@@ -1,6 +1,3 @@
-//! How long a vault takes to be usable: the first time, when every note is read, and the next ones, when the
-//! index knows it. By hand, in release mode, like `benches.rs`.
-
 use super::*;
 
 fn copy(from: &Path, to: &Path) {
@@ -17,8 +14,6 @@ fn resident_mb() -> u64 {
     kb.and_then(|kb| kb.parse::<u64>().ok()).unwrap_or(0) / 1024
 }
 
-/// `STACKS_VAULT=<folder> cargo nextest run -p stacks --release --run-ignored only --no-capture launching`: a copy
-/// of the folder is opened three times. The disk is warm; the window is not drawn on a screen.
 #[gpui::test]
 #[ignore]
 fn launching(cx: &mut TestAppContext) {

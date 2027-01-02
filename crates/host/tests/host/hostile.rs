@@ -1,5 +1,3 @@
-//! PDFs that are not what they seem, a disk that is full, and a server that never answers.
-
 use std::time::{Duration, Instant};
 
 use library::{
@@ -12,8 +10,6 @@ use super::{
     *,
 };
 
-/// Cut at every place, with bytes changed, locked by a password, or not a PDF at all: filed or left, each is
-/// still in the vault, whole.
 #[test]
 fn a_damaged_or_locked_pdf_is_never_lost() {
     if !made::pdfium() {
@@ -46,7 +42,6 @@ fn a_damaged_or_locked_pdf_is_never_lost() {
     let mut said = Vec::new();
     let mut run = |mode| block_on(shelf.inbox.process_all(mode, |file, done| said.push(format!("{file}: {done:?}"))));
     run(Mode::Automatic).unwrap();
-    // They have been there for a while: what is asked for is then filed as it is.
     let old = std::time::SystemTime::now() - Duration::from_secs(3600);
     for file in d.names().iter().filter(|name| name.starts_with("Inbox/")) {
         fs::File::options().write(true).open(d.root.join(file)).unwrap().set_modified(old).unwrap();
@@ -59,7 +54,6 @@ fn a_damaged_or_locked_pdf_is_never_lost() {
     assert_eq!(library::health::problem_count(&library::maintenance::check(&shelf.library).unwrap()), 0);
 }
 
-/// Four silent servers hold every place: the next request is told in its own time, not in theirs.
 #[test]
 fn servers_that_never_answer_do_not_hold_the_others_up() {
     let silent = server::serve(|_| None);
@@ -69,14 +63,12 @@ fn servers_that_never_answer_do_not_hold_the_others_up() {
     let held: Vec<_> = (0..4).map(|_| web.send(ask(19_000))).collect();
     let start = Instant::now();
     assert!(block_on(web.send(ask(300))).is_err());
-    // Far more than it takes, even on a busy machine, and far less than the others last.
     assert!(start.elapsed() < Duration::from_secs(12), "{:?}", start.elapsed());
     drop(held);
 }
 
 const FULL: &str = "STACKS_HOST_FULL";
 
-/// No file may grow over a megabyte, which a write learns half way, as on a full disk.
 #[cfg(unix)]
 #[test]
 fn a_write_the_disk_has_no_room_for_changes_nothing() {
@@ -89,7 +81,6 @@ fn a_write_the_disk_has_no_room_for_changes_nothing() {
         put(&root, "a.md", "small");
         let before = all_files(&root);
         let test = "hostile::a_write_the_disk_has_no_room_for_changes_nothing";
-        // `ulimit -f` counts blocks of 512 bytes, and of 1024 in the old bash that is the `sh` of a Mac.
         let blocks = if cfg!(target_os = "macos") { 1024 } else { 2048 };
         let script = format!("trap '' XFSZ; ulimit -f {blocks}; exec \"$0\" --exact \"$1\" --nocapture");
         let mut command = std::process::Command::new("sh");
@@ -104,7 +95,6 @@ fn a_write_the_disk_has_no_room_for_changes_nothing() {
     };
     let (root, cache) = (Path::new(&root), TempDir::new("full-cache"));
     let index = Arc::new(VaultIndex::open_in(root, &cache).unwrap());
-    // The index may have no room either: it is then behind, and nothing else.
     println!("{:?}", index.catch_up());
     let shelf = Shelf::with_network(index, server::empty().network()).unwrap();
     let vault = shelf.library.vault();

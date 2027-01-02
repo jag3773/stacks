@@ -1,6 +1,3 @@
-//! Finer points of the citations: numbers, initials, order, languages, and what must not break. The
-//! expected texts are what the plugin's processor writes for the same records, unless a comment says why not.
-
 mod notes;
 
 use library::{
@@ -16,7 +13,6 @@ fn chicago() -> CslProcessor {
     CslProcessor::bundled().unwrap()
 }
 
-/// A book by the authors, with other properties.
 fn book(key: &str, authors: &[&str], more: Value) -> CslItem {
     let mut properties = json!({"citekey": key, "type": "book", "authors": authors, "publisher": "P"});
     properties.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
@@ -32,7 +28,6 @@ fn cite(item: &CslItem, locator: &str) -> String {
     chicago().citation(std::slice::from_ref(item), &[cite]).unwrap().text
 }
 
-/// A style that prints one thing.
 fn style(macros: &str, layout: &str) -> Result<CslProcessor, CslError> {
     let xml = format!(
         "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>T</title>\
@@ -101,7 +96,6 @@ fn letters_after_the_year_follow_the_bibliography_and_do_not_stop_at_z() {
         .collect();
     let entries = entries(&items);
     assert_eq!(entries[0], "Lima, Ana. 2001a. Part 00. P.");
-    // The plugin goes on with "aa" too.
     assert_eq!(entries[27], "Lima, Ana. 2001ab. Part 27. P.");
     let last = chicago().citation(&items, &[Cite::new("k0"), Cite::new("k27")]).unwrap().text;
     assert_eq!(last, "(Lima 2001ab, 2001a)");
@@ -115,8 +109,6 @@ fn letters_after_the_year_follow_the_bibliography_and_do_not_stop_at_z() {
 
 #[test]
 fn a_locale_changes_the_words_the_quotation_marks_and_the_case_of_titles() {
-    // The US English file, with the words of the test in French: a locale has every term, or a style that asks
-    // for one it lacks fails, as in the plugin.
     let words = [
         ("xml:lang=\"en-US\"", "xml:lang=\"fr-FR\""),
         ("punctuation-in-quote=\"true\"", "punctuation-in-quote=\"false\""),
@@ -147,7 +139,6 @@ fn a_style_whose_parts_never_end_is_refused() {
     assert!(endless(around, "<text macro=\"a\"/>"));
     let deep = format!("{}<text variable=\"title\"/>{}", "<group>".repeat(50_000), "</group>".repeat(50_000));
     assert!(endless("", &deep));
-    // Each macro twice in the next one: a billion of them for thirty lines.
     let doubled: String = (1..40)
         .map(|i| format!("<macro name=\"m{i}\"><text macro=\"m{0}\"/><text macro=\"m{0}\"/></macro>", i - 1))
         .collect();

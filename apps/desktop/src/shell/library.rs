@@ -1,12 +1,8 @@
-//! The vault: choosing it, its lists of notes, folders and files, icons, backup, trash, terminal.
-
 use super::*;
 use platform::{backup, config, signal, terminal};
 use store::index::Listing;
 
 impl Shell {
-    /// Opens the window's door to `stacks mcp` (`platform::link`): an agent asks it to show a file of
-    /// the vault. No door (no port to be had): the agent still writes, it just cannot show.
     pub(super) fn listen(&mut self, window: &Window, cx: &mut Context<Self>) {
         if cfg!(test) {
             return;
@@ -43,8 +39,6 @@ impl Shell {
         .detach();
     }
 
-    /// Shows a file an agent asked for (`path` absolute), in a tab of its own, and brings the
-    /// window to the front.
     pub(super) fn show_asked(
         &mut self,
         path: &Path,
@@ -54,7 +48,6 @@ impl Shell {
         let Some(root) = self.vault.clone() else {
             return Err("Stacks has no vault open".into());
         };
-        // The agent and the window may write the vault's path differently (a link, `/private` on macOS).
         let (Ok(canon_root), Ok(canon)) = (root.canonicalize(), path.canonicalize()) else {
             return Err(format!("no file at {}", path.display()));
         };
@@ -66,7 +59,6 @@ impl Shell {
         Ok(())
     }
 
-    /// Aligns the app with the vault as just reread.
     pub(super) fn sync(
         &mut self,
         notes: Vec<Note>,
@@ -74,8 +66,6 @@ impl Shell {
         mut images: Vec<PathBuf>,
         cx: &mut Context<Self>,
     ) {
-        // Same notes, same tags, links and aliases? Each reread note is compared with the one we had
-        // under its path, without copying or sorting anything.
         let had: std::collections::HashMap<&Path, &Note> = self.notes.iter().map(|n| (n.path.as_path(), n)).collect();
         let same = notes.len() == had.len()
             && notes.iter().all(|n| {
@@ -93,21 +83,17 @@ impl Shell {
             self.index_changed(cx);
             cx.notify();
         } else {
-            // No name, tag or link changed, but the text may have: search and the health page follow it.
             self.replace_notes(notes, false);
             self.refresh_health(cx);
         }
         self.reread_panes(cx);
     }
 
-    /// What the tabs show was perhaps rewritten elsewhere: it is reread where nothing is pending here.
     pub(super) fn reread_panes(&mut self, cx: &mut Context<Self>) {
         self.each_pane(|this| {
-            // The shown table was rewritten elsewhere: it is reread if nothing is pending here.
             if let Some(sheet) = this.pane().sheet() {
                 sheet.update(cx, |sheet, cx| sheet.reload_if_changed(cx));
             }
-            // A failed canvas write still holds edits that must not be replaced by the disk.
             if !this.pane().canvas_dirty
                 && let Some(canvas) = this.pane().drawing().cloned()
                 && let Some(text) = this.pane().file_path().and_then(|path| fs::read_to_string(path).ok())
@@ -120,8 +106,6 @@ impl Shell {
                     }
                 });
             }
-            // The shown note was rewritten elsewhere: reread it. One typed in keeps its text: its next save
-            // merges what the disk has (`take_outside`).
             if !this.pane().dirty
                 && let Some(path) = &this.pane().path
                 && let Ok(text) = fs::read_to_string(path)
@@ -137,13 +121,11 @@ impl Shell {
         if !self.may_close_window(window, cx) {
             return;
         }
-        // Another vault: a single pane, on a new note.
         self.panes.truncate(1);
         self.active = 0;
         self.groups = vec![Group::of(0)];
         (self.layout, self.zoomed) = (Node::default(), None);
         self.closed.clear();
-        // Its paths would name the files of the other vault.
         self.merged = None;
         self.vault = Some(root.clone());
         self.lost = None;
@@ -160,7 +142,6 @@ impl Shell {
         self.open_index(root, cx);
     }
 
-    /// The lists as the index had them at the last launch, with what was written here since the vault opened.
     pub(super) fn show_first(&mut self, known: Listing, cx: &mut Context<Self>) {
         let ours = std::mem::take(&mut self.notes);
         self.replace_notes(known.notes, true);
@@ -172,8 +153,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Creates the vault folder if it does not exist, then opens it: a folder already there is
-    /// opened as is, nothing is written to it.
     pub(super) fn create_vault(&mut self, root: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         match fs::create_dir_all(&root) {
             Ok(()) => self.switch_to(root, window, cx),
@@ -205,35 +184,25 @@ impl Shell {
         .detach();
     }
 
-    /// Everything that must follow a change of the index (`notes`, `images`): the names offered
-    /// by the editors, the graph and the health page. Call it after the change, never set `graph_stale` by hand.
     pub(super) fn index_changed(&mut self, cx: &mut Context<Self>) {
         self.push_names(cx);
         self.graph_changed(cx);
     }
 
-    /// Only the graph follows: for a rewrite of note text, which leaves the names as they are
-    /// (`index_changed` when a name, an alias or an image may have changed).
     pub(super) fn graph_changed(&mut self, cx: &mut Context<Self>) {
         (self.graph_stale, self.health_stale) = (true, true);
         self.refresh_graph(cx);
     }
 
-    // The only places `self.notes` is written (the call to `index_changed` or `graph_changed`
-    // stays with the caller, once per batch): each marks the graph stale when it can change it.
-
-    /// The whole index replaced; `graph_changed` is false when only the text moved.
     pub(super) fn replace_notes(&mut self, notes: Vec<Note>, graph_changed: bool) {
         let same_order = || self.notes.iter().map(|n| &n.path).eq(notes.iter().map(|n| &n.path));
         self.indexing.shown.texts += u64::from(graph_changed || !same_order());
         self.indexing.shown.names += u64::from(graph_changed);
         self.notes = notes;
         self.graph_stale |= graph_changed;
-        // Any text may empty a note or break its front matter: the health page looks again.
         self.health_stale = true;
     }
 
-    /// The note at `path` was rewritten on disk with `text`: the lists follow, then the index.
     pub(super) fn note_rewritten(&mut self, path: &Path, text: &str) {
         self.touched(path);
         let template = self.vault.as_ref().is_some_and(|r| vault::in_templates(r, path));
@@ -245,22 +214,18 @@ impl Shell {
         (self.graph_stale, self.health_stale) = (true, true);
     }
 
-    /// The app just made the note at `path`: it is listed without waiting for the index.
     pub(super) fn learn(&mut self, path: &Path, text: &str) {
         let template = self.vault.as_ref().is_some_and(|r| vault::in_templates(r, path));
         let note = Note::from_text(vault::stem(path), path.to_path_buf(), SystemTime::now(), text.into(), template);
         self.put_note(None, note);
     }
 
-    /// These notes as the index has them now, or gone: one pass over the lists, however many they are, as a job
-    /// of the library writes hundreds between two looks. True if a name to offer changed.
     pub(super) fn follow_notes(&mut self, rows: Vec<indexing::Row>) -> bool {
         self.health_stale |= !rows.is_empty();
         let only = (rows.len() == 1).then(|| rows[0].0.clone());
         let mut had: std::collections::HashMap<PathBuf, Option<Note>> =
             rows.iter().map(|(path, _)| (path.clone(), None)).collect();
         self.unreadable.retain(|(of, _)| !had.contains_key(of));
-        // A note saved here is read again with the time of its file: still the first, it moves nothing.
         let first = |notes: &[Note]| only.as_ref().is_some_and(|one| notes.first().is_some_and(|n| n.path == *one));
         let was_first = first(&self.notes);
         let taken: Vec<Note> = self.notes.extract_if(.., |note| had.contains_key(&note.path)).collect();
@@ -287,7 +252,6 @@ impl Shell {
             fresh.push(note);
         }
         self.graph_stale |= renamed;
-        // The list goes from the most recent to the oldest, and nearly all of it already does.
         if !fresh.is_empty() {
             self.notes.splice(0..0, fresh);
             self.notes.sort_by_key(|note| std::cmp::Reverse(note.mtime));
@@ -303,7 +267,6 @@ impl Shell {
         self.indexing.shown.texts += 1;
     }
 
-    /// The notes `gone` says leave the index.
     pub(super) fn forget_notes(&mut self, gone: impl Fn(&PathBuf) -> bool) {
         let left: Vec<PathBuf> = self.notes.iter().map(|n| n.path.clone()).filter(|path| gone(path)).collect();
         left.iter().for_each(|path| self.touched(path));
@@ -312,7 +275,6 @@ impl Shell {
         (self.graph_stale, self.health_stale) = (true, true);
     }
 
-    /// Every note path moved by `shift` (a note or folder was renamed).
     pub(super) fn move_notes(&mut self, shift: impl Fn(&PathBuf) -> PathBuf) {
         for note in &mut self.notes {
             note.path = shift(&note.path);
@@ -322,9 +284,6 @@ impl Shell {
         (self.graph_stale, self.health_stale) = (true, true);
     }
 
-    /// `fresh` (just saved) becomes the first note, in place of the one at `old` and of any at
-    /// its own path. The graph is marked stale only if the note is new, renamed or linked
-    /// differently.
     pub(super) fn put_note(&mut self, old: Option<&PathBuf>, fresh: Note) {
         old.into_iter().for_each(|path| self.touched(path));
         self.touched(&fresh.path);
@@ -337,7 +296,6 @@ impl Shell {
         let same = known.is_some_and(|n| n.tags == fresh.tags && n.links == fresh.links && n.aliases == fresh.aliases);
         self.indexing.shown.names += u64::from(!kept);
         self.indexing.shown.texts += u64::from(!(kept && first && same));
-        // Any text may empty a note or break its front matter: the health page looks again.
         self.health_stale = true;
         self.notes.retain(|n| Some(&n.path) != old && n.path != fresh.path);
         self.notes.insert(0, fresh.light());
@@ -347,14 +305,11 @@ impl Shell {
         self.push_names_to(0..self.panes.len(), cx);
     }
 
-    /// The same, to some tabs only: a new tab gets them without the others laying out again.
     pub(super) fn push_names_to(&mut self, tabs: std::ops::Range<usize>, cx: &mut Context<Self>) {
-        // Aliases are offered after `[[` like names.
         let notes: Vec<&Note> = self.notes.iter().filter(|n| !self.is_template(n)).collect();
         let names: Vec<String> =
             notes.iter().map(|n| n.name.clone()).chain(notes.iter().flat_map(|n| n.aliases.iter().cloned())).collect();
         let pictures = vault::pictures(&self.images);
-        // Notes and their aliases, for the sections embedded from them.
         let sources = logic::wiki::by_key(notes.iter().copied())
             .into_iter()
             .map(|(key, i)| (key.as_str().to_string(), notes[i].path.clone()))
@@ -368,7 +323,6 @@ impl Shell {
         }
     }
 
-    /// Tells the editor where to look for images: next to the note, then in the vault.
     pub(super) fn push_dirs(&mut self, cx: &mut Context<Self>) {
         let note_dir = self.pane().path.as_deref().and_then(Path::parent).map(Path::to_path_buf);
         let dirs = note_dir.into_iter().chain(self.vault.clone()).collect();
@@ -379,7 +333,6 @@ impl Shell {
         });
     }
 
-    /// Puts the note at the head of the recent ones and saves the list.
     pub(super) fn touch(&mut self, path: &Path) {
         self.recent.retain(|p| p != path);
         self.recent.insert(0, path.to_path_buf());
@@ -389,10 +342,7 @@ impl Shell {
         }
     }
 
-    /// The notes, from the most recently opened to the oldest; those never
-    /// opened follow, by modification date.
     pub(super) fn by_recency(&self) -> Vec<&Note> {
-        // The rank of each recent note, found in one go: no list reread for each note.
         let rank: std::collections::HashMap<&Path, usize> =
             self.recent.iter().enumerate().rev().map(|(i, p)| (p.as_path(), i)).collect();
         let mut notes: Vec<&Note> = self.notes.iter().collect();
@@ -400,7 +350,6 @@ impl Shell {
         notes
     }
 
-    /// Gives icon `icon` to the note, file or folder `path`; `None` removes it.
     pub(super) fn set_icon(&mut self, path: PathBuf, icon: Option<&str>, cx: &mut Context<Self>) {
         self.change_icons(
             |icons| {
@@ -414,8 +363,6 @@ impl Shell {
         );
     }
 
-    /// Changes the icons as the vault has them now, and shows them. If the file cannot be written, it is said, and
-    /// the change shows until the vault is looked at again.
     pub(super) fn change_icons(
         &mut self,
         act: impl Fn(&mut std::collections::HashMap<PathBuf, String>) -> bool,
@@ -435,7 +382,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Opens the system terminal in the vault, or says it found none.
     pub(super) fn open_terminal(&mut self, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else {
             return;
@@ -449,7 +395,6 @@ impl Shell {
         }
     }
 
-    /// Vault backup: asks where to put it.
     pub(super) fn choose_backup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions {
             files: false,
@@ -467,7 +412,6 @@ impl Shell {
         .detach();
     }
 
-    /// Writes into `dir`, in the background, the dated archive of the whole vault, then says where it is.
     pub(super) fn backup_to(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else {
             return;
@@ -494,8 +438,6 @@ impl Shell {
         .detach();
     }
 
-    /// Vault trash: the list of what it holds; Enter puts the chosen item back at
-    /// the vault root, where the file watcher finds it.
     pub(super) fn open_trash(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.vault.clone() else {
             return;
@@ -559,8 +501,6 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
-    /// `Shell::notes` changes only in this file (`replace_notes`, `put_note`…), which keep the graph
-    /// in step: nowhere else writes it or lends it out mutably.
     #[test]
     fn notes_are_written_only_in_the_library() {
         let writes = [

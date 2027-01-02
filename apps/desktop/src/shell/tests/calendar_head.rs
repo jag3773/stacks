@@ -1,8 +1,5 @@
 use super::*;
 
-/// The calendar in the panel keeps its serif month title above the grid and every day inside the sheet:
-/// months that start on a Monday / a Sunday, a leap February, a 6-week month, today on the first and
-/// the last cell; at 420, 860 and 1,600 px and at zoom 11, 16 and 32.
 #[gpui::test]
 fn the_calendar_stays_inside_its_sheet(cx: &mut TestAppContext) {
     let root = TempDir::new("calendar-head");
@@ -26,8 +23,6 @@ fn the_calendar_stays_inside_its_sheet(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
     };
-    // (month, first day, last day): Sep 2025 starts on a Monday, Feb 2026 on a Sunday (28 days, 4 rows
-    // in a Monday week), Feb 2024 has 29 days, Mar 2025 spans six weeks from a Saturday.
     for (day, first, last) in
         [((2025, 9, 15), 1, 30), ((2026, 2, 10), 1, 28), ((2024, 2, 29), 1, 29), ((2025, 3, 31), 1, 31)]
     {
@@ -67,7 +62,6 @@ fn the_calendar_stays_inside_its_sheet(cx: &mut TestAppContext) {
             }
         }
     }
-    // The title of the month leads back to today.
     cx.simulate_keystrokes("secondary-0");
     settle(cx);
     let at = cx.debug_bounds("month-prev").unwrap().center();

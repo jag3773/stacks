@@ -1,17 +1,11 @@
-//! Diagrams: creating, importing, saving and exporting them.
-
 use super::*;
 use std::io::Write;
 
 impl Shell {
-    /// Each change attempts a save; a failed write keeps the live diagram for a retry.
-    // ponytail: synchronous write on every gesture or keystroke (a few KB);
-    // defer it like the notes' if big diagrams make things wait.
     pub(super) fn on_canvas_event(&mut self, canvas: Entity<Canvas>, event: &CanvasEvent, cx: &mut Context<Self>) {
         let shows = |pane: &Pane| pane.drawing() == Some(&canvas);
         if let Some(pane) = self.panes.iter().position(shows) {
             self.in_pane(pane, |this| this.canvas_event(canvas, event, cx));
-            // What starts from a template opens beside the diagram whose library it was picked in.
             if matches!(event, CanvasEvent::Template(_)) {
                 self.active = pane;
             }
@@ -32,7 +26,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Retries a failed canvas write before its entity can be discarded.
     pub(super) fn flush_canvas(&mut self, cx: &mut Context<Self>) -> bool {
         if !self.pane().canvas_dirty {
             return true;
@@ -70,7 +63,6 @@ impl Shell {
         }
     }
 
-    /// Another program wrote the table or the diagram edited here: its version is in the file `copy`.
     pub(super) fn say_kept(&mut self, copy: &Path, cx: &mut Context<Self>) {
         let what = tr(
             "Changed here and elsewhere: the other version is in",
@@ -79,8 +71,6 @@ impl Shell {
         self.say(Tone::Info, format!("{what} {}", copy.file_name().unwrap_or_default().to_string_lossy()), cx);
     }
 
-    /// PNG image of the diagram, next to it: dark ink on a white background, so
-    /// that it pastes anywhere. It is drawn off the UI thread.
     pub(super) fn export_png(&mut self, file: PathBuf, canvas: &Entity<Canvas>, cx: &mut Context<Self>) {
         let svg = canvas.read(cx).diagram().to_svg(0x1e1e1e);
         let fonts = (self.theme.sans, self.theme.mono);
@@ -120,7 +110,6 @@ impl Shell {
         .detach();
     }
 
-    /// Folder of a new diagram: the one selected in the tree, otherwise the note's.
     pub(super) fn diagram_dir(&self) -> Option<PathBuf> {
         let beside = self.pane().path.as_deref().and_then(Path::parent).map(Path::to_path_buf);
         self.nav.target_dir().or(beside).or(self.vault.clone())
@@ -132,7 +121,6 @@ impl Shell {
         }
     }
 
-    /// A new diagram that starts from one of the library's, and opens.
     pub(super) fn new_diagram_from(&mut self, template: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(template) = logic::library::templates().into_iter().nth(template) else { return };
         if let Some(dir) = self.diagram_dir().filter(|_| self.vault.is_some()) {
@@ -140,7 +128,6 @@ impl Shell {
         }
     }
 
-    /// Asks for an Excalidraw or draw.io file, and makes a vault diagram of it.
     pub(super) fn import_diagram(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.vault.is_none() {
             return;
@@ -170,7 +157,6 @@ impl Shell {
         match (read, self.diagram_dir()) {
             (Ok(imported), Some(dir)) => {
                 self.add_diagram(&dir, &vault::stem(file), imported.diagram, window, cx);
-                // Said after the diagram is shown: the message must not be taken for its failure.
                 if imported.skipped > 0 {
                     let said = if imported.skipped == 1 {
                         tr("item not imported", "élément non importé")
@@ -186,13 +172,11 @@ impl Shell {
         cx.notify();
     }
 
-    /// Shows a diagram, a formula or a picture of the note in its place.
     pub(super) fn show_figure(&mut self, source: viewer::Source, window: &mut Window, cx: &mut Context<Self>) {
         let theme = self.theme;
         let figure = cx.new(|cx| viewer::Viewer::new(source, theme, cx));
         cx.subscribe_in(&figure, window, |this, figure, event, window, cx| match event {
             viewer::ViewerEvent::ToCanvas(text) => {
-                // Its button does not take the keys from another pane: the drawing is that of its own note.
                 if let Some(pane) = this.panes.iter().position(|pane| pane.figure() == Some(figure)) {
                     this.active = pane;
                 }
@@ -205,10 +189,7 @@ impl Shell {
         cx.notify();
     }
 
-    /// A Mermaid diagram of a note becomes a canvas diagram, next to the note, to carry on by hand. The note is
-    /// not touched; what could not be read is counted.
     pub(super) fn mermaid_to_canvas(&mut self, source: &str, window: &mut Window, cx: &mut Context<Self>) {
-        // Beside its note, whatever folder is chosen in the tree.
         let beside = self.pane().path.as_deref().and_then(Path::parent).map(Path::to_path_buf);
         let dir = beside.or_else(|| self.diagram_dir()).filter(|_| self.vault.is_some());
         let (Some(made), Some(dir)) = (logic::mermaid::to_diagram(source), dir) else {
@@ -236,7 +217,6 @@ impl Shell {
         }
     }
 
-    /// Saves `diagram` in `dir` under a free name, and opens it.
     pub(super) fn add_diagram(
         &mut self,
         dir: &Path,
@@ -256,16 +236,13 @@ impl Shell {
         self.show_new_file(path, window, cx);
     }
 
-    /// A file the app just made is listed, and opens.
     pub(super) fn show_new_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        // The watcher may have seen it first.
         if !self.images.contains(&path) {
             self.images.push(path.clone());
             self.indexing.shown.names += 1;
         }
         self.index_changed(cx);
         self.nav.reveal(&path);
-        // The settings and the tools (the graph, the calendar…) keep their tab: a file never takes their place.
         if self.pane().settings() || self.pane().tool().is_some() {
             self.add_tab(window, cx);
         }

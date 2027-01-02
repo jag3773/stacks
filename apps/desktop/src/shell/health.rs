@@ -1,8 +1,3 @@
-//! The vault health page: what `logic::health` finds in the vault, by kind, each row with its fixes.
-//! It opens from the palette in a tab of its own and scans only while it is shown, off the UI thread,
-//! reading the notes again. Nothing is deleted: what goes, goes to `.trash`, and a rename
-//! goes through the panel's rename, which rewrites the links.
-
 use std::collections::HashSet;
 
 use gpui::{AnyElement, Context, FocusHandle, Window, div, prelude::*};
@@ -14,36 +9,24 @@ use store::vault;
 
 use super::*;
 
-/// Rows shown per kind: past that, the page says how many more there are.
-// ponytail: a cap instead of the list page's virtual rows; a vault with thousands of orphans shows
-// the first ones, which is where a cleanup starts anyway.
 const SHOWN: usize = 200;
 
-/// The page as a tab holds it.
 pub(super) struct HealthPage {
-    /// The last scan's findings; `None` until the first one ends.
     pub(super) found: Option<Vec<Finding>>,
-    /// Kinds folded by the user.
     pub(super) folded: HashSet<Kind>,
     pub(super) focus: FocusHandle,
     pub(super) scroll: gpui::ScrollHandle,
-    /// The page is of the library, not of the vault: `library_health.rs` fills it and draws it.
     pub(super) library: Option<library_health::LibraryHealth>,
 }
 
-/// The page's title, over it.
 fn title() -> &'static str {
     tr("Vault health", "Santé du coffre")
 }
 
-/// The dot of the palette's command: there are more broken links than the page last showed.
 #[derive(Default)]
 pub(super) struct Dot {
-    /// The vault the counts are of.
     of: Option<PathBuf>,
-    /// How many there were when the page was last looked at, or at the first count.
     seen: Option<usize>,
-    /// The last count, and the lists it was made from.
     counted: Option<(indexing::Shown, usize)>,
     running: bool,
 }
@@ -55,7 +38,6 @@ impl Dot {
 }
 
 impl HealthPage {
-    /// Its title in its tab.
     pub(super) fn title(&self) -> &'static str {
         if self.library.is_some() { library_health::title() } else { title() }
     }
@@ -65,7 +47,6 @@ impl HealthPage {
     }
 }
 
-/// The title of a group of findings.
 fn kind_name(kind: Kind) -> &'static str {
     match kind {
         Kind::BrokenLink => tr("Broken links", "Liens cassés"),
@@ -80,42 +61,30 @@ fn kind_name(kind: Kind) -> &'static str {
     }
 }
 
-/// A size in megabytes, one decimal: `7.2 MB`.
 fn megabytes(bytes: u64) -> String {
     format!("{:.1} {}", bytes as f64 / (1024. * 1024.), tr("MB", "Mo"))
 }
 
-/// What a fix button does.
 #[derive(Clone)]
 enum Fix {
-    /// Open the note or file, at a line of it.
     Open(PathBuf, usize),
-    /// Create the note a broken link names.
     Create(String),
-    /// Point `[[old]]` of this note at `new`.
     Relink(PathBuf, String, String),
-    /// Take the brackets off `[[target]]` on this line.
     Unbracket(PathBuf, usize, String),
     Trash(PathBuf),
     Rename(PathBuf),
-    /// The copy and its original side by side.
     Compare(PathBuf, PathBuf),
-    /// Keep the copy: the original goes to the trash and the copy takes its name.
     KeepCopy(PathBuf, PathBuf),
-    /// The folder a file is in, in the system's file manager.
     Folder(PathBuf),
-    /// The note, selected in the graph.
     Graph(PathBuf),
 }
 
 impl Shell {
-    /// Opens the health page, or brings back the tab that shows it, and scans the vault.
     pub(super) fn open_health(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.vault.is_none() {
             return;
         }
         self.nav.give_note_room();
-        // What is being typed counts: it is saved before the scan reads the index.
         self.flush(cx);
         match self.panes.iter().position(|pane| pane.health().is_some_and(HealthPage::is_of_vault)) {
             Some(tab) => self.focus_pane(tab, window, cx),
@@ -138,8 +107,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Scans the vault for the health page, off the UI thread, if the page is open and the index
-    /// changed. One scan at a time: a change during a scan starts another when it ends.
     pub(super) fn refresh_health(&mut self, cx: &mut Context<Self>) {
         if !self.health_stale
             || self.health_running
@@ -159,8 +126,6 @@ impl Shell {
                 if this.vault.as_ref() != Some(&root) {
                     return;
                 }
-                // Looking at the page is seeing its broken links: the palette's dot goes out. The count is
-                // `health_dot`'s own, taken on the same snapshot, so the two always compare like with like.
                 this.health_dot.seen = Some(broken);
                 this.health_dot.counted = Some((shown, broken));
                 for pane in &mut this.panes {
@@ -176,14 +141,9 @@ impl Shell {
         .detach();
     }
 
-    /// The palette's command shows a dot when there are more broken links than the page last showed: whether
-    /// there were at the last count. If the lists changed since, they are counted again off the UI thread (it goes
-    /// through every link of the vault), and the palette on screen follows. At the first count, what is there is
-    /// taken as seen.
     pub(super) fn health_dot(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(root) = self.vault.clone() else { return false };
         if self.health_dot.of.as_ref() != Some(&root) {
-            // The other vault was looked at for itself.
             self.health_dot = Dot { of: Some(root.clone()), ..Dot::default() };
         }
         let shown = self.indexing.shown;
@@ -202,7 +162,6 @@ impl Shell {
                     return;
                 }
                 dot.running = false;
-                // Fewer than seen (fixed elsewhere): the next new one counts from there.
                 dot.seen = Some(dot.seen.map_or(broken, |seen| seen.min(broken)));
                 dot.counted = Some((shown, broken));
                 if let Some(palette) = this.palette.clone() {
@@ -216,13 +175,11 @@ impl Shell {
         self.health_dot.is_lit()
     }
 
-    /// The findings of the page in the active tab, for the tests.
     #[cfg(test)]
     pub(super) fn health_found(&self) -> Option<&[Finding]> {
         self.pane().health()?.found.as_deref()
     }
 
-    /// Opens a note or a file; a note at line `row`.
     fn open_row(&mut self, path: &Path, row: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.open(path, window, cx);
         if row > 0 && self.pane().path.as_deref() == Some(path) {
@@ -231,12 +188,9 @@ impl Shell {
         }
     }
 
-    /// Rewrites one note with `change`. A note open in a tab changes in its editor, as one undo step,
-    /// and is saved; any other is written on disk. False if nothing changed.
     fn fix_note(&mut self, path: &Path, change: impl Fn(&str) -> Option<String>, cx: &mut Context<Self>) -> bool {
         if let Some(tab) = self.panes.iter().position(|pane| pane.path.as_deref() == Some(path)) {
             return self.in_pane(tab, |this| {
-                // What is being typed in it comes first: written after, it would undo the change.
                 this.keep_card(cx);
                 let editor = this.pane().editor.clone();
                 let Some(text) = change(editor.read(cx).text()) else { return false };
@@ -255,10 +209,8 @@ impl Shell {
         true
     }
 
-    /// Relinks every broken link that has a single close name: each note once.
     fn fix_all(&mut self, cx: &mut Context<Self>) {
         let Some(found) = self.pane().health().and_then(|page| page.found.clone()) else { return };
-        // Only what was rewritten counts: a note that could not be changed adds nothing to the message.
         let (mut links, mut notes) = (0, 0);
         for (path, pairs) in health::safe_relinks(&found) {
             if self.fix_note(&path, |text| health::apply_relinks(text, &pairs), cx) {
@@ -301,8 +253,6 @@ impl Shell {
             Fix::KeepCopy(original, copy) => {
                 self.trash(&root, &original, cx);
                 if !original.exists() {
-                    // The trash's « Undo » would put the original back where the copy now stands: the
-                    // name is taken, so it could only fail. Its message goes, and says where the original is.
                     self.toasts.retain(|t| !matches!(&t.undo, Some(Undo::PutBack(_, to)) if *to == original));
                     self.flush(cx);
                     match vault::rename(&copy, &original) {
@@ -322,7 +272,6 @@ impl Shell {
             }
             Fix::Folder(path) => {
                 if let Some(dir) = path.parent() {
-                    // The test platform opens nothing: it records what it would have been asked.
                     #[cfg(test)]
                     self.opened.push(dir.to_path_buf());
                     #[cfg(not(test))]
@@ -346,13 +295,11 @@ impl Shell {
         cx.notify();
     }
 
-    /// The path as the vault shows it: from its root, `/` between folders.
     fn shown_path(&self, path: &Path) -> String {
         let rel = self.vault.as_deref().and_then(|root| path.strip_prefix(root).ok()).unwrap_or(path);
         rel.to_string_lossy().replace('\\', "/")
     }
 
-    /// What a row says, and its fixes.
     fn row_of(&self, finding: &Finding) -> (String, Vec<(String, Fix)>) {
         let open = || tr("Open", "Ouvrir").to_string();
         let trash = || tr("Move to the trash", "Mettre à la corbeille").to_string();
@@ -361,7 +308,6 @@ impl Shell {
             Finding::BrokenLink { note, row, target, closest } => {
                 let mut fixes = vec![(open(), Fix::Open(note.clone(), *row))];
                 let what = format!("{} · [[{target}]] · {} {}", name(note), tr("line", "ligne"), row + 1);
-                // A missing picture is not a note to write, and without its brackets it shows nothing.
                 if logic::files::is_image(Path::new(target)) {
                     return (what, fixes);
                 }
@@ -445,9 +391,6 @@ impl Shell {
         }
     }
 
-    /// The page: its head ("12 to look at", the "Fix all" button), then the findings by kind, each kind
-    /// folded or not, each row with its fixes. Debug selectors: `health-kind-{kind}`, `health-row-{kind}-{i}`,
-    /// `health-fix-{kind}-{i}-{j}`, `health-fix-all`.
     pub(super) fn render_health(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = self.theme;
         let Some(page) = self.pane().health() else {
@@ -562,8 +505,6 @@ impl Shell {
     }
 }
 
-/// What the scan needs to know of a file that is not a note. A table, a base, or an SVG that is a Stacks
-/// diagram (`read`: its text is read to tell), is a document of its own, never unused.
 fn kind_of(path: &Path, read: bool) -> FileKind {
     let diagram = || {
         path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"))
@@ -578,12 +519,10 @@ fn kind_of(path: &Path, read: bool) -> FileKind {
     }
 }
 
-/// The templates folder answers no link, as `wiki_dir` says.
 fn link_dirs(root: &Path, dirs: &[PathBuf]) -> Vec<PathBuf> {
     dirs.iter().filter(|dir| !vault::in_templates(root, &dir.join("x"))).cloned().collect()
 }
 
-/// The broken links the palette's dot counts, from the index alone: no file is read.
 fn broken_count(root: &Path, notes: &[Note], images: &[PathBuf], dirs: &[PathBuf]) -> usize {
     let files: Vec<File> =
         images.iter().map(|path| File { path: path.clone(), bytes: 0, kind: kind_of(path, false) }).collect();
@@ -591,16 +530,11 @@ fn broken_count(root: &Path, notes: &[Note], images: &[PathBuf], dirs: &[PathBuf
     health::broken_count(&health::Vault { notes, files: &files, dirs: &link_dirs(root, dirs), template: &template })
 }
 
-/// The notes with their text, read off the UI thread; one that cannot be read has none, and nothing is said of it.
-// ponytail: all the notes' text is in memory while the page is scanned, 0.1 GB for 20,000 notes, then let go. The
-// scan would take the notes one at a time from the index if that weighs.
 fn with_text(notes: Vec<Note>) -> Vec<Note> {
     let read = |note: Note| Note { body: fs::read_to_string(&note.path).ok().map(Arc::from), ..note };
     notes.into_iter().map(read).collect()
 }
 
-/// The scan, as run off the UI thread: the sizes of the files are read here, the rest is the index. With
-/// it, the dot's count of the same snapshot.
 fn scan(root: &Path, notes: &[Note], images: &[PathBuf], dirs: &[PathBuf]) -> (Vec<Finding>, usize) {
     let files: Vec<File> = images
         .iter()

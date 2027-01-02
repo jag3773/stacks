@@ -1,5 +1,3 @@
-//! Finding the attachments of an import among the files of the vault.
-
 use std::collections::{HashMap, HashSet};
 
 use logic::path::VaultPath;
@@ -10,7 +8,6 @@ use crate::{
     traits::LibraryError,
 };
 
-/// The files of the vault as they are when the import is planned.
 pub(crate) struct Files<'a> {
     library: &'a Library,
     paths: HashSet<VaultPath>,
@@ -27,8 +24,6 @@ impl<'a> Files<'a> {
         Ok(Files { library, paths: all.into_iter().collect(), by_name })
     }
 
-    /// The file of the vault an attachment is: at its path from the folder `base`, never outside the vault,
-    /// else by its name.
     pub fn find(&self, path: &str, base: &VaultPath) -> Option<VaultPath> {
         let path = re!("(?i)^file://").replace(path, "");
         let path = decode_uri(&path).unwrap_or_else(|| path.into_owned());
@@ -41,7 +36,6 @@ impl<'a> Files<'a> {
         if re!("(?i)^https?:").is_match(&path) { None } else { self.named(file_name(&path)) }
     }
 
-    /// The file a link with this name alone reaches.
     pub fn named(&self, name: &str) -> Option<VaultPath> {
         let name = VaultPath::new(name).ok().filter(|name| !name.is_root())?;
         match self.by_name.get(name.name())?.as_slice() {
@@ -54,12 +48,10 @@ impl<'a> Files<'a> {
     }
 }
 
-/// The last part of a path of any system.
 pub(crate) fn file_name(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or_default()
 }
 
-/// A relative path followed from a folder; `None` when it leaves the vault.
 fn inside(base: &VaultPath, path: &str) -> Option<VaultPath> {
     let mut parts: Vec<&str> = base.as_str().split('/').filter(|part| !part.is_empty()).collect();
     for part in path.split(['/', '\\']) {

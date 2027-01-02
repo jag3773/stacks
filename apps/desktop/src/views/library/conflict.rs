@@ -1,5 +1,3 @@
-//! A PDF that changed on the tablet and in the vault: which one to go on with. The other is kept beside it.
-
 use ::library::roundtrip::{ConflictChoice, ConflictInfo, CopyInfo};
 use gpui::{Context, Div, EventEmitter, FocusHandle, Focusable, Window, div, prelude::*};
 use logic::lang::{date_name, number, time_name, tr};
@@ -108,7 +106,6 @@ impl Render for Conflict {
             ("conflict-keep", tr("Keep the vault copy", "Garder celle du coffre"), ConflictChoice::Vault),
             ("conflict-take", tr("Use the tablet copy", "Prendre celle de la tablette"), ConflictChoice::Tablet),
         ];
-        // No main button: neither copy is a better guess, and Enter chooses nothing.
         let buttons = choices.map(|(id, label, choice)| {
             button(id, label, false, false, t)
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(choice)))

@@ -1,5 +1,3 @@
-//! Reading the pieces of a `.bib` file: words, groups, quotes, and values with their macros.
-
 use std::collections::HashMap;
 
 use logic::lang::tr;
@@ -10,15 +8,11 @@ use crate::{
     js::is_space,
 };
 
-/// The text macros may add to one file. A macro made of two of another, thirty times over, would fill the
-/// memory.
 const MOST_MACRO_TEXT: usize = 64 << 20;
 
-/// A `.bib` text read from its start, with the macros defined so far.
 pub struct Reader<'a> {
     pub s: &'a str,
     pub at: usize,
-    /// Where each line starts.
     lines: Vec<usize>,
     pub macros: HashMap<String, String>,
     macro_text: usize,
@@ -29,7 +23,6 @@ pub struct Reader<'a> {
 impl<'a> Reader<'a> {
     pub fn new(text: &'a str) -> Reader<'a> {
         let bytes = text.as_bytes();
-        // A `\r` alone ends a line too, as old Macs wrote them.
         let ends_line = |i: &usize| bytes[*i] == b'\n' || bytes[*i] == b'\r' && bytes.get(i + 1) != Some(&b'\n');
         let lines = std::iter::once(0).chain((0..bytes.len()).filter(ends_line).map(|i| i + 1)).collect();
         let macros = MONTHS.iter().map(|month| (month[..3].to_lowercase(), month.to_string())).collect();
@@ -40,7 +33,6 @@ impl<'a> Reader<'a> {
         &self.s[self.at..]
     }
 
-    /// The next byte. Everything BibTeX gives a meaning to is ASCII.
     pub fn byte(&self) -> Option<u8> {
         self.s.as_bytes().get(self.at).copied()
     }
@@ -60,7 +52,6 @@ impl<'a> Reader<'a> {
         self.at += rest.len() - rest.trim_start_matches(is_space).len();
     }
 
-    /// A name, a key or a bare value: everything up to a space or a delimiter.
     pub fn word(&mut self) -> &'a str {
         let rest = self.rest();
         let end = rest.find(|c| is_space(c) || ",#{}()\"=".contains(c)).unwrap_or(rest.len());
@@ -68,7 +59,6 @@ impl<'a> Reader<'a> {
         &rest[..end]
     }
 
-    /// `name =`; nothing is read when it is not there.
     pub fn name(&mut self) -> Option<String> {
         let start = self.at;
         let name = self.word();
@@ -80,7 +70,6 @@ impl<'a> Reader<'a> {
         None
     }
 
-    /// A line that starts an entry begins after the line end at `at`.
     pub fn entry_after(&self, at: usize) -> bool {
         let blank = |s: &'a str| s.trim_start_matches([' ', '\t']);
         let Some(line) = self.s.get(at + 1..) else { return false };
@@ -89,7 +78,6 @@ impl<'a> Reader<'a> {
         after.len() < kind.len() && blank(after).starts_with(['{', '('])
     }
 
-    /// The inside of the `{group}` or `"quote"` at the reader. It is not closed when an entry starts first.
     pub fn delimited(&mut self) -> Result<&'a str, String> {
         let bytes = self.s.as_bytes();
         let start = self.at;
@@ -98,7 +86,6 @@ impl<'a> Reader<'a> {
         let mut at = start + 1;
         while let Some(b) = bytes.get(at) {
             match b {
-                // What is escaped is not a delimiter; a line end after `\` still ends its line.
                 b'\\' if !matches!(bytes.get(at + 1), Some(b'\n' | b'\r')) => at += 1,
                 b'{' => depth += 1,
                 b'}' => depth -= 1,
@@ -119,8 +106,6 @@ impl<'a> Reader<'a> {
         Err(fill(problem, &[&self.line(start).to_string()]))
     }
 
-    /// A value: groups, quotes, numbers and macros joined with `#`. A macro that is not defined is kept as
-    /// text, and `unknown` hears of it.
     pub fn value(&mut self, unknown: &mut Vec<String>) -> Result<String, String> {
         let mut out = String::new();
         loop {

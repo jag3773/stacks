@@ -1,5 +1,3 @@
-//! Adding a source: what « Add source » and « New reference » ask of the library.
-
 use ::library::{
     library::{Added, KeyInputs, Sought as Same},
     manual::manual_reference,
@@ -18,15 +16,12 @@ use crate::views::library::{
 };
 use ::library::{identifiers::IdentifierKind, metadata::http::SourceError, settings::setting_path};
 
-/// What a lookup came to.
 enum Looked {
     Here(VaultPath),
     Found(Box<Found>),
-    /// No service has it, or none answered.
     Nothing(Vec<SourceFailure>),
 }
 
-/// A source just filed: its note, its citekey, and what was done.
 struct Filed {
     note: VaultPath,
     citekey: String,
@@ -34,11 +29,8 @@ struct Filed {
 }
 
 enum Origin {
-    /// The library had it.
     There,
-    /// The text its note was made with.
     New(String),
-    /// A file of the inbox went with it.
     File,
 }
 
@@ -46,7 +38,6 @@ async fn look_up(shelf: Arc<Shelf>, sought: Sought) -> Result<Looked, LibraryErr
     let library = &shelf.library;
     let result = match &sought {
         Sought::Known(id) => {
-            // Without the network if the library has it already.
             if let Some(note) = library.find_identified(id)? {
                 return Ok(Looked::Here(note));
             }
@@ -76,7 +67,6 @@ async fn look_up(shelf: Arc<Shelf>, sought: Sought) -> Result<Looked, LibraryErr
     Ok(Looked::Found(Box::new(Found { data, path, properties, silent: silent(&result.failed) })))
 }
 
-/// `Crossref did not answer: no answer in time`.
 pub(super) fn silent(failed: &[SourceFailure]) -> String {
     let said = failed.iter().map(|f| format!("{} {} {}", f.source, tr("did not answer:", "n'a pas répondu :"), f.why));
     said.collect::<Vec<_>>().join(" · ")
@@ -103,7 +93,6 @@ fn nothing(typed: &str, failed: &[SourceFailure]) -> String {
 }
 
 impl Shell {
-    /// « Add source », with the identifier of the clipboard if it holds one.
     pub(super) fn add_source(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shelf_or_say(cx).is_none() {
             return;
@@ -167,12 +156,10 @@ impl Shell {
         });
     }
 
-    /// « New reference », with what was typed elsewhere: an identifier or a title, and an author.
     pub(super) fn new_reference(&mut self, typed: &str, author: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.describe_source(&Known::typed(typed, author), None, window, cx);
     }
 
-    /// The same, for a `file` of the inbox that goes with the source.
     pub(super) fn describe_source(
         &mut self,
         known: &Known,
@@ -200,7 +187,6 @@ impl Shell {
                 this.close_dialog(window, cx);
                 this.open_source(note, window, cx);
             }
-            // It came from the inbox, where the next file waits.
             NewReferenceEvent::Cancel if file.is_some() => this.show_inbox(window, cx),
             NewReferenceEvent::Cancel => this.close_dialog(window, cx),
         })
@@ -208,7 +194,6 @@ impl Shell {
         self.show_dialog(&view, window, cx);
     }
 
-    /// Makes the note of a source and opens it. The step the dialog is then in: it closes once the note is there.
     fn file_source(
         &mut self,
         dialog: gpui::EntityId,
@@ -218,7 +203,6 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Step {
         let Some(shelf) = self.shelf_or_say(cx) else { return Step::Idle };
-        // The source that takes the file may be one that is open.
         if attached.is_some() && !self.ready_for_library(None, cx) {
             return Step::Idle;
         }
@@ -266,9 +250,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // Whoever closed the dialog does something else by now: the note does not take the page.
         let awaited = self.shows_dialog(dialog);
-        // Nothing was made: what was typed by hand stays, to be corrected, and says which note has the source.
         if let (Origin::There, true, Some(form)) = (&filed.origin, awaited, self.dialog_of::<NewReference>()) {
             return form.update(cx, |form, cx| form.is_there(filed.note, &filed.citekey, cx));
         }

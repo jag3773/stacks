@@ -1,5 +1,3 @@
-//! Citekeys, ported from the plugin's `citekey.test.ts`.
-
 use library::citekey::{
     CitekeyInput, disambiguate, family_from_full_name, generate_citekey, parse_pattern, title_words,
 };
@@ -11,7 +9,6 @@ fn key(title: &str, authors: &[&str], year: Option<i32>, pattern: &str) -> Strin
     generate_citekey(&CitekeyInput { title, authors: &authors, year }, pattern).unwrap()
 }
 
-/// The keys expected are what Better BibTeX gives.
 macro_rules! citekeys {
     ($($name:ident: $title:expr, $authors:expr, $year:expr, $expected:expr;)*) => {$(
         #[test]
@@ -55,7 +52,6 @@ fn other_patterns() {
     let of = |pattern| key("The Forgotten Ways", &["Hirsch", "Catchim"], Some(2006), pattern);
     assert_eq!(of("auth + year"), "Hirsch2006");
     assert_eq!(of("authors(2).lower + '_' + veryshorttitle"), "hirschcatchim_Forgotten");
-    // Modifiers apply to their own term only, as in Better BibTeX.
     assert_eq!(of("auth.upper + title"), "HIRSCHForgottenWays");
 }
 
@@ -81,7 +77,6 @@ fn disambiguate_like_better_bibtex() {
 
 #[test]
 fn suffixes_go_on_past_z_and_end() {
-    // `k` and the 26 one-letter suffixes are taken.
     assert_eq!(disambiguate("k", |k| k.len() < 3).unwrap(), "kaa");
     assert!(disambiguate("k", |_| true).is_err());
 }

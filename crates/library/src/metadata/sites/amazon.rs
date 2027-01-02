@@ -1,5 +1,3 @@
-//! Amazon's page of a book.
-
 use scraper::Selector;
 
 use super::description;
@@ -13,7 +11,6 @@ use crate::{
     },
 };
 
-/// "Label : value" rows, their labels in lower case.
 fn labelled_rows(page: &Page, rows: &Selector, label: &Selector) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     for row in page.all(rows).take(200) {
@@ -31,7 +28,6 @@ fn labelled_rows(page: &Page, rows: &Selector, label: &Selector) -> Vec<(String,
 
 pub fn read(page: &Page) -> Found {
     let title = page.line(sel!("#productTitle")).or_else(|| page.line(sel!("#ebooksProductTitle")));
-    // Each person of the byline, with a role such as "Translator"; none for most authors.
     let mut people: Vec<(String, String)> = Vec::new();
     for el in page.all(sel!("#bylineInfo .author")).take(200) {
         let text = |selector| el.select(selector).next().and_then(line);
@@ -49,7 +45,6 @@ pub fn read(page: &Page) -> Found {
 
     let details = labelled_rows(page, sel!("#detailBullets_feature_div li"), sel!(".a-text-bold"));
     let detail = |label: &str| details.iter().find(|(k, _)| k == label).map(|(_, v)| v.clone());
-    // Older pages write "Publisher : Ballantine Books; 1st edition (May 4, 2021)".
     let publisher_row = detail("publisher");
     let publisher = publisher_row.as_deref().map(|row| {
         let name = row.split(';').next().unwrap_or(row);
@@ -73,7 +68,6 @@ pub fn read(page: &Page) -> Found {
     Found {
         kind: is_book.then(|| "book".to_string()),
         title: title.map(|t| format.replace(&t, "").to_string()).filter(|t| !t.is_empty()),
-        // Without an author in the byline, the layers after this one may have one.
         authors: with_role(&|role| role.is_empty() || role.contains("author")),
         editors: with_role(&|role| role.contains("editor")),
         translators: with_role(&|role| role.contains("translator")),

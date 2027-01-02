@@ -1,5 +1,3 @@
-//! The library's list and its inbox: opened from the side panel, with how much each holds.
-
 use ::library::{
     bases::create_library_base,
     settings::{Settings, setting_path},
@@ -10,19 +8,15 @@ use store::VaultPath;
 use super::*;
 use crate::views::library::{ask::Ask, dialog::Step};
 
-/// How many sources there are, and how many files wait. Both are counted on the disk, one count at a time; the last
-/// ones stay while they are.
 #[derive(Default)]
 pub(super) struct Counts {
     pub(super) sources: Option<usize>,
     pub(super) inbox: Option<usize>,
-    /// The state of the index they were counted in, and the settings.
     of: Option<(u64, Arc<Settings>)>,
     counting: bool,
 }
 
 impl Shell {
-    /// Counts again if the vault or the settings changed.
     pub(super) fn count_library(&mut self, cx: &mut Context<Self>) {
         let Some(shelf) = self.library.shelf.clone() else { return };
         let (state, settings) = (self.indexing.state, shelf.library.settings());
@@ -35,7 +29,6 @@ impl Shell {
         let own = shelf.clone();
         cx.spawn(async move |this, cx| {
             let count = async move {
-                // Those with a citekey, as in the list.
                 let keyed = |note: &VaultPath| !own.library.citekey_of(note).is_empty();
                 let sources = own.library.reference_files().ok().map(|files| files.iter().filter(|n| keyed(n)).count());
                 (sources, own.inbox.items().ok().map(|items| items.len()))
@@ -53,7 +46,6 @@ impl Shell {
                     this.reread_inbox(cx);
                     cx.notify();
                 }
-                // What changed meanwhile.
                 this.count_library(cx);
             })
             .ok();
@@ -61,7 +53,6 @@ impl Shell {
         .detach();
     }
 
-    /// The `.base` file the settings name as the library's list. It may be gone.
     pub(super) fn library_list(&self) -> Option<PathBuf> {
         let shelf = self.library.shelf.as_ref()?;
         Some(shelf.index().vault().absolute(&setting_path(&shelf.library.settings().library_base)?))
@@ -71,7 +62,6 @@ impl Shell {
         self.pane().file().is_some_and(|file| Some(&file.path) == self.library_list().as_ref())
     }
 
-    /// Opens the library's list, or offers to make it.
     pub(super) fn show_library(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shelf_or_say(cx).is_none() {
             return;
@@ -94,13 +84,11 @@ impl Shell {
         self.question(title, &lines, tr("Create the list", "Créer la liste"), make, window, cx);
     }
 
-    /// Makes the library's list, from the folder and the properties of the settings, and opens it.
     pub(super) fn create_library_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(shelf) = self.shelf_or_say(cx) else { return };
         let make = |shelf: Arc<Shelf>| async move {
             let turn = shelf.library.exclusive().await?;
             let path = create_library_base(&turn)?;
-            // It says what the settings say: they only take its name.
             turn.change_settings(|settings| settings.adopt_base(path.as_str(), None, true))?;
             Ok(shelf.index().vault().absolute(&path))
         };

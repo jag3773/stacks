@@ -30,7 +30,7 @@
 
 ## Search the vault
 
-`Ctrl + Shift + F` (or the rail's icon with lines and a magnifier) shows the search of the whole vault in the panel. If the note's search bar is open, it starts from its search.
+`Ctrl + Shift + F` (or the icon with lines and a magnifier, in the panel or the rail) shows the search of the whole vault in the panel. If the note's search bar is open, it starts from its search.
 
 - It takes the same options as the bar: `Alt + C`, `Alt + W`, `Alt + R`, or the `Aa`, `“ab”` and `.*` buttons.
 - Under the count of matches and notes, each note lists its matches, one line each, with the line number and the match marked. A note's header folds its matches.
@@ -42,15 +42,15 @@
 The same search finds text inside the documents of the vault: PDF, EPUB, Word (`.docx`), OpenDocument text (`.odt`), PowerPoint (`.pptx`) and Excel (`.xlsx`).
 
 - Documents come under the notes. Each lists its passages with their page: `p. 12`. For slides and workbooks, it is the number of the slide or sheet. Ebooks and Word files have no page numbers.
-- A phrase is found when it runs over a line or a page, when a hyphen cuts a word at the end of a line, and whether its quotes are straight or curly. Accents count, as in the notes.
+- A phrase is found when it runs over a line or a page, when a hyphen cuts a word at the end of a line, and whether its quotes are straight or curly. Letters joined in one sign, as in “oﬃce”, can be pasted from a document: they are searched as “office”. Accents count, as in the notes.
 - `Enter` or a click opens the document in your system's reader. Stacks cannot tell that reader the page, so go to the one shown.
 - The book button on a document's header opens its reference note, or the first note that links to it.
 - **Replace** never touches a document.
 - A very common word lists the first 200 passages of each document, and 5,000 in all.
 
-Stacks reads each document once, in the background, when you open the vault or add a file. The panel says how far it is, and you can already search what was read. A large library takes some minutes the first time. After that only new and changed files are read, and a file you rename or move is not read again. The text is kept in the cache folder of your system, never in the vault.
+Stacks reads each document once, in the background, when you open the vault or add a file. The panel says how far it is, and you can already search what was read. A large library takes some minutes the first time. After that only new and changed files are read, and a file you rename or move is not read again. A file that changed is found again once its new text is read. The text is kept in the cache folder of your system, never in the vault.
 
-If some documents cannot be searched, a line under the count says how many. Click it to see which, and why: a scan without text (put it through a text recognition program first), a password, a damaged file, or one larger than 512 MB. If it says that PDFium is missing, this copy of Stacks was built without the part that reads PDFs: see [how to build it](https://github.com/jag3773/stacks#build-it).
+If some documents cannot be searched, a line under the count says how many. Click it to see which, and why: a scan without text (put it through a text recognition program first), a password, a damaged or encrypted file, or one larger than 512 MB. The same line counts the documents that are searched only in part: a slide, a sheet or a chapter is missing from the file, is damaged or encrypted, or is too large to read. The rest of such a document is found as usual. If it says that PDFium is missing, this copy of Stacks was built without the part that reads PDFs: see [how to build it](https://github.com/jag3773/stacks#build-it).
 
 ## Replace in the vault
 

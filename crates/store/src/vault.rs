@@ -1,5 +1,3 @@
-//! Vault: a folder of `.md` files, plus the app's small config.
-
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -20,15 +18,12 @@ use crate::{
     fs::{rename_new, respell, same_file},
 };
 
-/// Folder offered for a first vault: `Notes` in the user's Documents, or
-/// in their home folder if they have no Documents.
 pub fn default_vault() -> Option<PathBuf> {
     let home = platform::config::home()?;
     let documents = home.join("Documents");
     Some(if documents.is_dir() { documents } else { home }.join("Notes"))
 }
 
-/// A path as shown: the home folder shortened to `~` outside Windows.
 pub fn shown(path: &Path) -> String {
     let home = platform::config::home();
     match home.as_deref().and_then(|home| path.strip_prefix(home).ok()) {
@@ -46,7 +41,6 @@ pub fn stem(path: &Path) -> String {
     path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-/// The names of the templates folder, at the vault root (ignoring case and accents).
 const TEMPLATE_DIRS: [&str; 2] = ["templates", "modeles"];
 
 fn is_template_dir(name: &str) -> bool {
@@ -54,15 +48,12 @@ fn is_template_dir(name: &str) -> bool {
     TEMPLATE_DIRS.contains(&name.as_str())
 }
 
-/// The vault's templates folder: `Templates` or `Modèles`, among its folders.
 pub fn template_dir(root: &Path, dirs: &[PathBuf]) -> Option<PathBuf> {
     dirs.iter()
         .find(|d| d.parent() == Some(root) && d.file_name().is_some_and(|n| is_template_dir(&n.to_string_lossy())))
         .cloned()
 }
 
-/// The note is a template: it is in the templates folder, however deep under it. A template
-/// is neither in the graph nor in tags and links: its `{{words}}` are not links.
 pub fn in_templates(root: &Path, path: &Path) -> bool {
     let Ok(rel) = path.strip_prefix(root) else {
         return false;
@@ -72,7 +63,6 @@ pub fn in_templates(root: &Path, path: &Path) -> bool {
         && parts.next().is_some_and(|first| is_template_dir(&first.as_os_str().to_string_lossy()))
 }
 
-/// The daily note template among the templates: the one called `Daily`, `Journal`, `Today`, `Note du jour`…
 pub fn daily_template(templates: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
     let named: Vec<(PathBuf, String)> = templates
         .into_iter()
@@ -84,25 +74,18 @@ pub fn daily_template(templates: impl IntoIterator<Item = PathBuf>) -> Option<Pa
     logic::daily::pick(named.iter().map(|(path, name)| (path.clone(), name.as_str())))
 }
 
-/// Path of `path` relative to the vault, with `/` even on Windows.
 pub fn rel(root: &Path, path: &Path) -> String {
     path.strip_prefix(root).unwrap_or(path).to_string_lossy().replace('\\', "/")
 }
 
-/// True the first time this folder is entered. A symbolic link that points back up to a
-/// parent folder (or two links to the same one) must neither loop nor duplicate notes.
 fn first_visit(visited: &mut HashSet<PathBuf>, dir: &Path) -> bool {
     visited.insert(fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf()))
 }
 
-/// The entry is a folder, link followed. Its type comes with the folder listing: the disk
-/// is queried only for a link, not once per file in the vault.
 fn is_dir(entry: &fs::DirEntry) -> bool {
     entry.file_type().is_ok_and(|kind| kind.is_dir() || (kind.is_symlink() && entry.path().is_dir()))
 }
 
-/// The date and size of a plain file, link followed: those of what the link points to, which is what a
-/// save writes. `None` for a pipe or a device, whose reader would wait for ever, and for a link to nothing.
 fn plain_file(entry: &fs::DirEntry) -> Option<fs::Metadata> {
     let kind = entry.file_type().ok()?;
     if !(kind.is_file() || kind.is_symlink()) {
@@ -112,9 +95,6 @@ fn plain_file(entry: &fs::DirEntry) -> Option<fs::Metadata> {
     meta.ok().filter(|meta| meta.is_file())
 }
 
-/// Fingerprint of the vault's state: the paths of its notes, the other files it shows and its folders,
-/// and the date of each file. It changes as soon as another program touches it, without
-/// reading a single file.
 pub fn fingerprint(root: &Path) -> u64 {
     let mut seen = Vec::new();
     let mut visited = HashSet::new();
@@ -131,23 +111,19 @@ pub fn fingerprint(root: &Path) -> u64 {
                     seen.push((path.clone(), None));
                     dirs.push(path);
                 }
-            } else if path.extension().is_some_and(|e| e == "md") || is_file_shown(&path) {
-                // Another program adding an attachment, or rewriting the open table or diagram, must be seen.
-                if let Some(meta) = plain_file(&entry) {
-                    seen.push((path, meta.modified().ok()));
-                }
+            } else if (path.extension().is_some_and(|e| e == "md") || is_file_shown(&path))
+                && let Some(meta) = plain_file(&entry)
+            {
+                seen.push((path, meta.modified().ok()));
             }
         }
     }
-    // The order in which a folder is read is not guaranteed.
     seen.sort();
     let mut hasher = DefaultHasher::new();
     seen.hash(&mut hasher);
     hasher.finish()
 }
 
-/// A vault change worth rereading the disk for: not a mere read,
-/// and not a hidden file or folder (`.trash`, `.git`…).
 fn matters(root: &Path, event: &Event) -> bool {
     let hidden = |path: &PathBuf| {
         path.strip_prefix(root)
@@ -156,17 +132,11 @@ fn matters(root: &Path, event: &Event) -> bool {
     !event.kind.is_access() && (event.paths.is_empty() || !event.paths.iter().all(hidden))
 }
 
-/// The watch on a vault: dropping it stops it.
 pub type Watching = RecommendedWatcher;
 
-/// Asks the system to report any change in the vault: `changed` is raised
-/// as soon as there is one. `None` if the system cannot do it (inotify limit
-/// reached, network folder): the caller then rereads the vault at regular intervals.
-/// Watching stops when the result is dropped.
 pub fn watch(root: &Path, changed: Arc<Signal>) -> Option<Watching> {
     let base = root.to_path_buf();
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<Event>| {
-        // A system error: events may have been lost, better reread.
         if event.map_or(true, |e| matters(&base, &e)) {
             changed.raise();
         }
@@ -176,22 +146,13 @@ pub fn watch(root: &Path, changed: Arc<Signal>) -> Option<Watching> {
     Some(watcher)
 }
 
-/// All the vault's notes (recursive, hidden folders ignored), most recent first, all its folders, even empty,
-/// and its other files: images and tables. The notes of `known` whose date has not changed are not reread.
 pub fn rescan(root: &Path, known: &[Note]) -> (Vec<Note>, Vec<PathBuf>, Vec<PathBuf>) {
     let (notes, dirs, images, _) = rescan_full(root, known);
     (notes, dirs, images)
 }
 
-/// Folders that could not be listed and notes that could not be read, and why. `InvalidData`: a note that is
-/// not UTF-8 text.
 pub type Unreadable = Vec<(PathBuf, io::ErrorKind)>;
 
-/// Like `rescan`, with the folders that could not be listed and why: the root itself when the whole
-/// vault cannot be read. A folder inside one of them is not reached, so not reported.
-///
-/// A note that could not be read is there too, and among the notes with an empty text: it is not an empty
-/// note, and nothing may offer to throw it away or write over it as one.
 pub fn rescan_full(root: &Path, known: &[Note]) -> (Vec<Note>, Vec<PathBuf>, Vec<PathBuf>, Unreadable) {
     let mut unreadable = Vec::new();
     let known: HashMap<&Path, &Note> = known.iter().map(|n| (n.path.as_path(), n)).collect();
@@ -232,10 +193,7 @@ pub fn rescan_full(root: &Path, known: &[Note]) -> (Vec<Note>, Vec<PathBuf>, Vec
     let note = |(path, mtime): &(PathBuf, SystemTime)| {
         let template = in_templates(root, path);
         match known.get(path.as_path()) {
-            // Unchanged on disk: reused as is. Without text, it may be a note that could not be read: a
-            // permission given back changes no date.
             Some(old) if old.mtime == *mtime && !old.text().unwrap_or_default().is_empty() => {
-                // Shared lists, nothing reparsed; a template keeps none of them.
                 let mut note = (*old).clone();
                 if template {
                     (note.tags, note.links, note.aliases) = (Arc::from([]), Arc::from([]), Arc::from([]));
@@ -257,37 +215,27 @@ pub fn rescan_full(root: &Path, known: &[Note]) -> (Vec<Note>, Vec<PathBuf>, Vec
     (notes, found, images, unreadable)
 }
 
-/// File or folder name stripped of what a file system or
-/// a wikilink refuses; `None` if nothing is left.
 pub fn clean_name(name: &str) -> Option<String> {
     let name: String = name.chars().filter(|c| !c.is_control() && !r#"/\:*?"<>|#^[]"#.contains(*c)).take(80).collect();
-    // No leading dot (hidden file) nor trailing one (refused by Windows).
     let name = name.trim().trim_matches('.').trim();
     (!name.is_empty()).then(|| name.to_string())
 }
 
-/// The entry of `dir` called `file` (a file name), ignoring case and accent encoding (`name_key`): the file
-/// systems of Windows and macOS do, so a name that differs only by them is taken there, and would be a
-/// trap elsewhere.
 pub fn name_taken(dir: &Path, file: &str) -> Option<PathBuf> {
     called(dir, file).next()
 }
 
-/// Every entry of `dir` that answers to `file`: a disk that tells case apart may hold several.
 fn called(dir: &Path, file: &str) -> impl Iterator<Item = PathBuf> + use<> {
     let want = name_key(file);
     let entries = fs::read_dir(dir).into_iter().flatten().flatten();
     entries.filter(move |entry| name_key(&entry.file_name().to_string_lossy()) == want).map(|entry| entry.path())
 }
 
-/// `to` is the name of something that is not `from` (only the case and accents of its own name may change).
 pub fn taken_by_other(from: &Path, to: &Path) -> bool {
     let Some((dir, file)) = to.parent().zip(to.file_name()) else { return false };
     called(dir, &file.to_string_lossy()).any(|other| other != from && !same_file(&other, from))
 }
 
-/// Moves or renames, never overwriting what already has that name, even if it appeared a moment ago. Only
-/// the case and accents of its own name may change.
 pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
     let taken = || {
         let taken = tr("this name is already taken", "ce nom est déjà pris");
@@ -303,19 +251,14 @@ pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
     moved.map_err(|e| if e.kind() == io::ErrorKind::AlreadyExists { taken() } else { e })
 }
 
-/// Text of a new note called `name`: its title and a blank line to write under it.
 pub fn new_note_text(name: &str) -> String {
     format!("# {name}\n\n")
 }
 
-/// Where the note goes when its title says `title`: the file follows the title only if it did
-/// until now (`synced`). `None`: it keeps its name. The caller still refuses a name that is taken.
 pub fn title_rename(path: &Path, title: &str, synced: bool) -> Option<PathBuf> {
     (synced && stem(path) != title).then(|| path.with_file_name(format!("{title}.md")))
 }
 
-/// Renames a note and returns its path. If its name followed its title, the
-/// first line is rewritten so they stay in step; if that write fails, the rename is undone.
 pub fn rename_note(path: &Path, name: &str) -> io::Result<PathBuf> {
     let to = path.with_file_name(format!("{name}.md"));
     rename(path, &to)?;
@@ -326,14 +269,10 @@ pub fn rename_note(path: &Path, name: &str) -> io::Result<PathBuf> {
     Ok(to)
 }
 
-/// Writes a file that still holds `was`, the text read a moment ago (`None`: there is still no file), and says
-/// whether it did: if not, another program wrote it since, and nothing changed.
 pub fn write_if(path: &Path, was: Option<&str>, text: &str) -> io::Result<bool> {
     write_over(path, was.map(str::as_bytes), text.as_bytes())
 }
 
-/// Replaces the text of a file read a moment ago as `was`. If another program wrote it since, nothing is written
-/// and the error says so.
 pub fn rewrite(path: &Path, was: &str, text: &str) -> io::Result<()> {
     if write_if(path, Some(was), text)? {
         return Ok(());
@@ -341,8 +280,6 @@ pub fn rewrite(path: &Path, was: &str, text: &str) -> io::Result<()> {
     Err(io::Error::other(tr("it changed on the disk meanwhile", "le fichier a changé entre-temps sur le disque")))
 }
 
-/// The note's title was `old` (its former name): its first line becomes `new`, written atomically.
-/// The front matter stays as is: the title is the first line after it.
 pub fn retitle(path: &Path, old: &str, new: &str) -> io::Result<()> {
     let content = fs::read_to_string(path)?;
     let (meta, body) = content.split_at(markdown::front_matter(&content));
@@ -356,17 +293,12 @@ pub fn retitle(path: &Path, old: &str, new: &str) -> io::Result<()> {
     Ok(())
 }
 
-/// Vault file that keeps the icons: one `icon<tab>path` line per item,
-/// the path relative to the vault and written with `/`. It travels with the vault.
 const ICONS: &str = ".stacks-icons";
 
-/// Removes a note that holds nothing but white space, and says whether it did. Anything else, a file
-/// that cannot be read included, stays.
 pub fn remove_if_empty(path: &Path) -> bool {
     fs::read_to_string(path).is_ok_and(|text| text.trim().is_empty()) && fs::remove_file(path).is_ok()
 }
 
-/// The text of the icon file (`None`: there is none), and the icons it says, by path.
 fn read_icons(root: &Path) -> io::Result<(Option<String>, HashMap<PathBuf, String>)> {
     let text = match fs::read_to_string(root.join(ICONS)) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Default::default()),
@@ -380,13 +312,10 @@ fn read_icons(root: &Path) -> io::Result<(Option<String>, HashMap<PathBuf, Strin
     Ok((Some(text), icons))
 }
 
-/// Icons chosen for notes, files and folders of the vault, by path.
 pub fn load_icons(root: &Path) -> io::Result<HashMap<PathBuf, String>> {
     read_icons(root).map(|(_, icons)| icons)
 }
 
-/// Changes the icons as they are on the disk now, and returns them all: a sync, another window or an agent may have
-/// changed others since they were last read. `act` says whether it changed something; it may be called again.
 pub fn change_icons(
     root: &Path,
     act: impl Fn(&mut HashMap<PathBuf, String>) -> bool,
@@ -409,7 +338,6 @@ pub fn change_icons(
     Err(io::Error::other(tr("it changed on the disk meanwhile", "le fichier a changé entre-temps sur le disque")))
 }
 
-/// `from` became `to` (a file, or a folder and what it holds): its icons follow. False if none did.
 pub fn move_icons(icons: &mut HashMap<PathBuf, String>, from: &Path, to: &Path) -> bool {
     if !icons.keys().any(|p| p.starts_with(from)) {
         return false;
@@ -425,13 +353,10 @@ pub fn move_icons(icons: &mut HashMap<PathBuf, String>, from: &Path, to: &Path) 
     true
 }
 
-/// The same on the vault's icon file, for what renames without the app's state.
 pub fn relocate_icons(root: &Path, from: &Path, to: &Path) -> io::Result<()> {
     change_icons(root, |icons| move_icons(icons, from, to)).map(drop)
 }
 
-/// Moves `path` into `dir` under the name `name`, numbered if it is taken. A name taken since it was chosen is refused
-/// by the rename: the next one is tried, so two movers never share a name and nothing is overwritten.
 pub(crate) fn move_as(path: &Path, dir: &Path, name: &std::ffi::OsStr) -> io::Result<PathBuf> {
     let folder = path.symlink_metadata()?.is_dir();
     loop {
@@ -443,21 +368,18 @@ pub(crate) fn move_as(path: &Path, dir: &Path, name: &std::ffi::OsStr) -> io::Re
     }
 }
 
-/// File name (without extension) taken from the first non-empty line.
 pub fn title_of(content: &str) -> String {
     let content = &content[markdown::front_matter(content)..];
     let first = content.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
     clean_name(first.trim().trim_start_matches('#')).unwrap_or_else(|| tr("Untitled", "Sans titre").to_string())
 }
 
-/// `# …` title at the top of the note, as a file name.
 pub fn h1_of(content: &str) -> Option<String> {
     let content = &content[markdown::front_matter(content)..];
     let first = content.lines().find(|l| !l.trim().is_empty())?;
     clean_name(first.trim_start().strip_prefix("# ")?)
 }
 
-/// A dropped item, stored in the vault: where it is, whether it is a folder, how many files it holds.
 #[derive(Debug, PartialEq)]
 pub struct Imported {
     pub to: PathBuf,
@@ -465,7 +387,6 @@ pub struct Imported {
     pub files: usize,
 }
 
-/// A free name in `dir` for a dropped item: a file keeps its extension, a folder's name is whole.
 fn free_name(dir: &Path, name: &std::ffi::OsStr, folder: bool) -> PathBuf {
     let as_path = Path::new(name);
     match (folder, as_path.extension()) {
@@ -476,8 +397,6 @@ fn free_name(dir: &Path, name: &std::ffi::OsStr, folder: bool) -> PathBuf {
     }
 }
 
-/// `free_name`, created empty in the same step (`create_dir` or `create_new`, which fail if the name
-/// exists): a name one asks for is never one somebody else holds.
 fn reserve(dir: &Path, name: &std::ffi::OsStr, folder: bool) -> io::Result<PathBuf> {
     loop {
         let free = free_name(dir, name, folder);
@@ -489,10 +408,6 @@ fn reserve(dir: &Path, name: &std::ffi::OsStr, folder: bool) -> io::Result<PathB
     }
 }
 
-/// Copies `from` to `to`, which exists already, empty (see `reserve`): a file is first written under a
-/// hidden name then renamed over it, so an interrupted copy never leaves a half file, and `clean_up` finds
-/// what it leaves. Returns the number of files copied and of items left out (symbolic links, hidden files,
-/// things other than files).
 fn copy_into(from: &Path, to: &Path, skipped: &mut usize) -> io::Result<usize> {
     if from.is_dir() {
         let mut entries: Vec<_> = fs::read_dir(from)?.flatten().collect();
@@ -523,10 +438,8 @@ fn copy_into(from: &Path, to: &Path, skipped: &mut usize) -> io::Result<usize> {
     copied.map(|()| 1)
 }
 
-/// Copies a file next to itself, under a free name, which it returns. The copy is whole or it is not there.
 pub fn duplicate(file: &Path) -> io::Result<PathBuf> {
     let twin = reserve(file.parent().unwrap_or(Path::new("")), file.file_name().unwrap_or_default(), false)?;
-    // Its own name was free: it is gone, and must not come back empty.
     let gone = twin == file;
     let copied = if gone { Err(io::ErrorKind::NotFound.into()) } else { copy_into(file, &twin, &mut 0) };
     match copied {
@@ -538,9 +451,6 @@ pub fn duplicate(file: &Path) -> io::Result<PathBuf> {
     }
 }
 
-/// Stores in `dir` files and folders from elsewhere (a drop): each under a free name, a
-/// folder with everything it holds except what is hidden or a symbolic link. Returns what was stored and,
-/// for each thing left out, why. A folder is never copied into itself.
 pub fn import(sources: &[PathBuf], dir: &Path) -> (Vec<Imported>, Vec<String>) {
     let (mut done, mut problems) = (Vec::new(), Vec::new());
     for from in sources {
@@ -575,7 +485,6 @@ pub fn import(sources: &[PathBuf], dir: &Path) -> (Vec<Imported>, Vec<String>) {
                         done.push(Imported { to, dir: kind.is_dir(), files });
                     }
                     Err(e) => {
-                        // A half-copied folder goes entirely, and the reserved name of a file: nothing is left behind.
                         let _ = if kind.is_dir() { fs::remove_dir_all(&to) } else { fs::remove_file(&to) };
                         problems.push(format!("{shown} : {e}"));
                     }
@@ -586,7 +495,6 @@ pub fn import(sources: &[PathBuf], dir: &Path) -> (Vec<Imported>, Vec<String>) {
     (done, problems)
 }
 
-/// Saves a pasted image in `dir`, under a free name, and returns that name.
 pub fn save_image(dir: &Path, extension: &str, bytes: &[u8]) -> io::Result<String> {
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let (path, mut file) = create_free(dir, &format!("image-{stamp}"), extension)?;
@@ -597,20 +505,14 @@ pub fn save_image(dir: &Path, extension: &str, bytes: &[u8]) -> io::Result<Strin
     Ok(path.file_name().unwrap_or_default().to_string_lossy().into_owned())
 }
 
-/// How the lines of `text` end, by its first one: what is added to a note ends the same way.
 pub fn line_ending(text: &str) -> &'static str {
     if text.split_once('\n').is_some_and(|(first, _)| first.ends_with('\r')) { "\r\n" } else { "\n" }
 }
 
-/// Appends the line `text` at the bottom of the note named `name` (the daily note), wherever it is
-/// stored in the vault; failing that creates it at the root, titled with its name. Returns its file.
-/// A capture reads only file names, never notes: it stays instant
-/// in a big vault.
 pub fn capture(root: &Path, name: &str, text: &str) -> io::Result<PathBuf> {
     append_line(root, &root.join(format!("{name}.md")), true, text)
 }
 
-/// `capture` in the note of `date`, where the settings of the vault put it.
 pub fn capture_in(
     root: &Path,
     daily: &logic::obsidian::Daily,
@@ -624,7 +526,6 @@ pub fn capture_in(
     append_line(root, &at, !daily.by_path(), text)
 }
 
-/// The line `text` goes in the note `at`, or, with `anywhere`, in the first one found with its name.
 fn append_line(root: &Path, at: &Path, anywhere: bool, text: &str) -> io::Result<PathBuf> {
     let (name, file) = (stem(at), at.file_name().unwrap_or_default().to_string_lossy());
     let mut visited = HashSet::new();
@@ -647,11 +548,9 @@ fn append_line(root: &Path, at: &Path, anywhere: bool, text: &str) -> io::Result
         }
     }
     let path = found.unwrap_or_else(|| at.to_path_buf());
-    // A pipe or a folder with the name of the note: reading the first would wait for ever.
     if fs::metadata(&path).is_ok_and(|meta| !meta.is_file()) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    // Again when another program writes it in between: the line then goes below what that one wrote.
     loop {
         let was = match fs::read_to_string(&path) {
             Ok(was) => Some(was),
@@ -663,7 +562,6 @@ fn append_line(root: &Path, at: &Path, anywhere: bool, text: &str) -> io::Result
         if !body.ends_with('\n') {
             body.push_str(end);
         }
-        // A list line, unless it is already written that way (`- [ ] …`).
         let text = text.trim();
         body.push_str(&if text.starts_with("- ") { format!("{text}{end}") } else { format!("- {text}{end}") });
         if write_over(&path, was.as_deref().map(str::as_bytes), body.as_bytes())? {
@@ -672,15 +570,6 @@ fn append_line(root: &Path, at: &Path, anywhere: bool, text: &str) -> io::Result
     }
 }
 
-/// Saves the note and returns its path; a new note is created in `dir`. If `synced` (the file name already
-/// followed the title), the file is renamed when the title changes, unless the new name is already taken:
-/// it then keeps its name.
-///
-/// The text goes into the file as it is called now, and the file is renamed next. The other way round,
-/// writing the new name then deleting the old one, would delete the note on a disk where both are one file.
-///
-/// `was` is what the file held when it was last read, `None` when it was gone. `Ok(None)`: another program wrote it
-/// since, its text is there and this one is not. Read it, merge, and save again.
 pub fn save(
     dir: &Path,
     current: Option<&Path>,
@@ -694,10 +583,8 @@ pub fn save(
             let target = create_free(dir, &title, "md")?.0;
             match write_over(&target, Some(b""), content.as_bytes()) {
                 Ok(true) => return Ok(Some(target)),
-                // Another program wrote in it already: it is its own.
                 Ok(false) => continue,
                 Err(e) => {
-                    // A name reserved for a new note is not left empty behind a failed write.
                     remove_if_empty(&target);
                     return Err(e);
                 }
@@ -711,7 +598,6 @@ pub fn save(
     if !write_over(path, was.map(str::as_bytes), content.as_bytes())? {
         return Ok(None);
     }
-    // The text is safe: a rename that fails leaves it under the old name, and the next save tries again.
     match target {
         Some(target) if rename(path, &target).is_ok() => Ok(Some(target)),
         _ => Ok(Some(path.to_path_buf())),
@@ -728,39 +614,34 @@ mod tests {
         let root = TempDir::new("capture");
         fs::create_dir_all(root.join("Journal")).unwrap();
         fs::create_dir_all(root.join(".trash")).unwrap();
-        // No daily note: it is created at the root, titled with its name.
-        let made = capture(&root, "2026-10-10", "appeler Léa").unwrap();
+        let made = capture(&root, "2026-10-10", "call Zoë").unwrap();
         assert_eq!(made, root.join("2026-10-10.md"));
-        assert_eq!(fs::read_to_string(&made).unwrap(), "# 2026-10-10\n\n- appeler Léa\n");
-        // The next one goes below; a line already written as a list stays as is.
-        capture(&root, "2026-10-10", "- [ ] acheter du pain").unwrap();
-        assert_eq!(fs::read_to_string(&made).unwrap(), "# 2026-10-10\n\n- appeler Léa\n- [ ] acheter du pain\n");
-        // The daily note stored in a folder is found; the one in the trash is not.
+        assert_eq!(fs::read_to_string(&made).unwrap(), "# 2026-10-10\n\n- call Zoë\n");
+        capture(&root, "2026-10-10", "- [ ] buy bread").unwrap();
+        assert_eq!(fs::read_to_string(&made).unwrap(), "# 2026-10-10\n\n- call Zoë\n- [ ] buy bread\n");
         let filed = root.join("Journal/2026-10-11.md");
-        fs::write(&filed, "# 2026-10-11\n\nsans fin de ligne").unwrap();
-        fs::write(root.join(".trash/2026-10-11.md"), "jetée").unwrap();
-        assert_eq!(capture(&root, "2026-10-11", "une idée").unwrap(), filed);
-        assert_eq!(fs::read_to_string(&filed).unwrap(), "# 2026-10-11\n\nsans fin de ligne\n- une idée\n");
-        assert_eq!(fs::read_to_string(root.join(".trash/2026-10-11.md")).unwrap(), "jetée");
+        fs::write(&filed, "# 2026-10-11\n\nno line ending").unwrap();
+        fs::write(root.join(".trash/2026-10-11.md"), "thrown away").unwrap();
+        assert_eq!(capture(&root, "2026-10-11", "an idea").unwrap(), filed);
+        assert_eq!(fs::read_to_string(&filed).unwrap(), "# 2026-10-11\n\nno line ending\n- an idea\n");
+        assert_eq!(fs::read_to_string(root.join(".trash/2026-10-11.md")).unwrap(), "thrown away");
     }
 
     #[test]
     fn a_name_is_taken_whatever_its_case() {
         let root = TempDir::new("taken");
-        fs::create_dir_all(root.join("Dossier")).unwrap();
+        fs::create_dir_all(root.join("Folder")).unwrap();
         fs::write(root.join("Plan.md"), "# Plan\n\n").unwrap();
         assert_eq!(name_taken(&root, "plan.MD"), Some(root.join("Plan.md")));
-        assert_eq!(name_taken(&root, "dossier"), Some(root.join("Dossier")));
-        assert_eq!((name_taken(&root, "Autre.md"), name_taken(&root.join("absent"), "x")), (None, None));
-        // Another file refuses the name, even in other letters; the file itself may change case.
+        assert_eq!(name_taken(&root, "folder"), Some(root.join("Folder")));
+        assert_eq!((name_taken(&root, "Other.md"), name_taken(&root.join("absent"), "x")), (None, None));
         fs::write(root.join("B.md"), "").unwrap();
         assert!(rename(&root.join("B.md"), &root.join("pLAN.md")).is_err());
         rename(&root.join("B.md"), &root.join("b.md")).unwrap();
         assert!(root.join("b.md").exists());
-        // The title renames the file only while it follows it; the empty-ish names stay as they are.
         let path = root.join("Plan.md");
-        assert_eq!(title_rename(&path, "Autre", true), Some(root.join("Autre.md")));
-        assert_eq!((title_rename(&path, "Autre", false), title_rename(&path, "Plan", true)), (None, None));
+        assert_eq!(title_rename(&path, "Other", true), Some(root.join("Other.md")));
+        assert_eq!((title_rename(&path, "Other", false), title_rename(&path, "Plan", true)), (None, None));
         assert_eq!(new_note_text("Plan"), "# Plan\n\n");
     }
 
@@ -768,33 +649,30 @@ mod tests {
     fn free_names_are_numbered_and_reserved() {
         let root = TempDir::new("free");
         assert_eq!(free_path(&root, "Note", "md"), root.join("Note.md"));
-        // Reserved at once: the next asker gets the next number; case is ignored.
         let (first, _) = create_free(&root, "Note", "md").unwrap();
         let (second, _) = create_free(&root, "note", "MD").unwrap();
         let (third, _) = create_free(&root, "Note", "md").unwrap();
         assert_eq!((first, second, third), (root.join("Note.md"), root.join("note 2.MD"), root.join("Note 3.md")));
-        assert_eq!(free_path(&root, "Dossier", ""), root.join("Dossier"));
-        // A new note takes the number, and a failed write leaves no empty file behind.
-        fs::write(root.join("Idée.md"), "# Idée\n").unwrap();
-        let made = save(&root, None, None, false, "# Idée\nautre").unwrap().unwrap();
-        assert_eq!(made, root.join("Idée 2.md"));
-        refuse_writes(&root.join("Idée 3.md"), true);
-        assert!(save(&root, None, None, false, "# Idée\nencore").is_err());
-        refuse_writes(&root.join("Idée 3.md"), false);
-        assert!(!root.join("Idée 3.md").exists());
+        assert_eq!(free_path(&root, "Folder", ""), root.join("Folder"));
+        fs::write(root.join("Café.md"), "# Café\n").unwrap();
+        let made = save(&root, None, None, false, "# Café\nother").unwrap().unwrap();
+        assert_eq!(made, root.join("Café 2.md"));
+        refuse_writes(&root.join("Café 3.md"), true);
+        assert!(save(&root, None, None, false, "# Café\nagain").is_err());
+        refuse_writes(&root.join("Café 3.md"), false);
+        assert!(!root.join("Café 3.md").exists());
     }
 
     #[test]
     fn derives_titles() {
-        assert_eq!(title_of("\n# Courses: lundi\nlait"), "Courses lundi");
+        assert_eq!(title_of("\n# Groceries: monday\nmilk"), "Groceries monday");
         assert_eq!(title_of("  [[x]] / y  "), "x  y");
-        assert_eq!(title_of("\n\n"), "Sans titre");
-        assert_eq!(title_of("# .."), "Sans titre");
-        assert_eq!(h1_of("\n# Courses: lundi\n"), Some("Courses lundi".into()));
-        assert_eq!((h1_of("## Sous-titre"), h1_of("texte"), h1_of("# ")), (None, None, None));
+        assert_eq!(title_of("\n\n"), "Untitled");
+        assert_eq!(title_of("# .."), "Untitled");
+        assert_eq!(h1_of("\n# Groceries: monday\n"), Some("Groceries monday".into()));
+        assert_eq!((h1_of("## Subtitle"), h1_of("text"), h1_of("# ")), (None, None, None));
     }
 
-    /// What another program wrote since the note was read is not written over, nor is a note it made again.
     #[test]
     fn a_save_over_another_program_s_writes_nothing() {
         let root = TempDir::new("save-over");
@@ -806,7 +684,6 @@ mod tests {
         assert!(rewrite(&a, "# A\n", "# A\nours\n").is_err());
         assert_eq!(fs::read_to_string(&a).unwrap(), "# A\ntheirs\n");
         assert_eq!(save(&root, Some(&a), Some("# A\ntheirs\n"), true, "# A\nboth\n").unwrap(), Some(a.clone()));
-        // Deleted elsewhere: it is made again, if it was known to be gone.
         fs::remove_file(&a).unwrap();
         assert_eq!(save(&root, Some(&a), Some("# A\nboth\n"), true, "# A\nmore\n").unwrap(), None);
         assert_eq!(save(&root, Some(&a), None, true, "# A\nmore\n").unwrap(), Some(a.clone()));
@@ -819,44 +696,36 @@ mod tests {
         let root = TempDir::new("test");
         let a = save(&root, None, None, true, "# A\n").unwrap().unwrap();
         assert_eq!(a, root.join("A.md"));
-        // New note with the same title: no overwrite.
         assert_eq!(save(&root, None, None, true, "# A\n").unwrap().unwrap(), root.join("A 2.md"));
-        // The title changes: the file follows.
         let b = save(&root, Some(&a), Some("# A\n"), true, "# B\n").unwrap().unwrap();
         assert_eq!(b, root.join("B.md"));
         assert!(!a.exists());
-        // Name already taken or note not synced: the file is kept.
         assert_eq!(save(&root, Some(&b), Some("# B\n"), true, "# A 2\n").unwrap().unwrap(), b);
         assert_eq!(save(&root, Some(&b), Some("# A 2\n"), false, "# Z\n").unwrap().unwrap(), b);
         assert_eq!(fs::read_to_string(&b).unwrap(), "# Z\n");
         assert_eq!(rescan(&root, &[]).0.len(), 2);
-        // Front matter: the name comes from the title after it, and renaming touches only that title.
-        let meta = "---\ntitle: autre\n---\n";
-        let c = save(&root, None, None, true, &format!("{meta}# Fiche\n---\n")).unwrap().unwrap();
-        assert_eq!((c.clone(), h1_of(&format!("{meta}\n# Fiche\n"))), (root.join("Fiche.md"), Some("Fiche".into())));
-        let c = rename_note(&c, "Carte").unwrap();
-        assert_eq!(fs::read_to_string(&c).unwrap(), format!("{meta}# Carte\n---\n"));
+        let meta = "---\ntitle: other\n---\n";
+        let c = save(&root, None, None, true, &format!("{meta}# Card\n---\n")).unwrap().unwrap();
+        assert_eq!((c.clone(), h1_of(&format!("{meta}\n# Card\n"))), (root.join("Card.md"), Some("Card".into())));
+        let c = rename_note(&c, "Map").unwrap();
+        assert_eq!(fs::read_to_string(&c).unwrap(), format!("{meta}# Map\n---\n"));
         fs::remove_file(&c).unwrap();
-        // The vault's fingerprint follows what another program changes in it.
         let before = fingerprint(&root);
         assert_eq!(before, fingerprint(&root));
-        fs::write(root.join("ailleurs.md"), "x").unwrap();
+        fs::write(root.join("elsewhere.md"), "x").unwrap();
         assert_ne!(before, fingerprint(&root));
-        fs::remove_file(root.join("ailleurs.md")).unwrap();
-        // So does a drawing rewritten in place (an agent editing the open diagram), with no other file touched.
-        let drawing = root.join("schéma.svg");
+        fs::remove_file(root.join("elsewhere.md")).unwrap();
+        let drawing = root.join("café.svg");
         fs::write(&drawing, "<svg/>").unwrap();
         let before = fingerprint(&root);
         let later = fs::metadata(&drawing).unwrap().modified().unwrap() + std::time::Duration::from_secs(1);
         fs::File::options().write(true).open(&drawing).unwrap().set_modified(later).unwrap();
         assert_ne!(before, fingerprint(&root));
         fs::remove_file(&drawing).unwrap();
-        // So does an attachment added by another program: the tree shows it.
         let before = fingerprint(&root);
-        fs::write(root.join("facture.pdf"), "%PDF").unwrap();
+        fs::write(root.join("invoice.pdf"), "%PDF").unwrap();
         assert_ne!(before, fingerprint(&root));
-        fs::remove_file(root.join("facture.pdf")).unwrap();
-        // Two files of the same stem never share a temporary file, and none is left behind.
+        fs::remove_file(root.join("invoice.pdf")).unwrap();
         let (a, _) = staging(&root.join("Note.md")).unwrap();
         let (b, _) = staging(&root.join("Note.csv")).unwrap();
         let (c, _) = staging(&root.join("Note.md")).unwrap();
@@ -868,35 +737,30 @@ mod tests {
         assert!(!fs::read_dir(&root).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".tmp")));
         fs::remove_file(root.join("Note.md")).unwrap();
 
-        // Renaming a note in step with its title rewrites that title; otherwise the text stays as is.
         let c = rename_note(&root.join("A 2.md"), "C").unwrap();
         assert_eq!(fs::read_to_string(&c).unwrap(), "# A\n");
-        fs::write(root.join("D.md"), "\n## D\ntexte D\n").unwrap();
+        fs::write(root.join("D.md"), "\n## D\ntext D\n").unwrap();
         let e = rename_note(&root.join("D.md"), "E").unwrap();
-        assert_eq!(fs::read_to_string(&e).unwrap(), "\n## E\ntexte D\n");
-        // A title that cannot be written leaves the note under its old name.
+        assert_eq!(fs::read_to_string(&e).unwrap(), "\n## E\ntext D\n");
         fs::write(root.join("F.md"), "# F\n").unwrap();
         refuse_writes(&root.join("G.md"), true);
         assert!(rename_note(&root.join("F.md"), "G").is_err());
         refuse_writes(&root.join("G.md"), false);
         assert!(root.join("F.md").exists() && !root.join("G.md").exists());
         fs::remove_file(root.join("F.md")).unwrap();
-        // Never overwrite.
         assert!(rename_note(&e, "C").is_err() && e.exists());
 
-        // Trash: nothing is destroyed, and the index does not see it.
-        fs::create_dir(root.join("vide")).unwrap();
+        fs::create_dir(root.join("empty")).unwrap();
         trash(&root, &c).unwrap();
-        fs::write(&c, "autre").unwrap();
+        fs::write(&c, "other").unwrap();
         trash(&root, &c).unwrap();
         assert_eq!(fs::read_to_string(root.join(".trash/C.md")).unwrap(), "# A\n");
-        assert_eq!(fs::read_to_string(root.join(".trash/C 2.md")).unwrap(), "autre");
-        fs::write(root.join("vide/Photo.PNG"), "").unwrap();
+        assert_eq!(fs::read_to_string(root.join(".trash/C 2.md")).unwrap(), "other");
+        fs::write(root.join("empty/Photo.PNG"), "").unwrap();
         let (notes, dirs, images) = rescan(&root, &[]);
-        assert_eq!((notes.len(), dirs), (2, vec![root.join("vide")]));
-        // Each note keeps its text as written.
+        assert_eq!((notes.len(), dirs), (2, vec![root.join("empty")]));
         assert!(notes.iter().all(|n| n.text().is_some_and(|text| !text.is_empty())));
-        assert_eq!(images, [root.join("vide/Photo.PNG")]);
+        assert_eq!(images, [root.join("empty/Photo.PNG")]);
         assert_eq!(clean_name(" ../a:b. "), Some("ab".into()));
         assert_eq!(clean_name(" . "), None);
     }
@@ -904,20 +768,18 @@ mod tests {
     #[test]
     fn keeps_icons_with_the_vault() {
         let root = TempDir::new("icons");
-        fs::create_dir_all(root.join("Projets")).unwrap();
+        fs::create_dir_all(root.join("Projects")).unwrap();
         assert!(load_icons(&root).unwrap().is_empty());
         let give = |path: &str, icon: &str| {
             change_icons(&root, |icons| icons.insert(root.join(path), icon.to_string()).is_none()).unwrap()
         };
-        give("Projets", "rocket");
-        // Another program adds its own in between: both stay.
-        let icons = give("Projets/Idées.md", "idea");
+        give("Projects", "rocket");
+        let icons = give("Projects/Café.md", "idea");
         assert_eq!(icons.len(), 2);
-        assert_eq!(fs::read_to_string(root.join(ICONS)).unwrap(), "idea\tProjets/Idées.md\nrocket\tProjets\n");
+        assert_eq!(fs::read_to_string(root.join(ICONS)).unwrap(), "idea\tProjects/Café.md\nrocket\tProjects\n");
         assert_eq!(load_icons(&root).unwrap(), icons);
-        relocate_icons(&root, &root.join("Projets"), &root.join("Plans")).unwrap();
-        assert_eq!(fs::read_to_string(root.join(ICONS)).unwrap(), "idea\tPlans/Idées.md\nrocket\tPlans\n");
-        // What cannot be read is not written over.
+        relocate_icons(&root, &root.join("Projects"), &root.join("Plans")).unwrap();
+        assert_eq!(fs::read_to_string(root.join(ICONS)).unwrap(), "idea\tPlans/Café.md\nrocket\tPlans\n");
         fs::write(root.join(ICONS), b"star\tCaf\xe9.md\n").unwrap();
         assert!(change_icons(&root, |icons| icons.insert(root.join("A.md"), "star".into()).is_none()).is_err());
         assert_eq!(fs::read(root.join(ICONS)).unwrap(), b"star\tCaf\xe9.md\n");
@@ -927,13 +789,13 @@ mod tests {
     fn concurrent_trash_and_restore_of_folders_never_share_a_name() {
         let root = TempDir::new("race");
         for i in 0..8 {
-            fs::create_dir_all(root.join(format!("p{i}/Dossier"))).unwrap();
-            fs::write(root.join(format!("p{i}/Dossier/n.md")), format!("note {i}")).unwrap();
+            fs::create_dir_all(root.join(format!("p{i}/Folder"))).unwrap();
+            fs::write(root.join(format!("p{i}/Folder/n.md")), format!("note {i}")).unwrap();
         }
         let trashed: Vec<PathBuf> = (0..8)
             .map(|i| {
                 let root = root.clone();
-                std::thread::spawn(move || trash(&root, &root.join(format!("p{i}/Dossier"))).unwrap())
+                std::thread::spawn(move || trash(&root, &root.join(format!("p{i}/Folder"))).unwrap())
             })
             .collect::<Vec<_>>()
             .into_iter()
@@ -947,7 +809,6 @@ mod tests {
             "no folder was merged into or replaced by another"
         );
         assert_eq!(trashed.iter().collect::<HashSet<_>>().len(), 8);
-        // The same going back: eight folders of one name restored at once.
         let back: Vec<PathBuf> = trashed
             .into_iter()
             .map(|p| {
@@ -960,7 +821,6 @@ mod tests {
             .collect();
         assert_eq!(back.iter().collect::<HashSet<_>>().len(), 8);
         assert!(back.iter().all(|p| p.join("n.md").is_file()));
-        // A failed move leaves no reservation behind.
         let before = fs::read_dir(&root).unwrap().count();
         assert!(restore(&root, &root.join("absent")).is_err());
         assert_eq!(fs::read_dir(&root).unwrap().count(), before);
@@ -976,18 +836,15 @@ mod tests {
         let event = |kind, path: &str| Event::new(kind).add_path(root.join(path));
         let created = EventKind::Create(CreateKind::File);
         assert!(matters(root, &event(created, "a.md")));
-        assert!(matters(root, &event(created, "dossier/a.md")));
+        assert!(matters(root, &event(created, "folder/a.md")));
         assert!(!matters(root, &event(created, ".trash/a.md")));
 
         assert!(!matters(root, &event(created, ".git/objects/ab")));
         assert!(!matters(root, &event(EventKind::Access(AccessKind::Read), "a.md")));
-        // Outside the vault or without a path: when in doubt, reread.
-        assert!(matters(root, &Event::new(created).add_path("/ailleurs/.x".into())));
+        assert!(matters(root, &Event::new(created).add_path("/elsewhere/.x".into())));
         assert!(matters(root, &Event::new(created)));
     }
 
-    /// A symbolic link that points back up to the vault, or a second link to an already
-    /// walked folder, does not loop and duplicates no note.
     #[cfg(unix)]
     #[test]
     fn scan_survives_symlink_loops() {
@@ -999,7 +856,6 @@ mod tests {
         let (notes, dirs, _) = rescan(&root, &[]);
         assert_eq!(notes.len(), 1, "{:?}", notes.iter().map(|n| &n.path).collect::<Vec<_>>());
         assert!(dirs.len() <= 3, "{dirs:?}");
-        // The fingerprint, too, is computed without looping and does not move.
         assert_eq!(fingerprint(&root), fingerprint(&root));
     }
 
@@ -1009,7 +865,6 @@ mod tests {
         let dirs: Vec<PathBuf> =
             ["/v/Notes", "/v/Modèles", "/v/Notes/Templates"].into_iter().map(PathBuf::from).collect();
         assert_eq!(template_dir(root, &dirs), Some(PathBuf::from("/v/Modèles")));
-        // Case and accents do not count; only a folder at the root is the templates folder.
         for name in ["templates", "TEMPLATES", "Modeles", "MODÈLES", "modèles"] {
             assert_eq!(template_dir(root, &[root.join(name)]), Some(root.join(name)), "{name}");
         }
@@ -1018,60 +873,55 @@ mod tests {
             None
         );
         assert_eq!(template_dir(root, &[]), None);
-        // A template is a file under this folder, at any depth; the folder itself, a
-        // file of the same name, a note beside it or elsewhere are not.
-        assert!(in_templates(root, Path::new("/v/Templates/Réunion.md")));
-        assert!(in_templates(root, Path::new("/v/modèles/Projets/Plan.md")));
+        assert!(in_templates(root, Path::new("/v/Templates/Meeting.md")));
+        assert!(in_templates(root, Path::new("/v/modèles/Projects/Plan.md")));
         assert!(!in_templates(root, Path::new("/v/Templates")));
         assert!(!in_templates(root, Path::new("/v/Notes/Templates/A.md")));
-        assert!(!in_templates(root, Path::new("/v/Réunion.md")));
-        assert!(!in_templates(root, Path::new("/autre/Templates/A.md")));
+        assert!(!in_templates(root, Path::new("/v/Meeting.md")));
+        assert!(!in_templates(root, Path::new("/other/Templates/A.md")));
     }
 
     #[test]
     fn imports_files_and_folders_without_overwriting() {
         let base = TempDir::new("import-a");
-        let (vault, outside) = (base.join("coffre"), base.join("dehors"));
+        let (vault, outside) = (base.join("vault"), base.join("outside"));
         fs::create_dir_all(&vault).unwrap();
-        fs::create_dir_all(outside.join("Photos/été")).unwrap();
+        fs::create_dir_all(outside.join("Photos/café")).unwrap();
         fs::write(outside.join("Photos/a.png"), "a").unwrap();
-        fs::write(outside.join("Photos/été/b.jpg"), "bé").unwrap();
-        fs::write(outside.join("Photos/.cache"), "caché").unwrap();
-        fs::write(outside.join("rapport.pdf"), "pdf").unwrap();
-        fs::write(outside.join("vide.txt"), "").unwrap();
-        fs::write(outside.join("sans-extension"), "x").unwrap();
+        fs::write(outside.join("Photos/café/b.jpg"), "é").unwrap();
+        fs::write(outside.join("Photos/.cache"), "hidden").unwrap();
+        fs::write(outside.join("report.pdf"), "pdf").unwrap();
+        fs::write(outside.join("empty.txt"), "").unwrap();
+        fs::write(outside.join("no-extension"), "x").unwrap();
         fs::write(outside.join("a.tar.gz"), "z").unwrap();
-        fs::create_dir(outside.join("Dossier vide")).unwrap();
+        fs::create_dir(outside.join("Empty folder")).unwrap();
         #[cfg(unix)]
-        std::os::unix::fs::symlink(outside.join("rapport.pdf"), outside.join("Photos/lien.pdf")).unwrap();
-        let all: Vec<PathBuf> = ["rapport.pdf", "Photos", "vide.txt", "sans-extension", "a.tar.gz", "Dossier vide"]
+        std::os::unix::fs::symlink(outside.join("report.pdf"), outside.join("Photos/link.pdf")).unwrap();
+        let all: Vec<PathBuf> = ["report.pdf", "Photos", "empty.txt", "no-extension", "a.tar.gz", "Empty folder"]
             .iter()
             .map(|n| outside.join(n))
             .collect();
         let (done, problems) = import(&all, &vault);
         let names: Vec<_> = done.iter().map(|d| d.to.file_name().unwrap().to_string_lossy().into_owned()).collect();
-        assert_eq!(names, ["rapport.pdf", "Photos", "vide.txt", "sans-extension", "a.tar.gz", "Dossier vide"]);
+        assert_eq!(names, ["report.pdf", "Photos", "empty.txt", "no-extension", "a.tar.gz", "Empty folder"]);
         assert_eq!(
             done.iter().map(|d| (d.dir, d.files)).collect::<Vec<_>>(),
             [(false, 1), (true, 2), (false, 1), (false, 1), (false, 1), (true, 0)]
         );
-        assert_eq!(fs::read_to_string(vault.join("Photos/été/b.jpg")).unwrap(), "bé");
-        // The hidden one and the symbolic link stay out, and we say so; the sources have not moved.
-        assert!(!vault.join("Photos/.cache").exists() && !vault.join("Photos/lien.pdf").exists());
+        assert_eq!(fs::read_to_string(vault.join("Photos/café/b.jpg")).unwrap(), "é");
+        assert!(!vault.join("Photos/.cache").exists() && !vault.join("Photos/link.pdf").exists());
         assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(outside.join("Photos/a.png").is_file());
-        // The same again: each name takes a number, files already there keep their content.
-        fs::write(vault.join("rapport.pdf"), "le mien").unwrap();
+        fs::write(vault.join("report.pdf"), "mine").unwrap();
         let (again, _) = import(&all, &vault);
         let names: Vec<_> = again.iter().map(|d| d.to.file_name().unwrap().to_string_lossy().into_owned()).collect();
         assert_eq!(
             names,
-            ["rapport 2.pdf", "Photos 2", "vide 2.txt", "sans-extension 2", "a.tar 2.gz", "Dossier vide 2"]
+            ["report 2.pdf", "Photos 2", "empty 2.txt", "no-extension 2", "a.tar 2.gz", "Empty folder 2"]
         );
-        assert_eq!(fs::read_to_string(vault.join("rapport.pdf")).unwrap(), "le mien");
-        let (third, _) = import(&[outside.join("rapport.pdf")], &vault);
-        assert_eq!(third[0].to, vault.join("rapport 3.pdf"));
-        // No half copy is left behind.
+        assert_eq!(fs::read_to_string(vault.join("report.pdf")).unwrap(), "mine");
+        let (third, _) = import(&[outside.join("report.pdf")], &vault);
+        assert_eq!(third[0].to, vault.join("report 3.pdf"));
         assert!(
             fs::read_dir(&vault).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".stacks-part"))
         );
@@ -1080,39 +930,35 @@ mod tests {
     #[test]
     fn a_duplicate_takes_a_name_nobody_has() {
         let dir = TempDir::new("duplicate");
-        fs::write(dir.join("Été.md"), "# Été").unwrap();
-        fs::write(dir.join("été 2.md"), "une autre").unwrap();
-        assert_eq!(duplicate(&dir.join("Été.md")).unwrap(), dir.join("Été 3.md"));
-        assert_eq!(fs::read_to_string(dir.join("Été 3.md")).unwrap(), "# Été");
-        assert_eq!(fs::read_to_string(dir.join("été 2.md")).unwrap(), "une autre");
-        // Nothing to copy: no empty file is left under the name.
-        assert!(duplicate(&dir.join("absente.md")).is_err());
+        fs::write(dir.join("Café.md"), "# Café").unwrap();
+        fs::write(dir.join("café 2.md"), "another").unwrap();
+        assert_eq!(duplicate(&dir.join("Café.md")).unwrap(), dir.join("Café 3.md"));
+        assert_eq!(fs::read_to_string(dir.join("Café 3.md")).unwrap(), "# Café");
+        assert_eq!(fs::read_to_string(dir.join("café 2.md")).unwrap(), "another");
+        assert!(duplicate(&dir.join("absent.md")).is_err());
         assert_eq!(fs::read_dir(&*dir).unwrap().count(), 3);
     }
 
     #[test]
     fn imports_refuse_what_cannot_be_copied() {
         let base = TempDir::new("import-b");
-        let vault = base.join("coffre");
-        fs::create_dir_all(vault.join("Sous")).unwrap();
+        let vault = base.join("vault");
+        fs::create_dir_all(vault.join("Sub")).unwrap();
         fs::write(base.join("f.md"), "# f").unwrap();
-        // A folder does not go into itself or into one of its subfolders; a missing source, a hidden name,
-        // a missing destination folder: refused with the reason, the rest goes through.
         let (done, problems) = import(
-            &[base.join("coffre"), vault.join("Sous"), base.join("absent.png"), base.join("f.md")],
-            &vault.join("Sous"),
+            &[base.join("vault"), vault.join("Sub"), base.join("absent.png"), base.join("f.md")],
+            &vault.join("Sub"),
         );
         assert_eq!(done.len(), 1);
-        assert_eq!(done[0].to, vault.join("Sous/f.md"));
+        assert_eq!(done[0].to, vault.join("Sub/f.md"));
         assert_eq!(problems.len(), 3, "{problems:?}");
         assert!(problems[0].contains("itself") && problems[1].contains("itself"));
         let hidden = base.join(".cache");
         fs::write(&hidden, "x").unwrap();
         assert!(import(&[hidden], &vault).0.is_empty());
-        let (none, problems) = import(&[base.join("f.md")], &base.join("nulle/part"));
+        let (none, problems) = import(&[base.join("f.md")], &base.join("no/where"));
         assert!(none.is_empty() && problems.len() == 1, "{problems:?}");
         assert_eq!(import(&[], &vault), (Vec::new(), Vec::new()));
-        // Attachments are recognised by their extension, ignoring case.
         for name in ["a.PDF", "b.Mp4", "c.docx"] {
             assert!(is_attachment(Path::new(name)) && is_file_shown(Path::new(name)), "{name}");
         }
@@ -1126,8 +972,7 @@ mod tests {
         let root = TempDir::new("watch");
         let changed = Arc::new(Signal::default());
         let _watcher = watch(&root, changed.clone()).expect("the system must be able to watch a folder");
-        // No simulated clock here: the system takes a few milliseconds (FSEvents, a bit more).
-        fs::write(root.join("neuve.md"), "x").unwrap();
+        fs::write(root.join("new.md"), "x").unwrap();
         let start = std::time::Instant::now();
         let mut seen = changed.take();
         while !seen && start.elapsed() < std::time::Duration::from_secs(10) {
@@ -1137,18 +982,16 @@ mod tests {
         assert!(seen, "no event in 10 s");
     }
 
-    /// A rescan reuses an unchanged note as is (no reparse), reads a changed one again, and a
-    /// template keeps no tags, links or aliases either way.
     #[test]
     fn rescan_reuses_unchanged_notes() {
         let root = TempDir::new("reuse");
         fs::create_dir_all(root.join("Templates")).unwrap();
-        let text = "---\naliases: [Pseudo]\n---\n#etiquette [[Cible]]\n";
+        let text = "---\naliases: [Nick]\n---\n#label [[Target]]\n";
         fs::write(root.join("A.md"), text).unwrap();
         fs::write(root.join("Templates/T.md"), text).unwrap();
         let (first, ..) = rescan_full(&root, &[]);
         let by = |notes: &[Note], name: &str| notes.iter().position(|n| n.name == name).unwrap();
-        assert_eq!(first[by(&first, "A")].aliases[..], ["Pseudo".to_string()]);
+        assert_eq!(first[by(&first, "A")].aliases[..], ["Nick".to_string()]);
         assert!(first[by(&first, "T")].aliases.is_empty());
         let (again, ..) = rescan_full(&root, &first);
         let (a, b) = (&first[by(&first, "A")], &again[by(&again, "A")]);
@@ -1158,7 +1001,6 @@ mod tests {
                 && Arc::ptr_eq(&a.aliases, &b.aliases)
         );
         assert!(again[by(&again, "T")].tags.is_empty() && again[by(&again, "T")].aliases.is_empty());
-        // A note whose mtime moved is read again.
         let known: Vec<Note> = first
             .iter()
             .cloned()
@@ -1171,8 +1013,6 @@ mod tests {
         assert!(!Arc::ptr_eq(a.body.as_ref().unwrap(), reread[by(&reread, "A")].body.as_ref().unwrap()));
     }
 
-    /// A folder that cannot be listed is reported, root or inner, with the reason; the rest is read as
-    /// usual, and the same folder read again once the permission is back.
     #[cfg(unix)]
     #[test]
     fn reports_unreadable_folders() {
@@ -1180,49 +1020,43 @@ mod tests {
         let root = TempDir::new("unreadable");
         let deep = root.join("a/b/c/d");
         fs::create_dir_all(&deep).unwrap();
-        fs::create_dir_all(root.join("Fermé/Dedans")).unwrap();
+        fs::create_dir_all(root.join("Café/Inside")).unwrap();
         fs::write(root.join("Note.md"), "# Note").unwrap();
-        fs::write(deep.join("Profonde.md"), "x").unwrap();
-        fs::write(root.join("Fermé/Cachée.md"), "x").unwrap();
+        fs::write(deep.join("Deep.md"), "x").unwrap();
+        fs::write(root.join("Café/Hidden.md"), "x").unwrap();
         let mode = |path: &Path, m: u32| fs::set_permissions(path, fs::Permissions::from_mode(m)).unwrap();
-        // Root (`chmod 0`) can read anything: nothing to see there. The folder inside first: closed, the
-        // outer one hides it.
-        mode(&root.join("Fermé/Dedans"), 0o000);
-        mode(&root.join("Fermé"), 0o000);
-        if fs::read_dir(root.join("Fermé")).is_ok() {
+        mode(&root.join("Café/Inside"), 0o000);
+        mode(&root.join("Café"), 0o000);
+        if fs::read_dir(root.join("Café")).is_ok() {
             return eprintln!("permissions are not enforced here (root?): skipped");
         }
-        // An inner folder at depth 1, one inside it, one at depth 4 (write and cross, no read: 311).
         mode(&deep, 0o311);
         let (notes, dirs, _, unreadable) = rescan_full(&root, &[]);
         let names: Vec<_> = notes.iter().map(|n| n.name.as_str()).collect();
         assert_eq!(names, ["Note"]);
         assert!(
-            dirs.contains(&root.join("Fermé")) && dirs.contains(&deep),
+            dirs.contains(&root.join("Café")) && dirs.contains(&deep),
             "an unreadable folder is still a folder of the vault"
         );
         let mut got: Vec<_> =
             unreadable.iter().map(|(p, kind)| (p.strip_prefix(&root).unwrap().to_path_buf(), *kind)).collect();
         got.sort();
-        // The folder inside the closed one is not reached: only the closed one is said.
         assert_eq!(
             got,
             [
-                (PathBuf::from("Fermé"), io::ErrorKind::PermissionDenied),
+                (PathBuf::from("Café"), io::ErrorKind::PermissionDenied),
                 (PathBuf::from("a/b/c/d"), io::ErrorKind::PermissionDenied)
             ]
         );
-        // The root: nothing is read, and it says so; given back, everything is there.
         mode(&root, 0o000);
         let (notes, _, _, unreadable) = rescan_full(&root, &[]);
         assert!(notes.is_empty() && unreadable == [(root.clone(), io::ErrorKind::PermissionDenied)]);
-        for dir in [&root, &root.join("Fermé"), &root.join("Fermé/Dedans"), &deep] {
+        for dir in [&root, &root.join("Café"), &root.join("Café/Inside"), &deep] {
             mode(dir, 0o755);
         }
         let (notes, _, _, unreadable) = rescan_full(&root, &[]);
         assert!(unreadable.is_empty() && notes.len() == 3, "{:?}", notes.iter().map(|n| &n.name).collect::<Vec<_>>());
-        // A readable but empty vault is empty, not unreadable.
-        let empty = root.join("vide");
+        let empty = root.join("empty");
         fs::create_dir(&empty).unwrap();
         assert!(rescan_full(&empty, &[]).3.is_empty());
     }

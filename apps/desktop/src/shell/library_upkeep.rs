@@ -1,5 +1,3 @@
-//! One reference put right: its metadata looked up again, its citekey and its name made again.
-
 use ::library::{manual::FieldChange, traits::LibraryError};
 use host::Shelf;
 use store::VaultPath;
@@ -11,7 +9,6 @@ use crate::views::library::{
 };
 use library_jobs::Finished;
 
-/// What a lookup would change in the note.
 async fn look_again(shelf: &Shelf, note: &VaultPath) -> Result<Vec<FieldChange>, LibraryError> {
     let Some(id) = shelf.library.identifier_of(note) else {
         let none =
@@ -30,14 +27,12 @@ async fn look_again(shelf: &Shelf, note: &VaultPath) -> Result<Vec<FieldChange>,
 }
 
 impl Shell {
-    /// The command, on the source in sight.
     pub(super) fn refresh_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(note) = self.source_or_say(cx) {
             self.refresh_note(note, window, cx);
         }
     }
 
-    /// Looks the source up again, and shows what differs. Nothing is written before the user chose.
     pub(super) fn refresh_note(&mut self, note: VaultPath, window: &mut Window, cx: &mut Context<Self>) {
         self.flush(cx);
         let Some(shelf) = self.shelf_or_say(cx) else { return };
@@ -126,7 +121,6 @@ impl Shell {
         );
     }
 
-    /// The command, on the source in sight.
     pub(super) fn new_citekey_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(note) = self.source_or_say(cx) {
             self.new_citekey(note, window, cx);
@@ -163,7 +157,6 @@ impl Shell {
         );
     }
 
-    /// The note takes the name its citekey gives it, in the same folder.
     pub(super) fn rename_source(&mut self, note: VaultPath, name: String, window: &mut Window, cx: &mut Context<Self>) {
         if !self.ready_for_library(None, cx) {
             return;
@@ -190,7 +183,6 @@ impl Shell {
         );
     }
 
-    /// The dialog of changes to choose from. It closes, then `act` gets those chosen.
     pub(super) fn show_choices(
         &mut self,
         title: String,

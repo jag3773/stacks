@@ -1,5 +1,3 @@
-//! The size asked for a picture, on screen.
-
 use super::*;
 
 #[gpui::test]
@@ -13,7 +11,6 @@ fn a_picture_is_shown_at_the_size_written(cx: &mut TestAppContext) {
     settle(cx);
     shell.update_in(cx, |s, window, cx| s.open(&root.join("Sizes.md"), window, cx));
     settle(cx);
-    // A figure is drawn off the interface thread, then the page is laid out again.
     settle(cx);
     let sizes = shell.read_with(cx, |s, cx| lines.map(|line| s.pane().editor.read(cx).decorations(line).1.unwrap()));
     assert_eq!(sizes[..3], [(40., 20.), (80., 40.), (10., 30.)]);

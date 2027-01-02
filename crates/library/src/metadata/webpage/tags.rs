@@ -1,6 +1,3 @@
-//! The standard tags of a page: Highwire (`citation_*`, which Google Scholar reads), Dublin Core, PRISM,
-//! Open Graph and plain HTML, as Zotero's Embedded Metadata translator reads them; and bylines.
-
 use std::collections::HashMap;
 
 use scraper::{ElementRef, Selector};
@@ -17,11 +14,9 @@ use crate::{
     },
 };
 
-/// The most `<meta>` tags read, and the most of one name: far more than a real page has.
 pub const MAX_TAGS: usize = 2000;
 pub const MAX_PER_KEY: usize = 50;
 
-/// The contents of the `<meta>` tags by their name, property or itemprop, in lower case.
 pub fn read_meta(page: &Page) -> HashMap<String, Vec<String>> {
     let mut out: HashMap<String, Vec<String>> = HashMap::new();
     for tag in page.all(sel!("meta")).take(MAX_TAGS) {
@@ -84,10 +79,8 @@ pub(super) fn layer(page: &Page) -> Found {
         Some(re!(r"^10\.\S+").find(&bare)?.as_str().to_string())
     });
     Found {
-        // Highwire's journal tag, or Open Graph's "article", which news and blogs use.
         kind: is_article.then(|| "article".to_string()),
         title: one(&["citation_title", "dc.title", "dcterms.title", "og:title", "twitter:title"]).or_else(page_title),
-        // Highwire and Dublin Core write "Last, First".
         authors: authors.iter().map(|a| display_order(a)).collect(),
         date: date.or_else(|| time_element(page)).and_then(|d| parse_date(&d)),
         journal: journal
@@ -120,12 +113,8 @@ pub(super) fn layer(page: &Page) -> Found {
     }
 }
 
-/// The most elements looked at for each way of naming authors.
 const MAX_BYLINES: usize = 100;
 
-/// Authors written in the page itself, when no tag names them: microdata (as on YouTube), links with
-/// `rel="author"`, links to an author's page, then links in a byline. The last two are guesses: they are
-/// looked for inside `<article>`, away from the links to other articles, and must look like names.
 fn bylines(page: &Page) -> Vec<String> {
     let article = page.first(sel!("article"));
     let text = |el: ElementRef| tidy(&element_text(el));
@@ -144,7 +133,6 @@ fn bylines(page: &Page) -> Vec<String> {
         page.all(sel!(r#"[itemprop~="author"]"#)).take(MAX_BYLINES).map(name).collect::<Vec<_>>()
     };
     let named = |found: Vec<Option<String>>, is_guess: bool| {
-        // A capital, a few words, no punctuation of a sentence.
         let person = re!(r"^\p{Lu}[\p{L}.'’-]*(?: [\p{L}.'’-]+){0,4}$");
         let mut names: Vec<String> = Vec::new();
         for name in found.into_iter().flatten().filter(|n| length(n) <= 80 && !re!("^https?://").is_match(n)) {
@@ -162,7 +150,6 @@ fn bylines(page: &Page) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The first date in the article that is written for machines: the last resort.
 fn time_element(page: &Page) -> Option<String> {
     let time = sel!("time[datetime]");
     let first = match page.first(sel!("article")) {
@@ -172,7 +159,6 @@ fn time_element(page: &Page) -> Option<String> {
     first?.attr("datetime").map(String::from)
 }
 
-/// "Article | Site" is "Article" when Site is the name of the site.
 fn strip_site<'a>(title: &'a str, site: Option<&str>) -> &'a str {
     let parts = re!(r"^(.*\S)\s+[|\-–—·:]\s+(.+)$").captures(title);
     match (parts, site) {

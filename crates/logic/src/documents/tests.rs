@@ -4,14 +4,12 @@ fn any() -> FindOptions {
     FindOptions::default()
 }
 
-/// The places of a search in a document, as a search goes through it: page by page, those the groups of three
-/// letters leave out passed over.
 fn search(pages: &[&str], query: &str, options: FindOptions) -> Vec<(usize, String, String)> {
     let Some(wanted) = Wanted::new(query, options) else { return Vec::new() };
     let (mut out, mut from) = (Vec::new(), 0);
     for (i, text) in pages.iter().enumerate() {
         let next = beyond(pages[i + 1..].iter().copied());
-        let (found, over) = wanted.find(&Page { number: Some(i + 1), text: text.to_string() }, &next, from);
+        let (found, over) = wanted.find(&Page { number: Some(i + 1), text: text.to_string() }, &next, from, usize::MAX);
         let index = indexed(text, &next);
         let listed = wanted.grams().iter().all(|gram| index.contains(gram.as_str()));
         assert!(listed || found.is_empty(), "{query:?} is in {text:?}, which the index leaves out: {index:?}");
@@ -24,8 +22,6 @@ fn search(pages: &[&str], query: &str, options: FindOptions) -> Vec<(usize, Stri
 fn has(text: &str, query: &str) -> bool {
     !search(&[text], query, any()).is_empty()
 }
-
-// The tests of `rga.test.ts`.
 
 #[test]
 fn a_phrase_is_found_across_lines_and_pages() {
@@ -95,13 +91,11 @@ fn each_place_has_its_line_and_its_page() {
 fn greek_and_hebrew_are_found() {
     assert_eq!(search(&["ἐν ἀρχῇ ἦν ὁ λόγος καὶ ὁ λόγος\n"], "λόγος", any()).len(), 2);
     assert!(has("ΛΟΓΟΣ", "λογος") && has("λογος", "ΛΟΓΟΣ"), "the two small sigmas");
-    // The accents of a file written in another way.
     let apart: String = "ἐν ἀρχῇ".nfd().collect();
     assert!(apart != "ἐν ἀρχῇ" && has(&clean(&apart), "ἐν ἀρχῇ") && has("ἐν ἀρχῇ", &apart));
     assert!(has("בְּרֵאשִׁית בָּרָא אֱלֹהִים".nfc().collect::<String>().as_str(), "בָּרָא"));
 }
 
-/// Chinese, Japanese and Thai lines end between any two letters.
 #[test]
 fn a_phrase_of_a_script_without_spaces_is_found_across_lines() {
     for (pages, query) in [
@@ -118,7 +112,6 @@ fn a_phrase_of_a_script_without_spaces_is_found_across_lines() {
     assert!(!has("well\nknown", "wellknown") && !has("神 创", "神创"), "a space is one elsewhere");
 }
 
-/// A column of hyphens, as sheets have: what is indexed stays the size of the text.
 #[test]
 fn many_lines_that_end_with_a_hyphen_cost_no_more() {
     for line in ["- \n", "a-\n", "漢-\n", "\u{ad}\n"] {
@@ -127,12 +120,49 @@ fn many_lines_that_end_with_a_hyphen_cost_no_more() {
     }
 }
 
-/// The pages that follow are read until there is enough of them, whatever the size of their letters.
 #[test]
 fn enough_is_read_of_the_next_pages() {
     for page in ["漢".repeat(600), format!("1{}", "漢".repeat(600)), format!("12{}", "ב".repeat(900))] {
         assert!(is_full(&beyond([page.as_str()])), "{}", page.len());
     }
+}
+
+#[test]
+fn what_follows_is_the_same_from_either_end() {
+    let long = "漢".repeat(700);
+    let blank = " \n".repeat(2_000);
+    for pages in [
+        &["of", " \n", "", "\n grace"][..],
+        &["of", " \n", &long, "grace"],
+        &["a", &blank, "grace", &blank, &long],
+        &["", "", " "],
+    ] {
+        let mut after = String::new();
+        for (i, page) in pages.iter().enumerate().rev() {
+            let forward = beyond(pages[i + 1..].iter().copied());
+            assert!(after.trim_start().starts_with(&forward), "{i}");
+            assert_eq!(is_full(after.trim_start()), is_full(&forward), "{i}");
+            after = carried(page, &after);
+            assert!(after.len() <= 2 * BEYOND);
+        }
+    }
+}
+
+#[test]
+fn a_passage_shows_a_part_of_a_long_line() {
+    let line = format!("{} keeper {}", "é ".repeat(5_000), "漢".repeat(5_000));
+    let found = search(&[&line], "keeper", any());
+    assert!(found[0].1 == "keeper" && found[0].2.len() <= 2 * AROUND + 6, "{}", found[0].2.len());
+    let regex = FindOptions { regex: true, ..any() };
+    let found = search(&[&line], "k.*", regex);
+    assert!(found[0].1.starts_with("keeper 漢") && found[0].2.len() <= 3 * AROUND);
+}
+
+#[test]
+fn no_more_is_found_than_asked() {
+    let wanted = Wanted::new("a", any()).unwrap();
+    let page = Page { number: None, text: "a".repeat(50) };
+    assert_eq!([0, 7, 90].map(|most| wanted.find(&page, "", 0, most).0.len()), [0, 7, 50]);
 }
 
 #[test]
@@ -161,7 +191,6 @@ fn a_text_is_cleaned_before_it_is_kept() {
     assert_eq!(clean("o\u{fb03}ce\r\nﬁn\u{0}e\u{301}"), "office\nfin é");
 }
 
-/// Random texts and searches (always the same): a page where something is found is never one the index leaves out.
 #[test]
 fn the_index_never_hides_a_page() {
     let bits = [
@@ -178,7 +207,6 @@ fn the_index_never_hides_a_page() {
     for _ in 0..8_000 {
         let mut made = |longest: usize| -> String { (0..1 + next(longest)).map(|_| bits[next(bits.len())]).collect() };
         let pages = [made(14), made(6), made(14)];
-        // A piece of the text itself, as read: it is often there.
         let whole: Vec<char> = pages.concat().chars().collect();
         let from = next(whole.len());
         let query: String = whole[from..(from + 3 + next(8)).min(whole.len())].iter().collect();
@@ -186,4 +214,23 @@ fn the_index_never_hides_a_page() {
         found += search(&pages.each_ref().map(String::as_str), &query, any()).len();
     }
     assert!(found > 1_500, "{found}");
+}
+
+#[test]
+fn a_ligature_pasted_from_a_document_finds_what_it_came_from() {
+    for (page, pasted, letters) in [
+        ("the o\u{fb03}ce door", "o\u{fb03}ce", "office"),
+        ("a \u{fb01}rst \u{fb02}ood", "\u{fb01}rst \u{fb02}ood", "first flood"),
+        ("co\u{fb00}ee, ba\u{fb04}ed", "co\u{fb00}ee, ba\u{fb04}ed", "coffee, baffled"),
+        ("the la\u{fb06} and la\u{fb05}", "la\u{fb06} and la\u{fb05}", "last and last"),
+    ] {
+        let page = clean(page);
+        assert!(has(&page, letters), "{letters}");
+        assert!(has(&page, pasted), "{pasted:?} in {page:?}");
+        let grams = |query| Wanted::new(query, any()).unwrap().grams().to_vec();
+        assert_eq!(grams(pasted), grams(letters), "{pasted:?}");
+    }
+    assert!(has("the of-\nfice", "o\u{fb03}ce"), "cut at the end of a line");
+    let word = FindOptions { word: true, case: true, ..any() };
+    assert_eq!(search(&[&clean("o\u{fb03}ce")], "o\u{fb03}ce", word).len(), 1);
 }

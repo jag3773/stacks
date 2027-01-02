@@ -23,7 +23,7 @@ New here? [Install Stacks](install.md), then read [First steps](first-steps.md).
 | **Keyboard first** | One palette for notes and commands. Every shortcut is listed in the app and can be changed. See [Keyboard shortcuts](shortcuts.md). |
 | **Yours to dress** | A dozen themes, fonts built in, any installed font, light and dark. See [Settings and appearance](settings.md). |
 
-Stacks speaks English and French, following the language of your system.
+Stacks is in English.
 
 ## Conventions in this guide
 

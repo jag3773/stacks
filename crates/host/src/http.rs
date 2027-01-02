@@ -1,5 +1,3 @@
-//! Web requests, each on a thread of its own: the client waits for the answer, and the library must not.
-
 use std::{
     sync::{Arc, Condvar, Mutex, PoisonError},
     thread,
@@ -10,28 +8,21 @@ use futures::{FutureExt, channel::oneshot, future::BoxFuture};
 use library::traits::{Http, HttpError, Request, Response};
 use platform::http::{Failure, get};
 
-/// Requests at once, for all hosts together: the library asks one or two things at a time, and no service sees
-/// more than this from one user.
 const AT_ONCE: usize = 4;
-/// A PDF larger than this is no paper.
 const LARGEST: u64 = 200 << 20;
 
-/// The network.
 #[derive(Default)]
 pub struct Web(Arc<Places>);
 
-/// How many requests are out.
 #[derive(Default)]
 struct Places {
     taken: Mutex<usize>,
     freed: Condvar,
 }
 
-/// One of them, given back when dropped.
 struct Place<'a>(&'a Places);
 
 impl Places {
-    /// Waits for a place until `end`.
     fn take(&self, end: Instant) -> Option<Place<'_>> {
         let taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
         let left = end.saturating_duration_since(Instant::now());
@@ -59,15 +50,12 @@ impl Web {
 }
 
 impl Http for Web {
-    // ponytail: a request that waits holds a thread. The library asks one or two at a time.
     fn send(&self, request: Request) -> BoxFuture<'_, Result<Response, HttpError>> {
         let (answer, answered) = oneshot::channel();
-        // A timeout without end would overflow the clock.
         let end = Instant::now() + Duration::from_millis(request.timeout_ms.min(3_600_000));
         let places = self.0.clone();
         let started = thread::Builder::new().spawn(move || {
             let place = places.take(end);
-            // Nobody waits for the answer any more.
             if answer.is_canceled() {
                 return;
             }

@@ -1,5 +1,3 @@
-//! Small parts several dialogs share.
-
 use gpui::{Div, MouseButton, SharedString, Stateful, div, prelude::*};
 use logic::lang::{number, tr};
 
@@ -10,7 +8,6 @@ use crate::ui::{
     widgets::{choice, switch},
 };
 
-/// One of several choices, reached with Tab. The caller adds the click.
 pub fn pick(id: impl Into<SharedString>, name: impl Into<SharedString>, on: bool, t: Theme) -> Stateful<Div> {
     let id = id.into();
     choice(id.clone(), name, on, t)
@@ -22,7 +19,6 @@ pub fn pick(id: impl Into<SharedString>, name: impl Into<SharedString>, on: bool
         .followed()
 }
 
-/// A switch reached with Tab. The caller adds the click.
 pub fn knob(id: impl Into<SharedString>, on: bool, t: Theme) -> Stateful<Div> {
     let id = id.into();
     switch(id.clone(), on, t)
@@ -36,12 +32,10 @@ pub fn knob(id: impl Into<SharedString>, on: bool, t: Theme) -> Stateful<Div> {
         .followed()
 }
 
-/// A small line that says more of what is over it.
 pub fn aside(text: impl Into<SharedString>, t: Theme) -> Div {
     div().text_size(t.font_small()).text_color(t.soft).child(text.into())
 }
 
-/// `and 35 more`, when there are.
 pub fn more(count: usize, shown: usize, t: Theme) -> Option<Div> {
     let left = count.saturating_sub(shown);
     (left > 0).then(|| aside(format!("{} {} {}", tr("and", "et"), number(left), tr("more", "de plus")), t))

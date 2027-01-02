@@ -1,11 +1,7 @@
-//! New versions: the daily check, the banner, installing.
-
 use super::*;
 use platform::config;
 
 impl Shell {
-    /// Looks in the background for a newer version (at most one request per day).
-    /// Tests do not go out on the network.
     pub(super) fn check_updates(&mut self, cx: &mut Context<Self>) {
         if !self.prefs.updates || cfg!(test) {
             return;
@@ -23,8 +19,6 @@ impl Shell {
         .detach();
     }
 
-    /// Check requested from the palette: queries GitHub right away, even if the daily
-    /// check is off, and says how things stand. Tests do not go out on the network.
     pub(super) fn check_now(&mut self, cx: &mut Context<Self>) {
         self.say(Tone::Busy, tr("Checking for updates…", "Recherche d'une mise à jour…"), cx);
         if cfg!(test) {
@@ -37,7 +31,6 @@ impl Shell {
         .detach();
     }
 
-    /// Rest of the check: the banner if `latest` is newer, otherwise a word.
     pub(super) fn checked(&mut self, latest: Result<update::Release, update::Silence>, cx: &mut Context<Self>) {
         match latest {
             Err(why) => self.say(Tone::Failed, why.text(), cx),
@@ -54,9 +47,6 @@ impl Shell {
         }
     }
 
-    /// Downloads and installs the version found, then quits: the new program
-    /// restarts by itself. A failure leaves the app as it is, with its message.
-    /// A note that cannot be saved stops it, as it stops closing the window.
     pub(super) fn install_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((url, sha256)) = self.update.as_ref().and_then(|r| Some((r.asset.clone()?, r.sha256.clone()))) else {
             return;
@@ -74,14 +64,11 @@ impl Shell {
         .detach();
     }
 
-    /// End of the installation: quits, once every note is saved.
     pub(super) fn installed(&mut self, result: Result<(), String>, window: &mut Window, cx: &mut Context<Self>) {
         self.updating = false;
         match result {
             Err(e) => self.say(Tone::Failed, logic::lang::colon(tr("Update failed", "Mise à jour impossible"), e), cx),
             Ok(()) if self.may_close_window(window, cx) => cx.quit(),
-            // Something was typed during the download, and cannot be saved: the window stays with it. The new
-            // version is in place, and starts when this one quits.
             Ok(()) => {
                 self.update = None;
                 let wait = tr(
@@ -93,7 +80,6 @@ impl Shell {
         }
     }
 
-    /// Turns the new-version check on or off, and remembers the choice.
     pub(super) fn toggle_updates(&mut self, cx: &mut Context<Self>) {
         self.prefs.updates = !self.prefs.updates;
         self.keep(config::File::Settings, &self.prefs.to_text(), cx);
@@ -104,7 +90,6 @@ impl Shell {
 }
 
 impl Shell {
-    /// The new-version banner: install it, or the page to download it from.
     pub(super) fn render_update_banner(&self, cx: &mut Context<Self>) -> Option<Div> {
         let t = self.theme;
         self.update.clone().map(|release| {
@@ -114,13 +99,11 @@ impl Shell {
                 .justify_center()
                 .gap_y_1()
                 .debug_selector(|| "update-banner".into());
-            // A row of the window, under the panes: it takes room instead of floating over the note.
             let row =
                 |card: Div| div().flex_none().w_full().flex().justify_center().px_4().py_2().bg(t.ground).child(card);
             if self.updating {
                 return row(banner.pr_3().child(tr("Updating, Stacks restarts…", "Mise à jour, Stacks redémarre…")));
             }
-            // "Update" when the app can do it alone, otherwise the download page.
             let (action, install) = match release.asset {
                 Some(_) => (tr("Update", "Mettre à jour"), true),
                 None => (tr("Download", "Télécharger"), false),
@@ -136,7 +119,6 @@ impl Shell {
                     ),
                 )
                 .child(
-                    // A 24 px target around the 14 px cross.
                     div()
                         .id("update-close")
                         .debug_selector(|| "update-close".into())

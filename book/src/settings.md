@@ -1,6 +1,6 @@
 # Settings and appearance
 
-Every choice Stacks offers is in one place: the **Settings** tab. Open it with `Ctrl + ,`, the gear at the bottom of the rail, or `settings` in the palette.
+Every choice Stacks offers is in one place: the **Settings** tab. Open it with `Ctrl + ,`, the gear at the bottom of the panel or of the rail, or `settings` in the palette.
 
 ## The settings tab
 
@@ -99,7 +99,7 @@ A small table keeps its own size, and nothing goes past the window.
 
 ## Language
 
-French if the system language is French, English otherwise. Stacks asks the system (Windows, macOS), or reads `LC_ALL`, `LC_MESSAGES` and `LANG` (Linux, or any system when started from a terminal).
+Stacks is in English, whatever the language of your system. Other languages may come later.
 
 ## The settings file
 

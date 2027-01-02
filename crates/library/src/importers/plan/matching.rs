@@ -1,6 +1,3 @@
-//! Which note each record belongs to. A record has one note at most, and a note one record; the strongest
-//! signal decides first, over all the records, so that importing a file again finds the same notes.
-
 use std::collections::{HashMap, HashSet};
 
 use logic::front::PropertyValue;
@@ -22,8 +19,6 @@ use crate::{
     traits::LibraryError,
 };
 
-/// A text to compare with others: without case, nor the way its accents are encoded, which changes from one
-/// disk to another.
 pub(super) fn low(s: &str) -> String {
     trim(s).to_lowercase().nfc().collect()
 }
@@ -32,17 +27,14 @@ fn title_key(title: &str) -> String {
     collapse_space(&low(title))
 }
 
-/// A note with what records are compared to.
 pub(super) struct Candidate<'a> {
     pub note: &'a VaultNote,
-    /// Its file name and its citekey property.
     pub name: String,
     pub citekey: Option<String>,
     zotero: Vec<String>,
     identifiers: Vec<String>,
     title: Option<String>,
     year: Option<i32>,
-    /// The family name of its first creator.
     family: Option<String>,
 }
 
@@ -75,18 +67,14 @@ impl<'a> Candidate<'a> {
         }
     }
 
-    /// Every Zotero item it links to is in a group library.
     pub fn is_group(&self) -> bool {
         !self.zotero.is_empty() && !self.zotero.iter().any(|item| item.starts_with("library/"))
     }
 
-    /// The item of the user's own library it links to.
     pub fn personal_item(&self) -> Option<&str> {
         self.zotero.iter().map(String::as_str).find(|item| item.starts_with("library/"))
     }
 
-    /// Whether a source with the title of this note is the same work: not when its year or its first
-    /// creator differs, yes when both agree, and unknown (`None`) without one of them.
     pub fn same_work(&self, data: &ReferenceData) -> Option<bool> {
         let family = data.family_names.first().filter(|family| !family.is_empty()).map(|family| low(family));
         let same_year = self.year.zip(data.year).map(|(a, b)| a == b);
@@ -95,21 +83,17 @@ impl<'a> Candidate<'a> {
     }
 }
 
-/// A DOI and an ISBN in the forms they are compared by.
 fn identifiers(doi: Option<&str>, isbn: Option<&str>) -> Vec<String> {
     let doi = doi.and_then(normalize_doi).map(|doi| format!("doi:{}", doi.to_lowercase()));
     let isbn = isbn.and_then(canonical_isbn).map(|isbn| format!("isbn:{isbn}"));
     doi.into_iter().chain(isbn).collect()
 }
 
-/// The Zotero item of a record with its library, as the links write it. An item of a group never matches a
-/// personal one with the same key.
 pub(super) fn zotero_id(r: &Record) -> Option<String> {
     let library = r.zotero_library.as_deref().unwrap_or("library");
     r.zotero_key.as_ref().map(|key| format!("{library}/{key}"))
 }
 
-/// The note of each record, and the reverse.
 pub(super) struct Matches {
     pub of_record: Vec<Option<(usize, MatchedBy)>>,
     pub of_note: Vec<Option<usize>>,
@@ -129,7 +113,6 @@ impl Matches {
     }
 }
 
-/// The notes, found by each thing that tells one.
 pub(super) struct Catalog<'a> {
     pub notes: &'a [Candidate<'a>],
     by_name: HashMap<&'a str, usize>,
@@ -163,7 +146,6 @@ impl<'a> Catalog<'a> {
         Catalog { notes, by_name, by_citekey, by_zotero, by_identifier, by_title }
     }
 
-    /// The notes with a title.
     pub fn titled(&self, title: &str) -> &[usize] {
         if title.is_empty() { &[] } else { self.by_title.get(title_key(title).as_str()).map_or(&[], Vec::as_slice) }
     }
@@ -181,7 +163,6 @@ impl<'a> Catalog<'a> {
             let free = notes.and_then(|notes| notes.iter().copied().find(|note| m.is_free(*note)));
             m.claim(i, free, MatchedBy::ZoteroLink);
         }
-        // The note named by the record's own key is another's already: nothing weaker may give it one.
         let named = |i: usize| keys[i].as_deref().is_some_and(|key| self.by_name.contains_key(key));
         self.match_identifiers(records, &named, &mut m);
         self.match_keyless(records, naming, &mut m)?;
@@ -189,7 +170,6 @@ impl<'a> Catalog<'a> {
         Ok(m)
     }
 
-    /// By a DOI or an ISBN that one record and one note have.
     fn match_identifiers(&self, records: &[Record], named: &dyn Fn(usize) -> bool, m: &mut Matches) {
         let of: Vec<Vec<String>> =
             records.iter().map(|r| identifiers(r.data.doi.as_deref(), r.data.isbn.as_deref())).collect();
@@ -206,8 +186,6 @@ impl<'a> Catalog<'a> {
         }
     }
 
-    /// A record without any key: the note an earlier import made for it has its title, and the key the
-    /// pattern makes for it (perhaps with a letter or two added), or its year and first creator.
     fn match_keyless(&self, records: &[Record], naming: &Naming, m: &mut Matches) -> Result<(), LibraryError> {
         for (i, r) in records.iter().enumerate() {
             let titled = self.titled(&r.data.title);
@@ -232,7 +210,6 @@ impl<'a> Catalog<'a> {
         Ok(())
     }
 
-    /// By a title that one record and one note have, unless they are two works with the same title.
     fn match_titles(&self, records: &[Record], named: &dyn Fn(usize) -> bool, m: &mut Matches) {
         let titles: Vec<String> = records.iter().map(|r| title_key(&r.data.title)).collect();
         let mut count: HashMap<&str, usize> = HashMap::new();
@@ -251,7 +228,6 @@ impl<'a> Catalog<'a> {
     }
 }
 
-/// The item of an iterator that has one and no more.
 fn only<T>(mut items: impl Iterator<Item = T>) -> Option<T> {
     items.next().filter(|_| items.next().is_none())
 }

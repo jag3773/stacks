@@ -1,5 +1,3 @@
-//! Typing in a cell: the field over it, and what it changes.
-
 use super::*;
 use crate::views::properties::line_of;
 use logic::front::retyped;
@@ -13,7 +11,6 @@ pub(super) struct Typing {
 }
 
 impl ListView {
-    /// The cell that has the keys is typed in; a box is checked, and so is an empty cell among boxes.
     pub(super) fn edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(cx);
         let (line, column) = self.at;
@@ -52,7 +49,6 @@ impl ListView {
                 }
                 FieldEvent::Changed => {}
             }),
-            // A click elsewhere keeps what was typed.
             cx.on_blur(&handle, window, |this, window, cx| {
                 if window.is_window_active() {
                     this.commit(cx);
@@ -69,7 +65,6 @@ impl ListView {
         }
     }
 
-    /// The typing ends: what it changes, if it says something else.
     pub fn typed(&mut self, cx: &mut Context<Self>) -> Option<CellEdit> {
         let Typing { note, property, old, field, .. } = self.typing.take()?;
         cx.notify();
@@ -81,12 +76,10 @@ impl ListView {
         Some(CellEdit { note, property, was: old, change: Change::Typed(text) })
     }
 
-    /// The cell shows its new value without waiting for the index.
     fn wrote(&mut self, note: &VaultPath, property: &str, value: PropertyValue) {
         self.written.insert((note.clone(), property.to_string()), (value, self.state));
     }
 
-    /// The note could not be written: its cells show what it holds.
     pub fn refused(&mut self, note: &VaultPath, cx: &mut Context<Self>) {
         self.written.retain(|(of, _), _| of != note);
         cx.notify();

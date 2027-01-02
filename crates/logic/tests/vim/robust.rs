@@ -1,5 +1,3 @@
-//! Any key on any text: no panic, a cursor on a character. And how long a key takes.
-
 use std::time::{Duration, Instant};
 
 use logic::vim::{EditOp, Key, KeyCode, Mode, StrText, VimState, feed, parse_vimrc, rest};
@@ -38,7 +36,6 @@ fn any_keys_on_any_text() {
             if e.text.len() > 20_000 {
                 break;
             }
-            // The note may be reloaded under the state at any time.
             if dice(&mut seed, 40) == 0 {
                 (e.text, e.cursor) = ("é\n漢".into(), 0);
             }
@@ -46,11 +43,10 @@ fn any_keys_on_any_text() {
     }
 }
 
-const TIMED: &str = "jjkwwbe$0^fe;,%}{ci(neuf\u{1b}.dwP.>>uJ~vawywVjd*nN/lien\nGgg2500GyypviwpDx";
+const TIMED: &str = "jjkwwbe$0^fe;,%}{ci(nine\u{1b}.dwP.>>uJ~vawywVjd*nN/link\nGgg2500GyypviwpDx";
 
-/// A thousand keys in 5,000 lines, and the time each took.
 fn thousand_keys() -> Vec<(char, Duration)> {
-    let line = "- une ligne (avec \"des mots\") et [[un lien]], assez longue pour compter\n";
+    let line = "- this line (with \"some word\") and [[my link]], long enough to be timed\n";
     let mut text = line.repeat(5000);
     let mut cursor = text.len() / 2;
     let mut state = VimState::new();
@@ -79,11 +75,9 @@ fn thousand_keys() -> Vec<(char, Duration)> {
     times
 }
 
-/// `cargo nextest run -p logic --test vim --cargo-profile release --run-ignored all timing`: 2 ms a key at most.
 #[test]
 #[ignore = "a timing, for a release build"]
 fn timing_of_a_thousand_keys_in_five_thousand_lines() {
-    // The best of five goes for each key: the machine may be busy with something else.
     let runs: Vec<_> = (0..5).map(|_| thousand_keys()).collect();
     let best = (0..1000).filter_map(|i| runs.iter().map(|r| r[i]).min_by_key(|t| t.1));
     let (slowest, worst) = best.max_by_key(|t| t.1).unwrap();

@@ -1,5 +1,3 @@
-//! A style ready to format.
-
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -11,7 +9,6 @@ use super::{
 };
 use crate::citation::CslItem;
 
-/// A CSL style and a language, read once and used for every citation and bibliography.
 pub struct CslProcessor {
     engine: Engine,
     info: StyleInfo,
@@ -22,7 +19,6 @@ struct Load {
     style: Element,
     locales: Vec<Locale>,
     lang: String,
-    /// The language wins over the style's own.
     force: bool,
 }
 
@@ -44,7 +40,6 @@ struct Citation<'a> {
     in_text: bool,
 }
 
-/// A cite under the names citeproc-js gives its parts.
 #[derive(Serialize)]
 #[serde(rename_all = "kebab-case")]
 struct CiteItem<'a> {
@@ -77,20 +72,15 @@ impl<'a> CiteItem<'a> {
     }
 }
 
-/// A byte-order mark or blank lines before the XML would stop it from being read.
 fn trimmed(xml: &str) -> &str {
     xml.trim_start_matches(crate::js::is_space)
 }
 
 impl CslProcessor {
-    /// The Chicago author-date style, in US English.
     pub fn bundled() -> Result<CslProcessor, CslError> {
         CslProcessor::new(BUNDLED_STYLE, &[], None)
     }
 
-    /// `style` is the XML of a style, `locales` that of languages beside US English. The language is `lang`,
-    /// else that of the first locale, else the style's own, else US English; one that no locale has falls
-    /// back on its other regions, then on US English.
     pub fn new(style: &str, locales: &[&str], lang: Option<&str>) -> Result<CslProcessor, CslError> {
         let style = trimmed(style);
         let info = style_info(style)?;
@@ -119,24 +109,18 @@ impl CslProcessor {
         self.info.title.as_deref()
     }
 
-    /// The style writes its citations as footnotes.
     pub fn is_note(&self) -> bool {
         self.info.class.as_deref() == Some("note")
     }
 
-    /// A bibliography of the records, in the order the style asks for, or as given when it does not say. HTML
-    /// is in a `csl-bib-body` box; the plain text has an entry on each line, Markdown one in each paragraph.
     pub fn bibliography(&self, items: &[CslItem]) -> Result<Formatted, CslError> {
         self.format("bibliography", &Bibliography { items })?.ok_or(CslError::NoBibliography)
     }
 
-    /// One citation of these sources, among the records: "(Porter and Kramer 2011, 12)", "[1]", or the text
-    /// of a footnote. A cite of no record is left out.
     pub fn citation(&self, items: &[CslItem], cites: &[Cite]) -> Result<Formatted, CslError> {
         self.cite(items, cites, false)
     }
 
-    /// The citation with its first author in the sentence: "Porter and Kramer (2011, 12)".
     pub fn citation_in_text(&self, items: &[CslItem], cites: &[Cite]) -> Result<Formatted, CslError> {
         self.cite(items, cites, true)
     }

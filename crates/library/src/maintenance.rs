@@ -1,7 +1,3 @@
-//! The upkeep of a vault's library: the health check and its report, the notes filed twice, and the repair
-//! of attachments. The check only reads; each repair is a call of its own, made once the user saw it.
-//! Merging duplicates is in `merge`.
-
 mod repair;
 
 use std::collections::BTreeSet;
@@ -28,12 +24,9 @@ use crate::{
     traits::LibraryError,
 };
 
-/// The name of the report's note. It goes beside the references folder.
 pub const REPORT_NAME: &str = "Stacks health check";
-/// The property that says a note is the check's own report, which it may write again.
 const REPORT_MARKER: (&str, &str) = ("stacks", "health-check");
 
-/// The groups of reference notes that are of the same source.
 pub fn duplicate_groups(library: &Library) -> Result<Vec<DuplicateGroup>, LibraryError> {
     let notes = library.reference_files()?.into_iter();
     let notes: Vec<DupNote> = notes.map(|path| DupNote { properties: library.properties(&path), path }).collect();
@@ -45,19 +38,16 @@ fn duplicates_of(library: &Library, notes: &[DupNote]) -> Vec<DuplicateGroup> {
     find_duplicates(notes, &DupOptions { names: &settings.property_names, url_properties: &settings.url_properties })
 }
 
-/// Runs every check. It only reads, and the files rather than the index, which may be late.
 pub fn check(library: &Library) -> Result<HealthReport, LibraryError> {
     let settings = library.settings();
     let mut notes = Vec::new();
     for path in library.reference_files()? {
         match library.vault().read(&path) {
-            // Deleted since it was listed.
             Err(LibraryError::NotFound(_)) => {}
             text => notes.push(read_note(library, path, text)),
         }
     }
     let mut files = library.vault().list(&VaultPath::root())?;
-    // These are never the attachment of a source.
     files.retain(|f| !matches!(f.extension().as_str(), "md" | "canvas" | "base"));
     let files = files
         .into_iter()
@@ -78,7 +68,6 @@ pub fn check(library: &Library) -> Result<HealthReport, LibraryError> {
     Ok(check_health(input, &options))
 }
 
-/// What the check needs of a note, from its text or from why it has none.
 fn read_note(library: &Library, path: VaultPath, text: Result<String, LibraryError>) -> HealthNote {
     let settings = library.settings();
     let properties = text.as_ref().map_err(ToString::to_string).and_then(|text| match front::read_problem(text) {
@@ -93,7 +82,6 @@ fn read_note(library: &Library, path: VaultPath, text: Result<String, LibraryErr
     if let Ok(p) = &properties {
         for value in library.attachment_values(p) {
             let resolves_to = library.resolve_link(&value, &path);
-            // A path without brackets is a link too, in a property.
             linked.extend(resolves_to.clone());
             attachments.push(HealthAttachment { value, resolves_to });
         }
@@ -112,8 +100,6 @@ fn read_note(library: &Library, path: VaultPath, text: Result<String, LibraryErr
     HealthNote { path, properties, expected_name, attachments, legacy_pdf, attachment_names, linked, modified_ms }
 }
 
-/// Writes the report, over the last one if there is one: the only file the check writes. A note of the user
-/// at its place is left alone, and the report takes the next free name.
 pub fn write_report(library: &Library, report: &HealthReport, commands: Commands) -> Result<VaultPath, LibraryError> {
     let settings = library.settings();
     let (key, value) = REPORT_MARKER;
@@ -135,12 +121,10 @@ pub fn write_report(library: &Library, report: &HealthReport, commands: Commands
         library.assert_active()?;
         if !library.vault().exists(&path) {
             match library.vault().create(&path, text.as_bytes()) {
-                // Another program just took the name.
                 Err(LibraryError::NameTaken(_)) if library.vault().exists(&path) => continue,
                 done => return done.map(|()| path),
             }
         }
-        // Asked of the very text that is replaced: it may have become the user's since the last run.
         let mut ours = false;
         let written = library.edit_text(&path, |now| {
             ours = is_ours(now);
@@ -148,7 +132,6 @@ pub fn write_report(library: &Library, report: &HealthReport, commands: Commands
         });
         match written {
             Ok(_) if ours => return Ok(path),
-            // What cannot be read cannot be known to be the report.
             Ok(_) => {}
             Err(_) if !ours => {}
             Err(e) => return Err(e),

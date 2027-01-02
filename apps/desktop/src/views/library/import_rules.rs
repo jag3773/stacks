@@ -1,5 +1,3 @@
-//! The choices of an import: what the collections, the tags and the statuses become, and what is written.
-
 use ::library::settings::{CollectionRule, ImportChoices};
 use gpui::{Context, Div, SharedString, Stateful, div, prelude::*};
 use logic::lang::tr;
@@ -10,13 +8,10 @@ use super::{
     parts::{knob, pick},
 };
 
-/// Something that a switch turns on and off.
 type Flag = fn(&mut ImportChoices) -> &mut bool;
-/// One of the two statuses an import gives.
 type Status = fn(&mut ImportChoices) -> &mut String;
 
 impl Import {
-    /// One of several, reached with Tab.
     fn pill(
         &self,
         id: String,
@@ -67,7 +62,6 @@ impl Import {
         div().flex().flex_col().gap(t.px(6.)).child(label(name, t)).child(pills)
     }
 
-    /// The collections of the file, each with its rule: a click on it shows the others.
     fn collection_rules(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let group = div().flex().flex_col().gap(t.px(6.)).child(label(tr("Collections", "Collections"), t));

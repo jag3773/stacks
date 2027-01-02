@@ -1,5 +1,3 @@
-//! Commands the user wrote for the system's shell, run without a terminal.
-
 use std::{
     collections::HashSet,
     env,
@@ -12,15 +10,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Text kept of what a command prints; the rest is read and forgotten, so that the command never waits.
 const KEPT: usize = 4 << 20;
-/// How long the end of the output is waited for once the command is over: a program it left running may hold
-/// its output open for ever.
 const TAIL: Duration = Duration::from_secs(2);
 
-/// Where programs are looked for: the folder of the program that comes with the app, those of `PATH`, then those where
-/// Homebrew, Cargo and the user put them. An app opened from the Dock or a menu is not told of these. A folder that is not
-/// absolute depends on where one is: it is left out.
 fn folders() -> Vec<PathBuf> {
     let ours = crate::companion::parabloom().and_then(|file| Some(file.parent()?.to_path_buf()));
     let mut all: Vec<PathBuf> = ours.into_iter().collect();
@@ -36,15 +28,12 @@ fn folders() -> Vec<PathBuf> {
     all
 }
 
-/// Runs a command of the shell in `dir`: its exit code, `None` when it took longer than `timeout` and was
-/// killed with all it started, and what it printed, its errors after. One that a signal ended gives 1.
 pub fn run(command: &str, dir: &Path, timeout: Duration) -> io::Result<(Option<i32>, String)> {
     let mut shell = shell(command);
     if let Ok(path) = env::join_paths(folders()) {
         shell.env("PATH", path);
     }
     shell.current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    // A group of its own, to end the programs it starts too.
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut shell, 0);
     let end = Instant::now() + timeout;
@@ -74,7 +63,6 @@ pub fn run(command: &str, dir: &Path, timeout: Duration) -> io::Result<(Option<i
     Ok((code, text(out) + &text(err)))
 }
 
-/// A path as one word of the shell's language.
 pub fn quote(path: &str) -> String {
     if cfg!(windows) {
         format!("\"{}\"", path.replace('"', "\"\""))
@@ -94,12 +82,10 @@ fn shell(command: &str) -> Command {
 fn shell(command: &str) -> Command {
     use std::os::windows::process::CommandExt;
     let mut shell = crate::command("cmd.exe");
-    // `cmd` reads its line itself: it is given as it is, between the quotes that `/s` takes off.
     shell.args(["/d", "/s", "/c"]).raw_arg(format!("\"{command}\""));
     shell
 }
 
-/// Keeps what comes out of a pipe, on a thread, and tells `over` at its end.
 fn follow(pipe: Option<impl Read + Send + 'static>, over: mpsc::Sender<()>) -> Arc<Mutex<Vec<u8>>> {
     let kept = Arc::new(Mutex::new(Vec::new()));
     let text = kept.clone();
@@ -115,7 +101,6 @@ fn follow(pipe: Option<impl Read + Send + 'static>, over: mpsc::Sender<()>) -> A
     kept
 }
 
-/// Ends a command and all it started. The number of its group is its own, and stays taken until `wait`.
 fn kill(child: &mut Child) {
     let id = child.id();
     let quiet = |program: &str, args: &[&OsStr]| {
@@ -125,7 +110,6 @@ fn kill(child: &mut Child) {
         let id = id.to_string();
         quiet("taskkill", &["/T", "/F", "/PID", &id].map(OsStr::new)).ok();
     } else {
-        // The shell has its own `kill`, which takes a group on every system.
         quiet("/bin/sh", &["-c", &format!("kill -KILL -{id}")].map(OsStr::new)).ok();
     }
     child.kill().ok();
@@ -152,7 +136,6 @@ mod tests {
         assert!(run("true", Path::new("/no/such/folder"), LONG).is_err());
     }
 
-    /// As for an app opened from the Dock, whose `PATH` has the system's folders only.
     #[test]
     fn programs_are_found_where_the_user_puts_them() {
         let folders = folders();

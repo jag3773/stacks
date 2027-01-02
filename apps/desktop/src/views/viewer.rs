@@ -1,7 +1,3 @@
-//! Viewer: an SVG from elsewhere (draw.io, Mermaid.js, Inkscape…) or a Mermaid
-//! diagram from the note, large, panned and zoomed. It is drawn in tiles at the zoom's resolution, off the
-//! UI thread: a diagram 6,000 px high stays sharp without taking everything at once.
-
 use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -25,24 +21,17 @@ use logic::zoom;
 use platform::figure;
 use platform::svg;
 
-/// What the viewer asks of the window.
 pub enum ViewerEvent {
-    /// The Mermaid diagram shown, to be made a canvas diagram.
     ToCanvas(String),
 }
 
 impl gpui::EventEmitter<ViewerEvent> for Viewer {}
 
-/// Side of a tile, in screen pixels.
 const TILE: u32 = 512;
-/// Most tiles kept in memory (4 MB each); the oldest go.
 const KEPT: usize = 64;
-/// Most tiles drawn at once: zooming fast does not pile up hundreds of them.
 const FLYING: usize = 8;
-/// Allowed zoom: from 5% to 800%.
 const ZOOM: zoom::Limits = zoom::Limits::new(0.05, 8.);
 
-/// The SVG read, made readable and parsed, in a theme's colors.
 struct Doc {
     tree: usvg::Tree,
     id: u64,
@@ -54,23 +43,16 @@ impl Doc {
     }
 }
 
-/// What the viewer shows.
 #[derive(Clone, Hash, PartialEq)]
 pub enum Source {
-    /// An SVG file, as it is on disk (modification date).
     File(PathBuf, Option<SystemTime>),
-    /// The source of a Mermaid diagram.
     Mermaid(String),
-    /// A LaTeX formula of the note: its source, and whether it is display math.
     Formula(String, bool),
-    /// A picture (PNG, JPEG, GIF, WebP…): drawn whole by the graphics card, not in tiles.
     Raster(PathBuf),
 }
 
-/// Em size of a formula in the viewer, in pixels: sharp when zoomed in.
 const FORMULA: f32 = 24.;
 
-/// What to read, in the theme's colors.
 #[derive(Clone, Hash, PartialEq)]
 struct Load {
     source: Source,
@@ -81,7 +63,6 @@ impl Asset for Load {
     type Source = Self;
     type Output = Option<Arc<Doc>>;
 
-    // The future must not borrow `cx`: an `async fn` would.
     #[allow(clippy::manual_async_fn)]
     fn load(load: Self, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         async move {
@@ -102,8 +83,6 @@ impl Asset for Load {
     }
 }
 
-/// A tile: the cell `x, y` of the `TILE`-pixel grid of the document drawn at scale
-/// `2^(level/4)`. `level` at `None`: the whole document, small, under the tiles that are loading.
 #[derive(Clone)]
 struct Tile {
     doc: Arc<Doc>,
@@ -125,12 +104,10 @@ impl PartialEq for Tile {
     }
 }
 
-/// The scale of a tile level: four levels per doubling.
 fn scale_of(level: i32) -> f32 {
     2f32.powf(level as f32 / 4.)
 }
 
-/// The scale of the preview: 1,024 px on the longest side, or less.
 fn overview(doc: &Doc) -> f32 {
     let (w, h) = doc.size();
     svg::scale_for(w, h, (1024. / w.max(h).max(1.)).min(1.))
@@ -140,7 +117,6 @@ impl Asset for Tile {
     type Source = Self;
     type Output = Option<Arc<Image>>;
 
-    // The future must not borrow `cx`: an `async fn` would.
     #[allow(clippy::manual_async_fn)]
     fn load(tile: Self, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         async move {
@@ -168,27 +144,17 @@ pub struct Viewer {
     focus: FocusHandle,
     source: Source,
     theme: Theme,
-    /// The document shown, and what was read to get it; it stays on screen while
-    /// the next one is prepared (other theme, modified file).
     doc: Option<(Load, Arc<Doc>)>,
-    /// A picture (`Source::Raster`) once loaded.
     picture: Option<Arc<RenderImage>>,
-    /// The file could not be read.
     failed: bool,
-    /// Reading in progress.
     waiting: Option<Load>,
-    /// Offset (px) of the document's origin in the view, and pixels per unit.
     pan: (f32, f32),
     zoom: f32,
-    /// Fit the document on the next frame.
     fit: bool,
-    /// Drag in progress: last pointer position.
     drag: Option<Point<Pixels>>,
     bounds: Bounds<Pixels>,
-    /// Requested tiles, oldest first, and those being drawn.
     tiles: VecDeque<Tile>,
     flying: Vec<Tile>,
-    /// Where the export button was drawn, for its menu.
     export_at: std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
 }
 
@@ -219,19 +185,16 @@ impl Viewer {
         }
     }
 
-    /// Asks for the Mermaid diagram shown to become a canvas diagram; nothing for another source.
     pub fn edit_on_canvas(&mut self, cx: &mut Context<Self>) {
         if let Source::Mermaid(text) = &self.source {
             cx.emit(ViewerEvent::ToCanvas(text.clone()));
         }
     }
 
-    /// Where the export button is in the window, once it was drawn.
     pub fn export_button(&self) -> Option<Bounds<Pixels>> {
         self.export_at.get()
     }
 
-    /// The SVG file shown, if it is one.
     pub fn file(&self) -> Option<&Path> {
         match &self.source {
             Source::File(path, _) => Some(path),
@@ -239,12 +202,10 @@ impl Viewer {
         }
     }
 
-    /// What the viewer says while there is nothing to show.
     pub fn status(&self) -> Option<&'static str> {
         let shown = self.doc.is_some() || self.picture.is_some();
         match (&self.source, self.failed) {
             _ if shown => None,
-            // The words of a picture opened from the tree.
             (Source::Raster(_), true) => Some(tr("Unreadable image", "Image illisible")),
             (Source::Raster(_), false) => Some(tr("Loading…", "Chargement…")),
             (_, true) => Some(tr("This drawing cannot be read", "Ce dessin ne peut pas être lu")),
@@ -252,7 +213,6 @@ impl Viewer {
         }
     }
 
-    /// The theme, as the window knows it.
     pub fn sync(&mut self, theme: Theme) {
         self.theme = theme;
     }
@@ -262,7 +222,6 @@ impl Viewer {
         (self.doc.is_some() || self.picture.is_some(), self.failed, self.zoom, self.pan)
     }
 
-    /// Corner of the viewer in the window.
     #[cfg(test)]
     pub fn origin(&self) -> Point<Pixels> {
         self.bounds.origin
@@ -272,7 +231,6 @@ impl Viewer {
         crate::ui::theme::rgb8(self.theme.bg)
     }
 
-    /// Zooms around this point of the view (pixels from its corner).
     fn zoom_at(&mut self, zoom: f32, (mx, my): (f32, f32), cx: &mut Context<Self>) {
         (self.zoom, self.pan) = zoom::zoom_at(self.zoom, self.pan, zoom, ZOOM, (mx, my));
         cx.notify();
@@ -288,7 +246,6 @@ impl Viewer {
         cx.notify();
     }
 
-    /// The wheel moves the view; with Ctrl (Cmd), it zooms around the pointer.
     fn scroll(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let delta = e.delta.pixel_delta(px(26.));
         if e.modifiers.secondary(cx) {
@@ -300,8 +257,6 @@ impl Viewer {
         }
     }
 
-    /// Fits the document: to its width (a long diagram is read going down), at 100% at most,
-    /// centered if it fits entirely.
     fn frame(&mut self, (w, h): (f32, f32)) {
         let (bw, bh) = (f32::from(self.bounds.size.width), f32::from(self.bounds.size.height));
         let margin = 24.;
@@ -310,14 +265,11 @@ impl Viewer {
         self.pan = ((bw - w * self.zoom) / 2., top);
     }
 
-    /// The document on screen, read in the background.
     fn document(&mut self, window: &mut Window, cx: &mut App) -> Option<Arc<Doc>> {
-        // A file changed on disk is reread.
         if let Source::File(path, stamp) = &mut self.source {
             *stamp = std::fs::metadata(path).and_then(|m| m.modified()).ok();
         }
         let load = Load { source: self.source.clone(), look: crate::ui::theme::look(&self.theme) };
-        // One read at a time: the one for a theme already left finishes before the next starts.
         if let Some(running) = self.waiting.clone().filter(|running| *running != load) {
             if window.use_asset::<Load>(&running, cx).is_none() {
                 return self.doc.as_ref().map(|(_, doc)| doc.clone());
@@ -344,7 +296,6 @@ impl Viewer {
         self.doc.as_ref().map(|(_, doc)| doc.clone())
     }
 
-    /// The picture on screen, read by gpui in the background (animated GIF: its first frame).
     fn picture(&mut self, window: &mut Window, cx: &mut App) -> Option<Arc<RenderImage>> {
         let Source::Raster(path) = &self.source else { return None };
         crate::ui::pictures::seen(path, cx);
@@ -356,8 +307,6 @@ impl Viewer {
         self.picture.clone()
     }
 
-    /// A tile's image, if it is ready; keeps it among the last requested. A tile
-    /// never requested waits its turn if `FLYING` are already in progress.
     fn tile(&mut self, tile: Tile, window: &mut Window, cx: &mut App) -> Option<Arc<gpui::RenderImage>> {
         match self.tiles.iter().position(|t| *t == tile) {
             Some(i) => {
@@ -374,13 +323,11 @@ impl Viewer {
         image.use_render_image(window, cx)
     }
 
-    /// Tiles in progress that have finished make room for the next ones.
     fn landed(&mut self, window: &mut Window, cx: &mut App) {
         let flying = std::mem::take(&mut self.flying);
         self.flying = flying.into_iter().filter(|t| window.use_asset::<Tile>(t, cx).is_none()).collect();
     }
 
-    /// Frees the tiles beyond the last `KEPT`: their image and their room on the graphics card.
     fn forget(&mut self, window: &mut Window, cx: &mut App) {
         while self.tiles.len() > KEPT {
             let tile = self.tiles.pop_front().unwrap();
@@ -434,11 +381,8 @@ impl Viewer {
         if let Some(image) = self.tile(base, window, cx) {
             window.paint_image(whole, whole, Corners::default(), image, 0, false).ok();
         }
-        // The tile level just fine enough for the screen: a tile weighs only its size, the
-        // whole document is never rasterized at that level.
         let level = ((zoom * window.scale_factor()).log2() * 4.).ceil() as i32;
         let scale = scale_of(level);
-        // The part of the document the view shows, in document units, then in cells.
         let (bw, bh) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
         let unit = |v: f32, pan: f32| (v - pan) / zoom;
         let cell = |u: f32| (u * scale / TILE as f32).floor().max(0.) as u32;
@@ -466,7 +410,6 @@ impl Viewer {
 impl Render for Viewer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.theme;
-        // A picture is read from here: gpui draws this view again once it is ready.
         self.picture(window, cx);
         let this = cx.entity();
         let drawing = canvas(
@@ -530,14 +473,12 @@ impl Render for Viewer {
                                 .absolute()
                                 .size_full(),
                         )
-                        // The keys come to the viewer first: the menu is for the document that has them.
                         .on_click(cx.listener(|this, _, window, cx| {
                             window.focus(&this.focus, cx);
                             window.dispatch_action(Box::new(crate::actions::ShareDocument), cx)
                         })),
                 )
             });
-        // A Mermaid class, sequence or state diagram can be carried on by hand, on the canvas.
         let edit = matches!(&self.source, Source::Mermaid(text) if logic::mermaid::kind(text).is_some()).then(|| {
             div()
                 .absolute()
@@ -566,7 +507,6 @@ impl Render for Viewer {
             .relative()
             .key_context(crate::ui::keys::context::CANVAS)
             .track_focus(&self.focus)
-            // The sheet's corners: the sheet under it clips to a rectangle, not to its corners.
             .bg(t.bg)
             .rounded(t.sheet())
             .cursor(if self.drag.is_some() { CursorStyle::ClosedHand } else { CursorStyle::OpenHand })
@@ -580,7 +520,6 @@ impl Render for Viewer {
             .on_action(cx.listener(|this, _: &Right, _, cx| this.nudge(-1., 0., cx)))
             .on_action(cx.listener(|this, _: &Up, _, cx| this.nudge(0., 1., cx)))
             .on_action(cx.listener(|this, _: &Down, _, cx| this.nudge(0., -1., cx)))
-            // Escape: the window decides (back to the note).
             .on_action(cx.listener(|_, _: &Cancel, _, cx| cx.propagate()))
             .on_mouse_down(
                 MouseButton::Left,
@@ -609,7 +548,6 @@ impl Render for Viewer {
                 }),
             )
             .on_scroll(cx.listener(Self::scroll))
-            // As in the canvas: + - 0 without modifier.
             .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| {
                 let k = &e.keystroke;
                 if k.modifiers.secondary(cx) || k.modifiers.alt {

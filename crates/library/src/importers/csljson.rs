@@ -1,5 +1,3 @@
-//! CSL-JSON, the format Pandoc, Quarto, Zotero and Better BibTeX write: the reverse of `citation`.
-
 mod values;
 
 use std::collections::HashSet;
@@ -41,7 +39,6 @@ impl Importer for CslJson {
     }
 }
 
-/// The library's type for a type of CSL.
 fn type_of(kind: &str) -> Option<&'static str> {
     Some(match kind {
         "article" | "article-journal" | "article-magazine" | "article-newspaper" | "post-weblog" | "periodical" => {
@@ -82,7 +79,6 @@ fn type_of(kind: &str) -> Option<&'static str> {
     })
 }
 
-/// The roles of those who made a work: the first that has names gives its authors.
 const PRIMARY: &[&str] = &["author", "director", "composer", "performer", "interviewer", "creator"];
 #[rustfmt::skip]
 const OTHER_PEOPLE: &[&str] = &[
@@ -90,7 +86,6 @@ const OTHER_PEOPLE: &[&str] = &[
     "producer", "recipient", "guest",
 ];
 
-/// Fields the import reads beside the people, then those that are bookkeeping and not metadata.
 #[rustfmt::skip]
 const KNOWN: &[&str] = &[
     "id", "citation-key", "type", "title", "issued", "accessed", "container-title", "collection-title", "publisher",
@@ -99,7 +94,6 @@ const KNOWN: &[&str] = &[
     "source", "journalAbbreviation", "shortTitle", "number-of-pages", "page-first", "system_id", "_graph", "custom",
 ];
 
-/// The names of a role, and a word on those that cannot be read.
 fn people(item: &Map<String, Value>, role: &str, problem: &mut impl FnMut(&str, &[&str])) -> Vec<PersonName> {
     let Some(value) = item.get(role) else { return Vec::new() };
     let Some(list) = value.as_array() else {
@@ -119,7 +113,6 @@ fn people(item: &Map<String, Value>, role: &str, problem: &mut impl FnMut(&str, 
     names
 }
 
-/// The people of an item. Those who made a film are its directors, not its authors.
 fn roles(item: &Map<String, Value>, is_book: bool, problem: &mut impl FnMut(&str, &[&str])) -> People {
     let mut out = People::default();
     let mut primary = PRIMARY.iter();
@@ -140,14 +133,11 @@ fn roles(item: &Map<String, Value>, is_book: bool, problem: &mut impl FnMut(&str
     out
 }
 
-/// An item as a record. `index`, from 1, names one without an id.
 pub fn csl_item_to_record(item: &Map<String, Value>, index: usize, diagnostics: &mut Vec<Diagnostic>) -> Record {
     let text = |key: &str| json_str(item.get(key));
     let id = text("citation-key").or_else(|| text("id"));
-    // Zotero writes the address of the item, whose keys belong to the user's library or to a group's.
     let address = re!(r"^https?://zotero\.org/(?:users/\w+|groups/(\d+))/items/([A-Z0-9]{8})$");
     let zotero = id.as_deref().and_then(|id| address.captures(id));
-    // Such an address, or a number alone, is not a citekey.
     let is_key = |id: &String| !id.bytes().all(|b| b.is_ascii_digit()) && !id.contains(is_space);
     let citekey = id.clone().filter(|id| zotero.is_none() && is_key(id));
     let label = citekey.clone().unwrap_or_else(|| fill(tr("record {}", "référence {}"), &[&index.to_string()]));
@@ -232,9 +222,6 @@ pub fn csl_item_to_record(item: &Map<String, Value>, index: usize, diagnostics: 
     }
 }
 
-/// The records of a CSL-JSON text: a list of items, one item, or `{"items": [...]}`. What is not an item,
-/// and an item whose id an earlier one has, are named and skipped. So are the broken items of a list whose
-/// others can be read.
 pub fn parse_csl_json(text: &str) -> Result<Parsed, ImportError> {
     let (items, mut diagnostics) = match json::parse(text) {
         Ok(Value::Array(items)) => (items, Vec::new()),

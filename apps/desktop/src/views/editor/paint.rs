@@ -1,17 +1,10 @@
-//! Painting the laid-out text, and drawing Mermaid and SVG figures in the background (`Job`).
-
 use super::*;
 
-/// A figure drawn off the UI thread: laying out a large Mermaid diagram
-/// can take a second, and resvg as much for a text-heavy SVG.
 #[derive(Clone)]
 pub(super) struct Job {
     pub(super) key: u64,
-    /// The key of the source alone: one figure at a time per source.
     pub(super) family: u64,
-    /// The SVG to draw; `None` if the source is invalid.
     pub(super) make: Arc<dyn Fn() -> Option<String> + Send + Sync>,
-    /// Display width at most, screen density, and background.
     pub(super) room: f32,
     pub(super) density: f32,
     pub(super) bg: [u8; 3],
@@ -34,14 +27,11 @@ impl gpui::Asset for Job {
     type Source = Self;
     type Output = Drawing;
 
-    // The future must not borrow `cx`: an `async fn` would.
     #[allow(clippy::manual_async_fn)]
     fn load(job: Self, _: &mut App) -> impl Future<Output = Drawing> + Send + 'static {
         async move {
             let tree = svg::parse(&(job.make)()?, job.fonts)?;
             let (w, h) = (tree.size().width(), tree.size().height());
-            // No finer than the screen at the largest display width: a very wide
-            // or very tall diagram weighs no more than what is seen of it.
             let scale = svg::scale_for(w, h, job.density * (job.room / w).min(1.));
             let bytes = svg::bmp(&tree, scale, (0, 0, (w * scale).ceil() as u32, (h * scale).ceil() as u32), job.bg)?;
             Some((Arc::new(Image::from_bytes(ImageFormat::Bmp, bytes)), size(px(w), px(h))))
@@ -49,9 +39,6 @@ impl gpui::Asset for Job {
     }
 }
 
-/// The figure of `job` if it is ready; otherwise it is drawn (`waiting`), and the note will be
-/// laid out again. Only one at a time per source (`before`: the ones being waited for): going
-/// quickly through themes does not start one drawing per theme.
 pub(super) fn drawn(
     job: Job,
     before: &[Job],
@@ -67,7 +54,6 @@ pub(super) fn drawn(
         cx.remove_asset::<Job>(running);
     }
     let drawing = window.use_asset::<Job>(&job, cx);
-    // Ready when its image is decoded: until then, the old version stays on screen.
     let ready = match &drawing {
         Some(Some((image, _))) => image.clone().use_render_image(window, cx).is_some(),
         Some(None) => true,
@@ -77,7 +63,6 @@ pub(super) fn drawn(
         waiting.push(job);
         return None;
     }
-    // The figure is kept by the editor: gpui no longer has to hold it.
     cx.remove_asset::<Job>(&job);
     drawing
 }
@@ -123,8 +108,6 @@ impl Element for EditorElement {
             editor.layout(bounds, window, cx);
             before != editor.viewport.size.width
         });
-        // The formatting bar's place follows the note's width: the next frame moves it. Asked for once this one
-        // is drawn, since gpui forgets a view notified while it draws.
         if resized {
             let editor = self.0.clone();
             cx.defer(move |cx| editor.update(cx, |_, cx| cx.notify()));
@@ -187,7 +170,6 @@ impl Editor {
                     )
                 }
                 Kind::Quote => {
-                    // A callout is its tinted shape alone, lined up with the code blocks; a plain quote keeps a thin neutral bar.
                     if let Some(tint) = row.tint {
                         let (y, h) = shape_span(row, top, clear);
                         window.paint_quad(
@@ -208,7 +190,6 @@ impl Editor {
                 }
                 _ => {}
             }
-            // A table wider than the page is cut at its edges.
             let frame = (row.kind == Kind::Table)
                 .then(|| self.tables.iter().find(|(range, _)| range.contains(&row.start)).map(|(_, frame)| *frame))
                 .flatten();
@@ -220,10 +201,8 @@ impl Editor {
                 continue;
             }
             window.with_content_mask(mask, |window| {
-                // In a table, the header background goes under the selection.
                 let table_top = point(o.x - row.dx, top);
                 if let Some(grid) = &row.grid {
-                    // The table ends here when nothing but dash lines follows.
                     let ends = self.rows[i + 1..].iter().take_while(|r| r.kind == Kind::Table).all(Row::hidden);
                     grid.paint_back(
                         Bounds::new(point(left, top), size(wide, row.height - row.gap)),
@@ -233,13 +212,10 @@ impl Editor {
                         window,
                     );
                 }
-                // Background of a passage of text on this line: the selection, the found passages.
-                // `edge`: a 1 px outline around it, for the current found passage.
                 let mark_edged = |range: &Range<usize>, color: Hsla, edge: Option<Hsla>, window: &mut Window| {
                     let a = row.pos(range.start.max(row.start) - row.start);
                     let b = row.pos(range.end.min(end) - row.start);
                     let tail = if range.end > end { px(6.) } else { px(0.) };
-                    // Rounded at the ends of the passage only: the lines of a passage over several lines join.
                     let r = t.small();
                     let (none, all) = (px(0.), Corners::all(r));
                     let (first, last) = (
@@ -273,17 +249,12 @@ impl Editor {
                 };
                 let mark =
                     |range: &Range<usize>, color: Hsla, window: &mut Window| mark_edged(range, color, None, window);
-                // Tags are pills: the accent at 10 % behind the text, a little wider and shorter than the line, so
-                // that the text and the line's height stay where they are. A tag cut by a wrap is one pill per line.
                 if !matches!(row.kind, Kind::Code | Kind::Fence | Kind::Meta | Kind::Rule) {
                     let (pad, tall, lift) = (t.px(3.), row.lh * 0.78, row.lh * 0.11);
                     for r in md::tags(&self.content[row.start..end], row.kind == Kind::Table) {
-                        // At a wrap, the offset of a line's first byte reads as the end of the line before: take the line
-                        // of the byte next to it.
                         let (a, inner) = (row.pos(r.start), row.pos(r.start + 1));
                         let a = if a.y == inner.y { a } else { point(px(0.), inner.y) };
                         let (b, last) = (row.pos(r.end), row.pos(r.end - 1));
-                        // The tag ends the line, the offset after it reads as the next line's: it ends one letter after the last.
                         let b = if b.y == last.y {
                             b
                         } else {
@@ -313,7 +284,6 @@ impl Editor {
                         }
                     }
                 }
-                // Highlighted text (`==text==`), under the selection; matches and comments go over it.
                 if !matches!(row.kind, Kind::Code | Kind::Fence | Kind::Meta | Kind::Rule) {
                     for (r, color) in md::highlights(&self.content[row.start..end], row.kind == Kind::Table) {
                         mark(&(row.start + r.start..row.start + r.end), t.highlight(color), window);
@@ -329,7 +299,6 @@ impl Editor {
                 {
                     mark(other, t.selection, window);
                 }
-                // Text that carries a comment is tinted, stronger when the caret is in that comment.
                 if !matches!(row.kind, Kind::Code | Kind::Fence) {
                     for (whole, noted, _) in md::comments(&self.content[row.start..end]) {
                         let on = (row.start + whole.start..=row.start + whole.end).contains(&cursor);
@@ -343,14 +312,12 @@ impl Editor {
                 if let Some(find) = &self.find {
                     let from = find.hits.partition_point(|hit| hit.end <= row.start);
                     for (i, hit) in find.hits.iter().enumerate().skip(from).take_while(|(_, hit)| hit.start < end) {
-                        // The current one is outlined rather than darker: the text over it must read.
                         mark_edged(hit, t.selection, (i == find.at).then_some(t.accent), window);
                     }
                 }
                 for lit in self.vim_lit(row.start..end) {
                     mark(&lit, t.selection, window);
                 }
-                // Vim's cursor covers a character, which shows through it.
                 if let Some(at) = vim_block.filter(|at| focused && (row.start..=end).contains(at)) {
                     let (p, wide) = self.glyph(row, at - row.start);
                     let area = block(p.x, text_top + p.y + row.lh * 0.1, wide, row.lh * 0.8);
@@ -373,7 +340,6 @@ impl Editor {
                     let caret = block(p.x, text_top + p.y + row.lh * 0.14, px(2.), row.lh * 0.72);
                     window.paint_quad(fill(caret, t.accent));
                 }
-                // The other cursors, when the note has input.
                 for (other, back) in self.more.iter().filter(|_| focused && row.grid.is_none()) {
                     let at = if *back { other.start } else { other.end };
                     if other.is_empty() && (row.start..=end).contains(&at) {
@@ -394,7 +360,6 @@ impl Editor {
             if let Some(embed) = &row.embed {
                 self.paint_embed(row, embed, window, cx);
             }
-            // "Enlarge" button, on the picture, formula or figure the pointer is over.
             if self.big_hover == Some(row.start)
                 && let Some(bounds) = self.big_bounds(row)
             {
@@ -412,7 +377,6 @@ impl Editor {
                     window.set_cursor_style(CursorStyle::PointingHand, hitbox);
                 }
             }
-            // Copy button of the block: the same icon as for copying the note.
             if row.opens {
                 let bounds = self.copy_bounds(row);
                 if self.hover == Some(row.start) {
@@ -439,7 +403,6 @@ impl Editor {
             }
         }
         if self.content.is_empty() {
-            // The rest of the empty page (date, keys, notes to reread) is in `Shell::render_empty`.
             label(tr("Write here…", "Écrivez ici…"), t.soft, window)
                 .paint(point(o.x + px(8.), o.y + px(3.)), px(22.), TextAlign::Left, None, window, cx)
                 .ok();
@@ -447,8 +410,6 @@ impl Editor {
         for thumb in &self.thumbs {
             window.paint_quad(fill(*thumb, t.dim.opacity(0.5)).corner_radii(px(1.5)));
         }
-        // The line where files dragged onto the note would land.
-        // The edge of each table: a hairline in the header's tint, rounded like it, over the lines.
         for (meta, (_, frame)) in self.table_meta.iter().zip(&self.tables) {
             let (Some(first), Some(last)) = (self.rows.get(meta.rows.start), self.rows.get(meta.rows.end - 1)) else {
                 continue;
@@ -493,8 +454,6 @@ impl Editor {
                 }
             }
         }
-        // Table handles: a three-dot badge on the column and row the pointer
-        // hovers (and on what was grabbed), what they grabbed, and the line where the dragged thing drops.
         for geo in &self.geos {
             let hot = self.part_hover.filter(|(at, _)| *at == geo.start).map(|(_, part)| part);
             let (near, pick) = (geo.near(self.pointer), self.live_pick(geo.start));
@@ -509,8 +468,6 @@ impl Editor {
                     BorderStyle::default(),
                 ));
             }
-            // What carries a comment: a cell is tinted and marked in its corner, a row, a column or the
-            // table is outlined; the comment the cursor is in is drawn stronger.
             for target in &geo.notes.found {
                 let active = geo.notes.active == Some(*target);
                 let (rows, cols) = (0..geo.tall(), 0..geo.cols());
@@ -521,7 +478,6 @@ impl Editor {
                     Target::Cell(v, c) => geo.cells(&(v..v + 1), &(c..c + 1)),
                 }
                 .intersect(&geo.frame);
-                // Scrolled out of the frame: nothing to draw.
                 if area.size.width < px(14.) || area.size.height < px(8.) {
                     continue;
                 }
@@ -566,7 +522,6 @@ impl Editor {
                     }
                     continue;
                 }
-                // At rest: a light background and a thin rule; under the pointer: translucent accent; grabbed: the accent.
                 let (back, edge, dots) = if held(part) {
                     (t.accent, t.accent, t.bg)
                 } else if hot == Some(part) {
@@ -582,7 +537,6 @@ impl Editor {
                     edge,
                     BorderStyle::default(),
                 ));
-                // Three dots along the handle; the corner has none.
                 if part != Part::Corner {
                     let lengthwise = zone.size.width > zone.size.height;
                     for k in [-1., 0., 1.] {
@@ -597,7 +551,6 @@ impl Editor {
                     }
                 }
             }
-            // A mark on the handle of what carries a comment, shown or not.
             for target in &geo.notes.found {
                 let part = match *target {
                     Target::Row(v) => Part::Row(v),
@@ -621,7 +574,6 @@ impl Editor {
                 window.paint_quad(fill(line, t.accent));
             }
         }
-        // Why a formula has no result, under the pointer.
         if let Some(reason) = &self.reason {
             let line = label(reason, t.text, window);
             let box_w = line.width + px(16.);
@@ -632,14 +584,12 @@ impl Editor {
             window.paint_quad(quad(area, px(6.), t.panel, px(1.), t.border, BorderStyle::default()));
             line.paint(area.origin + point(px(8.), px(3.)), px(20.), TextAlign::Left, None, window, cx).ok();
         }
-        // The block being dragged: tinted, and a line where it would land.
         if let Some(drag) = self.handles.drag.as_ref().filter(|drag| drag.moved)
             && let Some(y) = drag.to.and_then(|to| self.line_top(to))
         {
             let line = Bounds::new(point(self.origin.x - px(8.), y - px(1.)), size(self.width + px(16.), px(2.)));
             window.paint_quad(fill(line, t.accent).corner_radii(px(1.)));
         }
-        // The handle of the block under the pointer, and its "+".
         if let Some((grip, plus)) = self.handle_bounds().filter(|_| !self.readonly) {
             let on = |b: Bounds<Pixels>| b.contains(&self.pointer) || (self.handles.drag.is_some() && b == grip);
             for (spot, icon) in [(Some(grip), "grip.svg"), (plus, "plus.svg")] {
@@ -669,7 +619,6 @@ impl Editor {
                 }
             }
         }
-        // Table picker: the grid, and the chosen size under it.
         if focused
             && let Some((cols, rows)) = self.grid
             && let Some(at) = self.popup_at(Self::grid_size())
@@ -703,11 +652,9 @@ impl Editor {
         }
         if focused && let Some((_, items)) = self.completion() {
             let chosen = self.ac_index.min(items.len() - 1);
-            // The list follows the choice when it goes beyond what it shows.
             let first = chosen.saturating_sub(SHOWN - 1);
             let shown = &items[first..items.len().min(first + SHOWN)];
             let item_h = px(28.);
-            // A title needs more room than a name.
             let sources = matches!(shown.first(), Some(Choice::Source(_)));
             let width = if sources { px(440.).min(self.viewport.size.width - px(16.)) } else { px(280.) };
             let panel = size(width, item_h * shown.len() as f32 + px(8.));
@@ -721,8 +668,6 @@ impl Editor {
                     let hl = Bounds::new(point(at.x + px(4.), y), size(width - px(8.), item_h));
                     window.paint_quad(fill(hl, t.selection).corner_radii(px(5.)));
                 }
-                // The label on the left, its detail on the right, against the edge: a label too
-                // long is cut before it, never drawn under it.
                 let mut write = |text: &str, detail: &str| {
                     let detail = label(detail, t.soft, window);
                     let right = at.x + panel.width - px(12.) - detail.width;
@@ -748,14 +693,11 @@ impl Editor {
     }
 }
 
-/// The corners a line of a block rounds: the top ones if it starts the block, the bottom ones if it ends it.
 fn corners(radius: Pixels, row: &Row) -> Corners<Pixels> {
     let (top, bottom) = (if row.head { radius } else { px(0.) }, if row.foot { radius } else { px(0.) });
     Corners { top_left: top, top_right: top, bottom_right: bottom, bottom_left: bottom }
 }
 
-/// Where a line of a filled block is drawn, from the top of the line and for its height: the first and last
-/// lines stay `clear` of their edge, so that two blocks one after the other do not touch.
 fn shape_span(row: &Row, top: Pixels, clear: Pixels) -> (Pixels, Pixels) {
     let (above, below) = (if row.head { clear } else { px(0.) }, if row.foot { clear } else { px(0.) });
     (top + above, row.height - above - below)

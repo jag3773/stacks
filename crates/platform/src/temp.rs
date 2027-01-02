@@ -1,5 +1,3 @@
-//! Private folders for files that serve one step, outside the vault.
-
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -9,7 +7,6 @@ use std::{
 
 const PREFIX: &str = "stacks-private-";
 
-/// A new empty folder that only this user can open.
 pub fn folder() -> io::Result<PathBuf> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let mut dir = fs::DirBuilder::new();
@@ -19,7 +16,6 @@ pub fn folder() -> io::Result<PathBuf> {
         let time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().subsec_nanos();
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!("{PREFIX}{}-{n}-{time:x}", std::process::id()));
-        // Never one that is there: somebody else could have made it, open to all.
         match dir.create(&path) {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
             done => return done.map(|()| path),
@@ -27,7 +23,6 @@ pub fn folder() -> io::Result<PathBuf> {
     }
 }
 
-/// Removes a folder that `folder` gave, and what is in it. Any other path is left alone.
 pub fn remove(path: &Path) {
     let ours = path.file_name().is_some_and(|name| name.to_string_lossy().starts_with(PREFIX));
     if ours && path.parent() == Some(&std::env::temp_dir()) {

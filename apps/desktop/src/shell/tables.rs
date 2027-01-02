@@ -1,9 +1,6 @@
-//! CSV and TSV files open in their grid.
-
 use super::*;
 
 impl Shell {
-    /// A table takes the note's place, like a picture; the note stays loaded underneath.
     pub(super) fn open_table(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
         if self.pane().sheet().is_some() && self.pane().file_path().map(PathBuf::as_path) == Some(path) {
             cx.notify();
@@ -15,7 +12,6 @@ impl Shell {
                 let theme = self.theme;
                 let sheet = cx.new(|cx| Sheet::new(path.to_path_buf(), loaded, theme, cx));
                 cx.subscribe(&sheet, Self::on_sheet_event).detach();
-                // The view there was may refuse to be left: what it said of its file stays.
                 if self.set_file(Some(FileView { path: path.to_path_buf(), kind: FileKind::Sheet(sheet) }), cx) {
                     self.calm();
                 }
@@ -34,7 +30,6 @@ impl Shell {
             SheetEvent::Error(message) => self.say(Tone::Failed, message.clone(), cx),
             SheetEvent::Said(why) => self.say(Tone::Info, *why, cx),
             SheetEvent::Kept(copy) => self.say_kept(copy, cx),
-            // A file appeared next to the table: the tree shows it.
             SheetEvent::Exported => {
                 self.say(
                     Tone::Done,
@@ -47,7 +42,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// Choice list for a setting of the shown table (delimiter, encoding, copy, export).
     pub(super) fn choose_table(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
         let Some(sheet) = self.shown_sheet() else {
             return;
@@ -78,7 +72,6 @@ impl Shell {
         let palette = cx.new(|cx| Palette::choose(pick.label(), options, &current, theme, cx));
         cx.subscribe_in(&palette, window, move |this, _, event, window, cx| {
             let PaletteEvent::Submit(name) = event else {
-                // No preview for a table: only the confirmed choice counts.
                 if !matches!(event, PaletteEvent::Preview(_)) {
                     this.palette = None;
                     window.focus(&sheet.focus_handle(cx), cx);

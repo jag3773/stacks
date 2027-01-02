@@ -1,8 +1,5 @@
 use super::*;
 
-/// The table's head (serif name, "N rows · M columns", three pills, copy, export) never overlaps itself and
-/// stays above the grid: a long name without a space, a header alone, one cell, a file of 300 columns,
-/// at 420, 860 and 1,600 px and at zoom 11, 16 and 32.
 #[gpui::test]
 fn the_table_head_stays_above_the_grid(cx: &mut TestAppContext) {
     let root = TempDir::new("sheet-header");
@@ -13,11 +10,11 @@ fn the_table_head_stays_above_the_grid(cx: &mut TestAppContext) {
     fs::write(&note, "# Note\n").unwrap();
     let long = root.join(format!("{}.csv", "Contacts".repeat(16)));
     fs::write(&long, "a,b\n1,2\n").unwrap();
-    let empty = root.join("vide.csv");
+    let empty = root.join("empty.csv");
     fs::write(&empty, "a,b,c\n").unwrap();
-    let one = root.join("une.csv");
+    let one = root.join("one.csv");
     fs::write(&one, "x\n").unwrap();
-    let wide = root.join("large.csv");
+    let wide = root.join("wide.csv");
     fs::write(
         &wide,
         format!(

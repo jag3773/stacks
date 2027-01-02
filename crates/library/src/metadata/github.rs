@@ -1,5 +1,3 @@
-//! A GitHub repository as software, through GitHub's API (60 requests an hour without an account).
-
 use serde_json::Value;
 
 use super::{
@@ -10,14 +8,11 @@ use super::{
 };
 use crate::{citekey::family_from_full_name, js::re, traits::Http};
 
-/// The repository's name, its owner (by the name shown when there is one), its description, and the day it
-/// was created: that of its last change moves at every push.
 pub fn parse_github_repo(repo: &Value, owner: Option<&Value>) -> Option<ReferenceData> {
     let account = repo.get("owner");
     let shown = owner.and_then(|o| field(o, "name"));
     let author = shown.or_else(|| field(account?, "login"));
     let is_organization = account.and_then(|a| field(a, "type")) == Some("Organization");
-    // A person's family name; the whole name of an organization or an account.
     let family = author.map(|a| if shown.is_some() && !is_organization { family_from_full_name(a) } else { a.into() });
     let date = field(repo, "created_at").and_then(parse_date);
     Some(ReferenceData {
@@ -35,7 +30,6 @@ pub fn parse_github_repo(repo: &Value, owner: Option<&Value>) -> Option<Referenc
     })
 }
 
-/// The repository an address shows; `None` for any other address, without a request.
 pub async fn lookup_github(http: &dyn Http, url: &str) -> Result<Option<ReferenceData>, SourceError> {
     const API: &str = "https://api.github.com";
     const JSON: &str = "application/vnd.github+json";
@@ -45,7 +39,6 @@ pub async fn lookup_github(http: &dyn Http, url: &str) -> Result<Option<Referenc
     };
     let login = repo.get("owner").and_then(|o| field(o, "login")).filter(|l| re!("^[A-Za-z0-9-]+$").is_match(l));
     let owner = match login {
-        // The name shown is a nicety: without it the account's name does.
         Some(login) => get_json(http, &format!("{API}/users/{login}"), JSON).await.ok().flatten(),
         None => None,
     };

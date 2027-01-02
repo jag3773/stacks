@@ -1,5 +1,3 @@
-//! Undoing an import from its backup.
-
 use std::cell::RefCell;
 
 use logic::{lang::tr, path::VaultPath};
@@ -10,20 +8,13 @@ use crate::{
     traits::LibraryError,
 };
 
-/// What an undo did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Undone {
-    /// Notes that have their text again.
     pub restored: usize,
-    /// Created notes moved to the trash.
     pub trashed: usize,
-    /// Notes left as they are: gone, changed since the import, or whose old place is taken.
     pub skipped: Vec<String>,
 }
 
-/// Undoes an import: the names first, then the texts, then the created notes go to the trash. An undo cut
-/// short by an error, or a kill, is finished by another. The setting `lastImportBackup` is then emptied, if
-/// it named this backup.
 pub async fn undo(library: &Library, backup_path: &VaultPath) -> Result<Undone, LibraryError> {
     let turn = library.exclusive().await?;
     let backup: ImportBackup = serde_json::from_str(&turn.vault().read(backup_path)?).map_err(|e| {
@@ -44,14 +35,12 @@ pub async fn undo(library: &Library, backup_path: &VaultPath) -> Result<Undone, 
 }
 
 fn carry_out(turn: &Exclusive, backup: &ImportBackup) -> Result<Undone, LibraryError> {
-    // A note the disk refuses to read must not pass for one that is gone.
     let failed = RefCell::new(None);
     let steps = backup.undo(|path| {
         let path = VaultPath::new(path).ok()?;
         match turn.vault().read(&path) {
             Ok(text) => Some(text),
             Err(LibraryError::NotFound(_)) => None,
-            // Something is there that is not a note of the import.
             Err(LibraryError::Invalid(_)) => Some("\0".to_string()),
             Err(e) => {
                 failed.borrow_mut().get_or_insert(e);

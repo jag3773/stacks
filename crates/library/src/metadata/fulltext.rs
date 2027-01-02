@@ -1,8 +1,3 @@
-//! Finding the PDF of a source: where one may be, and whether what comes back is one. Only on request.
-//!
-//! Two places are asked: Unpaywall, by DOI, whose service requires an address to write to; and the page
-//! of the work (its DOI's, or the note's URL), through its `citation_pdf_url` tag.
-
 use std::fmt;
 
 use logic::{lang::tr, net::is_nearby};
@@ -21,7 +16,6 @@ use crate::{
     traits::{Http, Request, Response},
 };
 
-/// How long the download of a PDF may take, which can be a whole book.
 const DOWNLOAD_TIMEOUT_MS: u64 = 120_000;
 const MAX_REDIRECTS: usize = 5;
 
@@ -31,21 +25,16 @@ pub enum PdfSource {
     LandingPage,
 }
 
-/// A place where the PDF may be.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PdfCandidate {
     pub url: String,
     pub source: PdfSource,
-    /// Unpaywall's `host_type`: "publisher" or "repository".
     pub host_type: Option<String>,
-    /// Unpaywall's `version`: "publishedVersion", "acceptedVersion" or "submittedVersion".
     pub version: Option<String>,
     pub license: Option<String>,
-    /// The name of the repository or site, when it is known.
     pub host: Option<String>,
 }
 
-/// "Unpaywall: repository, accepted manuscript, cc-by (europepmc.org)", for the user.
 pub fn describe_candidate(c: &PdfCandidate) -> String {
     let host_type = c.host_type.as_deref().map(|t| match t {
         "publisher" => tr("publisher", "éditeur"),
@@ -71,17 +60,14 @@ pub fn describe_candidate(c: &PdfCandidate) -> String {
     host.map_or(out.clone(), |host| format!("{out} ({host})"))
 }
 
-/// An address on the web, in its normal form.
 fn web(written: &str) -> Option<String> {
     web_url(trim(written)).map(String::from)
 }
 
-/// The address is this computer's, or one of its network.
 fn leads_nearby(url: &str) -> bool {
     Url::parse(url).is_ok_and(|url| url.host_str().is_some_and(is_nearby))
 }
 
-/// The places an Unpaywall record gives, the best one first and none twice.
 pub fn parse_unpaywall(record: &Value) -> Vec<PdfCandidate> {
     let mut out: Vec<PdfCandidate> = Vec::new();
     for place in record.get("best_oa_location").into_iter().chain(items(record, "oa_locations")).take(50) {
@@ -102,23 +88,18 @@ pub fn parse_unpaywall(record: &Value) -> Vec<PdfCandidate> {
     out
 }
 
-/// The PDF a page names in its `citation_pdf_url` tag. Only a whole address: after redirects, where the
-/// page really is may not be known.
 pub fn pdf_url_from_page(html: &str) -> Option<String> {
     read_meta(&Page::parse(html)).get("citation_pdf_url")?.iter().find_map(|url| web(url))
 }
 
-/// The file starts as a PDF: `%PDF-` in its first kilobyte, as readers allow.
 pub fn has_pdf_magic(bytes: &[u8]) -> bool {
     bytes[..bytes.len().min(1024)].windows(5).any(|w| w == b"%PDF-")
 }
 
-/// Why an answer is not a PDF, for the user; `None` when it is one.
 pub fn not_pdf_reason(res: &Response) -> Option<String> {
     if !is_success(res.status) {
         return Some(SourceError::Status(res.status).to_string());
     }
-    // Publishers send a sign-in page or a robot check in place of the PDF.
     let kind =
         trim(header(res, "content-type").unwrap_or_default().split(';').next().unwrap_or_default()).to_lowercase();
     let binary = re!(r"^(application/(pdf|x-pdf|octet-stream|force-download|download)|binary/octet-stream)$");
@@ -129,19 +110,15 @@ pub fn not_pdf_reason(res: &Response) -> Option<String> {
     (!has_pdf_magic(&res.body)).then(|| tr("the file isn't a PDF", "le fichier n'est pas un PDF").to_string())
 }
 
-/// Why nothing was reached at the end of the redirects.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FollowError {
     Http(SourceError),
     TooManyRedirects,
-    /// A redirect to something that is not an address.
     InvalidRedirect,
-    /// A redirect to a file, another program, or the local network.
     AwayFromWeb,
 }
 
 impl fmt::Display for FollowError {
-    /// For the user, in the interface's language.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             FollowError::Http(why) => return why.fmt(f),
@@ -154,7 +131,6 @@ impl fmt::Display for FollowError {
     }
 }
 
-/// Gets an address, and follows the redirects the network hands back, to the web only and five at most.
 pub async fn follow(http: &dyn Http, url: &str, accept: &str, timeout_ms: u64) -> Result<Response, FollowError> {
     let mut current = url.to_string();
     for _ in 0..=MAX_REDIRECTS {
@@ -180,12 +156,9 @@ pub async fn follow(http: &dyn Http, url: &str, accept: &str, timeout_ms: u64) -
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PdfSearch {
     pub candidates: Vec<PdfCandidate>,
-    /// What each place said when it had nothing, for the user.
     pub notes: Vec<String>,
 }
 
-/// Where a PDF of a work may be. Unpaywall is asked only with a DOI and an address to write to; the page
-/// is the DOI's, or else the one of the note.
 pub async fn find_pdf_candidates(http: &dyn Http, doi: Option<&str>, url: Option<&str>, email: &str) -> PdfSearch {
     let mut out = PdfSearch::default();
     let doi = doi.filter(|doi| !doi.is_empty());
@@ -225,7 +198,6 @@ pub async fn find_pdf_candidates(http: &dyn Http, doi: Option<&str>, url: Option
     out
 }
 
-/// The places Unpaywall knows, or what to tell the user when it knows none.
 async fn ask_unpaywall(http: &dyn Http, doi: &str, email: &str) -> Result<Vec<PdfCandidate>, String> {
     let failed = |why: String| {
         format!("{} ({why}).", tr("Unpaywall couldn't be reached", "Unpaywall n'a pas pu être interrogé"))
@@ -252,7 +224,6 @@ async fn ask_unpaywall(http: &dyn Http, doi: &str, email: &str) -> Result<Vec<Pd
     Ok(found)
 }
 
-/// The PDF the page of a work links, or what to tell the user when it links none.
 async fn ask_landing_page(http: &dyn Http, url: &str) -> Result<String, String> {
     let res = follow(http, url, "text/html,application/xhtml+xml", TIMEOUT_MS).await.map_err(|why| {
         format!("{} ({why}).", tr("The landing page couldn't be read", "La page de l'article n'a pas pu être lue"))
@@ -261,7 +232,6 @@ async fn ask_landing_page(http: &dyn Http, url: &str) -> Result<String, String> 
         return Err(format!("{} {}.", tr("The landing page answered", "La page de l'article a répondu"), res.status));
     }
     let html = decode_text(&res.body, header(&res, "content-type"));
-    // The page of a publisher has no file on this computer, nor on its network.
     let pdf = if is_block_page(&html) {
         None
     } else {
@@ -270,7 +240,6 @@ async fn ask_landing_page(http: &dyn Http, url: &str) -> Result<String, String> 
     pdf.ok_or_else(|| tr("The landing page links no PDF.", "La page de l'article ne mène à aucun PDF.").to_string())
 }
 
-/// Downloads a PDF. The error says for the user why there is none.
 pub async fn download_pdf(http: &dyn Http, url: &str) -> Result<Vec<u8>, String> {
     let res =
         follow(http, url, "application/pdf,*/*;q=0.5", DOWNLOAD_TIMEOUT_MS).await.map_err(|why| why.to_string())?;

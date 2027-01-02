@@ -1,6 +1,3 @@
-//! Looking a source up: which services are asked for each kind of identifier, in which order, and how
-//! their answers complete each other.
-
 use futures::future::{BoxFuture, FutureExt, ready};
 use logic::{lang::tr, net::is_nearby};
 
@@ -25,9 +22,7 @@ use crate::{
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LookupOptions {
-    /// The address Crossref may write to, from the settings.
     pub crossref_mailto: Option<String>,
-    /// How long the whole lookup may take, all its requests together.
     pub timeout_ms: u64,
 }
 
@@ -37,22 +32,18 @@ impl Default for LookupOptions {
     }
 }
 
-/// A service that was asked and did not do its part.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceFailure {
-    /// Its name, to show.
     pub source: &'static str,
     pub why: SourceError,
 }
 
-/// What a lookup gave. Data and failures come together when one service failed and another answered.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LookupResult {
     pub data: Option<ReferenceData>,
     pub failed: Vec<SourceFailure>,
 }
 
-/// Asks the services that know this kind of identifier.
 pub async fn lookup(id: &Identifier, http: &dyn Http, clock: &dyn Clock, options: &LookupOptions) -> LookupResult {
     let http = Bounded::new(http, clock, options);
     let mut asked = Asked { http: &http, mailto: options.crossref_mailto.as_deref(), failed: Vec::new() };
@@ -64,8 +55,6 @@ pub async fn lookup(id: &Identifier, http: &dyn Http, clock: &dyn Clock, options
             asked.note("arXiv", found)
         }
         IdentifierKind::Pmid => asked.pmid(&id.value).await,
-        // A web page changes: citing it takes the day it was read. A work found through its DOI is the
-        // published version, and does not.
         IdentifierKind::Url => asked.url(&id.value).await.map(|mut data| {
             if data.doi.is_none() {
                 data.accessed.get_or_insert_with(|| clock.today().to_string());
@@ -76,9 +65,6 @@ pub async fn lookup(id: &Identifier, http: &dyn Http, clock: &dyn Clock, options
     LookupResult { data, failed: asked.failed }
 }
 
-/// A book by its title and first author, for when nothing gives its ISBN: a store's page that was a robot
-/// check, a clipping without the number. Open Library's search must leave no doubt about the book; its
-/// ISBN is then looked up.
 pub async fn lookup_book_by_title(
     title: &str,
     authors: &[String],
@@ -100,7 +86,6 @@ pub async fn lookup_book_by_title(
     LookupResult { data, failed: asked.failed }
 }
 
-/// `page`, with each empty field taken from `more`.
 pub fn fill_gaps(mut page: ReferenceData, more: &ReferenceData) -> ReferenceData {
     if page.authors.is_empty() && !more.authors.is_empty() {
         page.family_names.clone_from(&more.family_names);
@@ -114,7 +99,6 @@ pub fn fill_gaps(mut page: ReferenceData, more: &ReferenceData) -> ReferenceData
     page
 }
 
-/// A network that gives up when the time of the whole lookup is over.
 struct Bounded<'a> {
     http: &'a dyn Http,
     clock: &'a dyn Clock,
@@ -138,7 +122,6 @@ impl Http for Bounded<'_> {
     }
 }
 
-/// The services asked for one source, and those that failed.
 struct Asked<'a> {
     http: &'a dyn Http,
     mailto: Option<&'a str>,
@@ -146,7 +129,6 @@ struct Asked<'a> {
 }
 
 impl Asked<'_> {
-    /// The answer of a service; its failure is kept, and the lookup goes on without it.
     fn note<T>(&mut self, source: &'static str, answer: Result<Option<T>, SourceError>) -> Option<T> {
         answer.unwrap_or_else(|why| {
             self.failed.push(SourceFailure { source, why });
@@ -159,8 +141,6 @@ impl Asked<'_> {
         self.note("Google Books", found)
     }
 
-    /// Open Library first. Its records are often bare (no description, sometimes no author or date), and
-    /// Google Books then gives what they lack.
     async fn isbn(&mut self, isbn: &str) -> Option<ReferenceData> {
         let found = lookup_open_library(self.http, isbn).await;
         let Some(book) = self.note("Open Library", found) else { return self.google_books(isbn).await };
@@ -181,8 +161,6 @@ impl Asked<'_> {
         self.note("doi.org", found)
     }
 
-    /// PubMed's summary has no abstract and only initials: when it names a DOI, Crossref's record leads and
-    /// PubMed fills it.
     async fn pmid(&mut self, pmid: &str) -> Option<ReferenceData> {
         let found = lookup_pubmed(self.http, pmid).await;
         let rec = self.note("PubMed", found)?;
@@ -196,7 +174,6 @@ impl Asked<'_> {
     }
 
     async fn url(&mut self, url: &str) -> Option<ReferenceData> {
-        // A note may come from anywhere: its address must not have this app ask a router or another program here.
         if url::Url::parse(url).is_ok_and(|url| url.host_str().is_some_and(is_nearby)) {
             let why = tr("this address is not one of the web", "cette adresse n'est pas sur le web");
             let why = SourceError::Http(HttpError::Other(why.into()));
@@ -207,7 +184,6 @@ impl Asked<'_> {
         if let Some(repo) = self.note("GitHub", found) {
             return Some(repo);
         }
-        // PubMed's record is cleaner than its page, which may be a cookie check.
         if let Some(pmid) = pubmed_id_from_url(url) {
             return self.pmid(&pmid).await;
         }
@@ -225,7 +201,6 @@ impl Asked<'_> {
             rec.url = page.url.or(rec.url);
             return Some(rec);
         }
-        // The page of a book, in a store, often lacks what the catalogues have. Its own values win.
         if let Some(isbn) = &page.isbn
             && (page.abstract_text.is_none() || !is_known(&page))
             && let Some(book) = self.isbn(isbn).await
@@ -236,7 +211,6 @@ impl Asked<'_> {
     }
 }
 
-/// Its author, date and publisher are there.
 fn is_known(book: &ReferenceData) -> bool {
     !book.authors.is_empty() && book.date.is_some() && book.publisher.is_some()
 }

@@ -1,10 +1,7 @@
-//! PDFium as the library's reader of PDFs. It serves one thread at a time, whoever asks.
-
 use library::pdf::{AnnotatedPage, AnnotatedPdf, Opening, PdfReadError, PdfReader, RawAnnotation, TextItem};
 use logic::lang::tr;
 use pdf::PdfError;
 
-/// The program says where the PDFium library is, if it is not beside it: `pdf::use_library`.
 pub struct Pdfium;
 
 impl PdfReader for Pdfium {

@@ -1,11 +1,3 @@
-//! Carrying out an import: the preview, the notes, the report, the undo. A Better BibTeX JSON export is
-//! planned here, the other formats in `file_import`; all the rest is the same for every format.
-//!
-//! What will be written is worked out in full, and saved with the original of every note, before the first
-//! change (`importers::undo`). So whatever stops an import, a full disk or a kill, `undo` puts back every byte.
-//!
-//! This module owns the backups in `.stacks/backups` and writes the setting `lastImportBackup`.
-
 mod apply;
 mod files;
 mod prepare;
@@ -34,23 +26,19 @@ use crate::{
 };
 pub(crate) use files::{Files, file_name};
 
-/// Where the backups of the imports are.
 pub const BACKUP_FOLDER: &str = ".stacks/backups";
 
-/// What an import would do. The names of the file's collections are in `plan.report.collections`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Preview {
     pub format: Format,
     pub plan: ImportPlan,
 }
 
-/// Reads the Better BibTeX JSON export of `choices.export_path` and decides everything. Nothing is written.
 pub fn plan(library: &Library, choices: &ImportChoices) -> Result<Preview, LibraryError> {
     let (file, bytes) = read_file(library, &choices.export_path)?;
     plan_outside(library, file.as_str(), &bytes, choices)
 }
 
-/// The same for an export that is not in the vault, read by the caller.
 pub fn plan_outside(
     library: &Library,
     name: &str,
@@ -70,15 +58,12 @@ pub fn plan_outside(
             "In Zotero, choose that format when you export.",
             "Dans Zotero, choisissez ce format à l'export.",
         )),
-        // Zotero's paths are those of the computer it ran on: only the names can be found in the vault.
         Some(Format::Zotero | Format::CslJson) => {
             plan_file(library, Format::Zotero, name, bytes, choices, &|files, path| files.named(file_name(path)))
         }
     }
 }
 
-/// The file of the vault at a path the user gave, and what it holds. Without one, the button of the window that takes
-/// a file from anywhere is named.
 pub(crate) fn read_file(library: &Library, path: &str) -> Result<(VaultPath, Vec<u8>), LibraryError> {
     let none = || {
         LibraryError::Invalid(format!(
@@ -96,7 +81,6 @@ pub(crate) fn read_file(library: &Library, path: &str) -> Result<(VaultPath, Vec
     }
 }
 
-/// The plan of a file whose format is known. `find` looks for an attachment by what the file calls it.
 pub(crate) fn plan_file(
     library: &Library,
     format: Format,
@@ -113,11 +97,9 @@ pub(crate) fn plan_file(
     Ok(Preview { format, plan })
 }
 
-/// Every reference note, those whose properties are broken included.
 fn vault_notes(library: &Library) -> Result<Vec<VaultNote>, LibraryError> {
     let read = |path: VaultPath| match library.vault().read(&path) {
         Ok(text) => Some(Ok(VaultNote::read(path, &text))),
-        // Not text: its name is known, so that no new note takes it, and `prepare` says why it is left.
         Err(LibraryError::Invalid(_)) => Some(Ok(VaultNote::read(path, ""))),
         Err(LibraryError::NotFound(_)) => None,
         Err(e) => Some(Err(e)),

@@ -1,11 +1,6 @@
-//! Inline styles and line kinds: bold, italic, highlight…, lists, tasks, checkboxes.
-
 use super::*;
 
 impl Editor {
-    /// The selection's lines (or the cursor's) written in style `to`: a single undo
-    /// step, the selection keeps its text. A line the selection only touches
-    /// at its start is not part of it.
     pub fn restyle(&mut self, to: ListStyle, cx: &mut Context<Self>) {
         let sel = self.sel.clone();
         let first = self.line_range(sel.start);
@@ -19,8 +14,6 @@ impl Editor {
         if new == old {
             return;
         }
-        // Position `at` after the change: in a line's content, it follows it; in its
-        // marker, it goes to the start of the new content.
         let moved = |at: usize| {
             let at = at.clamp(block.start, block.end) - block.start;
             let (mut before, mut after) = (0, 0);
@@ -52,8 +45,6 @@ impl Editor {
         self.renumber(cx);
     }
 
-    /// Text, bullets, numbered, tasks, then text: the cursor's line (the first of the
-    /// selection) says where we are, and the whole selection moves to the next.
     pub(super) fn cycle_list(&mut self, cx: &mut Context<Self>) {
         let line = self.line_range(self.sel.start);
         let kind = md::classify(&self.content[line.clone()], self.in_code(line.start)).0;
@@ -66,15 +57,12 @@ impl Editor {
         self.restyle(next, cx);
     }
 
-    /// Checks or unchecks the `[ ]` box that starts at byte `at`.
     pub(super) fn flip_box(&mut self, at: usize, cx: &mut Context<Self>) {
         let done = self.content.as_bytes()[at + 1] != b' ';
         self.push_undo(true);
         self.splice(at + 1..at + 2, if done { " " } else { "x" }, cx);
     }
 
-    /// Checkbox under the pointer: its start. It is on the pointer's visual line,
-    /// between its two edges, and not in a code block.
     pub(super) fn checkbox_at(&self, pos: Point<Pixels>) -> Option<usize> {
         let row = &self.rows[self.row_at(self.index_at(pos))?];
         if matches!(row.kind, Kind::Code | Kind::Fence) {
@@ -94,7 +82,6 @@ impl Editor {
         let line = &self.content[lr.clone()];
         let (kind, marker) = md::classify(line, self.in_code(lr.start));
         let at = lr.start + marker;
-        // A box written in the text or in a cell, under the cursor or in its cell.
         let c = self.cursor();
         let cell = self.table_cells(c).map(|(cells, k)| cells[k].clone());
         let near = |b: &Range<usize>| match &cell {
@@ -105,7 +92,6 @@ impl Editor {
             if let Some(b) = md::checkboxes(line, 0).into_iter().find(near) {
                 return self.flip_box(lr.start + b.start, cx);
             }
-            // A cell without a box gets one.
             if let Some(cell) = cell {
                 self.push_undo(true);
                 let text = if cell.is_empty() { "[ ]" } else { "[ ] " };
@@ -125,10 +111,6 @@ impl Editor {
         }
     }
 
-    /// The spans `mark` wraps: the text of each line of the selection, without edge whitespace
-    /// and bullet, without code blocks; the text of each cell on a table line, whatever the
-    /// selection covers (a `|` is never inside a span), or of each cell a handle took; the lone
-    /// cursor, outside a code block, is one, empty.
     pub(super) fn mark_parts(&self) -> Vec<Range<usize>> {
         if let Some(cells) = self.pick_cells() {
             return cells.into_iter().filter_map(|c| self.trimmed(c.start, c.end)).collect();
@@ -147,8 +129,6 @@ impl Editor {
         while at <= sel.end {
             let lr = self.line_range(at);
             let line = &self.content[lr.clone()];
-            // The pairing of `markdown::walk` (a ``` opens a block only if another follows), kept inline
-            // because the walk starts at the selection, not at the top of the note.
             if md::is_fence(line) {
                 code = !code && self.content[lr.end..].lines().any(md::is_fence);
             } else if !code && self.is_table_line(&lr) {
@@ -164,7 +144,6 @@ impl Editor {
         parts
     }
 
-    /// `a..b` without its edge whitespace; `None` if nothing is left.
     pub(super) fn trimmed(&self, a: usize, b: usize) -> Option<Range<usize>> {
         let text = self.content.get(a..b)?;
         let lead = text.len() - text.trim_start().len();
@@ -172,7 +151,6 @@ impl Editor {
         (kept > 0).then_some(a + lead..a + lead + kept)
     }
 
-    /// The signs of style `flag` around `part` (text bytes), if it is wholly inside a span of that style.
     pub(super) fn cut(&self, part: &Range<usize>, flag: u16) -> Option<(Range<usize>, Range<usize>)> {
         let lr = self.line_range(part.start);
         let line = &self.content[lr.clone()];
@@ -181,10 +159,6 @@ impl Editor {
         Some((lr.start + open.start..lr.start + open.end, lr.start + close.start..lr.start + close.end))
     }
 
-    /// Puts style `flag` on the selection, or removes it when everything it holds already has it
-    /// (see `md::unmark`). A lone cursor puts both signs and sits between them. Over
-    /// several lines or cells, each gets its own signs, only where it lacks them: a style does
-    /// not run from one line to the next, nor across a `|`.
     pub(super) fn mark(&mut self, flag: u16, cx: &mut Context<Self>) {
         let Some(&(open, close)) = md::delimiters(flag).first() else { return };
         self.aligned(cx, |this, cx| {
@@ -194,7 +168,6 @@ impl Editor {
             }
             let cuts: Vec<_> = parts.iter().map(|part| this.cut(part, flag)).collect();
             this.push_undo(true);
-            // Everything already has it: the signs go, closing ones first so the bytes stay right.
             if cuts.iter().all(Option::is_some) {
                 for (open, close) in cuts.into_iter().flatten().rev() {
                     this.splice(close, "", cx);
@@ -206,9 +179,6 @@ impl Editor {
         });
     }
 
-    /// Puts `open` and `close` around each part that has no signs (`cuts`, see `cut`); with
-    /// `replace`, the parts that have some get these instead. The selection goes from the
-    /// first part to the last, signs outside.
     pub(super) fn restyle_parts(
         &mut self,
         parts: &[Range<usize>],
@@ -231,7 +201,6 @@ impl Editor {
                 }
             }
         }
-        // Where the first and the last text land: each part moves by what the signs before it added.
         let (mut shift, mut moved) = (0isize, Vec::new());
         for cut in cuts {
             let (o, c) = match cut {

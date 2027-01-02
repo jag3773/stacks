@@ -1,8 +1,3 @@
-//! Input line: the text of a one-line field (kanban card, grid cell,
-//! palette), its cursor and its selection. The same keys everywhere: arrows, word by word, start
-//! and end, selection, erasing, clipboard. The field using it adds "Line" to its
-//! key context and wires the gestures through `keys`.
-
 use std::ops::Range;
 
 use gpui::{
@@ -54,29 +49,22 @@ pub enum To {
 #[derive(Default)]
 pub struct Line {
     pub text: String,
-    /// The cursor, and the other end of the selection (the same byte if there is none).
     at: usize,
     anchor: usize,
-    /// What an input method is composing (pre-edit), shown underlined until it is committed.
     marked: Option<Range<usize>>,
-    /// The text keeps its newlines (the label of a diagram); otherwise they become spaces.
     multiline: bool,
 }
 
 impl Line {
-    /// The text, cursor at the end.
     pub fn new(text: impl Into<String>) -> Self {
         let text = text.into();
         Self { at: text.len(), anchor: text.len(), text, marked: None, multiline: false }
     }
 
-    /// A text of several lines, cursor at the end: Enter and pasting keep their newlines,
-    /// Home and End stop at the line's ends.
     pub fn multiline(text: impl Into<String>) -> Self {
         Self { multiline: true, ..Self::new(text) }
     }
 
-    /// The byte at `units` UTF-16 units from the start (the system counts in them).
     fn byte(&self, units: usize) -> usize {
         let mut count = 0;
         for (i, c) in self.text.char_indices() {
@@ -92,40 +80,32 @@ impl Line {
         self.text[..bytes].encode_utf16().count()
     }
 
-    /// The text being composed, in UTF-16 units.
     pub fn marked_utf16(&self) -> Option<Range<usize>> {
         self.marked.clone().map(|r| self.units(r.start)..self.units(r.end))
     }
 
-    /// The text being composed, in bytes.
     pub fn marked(&self) -> Option<Range<usize>> {
         self.marked.clone()
     }
 
-    /// The composition ends as it stands: what was composed stays, as typed text.
     pub fn unmark(&mut self) {
         if let Some(text) = self.marked.clone().map(|r| self.text[r].to_string()) {
             self.commit(None, &text);
         }
     }
 
-    /// The text of a UTF-16 range, as an input method asks for it.
     pub fn text_utf16(&self, range: Range<usize>) -> String {
         self.text[self.byte(range.start)..self.byte(range.end)].to_string()
     }
 
-    /// Where the system's text goes: its range (UTF-16), else what is being composed, else the selection.
     fn aimed(&self, range: Option<Range<usize>>) -> Range<usize> {
         range.map(|r| self.byte(r.start)..self.byte(r.end)).or(self.marked.clone()).unwrap_or(self.selection())
     }
 
-    /// One step of a composition: `text` replaces the previous step and stays marked; `selected`
-    /// (UTF-16, inside `text`) is where the cursor goes, else at its end. Empty, the composition is given up.
     pub fn compose(&mut self, range: Option<Range<usize>>, text: &str, selected: Option<Range<usize>>) {
         let aimed = self.aimed(range);
         self.text.replace_range(aimed.clone(), text);
         self.marked = (!text.is_empty()).then(|| aimed.start..aimed.start + text.len());
-        // `selected` counts UTF-16 units inside `text`: the byte where that many are passed.
         let inside = |units: usize| {
             let mut passed = 0;
             text.char_indices()
@@ -136,7 +116,6 @@ impl Line {
         self.anchor = self.at;
     }
 
-    /// The composition is done (or text arrives without one): `text` takes the place aimed at.
     pub fn commit(&mut self, range: Option<Range<usize>>, text: &str) {
         let aimed = self.aimed(range);
         (self.anchor, self.at) = (aimed.start, aimed.end);
@@ -165,14 +144,11 @@ impl Line {
                 .split_word_bound_indices()
                 .find(|(_, w)| !w.trim().is_empty())
                 .map_or(self.text.len(), |(i, w)| at + i + w.len()),
-            // The ends of the cursor's line: of the whole text, in a one-line field.
             To::Start => self.text[..at].rfind('\n').map_or(0, |i| i + 1),
             To::End => self.text[at..].find('\n').map_or(self.text.len(), |i| at + i),
         }
     }
 
-    /// Moves the cursor; `select` extends the selection. Without it, an arrow on a selection
-    /// collapses it on its side.
     pub fn go(&mut self, to: To, select: bool) {
         let chosen = self.selection();
         self.at = match to {
@@ -185,20 +161,17 @@ impl Line {
         }
     }
 
-    /// Puts the cursor at this byte, brought back to a character boundary.
     pub fn place(&mut self, at: usize) {
         self.at = (0..=at.min(self.text.len())).rev().find(|&i| self.text.is_char_boundary(i)).unwrap_or(0);
         self.anchor = self.at;
     }
 
-    /// Moves the cursor to this byte and keeps the other end of the selection where it was.
     pub fn extend(&mut self, at: usize) {
         let anchor = self.anchor;
         self.place(at);
         self.anchor = anchor;
     }
 
-    /// Selects the word at this byte (a double click), or the blank or sign there.
     pub fn select_word(&mut self, at: usize) {
         let at = at.min(self.text.len());
         let (start, word) =
@@ -210,7 +183,6 @@ impl Line {
         (self.anchor, self.at) = (0, self.text.len());
     }
 
-    /// Writes in place of the selection; a one-line field has no newline.
     pub fn insert(&mut self, text: &str) {
         let text = if self.multiline {
             text.replace("\r\n", "\n").replace('\r', "\n")
@@ -224,7 +196,6 @@ impl Line {
         self.anchor = self.at;
     }
 
-    /// Erases the selection, otherwise from the cursor to `to`.
     pub fn delete(&mut self, to: To) {
         if self.selection().is_empty() {
             self.anchor = self.target(to);
@@ -236,19 +207,15 @@ impl Line {
         &self.text[self.selection()]
     }
 
-    /// The selection as the system's input asks for it (UTF-16 units).
     pub fn utf16(&self) -> UTF16Selection {
         let chosen = self.selection();
         let units = |to: usize| self.text[..to].encode_utf16().count();
         UTF16Selection { range: units(chosen.start)..units(chosen.end), reversed: self.at < self.anchor }
     }
 
-    /// The text, its selection and its cursor; the layout is used to place the cursor on click.
     pub fn shown(&self, t: Theme) -> (gpui::Div, TextLayout) {
-        // An empty line keeps its height, and something to place the cursor.
         let text = if self.text.is_empty() { " ".to_string() } else { self.text.clone() };
         let chosen = Some(self.selection()).filter(|chosen| !chosen.is_empty());
-        // What is being composed is underlined; the selection, if any, beside it.
         let composing = self.marked.clone().map(|r| {
             (
                 r,
@@ -277,8 +244,6 @@ impl Line {
     }
 }
 
-/// The keys of an input line, for the "Line" context. Bind after those of the fields
-/// that use it: at equal depth, the last binding wins.
 pub fn bindings(word: &str) -> Vec<Bind> {
     let c = Some(super::keys::context::LINE);
     let mut all = vec![
@@ -303,7 +268,6 @@ pub fn bindings(word: &str) -> Vec<Bind> {
         bind("secondary-x", &Cut, c),
         bind("secondary-v", &Paste, c),
     ];
-    // A Mac laptop has no Home or End key: every text field there has these.
     if cfg!(target_os = "macos") {
         all.extend([
             bind("cmd-left", &Start, c),
@@ -316,15 +280,12 @@ pub fn bindings(word: &str) -> Vec<Bind> {
     all
 }
 
-/// Wires the gestures of an input line onto a view's element `el`: `line` gives the current
-/// line (none: the gesture does nothing), `changed` is called when its text has changed.
 pub fn keys<E: InteractiveElement, V: 'static>(
     el: E,
     cx: &Context<V>,
     line: fn(&mut V) -> Option<&mut Line>,
     changed: fn(&mut V, &mut Context<V>),
 ) -> E {
-    /// A gesture: what it does to the line; true if it changes its text.
     type Act = fn(&mut Line, &mut App) -> bool;
     fn on<A: Action, E: InteractiveElement, V: 'static>(
         el: E,
@@ -343,7 +304,6 @@ pub fn keys<E: InteractiveElement, V: 'static>(
             cx.notify();
         }))
     }
-    // An action of the context "Line" bound on the element, and what it does to the line.
     type Handler<E, V> = fn(E, &Context<V>, fn(&mut V) -> Option<&mut Line>, fn(&mut V, &mut Context<V>), Act) -> E;
     let moves: [(Handler<E, V>, Act); 21] = [
         (on::<Left, E, V>, |l, _| (l.go(To::Left, false), false).1),
@@ -377,23 +337,15 @@ pub fn keys<E: InteractiveElement, V: 'static>(
     moves.into_iter().fold(el, |el, (on, act)| on(el, cx, line, changed, act))
 }
 
-/// A view that edits a `Line` and takes the system's text input (keyboard, IME composition) for it.
-/// `line_input!(View)` turns this into the `EntityInputHandler` the window needs: the palette and the
-/// grid cell share it. (The `Field` keeps its own: it also places the input method's window under the text.)
 pub trait LineInput: Sized + 'static {
-    /// The line being edited, if there is one.
     fn line(&self) -> Option<&Line>;
     fn line_mut(&mut self) -> Option<&mut Line>;
-    /// The text changed: refresh what depends on it.
     fn edited(&mut self, cx: &mut Context<Self>);
-    /// Text arrives while no line is edited (a grid cell that is only selected): begin an empty edit,
-    /// so the text goes through the same path as any other. False: this text begins nothing.
     fn start(&mut self, _text: &str, _cx: &mut Context<Self>) -> bool {
         false
     }
 }
 
-/// Implements `gpui::EntityInputHandler` for a `LineInput`.
 macro_rules! line_input {
     ($view:ty) => {
         impl gpui::EntityInputHandler for $view {
@@ -499,26 +451,23 @@ mod tests {
 
     #[test]
     fn edits_a_line() {
-        let mut line = Line::new("Écrire le brouillon");
-        // Ctrl+Backspace: the previous word, then the space and the next word.
+        let mut line = Line::new("Éclair or croissant");
         line.delete(To::WordLeft);
-        assert_eq!((line.text.as_str(), line.cursor()), ("Écrire le ", 11));
+        assert_eq!((line.text.as_str(), line.cursor()), ("Éclair or ", 11));
         line.delete(To::WordLeft);
-        assert_eq!(line.text, "Écrire ");
-        // Arrows skip whole characters, accents included; Shift selects.
+        assert_eq!(line.text, "Éclair ");
         line.go(To::Start, false);
         line.go(To::Right, true);
         assert_eq!((line.selected(), line.utf16().range), ("É", 0..1));
         line.insert("E");
-        assert_eq!((line.text.as_str(), line.cursor()), ("Ecrire ", 1));
+        assert_eq!((line.text.as_str(), line.cursor()), ("Eclair ", 1));
         line.go(To::WordRight, true);
-        assert_eq!(line.selected(), "crire");
-        // An arrow without Shift collapses the selection on its side.
+        assert_eq!(line.selected(), "clair");
         line.go(To::Left, false);
         assert_eq!((line.cursor(), line.selection()), (1, 1..1));
         line.delete(To::Left);
         line.delete(To::Left);
-        assert_eq!(line.text, "crire ");
+        assert_eq!(line.text, "clair ");
         line.select_all();
         line.insert("a\nb");
         assert_eq!(line.text, "a b");
@@ -530,8 +479,6 @@ mod tests {
         assert_eq!(accent.cursor(), 0);
     }
 
-    /// A text of several lines (a diagram's label): newlines stay, Home and End keep to the line,
-    /// a click with Shift extends the selection, a double click takes a word.
     #[test]
     fn edits_several_lines() {
         let mut label = Line::multiline("Alpha\nBeta");
@@ -548,14 +495,13 @@ mod tests {
         assert_eq!(label.selected(), "\nGam");
         label.extend(0);
         assert_eq!(label.selected(), "Alpha");
-        // A double click: the word, the blank between two, the last word, past the end.
-        let mut words = Line::multiline("été  très😀 fini");
+        let mut words = Line::multiline("café  naïve😀 done");
         words.select_word(3);
-        assert_eq!(words.selected(), "été");
+        assert_eq!(words.selected(), "café");
         words.select_word(5);
         assert_eq!(words.selected(), "  ");
         words.select_word(words.text.len() - 1);
-        assert_eq!(words.selected(), "fini");
+        assert_eq!(words.selected(), "done");
         words.select_word(999);
         assert_eq!(words.selected(), "");
         let mut empty = Line::multiline("");
@@ -563,19 +509,15 @@ mod tests {
         empty.go(To::Start, false);
         empty.go(To::End, true);
         assert_eq!((empty.selected(), empty.cursor()), ("", 0));
-        // A one-line field still has its ends at those of the text.
         let mut one = Line::new("a b");
         one.place(1);
         one.go(To::Start, false);
         assert_eq!(one.cursor(), 0);
     }
 
-    /// An input method composes: its text shows in place, marked, and each step replaces the previous
-    /// one; the last one stays. UTF-16 offsets, as the system gives them.
     #[test]
     fn composes_with_an_input_method() {
         let mut line = Line::new("a ");
-        // Japanese: か, then かな, then 仮名 chosen.
         line.compose(None, "k", None);
         line.compose(None, "か", None);
         assert_eq!((line.text.as_str(), line.marked_utf16()), ("a か", Some(2..3)));
@@ -583,14 +525,12 @@ mod tests {
         assert_eq!((line.text.as_str(), line.marked_utf16(), line.cursor()), ("a かな", Some(2..4), 8));
         line.commit(None, "仮名");
         assert_eq!((line.text.as_str(), line.marked_utf16(), line.cursor()), ("a 仮名", None, 8));
-        // A dead key: ^ then e gives ê; given up (empty), nothing is left.
         line.compose(None, "^", None);
         line.commit(None, "ê");
         assert_eq!(line.text, "a 仮名ê");
         line.compose(None, "^", None);
         line.compose(None, "", None);
         assert_eq!((line.text.as_str(), line.marked_utf16()), ("a 仮名ê", None));
-        // A range given by the system (emoji: two UTF-16 units) replaces exactly that.
         let mut line = Line::new("x😀y");
         line.commit(Some(1..3), "z");
         assert_eq!(line.text, "xzy");

@@ -1,17 +1,11 @@
-//! How the window's panes are arranged: a tree of rows (side by side) and columns (stacked)
-//! whose leaves are panes, each child with its share of its parent. Pure: sizes are fractions of
-//! the space the panes take, the caller turns them into pixels.
-
 use std::path::PathBuf;
 
-/// Side by side (`Row`) or stacked (`Column`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Axis {
     Row,
     Column,
 }
 
-/// Where a pane is split, or which neighbour is wanted.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Side {
     Left,
@@ -28,13 +22,11 @@ impl Side {
         }
     }
 
-    /// The new pane comes before the old one (left of it, above it).
     fn before(self) -> bool {
         matches!(self, Side::Left | Side::Up)
     }
 }
 
-/// A rectangle in the space of the panes, from (0, 0) to (1, 1).
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Rect {
     pub x: f32,
@@ -53,9 +45,6 @@ impl Rect {
     }
 }
 
-/// A pane (its index), or a row or column of children with their shares (summing to 1). A split
-/// has two children at least, and never a child split along its own axis: that one is flattened
-/// into it.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Node {
     Pane(usize),
@@ -71,7 +60,6 @@ impl Default for Node {
 }
 
 impl Node {
-    /// The panes, in reading order (left to right, top to bottom within each split).
     pub fn panes(&self) -> Vec<usize> {
         match self {
             Node::Pane(pane) => vec![*pane],
@@ -79,8 +67,6 @@ impl Node {
         }
     }
 
-    /// Splits `pane` on `side`: `new` takes half of its place. Inside a split of the same axis, the
-    /// new pane becomes a sibling; otherwise the pane becomes a split of the two.
     pub fn split(&mut self, pane: usize, side: Side, new: usize) -> bool {
         let axis = side.axis();
         if let Node::Split(own, children) = self
@@ -104,8 +90,6 @@ impl Node {
         }
     }
 
-    /// Takes `pane` out: its siblings share its place in proportion, a split left with one child
-    /// becomes that child, and the panes after it are renumbered down by one.
     pub fn remove(&mut self, pane: usize) {
         self.cut(pane);
         self.renumber(pane);
@@ -133,8 +117,6 @@ impl Node {
         }
     }
 
-    /// A split of one child becomes the child; a child split along its parent's axis is
-    /// flattened into the parent, its shares scaled.
     fn tidy(&mut self) {
         if let Node::Split(axis, children) = self {
             children.iter_mut().for_each(|(_, child)| child.tidy());
@@ -155,7 +137,6 @@ impl Node {
         }
     }
 
-    /// Where each pane is, in the space of the panes.
     pub fn rects(&self) -> Vec<(usize, Rect)> {
         let mut out = Vec::new();
         self.place(Rect { x: 0., y: 0., w: 1., h: 1. }, &mut out);
@@ -179,7 +160,6 @@ impl Node {
         }
     }
 
-    /// The rectangle of the node at `path` (child indices from the root).
     pub fn rect_of(&self, path: &[usize]) -> Rect {
         let (mut node, mut at) = (self, Rect { x: 0., y: 0., w: 1., h: 1. });
         for &step in path {
@@ -195,8 +175,6 @@ impl Node {
         at
     }
 
-    /// The pane on `side` of `pane`: among those whose edge touches it there, the one facing the
-    /// middle of that edge, else the one that faces it the most.
     pub fn neighbour(&self, pane: usize, side: Side) -> Option<usize> {
         let rects = self.rects();
         let (_, me) = *rects.iter().find(|(p, _)| *p == pane)?;
@@ -206,12 +184,10 @@ impl Node {
             Side::Up => (r.bottom() - me.y).abs() < EPS,
             Side::Down => (r.y - me.bottom()).abs() < EPS,
         };
-        // How far the candidate faces this pane, along the edge.
         let facing = |r: &Rect| match side.axis() {
             Axis::Row => r.bottom().min(me.bottom()) - r.y.max(me.y),
             Axis::Column => r.right().min(me.right()) - r.x.max(me.x),
         };
-        // Just before the middle: when it falls on a border, the pane above (or left) wins.
         let middle = |r: &Rect| match side.axis() {
             Axis::Row => (r.y..r.bottom()).contains(&(me.y + me.h / 2. - EPS)),
             Axis::Column => (r.x..r.right()).contains(&(me.x + me.w / 2. - EPS)),
@@ -224,8 +200,6 @@ impl Node {
             .map(|(p, _)| *p)
     }
 
-    /// Moves the border after child `border` of the split at `path` to `pos`, a fraction of that
-    /// split's size; each of the two children keeps `min` of it at least.
     pub fn drag(&mut self, path: &[usize], border: usize, pos: f32, min: f32) {
         let Some(Node::Split(_, children)) = self.at_mut(path) else { return };
         if border + 1 >= children.len() {
@@ -239,7 +213,6 @@ impl Node {
         children[border + 1].0 = end - pos;
     }
 
-    /// The node at `path`.
     pub fn at(&self, path: &[usize]) -> Option<&Node> {
         let mut node = self;
         for &step in path {
@@ -258,7 +231,6 @@ impl Node {
         Some(node)
     }
 
-    /// Every split shares its space evenly.
     pub fn even(&mut self) {
         if let Node::Split(_, children) = self {
             let share = 1. / children.len() as f32;
@@ -269,7 +241,6 @@ impl Node {
         }
     }
 
-    /// As saved: `row(0.5 0, 0.5 col(0.5 1, 0.5 2))`.
     pub fn write(&self) -> String {
         match self {
             Node::Pane(pane) => pane.to_string(),
@@ -282,8 +253,6 @@ impl Node {
         }
     }
 
-    /// Reads what `write` wrote, for `count` panes: `None` unless each pane appears exactly once.
-    /// Shares are made positive and to sum to 1, and the tree is tidied.
     pub fn read(text: &str, count: usize) -> Option<Node> {
         let (mut node, rest) = parse(text.trim())?;
         if !rest.trim().is_empty() {
@@ -310,7 +279,6 @@ impl Node {
         }
     }
 
-    /// A row of `count` panes, the first taking `first` of the width (the layout before trees).
     pub fn row(count: usize, first: f32) -> Node {
         match count {
             0 | 1 => Node::Pane(0),
@@ -347,15 +315,12 @@ fn parse(text: &str) -> Option<(Node, &str)> {
     Some((Node::Pane(text[..end].parse().ok()?), &text[end..]))
 }
 
-/// Where something dropped on a pane goes: into it, or into a new pane split off on a side.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Zone {
     Center,
     Edge(Side),
 }
 
-/// The zone under the pointer at (`x`, `y`) in a pane of `w` × `h`: the nearest edge when the
-/// pointer is in its band (a quarter of the pane, at most `band`), the centre otherwise.
 pub fn zone(x: f32, y: f32, w: f32, h: f32, band: f32) -> Zone {
     if w <= 0. || h <= 0. {
         return Zone::Center;
@@ -368,12 +333,8 @@ pub fn zone(x: f32, y: f32, w: f32, h: f32, band: f32) -> Zone {
     }
 }
 
-/// Share of the width the left pane can take.
 const PANE_RATIO: std::ops::RangeInclusive<f32> = 0.2..=0.8;
 
-/// The saved layout (file `panes`): the left pane's share, then each pane's tabs and the position
-/// of the one it shows. Reads the two older formats too: a share then the second pane's file
-/// (empty: one pane), where the first pane showed the most recent note.
 pub fn read_panes(text: &str) -> (Option<Node>, Vec<(Vec<PathBuf>, usize)>) {
     let mut lines = text.lines();
     let first = lines.next().unwrap_or_default();
@@ -382,7 +343,6 @@ pub fn read_panes(text: &str) -> (Option<Node>, Vec<(Vec<PathBuf>, usize)>) {
         (Some(tree), _) => (Some(tree), None),
         (None, Some(share)) => (None, Some(ratio(share))),
         (None, None) => {
-            // Older: the first pane is left to the recent notes, the second is the line after.
             let aside = lines.next().map(str::trim).filter(|line| !line.is_empty());
             let groups: Vec<_> =
                 aside.map(|path| vec![(Vec::new(), 0), (vec![PathBuf::from(path)], 0)]).unwrap_or_default();
@@ -412,7 +372,6 @@ mod tests {
         Node::Pane(p)
     }
 
-    /// The invariants every operation keeps, for `count` panes.
     fn valid(node: &Node, count: usize) -> bool {
         fn ok(node: &Node, parent: Option<Axis>) -> bool {
             match node {
@@ -436,10 +395,8 @@ mod tests {
         let mut tree = pane(0);
         assert!(tree.split(0, Side::Right, 1));
         assert_eq!(tree, Node::Split(Row, vec![(0.5, pane(0)), (0.5, pane(1))]));
-        // Same axis: a sibling, sharing the half of the one split.
         tree.split(1, Side::Left, 2);
         assert_eq!(tree, Node::Split(Row, vec![(0.5, pane(0)), (0.25, pane(2)), (0.25, pane(1))]));
-        // Across: the pane becomes a column.
         tree.split(0, Side::Down, 3);
         assert_eq!(tree.write(), "row(0.5 col(0.5 0, 0.5 3), 0.25 2, 0.25 1)");
         assert!(!tree.split(9, Side::Up, 4), "an unknown pane is not split");
@@ -451,7 +408,6 @@ mod tests {
     fn removing_gives_the_place_back_and_renumbers() {
         let mut tree = Node::read("row(0.5 col(0.5 0, 0.5 3), 0.25 2, 0.25 1)", 4).unwrap();
         tree.remove(2);
-        // Its quarter goes to the others in proportion; 3 becomes 2.
         assert_eq!(tree.write(), "row(0.6666667 col(0.5 0, 0.5 2), 0.33333334 1)");
         tree.remove(2);
         assert_eq!(tree.write(), "row(0.6666667 0, 0.33333334 1)");
@@ -459,7 +415,6 @@ mod tests {
         assert_eq!(tree, pane(0));
         tree.remove(0);
         assert_eq!(tree, pane(0), "the last pane stays");
-        // A column left with one child inside a row of the same… flattened back into the row.
         let mut tree = Node::read("row(0.5 0, 0.5 col(0.5 1, 0.5 row(0.5 2, 0.5 3)))", 4).unwrap();
         tree.remove(1);
         assert_eq!(tree.write(), "row(0.5 0, 0.25 1, 0.25 2)");
@@ -467,9 +422,6 @@ mod tests {
 
     #[test]
     fn rects_and_neighbours() {
-        // 0 | 1
-        // --+--
-        // 2 | 1
         let tree = Node::read("row(0.5 col(0.5 0, 0.5 2), 0.5 1)", 3).unwrap();
         let rects = tree.rects();
         assert_eq!(rects[1], (2, Rect { x: 0., y: 0.5, w: 0.5, h: 0.5 }));
@@ -481,7 +433,6 @@ mod tests {
         assert_eq!(tree.neighbour(1, Side::Up), None);
         assert_eq!(tree.rect_of(&[0]), Rect { x: 0., y: 0., w: 0.5, h: 1. });
         assert_eq!(tree.rect_of(&[0, 1]), Rect { x: 0., y: 0.5, w: 0.5, h: 0.5 });
-        // 0 above a wide 1: from 1, up goes to the one over the middle of its edge.
         let tree = Node::read("col(0.5 row(0.3 0, 0.7 2), 0.5 1)", 3).unwrap();
         assert_eq!(tree.neighbour(1, Side::Up), Some(2));
     }
@@ -502,10 +453,8 @@ mod tests {
         assert_eq!(shares(&tree), vec![0.1, 0.65, 0.25]);
         tree.drag(&[], 1, 2., 0.1);
         assert_eq!(shares(&tree), vec![0.1, 0.8, 0.1]);
-        // Too small for both minimums: the border stays in the middle of the two.
         tree.drag(&[], 0, 0.9, 0.5);
         assert_eq!(shares(&tree), vec![0.45, 0.45, 0.1]);
-        // Borders and paths that do not exist change nothing.
         tree.drag(&[], 5, 0.5, 0.1);
         tree.drag(&[7], 0, 0.5, 0.1);
         assert!(valid(&tree, 3));
@@ -530,16 +479,13 @@ mod tests {
         ] {
             assert_eq!(Node::read(bad, 2), None, "{bad}");
         }
-        // Shares out of range or not summing to 1 are brought back.
         let tree = Node::read("row(7 0, NaN 1)", 2).unwrap();
         assert!(valid(&tree, 2), "{}", tree.write());
-        // Nested along the same axis: flattened on reading.
         assert_eq!(Node::read("row(0.5 0, 0.5 row(0.5 1, 0.5 2))", 3).unwrap().write(), "row(0.5 0, 0.25 1, 0.25 2)");
         assert_eq!(Node::row(2, 0.4).write(), "row(0.4 0, 0.6 1)");
         assert_eq!(Node::row(1, 0.4), pane(0));
     }
 
-    /// Any sequence of splits, removals, drags and evens keeps a valid tree.
     #[test]
     fn random_edits_keep_a_valid_tree() {
         let mut seed = 0x9E3779B97F4A7C15u64;
@@ -569,7 +515,6 @@ mod tests {
                     _ => tree.even(),
                 }
                 assert!(valid(&tree, count), "{}", tree.write());
-                // What is saved reads back to the same panes in the same places.
                 let back = Node::read(&tree.write(), count).expect("saved tree reads back");
                 assert!(valid(&back, count) && back.panes() == tree.panes(), "{}", tree.write());
                 let area: f32 = tree.rects().iter().map(|(_, r)| r.w * r.h).sum();
@@ -588,16 +533,13 @@ mod tests {
         assert_eq!(z(795., 200.), Zone::Edge(Side::Right));
         assert_eq!(z(400., 5.), Zone::Edge(Side::Up));
         assert_eq!(z(400., 399.), Zone::Edge(Side::Down));
-        // In a corner, the nearer edge for its band.
         assert_eq!(z(5., 60.), Zone::Edge(Side::Left));
         assert_eq!(z(60., 5.), Zone::Edge(Side::Up));
-        // A small pane: the band is a quarter of it, never the whole.
         let small = |x, y| zone(x, y, 200., 100., 80.);
         assert_eq!(small(100., 50.), Zone::Center);
         assert_eq!(small(49., 50.), Zone::Edge(Side::Left));
         assert_eq!(small(51., 50.), Zone::Center);
         assert_eq!(small(100., 24.), Zone::Edge(Side::Up));
-        // Outside or degenerate: an edge, never a panic.
         assert_eq!(zone(-5., 50., 200., 100., 80.), Zone::Edge(Side::Left));
         assert_eq!(zone(0., 0., 0., 0., 80.), Zone::Center);
     }
@@ -605,19 +547,15 @@ mod tests {
     #[test]
     fn reads_the_saved_panes_in_every_version() {
         let p = |tabs: &[&str], shown| (tabs.iter().map(PathBuf::from).collect::<Vec<_>>(), shown);
-        // Current: tabs split by tab characters, the shown one starred.
         let tree = Node::row(2, 0.3);
         let (node, groups) = read_panes(&format!("v3 {}\na\t*b\nc", tree.write()));
         assert_eq!(groups, [p(&["a", "b"], 1), p(&["c"], 0)]);
         assert_eq!(node, Some(tree));
-        // Second version: a share, then groups.
         let (node, groups) = read_panes("v2 0.4\n*a\n");
         assert_eq!((node.is_some(), groups), (true, vec![p(&["a"], 0)]));
-        // Oldest: a share then the second pane's file, or nothing (one pane).
         let (_, groups) = read_panes("0.5\n/v/b.md\n");
         assert_eq!(groups, [p(&[], 0), p(&["/v/b.md"], 0)]);
         assert!(read_panes("0.5\n").1.is_empty());
-        // Empty, shares out of range or unreadable: no crash.
         assert!(read_panes("").1.is_empty());
         assert!(read_panes("v2 9\n*a").0.is_some() && read_panes("v2 x\n*a").0.is_some());
     }

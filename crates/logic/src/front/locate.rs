@@ -1,8 +1,3 @@
-//! Where each property is written: the bytes of its key, of its value and of the items of its list.
-//!
-//! The YAML parser says where things start and end. No line is guessed at, so a `#` or a `- ` inside a
-//! text is never taken for a comment or an item.
-
 use std::ops::Range;
 
 use saphyr_parser::{BufferedInput, Event, Parser, ScalarStyle};
@@ -10,60 +5,43 @@ use saphyr_parser::{BufferedInput, Event, Parser, ScalarStyle};
 use super::read::unreadable;
 use crate::lang::tr;
 
-/// One key of the block. Every range is in bytes of the block.
 pub(super) struct Entry {
     pub name: String,
     pub key: Range<usize>,
-    /// Just after the colon.
     pub colon: usize,
-    /// The value, its quotes or brackets included, without the comment that follows it.
     pub value: Range<usize>,
     pub shape: Shape,
-    /// The lines of the entry, last line ending included. Empty lines and comments after it are not its own.
     pub lines: Range<usize>,
 }
 
 #[derive(Debug, PartialEq)]
 pub(super) enum Shape {
-    /// Nothing after the colon but, perhaps, a comment.
     Empty,
     Plain,
-    /// A text under `|` or `>`.
     Block,
-    List {
-        flow: bool,
-        items: Vec<Item>,
-    },
-    Map {
-        flow: bool,
-    },
+    List { flow: bool, items: Vec<Item> },
+    Map { flow: bool },
 }
 
 #[derive(Debug, PartialEq)]
 pub(super) struct Item {
     pub at: Range<usize>,
-    /// A value on its line, as opposed to a block text, a list or a map.
     pub simple: bool,
 }
 
-/// The end of the line that holds byte `at`, line ending included.
 pub(super) fn line_end(text: &str, at: usize) -> usize {
     text[at..].find('\n').map_or(text.len(), |n| at + n + 1)
 }
 
-/// The start of the line that holds byte `at`.
 pub(super) fn line_start(text: &str, at: usize) -> usize {
     text[..at].rfind('\n').map_or(0, |n| n + 1)
 }
 
-/// The end of a value on its own. The parser counts the comment after a quoted text with the text, and the
-/// empty lines after a block text with it.
 fn scalar_end(yaml: &str, at: &Range<usize>, style: ScalarStyle) -> usize {
     let text = &yaml[at.clone()];
     let quote = match style {
         ScalarStyle::Plain => return at.end,
         ScalarStyle::Literal | ScalarStyle::Folded => {
-            // The last line that is not blank keeps the spaces at its end: they are part of the text.
             let last = at.start + text.trim_end().len();
             return last + yaml[last..at.end].find(['\r', '\n']).unwrap_or(at.end - last);
         }
@@ -85,15 +63,12 @@ fn scalar_end(yaml: &str, at: &Range<usize>, style: ScalarStyle) -> usize {
     at.end
 }
 
-/// Every key of the block, in order, or why the block cannot be edited line by line.
 pub(super) fn entries(yaml: &str) -> Result<Vec<Entry>, String> {
-    // The parser counts characters.
     let bytes: Vec<usize> = yaml.char_indices().map(|(i, _)| i).chain([yaml.len()]).collect();
     let byte = |chars: usize| bytes.get(chars).copied().unwrap_or(yaml.len());
     let no_key = || tr("the block holds no key", "le bloc ne contient aucune clé").to_string();
 
     let mut found: Vec<Entry> = Vec::new();
-    // How many lists and maps are open. At 1, keys and values of the block take turns.
     let mut depth = 0;
     let mut key: Option<(String, Range<usize>)> = None;
     let mut started = false;
@@ -118,7 +93,6 @@ pub(super) fn entries(yaml: &str) -> Result<Vec<Entry>, String> {
             }
             Event::SequenceEnd | Event::MappingEnd => {
                 depth -= 1;
-                // A bracket is the end of its list; a list with dashes ends with its last item.
                 if let Some(entry) = found.last_mut().filter(|_| depth > 0 && !at.is_empty()) {
                     entry.reach(at.start + 1, depth);
                 }
@@ -197,7 +171,6 @@ pub(super) fn entries(yaml: &str) -> Result<Vec<Entry>, String> {
 }
 
 impl Entry {
-    /// The value goes at least as far as `end`, and so does its last item when that is what was read.
     fn reach(&mut self, end: usize, depth: usize) {
         self.value.end = self.value.end.max(end);
         if let (true, Shape::List { items, .. }) = (depth > 1, &mut self.shape)
@@ -207,7 +180,6 @@ impl Entry {
         }
     }
 
-    /// The spaces before the key: those of every key of the block.
     pub fn indent<'a>(&self, yaml: &'a str) -> &'a str {
         &yaml[self.lines.start..self.key.start]
     }

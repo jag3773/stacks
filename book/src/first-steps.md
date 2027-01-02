@@ -48,7 +48,7 @@ With nothing typed, on a CSV table or in a table of a note, the palette offers t
 
 ## Every command: the command palette
 
-`F10` (or `Ctrl + Shift + P`, or the first button of the rail) opens the command palette. It lists every command the current view can do, with an icon, a short name and its keys. Commands are grouped, and those of what you are on (a block, a table, a diagram) come first. The settings (`font`, `page width`…), the templates and the update check are there too. The list scrolls with the wheel, and follows the arrows.
+`F10` (or `Ctrl + Shift + P`, or the logo at the top of the panel or of the rail) opens the command palette. It lists every command the current view can do, with an icon, a short name and its keys. Commands are grouped, and those of what you are on (a block, a table, a diagram) come first. The settings (`font`, `page width`…), the templates and the update check are there too. The list scrolls with the wheel, and follows the arrows.
 
 Type to find a command by what it does, then `Enter` runs it where you were. Any word of its name works, accents ignored. Names that start with what you typed come first, then those with a word that does:
 

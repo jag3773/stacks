@@ -1,5 +1,3 @@
-//! Filling a note that exists, and giving it its citekey and its name.
-
 use logic::path::VaultPath;
 
 use super::{Exclusive, KeyInputs, Named, Properties, Sought, folder_of, identity::Identity};
@@ -11,8 +9,6 @@ use crate::{
     traits::LibraryError,
 };
 
-/// The fields a lookup knows better than a clipper's guess from the page. The URL and the status are not
-/// among them.
 const CLIPPED_FIELDS: &[PropertyKey] = &[
     Type,
     Title,
@@ -37,23 +33,15 @@ const CLIPPED_FIELDS: &[PropertyKey] = &[
     Abstract,
 ];
 
-/// What a note is completed with.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Completion<'a> {
-    /// What a lookup found. Without it, the note's own properties name it.
     pub data: Option<&'a ReferenceData>,
-    /// The status it gets if it has none.
     pub status: Option<&'a str>,
-    /// Other URLs it was captured from, to recognise it by until the index reads its properties.
     pub capture_urls: &'a [&'a str],
-    /// The note's properties as a clipper wrote them, read before the lookup: a looked-up value replaces
-    /// one of these if it was not edited since.
     pub clipped: Option<&'a Properties>,
 }
 
 impl Exclusive<'_> {
-    /// Fills the empty properties of a note, gives it a citekey if it has none, and names it by it, in the
-    /// references folder. A note already there stays in its subfolder. It gives the note's new path.
     pub fn complete(&self, note: &VaultPath, what: &Completion) -> Result<VaultPath, LibraryError> {
         let settings = self.settings();
         let mut replace = Properties::default();
@@ -87,7 +75,6 @@ impl Exclusive<'_> {
         Ok(named.path)
     }
 
-    /// Makes the citekey again from the note's own properties, and renames the note by it.
     pub fn regenerate_citekey(&self, note: &VaultPath) -> Result<Named, LibraryError> {
         let settings = self.settings();
         let named = self.edit_and_move(note, &note.parent(), |p| {

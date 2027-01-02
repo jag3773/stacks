@@ -1,6 +1,3 @@
-//! The vault an agent works on: the index the app would have, refreshed when the disk changes,
-//! and the rule that nothing is reached outside that folder.
-
 use std::{
     fs, io,
     path::{Component, Path, PathBuf},
@@ -24,7 +21,6 @@ use {
 
 use super::disk;
 
-/// One open vault. The watcher is kept so it lives as long as the server does.
 pub struct Vault {
     pub root: PathBuf,
     pub notes: Vec<Note>,
@@ -37,11 +33,9 @@ pub struct Vault {
     fingerprint: u64,
     signal: Arc<Signal>,
     watcher: Option<Watching>,
-    /// The index the app keeps too, opened by the first tool that needs it: this process has only this one.
     index: Option<Arc<VaultIndex>>,
 }
 
-/// What a new name did to the other notes: how many were rewritten, how many could not be.
 #[derive(Default)]
 pub struct Followed {
     pub rewritten: usize,
@@ -49,7 +43,6 @@ pub struct Followed {
 }
 
 impl Vault {
-    /// Opens `root` and reads it. The error is a sentence an agent can act on.
     pub fn open(root: PathBuf) -> Result<Self, String> {
         if !root.exists() {
             return Err("not found".into());
@@ -89,8 +82,6 @@ impl Vault {
         Ok(index)
     }
 
-    /// Changes names through the index, as the app does: alone among the programs that rename in this vault, with a
-    /// journal that ends what a kill cut short, and without writing over what another program saved meanwhile.
     fn renaming(&mut self, act: impl FnOnce(&mut Index) -> Result<Relinked, StoreError>) -> Result<Followed, String> {
         let done = self.index()?.renaming(|index| {
             index.finish_renames()?;
@@ -102,8 +93,6 @@ impl Vault {
         Ok(Followed { rewritten: done.rewritten.len(), failed: done.failed.len() })
     }
 
-    /// Gives a file another name or folder, and rewrites the links that would no longer reach what they did. With
-    /// `retitle`, the title of a note that was its name follows; if it cannot, that counts as a failure.
     pub fn rename(&mut self, from: &Path, to: &Path, retitle: bool) -> Result<Followed, String> {
         let (old, new) = (self.place(from)?, self.place(to)?);
         self.renaming(|index| {
@@ -118,19 +107,16 @@ impl Vault {
         })
     }
 
-    /// Heading `was` of a note is now `now`: the links to it follow.
     pub fn follow_heading(&mut self, note: &Path, was: &str, now: &str) -> Result<Followed, String> {
         let note = self.place(note)?;
         self.renaming(|index| index.follow_heading(&note, was, now))
     }
 
     fn place(&mut self, path: &Path) -> Result<VaultPath, String> {
-        // `--vault` may have been given relative.
         let path = std::path::absolute(path).map_err(disk)?;
         self.index()?.vault().relative(&path).ok_or_else(|| "a path cannot leave the vault".to_string())
     }
 
-    /// Rereads the vault when another program changed it, or when it cannot be watched.
     pub fn refresh(&mut self) {
         let raised = self.signal.take();
         let now = vault::fingerprint(&self.root);
@@ -166,8 +152,6 @@ impl Vault {
         self.fingerprint = vault::fingerprint(&self.root);
     }
 
-    /// `note` as a `[[link]]` would write it (a name, then an alias), or a path inside the vault.
-    /// A template answers no link.
     pub fn find_note(&self, note: &str) -> Result<&Note, String> {
         if looks_like_path(note) {
             let path = self.inside(note, false)?;
@@ -187,9 +171,6 @@ impl Vault {
         }
     }
 
-    /// A path that stays in the vault. `trash` allows the `.trash` folder and nothing else hidden.
-    /// The answer is under `root` as given, like the index: canonical paths (`/private/var` on
-    /// macOS, `\\?\C:` on Windows) serve only to check where a link leads.
     pub fn inside(&self, raw: &str, trash: bool) -> Result<PathBuf, String> {
         if raw.contains('\0') || raw.split(['/', '\\']).any(|part| part == "..") {
             return Err("a path cannot leave the vault".into());
@@ -225,7 +206,6 @@ impl Vault {
         Ok(self.root.join(rel))
     }
 
-    /// A file of the vault named `name` (a note, a diagram, a picture), or a relative path.
     pub fn find_file(&self, name: &str) -> Result<PathBuf, String> {
         if looks_like_path(name) {
             let path = self.inside(name, false)?;
@@ -257,7 +237,6 @@ fn looks_like_path(note: &str) -> bool {
         || note.to_lowercase().ends_with(".svg")
 }
 
-/// A Stacks diagram, including one this build can only open read-only.
 fn is_diagram(path: &Path) -> bool {
     if path.extension().is_none_or(|e| !e.eq_ignore_ascii_case("svg")) {
         return false;
@@ -268,7 +247,6 @@ fn is_diagram(path: &Path) -> bool {
     logic::diagram::Diagram::from_svg(&text).is_some() || logic::diagram::Diagram::newer(&text)
 }
 
-/// The note whose name is closest to `query`, when one clearly contains the other.
 fn suggest(notes: &[Note], query: &str) -> Option<String> {
     let q = query.to_lowercase();
     let mut best: Option<(i32, &str)> = None;
@@ -305,7 +283,6 @@ pub fn unix(time: SystemTime) -> u64 {
     time.duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-/// Hash of the file as it is on disk. `edit_note` refuses a revision that is no longer this.
 pub fn revision(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -316,7 +293,6 @@ pub fn read_text(path: &Path) -> Result<(String, String), String> {
     Ok((text, rev))
 }
 
-/// A file `name.extension` (ignoring case) already in `dir`.
 pub fn name_taken(dir: &Path, name: &str, extension: &str) -> Option<PathBuf> {
     vault::name_taken(dir, &format!("{name}.{extension}"))
 }

@@ -1,6 +1,3 @@
-//! Which property holds each field, ported from the `matchProperties` cases of the plugin's
-//! `bases.test.ts`.
-
 use std::collections::HashSet;
 
 use library::{
@@ -22,13 +19,11 @@ fn fields_match_exact_names_first_then_synonyms_each_name_used_once() {
         (Published, "date"),
         (Year, "year"),
         (Abstract, "abstract"),
-        // The exact name wins over the synonym `source`, which is never taken as the journal.
         (Url, "url"),
         (Journal, "journal"),
         (Doi, "DOI"),
         (Status, "state"),
         (Type, "itemType"),
-        // A field with no match keeps its default name.
         (Isbn, "isbn"),
     ] {
         assert_eq!(m.get(key), name);
@@ -57,7 +52,6 @@ fn reading_a_starter_base_back_recovers_every_custom_mapping() {
     ] {
         names.set(key, name);
     }
-    // A starter base names every property, each with the label of its field.
     let available: Vec<String> = PropertyKey::ALL.iter().map(|k| names.get(*k).to_string()).collect();
     let labels: Vec<(String, String)> =
         PropertyKey::ALL.iter().map(|k| (names.get(*k).to_string(), k.label().to_string())).collect();
@@ -73,7 +67,6 @@ fn web_clippers_published_and_description_properties_are_recognized() {
         (Authors, "author"),
         (Url, "source"),
         (Added, "created"),
-        // Not taken from a property that holds a full date.
         (Year, "year"),
     ] {
         assert_eq!(m.get(key), name);

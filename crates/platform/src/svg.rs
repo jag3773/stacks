@@ -1,10 +1,3 @@
-//! SVGs from elsewhere (draw.io, Mermaid, browsers…) made readable by resvg, then
-//! rasterized at a bounded size. Pure functions, no UI dependency.
-//!
-//! resvg ignores the HTML of a `<foreignObject>` (the text of draw.io and Mermaid.js) and the
-//! CSS function `light-dark()`: `readable` replaces the first with SVG text, wrapped
-//! as a browser would, and the second with the theme color.
-
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -14,22 +7,15 @@ use resvg::{tiny_skia, usvg};
 use crate::fonts::Fonts;
 use usvg::roxmltree::{self, Node};
 
-/// Maximum side of an image sent to the GPU: 8,192 px work everywhere.
 const MAX_SIDE: f32 = 8192.;
-/// Maximum number of pixels of an image: 16 million, i.e. 64 MB in memory.
 const MAX_PIXELS: f32 = 16e6;
 
-/// System fonts and the app's; a missing font (Helvetica, Arial on
-/// Linux…) is replaced by the app's text font, never by whichever comes first.
-/// Building it is expensive: it is kept, and rebuilt only when the fonts of the settings change.
 pub fn fonts((sans, mono): Fonts) -> Arc<usvg::fontdb::Database> {
     type Kept = Option<(Fonts, Arc<usvg::fontdb::Database>)>;
     static CACHE: Mutex<Kept> = Mutex::new(None);
     let mut slot = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     refreshed(&mut slot, (sans, mono), || {
         let mut db = usvg::fontdb::Database::new();
-        // The app's fonts first: for an equal name, they come before the system's, which are
-        // reread from disk for each piece of text (ten times slower).
         crate::fonts::FONT_FILES.iter().for_each(|data| db.load_font_data(data.to_vec()));
         db.load_system_fonts();
         db.set_sans_serif_family(sans);
@@ -39,7 +25,6 @@ pub fn fonts((sans, mono): Fonts) -> Arc<usvg::fontdb::Database> {
     })
 }
 
-/// The value kept in `slot` for `key`, built (and kept) when the key changed.
 fn refreshed<K: PartialEq + Copy, V: Clone>(slot: &mut Option<(K, V)>, key: K, build: impl FnOnce() -> V) -> V {
     match slot {
         Some((k, v)) if *k == key => v.clone(),
@@ -49,32 +34,24 @@ fn refreshed<K: PartialEq + Copy, V: Clone>(slot: &mut Option<(K, V)>, key: K, b
 
 fn options(fonts_in_use: Fonts) -> usvg::Options<'static> {
     let mut options = usvg::Options { fontdb: fonts(fonts_in_use), ..Default::default() };
-    // A picture inside the file (`data:`) is drawn. One it names by its path is not: an SVG from elsewhere could
-    // name any file of this computer, and what is drawn is exported, or shown to an agent.
     options.image_href_resolver.resolve_string = Box::new(|_, _| None);
     options
 }
 
-/// The SVG tree, ready to draw; `None` if it is unreadable.
 pub fn parse(svg: &str, fonts: Fonts) -> Option<usvg::Tree> {
     usvg::Tree::from_str(svg, &options(fonts)).ok()
 }
 
-/// The scale at which to rasterize a `w`×`h` image to show it `want` times larger
-/// than life, brought under `MAX_SIDE` and `MAX_PIXELS`.
 pub fn scale_for(w: f32, h: f32, want: f32) -> f32 {
     let (w, h) = (w.max(1.), h.max(1.));
     want.min(MAX_SIDE / w.max(h)).min((MAX_PIXELS / (w * h)).sqrt())
 }
 
-/// The area `x, y, w, h` (in pixels of the final image) of `tree` drawn at scale `scale`,
-/// on background `bg`, as a 24-bit BMP: gpui reads it without decompressing.
 pub fn bmp(tree: &usvg::Tree, scale: f32, (x, y, w, h): (u32, u32, u32, u32), bg: [u8; 3]) -> Option<Vec<u8>> {
     let mut pixmap = tiny_skia::Pixmap::new(w, h)?;
     pixmap.fill(tiny_skia::Color::from_rgba8(bg[0], bg[1], bg[2], 255));
     let at = tiny_skia::Transform::from_translate(-(x as f32), -(y as f32)).pre_scale(scale, scale);
     resvg::render(tree, at, &mut pixmap.as_mut());
-    // Rows top to bottom (negative height), each padded to a multiple of 4 bytes.
     let row = (w as usize * 3).div_ceil(4) * 4;
     let size = 54 + row * h as usize;
     let mut out = Vec::with_capacity(size);
@@ -89,15 +66,12 @@ pub fn bmp(tree: &usvg::Tree, scale: f32, (x, y, w, h): (u32, u32, u32, u32), bg
     out.extend_from_slice(&24u16.to_le_bytes());
     out.extend_from_slice(&[0; 24]);
     for line in pixmap.data().chunks_exact(w as usize * 4) {
-        // Opaque background: colors are not premultiplied.
         line.as_chunks::<4>().0.iter().for_each(|p| out.extend_from_slice(&[p[2], p[1], p[0]]));
         out.resize(out.len() + row - w as usize * 3, 0);
     }
     Some(out)
 }
 
-/// The SVG where `light-dark()` takes the theme color (`dark`), `var(--x, default)` its default,
-/// and where each `<foreignObject>` becomes SVG text.
 pub fn readable(svg: &str, dark: bool) -> String {
     let svg = resolve(&resolve(svg, "light-dark(", |args| args.get(dark as usize).copied()), "var(", |args| {
         args.get(1).copied()
@@ -110,7 +84,6 @@ pub fn readable(svg: &str, dark: bool) -> String {
     let mut edits: Vec<(std::ops::Range<usize>, String)> = doc
         .descendants()
         .filter(|n| n.has_tag_name("foreignObject"))
-        // A `foreignObject` inside another is replaced along with it.
         .filter(|n| !n.ancestors().skip(1).any(|a| a.has_tag_name("foreignObject")))
         .map(|n| (n.range(), foreign(n)))
         .collect();
@@ -122,15 +95,12 @@ pub fn readable(svg: &str, dark: bool) -> String {
     out
 }
 
-/// `text` where each call `name…(a, b)` is replaced by the argument `pick` chooses (or
-/// left as is if it chooses none).
 fn resolve<'a>(text: &'a str, name: &str, pick: impl Fn(&[&'a str]) -> Option<&'a str> + Copy) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find(name) {
         out.push_str(&rest[..at]);
         let inner = &rest[at + name.len()..];
-        // End of the call and top-level commas; `rgb(…)` can be inside.
         let (mut depth, mut commas, mut end) = (0, Vec::new(), None);
         for (i, c) in inner.char_indices() {
             match c {
@@ -153,7 +123,6 @@ fn resolve<'a>(text: &'a str, name: &str, pick: impl Fn(&[&'a str]) -> Option<&'
         bounds.push(end);
         let args: Vec<&str> = bounds.chunks(2).map(|b| inner[b[0]..b[1]].trim()).collect();
         match pick(&args) {
-            // The chosen argument can itself contain another.
             Some(arg) => out.push_str(&resolve(arg, name, pick)),
             None => out.push_str(&rest[at..at + name.len() + end + 1]),
         }
@@ -163,7 +132,6 @@ fn resolve<'a>(text: &'a str, name: &str, pick: impl Fn(&[&'a str]) -> Option<&'
     out
 }
 
-/// Style of a piece of text.
 #[derive(Clone, PartialEq, Debug)]
 struct Style {
     size: f32,
@@ -175,23 +143,18 @@ struct Style {
     family: String,
 }
 
-/// Layout of the text block, read from its `div`s.
 struct Block {
-    /// Origin of the box and its width (`None`: nothing wraps).
     x: f32,
     y: f32,
     width: Option<f32>,
     height: f32,
-    /// Placement of the block in the box: 0 at the start, 0.5 in the middle, 1 at the end.
     across: f32,
     down: f32,
-    /// Alignment of the lines with each other, likewise.
     align: f32,
     wrap: bool,
     line_height: f32,
 }
 
-/// A piece of text and its style; `None`: line break.
 type Piece = Option<(String, Style)>;
 
 fn declarations(style: &str) -> impl Iterator<Item = (String, &str)> {
@@ -205,7 +168,6 @@ fn css(node: Node, key: &str) -> Option<String> {
     declarations(node.attribute("style")?).filter(|(k, _)| k == key).last().map(|(_, v)| v.to_string())
 }
 
-/// A CSS length in pixels (`12px`, `12pt`, `12`); `base` for `em` and `%`.
 fn length(value: &str, base: f32) -> Option<f32> {
     let value = value.trim();
     let (number, unit) =
@@ -219,7 +181,6 @@ fn length(value: &str, base: f32) -> Option<f32> {
     })
 }
 
-/// Place on an axis of a `flex-start`, `center`, `right`… value (0, 0.5 or 1).
 fn place(value: &str) -> f32 {
     let value = value.trim_start_matches("unsafe").trim();
     match value {
@@ -229,7 +190,6 @@ fn place(value: &str) -> f32 {
     }
 }
 
-/// The SVG text that replaces the `foreignObject` `node`.
 fn foreign(node: Node) -> String {
     let attr = |name: &str| node.attribute(name).and_then(|v| (!v.contains('%')).then(|| length(v, 0.)).flatten());
     let mut block = Block {
@@ -243,8 +203,6 @@ fn foreign(node: Node) -> String {
         wrap: true,
         line_height: 1.2,
     };
-    // draw.io places its text through the margins of a flexible `div`, inside a
-    // `foreignObject` the size of the drawing; Mermaid.js, through the size of the `foreignObject`.
     for div in node.descendants().filter(|n| n.is_element()) {
         for (key, value) in div.attribute("style").map(declarations).into_iter().flatten() {
             match key.as_str() {
@@ -266,7 +224,6 @@ fn foreign(node: Node) -> String {
             }
         }
     }
-    // draw.io: the block is centered (or set, or pinned) on `padding-top`, outside any box.
     let drawio = node.descendants().any(|n| css(n, "padding-top").is_some());
     let style = Style {
         size: 16.,
@@ -295,18 +252,15 @@ fn foreign(node: Node) -> String {
         let height = lh(line);
         let width: f32 = line.iter().map(|(_, _, w)| w).sum();
         let size = line.iter().map(|(_, s, _)| s.size).fold(0f32, f32::max).max(1.);
-        // Baseline: half the leading, then the cap height and a bit more.
         let base = top + (height - size) / 2. + size * 0.8;
         let x = left + (widest - width) * block.align;
         out.push_str(&format!(r#"<text x="{x:.2}" y="{base:.2}" xml:space="preserve">"#));
-        // One `tspan` per run of words of the same style: resvg shapes each separately.
         for run in line.chunk_by(|a, b| a.1 == b.1) {
             out.push_str(&tspan(&run.iter().map(|(t, ..)| t.as_str()).collect::<String>(), &run[0].1));
         }
         out.push_str("</text>");
         top += height;
     }
-    // A `switch` only draws its first child: all the lines form one.
     format!("<g>{out}</g>")
 }
 
@@ -326,12 +280,10 @@ fn tspan(text: &str, s: &Style) -> String {
     )
 }
 
-/// The pieces of text under `node`, in order, with their style.
 fn walk(node: Node, style: &Style, out: &mut Vec<Piece>) {
     for child in node.children() {
         if child.is_text() {
             let text = child.text().unwrap_or("");
-            // Whitespace collapses, as in a web page.
             let mut collapsed = String::with_capacity(text.len());
             for c in text.chars() {
                 let blank = c.is_whitespace();
@@ -393,7 +345,6 @@ fn walk(node: Node, style: &Style, out: &mut Vec<Piece>) {
                 _ => {}
             }
         }
-        // draw.io's text is in a `div` with `font-size: 0`: only the one it contains counts.
         let block = matches!(
             tag.as_str(),
             "div" | "p" | "li" | "tr" | "ul" | "ol" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "pre" | "table"
@@ -416,12 +367,9 @@ fn walk(node: Node, style: &Style, out: &mut Vec<Piece>) {
     }
 }
 
-/// A line: its pieces, their style and their width.
 type Line = Vec<(String, Style, f32)>;
 
-/// The pieces split into lines of at most `width` pixels (`None`: no limit).
 fn wrap(pieces: &[Piece], width: Option<f32>) -> Vec<Line> {
-    // Words and whitespace apart: only break at whitespace.
     let mut words: Vec<Option<(String, Style)>> = Vec::new();
     for piece in pieces {
         match piece {
@@ -452,13 +400,11 @@ fn wrap(pieces: &[Piece], width: Option<f32>) -> Vec<Line> {
         i += 1;
         let line = lines.last_mut().unwrap();
         let blank = text.starts_with(' ');
-        // Whitespace at the start of a line disappears, as in a web page.
         if blank && line.is_empty() {
             continue;
         }
         let used: f32 = line.iter().map(|(_, _, w)| w).sum();
         if !blank && width.is_some_and(|room| used + w > room + 0.5) && line.iter().any(|(t, ..)| !t.starts_with(' ')) {
-            // The whitespace before the word stays at the end of the line: it does not count.
             while line.last().is_some_and(|(t, ..)| t.starts_with(' ')) {
                 line.pop();
             }
@@ -471,18 +417,12 @@ fn wrap(pieces: &[Piece], width: Option<f32>) -> Vec<Line> {
             line.pop();
         }
     }
-    // Empty lines at the end: nothing to show.
     while lines.len() > 1 && lines.last().is_some_and(|l| l.is_empty()) {
         lines.pop();
     }
     lines
 }
 
-/// The width of each piece of text in its style: the sum of the widths of its
-/// characters, measured by resvg itself, once and for all (at 100 px, then scaled).
-// ponytail: without kerning, a few tenths of a pixel off per word; measure whole
-// words if a line breaks badly. Shaping a word with resvg: 0.2 ms, too much
-// for the thousands of words of a big diagram.
 fn measure<'a>(words: impl Iterator<Item = &'a (String, Style)>) -> Vec<f32> {
     type Key = (char, String, bool, bool);
     static WIDTHS: LazyLock<Mutex<HashMap<Key, f32>>> = LazyLock::new(Default::default);
@@ -494,7 +434,6 @@ fn measure<'a>(words: impl Iterator<Item = &'a (String, Style)>) -> Vec<f32> {
     missing.sort();
     missing.dedup();
     if !missing.is_empty() {
-        // Each character followed by a marker: the marker's position gives its width.
         let mut svg = String::from(r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">"#);
         for (n, (c, family, bold, italic)) in missing.iter().enumerate() {
             let style = Style {
@@ -523,7 +462,6 @@ fn measure<'a>(words: impl Iterator<Item = &'a (String, Style)>) -> Vec<f32> {
                 }
             }
         }
-        // Without a font, an estimate: half an em.
         for (k, w) in missing.into_iter().zip(found) {
             widths.insert(k, w.unwrap_or(0.55));
         }
@@ -555,7 +493,6 @@ mod tests {
         let s = r#"<rect style="fill: light-dark(rgb(1, 2, 3), #121212); stroke: light-dark(#000, var(--x, #fff))"/>"#;
         assert_eq!(readable(s, false), r#"<rect style="fill: rgb(1, 2, 3); stroke: #000"/>"#);
         assert_eq!(readable(s, true), r#"<rect style="fill: #121212; stroke: #fff"/>"#);
-        // Unclosed call, no argument, nested: nothing breaks.
         assert_eq!(resolve("a light-dark(#1", "light-dark(", |a| a.first().copied()), "a light-dark(#1");
         assert_eq!(resolve("var(--x)", "var(", |a| a.get(1).copied()), "var(--x)");
         assert_eq!(resolve("light-dark(light-dark(a, b), c)", "light-dark(", |a| a.first().copied()), "a");
@@ -567,7 +504,6 @@ mod tests {
         )
     }
 
-    /// The text lines of the SVG: (x, y, text).
     fn lines(svg: &str) -> Vec<(f32, f32, String)> {
         let doc = roxmltree::Document::parse(svg).unwrap();
         doc.descendants()
@@ -582,17 +518,15 @@ mod tests {
     #[test]
     fn turns_html_into_text() {
         let svg = readable(
-            &drawio("<b>Titre</b><br />Un texte assez long pour passer à la ligne dans la boîte", "normal"),
+            &drawio("<b>Title</b><br />A text quite long enough to run over the lines in the café", "normal"),
             true,
         );
         assert!(!svg.contains("foreignObject") && !svg.contains("light-dark"));
         let found = lines(&svg);
-        assert_eq!(found[0].2, "Titre");
+        assert_eq!(found[0].2, "Title");
         assert!(found.len() >= 3, "{found:?}");
-        // Centered on `padding-top` (100): as many lines above as below.
         let (first, last) = (found[0].1, found[found.len() - 1].1);
         assert!(first < 100. && last > 100. && ((first + last) / 2. - 100.).abs() < 8., "{first} {last}");
-        // Each line fits in the box's 118 px, centered on its middle (100).
         let tree = parse(&svg, crate::fonts::APP_FONTS).unwrap();
         for node in tree.root().children() {
             if let usvg::Node::Text(t) = node {
@@ -600,9 +534,8 @@ mod tests {
                 assert!(b.width() <= 120. && ((b.left() + b.right()) / 2. - 100.).abs() < 3., "{:?}", b);
             }
         }
-        // Bold and dark theme color, without the "Text is not SVG" fallback.
         assert!(
-            svg.contains(r#"font-weight="bold" font-style="normal" fill="\#ffffff">Titre"#.replace('\\', "").as_str())
+            svg.contains(r#"font-weight="bold" font-style="normal" fill="\#ffffff">Title"#.replace('\\', "").as_str())
         );
         assert_eq!(
             found.iter().filter(|l| l.2.contains("not SVG")).count(),
@@ -613,26 +546,21 @@ mod tests {
 
     #[test]
     fn keeps_odd_text() {
-        // Nothing to write: the `foreignObject` disappears without leaving anything.
         assert!(lines(&readable(&drawio("", "normal"), false)).iter().all(|l| l.2.contains("not SVG")));
         assert!(lines(&readable(&drawio("  <br/> ", "normal"), false)).iter().all(|l| l.2.contains("not SVG")));
-        // A word longer than the box overflows on its own line; nothing wraps with `nowrap`.
         let long = "x".repeat(80);
         assert_eq!(lines(&readable(&drawio(&format!("a {long} b"), "normal"), false)).len() - 1, 3);
-        assert_eq!(lines(&readable(&drawio("un deux trois quatre cinq six sept huit", "nowrap"), false)).len() - 1, 1);
-        // Characters to escape, CJK, emojis, accents: kept as is.
+        assert_eq!(lines(&readable(&drawio("one two three four five six seven eight", "nowrap"), false)).len() - 1, 1);
         let odd = "a &lt; b &amp; \"c\" 漢字 🎉 é | \\";
         let found = lines(&readable(&drawio(odd, "nowrap"), false));
         assert_eq!(found[0].2, "a < b & \"c\" 漢字 🎉 é | \\");
-        // Lists, paragraphs, tables: one line each.
-        let found = lines(&readable(&drawio("<p>un</p><p>deux</p><ul><li>trois</li></ul>", "nowrap"), false));
-        assert_eq!(found.iter().map(|l| l.2.as_str()).collect::<Vec<_>>()[..3], ["un", "deux", "• trois"]);
+        let found = lines(&readable(&drawio("<p>one</p><p>two</p><ul><li>three</li></ul>", "nowrap"), false));
+        assert_eq!(found.iter().map(|l| l.2.as_str()).collect::<Vec<_>>()[..3], ["one", "two", "• three"]);
     }
 
     #[test]
     fn places_mermaid_labels() {
-        // Mermaid.js: the size of the `foreignObject`, in a translated group.
-        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><g transform="translate(50, 20)"><foreignObject x="-40" y="-12" width="80" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; text-align: center;"><span class="nodeLabel"><p>Début</p></span></div></foreignObject></g></svg>"#;
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><g transform="translate(50, 20)"><foreignObject x="-40" y="-12" width="80" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; text-align: center;"><span class="nodeLabel"><p>Café</p></span></div></foreignObject></g></svg>"#;
         let out = readable(svg, false);
         let found = lines(&out);
         assert_eq!(found.len(), 1);
@@ -643,13 +571,11 @@ mod tests {
     #[test]
     fn rasterizes_within_bounds() {
         assert_eq!(scale_for(100., 100., 2.), 2.);
-        // 6,000 px high at scale 2 would exceed 8,192 px.
         assert!(scale_for(1262., 6253., 2.) * 6253. <= MAX_SIDE);
         assert!(scale_for(20000., 20000., 2.).powi(2) * 4e8 <= MAX_PIXELS * 1.001);
         assert!(scale_for(0., 0., 2.) > 0.);
         let tree = parse(r##"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2"><rect x="2" width="2" height="2" fill="#ff0000"/></svg>"##, crate::fonts::APP_FONTS).unwrap();
         let bmp = bmp(&tree, 1., (0, 0, 4, 2), [0, 0, 255]).unwrap();
-        // 54-byte header, 12-byte rows: blue background on the left, red on the right (in BGR).
         assert_eq!(bmp.len(), 54 + 2 * 12);
         assert_eq!(&bmp[54..60], &[255, 0, 0, 255, 0, 0]);
         assert_eq!(&bmp[60..66], &[0, 0, 255, 0, 0, 255]);
@@ -665,18 +591,15 @@ mod outside {
         let svg = format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><image width="8" height="8" href="{file}"/></svg>"#
         );
-        // As a note, the viewer and the agent server do: `readable`, then `parse`.
         super::readable(&svg, false)
     }
 
-    /// How many pixels are red once drawn as in a note.
     fn red(svg: &str) -> usize {
         let tree = super::parse(svg, ("Arial", "Courier")).unwrap();
         let bmp = super::bmp(&tree, 1., (0, 0, 8, 8), [255; 3]).unwrap();
         bmp[54..].chunks(3).filter(|p| *p == [0, 0, 255]).count()
     }
 
-    /// A file named by its path is not drawn: an SVG from elsewhere could name any file of the computer.
     #[test]
     fn no_svg_of_the_disk_is_drawn() {
         let dir = TempDir::new("svg-outside");
@@ -699,7 +622,6 @@ mod outside {
         assert_eq!(red(&naming(png.to_str().unwrap())), 0);
     }
 
-    /// Nor is it read: `/dev/zero` never ends, a pipe never answers.
     #[cfg(unix)]
     #[test]
     fn no_file_of_the_disk_is_read() {

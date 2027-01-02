@@ -1,13 +1,7 @@
-//! What the tests that read PDFs share, `crates/library`'s included: the PDFium they use, and small PDFs
-//! made in memory, with text at known places and annotations as readers write them.
-
-#![allow(dead_code)] // each test file uses its own part
+#![allow(dead_code)]
 
 use std::path::Path;
 
-/// Gives the tests the PDFium `cargo xtask pdfium` put in the target folder. Fails when there is none, so
-/// that no run is green without having read a PDF; false only when asked to do without, by
-/// `STACKS_NO_PDFIUM=1`.
 pub fn pdfium() -> bool {
     if std::env::var_os("STACKS_NO_PDFIUM").is_some_and(|v| v == "1") {
         eprintln!("not tested: STACKS_NO_PDFIUM=1");
@@ -22,7 +16,6 @@ pub fn pdfium() -> bool {
     true
 }
 
-/// The PDFium of the target folder this test runs from.
 pub fn downloaded() -> Option<std::path::PathBuf> {
     let exe = std::env::current_exe().unwrap();
     exe.ancestors().map(|dir| dir.join("pdfium").join(pdf::library_name())).find(|path| path.is_file())
@@ -31,7 +24,6 @@ pub fn downloaded() -> Option<std::path::PathBuf> {
 pub const FIXTURES: [&str; 4] =
     ["mimic-macos-preview-yellow", "mimic-android-reader", "mimic-notes-colours-page-break", "extra-edge-cases"];
 
-/// A file of `crates/pdf/tests/fixtures`.
 pub fn fixture(name: &str) -> Vec<u8> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../pdf/tests/fixtures").join(name);
     std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
@@ -42,12 +34,10 @@ pub struct Text<'a> {
     pub x: f64,
     pub y: f64,
     pub size: f64,
-    /// Helvetica, or Courier.
     pub courier: bool,
     pub text: &'a str,
 }
 
-/// A line of Helvetica, 12 points.
 pub fn text(x: f64, y: f64, text: &str) -> Text<'_> {
     Text { x, y, size: 12., courier: false, text }
 }
@@ -56,16 +46,12 @@ pub fn text(x: f64, y: f64, text: &str) -> Text<'_> {
 pub struct Annot<'a> {
     pub subtype: &'a str,
     pub rect: [f64; 4],
-    /// Eight numbers for each piece of line, in the order readers write them: top left, top right,
-    /// bottom left, bottom right.
     pub quads: Vec<f64>,
     pub color: &'a [f64],
     pub contents: Option<&'a str>,
-    /// The annotation of the same page this one replies to, by its place.
     pub reply_to: Option<usize>,
 }
 
-/// An annotation with nothing but its kind and its place.
 pub fn annot(subtype: &str, rect: [f64; 4]) -> Annot<'_> {
     Annot { subtype, rect, ..Annot::default() }
 }
@@ -78,15 +64,11 @@ pub struct PageOf<'a> {
 
 #[derive(Clone, Default)]
 pub struct Options<'a> {
-    /// How many pages are numbered in roman numerals before the others start at 1.
     pub roman: Option<usize>,
-    /// The document's information: Title, Author, Creator, CreationDate…
     pub info: &'a [(&'a str, &'a str)],
-    /// More entries of the trailer.
     pub trailer: &'a str,
 }
 
-/// The piece of line from `x1` to `x2` on a line of 12 points whose foot is at `y`.
 pub fn line_quad(x1: f64, x2: f64, y: f64) -> Vec<f64> {
     tall_quad(x1, x2, y, 12.)
 }
@@ -108,9 +90,7 @@ fn pdf_string(s: &str) -> String {
     format!("<FEFF{units}>")
 }
 
-/// A PDF with these pages. Only what the tests need, not a writer of PDFs.
 pub fn build_pdf(pages: &[PageOf], options: &Options) -> Vec<u8> {
-    // The catalogue, the list of pages, two fonts; the rest follows.
     let mut objects = vec![String::new(), String::new()];
     for font in ["Helvetica", "Courier"] {
         objects.push(format!("<< /Type /Font /Subtype /Type1 /BaseFont /{font} /Encoding /WinAnsiEncoding >>"));
@@ -124,7 +104,6 @@ pub fn build_pdf(pages: &[PageOf], options: &Options) -> Vec<u8> {
         let stream = page.text.iter().map(draw).collect::<Vec<_>>().join("\n");
         objects.push(format!("<< /Length {} >>\nstream\n{stream}\nendstream", stream.len()));
         let content = objects.len();
-        // The annotations come first, then the page that lists them.
         let id = content + page.annots.len() + 1;
         for a in &page.annots {
             let mut body = format!("/Type /Annot /Subtype /{} /Rect [{}] /P {id} 0 R", a.subtype, numbers(&a.rect));

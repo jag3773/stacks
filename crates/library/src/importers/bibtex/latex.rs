@@ -1,14 +1,9 @@
-//! LaTeX as plain text.
-
 use unicode_normalization::UnicodeNormalization;
 
 use crate::js::{collapse_space, is_space};
 
-/// Arguments inside arguments, at most: `\emph{\emph{…}}`. Deeper ones are read as if their braces were not
-/// there, so that a hostile file ends neither the stack nor the patience.
 const DEEPEST: usize = 40;
 
-/// The combining character of an accent command.
 fn accent_mark(command: char) -> Option<char> {
     Some(match command {
         '\'' => '\u{301}',
@@ -31,7 +26,6 @@ fn accent_mark(command: char) -> Option<char> {
     })
 }
 
-/// The text of a command that is a character.
 fn symbol(command: &str) -> Option<&'static str> {
     Some(match command {
         "ss" => "ß",
@@ -102,7 +96,6 @@ fn symbol(command: &str) -> Option<&'static str> {
     })
 }
 
-/// LaTeX as Unicode text on one line: accents and symbols converted, formatting and braces removed.
 pub fn decode_latex(s: &str) -> String {
     decode(s, 0)
 }
@@ -135,7 +128,6 @@ fn decode(s: &str, depth: usize) -> String {
 struct Reader<'a> {
     s: &'a str,
     at: usize,
-    /// How many arguments this text is inside of.
     depth: usize,
 }
 
@@ -159,7 +151,6 @@ impl<'a> Reader<'a> {
         self.at += rest.len() - rest.trim_start_matches([' ', '\t', '\n', '\r']).len();
     }
 
-    /// The letters at the reader.
     fn letters(&mut self) -> &'a str {
         let rest = self.rest();
         let end = rest.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(rest.len());
@@ -167,7 +158,6 @@ impl<'a> Reader<'a> {
         &rest[..end]
     }
 
-    /// The text of the `{group}` at the reader, or nothing when there is none.
     fn group(&mut self) -> Option<String> {
         if self.depth >= DEEPEST || self.peek() != Some('{') {
             return None;
@@ -191,7 +181,6 @@ impl<'a> Reader<'a> {
         Some(decode(&self.s[start..end], self.depth + 1))
     }
 
-    /// What an accent goes on: a group, a command such as `\i`, or the next character.
     fn argument(&mut self) -> String {
         self.skip_space();
         if let Some(group) = self.group() {
@@ -225,7 +214,6 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// The command at the reader, from its backslash.
     fn command(&mut self, out: &mut String) {
         self.at += 1;
         let name = self.letters();
@@ -234,7 +222,6 @@ impl<'a> Reader<'a> {
                 Some(c @ ('&' | '%' | '$' | '#' | '_' | '{' | '}')) => out.push(c),
                 Some('\\' | ' ' | ',') => out.push(' '),
                 Some(c) => {
-                    // `\-`, a place to hyphenate, and what is not known are dropped.
                     if let Some(mark) = accent_mark(c) {
                         self.accent(mark, out);
                     }
@@ -249,7 +236,6 @@ impl<'a> Reader<'a> {
             return self.accent(mark, out);
         }
         if let Some(text) = symbol(name) {
-            // A command takes the space after it; `{}` is there only to end it.
             let rest = self.rest();
             self.at += if rest.starts_with("{}") { 2 } else { usize::from(rest.starts_with(' ')) };
             return out.push_str(text);
@@ -262,15 +248,12 @@ impl<'a> Reader<'a> {
                 }
                 out.push_str(&self.group().unwrap_or_default());
             }
-            // These go with their argument.
             "cite" | "ref" | "label" | "footnote" | "index" => drop(self.group()),
-            // `\emph{x}`, `\url{x}` and commands not known: the argument stays.
             _ => out.push_str(&self.group().unwrap_or_default()),
         }
     }
 }
 
-/// A space, or the `~` that ties two words.
 pub(super) fn is_word_space(c: char) -> bool {
     c == '~' || is_space(c)
 }

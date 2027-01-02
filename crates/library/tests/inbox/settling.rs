@@ -1,6 +1,3 @@
-//! When a file that keeps changing is due, and the automatic work of the app through a day of events: the
-//! timer cases of `sync`, `vault` and `kindle` tests, with the time as a number.
-
 use library::automatic::{Due, Event, Settling};
 
 use super::*;
@@ -12,7 +9,6 @@ fn due(path_: &str, tries: u32) -> Vec<Due> {
     vec![Due { path: path(path_), tries }]
 }
 
-/// What the app does when its timer rings: everything that is due.
 fn ring(s: &Setup, queue: &mut Settling, now: u64) -> Vec<Outcome> {
     let mut done = Vec::new();
     for Due { path, .. } in queue.due(now) {
@@ -115,7 +111,6 @@ fn editing_a_clip_that_waits_does_not_look_it_up_again() {
     let (mut q, clip) = (Settling::inbox(), path("Inbox/clip.md"));
     s.inbox.notice(&mut q, &clip, Event::Changed, 0);
     assert_eq!(q.len(), 0);
-    // But one the clipper is still writing is given its time.
     s.inbox.notice(&mut q, &clip, Event::Created, 0);
     s.inbox.notice(&mut q, &clip, Event::Changed, 700);
     assert_eq!(q.next_due(), Some(1450));
@@ -135,7 +130,6 @@ fn an_offline_file_is_tried_again_by_itself() {
     assert!(ring(&s, &mut q, 60_750)[0].note().is_some());
 }
 
-/// The wait for the network goes on: typing in the clip neither asks again nor starts the waits afresh.
 #[test]
 fn editing_a_clip_that_waits_for_the_network_does_not_look_it_up_again() {
     let s = with(&[("Inbox/clip.md", "---\nurl: https://a.example\n---\n")]);
@@ -208,7 +202,6 @@ fn a_note_moved_into_the_library_is_completed_once_it_settles() {
     assert_eq!(q.due(2010), due("References/Kindle/a.md", 0));
     let done = run(s.completer.complete(&moved, Mode::Automatic)).unwrap();
     q.finished(&moved, 2020, done.is_worth_retrying());
-    // The library's own rename comes back as an event, and asks for nothing.
     let named = path("References/Kindle/authorAlphaBook.md");
     assert!(s.has(named.as_str()));
     s.completer.notice(&mut q, &named, Event::Created, 2100);

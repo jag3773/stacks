@@ -1,6 +1,3 @@
-//! The icon rail, the folded form of the side panel, and its buttons, which the open column
-//! (`places.rs`) shares; then the left dock beside it with the border that sizes it.
-
 use gpui::{Action, AnyElement, ClickEvent, Context, Div, Stateful, Window, div, prelude::*, svg};
 use logic::lang::tr;
 
@@ -9,7 +6,6 @@ use crate::ui::widgets::{button, tip, title_text};
 use crate::views::nav::*;
 
 impl Shell {
-    /// The app's mark, and its name when there is room for it: the commands, on every system.
     pub(super) fn commands_button(&self, named: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let keys = crate::ui::keys::of(cx, &crate::actions::ToggleCommands);
@@ -35,7 +31,19 @@ impl Shell {
             .on_click(cx.listener(|this, _, window, cx| this.open_commands(window, cx)))
     }
 
-    /// Back, or `forward`, in what was shown.
+    pub(super) fn panel_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let t = self.theme;
+        let label = if self.left_open() {
+            tr("Hide the panel", "Masquer le panneau")
+        } else {
+            tr("Show the panel", "Afficher le panneau")
+        };
+        button("nav-hide", "panel.svg", false, t)
+            .debug_selector(|| "nav-hide".into())
+            .tooltip(tip(label, crate::ui::keys::of(cx, &crate::actions::TogglePanel), t))
+            .on_click(cx.listener(|this, _, window, cx| this.toggle_panel(window, cx)))
+    }
+
     pub(super) fn travel_button(&self, forward: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let (id, icon, on, label, keys) = match forward {
@@ -70,7 +78,6 @@ impl Shell {
             .on_click(cx.listener(move |this, _, window, cx| this.travel(forward, window, cx)))
     }
 
-    /// The button of a dock tool: the one in sight is a small sheet laid on the ground.
     fn tool_button(&self, mode: Mode, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let keys = |action: &dyn Action| crate::ui::keys::of(cx, action);
@@ -94,7 +101,6 @@ impl Shell {
             .when(on, |d| d.bg(t.bg).shadow(t.lifted()))
             .debug_selector(move || id.to_string())
             .tooltip(tip(label, keys, t))
-            // Shift+click: with the others of its dock, one above the other.
             .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| match (e.modifiers().shift, mode) {
                 (_, Mode::Search) if !this.tool_shown(Mode::Search) => this.open_vault_find(window, cx),
                 (true, m) if m != Mode::Search => this.stack_tool(m, window, cx),
@@ -129,8 +135,6 @@ impl Shell {
             .on_click(cx.listener(|this, _, window, cx| this.new_note_here(window, cx)))
     }
 
-    /// The vault's trash (what it holds, to take it back), its sync if it is kept in git (turning
-    /// while it runs, with a mark when the last one failed), and the settings.
     fn vault_buttons(&self, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
         let t = self.theme;
         let mut buttons = vec![
@@ -178,7 +182,6 @@ impl Shell {
         buttons
     }
 
-    /// What the open column gives no row: the other tools of the dock, a new note, the vault's buttons.
     pub(super) fn strip_buttons(&self, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
         let mut buttons = vec![self.new_button(cx)];
         for mode in [Mode::Recent, Mode::Tags, Mode::Links, Mode::Search] {
@@ -191,22 +194,27 @@ impl Shell {
     fn render_rail(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let group = || div().mt(t.px(28.)).flex().flex_col().items_center();
-        div()
-            .id("rail")
+        let head = div()
+            .relative()
             .flex_none()
-            .w(t.px(RAIL))
-            .h_full()
-            // A short window: the rail scrolls, its last buttons stay reachable.
+            .w_full()
+            .h(t.px(places::HEAD))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(div().absolute().top(t.px(2.)).left_0().w_full().flex().justify_center().child(self.vault_band(cx)))
+            .child(self.commands_button(false, cx));
+        let tools = div()
+            .id("rail-tools")
+            .flex_1()
+            .min_h_0()
+            .w_full()
             .overflow_y_scroll()
-            .py_2()
+            .pb_2()
             .flex()
             .flex_col()
             .items_center()
             .gap_1()
-            // The open vault's colour, if it has one: always in sight, so as to know where one writes.
-            .child(self.vault_band(cx))
-            .child(self.commands_button(false, cx))
-            // Three groups, one button's height apart: navigation, the panel's views, actions.
             .child(group().child(self.travel_button(false, cx)).child(self.travel_button(true, cx)))
             .child(
                 group()
@@ -237,11 +245,20 @@ impl Shell {
                     .w_full()
                     .when(!self.nav.native_bar(), |d| d.map(crate::ui::widgets::drag_window)),
             )
-            .children(self.vault_buttons(cx))
+            .children(self.vault_buttons(cx));
+        div()
+            .id("rail")
+            .flex_none()
+            .w(t.px(RAIL))
+            .h_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .child(head)
+            .child(self.panel_button(cx))
+            .child(tools)
     }
 
-    /// The left side of the window: the open column, or the rail and the left dock if it is open;
-    /// then the border that sizes the panel.
     pub(super) fn render_nav(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = self.theme;
         let wrapper = div().h_full().flex().min_w_0();
@@ -254,7 +271,6 @@ impl Shell {
                 .into_any_element();
         }
         let unfolded = self.left_open();
-        // A header dragged from the right dock: the rail of a folded panel takes it.
         let rail = self
             .render_rail(cx)
             .on_drag_move(cx.listener(|this, e: &gpui::DragMoveEvent<docks::ToolDragged>, _, cx| {

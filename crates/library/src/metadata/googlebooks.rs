@@ -1,5 +1,3 @@
-//! Books from Google Books, by ISBN. Often the only one with a description.
-
 use serde_json::Value;
 
 use super::{

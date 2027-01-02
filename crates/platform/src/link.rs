@@ -1,10 +1,3 @@
-//! The running app's door, for `stacks mcp`: a TCP port on 127.0.0.1 and a secret, both written in
-//! `<config>/stacks/agent` when the window opens. One request a connection, one JSON line each way:
-//! `{"secret", "show": path}` asks the window to show a file of its vault; the answer is
-//! `{"ok": true}` or `{"error": sentence}`. The secret keeps out the other programs of the machine,
-//! which can all reach 127.0.0.1. Only the standard library: TCP is the one local channel it has
-//! on Linux, macOS and Windows alike.
-
 use std::{
     collections::hash_map::RandomState,
     fs,
@@ -24,23 +17,19 @@ use super::{
     signal::Signal,
 };
 
-/// The answer to an agent: a sentence when the window could not show the file.
 type Answer = Result<(), String>;
 
-/// A file the agent asks the window to show, and where to send the window's answer.
 pub struct Asked {
     pub path: PathBuf,
     pub answer: mpsc::Sender<Answer>,
 }
 
-/// What `stacks mcp` says when no window answers: the file is written all the same.
 const NOT_OPEN: &str = "Stacks is not open: start it to see the file";
 
 fn door() -> PathBuf {
     config::path(File::Agent)
 }
 
-/// Opens the door: each request lands in `asked`, and `signal` is raised for it.
 pub fn open(asked: Arc<Mutex<Vec<Asked>>>, signal: Arc<Signal>) -> io::Result<()> {
     open_at(&door(), asked, signal)
 }
@@ -66,7 +55,6 @@ fn open_at(file: &Path, asked: Arc<Mutex<Vec<Asked>>>, signal: Arc<Signal>) -> i
     Ok(())
 }
 
-/// 128 bits from the hasher keys the standard library draws from the system.
 fn secret() -> String {
     (0..2).map(|_| format!("{:016x}", RandomState::new().build_hasher().finish())).collect()
 }
@@ -91,7 +79,6 @@ fn serve(mut stream: TcpStream, secret: &str, asked: &Mutex<Vec<Asked>>, signal:
     writeln!(stream, "{reply}")
 }
 
-/// The file asked for, if the request carries the secret.
 fn request(line: &str, secret: &str) -> Result<PathBuf, String> {
     let value: Value = serde_json::from_str(line).map_err(|_| "not a request".to_string())?;
     if value["secret"].as_str() != Some(secret) {
@@ -100,7 +87,6 @@ fn request(line: &str, secret: &str) -> Result<PathBuf, String> {
     value["show"].as_str().map(PathBuf::from).ok_or_else(|| "nothing to show".into())
 }
 
-/// Asks the running window to show `path` (absolute).
 pub fn show(path: &Path) -> Answer {
     show_at(&door(), path)
 }
@@ -109,7 +95,6 @@ fn show_at(file: &Path, path: &Path) -> Answer {
     let text = fs::read_to_string(file).map_err(|_| NOT_OPEN.to_string())?;
     let (port, secret) = text.trim().split_once(' ').ok_or(NOT_OPEN)?;
     let port: u16 = port.parse().map_err(|_| NOT_OPEN.to_string())?;
-    // Left by a window since closed: nobody listens there any more.
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(1)).map_err(|_| NOT_OPEN.to_string())?;
     stream.set_read_timeout(Some(Duration::from_secs(6))).map_err(|e| e.to_string())?;
@@ -129,7 +114,6 @@ mod tests {
     use super::*;
     use crate::scratch::TempDir;
 
-    /// A window that answers each request with `answer`, through a door in `dir`.
     fn window(dir: &Path, answer: fn(&Path) -> Answer) -> PathBuf {
         let file = dir.join("stacks/agent");
         let (asked, signal) = (Arc::new(Mutex::new(Vec::<Asked>::new())), Arc::new(Signal::default()));
@@ -165,7 +149,6 @@ mod tests {
             );
         }
 
-        // A wrong secret, a broken line, a line without end: refused, and the door still answers.
         let port = fs::read_to_string(&file).unwrap().split(' ').next().unwrap().parse::<u16>().unwrap();
         let ask = |line: &[u8]| {
             let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
@@ -180,7 +163,6 @@ mod tests {
         assert!(ask(b"").contains("not a request"));
         assert_eq!(show_at(&file, Path::new("/vault/Note é.md")), Ok(()));
 
-        // No door, a stale door (its window closed), a door file in a bad state.
         assert_eq!(show_at(&dir.join("none"), Path::new("/x.md")), Err(NOT_OPEN.into()));
         let stale = dir.join("stale");
         let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap().port();

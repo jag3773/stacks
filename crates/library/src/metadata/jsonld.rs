@@ -1,6 +1,3 @@
-//! The schema.org data of a page, in `<script type="application/ld+json">`: the richest source on most
-//! sites.
-
 mod item;
 
 use item::{MAX_PEOPLE, from_item, list, plain, types};
@@ -15,7 +12,6 @@ use crate::js::re;
 
 type Obj = Map<String, Value>;
 
-/// Every object of the page's JSON-LD that has a type, whether in a list or a graph.
 pub fn json_ld_objects(page: &Page) -> Vec<Obj> {
     fn visit(v: &Value, depth: usize, out: &mut Vec<Obj>) {
         if depth > 4 {
@@ -35,7 +31,6 @@ pub fn json_ld_objects(page: &Page) -> Vec<Obj> {
     }
     let mut out = Vec::new();
     for script in page.all(sel!(r#"script[type="application/ld+json"]"#)).take(50) {
-        // A broken block doesn't stop the others.
         if let Some(v) = parse_json(&script_text(script)) {
             visit(&v, 0, &mut out);
         }
@@ -43,8 +38,6 @@ pub fn json_ld_objects(page: &Page) -> Vec<Obj> {
     out
 }
 
-/// The kind of work a schema.org type stands for, the most specific ones first. A `WebPage` says nothing
-/// about its kind, but some sites give an article's date only there; `None` leaves the kind to the tags.
 fn rank(kind: &str) -> Option<(usize, Option<&'static str>)> {
     let news = re!(concat!(
         "^(Article|NewsArticle|ReportageNewsArticle|AnalysisNewsArticle|BlogPosting|SocialMediaPosting|TechArticle",
@@ -64,8 +57,6 @@ fn rank(kind: &str) -> Option<(usize, Option<&'static str>)> {
     })
 }
 
-/// How far an item's authors can be trusted: people written in place, before references, which some site
-/// plugins point at the account that posted, often "admin".
 fn author_score(o: &Obj) -> usize {
     let authors = list(item::either(o, "author", "creator"));
     let written = |a: &Value| match a {
@@ -75,8 +66,6 @@ fn author_score(o: &Obj) -> usize {
     if authors.is_empty() { 0 } else { 1 + usize::from(authors.iter().any(written)) }
 }
 
-/// The page's main work: the item of the most specific kind, and of several the first that names its
-/// authors best.
 fn primary(objects: &[Obj]) -> Option<(&Obj, Option<&'static str>)> {
     let ranked = |o: &Obj| types(o).filter_map(rank).min_by_key(|(rank, _)| *rank);
     let best = objects.iter().enumerate().filter_map(|(i, o)| Some((ranked(o)?, author_score(o), i, o)));
@@ -84,8 +73,6 @@ fn primary(objects: &[Obj]) -> Option<(&Obj, Option<&'static str>)> {
     Some((o, kind))
 }
 
-/// An item whose references to people and organizations (`{"@id": …}`) are replaced by what they name.
-/// One level only, so that a cycle cannot loop.
 fn resolve(item: &Obj, objects: &[Obj]) -> Obj {
     let target = |id: &str| objects.iter().rfind(|o| o.get("@id").and_then(Value::as_str) == Some(id));
     let resolved = |v: &Value| {
@@ -102,8 +89,6 @@ fn resolve(item: &Obj, objects: &[Obj]) -> Obj {
     out
 }
 
-/// The main work of the page's JSON-LD. The edition of a book (`workExample`) gives what the work lacks,
-/// such as its ISBN and date, and a store's `Product` of the same name gives the rest.
 pub fn read_json_ld(page: &Page) -> Found {
     let objects = json_ld_objects(page);
     let Some((item, kind)) = primary(&objects) else { return Found::default() };

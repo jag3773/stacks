@@ -1,6 +1,3 @@
-//! An export of Zotero by the Better BibTeX plugin ("Better BibTeX JSON") as records. Which note each item
-//! goes to, and what is written there, is decided in `importers::plan` as for the other formats.
-
 use std::collections::HashMap;
 
 use logic::lang::tr;
@@ -47,7 +44,6 @@ impl Importer for Zotero {
     }
 }
 
-/// The library's type for a type of Zotero.
 fn type_of(kind: &str) -> &'static str {
     match kind {
         "book" => "book",
@@ -67,7 +63,6 @@ fn type_of(kind: &str) -> &'static str {
     }
 }
 
-/// The roles of those who made an item: its authors.
 #[rustfmt::skip]
 const PRIMARY: &[&str] = &[
     "author", "director", "presenter", "programmer", "podcaster", "artist", "performer", "creator", "interviewee",
@@ -83,7 +78,6 @@ const PUBLISHERS: &[&str] = &[
     "publisher", "institution", "university", "company", "label", "studio", "distributor", "network", "repository",
 ];
 
-/// The other fields the import reads, then those that are bookkeeping and not metadata.
 #[rustfmt::skip]
 const KNOWN: &[&str] = &[
     "title", "date", "dateAdded", "url", "accessDate", "abstractNote", "place", "volume", "issue", "pages", "edition",
@@ -92,8 +86,6 @@ const KNOWN: &[&str] = &[
     "attachments", "notes", "autoJournalAbbreviation", "itemKey", "libraryID", "select", "collections", "citekey",
 ];
 
-/// A creator as a name. One written in a single field stays whole; the particles that start a family name
-/// are set apart.
 pub fn zotero_name(creator: &Value) -> Option<PersonName> {
     let part = |key: &str| creator.get(key)?.as_str().map(trim).filter(|s| !s.is_empty()).map(String::from);
     let literal = |name: String| PersonName { literal: Some(name), ..PersonName::default() };
@@ -112,13 +104,10 @@ pub fn zotero_name(creator: &Value) -> Option<PersonName> {
     Some(PersonName { given: Some(given), family: Some(family), particle, ..PersonName::default() })
 }
 
-/// The entries of a list of the item; none when it is absent or not a list.
 fn list<'a>(item: &'a Map<String, Value>, key: &str) -> &'a [Value] {
     item.get(key).and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default()
 }
 
-/// The metadata of an item. Without a title in Zotero there is none here, so that the title a note has is
-/// never replaced by a key.
 pub fn item_to_reference(item: &Map<String, Value>) -> ReferenceData {
     let text = |key: &str| json_str(item.get(key));
     let first = |keys: &[&str]| keys.iter().find_map(|key| text(key));
@@ -135,7 +124,6 @@ pub fn item_to_reference(item: &Map<String, Value>) -> ReferenceData {
         role.push(name);
     }
     let date = text("date").and_then(|date| parse_date(&date));
-    // Zotero keeps the DOI of a type without that field in "Extra".
     let in_extra = || {
         let extra = json_text(item.get("extra")?);
         Some(re!(r"(?im)^DOI:\s*(\S+)").captures(&extra)?[1].to_string())
@@ -165,12 +153,10 @@ pub fn item_to_reference(item: &Map<String, Value>) -> ReferenceData {
     }
 }
 
-/// The text of an entry of a list: a text itself, or the field that holds it.
 fn entry_text(entry: &Value, field: &str) -> Option<String> {
     entry.as_str().or_else(|| entry.get(field)?.as_str()).filter(|s| !s.is_empty()).map(String::from)
 }
 
-/// An item as a record. `key` is its key in Zotero.
 fn item_to_record(item: &Map<String, Value>, key: &str, kind: &str, collections: Vec<String>) -> Record {
     let citekey = item.get("citationKey").and_then(Value::as_str).filter(|key| !key.is_empty()).map(String::from);
     let is_known = |key: &str| [KNOWN, CONTAINERS, PUBLISHERS].iter().any(|list| list.contains(&key));
@@ -195,18 +181,12 @@ fn item_to_record(item: &Map<String, Value>, key: &str, kind: &str, collections:
     }
 }
 
-/// The records of an export: its items, but not the attachments, notes and annotations among them. An item
-/// without a key or a type is named and skipped.
-///
-/// A file cut short is refused, where another format would give the records it still holds: notes would
-/// pass for deleted from Zotero.
 pub fn parse_export(text: &str) -> Result<Parsed, ImportError> {
     let export = json::parse(text).map_err(|e| ImportError::Json(e.to_string()))?;
     let items = export.get("items").and_then(Value::as_array).ok_or(ImportError::NotZotero)?;
     let collections: Vec<&Value> =
         export.get("collections").and_then(Value::as_object).into_iter().flat_map(Map::values).collect();
     let name = |collection: &Value| entry_text(collection, "name");
-    // The collections of each item, by its number.
     let mut of_item: HashMap<u64, Vec<String>> = HashMap::new();
     for collection in &collections {
         let Some(name) = name(collection) else { continue };

@@ -1,5 +1,3 @@
-//! What an import would do, counted: the page of its dialog before anything is written.
-
 use ::library::importers::plan::ImportPlan;
 use gpui::{Div, div, prelude::*};
 use logic::lang::{number, plural, tr};
@@ -7,10 +5,8 @@ use logic::lang::{number, plural, tr};
 use super::dialog::label;
 use crate::ui::theme::Theme;
 
-/// Problems of the file shown here; the report has them all.
 const PROBLEMS: usize = 10;
 
-/// The counts, without those that are nothing.
 fn counts(plan: &ImportPlan, zotero: bool) -> Vec<String> {
     let r = &plan.report;
     let renamed = r.key_changes.iter().filter(|change| change.renamed).count();
@@ -154,7 +150,7 @@ mod tests {
         plan.report.key_changes.push(KeyChange { note, citekey: "b".into(), renamed: true, reason: None });
         assert_eq!(
             counts(&plan, false),
-            ["2 références dans le fichier (RIS)", "1 trouvée par titre", "1 note à renommer selon sa clé actuelle"]
+            ["2 references in the file (RIS)", "1 found by title", "1 note to rename to its current citekey"]
         );
     }
 }

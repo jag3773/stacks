@@ -1,6 +1,3 @@
-//! What the standard library cannot ask of the disk: a rename that never destroys a file, whether two
-//! paths are one file, whether a process still runs. The one module of this crate with `unsafe` code.
-
 use std::{
     ffi::OsStr,
     fs, io,
@@ -9,9 +6,6 @@ use std::{
 
 use platform::atomic::{free_path, sync_dir};
 
-/// Moves or renames, and fails with `AlreadyExists` rather than replace what has the new name, even if it
-/// appeared a moment ago. On a disk that cannot promise it (some network shares), the name is checked
-/// first and a small gap remains.
 pub fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
     match rename_exclusive(from, to) {
         Err(e) if unsupported(&e) => {
@@ -31,13 +25,10 @@ pub fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
 
 #[derive(Clone, Copy)]
 enum How {
-    /// Never replaces.
     New,
-    /// Each file takes the other's name.
     Exchange,
 }
 
-/// The two files change places. An error where the disk cannot do that (`unsupported`).
 pub(crate) fn exchange(a: &Path, b: &Path) -> io::Result<()> {
     rename_with(a, b, How::Exchange)
 }
@@ -61,11 +52,8 @@ fn rename_with(from: &Path, to: &Path, how: How) -> io::Result<()> {
         How::New => libc::RENAME_EXCL,
         How::Exchange => libc::RENAME_SWAP,
     };
-    // SAFETY: both pointers are to C strings that live until the end of this function, and the call only
-    // reads them. The kernel checks the paths and the flags, and keeps nothing.
     #[cfg(target_os = "linux")]
     let done = unsafe { libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, from, libc::AT_FDCWD, to, flag) };
-    // SAFETY: as above.
     #[cfg(target_os = "macos")]
     let done = unsafe { libc::renamex_np(from, to, flag) };
     if done == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
@@ -76,10 +64,7 @@ fn rename_with(_: &Path, _: &Path, _: How) -> io::Result<()> {
     Err(io::ErrorKind::Unsupported.into())
 }
 
-/// The kernel or the disk does not know this rename. An invalid argument may mean that or a real mistake
-/// (a folder moved into itself), which the plain rename then reports.
 pub(crate) fn unsupported(e: &io::Error) -> bool {
-    // The last two are one number on Linux, and two on a Mac.
     #[cfg(unix)]
     if e.raw_os_error().is_some_and(|e| [libc::ENOSYS, libc::EINVAL, libc::ENOTSUP, libc::EOPNOTSUPP].contains(&e)) {
         return true;
@@ -87,8 +72,6 @@ pub(crate) fn unsupported(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::Unsupported
 }
 
-/// Both paths lead to one file: two spellings of its name on a disk that ignores case or accents, or two
-/// hard links. A symbolic link is not what it points to.
 pub fn same_file(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
     {
@@ -102,10 +85,6 @@ pub fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Keeps this app's other processes out of the folder of `path` until it is dropped: two that look at a file at
-/// once, then both replace it, would lose the edit of the first. A lock on the folder itself leaves no file, and
-/// ends with its process. After a second, or on a disk without locks, it goes on: a save matters more.
-/// Other programs know nothing of it: `swap::replace_if` is for them.
 pub fn alone(path: &Path) -> Option<fs::File> {
     let dir = fs::File::open(path.parent()?).ok()?;
     for _ in 0..1000 {
@@ -118,16 +97,12 @@ pub fn alone(path: &Path) -> Option<fs::File> {
     None
 }
 
-/// Changes how the name of a file is written, its case or its accents, when `from` and `to` are one file.
-/// The file is never without a name: a kill leaves it under the old one, the new one or a numbered one.
 pub fn respell(from: &Path, to: &Path) -> io::Result<()> {
-    // Two names in the folder: hard links on a disk that tells them apart. The new name is taken.
     if from != to && listed(from) && listed(to) {
         return Err(io::ErrorKind::AlreadyExists.into());
     }
     fs::rename(from, to)?;
     if !listed(to) {
-        // Some systems do nothing when both names are one file: go through a third one.
         let part = |s: Option<&OsStr>| s.unwrap_or_default().to_string_lossy().into_owned();
         let dir = to.parent().unwrap_or(Path::new(""));
         let aside: PathBuf = free_path(dir, &part(to.file_stem()), &part(to.extension()));
@@ -141,18 +116,15 @@ pub fn respell(from: &Path, to: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// The folder holds this very name, byte for byte.
 pub fn listed(path: &Path) -> bool {
     let entries = path.parent().and_then(|dir| fs::read_dir(dir).ok());
     entries.into_iter().flatten().flatten().any(|entry| Some(entry.file_name().as_os_str()) == path.file_name())
 }
 
-/// The process still runs, or it cannot be told.
 pub fn running(pid: u32) -> bool {
     #[cfg(unix)]
     {
         let Some(pid) = i32::try_from(pid).ok().filter(|pid| *pid > 0) else { return false };
-        // SAFETY: signal 0 is never sent: the call only says whether the process exists.
         let exists = unsafe { libc::kill(pid, 0) } == 0;
         exists || io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
     }
@@ -194,7 +166,6 @@ mod tests {
         std::os::unix::fs::symlink(&a, &soft).unwrap();
         assert!(same_file(&a, &link) && !same_file(&a, &soft) && !same_file(&a, &root.join("none")));
         assert!(!same_file(&root.join("none"), &root.join("none")));
-        // Both names are in the folder: neither takes the place of the other.
         assert_eq!(respell(&a, &link).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
         assert!(a.exists() && link.exists());
     }

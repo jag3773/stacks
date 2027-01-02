@@ -1,6 +1,3 @@
-//! The bibliography file of the vault, for Pandoc, Quarto or LaTeX: written when it is asked for, and by itself some
-//! time after the sources changed when the settings say so (`library_watch.rs`).
-
 use ::library::{
     citations::library_sources,
     export::{ExportResult, Found, Outcome, export},
@@ -14,30 +11,25 @@ use super::*;
 use crate::views::library::report::Report;
 use library_jobs::Finished;
 
-/// Reads the library and writes the file of the settings; over one that is not the app's own, only that of `agreed`.
 pub(super) async fn write_out(shelf: &Shelf, agreed: Option<&Found>) -> Result<ExportResult, LibraryError> {
     let library = &shelf.library;
     let done = export(library.vault(), &library.settings(), &library_sources(library)?, agreed)?;
     if done.is_own() && library.settings().app.exported != done.path.as_str() {
-        // The file is written: if this is not kept, the next export asks, and nothing is lost.
         let kept = |settings: &mut Settings| settings.app.exported = done.path.to_string();
         library.exclusive().await?.change_settings(kept).ok();
     }
     Ok(done)
 }
 
-/// Why a file was left alone. An earlier version may have exported it: only its name and its place are known.
 fn foreign(found: &Found) -> String {
     let what = tr("may be the file of another program", "est peut-être le fichier d'un autre programme");
     format!("{} {what}", found.path)
 }
 
-/// The bibliography stays as it is, and why.
 pub(super) fn not_exported(found: &Found) -> String {
     colon(tr("Bibliography not exported", "Bibliographie non exportée"), foreign(found))
 }
 
-/// `214 references written to library.json (CSL-JSON)`, and what the filter left out.
 fn line(done: &ExportResult, filter: &str) -> String {
     let count = done.bibliography.items.len();
     let what = plural(count, ("reference", "référence"), ("references", "références"));
@@ -59,7 +51,6 @@ impl Shell {
         self.export_to_file(None, window, cx);
     }
 
-    /// Asks before a file the app did not write goes: it has no undo.
     fn ask_to_replace(&mut self, found: Found, window: &mut Window, cx: &mut Context<Self>) {
         let title = format!("{} {}{}", tr("Replace", "Remplacer"), found.path.name(), tr("?", " ?"));
         let setting = tr(
@@ -91,8 +82,6 @@ impl Shell {
                 };
                 if let Outcome::Foreign(found) = done.outcome {
                     match this.dialog.is_some() {
-                        // Another dialog was opened meanwhile, and what is typed there has no undo: the question
-                        // waits behind a button.
                         true => this.say_offering(Tone::Failed, not_exported(&found), Offer::ExportOver, cx),
                         false => this.ask_to_replace(found, window, cx),
                     }

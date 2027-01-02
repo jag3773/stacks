@@ -1,5 +1,3 @@
-//! Two programs on one vault at the same time: two copies of the app, or the app and the agent server.
-
 use std::process::{Child, Command, Stdio};
 
 use library::{
@@ -15,10 +13,8 @@ use super::{
     *,
 };
 
-/// The work of a child, its name, its vault and its cache: the child is this very test, run again.
 const JOB: &str = "STACKS_HOST_SECOND";
 
-/// Starts a work, its name being `name`.
 pub fn start(job: &str, name: &str, d: &Disk, out: Stdio) -> Child {
     Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "two_programs::the_child", "--nocapture"])
@@ -29,7 +25,6 @@ pub fn start(job: &str, name: &str, d: &Disk, out: Stdio) -> Child {
         .unwrap()
 }
 
-/// Runs a work in two processes at once, `a` and `b`, over one vault and one index.
 #[track_caller]
 fn two(job: &str, d: &Disk) {
     for child in ["a", "b"].map(|name| start(job, name, d, Stdio::null())) {
@@ -80,7 +75,6 @@ fn an_inbox_two_programs_file_makes_each_source_once() {
     }
 }
 
-/// Each notes what it sent to the tablet: a record lost, what was read there would not come back.
 #[test]
 fn a_setting_each_program_changes_is_kept() {
     let d = disk(&[]);
@@ -94,7 +88,6 @@ fn a_setting_each_program_changes_is_kept() {
     assert!(missing.is_empty(), "{missing:?}");
 }
 
-/// Two programs add a line to one note, again and again: all the lines are there.
 #[test]
 fn a_note_two_programs_edit_keeps_every_edit() {
     let d = disk(&[("a.md", "start\n")]);
@@ -107,7 +100,6 @@ fn a_note_two_programs_edit_keeps_every_edit() {
     assert!(missing.is_empty(), "{} lost: {missing:?}", missing.len());
 }
 
-/// The same merge asked of the app and of the agent server: one does it, or each a part, and a third ends it.
 #[test]
 fn a_merge_two_programs_do_at_once_is_whole() {
     let drafts: Vec<(String, String)> =
@@ -126,7 +118,6 @@ fn a_merge_two_programs_do_at_once_is_whole() {
     }
 }
 
-/// Merges what is left to merge. Another program may have done it meanwhile, which is said and harms nothing.
 fn merge_all(shelf: &Shelf) {
     for group in duplicate_groups(&shelf.library).unwrap() {
         let Ok(plan) = plan_merge(&shelf.library, &group.paths[0], &group.paths[1]) else { continue };
@@ -134,7 +125,6 @@ fn merge_all(shelf: &Shelf) {
     }
 }
 
-/// The same file imported by two programs at once: what the user wrote is there once, and so is each new source.
 #[test]
 fn an_import_two_programs_do_at_once_loses_nothing() {
     let mut files = Vec::new();
@@ -164,7 +154,6 @@ fn an_import_two_programs_do_at_once_loses_nothing() {
             );
             assert_eq!(count, (1, 1, 1), "round {round}, {n}: {:?}", visible.keys());
         }
-        // The report of an import tells the old names as links, on purpose: it is not in this folder.
         let mut lost = d.index.read(|index| index.unresolved());
         lost.retain(|link| link.from.as_str().starts_with("References/"));
         assert!(lost.is_empty(), "round {round}: {lost:?}");
@@ -230,7 +219,6 @@ fn the_child() {
                 ..Default::default()
             };
             let plan = library::file_import::plan(&shelf.library, &choices).unwrap().plan;
-            // What the other one did first is left, or said.
             println!("{:?}", block_on(shelf.import(&plan, &choices, &mut |_, _| (), &|| false)));
         }
         "edit" => {

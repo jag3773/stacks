@@ -1,6 +1,4 @@
-//! Notes given by their properties, for the tests of citations and bibliographies.
-
-#![allow(dead_code)] // each test file uses its own part
+#![allow(dead_code)]
 
 use library::{
     citation::{CslItem, note_to_csl},
@@ -10,7 +8,6 @@ use logic::front::PropertyValue;
 
 pub type Properties = Vec<(String, PropertyValue)>;
 
-/// The properties of a note, written as JSON: `{"citekey": "a2020", "year": 2020}`.
 pub fn properties(json: serde_json::Value) -> Properties {
     let value = |v: &serde_json::Value| match v {
         serde_json::Value::Array(items) => {
@@ -22,7 +19,6 @@ pub fn properties(json: serde_json::Value) -> Properties {
     json.as_object().unwrap().iter().map(|(name, v)| (name.clone(), value(v))).collect()
 }
 
-/// The citation record of a note with the default property names.
 pub fn item(json: serde_json::Value) -> CslItem {
     note_to_csl(&properties(json), &PropertyNames::default()).unwrap()
 }

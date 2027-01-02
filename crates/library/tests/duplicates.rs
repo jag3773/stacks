@@ -1,6 +1,3 @@
-//! Duplicates and their merge, ported from the plugin's `duplicates.test.ts` and the logic of its
-//! `mergeModal.test.ts`.
-
 mod common;
 
 use common::path;
@@ -14,7 +11,6 @@ use library::{
 };
 use logic::front::{self, PropertyValue};
 
-/// A note from the YAML of its properties.
 fn note(at: &str, yaml: &str) -> DupNote {
     DupNote { path: path(at), properties: props(yaml) }
 }
@@ -138,7 +134,6 @@ fn the_annotations_of_the_other_note_fill_an_empty_section() {
     let merged = merge_body(keep, &drop, "b", HEADING);
     assert_eq!((merged.annotations_copied, merged.paragraphs_added), (true, 0));
     assert_eq!(merged.body, format!("# Title\n\n## Annotations\n\n{block}"));
-    // No such heading: at the end of the note.
     let merged = merge_body("mine", &drop, "b", HEADING);
     assert_eq!(merged.body, format!("mine\n\n## Annotations\n\n{block}"));
 }
@@ -193,7 +188,6 @@ fn a_note_splits_into_its_properties_and_its_body() {
     }
 }
 
-/// The dialog shows the preview of one note to keep at a time: a plan for an earlier choice must never run.
 #[test]
 fn another_note_to_keep_withdraws_the_plan_until_its_own_is_ready() {
     let (a, b) = (path("References/a.md"), path("References/b.md"));
@@ -202,10 +196,8 @@ fn another_note_to_keep_withdraws_the_plan_until_its_own_is_ready() {
     assert_eq!(choice.plan(), None);
     assert!(choice.ready(first, "a"));
     assert_eq!(choice.plan(), Some(&"a"));
-    // b, then a again, then b: the first plan is no longer offered.
     let late = [b.clone(), a, b.clone()].map(|keep| choice.keep(keep));
     assert_eq!(choice.plan(), None);
-    // Previews of earlier choices arrive late, one of them for the same note.
     assert!(!choice.ready(late[0], "old b") && !choice.ready(late[1], "old a"));
     assert_eq!(choice.plan(), None);
     assert!(choice.ready(late[2], "b"));

@@ -1,8 +1,3 @@
-//! RIS files, as EndNote, Mendeley, Zotero and databases write them.
-//!
-//! A record goes from "TY  - " to "ER  - ". Each line is a tag of two characters, two spaces, a hyphen
-//! and the value; tags such as AU, KW and L1 repeat. Programs differ on the spaces, so one is accepted.
-
 mod lines;
 
 use std::collections::HashSet;
@@ -45,7 +40,6 @@ impl Importer for Ris {
     }
 }
 
-/// The library's type for a type of RIS.
 fn type_of(kind: &str) -> Option<&'static str> {
     Some(match kind {
         "JOUR" | "JFULL" | "EJOUR" | "MGZN" | "NEWS" | "BLOG" | "INPR" | "ABST" => "article",
@@ -67,7 +61,6 @@ fn type_of(kind: &str) -> Option<&'static str> {
     })
 }
 
-/// Tags the import reads, then those that are bookkeeping and not metadata.
 #[rustfmt::skip]
 const KNOWN: &[&str] = &[
     "TY", "ER", "ID", "TI", "T1", "CT", "BT", "T2", "JO", "JF", "JA", "J1", "J2", "T3", "AU", "A1", "A2", "ED", "A3",
@@ -76,7 +69,6 @@ const KNOWN: &[&str] = &[
     "DB", "DP", "AN", "C1", "ST",
 ];
 
-/// A date of RIS as ISO: "2021/05/04/", "2021///", "2021-05-04", "2021/05/04/Spring".
 pub fn ris_date(written: &str) -> Option<String> {
     let Some(m) = re!(r"^(\d{4})(?:[/-](\d{1,2})?(?:[/-](\d{1,2})?)?)?").captures(written) else {
         return parse_date(written);
@@ -88,12 +80,10 @@ pub fn ris_date(written: &str) -> Option<String> {
     }
 }
 
-/// "Last, First" or "Last, First, Suffix"; "First Last" and organizations as `parse_name` reads them.
 fn ris_name(written: &str) -> Option<PersonName> {
     Some(parse_name(written)).filter(|name| !display_name(name).is_empty())
 }
 
-/// What an SN tag holds: the first ISBN and the first ISSN, and each value that is neither.
 fn serial_numbers(record: &RisRecord) -> (Option<String>, Option<String>, Vec<String>) {
     let (mut isbn, mut issn, mut neither) = (None, None, Vec::new());
     for value in record.all(&["SN"]) {
@@ -115,11 +105,9 @@ fn serial_numbers(record: &RisRecord) -> (Option<String>, Option<String>, Vec<St
     (isbn, issn, neither)
 }
 
-/// A record of the file, `index` from 1, as a record of the library.
 pub fn ris_to_record(ris: &RisRecord, index: usize, diagnostics: &mut Vec<Diagnostic>) -> Record {
     let one = |tags: &[&str]| ris.one(tags);
     let id = one(&["ID"]);
-    // A number alone is the record's place in a database, not a citekey.
     let is_key = |id: &String| !id.bytes().all(|b| b.is_ascii_digit()) && !id.contains(is_space);
     let citekey = id.clone().filter(is_key);
     let label = citekey.clone().unwrap_or_else(|| {
@@ -150,7 +138,6 @@ pub fn ris_to_record(ris: &RisRecord, index: usize, diagnostics: &mut Vec<Diagno
         problem(tr("no title", "pas de titre"), &[]);
     }
 
-    // DA is the whole date where a program, as Zotero does, puts only the year in PY.
     let whole = one(&["DA"]).and_then(|date| ris_date(&date));
     let year = one(&["PY", "Y1"]).and_then(|date| ris_date(&date));
     let date = match (whole, year) {
@@ -180,7 +167,6 @@ pub fn ris_to_record(ris: &RisRecord, index: usize, diagnostics: &mut Vec<Diagno
         (Some(first), Some(last)) if first != last => Some(format!("{first}-{last}")),
         (first, _) => first,
     };
-    // A2 is the editor of a book or a chapter, and for an article the one of the journal.
     let people = People {
         authors: names(&["AU", "A1"]),
         editors: names(&["A2", "ED"]),
@@ -211,7 +197,6 @@ pub fn ris_to_record(ris: &RisRecord, index: usize, diagnostics: &mut Vec<Diagno
         ..people.into_data()
     };
     let texts = |tags: &[&str]| ris.all(tags).into_iter().map(String::from).collect::<Vec<_>>();
-    // L1 is a file and L4 a picture. L2 leads to the full text: an address, unless it names a file.
     let mut attachments = texts(&["L1", "L4"]);
     attachments.extend(texts(&["L2"]).into_iter().filter(|link| !re!("(?i)^https?:").is_match(link)));
     let is_unknown = |tag: &&String| !KNOWN.contains(&tag.as_str()) && !ris.all(&[tag.as_str()]).is_empty();
@@ -228,7 +213,6 @@ pub fn ris_to_record(ris: &RisRecord, index: usize, diagnostics: &mut Vec<Diagno
     }
 }
 
-/// The records of a RIS file. One whose `ID` an earlier one has is named and skipped.
 pub fn parse_ris(text: &str) -> Parsed {
     let (read, mut diagnostics) = parse_ris_records(text);
     let mut records = Vec::with_capacity(read.len());

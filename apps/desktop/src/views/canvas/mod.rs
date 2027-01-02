@@ -1,7 +1,3 @@
-//! Canvas: the diagram editor. Shapes and arrows are placed with the
-//! mouse, moved, written in; tools are chosen with one
-//! letter. The drawing itself lives in `diagram`.
-
 mod chrome;
 mod edit;
 mod inspector;
@@ -11,10 +7,8 @@ mod render;
 
 use std::ops::Range;
 
-/// Whole copies of the diagram are kept, so fewer steps than the other surfaces.
 const UNDO_DEPTH: usize = 100;
 
-/// How far the canvas zooms out and in.
 const ZOOM: zoom::Limits = zoom::Limits::new(0.2, 4.);
 
 use gpui::{
@@ -48,10 +42,7 @@ actions!(
 );
 
 pub enum CanvasEvent {
-    /// The diagram changed: it needs saving.
     Changed,
-    /// A PNG image of the diagram is requested.
-    /// A new diagram that starts from the library's template of this number.
     Template(usize),
 }
 
@@ -59,13 +50,10 @@ pub enum CanvasEvent {
 pub enum Tool {
     Select,
     Shape(Form),
-    /// An arrow of one of the relationships: a line, an arrow, a generalization…
     Link(Relation),
-    /// A shape of the library, with its text and size (the number in `library::presets`).
     Preset(usize),
 }
 
-/// Bar tools: (tool, icon, letter).
 const TOOLS: [(Tool, &str, &str); 14] = [
     (Tool::Select, "d-select.svg", "v"),
     (Tool::Shape(Form::Rect), "d-rect.svg", "r"),
@@ -83,8 +71,6 @@ const TOOLS: [(Tool, &str, &str); 14] = [
     (Tool::Link(Relation::Association), "d-line.svg", "l"),
 ];
 
-/// The icon that draws an arrow head, and whether it is drawn at the end of the line (else at its start): turned
-/// half a way round, it serves for the other end.
 fn head_icon(head: diagram::Head) -> (&'static str, bool) {
     use diagram::Head::*;
     match head {
@@ -101,7 +87,6 @@ fn head_icon(head: diagram::Head) -> (&'static str, bool) {
     }
 }
 
-/// The icon of a route.
 fn route_icon(route: Route) -> &'static str {
     match route {
         Route::Elbow => "d-route.svg",
@@ -110,7 +95,6 @@ fn route_icon(route: Route) -> &'static str {
     }
 }
 
-/// Name of a bar tool, for its tooltip.
 fn tool_label(tool: Tool) -> &'static str {
     match tool {
         Tool::Select => tr("Select", "Sélection"),
@@ -129,7 +113,6 @@ fn tool_label(tool: Tool) -> &'static str {
         ),
         Tool::Shape(Form::Lane) => tr("Swimlane (holds shapes)", "Couloir (contient des formes)"),
         Tool::Shape(Form::Branch) => tr("N-ary association (a small diamond)", "Association n-aire (un petit losange)"),
-        // The shapes of state machines and the like come from the library, by their preset.
         Tool::Shape(_) => "",
         Tool::Link(Relation::Association) => tr("Line", "Trait"),
         Tool::Link(Relation::Navigable) => tr("Arrow", "Flèche"),
@@ -138,7 +121,6 @@ fn tool_label(tool: Tool) -> &'static str {
     }
 }
 
-/// Name of a shape tool, for its row in the menu of shapes.
 fn tool_name(tool: Tool) -> &'static str {
     match tool {
         Tool::Shape(Form::Rect) => "Rectangle",
@@ -157,30 +139,21 @@ fn tool_name(tool: Tool) -> &'static str {
     }
 }
 
-/// Shape dragged from the toolbar or the library, drawn under the pointer up to the canvas; the last field is
-/// where the pointer took hold of the row or the button it comes from.
 #[derive(Clone)]
 struct Placing(Tool, &'static str, Theme, Point<Pixels>);
 
-/// Under this width of canvas the zoom is stacked above the dock instead of beside it.
 const NARROW: f32 = 520.;
 
-/// What the dock takes at the bottom of the canvas, where a diagram is not fitted.
 const DOCK: f32 = 72.;
-/// What the cluster of buttons takes at the top.
 const TOP: f32 = 52.;
 
-/// Side of the button that is drawn under the pointer.
 const GHOST: f32 = 28.;
 
 impl Placing {
-    /// The same, taken hold of at `at` in the element it is dragged from.
     fn grabbed(&self, at: Point<Pixels>) -> Self {
         Self(self.0, self.1, self.2, at)
     }
 
-    /// How far the picture is moved so that it is centred on the pointer: gpui draws a dragged view at
-    /// the pointer minus the place it was taken hold of at, which is far from the pointer for a wide row.
     fn shift(&self) -> (f32, f32) {
         (f32::from(self.3.x) - GHOST / 2., f32::from(self.3.y) - GHOST / 2.)
     }
@@ -189,7 +162,6 @@ impl Placing {
 impl Render for Placing {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let (dx, dy) = self.shift();
-        // A margin on the root itself is ignored: the picture is moved inside it.
         div().child(
             div()
                 .ml(px(dx))
@@ -199,7 +171,6 @@ impl Render for Placing {
     }
 }
 
-/// Size of a shape placed with a click or dropped from the bar or the library.
 fn usual(tool: Tool) -> (f32, f32) {
     if let Tool::Preset(i) = tool {
         return library::presets().get(i).map_or((140., 60.), |p| (p.w, p.h));
@@ -208,7 +179,6 @@ fn usual(tool: Tool) -> (f32, f32) {
     form.default_size()
 }
 
-/// The form a shape tool draws, and what is written in it to begin with.
 fn made_by(tool: Tool) -> Option<(Form, Option<Preset>)> {
     match tool {
         Tool::Shape(form) => Some((form, None)),
@@ -217,61 +187,25 @@ fn made_by(tool: Tool) -> Option<(Form, Option<Preset>)> {
     }
 }
 
-/// Mouse gesture in progress; points are in the diagram's coordinates.
 #[derive(Clone, Copy, PartialEq)]
 enum Drag {
     None,
-    /// Moving the selection, from `last`; `begun` once it has moved.
-    Move {
-        last: (f32, f32),
-        begun: bool,
-    },
-    /// Dragged corner of a shape: the opposite corner, `fixed`, does not move.
-    Resize {
-        id: u32,
-        fixed: (f32, f32),
-    },
-    Marquee {
-        from: (f32, f32),
-        to: (f32, f32),
-    },
-    Create {
-        id: u32,
-        from: (f32, f32),
-    },
-    /// End of an arrow (`to`: its head) being dragged.
-    Tip {
-        id: u32,
-        to: bool,
-    },
-    /// A message of a sequence diagram dragged up or down: it takes the place among the others its height gives it.
-    Reorder {
-        id: u32,
-        begun: bool,
-    },
-    /// Text at an end of an arrow being dragged along its stroke; `begun` once it has moved.
-    Along {
-        id: u32,
-        slot: Slot,
-        begun: bool,
-    },
-    Pan {
-        last: Point<Pixels>,
-    },
-    /// Selecting in the text being written, from where the button went down.
+    Move { last: (f32, f32), begun: bool },
+    Resize { id: u32, fixed: (f32, f32) },
+    Marquee { from: (f32, f32), to: (f32, f32) },
+    Create { id: u32, from: (f32, f32) },
+    Tip { id: u32, to: bool },
+    Reorder { id: u32, begun: bool },
+    Along { id: u32, slot: Slot, begun: bool },
+    Pan { last: Point<Pixels> },
     Text,
 }
 
-/// The text being written: the element (its text is `slot` on an arrow), and the field that holds it while it
-/// is written, with its cursor, its selection and what an input method composes. Each change is copied
-/// into the diagram, so that undo and saving see it.
 pub(super) struct Writing {
     id: u32,
     field: Input,
 }
 
-/// A line of the text being written, as it was last drawn: where its first byte is in the text, the
-/// top-left corner of the line on screen, and its glyphs. The mouse and Up/Down find a character by it.
 pub(super) struct Row {
     start: usize,
     origin: Point<Pixels>,
@@ -292,52 +226,32 @@ pub struct Canvas {
     focus: FocusHandle,
     theme: Theme,
     diagram: Diagram,
-    /// What its file held when it was last read or written.
     pub seen: Seen,
     selected: Vec<u32>,
     tool: Tool,
     drag: Drag,
-    /// Offset (px) of the diagram's origin in the view, and pixels per unit.
     pan: (f32, f32),
     zoom: f32,
-    /// Fit the whole diagram on the next frame.
     fit: bool,
-    /// The text being written.
     editing: Option<Writing>,
-    /// Where its lines were drawn.
     rows: Vec<Row>,
-    /// Which of an arrow's three texts is being written.
     slot: Slot,
-    /// The menu of relationships is open: a letter picks one.
     relations: bool,
-    /// The menu of shapes is open.
     shapes: bool,
-    /// The shape or the arrow under the pointer, when nothing is being dragged.
     hover: Option<u32>,
-    /// The arrow being drawn from a handle: a click on the handle, with no drag, draws none.
     from_handle: Option<u32>,
-    /// The row of the open menu the arrow keys are on.
     cursor: usize,
-    /// The scroll of the library's list.
     library_scroll: gpui::ScrollHandle,
-    /// Where the pointer was last seen over the canvas.
     pointer: Option<Point<Pixels>>,
-    /// Where the menu of a right click is (a point of the window).
     context: Option<Point<Pixels>>,
-    /// The last shape and the last relationship picked: what the dock shows on their buttons.
     shape_pick: Form,
     link_pick: Relation,
-    /// The library is open, with what is typed to search it.
     library: Option<String>,
     history: History<Diagram>,
-    /// The pointer's shape, depending on what it hovers and what is dragged.
     hand: CursorStyle,
     bounds: Bounds<Pixels>,
-    /// The PNG image was just saved: the button shows it for a moment.
     exported: bool,
-    /// Where the export button was drawn, for its menu.
     export_at: std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
-    /// Path of the next arrows: the last one chosen.
     route: Route,
 }
 
@@ -385,62 +299,52 @@ impl Canvas {
         }
     }
 
-    /// The tool picked.
     #[cfg(test)]
     pub fn tool(&self) -> Tool {
         self.tool
     }
 
-    /// Whether the menu of shapes and the menu of relationships are open, and whether the bar is over the selection.
     #[cfg(test)]
     pub fn chrome(&self) -> (bool, bool, bool) {
         (self.shapes, self.relations, self.bar_wanted())
     }
 
-    /// The shape or arrow under the pointer, and whether the menu of a right click is open.
     #[cfg(test)]
     pub fn pointed(&self) -> (Option<u32>, bool) {
         (self.hover, self.context.is_some())
     }
 
-    /// The shape or arrow whose text is being written.
     #[cfg(test)]
     pub fn writing(&self) -> Option<u32> {
         self.writing_id()
     }
 
-    /// Whether a gesture is in progress, and how many steps of undo there are.
     #[cfg(test)]
     pub fn gesture(&self) -> (bool, usize) {
         (self.drag != Drag::None, self.history.len())
     }
 
-    /// Where the handle on side `side` (top, right, bottom, left) of a shape is, in the window.
     #[cfg(test)]
     pub fn handle_spot(&self, id: u32, side: usize) -> Option<Point<Pixels>> {
         let h = Self::handles(self.diagram.shape(id)?, self.zoom)[side].0;
         Some(self.spot(h.0, h.1))
     }
 
-    /// The shape an arrow would be drawn from if the pointer pressed at this point of the window, and where.
     #[cfg(test)]
     pub fn drawable_at(&self, at: Point<Pixels>) -> Option<(u32, (f32, f32))> {
         self.handle_at(self.world(at))
     }
 
-    /// What is typed in the library, if it is open.
     #[cfg(test)]
     pub fn library_query(&self) -> Option<&str> {
         self.library.as_deref()
     }
 
-    /// Drops the library's shape number `preset` at this screen point, as dragging it there does.
     #[cfg(test)]
     pub fn drop_preset(&mut self, preset: usize, at: Point<Pixels>, cx: &mut Context<Self>) {
         self.place(Tool::Preset(preset), at, cx);
     }
 
-    /// Asks for a new diagram that starts from the library's template of this number.
     #[cfg(test)]
     pub fn start_template(&mut self, template: usize, cx: &mut Context<Self>) {
         cx.emit(CanvasEvent::Template(template));
@@ -450,19 +354,16 @@ impl Canvas {
         &self.diagram
     }
 
-    /// Makes this diagram read the marks of notes in its texts (`*italic*`): one step of undo.
     pub fn enrich(&mut self, cx: &mut Context<Self>) {
         self.remember();
         self.diagram.rich = true;
         self.changed(cx);
     }
 
-    /// The theme, as the window knows it.
     pub fn sync(&mut self, theme: Theme) {
         self.theme = theme;
     }
 
-    /// Where the export button is in the window, once it was drawn.
     pub fn export_button(&self) -> Option<Bounds<Pixels>> {
         self.export_at.get()
     }
@@ -481,33 +382,27 @@ impl Canvas {
         .detach();
     }
 
-    /// Screen position of a diagram point.
-    /// The text being written, and its selection (bytes), if any.
     #[cfg(test)]
     pub fn label(&self) -> Option<(&str, Range<usize>)> {
         self.editing.as_ref().map(|w| (w.field.text.as_str(), w.field.selection()))
     }
 
-    /// Where the byte `at` of the text being written was drawn: the left of the character, the top of its line.
     #[cfg(test)]
     pub fn spot_of_byte(&self, at: usize) -> Option<Point<Pixels>> {
         let row = self.rows.iter().rev().find(|r| r.start <= at)?;
         Some(point(row.x(at), row.origin.y))
     }
 
-    /// Writes in the text of `id` at `slot`, as a double click on it does.
     #[cfg(test)]
     pub fn write_in(&mut self, id: u32, slot: Slot, cx: &mut Context<Self>) {
         self.start_editing_slot(id, slot, cx);
     }
 
-    /// Number of selected shapes and arrows.
     #[cfg(test)]
     pub fn picked(&self) -> usize {
         self.selected.len()
     }
 
-    /// The selected shapes and arrows.
     #[cfg(test)]
     pub fn selected_ids(&self) -> Vec<u32> {
         self.selected.clone()
@@ -523,11 +418,9 @@ impl Canvas {
         ((f32::from(at.x - o.x) - self.pan.0) / self.zoom, (f32::from(at.y - o.y) - self.pan.1) / self.zoom)
     }
 
-    /// Colour of an element: neutral takes the theme's text colour.
     fn ink(&self, color: u8) -> Hsla {
         match color {
             0 => self.theme.text,
-            // Darkened on a light theme, lightened on a dark one, until it reads.
             i => crate::ui::theme::legible(
                 rgb(diagram::COLORS[i as usize % diagram::COLORS.len()]).into(),
                 self.theme.bg,
@@ -535,9 +428,6 @@ impl Canvas {
         }
     }
 
-    /// The diagram was rewritten elsewhere (an agent through `stacks mcp`, a sync): it is shown as it is now,
-    /// with the view and what is left of the selection kept, and one step of undo goes back to what was
-    /// shown. Not in the middle of a gesture or of a text being written: `false`, and the write that ends it wins.
     pub fn replace(&mut self, diagram: Diagram, cx: &mut Context<Self>) -> bool {
         if self.drag != Drag::None || self.editing.is_some() {
             return false;
@@ -551,14 +441,11 @@ impl Canvas {
         true
     }
 
-    // ponytail: undo keeps whole copies of the diagram (100 max): a
-    // diagram weighs a few KB. Switch to an operation log if they grow.
     fn remember(&mut self) {
         self.history.record(self.diagram.clone());
     }
 
     fn changed(&mut self, cx: &mut Context<Self>) {
-        // The lifelines of a sequence diagram follow their messages.
         self.diagram.normalise();
         cx.emit(CanvasEvent::Changed);
         cx.notify();
@@ -584,14 +471,10 @@ impl Canvas {
         self.changed(cx);
     }
 
-    /// The key that opens the menu of relationships, and the one that picks the n-ary association in it.
     const RELATIONS: &str = "k";
     const NARY: &str = "y";
-    /// The key that opens the library.
     const LIBRARY: &str = "s";
 
-    /// A relationship picked in the menu: it changes the selected arrows, or else it is the tool that draws the next ones.
-    /// Opens or closes the library.
     pub(super) fn toggle_library(&mut self, cx: &mut Context<Self>) {
         self.shapes = false;
         self.relations = false;
@@ -599,8 +482,6 @@ impl Canvas {
         cx.notify();
     }
 
-    /// A shape of the library picked: it is the tool that draws the next one; a combined fragment, with
-    /// messages selected, wraps them instead.
     pub(super) fn choose_preset(&mut self, preset: usize, cx: &mut Context<Self>) {
         let wrapper = library::presets().into_iter().nth(preset).filter(|p| p.form == Form::Fragment);
         let messages = self.diagram.messages();
@@ -614,7 +495,6 @@ impl Canvas {
                 (self.diagram, self.selected) = (next, vec![id]);
                 return self.changed(cx);
             }
-            // Across the border of another fragment: nothing to wrap, the fragment is drawn by hand.
         }
         self.set_tool(Tool::Preset(preset), cx);
     }
@@ -649,8 +529,6 @@ impl Canvas {
     }
 }
 
-// The text and the selection an input method works on are those of the label being written; outside
-// writing, a composition does nothing (a dead key must not pick a tool) and committed text goes to `typed`.
 impl EntityInputHandler for Canvas {
     fn text_for_range(
         &mut self,
@@ -707,7 +585,6 @@ impl EntityInputHandler for Canvas {
         }
     }
 
-    /// The candidate window opens under the character, where its line was last drawn.
     fn bounds_for_range(
         &mut self,
         range: Range<usize>,
@@ -726,8 +603,6 @@ impl EntityInputHandler for Canvas {
     }
 }
 
-/// Theme text colour as `0xrrggbb`, for the neutral stroke of a diagram
-/// drawn outside the canvas.
 pub fn neutral(theme: Theme) -> u32 {
     let [r, g, b] = crate::ui::theme::rgb8(theme.text);
     (r as u32) << 16 | (g as u32) << 8 | b as u32
@@ -739,7 +614,6 @@ mod ghost_tests {
 
     #[test]
     fn the_picture_dragged_is_centred_on_the_pointer_wherever_it_was_taken_hold_of() {
-        // gpui draws it at pointer - grab; moved by `shift`, its centre is the pointer, for a button and for a wide row.
         for grab in [(0., 0.), (14., 14.), (3., 25.), (240., 12.), (600., 30.), (-4., -2.)] {
             let placing = Placing(
                 Tool::Select,
@@ -767,7 +641,6 @@ mod ghost_tests {
         for icon in icons {
             assert!(crate::ui::assets::Assets.load(icon).unwrap().is_some(), "{icon} is not an asset");
         }
-        // Two heads of one family are not drawn alike: the buttons tell them apart.
         let mut seen: Vec<&str> = diagram::Head::ALL.iter().map(|(h, _)| head_icon(*h).0).collect();
         seen.sort_unstable();
         seen.dedup();

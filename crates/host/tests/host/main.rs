@@ -1,7 +1,3 @@
-//! The library on a real vault, with a server on this computer and PDFium: what the traits promise, and whole
-//! journeys through them.
-
-// The tests play the other programs that write in a vault.
 #![allow(clippy::disallowed_methods)]
 
 #[path = "../../../pdf/tests/common/mod.rs"]
@@ -40,14 +36,12 @@ fn path(p: &str) -> VaultPath {
     VaultPath::new(p).unwrap()
 }
 
-/// Another program writes a file.
 fn put(root: &Path, file: &str, bytes: impl AsRef<[u8]>) {
     let path = root.join(file);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, bytes).unwrap();
 }
 
-/// Every file under `root` and its bytes.
 fn all_files(root: &Path) -> BTreeMap<String, Vec<u8>> {
     let (mut all, mut dirs) = (BTreeMap::new(), vec![root.to_path_buf()]);
     while let Some(dir) = dirs.pop() {
@@ -64,7 +58,6 @@ fn all_files(root: &Path) -> BTreeMap<String, Vec<u8>> {
     all
 }
 
-/// A vault in a temporary folder, and its index in another.
 struct Disk {
     root: TempDir,
     index: Arc<VaultIndex>,
@@ -84,7 +77,6 @@ impl Disk {
         IndexedVault::new(self.index.clone())
     }
 
-    /// The library, with `server` for the whole network.
     fn shelf(&self, server: &Server) -> Shelf {
         Shelf::with_network(self.index.clone(), server.network()).unwrap()
     }
@@ -97,7 +89,6 @@ impl Disk {
         get_property(&self.text(note), key).map(|v| v.text()).unwrap_or_default()
     }
 
-    /// Every file and its bytes, hidden ones included.
     fn files(&self) -> BTreeMap<String, Vec<u8>> {
         all_files(&self.root)
     }
@@ -106,12 +97,10 @@ impl Disk {
         self.files().into_keys().collect()
     }
 
-    /// The files a user sees.
     fn visible(&self) -> BTreeMap<String, Vec<u8>> {
         self.files().into_iter().filter(|(name, _)| !name.starts_with('.')).collect()
     }
 
-    /// The index knows the vault as it is: a full look finds nothing new.
     #[track_caller]
     fn index_is_current(&self) {
         let stats = self.index.write(|index| index.refresh()).unwrap();

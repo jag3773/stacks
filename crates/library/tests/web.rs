@@ -1,8 +1,5 @@
-//! Book shops and GitHub, whose pages are read by their own layout: the cases of the plugin's `web.test.ts`.
-
 use library::metadata::{github::parse_github_repo, types::ReferenceData, webpage::parse_webpage};
 
-/// The four things every source should come back with.
 fn assert_core(r: &ReferenceData, title: &str, author: &str, date: &str) {
     assert_eq!((r.title.as_str(), r.authors.clone()), (title, vec![author.to_string()]));
     assert_eq!((r.date.as_deref(), r.year), (Some(date), date[..4].parse().ok()));
@@ -13,12 +10,10 @@ fn abstract_of(r: &ReferenceData) -> &str {
     r.abstract_text.as_deref().unwrap_or_default()
 }
 
-/// A page whose JSON-LD is this.
 fn with_ld(json: &str) -> String {
     format!(r#"<script type="application/ld+json">{json}</script>"#)
 }
 
-/// `html` without what is from `start` to the next `end`.
 fn without(html: &str, start: &str, end: &str) -> String {
     let at = html.find(start).unwrap();
     let after = at + html[at..].find(end).unwrap() + end.len();
@@ -67,7 +62,6 @@ fn kobo_book_page() {
     assert!(abstract_of(&r).contains("A lone astronaut.") && !abstract_of(&r).contains("Rakuten Kobo"));
     assert_eq!((r.kind.as_str(), r.isbn.as_deref()), ("book", Some("9781473582583")));
     assert_eq!(r.publisher.as_deref(), Some("Random House"));
-    // Without its synopsis, the JSON-LD description loses the advertisement in front.
     let r = parse_webpage(&without(page, r#"<div class="synopsis-description""#, "</div>"), url);
     assert!(abstract_of(&r).starts_with("THE SUNDAY TIMES BESTSELLING NOVEL"), "{}", abstract_of(&r));
 }

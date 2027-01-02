@@ -1,6 +1,3 @@
-//! Files from anywhere: broken, cut, huge, in another encoding. The good records are kept and the bad ones
-//! named with their line; nothing panics, and the time stays in proportion to the size.
-
 use std::time::{Duration, Instant};
 
 use library::importers::{
@@ -10,7 +7,6 @@ use library::importers::{
     ris::{Ris, parse_ris},
 };
 use library::zotero::Zotero;
-use logic::lang::in_english;
 
 fn keys(parsed: &Parsed) -> Vec<&str> {
     parsed.records.iter().map(|r| r.citekey.as_deref().unwrap_or("-")).collect()
@@ -20,7 +16,6 @@ fn problems(parsed: &Parsed) -> Vec<String> {
     parsed.diagnostics.iter().map(|d| format!("{}: {}", d.record, d.problem)).collect()
 }
 
-/// Generous for a debug build on a busy machine, and far below what a quadratic reading would take.
 fn in_time<T>(work: impl FnOnce() -> T) -> T {
     let start = Instant::now();
     let out = work();
@@ -31,7 +26,7 @@ fn in_time<T>(work: impl FnOnce() -> T) -> T {
 #[test]
 fn an_older_encoding_is_read_and_said() {
     let bib = b"@book{a2000, title = {Caf\xe9 \x96 cr\xe8me}}\n@book{b2000, title = {Caf\xc3\xa9}}";
-    let read = in_english(|| Bibtex.parse(bib)).unwrap();
+    let read = Bibtex.parse(bib).unwrap();
     assert_eq!(read.records[0].data.title, "Café – crème");
     assert_eq!(read.records[1].data.title, "Café", "the part in UTF-8 stays right");
     assert_eq!(problems(&read), ["file: not all UTF-8; bytes read as Windows-1252: 3. Check the accents"]);
@@ -52,7 +47,7 @@ fn every_line_end_and_a_byte_order_mark_are_read() {
     for end in ["\n", "\r\n", "\r"] {
         let bib = bib.replace('\n', end);
         assert_eq!(library::importers::detect(bib.as_bytes(), "x.txt").unwrap().name(), "BibTeX");
-        let read = in_english(|| Bibtex.parse(bib.as_bytes())).unwrap();
+        let read = Bibtex.parse(bib.as_bytes()).unwrap();
         assert_eq!(keys(&read), ["a", "c"], "{end:?}");
         assert_eq!(problems(&read), ["@book on line 4: a brace opened on line 5 isn't closed; skipped"]);
         let ris = ris.replace('\n', end);
@@ -66,15 +61,13 @@ fn broken_json_keeps_the_records_that_can_be_read() {
     let item =
         |id: &str| format!("  {{\n    \"id\": \"{id}\",\n    \"type\": \"book\",\n    \"title\": \"T {id}\"\n  }}");
     let list = |items: &[String]| format!("[\n{}\n]", items.join(",\n"));
-    let read = |text: &str| in_english(|| parse_csl_json(text)).unwrap();
+    let read = |text: &str| parse_csl_json(text).unwrap();
 
-    // Not JSON inside: the item ends all the same.
     let bad = item("b").replace("\"book\"", "book");
     let r = read(&list(&[item("a"), bad, item("c")]));
     assert_eq!(keys(&r), ["a", "c"]);
     assert_eq!(problems(&r), ["line 7: not valid JSON; skipped"]);
 
-    // A brace that is missing, and a quote.
     let names = "  {\n    \"id\": \"b\",\n    \"author\": [\n  {\"family\": \"Doe\"},\n  {\"family\": \"Roe\"}\n    ],";
     for open in [names.to_string(), item("b").replace("\n  }", ""), item("b").replace("T b\"", "T b")] {
         let r = read(&list(&[item("a"), open, item("c"), item("d")]));
@@ -83,7 +76,6 @@ fn broken_json_keeps_the_records_that_can_be_read() {
         assert!(problems(&r)[0].starts_with("line 7: "), "{:?}", problems(&r));
     }
 
-    // Cut short.
     let cut = list(&[item("a"), item("b")]);
     let r = read(&cut[..cut.len() - 20]);
     assert_eq!(keys(&r), ["a"]);
@@ -91,7 +83,6 @@ fn broken_json_keeps_the_records_that_can_be_read() {
         problems(&r),
         ["line 7: the record isn't closed; skipped", "line 7: nothing after this line could be read"]
     );
-    // On one line, nothing tells where the next record starts.
     let r = read(r#"[{"id": "a", "type": "book", "title": "T"}, {"id": "b", "title": {"x": 1}, {"id": "c"}]"#);
     assert_eq!(keys(&r), ["a"]);
     for junk in ["[}", "[]]", "[}}}}", "[{]", "[,,,", "[\"", "[\\"] {
@@ -109,16 +100,14 @@ fn half_a_character_does_not_refuse_the_file() {
 #[test]
 fn an_export_of_zotero_that_is_cut_is_refused_and_a_broken_item_is_named() {
     let whole = include_str!("fixtures/importers/zotero.json");
-    in_english(|| {
-        let refused = |text: &str| Zotero.parse(text.as_bytes()).unwrap_err().to_string();
-        assert!(refused(&whole[..whole.len() - 30]).starts_with("Not valid JSON"));
-        for other in ["[]", "{}", r#"{"items": 3}"#, r#"{"items": [{"id": "x"}]}"#] {
-            assert!(refused(other).starts_with("Not a Better BibTeX JSON export"), "{other}");
-        }
-    });
+    let refused = |text: &str| Zotero.parse(text.as_bytes()).unwrap_err().to_string();
+    assert!(refused(&whole[..whole.len() - 30]).starts_with("Not valid JSON"));
+    for other in ["[]", "{}", r#"{"items": 3}"#, r#"{"items": [{"id": "x"}]}"#] {
+        assert!(refused(other).starts_with("Not a Better BibTeX JSON export"), "{other}");
+    }
     let odd = r#"{"collections": [1], "items": [3, {"key": "AAAAAAA1", "itemType": "book", "creators": {}, "tags": [1, "x"],
         "attachments": [null, {"path": 3}], "notes": "n", "title": ["T"], "itemID": "1"}, {"itemType": "book"}]}"#;
-    let read = in_english(|| Zotero.parse(odd.as_bytes())).unwrap();
+    let read = Zotero.parse(odd.as_bytes()).unwrap();
     assert_eq!(read.records.len(), 1);
     assert_eq!(
         problems(&read),
@@ -154,7 +143,6 @@ fn reading_stays_linear_on_what_is_never_closed() {
     let n = 40_000;
     for text in [
         "@book{a, title = {\n".repeat(n),
-        // The escape of a line end does not hide the entry after it.
         "@book{a, title = {\\\n".repeat(n),
         "@book{a, title = \"\n".repeat(n),
         "@book{a, title =\n".repeat(n),
@@ -174,7 +162,6 @@ fn reading_stays_linear_on_what_is_never_closed() {
     let _ = in_time(|| CslJson.parse(format!("[\n{}", "{\"id\": \"a\"\n".repeat(n)).as_bytes()));
 }
 
-/// Every cut of the fixtures, and bytes changed here and there: an answer each time.
 #[test]
 fn damaged_files_never_panic() {
     let files: [(&dyn Importer, &[u8]); 5] = [

@@ -1,5 +1,3 @@
-//! What keys do over a selection.
-
 use logic::vim::{EditOp, Key};
 
 use super::editor::{Editor, I, L, N, Row, V, check};
@@ -13,7 +11,7 @@ pub const ROWS: &[Row] = &[
     ("ab|cd", "vhy", "a|bcd", N),
     ("a|b\ncd", "v$d", "a|cd", N),
     ("a|b\ncd", "vjd", "|a", N),
-    ("un |deux trois", "ved", "un | trois", N),
+    ("we |have three", "ved", "we | three", N),
     ("|a\nb\nc", "vj>", "    |a\n    b\nc", N),
     ("|a\nb", "vj2>", "        |a\n        b", N),
     ("|    a\n    b", "Vj<", "|a\nb", N),
@@ -42,9 +40,9 @@ pub const ROWS: &[Row] = &[
 ];
 
 pub const OBJECTS: &[Row] = &[
-    ("un de|ux trois", "viwd", "un | trois", N),
-    ("un d|eux trois", "viwiwd", "un |trois", N),
-    ("un d|eux trois quatre", "vawawd", "un |quatre", N),
+    ("we ha|ve three", "viwd", "we | three", N),
+    ("we h|ave three", "viwiwd", "we |three", N),
+    ("we h|ave three apples", "vawawd", "we |apples", N),
     ("f(a, (|b))", "vi(d", "f(a, (|))", N),
     ("f(a, (|bc))", "vi(i(d", "f(|)", N),
     ("f(a, (|b))", "va(a(d", "|f", N),
@@ -73,7 +71,6 @@ fn the_selection_to_paint_holds_the_character_under_the_cursor() {
     assert_eq!((e.selection.clone(), e.state.head()), (Some(1..3), Some(1)));
     e.press("l");
     assert_eq!((e.selection.clone(), e.state.head()), (Some(1..4), Some(3)));
-    // Past the last character, the line break is in.
     e.press("$");
     assert_eq!((e.selection.clone(), e.state.head()), (Some(1..5), Some(4)));
     e.press("V");

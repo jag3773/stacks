@@ -33,7 +33,6 @@ fn concurrent_captures_get_distinct_citekeys() {
     assert_eq!(keys, wanted.into());
 }
 
-/// The index has seen neither note yet: only the library's own memory tells the second from the first.
 #[test]
 fn a_key_just_written_is_taken_before_the_index_knows_it() {
     let s = setup(&[], |s| {
@@ -46,7 +45,6 @@ fn a_key_just_written_is_taken_before_the_index_knows_it() {
         ["One", "Two"].map(|t| lib.citekey_of(&lib.create(&book(t), "queued").unwrap()))
     });
     assert_eq!(keys, ["lovelace1843", "lovelace1843a"]);
-    // Later, only the index speaks.
     s.vault.thaw_index();
     s.clock.advance(60_000);
     assert!(s.library.citekey_taken("LOVELACE1843A", None).unwrap());
@@ -87,14 +85,12 @@ fn add_picks_suffixed_citekey_when_taken() {
     let added = run(async { s.library.exclusive().await?.add(&book("One"), "queued") }).unwrap();
     assert_eq!(added, Added::New(path("References/lovelace1843a.md")));
     assert_eq!(s.prop("References/lovelace1843a.md", "citekey").as_deref(), Some("lovelace1843a"));
-    // A file name counts too, without any citekey in the note.
     s.vault.disk.put("References/LOVELACE1843B.md", "mine");
     let added = run(async { s.library.exclusive().await?.add(&book("Two"), "queued") }).unwrap();
     assert_eq!(added.path(), &path("References/lovelace1843c.md"));
     assert_eq!((s.text("References/other.md"), s.text("References/LOVELACE1843B.md")), (before, "mine".into()));
 }
 
-/// The whole note as it is on disk: the plugin reads the same file.
 #[test]
 fn a_new_note_holds_its_properties_then_the_template() {
     let s = with(&[]);
@@ -161,12 +157,10 @@ fn a_disk_that_refuses_a_new_note_leaves_nothing_behind() {
     let made = run(async { s.library.exclusive().await?.create(&book("T"), "queued") });
     assert_eq!(made, Err(full));
     assert!(s.paths().is_empty());
-    // The key was never used: the next try gets it.
     let note = run(async { s.library.exclusive().await?.create(&book("T"), "queued") }).unwrap();
     assert_eq!(note, path("References/lovelaceT1843.md"));
 }
 
-/// A file named like the references folder stands in the way: an error, not a search without end.
 #[test]
 fn a_file_in_place_of_the_folder_is_an_error() {
     let s = with(&[("References", "not a folder")]);
@@ -181,8 +175,6 @@ fn a_references_folder_outside_the_vault_is_refused() {
     let made = run(async { s.library.exclusive().await?.create(&book("T"), "queued") });
     assert!(matches!(made, Err(LibraryError::Invalid(_))));
 }
-
-// References made by hand (#16), offline.
 
 fn by_hand(title: &str, authors: &str, date: &str, identifier: &str) -> ReferenceData {
     let input = ManualInput {
@@ -219,7 +211,6 @@ fn missing_authors_or_dates_and_corporate_creators_still_get_citekeys() {
     let church = add(&s, &by_hand("Annual Report", "{Example Church}", "2023", ""));
     assert_eq!(s.prop(anonymous.path().as_str(), "citekey").as_deref(), Some("UntitledFieldNotes"));
     assert_eq!(s.prop(church.path().as_str(), "citekey").as_deref(), Some("examplechurchAnnualReport2023"));
-    // An organization's name that splits as one stays plain.
     assert_eq!(s.list(church.path().as_str(), "authors"), ["Example Church"]);
 }
 
@@ -243,8 +234,6 @@ fn a_manual_reference_with_a_known_identifier_is_the_existing_note() {
     assert_eq!(s.paths().len(), 1);
 }
 
-/// A page says which part of a name is the family name, and that an author is an organization. The note keeps
-/// both, so what is cited from it says the same.
 #[test]
 fn the_parts_of_a_name_on_a_page_survive_in_the_note_and_in_its_citation() {
     let page = r#"<script type="application/ld+json">{"@type": "Book", "name": "Cien años", "isbn": "9780060883287",

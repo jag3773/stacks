@@ -1,37 +1,23 @@
-//! Manual measurements, not regular tests: run by hand with
-//! `cargo test --release --locked -- --ignored --nocapture <name>`. Each one prints its numbers, then checks
-//! them against a deliberately generous ceiling (`GESTURE`, `OPENING`): a hang or a complexity blow-up fails,
-//! machine noise does not. Compare the printed numbers by eye for finer regressions. The two that read a user's
-//! files (`sheet_fuzz`, `sheet_convert`) say so and pass without doing anything when their variable is unset.
-
 use super::*;
 use platform::config;
 
-/// Ceiling for one gesture, one keystroke or one frame (about a thousand times what we see).
 pub(super) const GESTURE: Duration = Duration::from_secs(5);
-/// Ceiling for opening a big note, scanning a big vault or any whole pass over a big file.
 const OPENING: Duration = Duration::from_secs(60);
 
-/// Prints a measure and fails when it is over its ceiling.
 pub(super) fn within(what: &str, took: Duration, ceiling: Duration) {
     println!("{what}: {took:?} (ceiling {ceiling:?})");
     assert!(took <= ceiling, "{what}: {took:?} is over {ceiling:?}");
 }
 
-/// The median and the worst of sorted frame times, each against `GESTURE` (twice for the worst).
 fn spread(what: &str, sorted: &[Duration]) {
     within(&format!("{what}, median"), sorted[sorted.len() / 2], GESTURE);
     within(&format!("{what}, worst"), *sorted.last().unwrap(), GESTURE * 2);
 }
 
-/// A manual measurement that needs a file of the person's: say why nothing ran.
 fn skipped(var: &str) {
     println!("skipped: set {var} to run this measurement");
 }
 
-/// Opens each file of the `STACKS_CSV_DIR` folder in the table (copied, nothing of the user's
-/// is changed), times the opening, then chains random gestures: a crash shows here.
-/// `STACKS_CSV_DIR=<folder> cargo test --release --locked sheet_fuzz -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn sheet_fuzz(cx: &mut TestAppContext) {
@@ -113,15 +99,13 @@ fn sheet_fuzz(cx: &mut TestAppContext) {
     }
 }
 
-/// A big CSV transformed: copy and export in each format, opening of the resulting Markdown note,
-/// pasting the text into a note. `STACKS_CSV=<file> cargo test --release --locked sheet_convert -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn sheet_convert(cx: &mut TestAppContext) {
     let Ok(from) = std::env::var("STACKS_CSV") else { return skipped("STACKS_CSV") };
     let root = TempDir::new("convert");
     let _config = isolated_config(&root);
-    let file = root.join("gros.csv");
+    let file = root.join("big.csv");
     fs::copy(&from, &file).unwrap();
     cx.update(bind_keys);
     cx.update(init_fonts);
@@ -154,7 +138,7 @@ fn sheet_convert(cx: &mut TestAppContext) {
         cx.run_until_parked();
         println!("{name:9} copy {copied:?} ({} MB) · export {:?}", len >> 20, start.elapsed());
     }
-    let exported = root.join(format!("gros{}.md", tr(" (selection)", " (sélection)")));
+    let exported = root.join("big (selection).md");
     println!("exported note: {} MB", fs::metadata(&exported).map_or(0, |m| m.len()) >> 20);
     let start = Instant::now();
     shell.update(cx, |s, cx| {
@@ -177,8 +161,7 @@ fn sheet_convert(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down");
     cx.run_until_parked();
     within("down arrow inside", start.elapsed(), GESTURE);
-    // Paste the TSV of a big table into a fresh note.
-    let tsv: String = (0..300_000).map(|i| format!("{i}\tProduit {}\t{}\n", i % 977, i % 99)).collect();
+    let tsv: String = (0..300_000).map(|i| format!("{i}\tProduct {}\t{}\n", i % 977, i % 99)).collect();
     cx.write_to_clipboard(ClipboardItem::new_string(tsv));
     shell.update_in(cx, |s, window, cx| {
         s.new_note(String::new(), cx);
@@ -200,11 +183,9 @@ fn sheet_convert(cx: &mut TestAppContext) {
     }
 }
 
-/// Cost of a note containing a Markdown table of n rows.
 #[gpui::test]
 #[ignore]
 fn md_table_scale(cx: &mut TestAppContext) {
-    // Tests redo the whole layout after each reuse, to check it: not here, we measure.
     crate::views::editor::MEASURING.store(true, std::sync::atomic::Ordering::Relaxed);
     let root = TempDir::new("mdscale");
     let _config = isolated_config(&root);
@@ -218,14 +199,12 @@ fn md_table_scale(cx: &mut TestAppContext) {
     for n in std::env::var("STACKS_ROWS").ok().map_or(vec![500usize, 1000, 2000, 5000, 10000, 20000, 50000], |v| {
         v.split(',').filter_map(|n| n.parse().ok()).collect()
     }) {
-        // `STACKS_FORMULAS=1`: a running total (`=sum(above)`) in the last column of each line.
         let last = |i: usize| {
             if std::env::var("STACKS_FORMULAS").is_ok() { "=sum(above)".to_string() } else { format!("note, {i}") }
         };
         let rows: String =
-            (0..n).map(|i| format!("| {i} | Produit {} | {} | FR | {} |\n", i % 977, i % 99, last(i))).collect();
+            (0..n).map(|i| format!("| {i} | Product {} | {} | FR | {} |\n", i % 977, i % 99, last(i))).collect();
         let file = root.join(format!("t{n}.md"));
-        // `STACKS_COMMENTS=1`: comments under the table, which each keystroke in it must keep up with.
         let notes = if std::env::var("STACKS_COMMENTS").is_ok() {
             "\n{>>Row \"0\": a<<}\n\n{>>Column \"id\": b<<}\n\n{>>Table: c<<}\n"
         } else {
@@ -233,7 +212,7 @@ fn md_table_scale(cx: &mut TestAppContext) {
         };
         fs::write(
             &file,
-            format!("| id | produit | qte | pays | commentaire |\n| --- | --- | --- | --- | --- |\n{rows}{notes}"),
+            format!("| id | product | qty | country | comment |\n| --- | --- | --- | --- | --- |\n{rows}{notes}"),
         )
         .unwrap();
         let start = Instant::now();
@@ -243,7 +222,6 @@ fn md_table_scale(cx: &mut TestAppContext) {
         });
         cx.run_until_parked();
         let opened = start.elapsed();
-        // In the middle of the table, far from the rows that set its columns.
         shell.update(cx, |s, cx| {
             s.pane().editor.update(cx, |e, cx| {
                 let at = e.text().len() / 2;
@@ -294,11 +272,9 @@ fn md_table_scale(cx: &mut TestAppContext) {
     }
 }
 
-/// Keystrokes in a big note, for a profiler: `cargo test --release --locked -- --ignored profile_typing`.
 #[gpui::test]
 #[ignore]
 fn profile_typing(cx: &mut TestAppContext) {
-    // Tests redo the whole layout after each reuse, to check it: not here, we measure.
     crate::views::editor::MEASURING.store(true, std::sync::atomic::Ordering::Relaxed);
     let root = TempDir::new("profile");
     let _config = isolated_config(&root);
@@ -309,15 +285,13 @@ fn profile_typing(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    // `STACKS_PROFILE_LINES=n`: length of the note (5000 by default).
     let lines = std::env::var("STACKS_PROFILE_LINES").ok().and_then(|n| n.parse().ok()).unwrap_or(5000);
     let big: String = if std::env::var("STACKS_PROFILE_TABLE").is_ok() {
-        // A table of `lines` rows.
         let rows: String = (0..lines)
             .map(|j| {
                 format!(
-                    "| Ligne {j} | texte moyen avec **gras** et `code` {j} | {}| [[Note {}]] | x | y |\n",
-                    "mot ".repeat(j % 30),
+                    "| Line {j} | medium text with **bold** and `code` {j} | {}| [[Note {}]] | x | y |\n",
+                    "cat ".repeat(j % 30),
                     j
                 )
             })
@@ -325,10 +299,10 @@ fn profile_typing(cx: &mut TestAppContext) {
         format!("| A | B | C | D | E | F |\n| --- | --- | --- | --- | --- | --- |\n{rows}")
     } else {
         (0..lines)
-            .map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {}]] et #tag{} -> fin.\n", j % 2000, j % 12))
+            .map(|j| format!("Line {j} with **bold**, `code`, [[Note {}]] and #tag{} -> end.\n", j % 2000, j % 12))
             .collect()
     };
-    shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(format!("# Grosse\n\n{big}"), 100, cx)));
+    shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(format!("# Big\n\n{big}"), 100, cx)));
     cx.run_until_parked();
     let start = Instant::now();
     for _ in 0..300 {
@@ -342,23 +316,20 @@ fn profile_typing(cx: &mut TestAppContext) {
     );
 }
 
-/// Synthetic vault, always the same: `notes` notes of 30 lines spread over 40
-/// folders, linked to each other and tagged, plus `Grosse.md`, a note of 5,000 lines.
 pub(super) fn synthetic_vault(root: &Path, notes: usize) {
     for i in 0..notes {
         let dir = root.join(format!("d{}", i % 40));
         fs::create_dir_all(&dir).unwrap();
         let body: String =
-            (0..30).map(|j| format!("Ligne {j} vers [[Note {}]] #tag{}\n", (i + j) % notes, j % 12)).collect();
+            (0..30).map(|j| format!("Line {j} to [[Note {}]] #tag{}\n", (i + j) % notes, j % 12)).collect();
         fs::write(dir.join(format!("Note {i}.md")), format!("# Note {i}\n\n{body}")).unwrap();
     }
     let big: String = (0..5000)
-        .map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {}]] et #tag{} -> fin.\n", j % notes, j % 12))
+        .map(|j| format!("Line {j} with **bold**, `code`, [[Note {}]] and #tag{} -> end.\n", j % notes, j % 12))
         .collect();
-    fs::write(root.join("Grosse.md"), format!("# Grosse\n\n{big}")).unwrap();
+    fs::write(root.join("Big.md"), format!("# Big\n\n{big}")).unwrap();
 }
 
-/// Resident memory of the process in MB (Linux only).
 fn resident_mb() -> Option<u64> {
     let status = fs::read_to_string("/proc/self/status").ok()?;
     let kb: u64 =
@@ -366,14 +337,9 @@ fn resident_mb() -> Option<u64> {
     Some(kb / 1024)
 }
 
-/// Time for a vault of 1,000, 5,000 then 20,000 notes: scan, new scan without
-/// change, fingerprint, app startup, opening and typing in a note of
-/// 5,000 lines. `STACKS_BENCH_NOTES=500,3000` changes the sizes. Outside the regular
-/// suite: `cargo test --release --locked -- --ignored --nocapture bench_scale`.
 #[gpui::test]
 #[ignore]
 fn bench_scale(cx: &mut TestAppContext) {
-    // Tests redo the whole layout after each reuse, to check it: not here, we measure.
     crate::views::editor::MEASURING.store(true, std::sync::atomic::Ordering::Relaxed);
     let sizes: Vec<usize> = std::env::var("STACKS_BENCH_NOTES")
         .map(|v| v.split(',').filter_map(|n| n.trim().parse().ok()).collect())
@@ -407,7 +373,7 @@ fn bench_scale(cx: &mut TestAppContext) {
         cx.run_until_parked();
         let startup = start.elapsed();
         let start = Instant::now();
-        shell.update(cx, |s, cx| s.open_note(&root.join("Grosse.md"), cx));
+        shell.update(cx, |s, cx| s.open_note(&root.join("Big.md"), cx));
         cx.run_until_parked();
         let open = start.elapsed();
         let start = Instant::now();
@@ -417,12 +383,9 @@ fn bench_scale(cx: &mut TestAppContext) {
         }
         let typing = start.elapsed() / 20;
         let memory = resident_mb().map_or("?".into(), |m| m.to_string());
-        // Save the big note just typed in: what a save costs.
         let start = Instant::now();
         shell.update(cx, |s, cx| s.flush(cx));
         let saved = start.elapsed();
-        // The palette over the whole vault: open it, then type a letter in it. A test has one thread: the count of
-        // broken links, which the app makes off the UI thread, is in the second time and not in the first.
         let start = Instant::now();
         shell.update_in(cx, |s, window, cx| s.show_palette("", window, cx));
         let shown = start.elapsed();
@@ -432,16 +395,12 @@ fn bench_scale(cx: &mut TestAppContext) {
         cx.simulate_input("n");
         cx.run_until_parked();
         let letter = start.elapsed();
-        // A word no note holds: at each of its letters the text of every note is searched, the most
-        // a letter can ask for.
         let start = Instant::now();
         cx.simulate_input("zzyzx");
         cx.run_until_parked();
         let absent = start.elapsed() / 5;
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
-        // A note written by another program: what the main thread spends on it (copy
-        // of the notes for reloading, then `sync` and drawing), reloading not included.
         fs::write(root.join("d0").join("Surprise.md"), "# Surprise\n\n[[Note 1]]\n").unwrap();
         let start = Instant::now();
         let known = shell.read_with(cx, |s, _| s.notes.clone());
@@ -450,7 +409,6 @@ fn bench_scale(cx: &mut TestAppContext) {
         let start = Instant::now();
         shell.update(cx, |s, cx| s.sync(found, dirs, images, cx));
         let synced = start.elapsed();
-        // A key with no effect on the text: the next frame, panel included.
         cx.simulate_keystrokes("right");
         cx.run_until_parked();
         let outside = copy + start.elapsed();
@@ -486,7 +444,6 @@ fn bench_scale(cx: &mut TestAppContext) {
             ms(absent),
             ms(outside)
         ));
-        // The window and its watcher go before the next vault.
         cx.update(|_, cx| {
             cx.windows().iter().for_each(|w| {
                 w.update(cx, |_, window, _| window.remove_window()).ok();
@@ -501,12 +458,9 @@ fn bench_scale(cx: &mut TestAppContext) {
     rows.iter().for_each(|row| println!("{row}"));
 }
 
-/// Time per gesture on a big vault and a big note. Outside the regular
-/// suite: `cargo test --release --locked -- --ignored --nocapture bench`.
 #[gpui::test]
 #[ignore]
 fn bench(cx: &mut TestAppContext) {
-    // Tests redo the whole layout after each reuse, to check it: not here, we measure.
     crate::views::editor::MEASURING.store(true, std::sync::atomic::Ordering::Relaxed);
     let root = TempDir::new("bench");
     synthetic_vault(&root, 2000);
@@ -528,7 +482,7 @@ fn bench(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    shell.update(cx, |s, cx| s.open_note(&root.join("Grosse.md"), cx));
+    shell.update(cx, |s, cx| s.open_note(&root.join("Big.md"), cx));
     cx.run_until_parked();
     let time = |what: &str, cx: &mut gpui::VisualTestContext, act: &dyn Fn(&mut gpui::VisualTestContext)| {
         let start = Instant::now();
@@ -549,34 +503,32 @@ fn bench(cx: &mut TestAppContext) {
         })
     });
     time("word then undo", cx, &|cx| {
-        cx.simulate_input("mot ");
+        cx.simulate_input("cat ");
         cx.simulate_keystrokes("secondary-z");
     });
-    // By note length: the price of a keystroke is a fixed price, plus a little per line.
     for lines in [300, 1000] {
         let body: String = (0..lines)
-            .map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {}]] et #tag{} -> fin.\n", j % 2000, j % 12))
+            .map(|j| format!("Line {j} with **bold**, `code`, [[Note {}]] and #tag{} -> end.\n", j % 2000, j % 12))
             .collect();
         shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(format!("# Note\n\n{body}"), 100, cx)));
         cx.run_until_parked();
         time(&format!("keystroke in a {lines}-line note"), cx, &|cx| cx.simulate_input("a"));
     }
-    // The same gesture on a short note: what remains is the fixed price of a keystroke.
-    shell
-        .update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load("# Courte\n\nun peu de texte\n".into(), 20, cx)));
+    shell.update(cx, |s, cx| {
+        s.pane().editor.update(cx, |e, cx| e.load("# Short\n\na little bit of text\n".into(), 20, cx))
+    });
     cx.run_until_parked();
     time("keystroke in a short note", cx, &|cx| cx.simulate_input("a"));
-    // A big table, whose cells wrap.
     let rows: String = (0..400)
         .map(|j| {
             format!(
-                "| Ligne {j} | texte moyen avec **gras** et `code` {j} | {}| [[Note {}]] | x | y |\n",
-                "mot ".repeat(j % 30),
+                "| Line {j} | medium text with **bold** and `code` {j} | {}| [[Note {}]] | x | y |\n",
+                "cat ".repeat(j % 30),
                 j
             )
         })
         .collect();
-    let table = format!("# Tableau\n\n| A | B | C | D | E | F |\n| --- | --- | --- | --- | --- | --- |\n{rows}");
+    let table = format!("# Table\n\n| A | B | C | D | E | F |\n| --- | --- | --- | --- | --- | --- |\n{rows}");
     shell.update(cx, |s, cx| s.pane().editor.update(cx, |e, cx| e.load(table, 120, cx)));
     cx.run_until_parked();
     time("keystroke in a 400-row table", cx, &|cx| cx.simulate_input("a"));
@@ -590,17 +542,15 @@ fn bench(cx: &mut TestAppContext) {
     });
 }
 
-/// The keys of Vim mode in a note of 5,000 lines, against the same letters typed without it.
-/// `cargo test --release --locked vim_keys -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn vim_keys(cx: &mut TestAppContext) {
     crate::views::editor::MEASURING.store(true, std::sync::atomic::Ordering::Relaxed);
     let root = TempDir::new("bench-vim");
     let _config = isolated_config(&root);
-    let body: String = (0..5000).map(|j| format!("Ligne {j} avec **gras**, `code`, [[Note {j}]] -> fin.\n")).collect();
-    let note = root.join("Grosse.md");
-    fs::write(&note, format!("---\nyear: 2020\n---\n# Grosse\n\n{body}")).unwrap();
+    let body: String = (0..5000).map(|j| format!("Line {j} with **bold**, `code`, [[Note {j}]] -> end.\n")).collect();
+    let note = root.join("Big.md");
+    fs::write(&note, format!("---\nyear: 2020\n---\n# Big\n\n{body}")).unwrap();
     cx.update(bind_keys);
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view({
@@ -624,15 +574,13 @@ fn vim_keys(cx: &mut TestAppContext) {
     for (what, keys) in [("j", "j"), ("w", "w"), ("gj, each key", "gj"), ("x", "x"), ("G and gg, each key", "Ggg")] {
         time(what, cx, keys);
     }
-    cx.simulate_input("/avec");
+    cx.simulate_input("/with");
     cx.simulate_keystrokes("enter");
     time("n, the matches lit", cx, "n");
     cx.simulate_input("i");
     time("a letter in insert mode", cx, "a");
 }
 
-/// Notes that embed sections of another: opening, and a keystroke next to them (`STACKS_EMBEDS` = how many).
-/// `cargo test --release --locked embed_scale -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn embed_scale(cx: &mut TestAppContext) {
@@ -646,15 +594,15 @@ fn embed_scale(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    let source: String = (0..40).map(|i| format!("## Section {i}\n\nUn paragraphe assez long pour passer à la ligne dans la page, avec du *style* et du `code`.\n\n- un\n- deux\n\n| a | b |\n| - | - |\n| {i} | x |\n\n")).collect();
+    let source: String = (0..40).map(|i| format!("## Section {i}\n\nA paragraph long enough to wrap onto a second line in the page, with some *style* and some `code`.\n\n- one\n- two\n\n| a | b |\n| - | - |\n| {i} | x |\n\n")).collect();
     fs::write(root.join("Source.md"), format!("# Source\n\n{source}")).unwrap();
     for n in std::env::var("STACKS_EMBEDS")
         .ok()
         .map_or(vec![1usize, 5, 20, 50], |v| v.split(',').filter_map(|n| n.parse().ok()).collect())
     {
-        let body: String = (0..n).map(|i| format!("texte {i}\n\n![[Source#Section {}]]\n\n", i % 40)).collect();
-        let file = root.join(format!("Hote{n}.md"));
-        fs::write(&file, format!("# Hote\n\n{body}fin\n")).unwrap();
+        let body: String = (0..n).map(|i| format!("text {i}\n\n![[Source#Section {}]]\n\n", i % 40)).collect();
+        let file = root.join(format!("Host{n}.md"));
+        fs::write(&file, format!("# Host\n\n{body}end\n")).unwrap();
         shell.update(cx, |s, cx| s.rescan(cx));
         cx.run_until_parked();
         let start = Instant::now();
@@ -680,15 +628,12 @@ fn embed_scale(cx: &mut TestAppContext) {
     }
 }
 
-/// A hundred tabs of 20 KB notes, each shown once: time to open, to switch, a keystroke, and the
-/// memory they hold (resident set, Linux only).
-/// `cargo test --release --locked hundred_tabs -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn hundred_tabs(cx: &mut TestAppContext) {
     let (root, shell, cx, _config) = start(cx, "hundred-tabs");
     let body: String =
-        (0..400).map(|n| format!("Ligne {n} d'une note assez longue, avec du **gras** et un [[lien]].\n")).collect();
+        (0..400).map(|n| format!("Line {n} of a rather long note, with some **bold** and a [[link]].\n")).collect();
     for n in 0..100 {
         fs::write(root.join(format!("Note {n:03}.md")), format!("# Note {n}\n\n{body}")).unwrap();
     }
@@ -734,9 +679,6 @@ fn hundred_tabs(cx: &mut TestAppContext) {
     within("keystroke with 100 tabs", start.elapsed() / 50, GESTURE);
 }
 
-/// Fades cost nothing on typing: a keystroke right after the panel toggled (fading in), and the
-/// key repeat of a folder's unfold key in 5,000 notes, with fades on and off.
-/// `cargo test --release --locked motion_cost -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn motion_cost(cx: &mut TestAppContext) {
@@ -752,7 +694,7 @@ fn motion_cost(cx: &mut TestAppContext) {
         |window, cx| Shell::new(Some(root), Vec::new(), window, cx)
     });
     cx.run_until_parked();
-    shell.update(cx, |s, cx| s.open_note(&root.join("Grosse.md"), cx));
+    shell.update(cx, |s, cx| s.open_note(&root.join("Big.md"), cx));
     cx.run_until_parked();
     for motion in ["off", "on", "off", "on"] {
         shell.update_in(cx, |s, window, cx| {
@@ -789,16 +731,14 @@ fn motion_cost(cx: &mut TestAppContext) {
     }
 }
 
-/// A board of 1,000 cards in one column: time of a frame (a forced refresh) and of the opening.
-/// `cargo test --release --locked board_frame -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn board_frame(cx: &mut TestAppContext) {
     let root = TempDir::new("board-frame");
     let _config = isolated_config(&root);
-    let note = root.join("Mille.md");
-    let cards: String = (0..1000).map(|i| format!("- [{}] Carte {i}\n", if i % 3 == 0 { 'x' } else { ' ' })).collect();
-    fs::write(&note, format!("---\nkanban: true\n---\n# Mille\n\n## Tout\n\n{cards}\n## Rien\n")).unwrap();
+    let note = root.join("Thousand.md");
+    let cards: String = (0..1000).map(|i| format!("- [{}] Card {i}\n", if i % 3 == 0 { 'x' } else { ' ' })).collect();
+    fs::write(&note, format!("---\nkanban: true\n---\n# Thousand\n\n## All\n\n{cards}\n## None\n")).unwrap();
     cx.update(bind_keys);
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
@@ -818,17 +758,15 @@ fn board_frame(cx: &mut TestAppContext) {
     spread("frame", &frames);
 }
 
-/// A note with 100 comments, caret moving from one to the next: time of a frame.
-/// `cargo test --release --locked comments_frame -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn comments_frame(cx: &mut TestAppContext) {
     let root = TempDir::new("comments-frame");
     let _config = isolated_config(&root);
-    let note = root.join("Cent.md");
+    let note = root.join("Hundred.md");
     let lines: String =
-        (0..100).map(|i| format!("Ligne {i} avec {{==un passage==}}{{>>commentaire {i}<<}} au milieu.\n")).collect();
-    fs::write(&note, format!("# Cent\n\n{lines}")).unwrap();
+        (0..100).map(|i| format!("Line {i} with {{==a passage==}}{{>>comment {i}<<}} in the middle.\n")).collect();
+    fs::write(&note, format!("# Hundred\n\n{lines}")).unwrap();
     cx.update(bind_keys);
     cx.update(init_fonts);
     let (shell, cx) = cx.add_window_view(|window, cx| Shell::new(Some(root.clone()), Vec::new(), window, cx));
@@ -848,9 +786,6 @@ fn comments_frame(cx: &mut TestAppContext) {
     spread("100 comments, frame after a caret move", &frames);
 }
 
-/// The graph on 5,000 notes with about 15,000 links: the window opens on it, the background
-/// arrangement is awaited, then time of the first frame and of 20 frames (a forced refresh).
-/// `cargo test --release --locked graph_frame -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn graph_frame(cx: &mut TestAppContext) {
@@ -859,8 +794,7 @@ fn graph_frame(cx: &mut TestAppContext) {
     for i in 0..notes {
         let dir = root.join(format!("d{}", i % 40));
         fs::create_dir_all(&dir).unwrap();
-        // Three links a note, to neighbours and to far notes: about 15,000 edges.
-        let body: String = [1, 7, 1237].iter().map(|k| format!("Vers [[Note {}]]\n", (i * k + k) % notes)).collect();
+        let body: String = [1, 7, 1237].iter().map(|k| format!("To [[Note {}]]\n", (i * k + k) % notes)).collect();
         fs::write(dir.join(format!("Note {i}.md")), format!("# Note {i}\n\n{body}")).unwrap();
     }
     let _config = isolated_config(&root);
@@ -887,13 +821,11 @@ fn graph_frame(cx: &mut TestAppContext) {
     spread("graph frame", &frames);
 }
 
-/// The shortcuts panel open on a small vault: time of a forced frame and of a wheel step over the list.
-/// `cargo test --release --locked help_scroll -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn help_scroll(cx: &mut TestAppContext) {
     let root = TempDir::new("help-scroll");
-    fs::write(root.join("Note.md"), "# Note\n\ntexte\n").unwrap();
+    fs::write(root.join("Note.md"), "# Note\n\ntext\n").unwrap();
     let _config = isolated_config(&root);
     cx.update(bind_keys);
     cx.update(init_fonts);
@@ -901,7 +833,6 @@ fn help_scroll(cx: &mut TestAppContext) {
     cx.run_until_parked();
     shell.update_in(cx, |s, window, cx| s.set_help(true, window, cx));
     cx.run_until_parked();
-    // Past the 140 ms opening animation.
     std::thread::sleep(Duration::from_millis(200));
     cx.run_until_parked();
     let time = |what: &str, cx: &mut gpui::VisualTestContext, act: &dyn Fn(&mut gpui::VisualTestContext)| {
@@ -947,20 +878,15 @@ fn help_scroll(cx: &mut TestAppContext) {
     println!("scrolled: {:?}", shell.read_with(cx, |s, _| s.help.scroll.offset()));
 }
 
-/// The list page of a folder of 1,000 notes: time of a frame (a forced refresh).
-/// `cargo test --release --locked listing_frame -- --ignored --nocapture`.
 #[gpui::test]
 #[ignore]
 fn listing_frame(cx: &mut TestAppContext) {
     let root = TempDir::new("listing-frame");
-    let dir = root.join("Mille");
+    let dir = root.join("Thousand");
     fs::create_dir_all(&dir).unwrap();
     for i in 0..1000 {
-        fs::write(
-            dir.join(format!("Note {i}.md")),
-            format!("---\nstatus: ouvert\nrating: {}\n---\n# Note {i}\n", i % 5),
-        )
-        .unwrap();
+        fs::write(dir.join(format!("Note {i}.md")), format!("---\nstatus: open\nrating: {}\n---\n# Note {i}\n", i % 5))
+            .unwrap();
     }
     let _config = isolated_config(&root);
     cx.update(bind_keys);
@@ -987,8 +913,6 @@ fn listing_frame(cx: &mut TestAppContext) {
     within("rows only (listed)", begin.elapsed() / 20, GESTURE);
 }
 
-/// A list view of 3,000 references: opening it, then a frame at each step of a scroll. The plan asks for a frame
-/// under 8 ms.
 #[gpui::test]
 #[ignore]
 fn base_scroll(cx: &mut TestAppContext) {
@@ -996,7 +920,7 @@ fn base_scroll(cx: &mut TestAppContext) {
     fs::create_dir(root.join("Refs")).unwrap();
     for n in 0..3000 {
         let front = format!(
-            "title: Étude numéro {n}\nauthors: [\"[[Author {}]]\", Other]\nyear: {}\nstatus: queued\nread: false\ncitekey: key{n}\nadded: 2026-01-11",
+            "title: Café study number {n}\nauthors: [\"[[Author {}]]\", Other]\nyear: {}\nstatus: queued\nread: false\ncitekey: key{n}\nadded: 2026-01-11",
             n % 90,
             1900 + n % 126
         );
@@ -1024,8 +948,6 @@ fn base_scroll(cx: &mut TestAppContext) {
     assert!(middle < Duration::from_millis(8), "{middle:?}");
 }
 
-/// A list view of 21,000 notes, each gesture until its rows are drawn: opening, sorting, a letter in the filter,
-/// everything selected, a cell rewritten. A test has one thread: what the app does off the UI thread counts too.
 #[gpui::test]
 #[ignore]
 fn base_of_a_big_vault(cx: &mut TestAppContext) {
@@ -1033,7 +955,7 @@ fn base_of_a_big_vault(cx: &mut TestAppContext) {
     for n in 0..21_000 {
         let dir = root.join(format!("d{}", n % 40));
         fs::create_dir_all(&dir).unwrap();
-        let front = format!("title: Étude {n}\nyear: {}\nstatus: queued\ntags: [a, b{}]", 1900 + n % 126, n % 7);
+        let front = format!("title: Café study {n}\nyear: {}\nstatus: queued\ntags: [a, b{}]", 1900 + n % 126, n % 7);
         fs::write(dir.join(format!("Note {n}.md")), format!("---\n{front}\n---\n# {n}\n[[Note {}]]\n", n / 2)).unwrap();
     }
     let file = root.join("All.base");

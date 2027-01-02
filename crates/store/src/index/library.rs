@@ -1,6 +1,3 @@
-//! What the library asks that the lists do not: the properties of a note the index surely knows as it is
-//! now, and whether a name is enough to link to a file.
-
 use logic::{front::PropertyValue, path::VaultPath};
 use rusqlite::{OptionalExtension, params};
 
@@ -8,8 +5,6 @@ use super::{Index, write};
 use crate::stamp::Stamp;
 
 impl Index {
-    /// The properties of a note, if the index read it in this very state. `None` when it did not, or when it
-    /// keeps none of them (a template, a note too large): the file then has the answer.
     pub fn properties_at(&self, p: &VaultPath, state: &Stamp) -> Option<Vec<(String, PropertyValue)>> {
         let known = "SELECT id FROM files
                      WHERE path = ?1 AND size = ?2 AND mtime = ?3 AND note AND NOT template AND state = 0";
@@ -23,7 +18,6 @@ impl Index {
         }))
     }
 
-    /// Every file of the vault called so, whatever the case or accents of the name, the shortest path first.
     pub fn called(&self, name: &str) -> Vec<VaultPath> {
         self.answer(self.names()).map(|names| names.called(name)).unwrap_or_default()
     }

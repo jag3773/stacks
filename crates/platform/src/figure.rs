@@ -1,12 +1,8 @@
-//! Figures: Mermaid diagrams and LaTeX formulas, rendered as SVG. Pure
-//! functions, with no dependency on the UI.
-
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use latex_rust::{Color, Dim, MathFont, SvgOptions, latex_to_svg};
 use mermaid_rs_renderer::{RenderOptions, Theme, render_with_options};
 
-/// Theme colours, as `#rrggbb`, and text font.
 #[derive(Clone, Hash, PartialEq)]
 pub struct Look {
     pub dark: bool,
@@ -15,15 +11,11 @@ pub struct Look {
     pub text: String,
     pub line: String,
     pub font: String,
-    /// Fonts the SVG is drawn with (text, code).
     pub fonts: crate::fonts::Fonts,
 }
 
-/// An SVG and its size on screen, in pixels.
 pub type Figure = (String, f32, f32);
 
-/// The SVG of the Mermaid diagram in `source`. The error is the engine's own words,
-/// or a note that it panicked: a diagram from elsewhere must not take down the app.
 pub fn mermaid(source: &str, look: &Look) -> Result<String, String> {
     let base = if look.dark { Theme::dark() } else { Theme::modern() };
     let theme = Theme {
@@ -50,12 +42,9 @@ pub fn mermaid(source: &str, look: &Look) -> Result<String, String> {
     }
 }
 
-/// The LaTeX formula `source`, in colour `rgb` and size `size` (pixels);
-/// `display` for a display formula. `None` if it is invalid.
 pub fn latex(source: &str, display: bool, rgb: [u8; 3], size: f32) -> Option<Figure> {
     let svg = catch_unwind(|| {
         let options = SvgOptions {
-            // The size is in points: 3/4 of a pixel.
             font_size_pt: Dim::parse(&format!("{:.2}", size * 0.75)),
             color: Color::rgb(rgb[0], rgb[1], rgb[2]),
             display,
@@ -66,7 +55,6 @@ pub fn latex(source: &str, display: bool, rgb: [u8; 3], size: f32) -> Option<Fig
     sharpen(&svg)
 }
 
-/// The PNG image of an SVG, `scale` times larger than life, on a white background.
 pub fn png(svg: &str, fonts: crate::fonts::Fonts, scale: f32, ground: u32) -> Option<Vec<u8>> {
     use resvg::tiny_skia;
     let tree = crate::svg::parse(svg, fonts)?;
@@ -79,10 +67,6 @@ pub fn png(svg: &str, fonts: crate::fonts::Fonts, scale: f32, ground: u32) -> Op
     pixmap.encode_png().ok()
 }
 
-/// The SVG ready for gpui 0.2, and its original size in pixels. An SVG given in
-/// memory is rendered there at scale 1, hence blurry, and with red and blue
-/// swapped (only loading a file puts them back in order): we enlarge it
-/// twice and swap the two colours in advance.
 fn sharpen(svg: &str) -> Option<Figure> {
     let body = &svg[svg.find("<svg")?..];
     let head = &body[..body.find('>')?];
@@ -121,7 +105,7 @@ mod tests {
         let svg = mermaid("flowchart LR\n    A --> B", &look).unwrap();
         let size = crate::svg::parse(&svg, look.fonts).unwrap().size();
         assert!(svg.contains("#101010") && size.width() > size.height() && size.height() > 10.);
-        let broken = mermaid("ceci n'est pas un diagramme", &look).unwrap_err();
+        let broken = mermaid("this is not a diagram", &look).unwrap_err();
         assert!(!broken.is_empty() && mermaid("", &look).is_err());
 
         let (svg, w, h) = latex(r"\frac{1}{2}", true, [255, 0, 0], 16.).unwrap();
@@ -138,7 +122,6 @@ mod tests {
             png(&d.to_svg(0x1e1e1e), crate::fonts::APP_FONTS, 2., 0xffffff).unwrap()
         };
         let (styled, plain) = (png(Diagram::blank()), png(Diagram::default()));
-        // The same text, drawn with its marks or without: two different pictures.
         assert!(styled.starts_with(b"\x89PNG") && plain.starts_with(b"\x89PNG") && styled != plain);
     }
 }

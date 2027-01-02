@@ -1,5 +1,3 @@
-//! Motions: from the cursor to another place. They read the text and say how an operator takes what they cross.
-
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -7,12 +5,10 @@ use super::read::{TextRead, backward, column, forward, line, line_after, line_be
 use super::search::{Search, word_here};
 use super::words;
 
-/// `f`, `F`, `t` or `T` and its character.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Find {
     pub target: char,
     pub forward: bool,
-    /// Stops one character short (`t`, `T`).
     pub till: bool,
 }
 
@@ -25,24 +21,20 @@ pub(super) enum Motion {
     WordNext,
     WordBack,
     WordEnd,
-    /// To the end of the word, even the one the cursor already ends: what `cw` does on a word.
     WordRest,
     LineStart,
     FirstMark,
     LineEnd,
     FirstLine,
     LastLine,
-    /// The find, and whether `;` or `,` repeats it.
     Find(Find, bool),
     Pair,
     ParagraphBack,
     ParagraphNext,
     Search(Search),
-    /// `*`: `.` looks for the word it finds then.
     SearchWord,
 }
 
-/// How an operator takes the text up to the place reached.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Span {
     Exclusive,
@@ -50,27 +42,21 @@ pub(super) enum Span {
     Lines,
 }
 
-/// Where the motion starts, and who asks.
 #[derive(Clone, Copy)]
 pub(super) struct From<'a> {
     pub text: &'a dyn TextRead,
     pub at: usize,
     pub count: Option<usize>,
-    /// An operator waits for the motion.
     pub operator: bool,
-    /// The cursor may go past the last character of a line (an operator, visual mode).
     pub past: bool,
-    /// The column `j` and `k` aim at; `usize::MAX` after `$`.
     pub goal: Option<usize>,
 }
 
-/// Where the motion leads; None when it cannot move, which cancels the command.
 pub(super) fn go(motion: &Motion, from: From) -> Option<(usize, Span)> {
     let From { text, at, count, .. } = from;
     let n = count.unwrap_or(1);
     let here = line(text, at);
     match motion {
-        // After an operator, `h` and `l` at the end of their line take nothing, and do not fail: `cl` opens insert.
         Motion::Left => (at > here.start || from.operator).then(|| (backward(text, at, n), Span::Exclusive)),
         Motion::Right => {
             let limit = if from.past { here.end } else { here.last(text) };
@@ -123,9 +109,7 @@ fn find_in_line(find: &Find, again: bool, from: From) -> Option<usize> {
     let From { text, at, count, .. } = from;
     let n = count.unwrap_or(1);
     let here = line(text, at);
-    // A file from a Mac may hold é as two characters; the keyboard types one.
     let is_target = |cluster: &str| cluster == find.target.encode_utf8(&mut [0; 4]) || cluster.nfc().eq([find.target]);
-    // `;` after `t` would stay where it is: the neighbour it stopped at does not count.
     let skip = usize::from(again && find.till && n == 1);
     let body = here.body(text);
     let cells: Vec<(usize, &str)> = body.grapheme_indices(true).map(|(i, c)| (here.start + i, c)).collect();
@@ -141,7 +125,6 @@ fn find_in_line(find: &Find, again: bool, from: From) -> Option<usize> {
     }
 }
 
-/// `50%`: the line half-way through the note.
 fn percent(text: &dyn TextRead, percent: usize) -> Option<usize> {
     if percent > 100 {
         return None;
@@ -153,7 +136,6 @@ fn percent(text: &dyn TextRead, percent: usize) -> Option<usize> {
 
 const PAIRS: [(u8, u8); 3] = [(b'(', b')'), (b'[', b']'), (b'{', b'}')];
 
-/// `%`: from the first bracket at or after the cursor in its line to the one it pairs with.
 fn pair(text: &dyn TextRead, at: usize) -> Option<usize> {
     let here = line(text, at);
     let found = (at..here.end).find_map(|i| {
@@ -164,13 +146,11 @@ fn pair(text: &dyn TextRead, at: usize) -> Option<usize> {
     if opens { closing(text, i + 1, open, close) } else { opening(text, i, open, close) }
 }
 
-/// The first `close` at or after `from` that no `open` after `from` takes.
 pub(super) fn closing(text: &dyn TextRead, from: usize, open: u8, close: u8) -> Option<usize> {
     let mut depth = 0usize;
     let mut l = line(text, from);
     let mut at = from;
     loop {
-        // ponytail: a bracket after a backslash or inside quotes counts like any other. Vim skips some of them.
         for (i, b) in text.slice(at..l.end.max(at)).bytes().enumerate() {
             if b == open {
                 depth += 1;
@@ -186,7 +166,6 @@ pub(super) fn closing(text: &dyn TextRead, from: usize, open: u8, close: u8) -> 
     }
 }
 
-/// The last `open` before `from` that no `close` before `from` takes.
 pub(super) fn opening(text: &dyn TextRead, from: usize, open: u8, close: u8) -> Option<usize> {
     let mut depth = 0usize;
     let mut l = line(text, from);
@@ -207,7 +186,6 @@ pub(super) fn opening(text: &dyn TextRead, from: usize, open: u8, close: u8) -> 
     }
 }
 
-/// `{`: the empty line above the paragraph, or the start of the text.
 fn paragraph_back(text: &dyn TextRead, at: usize, count: usize) -> Option<usize> {
     let mut l = line(text, at);
     for left in (0..count).rev() {
@@ -227,7 +205,6 @@ fn paragraph_back(text: &dyn TextRead, at: usize, count: usize) -> Option<usize>
     Some(l.start)
 }
 
-/// `}`: the empty line below the paragraph, or the last character of the text.
 fn paragraph_next(text: &dyn TextRead, at: usize, count: usize) -> Option<(usize, Span)> {
     let mut l = line(text, at);
     for left in (0..count).rev() {

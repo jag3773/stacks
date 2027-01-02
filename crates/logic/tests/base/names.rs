@@ -1,5 +1,3 @@
-//! What a base says about the library it shows: its properties, their names and its folder.
-
 use logic::base::{base_display_names, base_folder, base_property_names, note_property, parse_base};
 
 use super::GUIDE_BASE;
@@ -8,7 +6,6 @@ fn names(yaml: &str) -> Vec<String> {
     base_property_names(&parse_base(yaml).unwrap())
 }
 
-/// The folder a base with these filters requires.
 fn folder(filters: &str) -> Option<String> {
     base_folder(&parse_base(&format!("filters: {filters}")).unwrap()).map(|f| f.as_str().to_string())
 }

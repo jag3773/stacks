@@ -1,5 +1,3 @@
-//! « Find PDF »: the places an open copy may be taken from. Nothing is downloaded before one is chosen.
-
 use ::library::{
     fulltext::PdfOffer,
     metadata::fulltext::{PdfCandidate, describe_candidate},
@@ -20,12 +18,10 @@ pub enum FindPdfEvent {
 
 pub struct FindPdf {
     focus: FocusHandle,
-    /// The name of the source's note.
     note: String,
     pub offer: Option<PdfOffer>,
     at: usize,
     pub step: Step,
-    /// The search: dropped with the dialog.
     pub asking: Option<Task<()>>,
     theme: Theme,
 }

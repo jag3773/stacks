@@ -1,6 +1,3 @@
-//! Notes as they come from other programs and other systems: line ends of Windows, a byte-order mark, names
-//! that no link can hold, code that is not closed, and two operations at once.
-
 use std::sync::{Arc, Barrier, Mutex};
 
 use library::{
@@ -70,7 +67,6 @@ fn a_link_that_cannot_be_changed_stops_the_merge_before_anything_is_written() {
     let before = s.everything();
     let why = plan_merge(&s.library, &path(keep), &path(B)).unwrap_err().to_string();
     assert!(why.contains("n.md"), "{why}");
-    // Written since the preview.
     s.vault.disk.put("n.md", "");
     let plan = plan(&s, keep, B);
     s.vault.disk.put("n.md", "---\nx:\n  y: '[[b]]'\n---\n");
@@ -136,7 +132,6 @@ fn names_that_differ_by_case_or_accent_encoding_are_one_note() {
     assert!(s.vault.disk.text(drop).is_none());
 }
 
-/// Two edits that read the note at the same moment: the later write must not undo the earlier one.
 #[test]
 fn two_operations_on_one_note_at_once_both_stay() {
     for _ in 0..200 {
@@ -212,7 +207,6 @@ fn a_repair_keeps_what_is_saved_meanwhile_and_loses_nothing_when_the_disk_refuse
 #[test]
 fn a_very_large_note_merges_in_a_moment() {
     let mut keep: String = (0..20_000).map(|i| format!("Paragraph {i} with `code` and [a](x{i}\n\n")).collect();
-    // Links that never close, on one line.
     keep.push_str(&"[".repeat(200_000));
     keep.push_str(&"[a](".repeat(40_000));
     let drop: String = (0..20_000).map(|i| format!("Other {i} (with [text]( \n\n")).collect();
@@ -223,7 +217,6 @@ fn a_very_large_note_merges_in_a_moment() {
     assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
 }
 
-/// Notes put together at random from what breaks a careless merge.
 #[test]
 fn whatever_the_notes_hold_nothing_is_lost_and_a_second_merge_adds_nothing() {
     const PIECES: [&str; 14] = [
@@ -289,7 +282,6 @@ fn whatever_the_notes_hold_nothing_is_lost_and_a_second_merge_adds_nothing() {
 }
 
 impl Setup {
-    /// Every link of a note leads to this file.
     fn library_reaches(&self, note: &str, file: &str) -> bool {
         let text = self.text(note);
         let links = library::links::find_links(&text);

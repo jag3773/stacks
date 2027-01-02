@@ -1,12 +1,8 @@
-//! COinS, the descriptions that libraries put in their pages: the cases of the plugin's
-//! `scholarly.test.ts`.
-
 use library::metadata::{
     coins::{found_from_context_object, parse_context_object},
     webpage::parse_webpage,
 };
 
-/// `html` without what is from `start` to the next `end`.
 fn without(html: &str, start: &str, end: &str) -> String {
     let at = html.find(start).unwrap();
     let after = at + html[at..].find(end).unwrap() + end.len();
@@ -43,7 +39,6 @@ fn coins_of_cited_works_are_not_taken_for_the_page() {
     let r = parse_webpage(page, url);
     assert_eq!((r.title.as_str(), r.authors), ("Mekong Delta - Encyclopedia", vec![]));
     assert_eq!((r.doi, r.isbn), (None, None));
-    // Nor is a single span about another work.
     assert_eq!(parse_webpage(&without(page, "<li>Smith", "</li>"), url).doi, None);
 }
 

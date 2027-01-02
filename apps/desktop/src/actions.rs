@@ -1,6 +1,3 @@
-//! The app's actions: what the shortcuts, the menus and the palette dispatch. The views
-//! dispatch them, the shell handles them.
-
 use gpui::actions;
 
 actions!(

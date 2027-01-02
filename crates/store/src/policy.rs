@@ -1,62 +1,40 @@
-//! What is scanned: the one place that decides whether a file or a folder is indexed, only listed, or
-//! left alone. The scan, the watcher, the file tree and the index all ask `ScanPolicy::judge`.
-
 use std::path::Path;
 
 use logic::path::VaultPath;
 
-/// The kind of folder a vault is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Profile {
-    /// A folder of notes: everything visible in it is the user's.
     Notes,
-    /// A home folder or a tree of projects: dependencies, builds and system folders are left out.
-    // ponytail: only its list of folders is set. `.gitignore`, links scoped by project and the system
-    // trash come when home folders are supported for good.
     Folders,
 }
 
-/// What is known of an entry of the disk when it is judged. `path` is where it is in the vault.
 #[derive(Clone, Copy, Debug)]
 pub struct EntryInfo<'a> {
     pub path: &'a VaultPath,
     pub folder: bool,
     pub size: u64,
-    /// Reached through a symbolic link that leaves the vault.
     pub outside_root: bool,
-    /// On another disk than the vault's folder.
     pub other_device: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// A note to read, or a folder to go into.
     Index,
-    /// Known by its name, never read.
     ListOnly,
-    /// Not scanned, not watched, not searched, and not in the lists: the guide (`book/src/vault.md`) says which
-    /// folders. Opened as a vault of its own, such a folder shows its notes.
     Skip,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScanPolicy {
     pub profile: Profile,
-    /// Folders left out by name, wherever they are.
     pub skip_names: Vec<String>,
-    /// Indexed even if a rule says no.
     pub include: Vec<VaultPath>,
-    /// Never scanned, whatever else is said.
     pub exclude: Vec<VaultPath>,
-    /// Go through symbolic links that leave the vault.
     pub follow_outside_root: bool,
-    /// Go into other disks mounted in the vault.
     pub cross_devices: bool,
-    /// Notes larger than this are listed and not read.
     pub max_indexed_bytes: u64,
 }
 
-/// Folders that hold what programs made, not what the user wrote.
 const MADE_BY_PROGRAMS: [&str; 10] =
     ["node_modules", "target", "vendor", "venv", "__pycache__", "dist", "build", "Library", "Applications", "AppData"];
 
@@ -74,7 +52,6 @@ impl ScanPolicy {
         }
     }
 
-    /// The policy of the vault at `root`: `Folders` for the home folder and what holds it.
     pub fn for_root(root: &Path) -> ScanPolicy {
         ScanPolicy::new(if platform::config::holds_home(root) { Profile::Folders } else { Profile::Notes })
     }
@@ -85,7 +62,6 @@ impl ScanPolicy {
             return Verdict::Skip;
         }
         let wanted = self.include.iter().any(|kept| path.is_in(kept));
-        // The way to a folder that is asked for: gone through, its own files still judged one by one.
         let on_the_way = entry.folder && self.include.iter().any(|kept| kept.is_in(path));
         if !wanted && !on_the_way && self.left_out(entry) {
             return Verdict::Skip;
@@ -94,7 +70,6 @@ impl ScanPolicy {
             () if entry.folder => Verdict::Index,
             () if path.is_note() && entry.size <= self.max_indexed_bytes => Verdict::Index,
             () if path.is_note() || self.profile == Profile::Notes => Verdict::ListOnly,
-            // The other files of a home folder are countless: only those the app shows.
             () if logic::files::is_file_shown(Path::new(path.name())) => Verdict::ListOnly,
             () => Verdict::Skip,
         }
@@ -145,7 +120,6 @@ mod tests {
         }
         assert_eq!(judge(&home, "Documents", true), Verdict::Index);
         assert_eq!(judge(&home, "work/app/README.md", false), Verdict::Index);
-        // A note may be called like such a folder.
         assert_eq!(judge(&home, "Documents/target.md", false), Verdict::Index);
         assert_eq!(judge(&home, "Documents/a.pdf", false), Verdict::ListOnly);
         assert_eq!(judge(&home, "work/app/main.rs", false), Verdict::Skip);
