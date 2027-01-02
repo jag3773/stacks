@@ -6,6 +6,7 @@ mod licences;
 mod make_vault;
 mod parabloom;
 mod pdfium;
+mod signing;
 
 use licences::Of;
 
@@ -15,7 +16,9 @@ const USAGE: &str = "usage: cargo xtask make-vault [--notes 21000] [--refs 3000]
        cargo xtask parabloom
        cargo xtask parabloom-source <folder>
        cargo xtask licences <folder>          of the app and stacks-sync, after `cargo xtask pdfium`
-       cargo xtask licences --sync <folder>   of stacks-sync alone";
+       cargo xtask licences --sync <folder>   of stacks-sync alone
+       cargo xtask update-key <file>          a new key to sign updates with; prints its public half
+       cargo xtask sign-update <file> <version>   with the key in STACKS_UPDATE_KEY";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -36,6 +39,8 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(("licences", [to])) if !to.starts_with("--") => {
             licences::write(to.as_ref(), Of::App, &download::folder("pdfium")?)
         }
+        Some(("update-key", [to])) => signing::new_key(to.as_ref()),
+        Some(("sign-update", [file, version])) => signing::sign(file.as_ref(), version),
         _ => Err(USAGE.into()),
     }
 }

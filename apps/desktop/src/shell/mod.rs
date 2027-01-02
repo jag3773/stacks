@@ -109,7 +109,7 @@ use logic::{
     self, commands, diagram, embed, history, import,
     layout::{self, Node, Side, Zone},
     markdown,
-    prefs::Prefs,
+    prefs::{Prefs, Updates},
     recall, table,
 };
 use platform::{
@@ -225,6 +225,7 @@ struct Shell {
     template: Option<usize>,
     update: Option<update::Release>,
     updating: bool,
+    update_job: updates::Job,
     title: String,
     window_size: window_size::WindowSize,
     prefs: Prefs,
@@ -291,6 +292,7 @@ impl Shell {
                 this.leave(cx);
             });
             this.stacks = Default::default();
+            this.install_at_quit();
             async {}
         })
         .detach();
@@ -375,6 +377,7 @@ impl Shell {
             lists: Default::default(),
             update: None,
             updating: false,
+            update_job: Default::default(),
             title: String::new(),
             window_size: window_size::WindowSize::new(window),
             prefs,
@@ -406,7 +409,7 @@ impl Shell {
         this.watch(cx);
         this.listen(window, cx);
         this.sync_after_change(window, cx);
-        this.check_updates(cx);
+        this.check_updates(window, cx);
         let weak = cx.weak_entity();
         this.help.key_tap = Some(cx.intercept_keystrokes(move |event, window, cx| {
             if event.keystroke.key == "escape" && cx.has_active_drag() {
@@ -460,7 +463,7 @@ pub fn run() {
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(560.), px(96.)), cx))),
                     titlebar: None,
-                    app_id: Some("io.github.jag3773.Stacks".into()),
+                    app_id: Some("io.github.thinkwithstacks.Stacks".into()),
                     window_decorations: Some(WindowDecorations::Client),
                     window_background: WindowBackgroundAppearance::Transparent,
                     is_resizable: false,
@@ -475,7 +478,7 @@ pub fn run() {
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions { title: Some("Stacks".into()), ..Default::default() }),
-                app_id: Some("io.github.jag3773.Stacks".into()),
+                app_id: Some("io.github.thinkwithstacks.Stacks".into()),
                 window_decorations: Some(WindowDecorations::Client),
                 window_background: WindowBackgroundAppearance::Transparent,
                 window_min_size: Some(window_size::LEAST),

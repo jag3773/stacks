@@ -104,9 +104,9 @@ The program that [syncs a vault](sync.md#without-a-window-stacks-sync) on a comp
 
 ## Upgrading
 
-On macOS, Stacks [updates itself](updates.md): click **Update** in the banner. Otherwise:
+On macOS, Stacks [updates itself](updates.md) when you quit. Otherwise:
 
 | Installed with | Upgrade |
 |---|---|
-| macOS, `.dmg` | the **Update** button of the banner, or download the new `.dmg` and drop Stacks on Applications again |
+| macOS, `.dmg` | nothing to do, or download the new `.dmg` and drop Stacks on Applications again |
 | `make install` | `git pull`, then `make` and `sudo make install` |

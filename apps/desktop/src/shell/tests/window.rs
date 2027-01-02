@@ -321,8 +321,7 @@ fn update_banner_stays_clear_of_the_formatting_bar(cx: &mut TestAppContext) {
             cx.run_until_parked();
         }
     };
-    let release =
-        |version: &str| update::Release { version: version.into(), asset: Some("https://x/y".into()), sha256: None };
+    let release = |version: &str| update::Release { version: version.into(), asset: Some("https://x/y".into()) };
     let mut checked = 0;
     for panel in [Panel::Rail, Panel::Split] {
         for second_pane in [false, true] {

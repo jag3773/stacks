@@ -131,7 +131,7 @@ impl Shell {
             .collect();
         let root = self.vault.clone().unwrap_or_default();
         let theme = self.theme;
-        let updates = self.prefs.updates;
+        let updates = self.prefs.updates != Updates::Off;
         let installable = self.update.as_ref().filter(|r| r.asset.is_some()).map(|r| r.version.clone());
         let lists = self.pane().shows_note() && !self.board_shown(cx);
         let swap = self.swapped_here() && self.indexing.index.is_some();
@@ -163,7 +163,7 @@ impl Shell {
                 PaletteEvent::Open(path) => this.open(path, window, cx),
                 PaletteEvent::Create(name) => this.open_wiki(name, window, cx),
                 PaletteEvent::Setting(setting) => this.choose_setting(*setting, window, cx),
-                PaletteEvent::ToggleUpdates => this.toggle_updates(cx),
+                PaletteEvent::ToggleUpdates => this.toggle_updates(window, cx),
                 PaletteEvent::CheckUpdate => this.check_now(cx),
                 PaletteEvent::Template(TemplateAct::Save) => this.save_as_template(window, cx),
                 PaletteEvent::Template(act) => this.open_templates(*act, window, cx),

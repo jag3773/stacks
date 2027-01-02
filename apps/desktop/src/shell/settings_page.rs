@@ -182,7 +182,7 @@ impl Row {
             Row::Claude => tr("Claude Code", "Claude Code"),
             Row::Keys => tr("Keyboard shortcuts", "Raccourcis clavier"),
             Row::Version => tr("Version", "Version"),
-            Row::Updates => tr("Check for updates", "Chercher les mises à jour"),
+            Row::Updates => tr("Updates", "Mises à jour"),
             Row::Links => tr("Guide and links", "Guide et liens"),
         }
     }
@@ -264,8 +264,8 @@ impl Row {
             ),
             Row::Version => return None,
             Row::Updates => tr(
-                "Once a day, through GitHub; nothing is installed without asking.",
-                "Une fois par jour, par GitHub ; rien n'est installé sans demander.",
+                "Looked for once a day, through GitHub. Installing waits until you quit.",
+                "Cherchées une fois par jour, par GitHub. L'installation attend que vous quittiez.",
             ),
             Row::Links => return None,
         })
@@ -559,9 +559,9 @@ impl Shell {
             Row::Rename => self.set_prefs(|p| p.rename = if by > 0 { "on" } else { "off" }.into(), window, cx),
             Row::Motion => self.set_prefs(|p| p.motion = if by > 0 { "on" } else { "off" }.into(), window, cx),
             Row::Updates => {
-                if self.prefs.updates != (by > 0) {
-                    self.toggle_updates(cx);
-                }
+                let at = Updates::ALL.iter().position(|u| *u == self.prefs.updates).unwrap_or(0) as isize;
+                let to = (at + by).clamp(0, Updates::ALL.len() as isize - 1) as usize;
+                self.set_updates(Updates::ALL[to], window, cx);
             }
             Row::Access => self.set_read_only(by > 0, window, cx),
             _ => return false,
@@ -598,7 +598,10 @@ impl Shell {
             Row::Motion => {
                 self.set_prefs(|p| p.motion = if p.motion == "off" { "on" } else { "off" }.into(), window, cx)
             }
-            Row::Updates => self.toggle_updates(cx),
+            Row::Updates => {
+                let at = Updates::ALL.iter().position(|u| *u == self.prefs.updates).unwrap_or(0);
+                self.set_updates(Updates::ALL[(at + 1) % Updates::ALL.len()], window, cx);
+            }
             Row::Access => self.set_read_only(!self.read_only(), window, cx),
             Row::Size => self.resize_text(None, window, cx),
             Row::Font => self.choose_setting(Setting::Font, window, cx),
@@ -1010,7 +1013,25 @@ impl Shell {
             Row::Bar => Some(flip(self.prefs.bar != "off", cx).into_any_element()),
             Row::Vim => Some(flip(self.vim_on(), cx).into_any_element()),
             Row::Rename => Some(flip(self.prefs.rename == "on", cx).into_any_element()),
-            Row::Updates => Some(flip(self.prefs.updates, cx).into_any_element()),
+            Row::Updates => {
+                let now = self.prefs.updates;
+                Some(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_1()
+                        .children(Updates::ALL.map(|to| {
+                            let id = format!("settings-updates-{}", to.key());
+                            choice(gpui::SharedString::from(id.clone()), updates::label(to), to == now, t)
+                                .debug_selector(move || id)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.settings.sel = Some(Row::Updates);
+                                    this.set_updates(to, window, cx);
+                                }))
+                        }))
+                        .into_any_element(),
+                )
+            }
             Row::Page => Some(
                 pick(
                     Page::ALL.map(|p| (p.key(), p.label())).into(),

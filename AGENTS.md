@@ -107,6 +107,7 @@ A durable value is anything that outlives a function call: a vault file, an inde
 | Reference-note properties and the annotations section | `crates/library`, calling `crates/store` |
 | `.stacks/library.json` | `crates/library/src/settings.rs` |
 | App settings and window layout | the config module in `crates/platform` |
+| The next version of the app, staged beside the installed one | `crates/platform/src/update/` |
 | Tablet round-trip records | `crates/library/src/roundtrip.rs` |
 | What sync remembers of a vault (`sync.sqlite`, in the cache folder) | `crates/replica/src/state.rs` |
 | The disks plugged in a synced vault (`sync.disks`, in the cache folder) | `crates/replica/src/folder/disks.rs` |

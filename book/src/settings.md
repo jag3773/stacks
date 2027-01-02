@@ -36,7 +36,7 @@ It opens as a tab of the active pane, like a note. Put it next to a note to try 
 - **Sync & backup**: Stacks Sync, git, and a backup of the whole vault. See [below](#sync-and-backup).
 - **Agents**: what [`stacks mcp`](agents.md) gives an agent, **Read and write** or **Read only**, and the configuration to copy. The choice is kept, and changes that configuration: copy it to the agent again for it to take effect. There are two: the JSON for Claude Desktop, Cursor, VS Code and the others, and the command for Claude Code. Both name this copy of Stacks by its full path. **Copy** puts it on the clipboard.
 - **Shortcuts**: how many you changed, and the list itself (the help panel, `F1`), where you [change them](#changing-a-shortcut).
-- **Updates & about**: the version, **Check now**, the daily check on or off (see [Updates](updates.md)), the guide, the code and Ko-fi.
+- **Updates & about**: the version, **Check now**, whether updates are installed, told or never looked for (see [Updates](updates.md)), the guide, the code and Ko-fi.
 
 ## The library
 
@@ -129,7 +129,7 @@ These choices are kept in a file named `settings`, in the [configuration folder]
 | `vim` | `on`, `off` | Editor › **Vim keys** | `vim keys`, see [Vim keys](vim.md) |
 | `motion` | `on`, `off` | Appearance › **Animations** | `animations` |
 | `agents` | `read-only` for a configuration that only lets agents read | Agents | |
-| `updates` | `off` to stop the daily check | Updates & about › **Check for updates** | `updates`, see [Updates](updates.md) |
+| `updates` | `install` (the default), `tell` to only be told, `off` to never check | Updates & about › **Updates** | `updates`, see [Updates](updates.md) |
 
 ## Changing a shortcut
 

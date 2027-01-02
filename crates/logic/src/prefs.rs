@@ -1,10 +1,34 @@
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Updates {
+    #[default]
+    Install,
+    Tell,
+    Off,
+}
+
+impl Updates {
+    pub const ALL: [Updates; 3] = [Updates::Install, Updates::Tell, Updates::Off];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Updates::Install => "install",
+            Updates::Tell => "tell",
+            Updates::Off => "off",
+        }
+    }
+
+    fn of(key: &str) -> Self {
+        Self::ALL.into_iter().find(|u| u.key() == key).unwrap_or_default()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Prefs {
     pub theme: String,
     pub font: String,
     pub mono: String,
     pub size: f32,
-    pub updates: bool,
+    pub updates: Updates,
     pub page: String,
     pub wide: String,
     pub bar: String,
@@ -23,7 +47,7 @@ impl Prefs {
             font: String::new(),
             mono: String::new(),
             size: Self::SIZE,
-            updates: true,
+            updates: Updates::default(),
             page: String::new(),
             wide: String::new(),
             bar: String::new(),
@@ -38,7 +62,7 @@ impl Prefs {
                 "font" => prefs.font = value.into(),
                 "mono" => prefs.mono = value.into(),
                 "size" => prefs.size = value.parse().ok().filter(|s: &f32| s.is_finite()).unwrap_or(Self::SIZE),
-                "updates" => prefs.updates = value != "off",
+                "updates" => prefs.updates = Updates::of(value),
                 "page" => prefs.page = value.into(),
                 "wide" => prefs.wide = value.into(),
                 "bar" => prefs.bar = value.into(),
@@ -55,8 +79,8 @@ impl Prefs {
 
     pub fn to_text(&self) -> String {
         let mut text = format!("theme={}\nfont={}\nmono={}\nsize={}\n", self.theme, self.font, self.mono, self.size);
-        if !self.updates {
-            text.push_str("updates=off\n");
+        if self.updates != Updates::default() {
+            text.push_str(&format!("updates={}\n", self.updates.key()));
         }
         let chosen = [
             ("page", &self.page),
@@ -86,8 +110,17 @@ mod tests {
         assert_eq!((prefs.theme.as_str(), prefs.font.as_str(), prefs.mono.as_str()), ("Dracula", "Inter", ""));
         assert_eq!((prefs.size, Prefs::parse("size=NaN").size), (32., 16.));
         assert_eq!(Prefs::parse(&prefs.to_text()), prefs);
-        assert!(prefs.updates && !Prefs::parse("updates=off\n").updates && Prefs::parse("updates=on").updates);
-        assert!(!Prefs::parse(&Prefs::parse("updates=off").to_text()).updates);
+        for (text, updates) in [
+            ("", Updates::Install),
+            ("updates=on\n", Updates::Install),
+            ("updates=tell\n", Updates::Tell),
+            ("updates=off\n", Updates::Off),
+        ] {
+            let prefs = Prefs::parse(text);
+            assert_eq!(prefs.updates, updates);
+            assert_eq!(Prefs::parse(&prefs.to_text()), prefs);
+        }
+        assert!(!prefs.to_text().contains("updates="));
         let wide = Prefs::parse("page=wide\nwide=column\n");
         assert_eq!((wide.page.as_str(), wide.wide.as_str()), ("wide", "column"));
         assert_eq!(Prefs::parse(&wide.to_text()), wide);

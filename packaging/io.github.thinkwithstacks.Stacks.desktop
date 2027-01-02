@@ -4,12 +4,12 @@ Name=Stacks
 GenericName=Notes
 Comment=Research library and Markdown notes app
 Exec=stacks
-Icon=io.github.jag3773.Stacks
+Icon=io.github.thinkwithstacks.Stacks
 Terminal=false
 Categories=Office;TextEditor;
 Keywords=notes;markdown;writing;research;references;citations;
 StartupNotify=true
-StartupWMClass=io.github.jag3773.Stacks
+StartupWMClass=io.github.thinkwithstacks.Stacks
 Actions=Capture;
 
 [Desktop Action Capture]

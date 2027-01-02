@@ -35,6 +35,7 @@ zbus-secret-service-keyring-store.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store.workspace = true
+rustix.workspace = true
 
 [dev-dependencies]
 logic = { workspace = true, features = ["testing"] }

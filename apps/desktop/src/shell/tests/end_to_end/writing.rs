@@ -52,16 +52,15 @@ pub(super) fn run(j: &Journey, cx: &mut gpui::VisualTestContext) {
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("for updates");
     cx.simulate_keystrokes("enter");
-    assert!(shell.read_with(cx, |s, _| !s.prefs.updates && s.update.is_none()));
+    assert!(shell.read_with(cx, |s, _| s.prefs.updates == Updates::Off && s.update.is_none()));
     assert!(config::load(config::File::Settings).contains("updates=off\n"));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("for updates");
     cx.simulate_keystrokes("enter");
-    assert!(shell.read_with(cx, |s, _| s.prefs.updates));
+    assert!(shell.read_with(cx, |s, _| s.prefs.updates == Updates::Install));
     assert!(!config::load(config::File::Settings).contains("updates"));
 
-    let release =
-        update::Release { version: "9.9.9".into(), asset: Some("file:///absent".into()), ..Default::default() };
+    let release = update::Release { version: "9.9.9".into(), asset: Some("file:///absent".into()) };
     shell.update(cx, |s, _| s.update = Some(release));
     cx.simulate_keystrokes("secondary-p");
     cx.simulate_input("update stacks");
