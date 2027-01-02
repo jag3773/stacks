@@ -282,10 +282,30 @@ fn the_report_links_each_problem_and_names_the_commands_that_fix_them() {
 
 #[test]
 fn the_report_lists_the_types_it_knows() {
-    let md = report(&check(vec![note("R/a.md", "citekey: a\ntitle: T\ntype: podcast")], vec![]));
+    let md = report(&check(vec![note("R/a.md", "citekey: a\ntype: podcast")], vec![]));
+    assert!(md.contains("What a citation of this type needs."), "{md}");
     let line = md.lines().find(|l| l.starts_with("The types are ")).unwrap_or_else(|| panic!("{md}"));
-    let kinds: Vec<&str> = line.split('`').skip(1).step_by(2).collect();
-    assert_eq!(kinds.len(), 14);
+    let mut kinds: Vec<&str> = line.split('`').skip(1).step_by(2).collect();
+    kinds.sort_unstable();
+    assert_eq!(
+        kinds,
+        [
+            "article",
+            "audio",
+            "book",
+            "chapter",
+            "document",
+            "image",
+            "paper",
+            "presentation",
+            "reference",
+            "report",
+            "software",
+            "thesis",
+            "video",
+            "webpage",
+        ]
+    );
     for kind in &kinds {
         let r = check(vec![note("R/a.md", &format!("citekey: a\ntitle: T\ntype: {kind}"))], vec![]);
         assert!(r.unknown_type.is_empty(), "{kind}");
