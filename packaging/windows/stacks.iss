@@ -1,7 +1,7 @@
 #define Version GetEnv("STACKS_VERSION")
 
 [Setup]
-AppId={{9A5A9701-FBF2-446B-8861-E78C81C9CA55}
+AppId={{E0CA9B91-F57E-4570-93AD-E51D641DFAFC}
 AppName=Stacks
 AppVersion={#Version}
 AppPublisher=Stacks contributors
@@ -32,6 +32,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 [Files]
 Source: "..\..\target\release\stacks.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Stacks"; Filename: "{app}\stacks.exe"

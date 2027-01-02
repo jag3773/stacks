@@ -440,6 +440,8 @@ One Cargo workspace. A crate cannot import what its `Cargo.toml` does not grant,
 
 ### Diagram files
 
+The source of a diagram is in its SVG, in `<metadata id="stacks-diagram">`. A file with the earlier name, `bref-diagram`, opens the same way, and takes the new name when it is next saved.
+
 The source inside a diagram's SVG starts with `version N`. A line this version cannot read is kept and written back. A file of a higher version opens read-only. New data of an element goes on a line of its own, keyed by the element's id, and a file is written with the lowest version that can say what it holds.
 
 ## Speed

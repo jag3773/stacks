@@ -1,6 +1,9 @@
 use super::*;
 use crate::xml;
 
+const MARK: &str = "<metadata id=\"stacks-diagram\">";
+const EARLIER_MARK: &str = "<metadata id=\"bref-diagram\">";
+
 impl Diagram {
     pub fn to_svg(&self, neutral: u32) -> String {
         let color = |i: u8| format!("#{:06x}", if i == 0 { neutral } else { COLORS[i as usize % COLORS.len()] });
@@ -31,7 +34,7 @@ impl Diagram {
                 Item::Text(label) => text(&mut out, label, &color(label.ink)),
             }
         }
-        let _ = write!(out, "<metadata id=\"bref-diagram\">\n{}</metadata>\n</svg>\n", xml::escape(&self.source()));
+        let _ = write!(out, "{MARK}\n{}</metadata>\n</svg>\n", xml::escape(&self.source()));
         out
     }
 
@@ -113,7 +116,7 @@ impl Diagram {
     }
 
     fn source_of(svg: &str) -> Option<String> {
-        let body = svg.split_once("<metadata id=\"bref-diagram\">")?.1.split_once("</metadata>")?.0;
+        let body = svg.split_once(MARK).or_else(|| svg.split_once(EARLIER_MARK))?.1.split_once("</metadata>")?.0;
         Some(body.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
     }
 
@@ -358,7 +361,19 @@ mod tests {
     use super::*;
 
     fn file(source: &str) -> String {
-        format!("<svg>\n<metadata id=\"bref-diagram\">\n{}</metadata>\n</svg>\n", xml::escape(source))
+        format!("<svg>\n{MARK}\n{}</metadata>\n</svg>\n", xml::escape(source))
+    }
+
+    #[test]
+    fn a_file_with_the_earlier_mark_opens_and_is_saved_with_the_new_one() {
+        let current = file("version 1\nshape 1 rect 0 0 100 60 0 0 0 A\n");
+        let earlier = current.replace(MARK, EARLIER_MARK);
+        assert_ne!(earlier, current);
+        let opened = Diagram::from_svg(&earlier).unwrap();
+        assert_eq!(opened.shapes[0].text, "A");
+        let saved = opened.to_svg(0);
+        assert!(saved.contains(MARK) && !saved.contains(EARLIER_MARK));
+        assert!(Diagram::newer(&file("version 99\n").replace(MARK, EARLIER_MARK)));
     }
 
     fn rich_sample() -> Diagram {

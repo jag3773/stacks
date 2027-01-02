@@ -89,7 +89,7 @@ A cell that starts with `=` computes. The file keeps the formula; other apps sho
 
 - The result shows in the cell, right-aligned, in another color. With the cursor in the cell, the formula shows instead, ready to edit.
 - A cell with no result shows `#ERR`. Pointing at it says why: unknown function, reference out of the table, a cell that depends on itself, a text where a number is needed, a division by zero…
-- Results follow what you type. Only a table that has formulas is computed, and not a very large one. A table of 1,400 rows with a running total in each row takes about 25 ms per keystroke.
+- Results follow what you type. Only a table that has formulas is computed, and not a very large one.
 
 **Helpers**
 
@@ -107,7 +107,5 @@ Past 1,500 rows (a whole CSV turned into Markdown, for instance), a table is no 
 - Its columns are sized from its first 300 rows.
 - Cells stop wrapping, and what overflows is cut, so every row has the same height.
 - Only the rows near the screen are drawn.
-
-A table of 300,000 rows opens in about 40 ms, and typing in it takes under 10 ms.
 
 Such a table keeps `Tab`, `Shift + Tab` and `Enter`, but has no grips, no row and column gestures, and its columns are not realigned as you type.

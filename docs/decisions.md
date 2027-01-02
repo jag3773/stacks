@@ -6,8 +6,7 @@ What was chosen, and why. Each can be changed by the owner. [design.md](design.m
 
 | Decision | Why | Turned down |
 |---|---|---|
-| A desktop app on GPUI, with a light phone app possible later | The fastest desktop, and Bref is a working note app to start from | One Tauri codebase: a web view is about as fast as Obsidian. Flutter: no editor to start from |
-| A hard fork of Bref at `v0.4.9` | A tag to start from and no upstream merges: a later fix of Bref arrives as a hand-picked commit | Following upstream |
+| A desktop app on GPUI, with a light phone app possible later | The fastest desktop, with an editor to start from | One Tauri codebase: a web view is about as fast as Obsidian. Flutter: no editor to start from |
 | GPUI 0.3 and Rust 1.101 | The renderer and text code of 0.2.2 were replaced upstream, and every screen built on it would make the move harder. `gpui-macros` 0.3.0 needs Rust 1.100 | Staying on 0.2.2 |
 | English only for now, with `tr` kept | One language to get right until the app is stable; the texts stay ready for others | Following the system's language; taking `tr` out |
 | No comments in the code | A comment goes stale and is believed. The code is read instead, and reasons live in this document | |
