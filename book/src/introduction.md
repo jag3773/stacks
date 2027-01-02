@@ -1,6 +1,6 @@
 # Stacks
 
-Stacks is a fast, minimal note-taking app. Your notes are plain Markdown files in a folder you choose, styled as you type. It is written in Rust with [GPUI](https://www.gpui.rs), a GPU-accelerated UI framework.
+Stacks is an open-source research library and Markdown notes app. Your notes are plain Markdown files in a folder you choose, styled as you type. It is written in Rust with [GPUI](https://www.gpui.rs), a GPU-accelerated UI framework.
 
 New here? [Install Stacks](install.md), then read [First steps](first-steps.md).
 

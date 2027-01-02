@@ -493,8 +493,8 @@ impl Shell {
             .child(logo(t))
             .child(format!("Stacks {}", env!("CARGO_PKG_VERSION")))
             .child(div().flex_1().min_w(t.px(200.)).text_color(t.soft).child(tr(
-                "Fast, minimal Markdown notes, in plain files you own.",
-                "Des notes Markdown rapides et minimales, dans de simples fichiers qui vous appartiennent.",
+                "Research library and Markdown notes, in plain files you own.",
+                "Bibliothèque de recherche et notes Markdown, dans de simples fichiers qui vous appartiennent.",
             )))
             .child(link("about-github", "code.svg", "GitHub", env!("CARGO_PKG_REPOSITORY")))
             .child(link("about-kofi", "heart.svg", tr("Support on Ko-fi", "Soutenir sur Ko-fi"), KOFI));

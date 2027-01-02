@@ -1,6 +1,6 @@
 [book]
 title = "Stacks user guide"
-description = "How to use Stacks, a fast, minimal note-taking app for plain Markdown files."
+description = "How to use Stacks, an open-source research library and Markdown notes app."
 language = "en"
 src = "src"
 
