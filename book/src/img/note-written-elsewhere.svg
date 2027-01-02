@@ -44,7 +44,7 @@
 <path d="M289 522L464 522" stroke="#7d8590" stroke-dasharray="6 4"/>
 <path d="M454 527L464 522L454 517" stroke="#7d8590"/>
 <text x="376.5" y="516" text-anchor="middle" fill="#7d8590" stroke="none">kept</text>
-<metadata id="bref-diagram">
+<metadata id="stacks-diagram">
 version 8
 rich 1
 shape 1 lifeline 40 40 119 552 0 0 0 Agent or sync

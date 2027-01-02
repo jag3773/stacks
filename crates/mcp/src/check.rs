@@ -472,7 +472,7 @@ fn diagrams_are_written_by_stacks_and_can_be_seen() {
         }),
     ));
     assert_eq!(class["embed"], "[[Types.svg]]");
-    assert!(fs::read_to_string(root.join("Types.svg")).unwrap().contains("bref-diagram"));
+    assert!(fs::read_to_string(root.join("Types.svg")).unwrap().contains("stacks-diagram"));
     let read = ok(draw::read_diagram(&vault, &json!({"path": "Types.svg"})));
     assert_eq!(read["read_only"], false);
     assert!(read["shapes"].as_array().unwrap().len() >= 2);

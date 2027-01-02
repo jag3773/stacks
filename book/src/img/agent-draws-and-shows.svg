@@ -60,7 +60,7 @@
 <path d="M301 714L110.5 714" stroke="#7d8590" stroke-dasharray="6 4"/>
 <path d="M120.5 709L110.5 714L120.5 719" stroke="#7d8590"/>
 <text x="205.8" y="708" text-anchor="middle" fill="#7d8590" stroke="none">not open: file written</text>
-<metadata id="bref-diagram">
+<metadata id="stacks-diagram">
 version 8
 rich 1
 shape 1 lifeline 40 40 141 744 0 0 0 Agent\n(Claude, Codex…)

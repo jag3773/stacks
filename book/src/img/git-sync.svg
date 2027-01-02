@@ -49,7 +49,7 @@
 <path d="M275 568L95 568" stroke="#7d8590"/>
 <path d="M105 563L95 568L105 573" stroke="#7d8590"/>
 <text x="185" y="562" text-anchor="middle" fill="#7d8590" stroke="none">what was sent, or why not</text>
-<metadata id="bref-diagram">
+<metadata id="stacks-diagram">
 version 8
 rich 1
 shape 1 lifeline 40 40 110 572 0 0 0 You
