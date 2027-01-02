@@ -3,7 +3,7 @@
 
 PREFIX ?= /usr/local
 DESTDIR ?=
-APP := io.github.jag3773.Stacks
+APP := io.github.thinkwithstacks.Stacks
 BUILT := $(or $(CARGO_TARGET_DIR),target)
 PDFIUM := $(BUILT)/pdfium
 PARABLOOM := $(BUILT)/parabloom

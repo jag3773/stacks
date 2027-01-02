@@ -460,7 +460,7 @@ pub fn run() {
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(560.), px(96.)), cx))),
                     titlebar: None,
-                    app_id: Some("io.github.jag3773.Stacks".into()),
+                    app_id: Some("io.github.thinkwithstacks.Stacks".into()),
                     window_decorations: Some(WindowDecorations::Client),
                     window_background: WindowBackgroundAppearance::Transparent,
                     is_resizable: false,
@@ -475,7 +475,7 @@ pub fn run() {
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions { title: Some("Stacks".into()), ..Default::default() }),
-                app_id: Some("io.github.jag3773.Stacks".into()),
+                app_id: Some("io.github.thinkwithstacks.Stacks".into()),
                 window_decorations: Some(WindowDecorations::Client),
                 window_background: WindowBackgroundAppearance::Transparent,
                 window_min_size: Some(window_size::LEAST),

@@ -5,7 +5,7 @@
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>Stacks</string>
     <key>CFBundleDisplayName</key><string>Stacks</string>
-    <key>CFBundleIdentifier</key><string>io.github.jag3773.Stacks</string>
+    <key>CFBundleIdentifier</key><string>io.github.thinkwithstacks.Stacks</string>
     <key>CFBundleExecutable</key><string>stacks</string>
     <key>CFBundleIconFile</key><string>Stacks</string>
     <key>CFBundlePackageType</key><string>APPL</string>
